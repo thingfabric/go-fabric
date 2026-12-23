@@ -294,6 +294,53 @@ func (r *Subscriptions) Close(ctx context.Context) error {
 	return nil
 }
 
+// Subscription is a subscription with a peer: a plain one is the Matter
+// subscription the peer granted, a sustained one establishes another
+// whenever its underlying one is lost ([SubscribeRequest.Sustain]).
+type Subscription struct {
+	reg *Subscriptions
+	// by is the interaction that established the subscription and holds it
+	// until it closes ([Interaction.register]); nil without one.
+	by      *Interaction
+	peer    exchange.PeerAddress
+	request SubscribeRequest
+	log     *slog.Logger
+
+	// ctx ends the subscription's work: Close cancels it.
+	ctx    context.Context
+	cancel context.CancelFunc
+	done   chan struct{}
+
+	// The registry's mu guards the three: whether a report is being read, and
+	// the timer that ends the subscription when the peer falls silent, nil
+	// while none runs. watch counts the timers, so that one that has fired
+	// and waited for the lock knows whether it is the current one.
+	reading bool
+	silence clock.Timer
+	watch   uint64
+
+	// mu guards the fields from id to reportsStarted.
+	mu                  sync.Mutex
+	id                  uint32
+	maxInterval         uint16
+	maxPeerResponseTime time.Duration
+	isClosed            bool
+	// compactPriming: the first report of the subscribe request is expected
+	// to be small ([primesCompactly]), so replacing the subscription costs
+	// little.
+	compactPriming bool
+	// reportsStarted counts the reports the peer began to send on the
+	// subscription.
+	reportsStarted int
+
+	// sustained is the state of a sustained subscription, nil for a
+	// plain one.
+	sustained *sustainedState
+}
+
+// NoSubscription is the id of a subscription the peer has not granted yet.
+const NoSubscription = ^uint32(0)
+
 // watchLocked starts the time a peer subscription may be silent from now on;
 // none once the registry blocks new activity. r.mu is held.
 func (r *Subscriptions) watchLocked(s *Subscription) {
@@ -342,53 +389,6 @@ func (r *Subscriptions) endReading(s *Subscription) {
 		r.watchLocked(s)
 	}
 }
-
-// Subscription is a subscription with a peer: a plain one is the Matter
-// subscription the peer granted, a sustained one establishes another
-// whenever its underlying one is lost ([SubscribeRequest.Sustain]).
-type Subscription struct {
-	reg *Subscriptions
-	// by is the interaction that established the subscription and holds it
-	// until it closes ([Interaction.register]); nil without one.
-	by      *Interaction
-	peer    exchange.PeerAddress
-	request SubscribeRequest
-	log     *slog.Logger
-
-	// ctx ends the subscription's work: Close cancels it.
-	ctx    context.Context
-	cancel context.CancelFunc
-	done   chan struct{}
-
-	// The registry's mu guards the three: whether a report is being read, and
-	// the timer that ends the subscription when the peer falls silent, nil
-	// while none runs. watch counts the timers, so that one that has fired
-	// and waited for the lock knows whether it is the current one.
-	reading bool
-	silence clock.Timer
-	watch   uint64
-
-	// mu guards the fields from id to reportsStarted.
-	mu                  sync.Mutex
-	id                  uint32
-	maxInterval         uint16
-	maxPeerResponseTime time.Duration
-	isClosed            bool
-	// compactPriming: the first report of the subscribe request is expected
-	// to be small ([primesCompactly]), so replacing the subscription costs
-	// little.
-	compactPriming bool
-	// reportsStarted counts the reports the peer began to send on the
-	// subscription.
-	reportsStarted int
-
-	// sustained is the state of a sustained subscription, nil for a
-	// plain one.
-	sustained *sustainedState
-}
-
-// NoSubscription is the id of a subscription the peer has not granted yet.
-const NoSubscription = ^uint32(0)
 
 // ID is the subscription id; [NoSubscription] for a sustained subscription
 // between underlying ones.

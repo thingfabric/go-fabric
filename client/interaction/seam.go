@@ -8,4 +8,5 @@ import "thingfabric.dev/go-fabric/internal/interactionseam"
 func init() {
 	interactionseam.PeerSubscription = (*Subscriptions).getPeer
 	interactionseam.Blocked = (*Subscriptions).isBlocked
+	interactionseam.SustainForNode = func(o *SustainOptions, node interactionseam.SustainNode) { o.node = node }
 }

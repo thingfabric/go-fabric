@@ -95,6 +95,9 @@ type Setting[T any] struct {
 // To is the setting v.
 func To[T any](v T) Setting[T] { return Setting[T]{value: v, given: true} }
 
+// Get is the setting's value and whether one is given.
+func (s Setting[T]) Get() (value T, given bool) { return s.value, s.given }
+
 // Or is the setting's value, other when it is left.
 func (s Setting[T]) Or(other T) T {
 	if s.given {

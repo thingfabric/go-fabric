@@ -306,8 +306,8 @@ func (p *thermostatPair) subscribePresets(ctx context.Context, t *testing.T) *pr
 	floor, ceiling := time.Duration(0), 60*time.Second
 	_, err := fabrictest.Subscribe(ctx, p.pair, interaction.SubscribeRequest{
 		Attributes:         []im.ConcreteAttributePath{p.attrPath(presetsAttribute)},
-		MinIntervalFloor:   &floor,
-		MaxIntervalCeiling: &ceiling,
+		MinIntervalFloor:   interaction.Interval(floor),
+		MaxIntervalCeiling: interaction.Interval(ceiling),
 		Updated: func(_ context.Context, rep *interaction.Report) error {
 			for i := range rep.Attributes {
 				if rep.Attributes[i].Path.Attribute != presetsAttribute {

@@ -155,5 +155,6 @@ func EventAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, event datat
 	return EventPath{Endpoint: ep, Cluster: cluster, Event: event, HasEndpoint: true, HasCluster: true, HasEvent: true}
 }
 
-// Interval is d as the pointer a [SubscribeRequest]'s interval bounds take.
-func Interval(d time.Duration) *time.Duration { return interaction.Interval(d) }
+// Interval is d as an interval bound of a [SubscribeRequest] or of
+// [SubscribeOptions].
+func Interval(d time.Duration) peer.Setting[time.Duration] { return interaction.Interval(d) }

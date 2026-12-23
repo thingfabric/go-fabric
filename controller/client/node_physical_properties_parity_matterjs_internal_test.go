@@ -97,7 +97,7 @@ func physicalNode(t *testing.T, at placement, utility uint64, clusters ...physic
 // whole seconds.
 func expectParams(t *testing.T, n *Node, floor, ceiling time.Duration, reqFloor, reqCeiling *time.Duration) {
 	t.Helper()
-	gotFloor, gotCeiling := n.IntervalBounds(reqFloor, reqCeiling)
+	gotFloor, gotCeiling := n.IntervalBounds(bound(reqFloor), bound(reqCeiling))
 	if gotFloor != floor {
 		t.Fatalf("floor %v, want %v", gotFloor, floor)
 	}

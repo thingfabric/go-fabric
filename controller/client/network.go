@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -439,9 +440,11 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		defer n.mu.RUnlock()
 		return n.defaultSub == d
 	}
+	part := n.icdSustainPart()
 	if !didRead {
-		sustain.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
+		part.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
+	sustainForNode(sustain, part)
 	// Once d is not the node's any more, its callbacks do nothing
 	// (NetworkClient.ts:164-237 at effbe2151).
 	alive := func(ctx context.Context) {
@@ -451,7 +454,6 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.noteICDActive()
 		n.queueAlive(ctx, d, true)
 	}
-	n.icdSustainHooks(sustain)
 	sreq.Updated = func(ctx context.Context, _ *Report) error { alive(ctx); return nil }
 	sreq.KeepaliveReceived = alive
 	sreq.Closed = func(ctx context.Context) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
@@ -940,11 +942,16 @@ func (n *Node) Seeded() bool {
 	return n.seeded
 }
 
-// icdSustainHooks gives the default subscription the ICD branches of the
-// sustained subscription (ClientNodeInteraction.ts:174, :178).
-func (n *Node) icdSustainHooks(sustain *interaction.SustainOptions) {
-	if n.icd != nil {
-		sustain.Wakefulness = n.icd.Wakefulness
-		sustain.PeerFed = n.icd.peerFed
+// sustainForNode gives a sustained subscription the node's part in it.
+//
+//nolint:errcheck,forcetypeassert // the seam names the type; a mismatch fails at package start
+var sustainForNode = interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))
+
+// icdSustainPart is the node's part in the ICD branches of the sustained
+// default subscription (ClientNodeInteraction.ts:174, :178).
+func (n *Node) icdSustainPart() interactionseam.SustainNode {
+	if n.icd == nil {
+		return interactionseam.SustainNode{}
 	}
+	return interactionseam.SustainNode{Wakefulness: n.icd.Wakefulness, PeerFed: n.icd.peerFed}
 }

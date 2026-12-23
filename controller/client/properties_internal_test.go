@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -22,6 +23,14 @@ import (
 )
 
 func dur(d time.Duration) *time.Duration { return &d }
+
+// bound is d as an interval bound, left for nil.
+func bound(d *time.Duration) peer.Setting[time.Duration] {
+	if d == nil {
+		return peer.Setting[time.Duration]{}
+	}
+	return Interval(*d)
+}
 
 // TestIntervalBounds is the table of PhysicalDeviceProperties.ts:64-164.
 func TestIntervalBounds(t *testing.T) {
@@ -56,7 +65,7 @@ func TestIntervalBounds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		logs := &logRecorder{}
-		floor, ceiling := intervalBounds(tc.p, tc.floor, tc.ceiling, func() float64 { return tc.rand }, slog.New(logs))
+		floor, ceiling := intervalBounds(tc.p, bound(tc.floor), bound(tc.ceiling), func() float64 { return tc.rand }, slog.New(logs))
 		if floor != tc.wantFloor || ceiling != tc.wantCeil {
 			t.Errorf("%s: %v, %v; want %v, %v", tc.name, floor, ceiling, tc.wantFloor, tc.wantCeil)
 		}
@@ -126,7 +135,7 @@ func TestProperties(t *testing.T) {
 	if !slices.Equal(p.DeviceTypes, []datatype.DeviceTypeID{dtAggregator, dtBridged, dtRootNode, dtPlug}) || len(p.RootEndpointServerList) != 6 {
 		t.Fatalf("device types %v server list %v", p.DeviceTypes, p.RootEndpointServerList)
 	}
-	floor, ceiling := n.IntervalBounds(nil, nil)
+	floor, ceiling := n.IntervalBounds(bound(nil), bound(nil))
 	if floor != 0 || ceiling != 2*time.Minute {
 		t.Fatalf("bounds %v %v", floor, ceiling)
 	}

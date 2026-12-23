@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `client/peer`: `Setting.Get`, the value of a setting and whether one is given.
 - `cluster/levelcontrol`: the optional attributes OnOffTransitionTime and DefaultMoveRate, served when `HeldConfig` or `PortConfig` sets them, or a device's `levelcontroldef.Declare` in its `Initial`. A MoveToLevel without a TransitionTime takes the first and a Move without a Rate the second, as in matter.js; a host's `LevelSource` or `Ramp` gets the command with the value filled in. A light whose `Initial` set one of them was served by the generated server without any level logic.
 - Reference daemon: `--th-observe` logs the fields of the OperationalCredentials and GeneralCommissioning commands it receives and of its answers, for a certification case whose test harness reads them; test material, off by default. The endpoint of `--otbr` serves NetworkCommissioning with the Thread feature over the same border router and lists the Secondary Network Interface device type.
 - `icd`: `Counter.Reserve(n)` takes the next n values of the Check-In counter at once and leaves storing it to the caller.
@@ -51,6 +52,10 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `client/interaction`: the interval bounds `SubscribeRequest.MinIntervalFloor` and `MaxIntervalCeiling` are a `client/peer.Setting[time.Duration]` in place of a pointer, and `Interval` returns one; `controller/client.SubscribeOptions`, `Interval` and `Node.IntervalBounds` follow. Migration: `client.Interval(d)` stays as it is; `&d` and `new(d)` become `client.Interval(d)`, nil the zero value. openccu-loom (0a386c9e), go-fabric-ui (1120007) and go-fabric-server (4e5a9e4) need no change; go-ha2fabric (fc8ace1) has one test that passes `new(time.Second)`.
+- **Break:** `client/interaction`: `SustainOptions` loses `BootstrapRead`, `Wakefulness` and `PeerFed`, which the client node of `controller/client` fills for its own subscription. No consumer sets them (openccu-loom 0a386c9e, go-ha2fabric fc8ace1, go-fabric-ui 1120007, go-fabric-server 4e5a9e4).
+- `client/interaction`: each subscription ends on a timer of its own when its peer falls silent; the registry no longer walks every subscription for every report.
+- `client/discovery`: a listener of the cache that panics is logged and the cache goes on.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.

@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // litTimings are SustainedSubscriptionTest.ts:46-50.
@@ -134,7 +135,7 @@ func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.Nod
 	r.t.Helper()
 	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: &SustainOptions{
-			Wakefulness: w, PeerFed: fed,
+			node: interactionseam.SustainNode{Wakefulness: w, PeerFed: fed},
 			ActiveChanged: func(_ context.Context, v bool) {
 				r.mu.Lock()
 				r.emissions = append(r.emissions, v)

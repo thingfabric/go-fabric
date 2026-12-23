@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -76,13 +77,13 @@ type SubscribeRequest struct {
 	// drop its own (ClientInteraction.ts:1044-1056). keepSubscriptions defaults
 	// to true (Subscribe.ts:44).
 	ReplaceSubscriptions bool
-	// MinIntervalFloor is the floor of the reporting interval; nil is
-	// [DefaultMinIntervalFloor] (ClientInteraction.ts:1059).
-	MinIntervalFloor *time.Duration
-	// MaxIntervalCeiling is the ceiling; nil is
+	// MinIntervalFloor is the floor of the reporting interval ([Interval]);
+	// left, it is [DefaultMinIntervalFloor] (ClientInteraction.ts:1059).
+	MinIntervalFloor clientpeer.Setting[time.Duration]
+	// MaxIntervalCeiling is the ceiling; left, it is
 	// [SubscriptionMaxIntervalPublisherLimit]
 	// (ClientInteraction.ts:1060).
-	MaxIntervalCeiling *time.Duration
+	MaxIntervalCeiling clientpeer.Setting[time.Duration]
 	// Updated receives each report with data, its chunks merged — the
 	// priming report too. An error is a failure of the caller's own
 	// processing: the priming report is answered INVALID_SUBSCRIPTION and
@@ -116,8 +117,8 @@ type SubscribeRequest struct {
 }
 
 // SustainOptions are how a subscription is kept alive
-// ([SubscribeRequest].Sustain) and the hooks the layer above takes part
-// with. The zero value retries on the default schedule and has no hook.
+// ([SubscribeRequest].Sustain). The zero value retries on the default
+// schedule and has no callback.
 type SustainOptions struct {
 	// Retries is the schedule it retries on: the attempts of one
 	// establishment, and the pause before it replaces a subscription the
@@ -130,16 +131,10 @@ type SustainOptions struct {
 	// [clock.RetrySchedule] says (review II, R3-api-3580, owner decisions
 	// 562, 566).
 	Retries clock.RetrySchedule
-	// BootstrapRead runs before an attempt until it succeeds — the hook of
-	// bootstrapWithRead (SustainedSubscription.ts:209-223), which the node
-	// layer fills; an error fails the attempt.
-	BootstrapRead func(ctx context.Context) error
 	// RefreshRequest rewrites the request before every attempt but the very
-	// first and again right after a successful bootstrap read — matter.js
-	// refreshRequest (subscription/ClientSubscribe.ts:32-39;
-	// SustainedSubscription.ts:205-208, :221-222), which the node layer
-	// fills to send its current DataVersionFilters and event minimum. It
-	// gets the request without its Sustain and rewrites the paths and
+	// first, so that it can send DataVersionFilters as they are then —
+	// matter.js refreshRequest (subscription/ClientSubscribe.ts:32-39;
+	// SustainedSubscription.ts:205-208, :221-222). It gets the request without its Sustain and rewrites the paths and
 	// filters; the interval bounds stay Subscribe's and the subscription
 	// keeps its callbacks.
 	RefreshRequest func(SubscribeRequest) SubscribeRequest
@@ -152,25 +147,14 @@ type SustainOptions struct {
 	// continues. matter.js maxEventNumberChanged
 	// (SustainedSubscription.ts:354-364).
 	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
-	// Wakefulness returns the peer's ICD wakefulness, nil while the peer is
-	// no registered ICD — matter.js icdWakefulness
-	// (ClientSubscribe.ts:51-56). It is asked again on every iteration, so a
-	// peer registered later or flipped SIT⇄LIT is honoured live: while it
-	// requires awaiting the subscription parks instead of retrying on a
-	// timer, holds the wakefulness while subscribed, and recreates itself on
-	// an operating-mode flip (SustainedSubscription.ts:116-337).
-	Wakefulness func() *icd.PeerWakefulness
-	// PeerFed registers fn for the start of a peer's ICD registration on the
-	// fabric, with the peer's node id — matter.js peerFed
-	// (SustainedSubscription.ts:600-605, FabricIcd peerFed); it returns the
-	// unsubscribe. Only a subscription without a Wakefulness uses it: on the
-	// peer's registration it is made anew, for the operating mode the
-	// registration states.
-	PeerFed func(fn func(peerNodeID datatype.NodeID)) (unsubscribe func())
+
+	// node is what the client node that owns the subscription takes part
+	// with (interactionseam.SustainForNode); zero for any other caller.
+	node interactionseam.SustainNode
 }
 
-// Interval returns d as a subscription interval bound.
-func Interval(d time.Duration) *time.Duration { return &d }
+// Interval is d as a subscription interval bound.
+func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return clientpeer.To(d) }
 
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
@@ -240,13 +224,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	if closed != nil {
 		return nil, closed
 	}
-	floor, ceiling := DefaultMinIntervalFloor, SubscriptionMaxIntervalPublisherLimit
-	if req.MinIntervalFloor != nil {
-		floor = *req.MinIntervalFloor
-	}
-	if req.MaxIntervalCeiling != nil {
-		ceiling = *req.MaxIntervalCeiling
-	}
+	floor, ceiling := req.intervals()
 	for _, d := range []time.Duration{floor, ceiling} {
 		if d < 0 || d/time.Second > maxIntervalSeconds {
 			return nil, fmt.Errorf("%w: interval %v is out of range", ErrMalformedRequest, d)
@@ -264,15 +242,20 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 		}
 	}
 	if req.Sustain != nil {
-		return c.sustain(peer, req, floor, ceiling)
+		return c.sustain(peer, req)
 	}
 	// The subscription joins the peer index and the active set in one
 	// registration, so no Close falls between the two and leaves a closed
 	// subscription in the active set (review II, R2-C2-conc-2101).
-	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, req.exchangeOptions(), func(s *Subscription) {
+	return c.subscribeOnce(ctx, sp, peer, req, req.exchangeOptions(), func(s *Subscription) {
 		c.subs.addPeer(s)
 		c.subs.addActive(s)
 	})
+}
+
+// intervals are the interval bounds the peer is asked for.
+func (r *SubscribeRequest) intervals() (floor, ceiling time.Duration) {
+	return r.MinIntervalFloor.Or(DefaultMinIntervalFloor), r.MaxIntervalCeiling.Or(SubscriptionMaxIntervalPublisherLimit)
 }
 
 // traceSubscribeRequest sets a subscribe span's request attributes.
@@ -306,7 +289,8 @@ func endSubscribe(sp tracing.Span, sub *Subscription, err error) {
 // subscribeOnce is the attempt of ClientInteraction.ts:1071-1146; add registers the
 // established subscription (see register). sp is the attempt's span,
 // which takes the exchange's attributes and the interval floor.
-func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
+func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
+	floor, ceiling := req.intervals()
 	if sp.Recording() {
 		sp.SetAttributes(slog.Int(contract.TraceMinInterval, int(floor/time.Second)))
 	}

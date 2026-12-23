@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -126,11 +127,11 @@ func encodeSubscribeOptions(o *SubscribeOptions) ([]byte, error) {
 	}
 	e.PutBool(tlv.ContextTag(2), o.NoFabricFilter)
 	e.PutBool(tlv.ContextTag(3), o.KeepSubscriptions)
-	if o.MinIntervalFloor != nil {
-		e.PutUint(tlv.ContextTag(4), uint64(o.MinIntervalFloor.Milliseconds())) //nolint:gosec // a bound is not negative
+	if d, given := o.MinIntervalFloor.Get(); given {
+		e.PutUint(tlv.ContextTag(4), uint64(d.Milliseconds())) //nolint:gosec // a bound is not negative
 	}
-	if o.MaxIntervalCeiling != nil {
-		e.PutUint(tlv.ContextTag(5), uint64(o.MaxIntervalCeiling.Milliseconds())) //nolint:gosec // a bound is not negative
+	if d, given := o.MaxIntervalCeiling.Get(); given {
+		e.PutUint(tlv.ContextTag(5), uint64(d.Milliseconds())) //nolint:gosec // a bound is not negative
 	}
 	_ = e.EndContainer()
 	return e.Bytes()
@@ -160,13 +161,18 @@ func decodeSubscribeOptions(n spec.Node) (*SubscribeOptions, error) {
 		spec.Bind(1, "events", false, &o.Events, spec.DecodeList(decodeEventPath)),
 		spec.Bind(2, "noFabricFilter", true, &o.NoFabricFilter, spec.DecodeBool),
 		spec.Bind(3, "keepSubscriptions", true, &o.KeepSubscriptions, spec.DecodeBool),
-		spec.Bind(4, "minIntervalFloor", false, &o.MinIntervalFloor, spec.DecodeOptional(decodeMillis)),
-		spec.Bind(5, "maxIntervalCeiling", false, &o.MaxIntervalCeiling, spec.DecodeOptional(decodeMillis)),
+		spec.Bind(4, "minIntervalFloor", false, &o.MinIntervalFloor, decodeInterval),
+		spec.Bind(5, "maxIntervalCeiling", false, &o.MaxIntervalCeiling, decodeInterval),
 	)
 	if err != nil {
 		return nil, err
 	}
 	return o, nil
+}
+
+func decodeInterval(n spec.Node) (peer.Setting[time.Duration], error) {
+	d, err := decodeMillis(n)
+	return Interval(d), err
 }
 
 func decodeMillis(n spec.Node) (time.Duration, error) {
@@ -242,17 +248,6 @@ func (o *SubscribeOptions) clone() *SubscribeOptions {
 	}
 	if o.Events != nil {
 		c.Events = slices.Clone(o.Events)
-	}
-	// The interval bounds are pointers: the copy gets its own, so a write
-	// through the caller's pointer changes neither the stored setting nor
-	// a clone handed out (review II, R2-P6-api-2356).
-	if o.MinIntervalFloor != nil {
-		v := *o.MinIntervalFloor
-		c.MinIntervalFloor = &v
-	}
-	if o.MaxIntervalCeiling != nil {
-		v := *o.MaxIntervalCeiling
-		c.MaxIntervalCeiling = &v
 	}
 	return &c
 }

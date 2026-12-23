@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -181,6 +182,12 @@ func (r *Subscriptions) anyReadingLocked() bool {
 		}
 	}
 	return false
+}
+
+// ForNode is o with the part a client node takes in the subscription.
+func ForNode(o SustainOptions, node interactionseam.SustainNode) *SustainOptions {
+	o.node = node
+	return &o
 }
 
 // DefaultSustainRetries is the default sustained schedule, for the
