@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `device`, `endpoint`: a host may state the UniqueID of a bridged device, `UniqueId` in the `Initial` of a `bridgeddevicebasicinformationdef.Declare` or in `endpoint.Spec.BridgedBasicInformation`; `device.New` refused it before, and a `Spec` that set it was served the derived value. Without one the derived value stays as it was. Refused are an empty value and one over 32 bytes (`core.CheckBridgedUniqueID`, `core.ErrBridgedIdentity`) and one another bridged endpoint of the node serves (`endpoint.ErrUniqueIDShared`). Another value under the same StableKey is a new instance of the endpoint. When to state it: `docs/guides/embed-in-a-daemon.md` §3.
 - `im`: `StatusOf(err)`, the Interaction Model status an error answers with: the one it carries (`StatusCodeError`), FAILURE otherwise.
 - `client/peer`: `Setting.Get`, the value of a setting and whether one is given.
 - `cluster/levelcontrol`: the optional attributes OnOffTransitionTime and DefaultMoveRate, served when `HeldConfig` or `PortConfig` sets them, or a device's `levelcontroldef.Declare` in its `Initial`. A MoveToLevel without a TransitionTime takes the first and a Move without a Rate the second, as in matter.js; a host's `LevelSource` or `Ramp` gets the command with the value filled in. A light whose `Initial` set one of them was served by the generated server without any level logic.

@@ -371,7 +371,8 @@ func (e *Endpoint) endpointState() *endpointState {
 
 // SameInstance reports whether e serves the instance prev served: false
 // when the assembler bound both to a key and the host put a new instance
-// behind the key in between ([Spec.Instance]), or when they serve
+// behind the key in between ([Spec.Instance]) or gave it another UniqueID
+// ([Spec.BridgedBasicInformation]), or when they serve
 // different keys. An endpoint the assembler did not bind to a key — the
 // root, the Aggregator, a bare one — is never a new instance. The bridge
 // announces an endpoint whose instance changed as it announces an added
@@ -441,7 +442,9 @@ type endpointState struct {
 	// instance is the [Spec.Instance] the state was bound for; assembled
 	// is set on a state the registry bound (never on a bare endpoint's
 	// private one). The registry's mu guards instance.
+	// uniqueID is the UniqueID it was bound for; it never changes.
 	instance  any
+	uniqueID  string
 	assembled bool
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
@@ -553,8 +556,8 @@ func newEndpointState(clk clock.Clock) *endpointState {
 // DataVersion trackers, first read at a new random value (as matter.js
 // samples a new version per Datasource, Datasource.ts:763 at effbe2151),
 // no kept servers, and s's key state.
-func (s *endpointState) renewed(instance any) *endpointState {
-	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
+func (s *endpointState) renewed(instance any, uniqueID string) *endpointState {
+	return &endpointState{keyState: s.keyState, instance: instance, uniqueID: uniqueID, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 }
 
 // bumpWritten advances s's version of clusterID after a write changed
@@ -666,7 +669,9 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // stateFor returns the state for key, creating it on first use, and the
 // instance the host put behind it ([Spec.Instance]). The returned pointer
 // is stable for key across the registry's lifetime while the instance
-// stays. For a new instance it returns a renewed state ([endpointState.renewed]).
+// stays. For a new instance, or another uniqueID — another device by the
+// identity the wire knows it by — it returns a renewed state
+// ([endpointState.renewed]).
 // What the call would change in the registry — the first use's state, an
 // instance adopted by a state served without one, a new instance's state —
 // is install: the caller runs it at the topology's commit
@@ -674,13 +679,13 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // it was (issue #605). install is nil when nothing is to be installed.
 // first reports the first use's state: no other topology reaches it
 // before its install.
-func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func(), first bool) {
+func (r *endpointStateRegistry) stateFor(key SourceKey, instance any, uniqueID string) (st *endpointState, install func(), first bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.states[key]
 	if s == nil {
 		s = newEndpointState(r.clock)
-		s.instance, s.assembled = instance, true
+		s.instance, s.uniqueID, s.assembled = instance, uniqueID, true
 		return s, func() {
 			r.mu.Lock()
 			if r.states[key] == nil {
@@ -689,7 +694,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			r.mu.Unlock()
 		}, true
 	}
-	if !newInstance(s.instance, instance) {
+	if s.uniqueID == uniqueID && !newInstance(s.instance, instance) {
 		if s.instance != nil || instance == nil {
 			return s, nil, false
 		}
@@ -701,7 +706,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			r.mu.Unlock()
 		}, false
 	}
-	fresh := s.renewed(instance)
+	fresh := s.renewed(instance, uniqueID)
 	return fresh, func() {
 		r.mu.Lock()
 		if r.states[key] == s {
