@@ -581,7 +581,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 275,
+    "line": 317,
     "citation": "LevelControlServer.ts:190-200",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
@@ -590,7 +590,7 @@
   },
   {
     "file": "cluster/levelcontrol/scenes.go",
-    "line": 36,
+    "line": 38,
     "citation": "LevelControlServer.ts:299-306",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "at": "effbe2151",
@@ -1068,7 +1068,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 118,
+    "line": 119,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "effbe2151",
@@ -1078,7 +1078,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 361,
+    "line": 362,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "effbe2151",
