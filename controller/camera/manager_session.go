@@ -230,11 +230,7 @@ func (s *sessionStart) resolveVideo(ctx context.Context) (*resolvedStream, error
 		missing.Reason, missing.Feature = ReasonFeature, featureName(csdef.FeatureVideo)
 		return nil, unavailable(missing)
 	}
-	codecs := make([]csdef.VideoCodecEnum, len(s.st.rateDistortionPoints))
-	for i, p := range s.st.rateDistortionPoints {
-		codecs[i] = p.codec
-	}
-	codec, err := preferredVideoCodec(codecs, s.sdp, s.args.videoCodecs)
+	codec, err := preferredVideoCodec(s.st.codecs(), s.sdp, s.args.videoCodecs)
 	if err != nil {
 		return nil, err
 	}
