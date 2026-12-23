@@ -203,15 +203,15 @@ func TestNetworkProfilesForMedium(t *testing.T) {
 }
 
 // TestSemaphoreParity: the cooldown between grants and the slot timeout
-// of matter.js's Semaphore (Semaphore.ts:85-95, :149-188), and Clear and
-// Close failing the waiters (:224-255).
+// of matter.js's Semaphore (Semaphore.ts:85-95, :149-188), and Close
+// failing the waiters (:250-255).
 func TestSemaphoreParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	t.Run("cooldown", func(t *testing.T) {
 		t.Parallel()
 		fake := clocktest.New(time.Unix(1, 0))
-		s := NewSemaphore(fake, "t", 4, 100*time.Millisecond, 0)
+		s := NewSemaphore(fake, 4, 100*time.Millisecond, 0)
 		first, err := s.Obtain(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -238,7 +238,7 @@ func TestSemaphoreParity(t *testing.T) {
 	t.Run("timeout releases a slot", func(t *testing.T) {
 		t.Parallel()
 		fake := clocktest.New(time.Unix(1, 0))
-		s := NewSemaphore(fake, "t", 1, 0, 10*time.Second)
+		s := NewSemaphore(fake, 1, 0, 10*time.Second)
 		if _, err := s.Obtain(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +253,7 @@ func TestSemaphoreParity(t *testing.T) {
 	})
 	t.Run("close fails the waiters and later requests", func(t *testing.T) {
 		t.Parallel()
-		s := NewSemaphore(nil, "t", 1, 0, 0)
+		s := NewSemaphore(nil, 1, 0, 0)
 		held, _ := s.Obtain(ctx)
 		defer held.Close()
 		errc := make(chan error, 1)
@@ -272,7 +272,7 @@ func TestSemaphoreParity(t *testing.T) {
 	})
 	t.Run("an abandoned wait leaves the queue", func(t *testing.T) {
 		t.Parallel()
-		s := NewSemaphore(nil, "t", 1, 0, 0)
+		s := NewSemaphore(nil, 1, 0, 0)
 		held, _ := s.Obtain(ctx)
 		cctx, cancel := context.WithCancel(ctx)
 		errc := make(chan error, 1)

@@ -18,10 +18,10 @@ import (
 
 // bridgedInfoAssembler are the BridgedDeviceBasicInformation attributes a
 // declaration's Initial may not state: Reachable is [Device.SetReachable]'s,
-// UniqueId and ConfigurationVersion the assembler's, and the rest are
-// attributes the bridged server does not serve.
+// ConfigurationVersion the assembler's, and the rest are attributes the
+// bridged server does not serve.
 var bridgedInfoAssembler = []datatype.AttributeID{
-	bdbidef.AttrReachable, bdbidef.AttrUniqueId, bdbidef.AttrConfigurationVersion,
+	bdbidef.AttrReachable, bdbidef.AttrConfigurationVersion,
 	bdbidef.AttrDataModelRevision, bdbidef.AttrLocation, bdbidef.AttrLocalConfigDisabled,
 	bdbidef.AttrCapabilityMinima, bdbidef.AttrSpecificationVersion, bdbidef.AttrMaxPathsPerInvoke,
 }
@@ -29,7 +29,7 @@ var bridgedInfoAssembler = []datatype.AttributeID{
 // declareBridgedBasicInformation takes a bridgeddevicebasicinformationdef
 // Declare's Initial: what the host states of the bridged device, which the
 // assembler serves ahead of its fallbacks ([endpoint.Spec.
-// BridgedBasicInformation]). The assembler mounts the server itself, so
+// BridgedBasicInformation]), the UniqueID of its own among them. The assembler mounts the server itself, so
 // everything else a declaration carries — Features, HostServer, OnWrite,
 // a handler, extra elements — is refused, as is an attribute the assembler
 // or [Device.SetReachable] owns (review II, R2-P5-apidev-02, decision 143).
@@ -69,8 +69,8 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 	err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil)
 	if err == nil {
-		// A VendorID or ProductID is a device identity, refused as
-		// matter.js refuses it (core.CheckBridgedVendorID, W2-D5c).
+		// A VendorID, ProductID or UniqueID is a device identity
+		// (core.ErrBridgedIdentity).
 		switch id {
 		case bdbidef.AttrVendorId:
 			if vid, ok := v.(datatype.VendorID); ok {
@@ -79,6 +79,10 @@ func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 		case bdbidef.AttrProductId:
 			if pid, ok := v.(uint16); ok {
 				err = core.CheckBridgedProductID(pid, true)
+			}
+		case bdbidef.AttrUniqueId:
+			if uid, ok := v.(string); ok {
+				err = core.CheckBridgedUniqueID(uid, true)
 			}
 		}
 	}

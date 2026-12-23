@@ -118,7 +118,7 @@ not end it, any change of the code does.
 `overlap.json`, `parallel.tsv`, `notices.tsv` and `plants.tsv`; read every
 declared file, and every row of `compared.tsv` and `reads.tsv` whose source file
 moved, again; record the result in `notes/parity/pin-lifts.md`. Put the commit
-the lift leaves at the front of `earlierMatter` or `earlierChip` in
+the lift leaves at the front of `earlier` in
 `script/citecheck/stalecheck.go`, then `make cite-report`: `stale.json` lists the
 references whose lines still fit the old commit, with the line the code has now.
 The weekly job

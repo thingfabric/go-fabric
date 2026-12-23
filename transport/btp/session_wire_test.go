@@ -13,9 +13,9 @@ import (
 
 // newWireCentral is a central with segments of 20 bytes and the given window,
 // whose writes are recorded.
-func newWireCentral(t *testing.T, window uint8, cb Callbacks) (*Session, *fakeClock) {
+func newWireCentral(t *testing.T, window uint8, cb Callbacks) (s *Session, clk *fakeClock) {
 	t.Helper()
-	clk := newFakeClock()
+	clk = newFakeClock()
 	s, err := NewCentral(EncodeHandshakeResponse(HandshakeResponse{Version: 4, ATTMTU: MinimumATTMTU, WindowSize: window}),
 		cb, MinimumATTMTU, Options{TimeSource: clk})
 	if err != nil {

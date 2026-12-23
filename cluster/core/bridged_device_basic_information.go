@@ -264,8 +264,8 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 
 // checkBridgedConfig refuses a description the server cannot serve.
 func checkBridgedConfig(cfg BridgedConfig) error {
-	if cfg.UniqueID == "" {
-		return errors.New("core: BridgedDeviceBasicInformation Config.UniqueID must be non-empty")
+	if err := CheckBridgedUniqueID(cfg.UniqueID, true); err != nil {
+		return err
 	}
 	return CheckBridgedVendorID(cfg.VendorID, cfg.VendorID != 0)
 }
@@ -440,8 +440,9 @@ func validateBridgedBasicInfoAttributes(cfg BridgedConfig, log *slog.Logger) {
 	}
 }
 
-// ErrBridgedIdentity is the refusal of a VendorID or ProductID that is
-// no device identity ([CheckBridgedVendorID], [CheckBridgedProductID]).
+// ErrBridgedIdentity is the refusal of a VendorID, ProductID or UniqueID
+// that is no device identity ([CheckBridgedVendorID],
+// [CheckBridgedProductID], [CheckBridgedUniqueID]).
 var ErrBridgedIdentity = errors.New("core: BridgedDeviceBasicInformation identity")
 
 // CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4 —
@@ -461,6 +462,17 @@ func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
 func CheckBridgedProductID(id uint16, stated bool) error {
 	if stated && id == 0 {
 		return fmt.Errorf("%w: ProductID 0", ErrBridgedIdentity)
+	}
+	return nil
+}
+
+// CheckBridgedUniqueID refuses a stated UniqueID that is empty: it names no
+// device. matter.js serves an empty one
+// (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43
+// at effbe2151 creates one only for undefined).
+func CheckBridgedUniqueID(id string, stated bool) error {
+	if stated && id == "" {
+		return fmt.Errorf("%w: UniqueID is empty", ErrBridgedIdentity)
 	}
 	return nil
 }

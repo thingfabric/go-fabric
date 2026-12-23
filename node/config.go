@@ -77,8 +77,9 @@ type Config struct {
 	// setting. A boot with rotation neither reads nor writes the UniqueID
 	// the store pins ([BasicInformation].UniqueID), so the next boot
 	// without it serves the value pinned before. A host's own
-	// [BasicInformation].UniqueID is served as it is, rotation or not, and
-	// a host that assembles its endpoints itself ([Config].Snapshotter)
+	// [BasicInformation].UniqueID and the UniqueID a bridged device states
+	// are served as they are, rotation or not, and a host that assembles
+	// its endpoints itself ([Config].Snapshotter)
 	// sets endpoint.Config.UniqueIDSalt on its own assembler. Never set it
 	// in production: Apple Home and Google Home recognise a bridge's
 	// accessories by their UniqueIDs across restarts.

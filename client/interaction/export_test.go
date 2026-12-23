@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -47,7 +48,7 @@ func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 // closes connecting when called and returns once release is called, then
 // connects as p does. The test seam
 // of ClientInvokeTest.ts:838-848 at effbe2151, which replaces
-// exchangeProvider.connect the same way. p's MaxPathsPerInvoke stays.
+// exchangeProvider.connect the same way. p's Limits stay.
 func HoldConnect(p Provider) (held Provider, connecting <-chan struct{}, release func()) {
 	h := &heldConnect{Provider: p, connecting: make(chan struct{}), released: make(chan struct{})}
 	var once sync.Once
@@ -61,7 +62,7 @@ type heldConnect struct {
 	called     sync.Once
 }
 
-func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
+func (h *heldConnect) Connect(ctx context.Context, opts clientpeer.ExchangeOptions) error {
 	h.called.Do(func() { close(h.connecting) })
 	<-h.released
 	return h.Provider.Connect(ctx, opts)
@@ -70,7 +71,7 @@ func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
 // spyNetworkSelect (:422-436 at effbe2151), which captures each id
-// NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
+// NetworkProfiles.select receives. p's Limits and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}
 	return r, func() []string {
@@ -86,7 +87,7 @@ type networkRecorder struct {
 	networks []string
 }
 
-func (r *networkRecorder) InitiateExchange(ctx context.Context, opts ExchangeOptions) (*exchange.Exchange, error) {
+func (r *networkRecorder) InitiateExchange(ctx context.Context, opts clientpeer.ExchangeOptions) (*exchange.Exchange, error) {
 	r.mu.Lock()
 	r.networks = append(r.networks, opts.Network)
 	r.mu.Unlock()

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -198,7 +199,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		err = site.Run(ctx, func(ctx context.Context) error {
 			if x == nil {
 				var err error
-				if x, err = fabrictestseam.PairOf(p).Interaction().Provider().InitiateExchange(ctx, interaction.ExchangeOptions{}); err != nil {
+				if x, err = fabrictestseam.PairOf(p).Interaction().Provider().InitiateExchange(ctx, peer.ExchangeOptions{}); err != nil {
 					return err
 				}
 			}

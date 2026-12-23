@@ -18,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/outbox"
@@ -345,6 +347,28 @@ func (n *Node) propertiesLocked() Properties {
 		n.props = &p
 	}
 	return *n.props
+}
+
+// pathLimits are the numbers of paths the node states in the CapabilityMinima
+// of its BasicInformation, 0 for one it does not.
+func (n *Node) pathLimits() (l peer.PathLimits) {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	bi := readyCluster(n.s.root, basicinformation.ClusterID)
+	if bi == nil {
+		return l
+	}
+	minima, err := spec.DecodeStruct[basicinformation.CapabilityMinimaStruct](bi.cache.values[basicinformation.AttrCapabilityMinima])
+	if err != nil {
+		return l
+	}
+	if v := minima.ReadPathsSupported; v != nil {
+		l.Read = int(*v)
+	}
+	if v := minima.SubscribePathsSupported; v != nil {
+		l.Subscribe = int(*v)
+	}
+	return l
 }
 
 // IntervalBounds are the reporting interval bounds of a subscription to the

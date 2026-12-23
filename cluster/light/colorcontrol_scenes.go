@@ -95,9 +95,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		}
 	}
 	s.stopAllColorMovement()
-	if err := s.setEnhancedColorMode(ctx, mode); err != nil {
-		return err
-	}
+	s.setEnhancedColorMode(ctx, mode)
 	return move(ctx)
 }
 

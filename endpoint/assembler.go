@@ -65,8 +65,8 @@ type Config struct {
 	// A node passes its own (node.Config.Clock).
 	Clock clock.Clock
 	// UniqueIDSalt is mixed into the UniqueID of every bridged endpoint
-	// (BridgedDeviceBasicInformation). The zero value — the default and
-	// the only production setting — keeps each endpoint's UniqueID a
+	// whose host states none ([Spec.BridgedBasicInformation]). The zero value — the default and
+	// the only production setting — keeps each such UniqueID a
 	// stable function of its [Spec.StableKey]. A non-zero salt is a
 	// development aid: a fresh one per start makes a controller see new
 	// devices every time. Never set it in production: Apple Home and
@@ -263,7 +263,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		ProductID: a.cfg.ProductID,
 	}
 
-	run := &assemblyRun{seen: make(map[SourceKey]struct{}), gen: gen}
+	run := &assemblyRun{seen: make(map[SourceKey]struct{}), uniqueIDs: make(map[string]uniqueIDHolder), gen: gen}
 	for _, snap := range snapshots {
 		if snap.Scope == "" {
 			return nil, errors.New("endpoint: snapshot Scope is required")
@@ -380,6 +380,11 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if err := checkBridgedInfo(spec, part); err != nil {
 		return nil, err
 	}
+	if servesBridgedInfo(spec, part) {
+		if err := run.claimUniqueID(a.cfg.UniqueIDSalt, spec); err != nil {
+			return nil, err
+		}
+	}
 	if err := checkIdentifyType(spec); err != nil {
 		return nil, err
 	}
@@ -491,12 +496,13 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 }
 
 // assemblyRun is what one [Assembler.Assemble] collects while it builds:
-// the keys its specs claimed, and the installs and restores of the
+// the keys and UniqueIDs its specs claimed, and the installs and restores of the
 // per-key state that wait for the topology's commit ([Topology.Commit]).
 type assemblyRun struct {
-	seen     map[SourceKey]struct{}
-	restores []func()
-	gen      uint64 // the assembly's number, stamped on its endpoints
+	seen      map[SourceKey]struct{}
+	uniqueIDs map[string]uniqueIDHolder
+	restores  []func()
+	gen       uint64 // the assembly's number, stamped on its endpoints
 }
 
 // claimKey holds the contract of [Spec.StableKey] — every spec of the
@@ -525,10 +531,6 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 // restored here: the topology a bridge serves before it commits it
 // already carries the restored values (P10S-fsm-7101).
 func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, part bool) *endpointState {
-	st, install, first := a.states.stateFor(spec.StableKey, instance)
-	if install != nil {
-		run.restores = append(run.restores, install)
-	}
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
 	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
@@ -537,6 +539,10 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, pa
 		description.Reachable = reachable()
 	} else {
 		description.Reachable = true
+	}
+	st, install, first := a.states.stateFor(spec.StableKey, instance, description.UniqueID)
+	if install != nil {
+		run.restores = append(run.restores, install)
 	}
 	restore := func() {
 		// The IdentifyType the Spec states, from the commit on: a new

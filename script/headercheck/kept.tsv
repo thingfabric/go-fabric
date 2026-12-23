@@ -40,6 +40,9 @@ client/jcm/doc.go	connectedhomeip	src/credentials/jcm/TrustVerification.h
 client/jcm/doc.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.cpp
 client/jcm/doc.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h
 client/jcm/trust.go	connectedhomeip	src/credentials/jcm/TrustVerification.cpp
+client/peer/initial_contact.go	matter.js	packages/protocol/src/peer/InitialContactSchedule.ts
+client/peer/reboot_armer.go	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts
+client/peer/semaphore.go	matter.js	packages/general/src/util/Semaphore.ts
 cluster/camera/pushurl.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp
 cluster/core/ecosystem_information.go	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp
 cluster/light/attribute_scalers.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts

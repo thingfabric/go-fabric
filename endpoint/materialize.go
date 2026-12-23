@@ -354,6 +354,15 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 	})
 }
 
+// bridgedUniqueID is the UniqueID a bridged endpoint serves: the one the host
+// stated, salt or not, else the hash of its key.
+func bridgedUniqueID(salt [16]byte, key SourceKey, stated *string) string {
+	if stated != nil {
+		return *stated
+	}
+	return uniqueIDSalted(salt, key)
+}
+
 // uniqueIDSalted derives a stable 32-character hex string from the
 // endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
 // "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.3 requires a
@@ -520,8 +529,8 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 // bridgedDescription is the BridgedDeviceBasicInformation description of
 // an endpoint with key, the host's vendorName, what the host stated and its
 // friendlyName, its written labels stored through save: the attributes the
-// host stated and nothing the module derives, and the UniqueID of key
-// under salt.
+// host stated, and of the module's own only a UniqueID where none is stated
+// ([bridgedUniqueID]).
 func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
 	cfg := mattercore.BridgedConfig{
 		Logger:          logger,
@@ -529,7 +538,7 @@ func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated 
 		NodeLabel:       truncateLabel(friendlyName),
 		NodeLabelStated: stated.NodeLabel != nil,
 		SaveNodeLabel:   save,
-		UniqueID:        uniqueIDSalted(salt, key),
+		UniqueID:        bridgedUniqueID(salt, key, stated.UniqueId),
 	}
 	applyStatedBridgedInfo(&cfg, stated)
 	return cfg

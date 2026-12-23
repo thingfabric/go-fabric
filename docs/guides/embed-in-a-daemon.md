@@ -160,10 +160,12 @@ what the host states and nothing the module derives: `Options.Name` is the
 NodeLabel, `Options.Vendor` the VendorName, and every other identifier is a
 `bridgeddevicebasicinformationdef.Declare{Initial: …}` beside the device's
 other declarations (VendorId, ProductId, ProductName, ProductLabel,
-SerialNumber). The module adds Reachable and UniqueID of its own. So does
-matter.js: its bridged server backfills UniqueID alone and reads nothing of
-the root's BasicInformation (`BridgedDeviceBasicInformationServer.ts:39-43`,
-`:80-87` at `db91886c`). Which identifiers to state is the host's decision.
+SerialNumber, UniqueId). The module adds Reachable, and a UniqueID where the
+host states none. So does matter.js: its bridged server backfills UniqueID
+alone and reads nothing of the root's BasicInformation
+(`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43`,
+`BridgedDeviceBasicInformationServer.ts:80-87` at `effbe2151`). Which
+identifiers to state is the host's decision.
 Two matter.js-based bridges show what is stated in practice. matter.js's own
 example states NodeLabel, ProductName, ProductLabel, SerialNumber and
 Reachable (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:93-99` at
@@ -176,6 +178,41 @@ UniqueID, beside its version attributes
 SerialNumber, NodeLabel and Reachable. The v0.37.0 migration note's advice to state ProductId has no
 reference behind it. Whether Apple Home needs any of these fields to build
 a bridged accessory's services is not verified (issue 754).
+
+**When to state the UniqueID.** The one the module derives is a hash of the
+device's stable key: the same after every restart, and enough for a device
+only this bridge knows. State it when the device has one that others know it
+by. A bridge for real Matter devices passes on the UniqueID the device serves
+in its own BasicInformation, or the one another bridge already serves for it,
+so that a controller which meets the device on both paths can tell that it is
+one:
+
+```go
+uid := "4f1c…" // read from the device itself
+dev, err := device.New(ctx, device.OnOffLightType(), device.Options{StableKey: key},
+	bridgeddevicebasicinformationdef.Declare{
+		Initial: bridgeddevicebasicinformationdef.Patch{UniqueId: &uid},
+	})
+```
+
+A host that writes its own `endpoint.Spec` sets the same field in
+`Spec.BridgedBasicInformation`.
+
+- The value is 1 to 32 bytes; `device.New` refuses another one with
+  `device.ErrConfiguration`.
+- No two bridged devices of a node serve the same one, stated or derived:
+  the assembly refuses the second with `endpoint.ErrUniqueIDShared`, which
+  `Aggregator().Add` returns. The node goes on serving what it served, and the
+  host takes the refused device out with `Remove`; until then every later
+  reassembly is refused as well.
+- It holds for the life of the device. A controller may take another value for
+  a new device and show it twice, so state it from the first start on: a
+  device that ran with the derived one changes its identity once when the
+  host begins to state its own. Under an unchanged stable key the endpoint
+  keeps its number and what controllers wrote to it, and counts as a new
+  instance: every cluster gets a new DataVersion and the running
+  subscriptions are sent the endpoint again. The diagnostic report names it
+  [`unique-id-changed`](troubleshooting.md#unique-id-changed).
 
 **v0.10.8 and the battery.** `powersourcedef.Declare` on an ElectricalSensor
 needs `v0.10.9`, which carries this cookbook's facade fix (CHANGELOG
