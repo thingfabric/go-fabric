@@ -81,13 +81,7 @@ const (
 // 35 s, as matter.js's maxPeerResponseTimeOf for such a channel (MRP.ts:90-92,
 // :111-113 at effbe2151). route is where the wait's message went (nil: a
 // UDP peer).
-//
-// A test may pin the bound through reporter.chunkTimeoutOverride;
-// zero means derive it.
 func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.SessionID) time.Duration {
-	if d := b.reports.chunkTimeout(); d > 0 {
-		return d
-	}
 	if !usesMRP(route) {
 		return max(chunkStatusResponseReliable, chunkStatusResponseExpectedProcessing) + chunkStatusResponseBuffer
 	}

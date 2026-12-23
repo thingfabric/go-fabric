@@ -349,7 +349,6 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 73
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {

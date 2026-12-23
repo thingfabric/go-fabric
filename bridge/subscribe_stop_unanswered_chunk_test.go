@@ -31,7 +31,6 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(30 * time.Second)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, nil)
@@ -89,7 +88,6 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 94
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(30 * time.Second)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		mgr := subscription.NewManager(subscription.Config{}, nil)

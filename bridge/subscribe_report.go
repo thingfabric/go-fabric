@@ -829,12 +829,6 @@ func (b *Bridge) recordOngoingReport(st *reportState, sub *subscription.Subscrip
 	}
 }
 
-// reportAnswerBoundForTests, when set, replaces the bound of
-// [Bridge.awaitReportAnswer] — set by this package's tests only, so the
-// many that leave a report unanswered do not wait out the production bound.
-// Zero in production.
-var reportAnswerBoundForTests time.Duration
-
 // awaitReportAnswer waits for the peer's StatusResponse to an ongoing
 // report's last message, armed by [Bridge.sendInitiatedReportArmed]:
 // answered with its status, or not — the wait ran out, or it was disarmed
@@ -852,9 +846,6 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 	// BD-Matter-Subscription-ReportWaitBound); whether it can come out
 	// shorter than matter.js's is not established.
 	timeout := b.chunkStatusResponseTimeout(target.src, target.sessionID)
-	if reportAnswerBoundForTests > 0 && b.reports.chunkTimeoutOverride == 0 {
-		timeout = reportAnswerBoundForTests
-	}
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
 	defer b.disarmStatusResponseWait(reportExchangeKey(target.sessionID, exchangeID))
