@@ -217,8 +217,8 @@ type OTARequestorConfig struct {
 	// (:1390, default 2 min; lowering it does not conform).
 	MinimumApplyDelay time.Duration
 	// AnnouncedUpdateQueryDelay is the wait after an announcement other than a
-	// simple one; 0 is a random 1-600 s, so that the nodes of a fabric that are
-	// announced to together do not query at once.
+	// simple one; 0 is a random 1-600 s, which spreads the queries of many nodes that
+	// hear the same announcement.
 	AnnouncedUpdateQueryDelay time.Duration
 	// TimeSource is the requestor's clock; nil is [clock.System].
 	TimeSource clock.Clock

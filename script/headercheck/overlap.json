@@ -544,20 +544,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts",
     "windows": "a95a00be"
-   },
-   {
-    "hash": "40b2261f689581ca",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "windows": "40b2261f"
-   },
-   {
-    "hash": "a8a27149dea3b672",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "windows": "e001537595d01950d697a90169575a64"
    }
   ],
   "cluster/core/ota_provider.go": [
@@ -3277,20 +3263,6 @@
     "windows": "718b835a"
    },
    {
-    "hash": "e54f4b059e09bab1",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts",
-    "windows": "e54f4b05"
-   },
-   {
-    "hash": "1a696ae9d834b8cf",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts",
-    "windows": "475838d7f97a42ae"
-   },
-   {
     "hash": "ca2e58a1986c0540",
     "words": 7,
     "source": "matter.js",
@@ -3310,13 +3282,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "windows": "d17021232f42b03549915ae2"
-   },
-   {
-    "hash": "9f5d1853fe789bd7",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "windows": "9f5d1853"
    }
   ],
   "cluster/core/ota_provider.go": [

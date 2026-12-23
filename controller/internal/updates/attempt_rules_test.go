@@ -176,9 +176,9 @@ func TestManagerConsentReplacedKeepsTheOldOffersApplyRight(t *testing.T) {
 	}
 }
 
-// TestManagerApplyUnderATokenOfAnEndedAttemptProceeds: the token of an attempt
-// that ended is an unknown one, so an apply of a version under it is allowed,
-// and one of version 0 is not.
+// TestManagerApplyUnderATokenOfAnEndedAttemptProceeds: once its attempt is over, a
+// token is an unknown one: an apply of a version under it is allowed, and one of
+// version 0 is not.
 func TestManagerApplyUnderATokenOfAnEndedAttemptProceeds(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
