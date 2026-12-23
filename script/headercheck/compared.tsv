@@ -669,7 +669,6 @@ cluster/energy/waterheater.go	connectedhomeip	src/app/clusters/water-heater-mana
 cluster/jointfabric/datastore.go	connectedhomeip	src/app/server/JointFabricDatastore.h	683-688	portion	the statements of the lines
 cluster/spec/json.go	connectedhomeip	examples/chip-tool/commands/clusters/CustomArgument.h	32-36, 59-82	portion	the statements of the lines
 cluster/spec/spectest/spectest.go	matter.js	packages/model/src/aspects/Quality.ts	250-262	portion	the statements of the lines
-cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	104-145	portion	the statements of the lines
 controller/controller.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	87-122	portion	the statements of the lines
 controller/controller.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	66-150	portion	the statements of the lines
 controller/dcl/snapshot/vendors.go	matter.js	packages/protocol/src/dcl/SeedTypes.ts	7-11, 24-32	portion	the statements of the lines

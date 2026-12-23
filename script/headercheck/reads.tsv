@@ -2150,8 +2150,8 @@ script/clustergen/hull.go	ac4312c9af84	mirrors behaviour	matter.js	packages/node
 script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
 script/clustergen/ports_camera.go	7f4f8c8f2ea9	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
-script/clustergen/ports_device.go	c3633574e9bb	mirrors behaviour	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	passages	-
-script/clustergen/ports_jointfabric.go	68d4f3d802a6	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
+script/clustergen/ports_device.go	3bdba37be467	mirrors behaviour	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	passages	-
+script/clustergen/ports_jointfabric.go	fc3b872f8ec5	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	0315f7d0b6e8	mirrors behaviour	-	-	whole	-
 script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
