@@ -1,16 +1,8 @@
 {
   "namesNothing": {
     "code": 5731,
-    "docs": 868,
+    "docs": 867,
     "test": 3522
   },
-  "findings": [
-    {
-      "class": "EMPTY",
-      "file": "notes/parity/by_design.md",
-      "line": 11077,
-      "citation": "Peers.ts:753",
-      "construct": "try"
-    }
-  ]
+  "findings": []
 }

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12998,
+  "entry_points": 13003,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30112,
+    "total_exported": 30116,
     "reachable": 22865,
-    "whitelisted": 7231,
+    "whitelisted": 7235,
     "unreachable": 16
   },
   "by_package": [
@@ -12090,28 +12090,28 @@
       "identifier": "TestMessageExchangeAckWaitAbort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 547
+      "line": 581
     },
     {
       "package": "client/exchange",
       "identifier": "TestMessageExchangeActivityTracking",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 433
+      "line": 467
     },
     {
       "package": "client/exchange",
       "identifier": "TestMessageExchangeBDXRetransmissionIntervalCap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 415
+      "line": 449
     },
     {
       "package": "client/exchange",
       "identifier": "TestMessageExchangeCloseNotification",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 461
+      "line": 495
     },
     {
       "package": "client/exchange",
@@ -12125,7 +12125,7 @@
       "identifier": "TestMessageExchangeCrossProtocolStatusReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 489
+      "line": 523
     },
     {
       "package": "client/exchange",
@@ -12153,7 +12153,7 @@
       "identifier": "TestMessageExchangeOnTransmitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 652
+      "line": 686
     },
     {
       "package": "client/exchange",
@@ -12171,10 +12171,17 @@
     },
     {
       "package": "client/exchange",
+      "identifier": "TestMessageExchangeResentReplyCountsAsATransmission",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/messageexchange_parity_matterjs_test.go",
+      "line": 361
+    },
+    {
+      "package": "client/exchange",
       "identifier": "TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/messageexchange_parity_matterjs_test.go",
-      "line": 356
+      "line": 390
     },
     {
       "package": "client/exchange",
@@ -14915,6 +14922,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestAttestationElementsBytes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/operational_credentials_keys_internal_test.go",
+      "line": 33
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestBasicInformationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
@@ -16353,7 +16367,7 @@
       "identifier": "TestParityMatterJS_EthernetNetworkDiagnostics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/diagnostics_root_test.go",
-      "line": 101
+      "line": 108
     },
     {
       "package": "cluster/core",
@@ -16458,7 +16472,7 @@
       "identifier": "TestParityMatterJS_SoftwareDiagnostics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/diagnostics_root_test.go",
-      "line": 40
+      "line": 41
     },
     {
       "package": "cluster/core",
@@ -35540,7 +35554,7 @@
       "identifier": "TestAppPipeSkipsAnOverlongLine",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 326
+      "line": 327
     },
     {
       "package": "examples/reference-bridge",
@@ -36429,7 +36443,7 @@
       "identifier": "TestOvenPipeDrivesTheCavity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 272
+      "line": 273
     },
     {
       "package": "examples/reference-bridge",
@@ -36545,17 +36559,24 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestSmokeMuteAndCriticalAlarms",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/control_test.go",
+      "line": 350
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestSmokeSelfTestEndsOnItsOwn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 162
+      "line": 163
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestSmokeTestButtonIsIgnoredWhileAlarming",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 250
+      "line": 251
     },
     {
       "package": "examples/reference-bridge",
@@ -36751,7 +36772,7 @@
       "identifier": "TestWasherFaultBlocksStart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 140
+      "line": 141
     },
     {
       "package": "examples/reference-bridge",
@@ -36765,7 +36786,7 @@
       "identifier": "TestWasherStopReportsTheCycleTimes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
-      "line": 182
+      "line": 183
     },
     {
       "package": "examples/reference-bridge",
@@ -43674,7 +43695,7 @@
       "identifier": "TestCaseIdentitiesResolveAndForget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
-      "line": 47
+      "line": 48
     },
     {
       "package": "node",
@@ -43695,7 +43716,7 @@
       "identifier": "TestCaseInitiatorProviderNeedsALoadedIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
-      "line": 28
+      "line": 29
     },
     {
       "package": "node",
@@ -43968,7 +43989,7 @@
       "identifier": "TestOperationalHoursSurviveARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
-      "line": 75
+      "line": 76
     },
     {
       "package": "node",
@@ -44122,7 +44143,7 @@
       "identifier": "TestRuntimeHeapAndUnknownEthernet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
-      "line": 128
+      "line": 129
     },
     {
       "package": "node",
@@ -45302,6 +45323,13 @@
     },
     {
       "package": "secure/mattercert",
+      "identifier": "TestDERKeyUsageWithoutBits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/key_usage_internal_test.go",
+      "line": 45
+    },
+    {
+      "package": "secure/mattercert",
       "identifier": "TestDNIDWiderThanItsAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/dn_order_test.go",
@@ -45557,7 +45585,7 @@
       "identifier": "TestKeyUsageDER",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/key_usage_internal_test.go",
-      "line": 13
+      "line": 16
     },
     {
       "package": "secure/mattercert",

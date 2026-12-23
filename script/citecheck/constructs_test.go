@@ -253,7 +253,7 @@ const (
 	citecheckConstructRatchet    = 0
 	citecheckNamesNothingInCode  = 5731
 	citecheckNamesNothingInTests = 3522
-	citecheckNamesNothingInDocs  = 868
+	citecheckNamesNothingInDocs  = 867
 )
 
 func readConstructs(t *testing.T, name string) constructArtefact {
