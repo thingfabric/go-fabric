@@ -143,7 +143,7 @@ type resolution struct {
 	stopped bool
 	// known are the addresses that do not end it.
 	known    map[netip.AddrPort]bool
-	observer *changeObserver
+	unlisten func()
 	// asked is the discovery of the service's own SRV and TXT.
 	asked *discovery
 	// hosts are the SRV targets it follows. One without an address is
@@ -172,7 +172,7 @@ func (s *Service) startResolution() *resolution {
 	for _, host := range s.targetNames() {
 		r.follow(host)
 	}
-	r.observer = s.onChanged(r.changed)
+	r.unlisten = s.onChanged(r.changed)
 	// The TXT is asked for as well: not every responder adds it to the SRV
 	// (IpServiceResolution.ts:119-130).
 	r.asked = s.names.solicitor.discover(&solicitation{
@@ -231,7 +231,7 @@ func (r *resolution) stop() {
 	for _, d := range r.asking {
 		d.leave()
 	}
-	r.s.offChanged(r.observer)
+	r.unlisten()
 	close(r.ended)
 }
 

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -162,8 +163,6 @@ type AddressChange struct {
 	Address Address
 }
 
-type changeObserver struct{ fn func() }
-
 type srvEntry struct {
 	name         *Name
 	host         string
@@ -185,16 +184,16 @@ type Service struct {
 	// resolves marks a caller's resolution ([NewService]).
 	resolves bool
 
-	name         *Name
-	nameHold     *nameHold
-	services     *omap[string, *srvEntry]
-	addresses    *omap[netip.AddrPort, Address]
-	changed      []*changeObserver
-	notified     bool
-	paramSig     string
-	reachable    bool
-	status       Status
-	closed       bool
+	name      *Name
+	nameHold  *nameHold
+	services  *omap[string, *srvEntry]
+	addresses *omap[netip.AddrPort, Address]
+	changed   observe.Listeners[struct{}]
+	notified  bool
+	paramSig  string
+	reachable bool
+	status    Status
+	closed    bool
 	// ended is closed by close: an AddressChanges stream ends on it.
 	ended chan struct{}
 	// streams counts the AddressChanges goroutines; Close waits for them.
@@ -322,16 +321,16 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		default:
 		}
 	}
-	var obs *changeObserver
+	var stop func()
 	s.names.turn(func() {
 		if s.closed {
 			return
 		}
-		obs = s.onChanged(signal)
+		stop = s.onChanged(signal)
 		s.streams.Add(1)
 		s.names.workers.Add(1)
 	})
-	if obs == nil {
+	if stop == nil {
 		close(out)
 		return out
 	}
@@ -339,7 +338,7 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		defer s.names.workers.Done()
 		defer s.streams.Done()
 		defer close(out)
-		defer s.forget(obs)
+		defer s.forget(stop)
 		var known []netip.AddrPort
 		for {
 			// Clear the dirty flag before reading the set.
@@ -393,10 +392,11 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 	return out
 }
 
-// forget removes an observer of the service's changes. It takes the lock.
-func (s *Service) forget(o *changeObserver) {
+// forget calls stop, the function [Service.onChanged] returned, under the lock:
+// the changes are told with it held, so none is under way when forget returns.
+func (s *Service) forget(stop func()) {
 	if s.names.open() {
-		s.offChanged(o)
+		stop()
 		s.names.mu.Unlock()
 	}
 }
@@ -454,14 +454,10 @@ func (s *Service) hasTXTRecord() bool {
 	return false
 }
 
-func (s *Service) onChanged(fn func()) *changeObserver {
-	o := &changeObserver{fn: fn}
-	s.changed = append(s.changed, o)
-	return o
-}
-
-func (s *Service) offChanged(o *changeObserver) {
-	s.changed = slices.DeleteFunc(s.changed, func(x *changeObserver) bool { return x == o })
+// onChanged calls fn, in the turn, after each change of the service until stop
+// is called.
+func (s *Service) onChanged(fn func()) (stop func()) {
+	return s.changed.Add(func(struct{}) { fn() })
 }
 
 func (s *Service) close() {
@@ -697,7 +693,5 @@ func (s *Service) notify() {
 
 func (s *Service) emitChanged() {
 	s.notified = false
-	for _, o := range slices.Clone(s.changed) {
-		o.fn()
-	}
+	s.changed.Emit(s.names.logger, "matter.discovery.listener_panic", "service_changed", struct{}{})
 }

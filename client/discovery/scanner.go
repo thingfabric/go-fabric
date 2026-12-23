@@ -304,8 +304,9 @@ type instance struct {
 	following *nameHold
 	// device is what the records describe, nil until a TXT makes them one.
 	device *Device
-	// onAddresses waits for the device's first address.
-	onAddresses *changeObserver
+	// stopWaiting ends the wait for the device's first address; nil without
+	// one.
+	stopWaiting func()
 }
 
 type waiter struct {
@@ -708,11 +709,11 @@ func (s *Scanner) unfollow(in *instance) {
 		return
 	}
 	in.following.release()
-	if in.onAddresses != nil {
-		in.service.offChanged(in.onAddresses)
+	if in.stopWaiting != nil {
+		in.stopWaiting()
 	}
 	in.service.close()
-	in.service, in.following, in.device, in.onAddresses = nil, nil, nil, nil
+	in.service, in.following, in.device, in.stopWaiting = nil, nil, nil, nil
 	s.dropUnused(in)
 }
 
@@ -909,17 +910,15 @@ func (s *Scanner) solicitAndArmAddresses(in *instance) {
 		}
 		s.names.solicitor.solicit(&solicitation{name: s.names.get(r.SRV.Target), types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}})
 	}
-	if in.onAddresses != nil {
+	if in.stopWaiting != nil {
 		return
 	}
-	var obs *changeObserver
-	obs = in.service.onChanged(func() {
+	in.stopWaiting = in.service.onChanged(func() {
 		if s.deliverIfResolved(in) {
-			in.service.offChanged(obs)
-			in.onAddresses = nil
+			in.stopWaiting()
+			in.stopWaiting = nil
 		}
 	})
-	in.onAddresses = obs
 }
 
 // deliverIfResolved hands the device to every waiter once it has an

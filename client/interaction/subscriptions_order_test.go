@@ -30,7 +30,7 @@ func TestSubscriptionsCloseInRegistrationOrder(t *testing.T) {
 		name string
 		// unordered: the order they close in is not part of the case.
 		unordered bool
-		end  func(s *scripted, reg *interaction.Subscriptions, c *interaction.Interaction, sub *interaction.Subscription, timeout time.Duration)
+		end       func(s *scripted, reg *interaction.Subscriptions, c *interaction.Interaction, sub *interaction.Subscription, timeout time.Duration)
 	}{
 		{"timeout", true, func(s *scripted, _ *interaction.Subscriptions, _ *interaction.Interaction, _ *interaction.Subscription, timeout time.Duration) {
 			s.clock.Advance(timeout)

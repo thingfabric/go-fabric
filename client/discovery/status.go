@@ -243,9 +243,9 @@ func (s *Service) stopResolving() {
 // which a peer observes for its discovery data (Peer.ts:126-139).
 func (s *Service) Changes(ctx context.Context) <-chan struct{} {
 	out := make(chan struct{}, 1)
-	var obs *changeObserver
+	var stop func()
 	if !s.names.turn(func() {
-		obs = s.onChanged(func() {
+		stop = s.onChanged(func() {
 			select {
 			case out <- struct{}{}:
 			default:
@@ -262,7 +262,7 @@ func (s *Service) Changes(ctx context.Context) <-chan struct{} {
 		}
 		// The observer sends with the lock held only, and never again once
 		// it is forgotten or the cache is closed.
-		s.forget(obs)
+		s.forget(stop)
 		close(out)
 	}()
 	return out

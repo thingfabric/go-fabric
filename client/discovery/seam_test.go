@@ -94,7 +94,7 @@ func instanceCount(t *testing.T, b *browse) (count int) {
 // changeObservers is how many observers follow the changes of svc.
 func changeObservers(t *testing.T, svc *Service) (count int) {
 	t.Helper()
-	inTurn(t, svc.names, func() { count = len(svc.changed) })
+	inTurn(t, svc.names, func() { count = svc.changed.Len() })
 	return count
 }
 
