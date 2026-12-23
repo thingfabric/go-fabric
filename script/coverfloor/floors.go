@@ -176,7 +176,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/diag", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/diagevent", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/diagreport", min: 89},
-	{pkg: "thingfabric.dev/go-fabric/eligibility", min: 90},
+	{pkg: "thingfabric.dev/go-fabric/eligibility", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/examples", min: 0, unmeasurable: true, why: "test only, no statements to cover: the small examples' import guard (review 2026-11 W5-ex-02)"},
 	{pkg: "thingfabric.dev/go-fabric/device", min: 96, why: "phase 34: measured 96.9 — the generated root accessors of the clusters the second compositions add (ThreadNetworkDiagnostics, TlsCertificateManagement, TlsClientManagement) are reached by the reference daemon, not by this package's tests"},
 	{pkg: "thingfabric.dev/go-fabric/endpoint", min: 93},
