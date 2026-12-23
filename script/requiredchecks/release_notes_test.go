@@ -28,7 +28,7 @@ func TestReleaseNotesShortFormAboveTheLimit(t *testing.T) {
 	dir := t.TempDir()
 	changelog := "# Changelog\n\n## [Unreleased]\n\n## [1.2.0] — 2026-01-02\n\n" +
 		"The intro, see [the guide](docs/guide.md) and [the site](https://example.invalid/x).\n\n" +
-		"### Added\n\n- one\n- two\n\n### Removed\n\n- **Breaking:** three\n\n" +
+		"### Added\n\n- **Break:** one\n- two\n\n### Removed\n\n- **Breaking:** three\n\n" +
 		"## [1.1.0] — 2026-01-01\n\n### Fixed\n\n- four\n"
 	if err := os.WriteFile(filepath.Join(dir, "CHANGELOG.md"), []byte(changelog), 0o600); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestReleaseNotesShortFormAboveTheLimit(t *testing.T) {
 		"[CHANGELOG.md § 1.2.0](https://github.com/owner/repo/blob/v1.2.0/CHANGELOG.md#120--2026-01-02)",
 		"| Added | 2 |",
 		"| Removed | 1 |",
-		"1 entries are marked **Breaking**.",
+		"2 entries are marked as a break.",
 	} {
 		if !strings.Contains(short, want) {
 			t.Errorf("short form lacks %q:\n%s", want, short)
