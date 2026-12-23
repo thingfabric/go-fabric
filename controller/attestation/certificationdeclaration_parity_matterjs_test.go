@@ -24,9 +24,9 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// The key and the certificate of connectedhomeip's test CD signer, from
-// credentials/test/certification-declaration at 043d5633
-// (CertificationDeclarationTest.ts:16-17).
+// The private key and the subject key identifier of connectedhomeip's test CD
+// signer, from credentials/test/certification-declaration at 043d5633
+// (CertificationDeclarationTest.ts:30-31 at effbe2151).
 const (
 	certificationDeclarationSignerPrivateKey = "AEF3484116E9481EC57BE0472DF41BF499064E5024AD869ECA5E889802D48075"
 	certificationDeclarationSignerSKID       = "62FA823359ACFAA9963E1CFA140ADDF504F37160"

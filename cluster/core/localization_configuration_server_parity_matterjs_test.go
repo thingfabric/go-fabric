@@ -140,7 +140,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	})
 
 	// Go's own: with neither a locale nor a list there is nothing to start
-	// at — matter.js would take Intl's locale (LocalizationConfigurationServerTest.ts:35-38), the host's part here.
+	// at — matter.js would take Intl's locale (LocalizationConfigurationServer.ts:35-38), the host's part here.
 	t.Run("refuses a configuration with neither ActiveLocale nor SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		for _, supported := range [][]string{nil, {}} {

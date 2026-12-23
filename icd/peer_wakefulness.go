@@ -95,7 +95,7 @@ func NewPeerWakefulness(c clock.Clock) *PeerWakefulness {
 	}
 }
 
-// Awake tells whether a message sent now would arrive
+// Awake is the estimate whether a message sent now reaches the peer
 // (IcdPeerWakefulness.ts:51-53).
 func (w *PeerWakefulness) Awake() bool {
 	w.mu.Lock()

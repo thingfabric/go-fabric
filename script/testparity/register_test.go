@@ -318,7 +318,7 @@ const testparityPlannedRatchet = 2
 // 189 ported, 793 missing.
 const (
 	testparityPortedRatchet  = 189
-	testparityMissingRatchet = 793
+	testparityMissingRatchet = 792
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
