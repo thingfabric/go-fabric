@@ -609,19 +609,19 @@ cluster/core/operational_credentials_revert_fault_test.go	7e31b2192d33	own	-	-	w
 cluster/core/operational_credentials_session_challenge_test.go	516f1da54960	mirrors behaviour	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	passages	-
 cluster/core/operational_credentials_store_failure_test.go	71826654289d	own	-	-	whole	-
 cluster/core/operational_credentials_update_vid_test.go	7983ad37605f	own	-	-	whole	-
-cluster/core/ota_attempts.go	fb960497fb1a	parallel structure	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	whole	-
+cluster/core/ota_attempts.go	7e29f420d291	parallel structure	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	passages	-
 cluster/core/ota_provider.go	63f6517d6a77	parallel structure	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	whole	-
 cluster/core/ota_provider_progress_parity_matterjs_test.go	1ac56b6ec7a3	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 cluster/core/ota_provider_scope_parity_matterjs_test.go	b11ec74bc887	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 cluster/core/ota_provider_token_test.go	99d5173d24eb	own	-	-	whole	-
 cluster/core/ota_requestor_download_parity_matterjs_test.go	edf8424431e2	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 cluster/core/ota_requestor_https_test.go	88e4acbdbb7e	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
-cluster/core/ota_requestor_query.go	372606c686a7	parallel structure	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
-cluster/core/ota_software_update_requestor.go	0d5332524a88	parallel structure	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
+cluster/core/ota_requestor_query.go	8d5c872570dd	parallel structure	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	passages	-
+cluster/core/ota_software_update_requestor.go	c26eedccaa3d	parallel structure	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	passages	-
 cluster/core/ota_software_update_requestor_c5b_test.go	2c998ccf30a5	own	-	-	whole	-
 cluster/core/ota_software_update_requestor_r4_test.go	c7ed88554554	own	-	-	whole	-
 cluster/core/ota_software_update_requestor_test.go	fbe8acee4b5b	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	passages	-
-cluster/core/ota_standalone.go	571cd9db17f5	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+cluster/core/ota_standalone.go	87ea82f72042	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 cluster/core/ota_u5_parity_matterjs_test.go	74e1db9d9e11	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 cluster/core/power_source_configuration.go	ef21b77182f6	mirrors behaviour	connectedhomeip	src/app/clusters/power-source-configuration-server/power-source-configuration-server.cpp	whole	-
 cluster/core/responses.go	318921c78a0c	mirrors behaviour	-	-	whole	-
@@ -703,7 +703,7 @@ cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
 cluster/jointfabric/set_one_commit_test.go	04ab80e48476	own	-	-	whole	-
 cluster/levelcontrol/held.go	de91b55a7686	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/levelcontrol/host_notify_ctx_test.go	d482a5cab5ee	own	-	-	whole	-
-cluster/levelcontrol/levelcontrol_server.go	a14608b17d8d	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
+cluster/levelcontrol/levelcontrol_server.go	16b2ad243d1c	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
 cluster/levelcontrol/levelcontrol_server_test.go	c88fc1b63787	mirrors behaviour	-	-	whole	-
 cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	329953f745f4	ported test	matter.js	packages/node/test/behaviors/level-control/OnOffCouplingTest.ts	passages	-
 cluster/levelcontrol/must_server_internal_test.go	e7495cc434eb	own	-	-	whole	-
@@ -1249,15 +1249,16 @@ controller/internal/clientseam/clientseam.go	c935e1347cd9	own	-	-	whole	-
 controller/internal/updates/announcements.go	4e55f1c98eb7	parallel structure	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	whole	-
 controller/internal/updates/available.go	81e7f4b6455c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/check_error.go	e6e45d21c050	own	-	-	whole	-
-controller/internal/updates/consents.go	3ef9951f580c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/internal/updates/consents.go	3a9392fbda9a	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/deps.go	0221d71410e4	mirrors behaviour	-	-	whole	-
 controller/internal/updates/diag.go	66398d50d2a4	own	-	-	whole	-
 controller/internal/updates/doc.go	78c61df8f9bf	own	-	-	whole	-
 controller/internal/updates/images_checksum_test.go	2fbf51d387b3	own	-	-	whole	-
+controller/internal/updates/kept.go	ff189de70be8	own	-	-	whole	-
 controller/internal/updates/manager.go	c0396db16cb6	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_attempts.go	eac25c216623	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_check.go	8aceccda7034	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
-controller/internal/updates/manager_consent.go	6f4067c8298c	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/internal/updates/manager_consent.go	d364df8ffe74	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_entries.go	5f9db2679dc0	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_lifecycle_test.go	0c9d1c0d457f	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_parity_matterjs_test.go	b67d66a6e057	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
@@ -1266,7 +1267,7 @@ controller/internal/updates/manager_queue.go	402b7901fb41	parallel structure	mat
 controller/internal/updates/observe.go	215a88d8f5cd	own	-	-	whole	-
 controller/internal/updates/observe_test.go	41f034ad5424	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/progress.go	c8eb8757f950	own	-	-	whole	-
-controller/internal/updates/provider.go	ae5649c1a7ad	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/internal/updates/provider.go	22f5d9474b45	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/internal/updates/script.go	0212eece4de0	mirrors behaviour	matter.js	support/chip-testing/src/cert/InProcessControllerAdapter.ts	whole	-
 controller/internal/updates/seam.go	2f983bbe84ad	own	-	-	whole	-
 controller/internal/updates/seams_test.go	ee9e3f7cac93	own	-	-	passages	-
@@ -1286,7 +1287,7 @@ controller/ota_available.go	6cf8db6af847	mirrors behaviour	matter.js	packages/no
 controller/ota_close_order_test.go	8e7d8ea3be71	own	-	-	whole	-
 controller/ota_consents.go	49c3c796806c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_e2e_test.go	c7b15953b7a2	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
-controller/ota_handoff.go	05ea3ea17213	own	-	-	whole	-
+controller/ota_handoff.go	0097f0ae7733	own	-	-	whole	-
 controller/ota_node_deleted_unavailable_test.go	364aee01eafc	own	-	-	whole	-
 controller/ota_observe_test.go	fa4fef380da6	mirrors behaviour	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 controller/ota_parity_matterjs_test.go	90c84146423e	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
