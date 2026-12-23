@@ -1014,7 +1014,7 @@
     {
       "file": "im/subscription/manager.go",
       "tree": "connectedhomeip",
-      "line": 473,
+      "line": 476,
       "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

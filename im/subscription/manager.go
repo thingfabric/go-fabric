@@ -212,15 +212,16 @@ type State interface {
 	//
 	// matter.js tells a subscription's end twice, once per subscription, and both
 	// listeners ask isTerminated
-	// (packages/node/src/node/server/ServerSubscription.ts:221-223, #cancel
-	// :853-873 at effbe2151). The subscription leaves its session (:869), which
-	// the session manager hands on unless the session is closing
+	// (packages/node/src/node/server/ServerSubscription.ts:221-223 at effbe2151;
+	// ServerSubscription.ts:853-873 is #cancel). First the subscription leaves its
+	// session (ServerSubscription.ts:869), which the session manager hands on
+	// unless the session is closing
 	// (packages/protocol/src/session/SessionManager.ts:316-325), and the fabric of
 	// a terminated one is announced again
 	// (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179). Then it is
-	// cancelled (:872), and the record of a terminated one is forgotten
-	// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:159,
-	// :168-187). Here both follow from the one call.
+	// cancelled (ServerSubscription.ts:872), and the record of a terminated one is
+	// forgotten (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:159,
+	// SubscriptionsServer.ts:168-187). Here both follow from the one call.
 	Ended(sub *Subscription, terminated bool)
 }
 

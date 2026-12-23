@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -892,9 +892,8 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 // loss — the peer's sessions stay. Mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:96-97 at effbe2151
 // (SUBSCRIPTION_EXCHANGE_OPTIONS = { suppressPeerLoss: true }, the options
-// of every report exchange, :799-804); this file ports parts of matter.js
-// packages/node/src/node/server/ServerSubscription.ts, here :584-585
-// with #requeueUpdate :629-644, :586-604 (the failed update requeued while
+// of every report exchange, :799-804) and
+// packages/node/src/node/server/ServerSubscription.ts:584-585 with #requeueUpdate :629-644, :586-604 (the failed update requeued while
 // #sendUpdateErrorCounter <= 2;
 // at the third, a failure of this communication kind gives the
 // subscription up, "The session is left alone").

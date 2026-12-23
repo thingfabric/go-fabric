@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 13998 |
+| Citations | 14004 |
 | Go files citing | 2108 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3744 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3746 |
 | Resolved: unique suffix | 315 |
-| Resolved: unique basename | 9939 |
+| Resolved: unique basename | 9943 |
 | Checked at their own `at <sha>`, the pin | 6795 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 42 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 655 |
-| Drift-checked (the sentence names a name the file contains) | 6233 |
-| Hard-checked only | 7765 |
+| Drift-checked (the sentence names a name the file contains) | 6234 |
+| Hard-checked only | 7770 |
 | **Hard errors** | 0 |
 | **Drift** | 130 |
 
@@ -34,12 +34,12 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 3027 |
+| A .ts file named without a line part | 3026 |
 | … whose sentence names another matter.js commit | 168 |
-| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 687 |
+| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 684 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3468 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3469 |
 | A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 3480 |
 | … naming a commit that is no matter.js commit | 1510 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 26 |
@@ -56,7 +56,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 6456 |
+| Bare line parts in Go files that cite a source | 6454 |
 | … after a file of another language or tree (not checked) | 59 |
 | … no file named before it in the paragraph | 1077 |
 | … file not found or ambiguous | 0 |

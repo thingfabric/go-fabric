@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	1d25ea1ff581	0
+CHANGELOG.md	39c320605b80	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -385,7 +385,7 @@ bridge/host_change_version_test.go	1adeb9db9c1b	0
 bridge/host_without_facade_test.go	e8a9a4ee18fb	0
 bridge/icd.go	9a0a8c7b6f95	0
 bridge/icd_newest_session_test.go	d30ce83c223b	0
-bridge/icd_test.go	0da4e38be9e5	0
+bridge/icd_test.go	fb6f5d6df092	0
 bridge/im_gate.go	b7144545cafc	0
 bridge/im_gate_group_silent_test.go	c208bca3baef	0
 bridge/im_gate_test.go	f75910999ac1	0
@@ -523,11 +523,11 @@ bridge/report_answer_bound_test.go	e1915c66bfd3	0
 bridge/report_final_ack_test.go	bbe3eca0ed69	0
 bridge/report_panic_w2b10_test.go	d6025b98aaed	0
 bridge/report_spy_internal_test.go	31a2e573d277	0
-bridge/report_state.go	6ac0071d524d	0
+bridge/report_state.go	9e45767a31d1	0
 bridge/report_state_ends_test.go	29e5f9edfd9b	0
-bridge/report_subject_moved_test.go	ff582cd88379	0
+bridge/report_subject_moved_test.go	aceab0a29546	0
 bridge/reporter.go	8752f8d89886	0
-bridge/reporter_access_test.go	fc15c43fd5ad	0
+bridge/reporter_access_test.go	55387c1cb4e7	0
 bridge/reporter_test.go	2e765d2cda86	0
 bridge/request_boolean_fields_test.go	1746a7322314	0
 bridge/request_integer_fields_test.go	d9f19b70b0df	0
@@ -612,7 +612,7 @@ bridge/subscribe_reads_nothing_rewrite_test.go	2315b1f9d790	0
 bridge/subscribe_reads_nothing_test.go	b2ad458f420d	0
 bridge/subscribe_refused_once_test.go	7bb9fe6918b5	0
 bridge/subscribe_reject_test.go	cc6bbd696812	0
-bridge/subscribe_report.go	6cf79bc7269a	0
+bridge/subscribe_report.go	260b7f543de2	0
 bridge/subscribe_report_chunking_test.go	dd574a3561ca	0
 bridge/subscribe_report_keepalive_test.go	43bc5d46fe03	0
 bridge/subscribe_report_routing_test.go	978b475f26bf	0
@@ -629,7 +629,7 @@ bridge/subscription_persistence.go	b5936da3dc6f	0
 bridge/subscription_persistence_bound_test.go	e9d176b03af7	0
 bridge/subscription_persistence_keys_test.go	d5432a95d628	0
 bridge/subscription_record_shape_test.go	ec124fd6c859	0
-bridge/subscription_reestablish.go	a10d3352e9fe	0
+bridge/subscription_reestablish.go	b7d28e8ef936	0
 bridge/subscription_reestablish_node_test.go	5629b680f671	0
 bridge/subscription_reestablish_order_test.go	a7d53881e63d	0
 bridge/subscription_report_sender_test.go	938079cc419b	0
@@ -4441,7 +4441,7 @@ im/subscription/failed_update_test.go	a7ab329aa09a	0
 im/subscription/flush_session_test.go	0a023c441888	0
 im/subscription/handler_parity_test.go	406e8b571f11	0
 im/subscription/keepalive_interval_test.go	969fc7a4e4d3	0
-im/subscription/manager.go	0c1743dcd316	0
+im/subscription/manager.go	ae36bf6ae04e	0
 im/subscription/manager_test.go	345db3d20469	0
 im/subscription/mark_dirty_closed_test.go	96f55fb53f0d	0
 im/subscription/min_interval_parity_matterjs_test.go	13e4e051d55b	0
@@ -5956,7 +5956,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	3e5cac8f4d1d	0
+script/headercheck/reads.tsv	05f8c7d7f487	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
