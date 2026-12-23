@@ -231,7 +231,7 @@ func (d *device) shortThenLongPress(holdMs, idleMs int) {
 	d.advance(idleMs)
 }
 
-// doTestPress mirrors SwitchServerTest.ts:127-154.
+// doTestPress mirrors SwitchServerTest.ts:128-154.
 func (d *device) doTestPress(t *testing.T, delay int, seq []uint8, want ...string) {
 	t.Helper()
 	d.s.setNumberOfPositions(slices.Max(seq) + 1)

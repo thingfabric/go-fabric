@@ -475,7 +475,7 @@ type NativeRamp interface {
 // MoveLevel after the ExecuteIfOff gate (which matter.js applies in move
 // before moveLogic, :351-361) instead of ramping to the bound; the On/Off
 // coupling of MoveWithOnOff is then the host's, as an override of
-// moveLogic skips transition and its couple (:529-550). A device for
+// moveLogic skips transition and its couple (:611-645). A device for
 // which a jump to the bound is no reading of a continuous move — a
 // speaker's volume — returns nil and keeps its level. Stop and
 // StopWithOnOff are unaffected. The request is the generated

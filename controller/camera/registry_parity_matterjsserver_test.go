@@ -226,7 +226,7 @@ func TestSessionRegistryIssuedParityMatterjsServer(t *testing.T) {
 
 // TestSessionRegistryReportDuringEstablishmentParityMatterjsServer is
 // describe("a CurrentSessions report during establishment")
-// (SessionRegistryClientKeyTest.ts:208-267, matterjs-server at 0bd06f2).
+// (SessionRegistryClientKeyTest.ts:209-267, matterjs-server at 0bd06f2).
 func TestSessionRegistryReportDuringEstablishmentParityMatterjsServer(t *testing.T) {
 	vanishing := func() (*sessionRegistry, *[]uint16) {
 		var vanished []uint16
@@ -299,7 +299,7 @@ func TestSessionRegistryReportDuringEstablishmentParityMatterjsServer(t *testing
 }
 
 // TestSessionRegistryForgetNodeParityMatterjsServer is describe("forgetNode")
-// (SessionRegistryClientKeyTest.ts:269-286, matterjs-server at 0bd06f2).
+// (SessionRegistryClientKeyTest.ts:270-286, matterjs-server at 0bd06f2).
 func TestSessionRegistryForgetNodeParityMatterjsServer(t *testing.T) {
 	t.Run("ends the registrations of the removed node only", func(t *testing.T) {
 		r := quietRegistry()

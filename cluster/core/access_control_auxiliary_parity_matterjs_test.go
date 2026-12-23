@@ -71,7 +71,7 @@ import (
 )
 
 const (
-	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:37).
+	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:36).
 	auxGroup datatype.GroupID = 0x0101
 	// auxViewSubject is the CASE subject of the cases' View entry (AccessControlAuxiliaryTest.ts:150).
 	auxViewSubject datatype.NodeID = 0x1234
@@ -140,7 +140,7 @@ func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, 
 // AuxiliaryAccessUpdated only for fabrics whose entries changed"
 // (AccessControlAuxiliaryTest.ts:125-142): entries for two fabrics report
 // both, a change of the second fabric's entries reports it alone
-// (AccessControlServer.ts #syncAuxAcl :505-543).
+// (AccessControlServer.ts #syncAuxAcl :503-541).
 func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -170,7 +170,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // entries to the per-entry subject and target limits"
 // (AccessControlAuxiliaryTest.ts:196-214): six endpoints and five groups
 // become four entries of at most four subjects and four targets, subjects
-// outer, targets inner (AccessControlServer.ts #auxiliaryAclFor :666-690).
+// outer, targets inner (AccessControlServer.ts #auxiliaryAclFor :664-688).
 // The Go access check evaluates the provider's entry unsplit, which grants
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
@@ -359,7 +359,7 @@ func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
 // entries after a restart" (AccessControlAuxiliaryTest.ts:99-123): the
 // node restarted on its store with the same provider entries installs them
 // — the group keeps its access and the attribute its entry
-// (AccessControlServer.ts :518-521, "unchanged does not mean installed").
+// (AccessControlServer.ts :515-518, "unchanged does not mean installed").
 func TestAccessControlAuxiliaryRestart(t *testing.T) {
 	t.Parallel()
 	p := auxDevice(t)

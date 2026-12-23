@@ -21,7 +21,7 @@ import (
 // events delivered at once, the structure events, Changed, then the
 // delayed events — ClientStructure.ts:375-379). A panic in an observer is
 // logged (matter.controller.client.hook_failed) and the others run
-// (ClientStructureEvents.ts:138-144).
+// (ClientStructureEvents.ts:155-161).
 //
 // The observers of a subscription report run on the node's ordered job
 // queue, after the report's StatusResponse (ClientStructure.ts:417-439):
@@ -159,7 +159,7 @@ func ownCluster(l *observe.Listeners[event[clusterChange]], fn func(context.Cont
 
 // OnEndpointInstalled registers fn for every endpoint that joined the
 // image under its owner. Its clusters come with it; no cluster-installed
-// event follows for them (ClientStructureEvents.ts:88-107).
+// event follows for them (ClientStructureEvents.ts:101-120).
 func (n *Node) OnEndpointInstalled(fn func(ctx context.Context, ep *Endpoint)) (stop func()) {
 	return own(&n.on.endpointInstalled, fn)
 }

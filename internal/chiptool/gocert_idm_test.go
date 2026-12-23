@@ -536,7 +536,7 @@ func caseIDM31() goCertCase {
 				if err := st.Err(); err != nil || len(st) != 2 {
 					return fmt.Errorf("the version-conditional write answered %+v: %w", st, err)
 				}
-				// Beyond the plan, as the TS (TC-IDM-3.1.test.ts:584-605): the stale version must
+				// Beyond the plan, as the TS (TC-IDM-3.1.test.ts:585-605): the stale version must
 				// now be refused.
 				st, err = n.Write(th.ctx, []client.WriteRequest{{Path: label, Value: spec.String("tc-idm-3-1-stale"), DataVersion: &lv}}, client.WriteOptions{})
 				if err != nil {

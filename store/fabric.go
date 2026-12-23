@@ -38,7 +38,7 @@ type FabricRecord struct {
 	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
 	// `Fabric.rootCert` (Fabric.ts:70 at effbe2151); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
-	// (matter.js OperationalCredentialsServer.ts:471-473). Apple Home
+	// (matter.js OperationalCredentialsServer.ts:472-474). Apple Home
 	// validates every entry as a Matter Certificate TLV and silently
 	// drops the entire ReportData stream on schema mismatch.
 	//

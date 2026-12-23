@@ -203,7 +203,7 @@ func sliceAVideoExhausted(r *recordedInvoke) (resp any, handled bool, err error)
 
 // sliceAEncoderBudgeted is encoderBudgetedCamera: it refuses any allocate
 // whose maxResolution times maxFrameRate exceeds budget
-// (CameraStreamManagerTest.ts:1552-1580, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:1553-1580, matterjs-server at 0bd06f2).
 func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 	return func(r *recordedInvoke) (any, error) {
 		f, ok := r.fields.(csdef.VideoStreamAllocateRequest)

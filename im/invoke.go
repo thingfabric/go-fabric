@@ -645,7 +645,7 @@ type InvokeResponseEntry struct {
 // [DefaultMaxPathsPerInvoke]. Mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:198
 // (`#maxPathsPerInvoke = node.state.basicInformation.maxPathsPerInvoke ??
-// DEFAULT_MAX_PATHS_PER_INVOKE`) and :1017, the limit the node advertises.
+// DEFAULT_MAX_PATHS_PER_INVOKE`) and :1022, the limit the node advertises.
 func ValidateInvokeBatch(req InvokeRequest, maxPaths int) contract.Status {
 	if maxPaths <= 0 {
 		maxPaths = DefaultMaxPathsPerInvoke

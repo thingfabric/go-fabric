@@ -61,8 +61,8 @@ func TestPeerCloseSession(t *testing.T) {
 // TestPeerSecureChannelOthers: any other initial StatusReport and any other
 // Secure Channel message are acknowledged and leave the session alone; a
 // standalone ack without R opens nothing (SecureChannelProtocol.ts:36-52,
-// :69-77; ExchangeManager.ts:413-420); another protocol's message is
-// acknowledged (:441-452).
+// :69-77; ExchangeManager.ts:462-470); another protocol's message is
+// acknowledged (:490-500).
 func TestPeerSecureChannelOthers(t *testing.T) {
 	t.Parallel()
 	m, conn, _ := newTestManager(t, Config{})

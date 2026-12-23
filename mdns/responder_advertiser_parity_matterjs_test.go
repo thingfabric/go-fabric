@@ -11,7 +11,7 @@ package mdns
 // values are theirs (the operational SAT is always emitted,
 // notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted); everything else is
 // matter.js's expected message. Like matter.js's expectMessage
-// (:1075-1110) the comparison is by set, not by order.
+// (:1047-1070) the comparison is by set, not by order.
 
 import (
 	"context"
@@ -66,7 +66,7 @@ func commissionerFixture(port uint16, masked bool) Service {
 	return BuildCommissionerService(cfg)
 }
 
-// testCommissionerConfig is MdnsTest.ts:549-554.
+// testCommissionerConfig is MdnsTest.ts:557-562.
 func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	return CommissionerServiceConfig{
 		InstanceID:    mockInstance,
@@ -79,7 +79,7 @@ func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	}
 }
 
-// ipRecords is IPDnsRecords (MdnsTest.ts:74-94): the AAAA, and the A when the server
+// ipRecords is IPDnsRecords (MdnsTest.ts:76-96): the AAAA, and the A when the server
 // has an IPv4 address, both cache-flush.
 func ipRecords(withIPv4 bool) []dns.RR {
 	out := []dns.RR{flushed(addrRR(serverHost+".local", serverIPv6))}

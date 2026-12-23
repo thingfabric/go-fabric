@@ -221,7 +221,7 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 		return "", invalid("%s is not a string", name)
 	}
 	// matter.js bounds a string by its JavaScript length, UTF-16 code
-	// units (TlvString.ts:81-90).
+	// units (TlvString.ts:83-90).
 	n := 0
 	for _, r := range el.String {
 		n++
@@ -238,7 +238,7 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 func isOctets(t tlv.ElementType) bool { return t >= tlv.TypeOctetStr1 && t <= tlv.TypeOctetStr8 }
 
 // NewDigest returns the hash for an image digest type, nil for one matter.js
-// does not compute (Crypto.ts:64-74).
+// does not compute (Crypto.ts:69-79).
 func NewDigest(digestType uint8) hash.Hash {
 	switch digestType {
 	case DigestSHA256:

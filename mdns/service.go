@@ -613,7 +613,7 @@ type CommissionableServiceConfig struct {
 	// checks can correlate devices.
 	// matter.js CommissionableMdnsAdvertisement.ts (Scanner.ts:47
 	// `RI?: string`) and chip
-	// Advertiser_ImplMinimalMdns.cpp:889-892 both emit RI only when
+	// Advertiser_ImplMinimalMdns.cpp:890-892 both emit RI only when
 	// the platform supplies it; go-fabric does the same.
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given

@@ -366,7 +366,7 @@ func fieldsAs[T any](fields any) (T, error) {
 
 // otaImageStorage is the provider's "ota" scope over the image source
 // (one value for the provider's life, so the responder sees the same
-// storage on every QueryImage, BdxProtocol.ts:62).
+// storage on every QueryImage, BdxProtocol.ts:106).
 type otaImageStorage struct{ source OTAImageSource }
 
 func (s *otaImageStorage) Open(ctx context.Context, name string) (bdx.Blob, error) {

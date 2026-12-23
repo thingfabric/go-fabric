@@ -566,7 +566,7 @@ func checkNOCShape(c *Certificate) error {
 // checkICACNamesRoot checks the links from an ICAC to the root when the root
 // certificate is known: the issuer's matter-rcac-id (matter.js
 // Icac.ts:110-117 at effbe2151) and the authorityKeyIdentifier
-// (Icac.ts:159-163). matter.js compares the ids of an ICAC only, not those
+// (Icac.ts:154-158). matter.js compares the ids of an ICAC only, not those
 // of a NOC the root issued itself.
 func (v *Verifier) checkICACNamesRoot(icac *Certificate) error {
 	if v.hasRootRCACID && (!icac.Issuer.Has(DNRCACID) || icac.Issuer.RCACID() != v.rootRCACID) {

@@ -198,7 +198,7 @@ type OTARequestorConfig struct {
 	// [bdx.DefaultMaxTransferSize], 102,400,000 bytes; a negative value
 	// fails the constructor.
 	// Mirrors matter.js
-	// packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1434-1441 (at effbe2151)
+	// packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1435-1441 (at effbe2151)
 	// (maxDownloadSize), its validation :176-181.
 	MaxDownloadSize int64
 	// HTTPSIdleTimeout is how long an HTTPS download may receive nothing —

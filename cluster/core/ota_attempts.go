@@ -588,7 +588,7 @@ type OTAQueryAdmission struct {
 // the owner's lock, the transfer cancelled outside it, and the attempt ended
 // under it again.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1897 at effbe2151
 // (admitQuery).
 func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID datatype.SessionID, owner OTAQueryAdmission) bool {
 	owner.Lock()

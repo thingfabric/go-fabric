@@ -9,7 +9,7 @@
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
 // sizes, and a second peer's write. chip's fixture
-// (:37-98) is a HEAT+MSCH thermostat with NumberOfSchedules 2,
+// (:38-98) is a HEAT+MSCH thermostat with NumberOfSchedules 2,
 // NumberOfScheduleTransitions 4, NumberOfScheduleTransitionPerDay 2 and
 // one schedule type, Heat, of two schedules supporting names and
 // setpoints; its delegate is the SchedulePort, its SeedBuiltInSchedule a

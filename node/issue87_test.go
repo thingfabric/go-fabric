@@ -413,7 +413,7 @@ func TestHostGroups(t *testing.T) {
 
 // TestLastFabricReopenWaitsForTheFailSafe: with a fail-safe armed when the
 // last fabric goes, the own window stays closed until the fail-safe ends —
-// matter.js #resetWhenIdle waits for it (CommissioningServer.ts:183-188),
+// matter.js #resetWhenIdle waits for it (CommissioningServer.ts:184-189),
 // since a commissioning under it may still add a fabric. The fail-safe is
 // a commissioner's armed over PASE: one the removed fabric armed itself
 // expires with the fabric (review II, R2-P3-admin-06), and its own window

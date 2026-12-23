@@ -125,7 +125,7 @@ func anchorCert(t *testing.T, key *ecdsa.PrivateKey) []byte {
 }
 
 // redo re-encodes a certificate with mutate applied to its decoded form
-// (VendorIdVerificationTest.ts:52-63 edits the TLV stream).
+// (VendorIdVerificationTest.ts:53-63 edits the TLV stream).
 func redo(t *testing.T, raw []byte, mutate func(c *mattercert.Certificate)) []byte {
 	t.Helper()
 	c, err := mattercert.Decode(raw)
@@ -182,7 +182,7 @@ func newStatementCase(t *testing.T, keyUsage uint16) *statementCase {
 }
 
 // verifyWith signs the response over the to-be-signed message with the
-// statement appended (CHIPCryptoPAL.h:150-155) and verifies it.
+// statement appended (CHIPCryptoPAL.h:151-155) and verifies it.
 func (sc *statementCase) verifyWith(t *testing.T, info jcm.Info, lookup jcm.TrustAnchorLookup) error {
 	t.Helper()
 	rcac, err := mattercert.Decode(sc.f.rcac)

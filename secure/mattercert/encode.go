@@ -48,7 +48,7 @@ func Encode(c *Certificate) ([]byte, error) {
 // arrival order: basic-constraints as the struct {is-ca, path-len?},
 // key-usage as the 16-bit bitmap, extended-key-usage as the array of
 // key-purpose ids, the key identifiers as octet strings and every future
-// extension as its raw DER (operational.ts:112-121).
+// extension as its raw DER (operational.ts:49).
 func encodeExtensions(e *tlv.Encoder, ext *CertificateExtensions) error {
 	order := ext.Order
 	if len(order) == 0 {

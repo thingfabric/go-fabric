@@ -267,7 +267,7 @@ func TestCommands(t *testing.T) {
 }
 
 // TestTimedOnCountdown: OnTime counts down every 100 ms; at 0 the server
-// turns off and OffWaitTime is cleared (OnOffServer.ts:239-253), and the
+// turns off and OffWaitTime is cleared (OnOffServer.ts:240-254), and the
 // off goes through the sink.
 func TestTimedOnCountdown(t *testing.T) {
 	t.Parallel()
@@ -286,7 +286,7 @@ func TestTimedOnCountdown(t *testing.T) {
 }
 
 // TestDelayedOffCountdown: OffWaitTime counts down every 100 ms and the
-// timer stops at 0 (OnOffServer.ts:310-322).
+// timer stops at 0 (OnOffServer.ts:311-323).
 func TestDelayedOffCountdown(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{OnOff: new(true), OffWaitTime: new(uint16(2))})
@@ -302,7 +302,7 @@ func TestDelayedOffCountdown(t *testing.T) {
 
 // TestHeldTimers: a write that parks the running countdown's attribute at
 // 0 or 0xFFFF stops it; another value is picked up on the next tick; a
-// write never starts a countdown (OnOffServer.ts:52-58, :71-84).
+// write never starts a countdown (OnOffServer.ts:53-59, :72-85).
 func TestHeldTimers(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

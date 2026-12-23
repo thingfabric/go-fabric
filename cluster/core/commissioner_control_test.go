@@ -178,7 +178,8 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 // TestCommissionerControlApproved: the request is answered SUCCESS at
 // once, the approver asked with the request, the client's node id and the
 // fabric; its approval is a SUCCESS event on the server's endpoint
-// (CommissionerControlDelegate.cpp:79-83). CommissionNode then refuses an unknown request id, another
+// (examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:79-83).
+// CommissionNode then refuses an unknown request id, another
 // client and another fabric with FAILURE and keeps the request
 // (CommissionerControlDelegate.cpp:139-145, TC_CCTRL_2_2.py step 14), and with the right id answers
 // the window: a 97-byte verifier of the passcode the commissioner gets,

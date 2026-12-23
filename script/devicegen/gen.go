@@ -248,7 +248,7 @@ func (g *generator) clusterOf(r *requirement) *cluster {
 // would miss, judged with the clusters the type mandates and no parent,
 // parts or stated conditions, the Descriptor left out. The structural
 // conditions are matter.js's ownStructuralConditionsOf
-// (packages/model/src/logic/device-types/ConditionAssertions.ts:567-604).
+// (packages/model/src/logic/device-types/ConditionAssertions.ts:590-628).
 func (g *generator) missingBaseServers(dt *deviceType) ([]*requirement, error) {
 	conds := map[string]bool{}
 	switch dt.Classification {

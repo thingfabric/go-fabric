@@ -15,7 +15,7 @@ import (
 
 // TestPBKDFParamResponseCarriesFullSessionParameters: PBKDFParamResponse
 // tag 5 is the whole SessionParameters structure (matter.js
-// PaseServer.ts:151 sends the node's session parameters), and a decoder
+// PaseServer.ts:158 sends the node's session parameters), and a decoder
 // sees the whole structure.
 func TestPBKDFParamResponseCarriesFullSessionParameters(t *testing.T) {
 	t.Parallel()

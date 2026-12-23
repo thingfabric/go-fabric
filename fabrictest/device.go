@@ -469,7 +469,7 @@ func (d *Device) stopNode(ctx context.Context, n *node.Node) error {
 // its fabrics removed, the node stopped, its store and endpoint records
 // erased) and, when the device was running, starts a new node on the
 // erased store and the same address — matter.js ServerNode.erase, which
-// comes back online when the node was (ServerNode.ts:159-200). A Stop
+// comes back online when the node was (ServerNode.ts:160-201). A Stop
 // called meanwhile waits for it and takes the device offline after it. A
 // device that is stopped has its store erased and stays stopped. A reset
 // of a running device that fails leaves the device running: the next

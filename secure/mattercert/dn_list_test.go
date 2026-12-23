@@ -15,7 +15,7 @@ import (
 // TestDecodeRefusesADNThatIsNotAList re-encodes a certificate's Issuer
 // and then its Subject as a TLV structure instead of the list a Matter
 // DN is, as TC-JFADMIN-1.2 step 16 does to an ICAC
-// (`TC_JFADMIN_1_2.py:318-323` at 043d5633), and expects ErrMalformed:
+// (`TC_JFADMIN_1_2.py:319-323` at 043d5633), and expects ErrMalformed:
 // chip's ChipDN::DecodeFromTLV requires kTLVType_List (CHIPCert.cpp:784),
 // matter.js's DN schema is a list (TlvObject.ts:205-207 refuses another
 // type). The decoder accepted the structure, so an ICAC with such a

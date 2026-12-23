@@ -244,7 +244,7 @@ const neo uint32 = 0x125dfc11
 
 // neoReports is ClientNodeTest.ts:4434-4455 neoReports, with the
 // revision, extra attributes and accepted commands of its variants
-// (:4285-4341).
+// (:4466-4522).
 func neoReports(b *report, version uint32, revision uint64, extraAttr bool, accepted ...uint64) *report {
 	list := []uint64{0, uint64(spec.AttrGeneratedCommandList), uint64(spec.AttrAcceptedCommandList), uint64(spec.AttrAttributeList), uint64(spec.AttrFeatureMap), uint64(spec.AttrClusterRevision)}
 	if extraAttr {

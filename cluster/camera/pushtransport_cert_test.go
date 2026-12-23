@@ -77,7 +77,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		wantCode(t, "AllocatePushTransport with MotionSensitivity 11", statusOf(err), contract.StatusConstraintError)
 	})
 
-	// TC-PAVST-2.4 step 5 (TC_PAVST_2_4.py:198-212) and TC-PAVST-2.6
+	// TC-PAVST-2.4 step 5 (TC_PAVST_2_4.py:199-212) and TC-PAVST-2.6
 	// step 8 (TC_PAVST_2_6.py:283-299): ModifyPushTransport with the
 	// deprecated stream ids and empty VideoStreams and AudioStreams lists
 	// succeeds — an empty list is no stream field
@@ -95,7 +95,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 	// TC-PAVST-2.11 step 21a (TC_PAVST_2_11.py:462-490): VideoStreamID
 	// beside a VideoStreams list naming the same stream, AudioStreams
 	// empty, is INVALID_COMMAND — old and new stream fields together
-	// (PushAVStreamTransportLogic.cpp:681-682); the model's "1 to 16" on
+	// (PushAVStreamTransportLogic.cpp:865-866); the model's "1 to 16" on
 	// the empty AudioStreams answered CONSTRAINT_ERROR first.
 	t.Run("TC-PAVST-2.11 step 21a", func(t *testing.T) {
 		p, _ := newPush(t)

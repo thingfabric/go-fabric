@@ -11,7 +11,7 @@ import (
 )
 
 // TestEcdsaSignatureP1363ParityMatterJS mirrors
-// packages/general/test/crypto/EcdsaSignatureTest.ts:10-25 at effbe2151
+// packages/general/test/crypto/EcdsaSignatureTest.ts:11-25 at effbe2151
 // ("accepts a 64-byte IEEE P1363 signature", "rejects an IEEE P1363
 // signature of the wrong length"): the Sigma signature is r ‖ s, 32 bytes
 // each (unpackECDSASig / packECDSASig), and any other length is refused.

@@ -168,7 +168,7 @@ func TestManager_Get_Miss(t *testing.T) {
 // After AddNOC succeeds the PASE session's FabricIndex must flip from 0
 // to the freshly-installed fabric so the follow-up CommissioningComplete
 // finds an accessing fabric. Mirrors chip
-// OperationalCredentialsCluster.cpp:510-514's
+// OperationalCredentialsCluster.cpp:545-547's
 // secureSession->AdoptFabricIndex(newFabricIndex).
 func TestManager_AdoptFabricIndex(t *testing.T) {
 	t.Parallel()

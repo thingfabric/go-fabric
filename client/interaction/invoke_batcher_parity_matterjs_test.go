@@ -266,7 +266,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			// W4-ctlim-02: DoorLock LockDoor (endpoint 1) is timed in the
 			// model; with zero options it goes alone after a TimedRequest, as
-			// matter.js Invoke.ts:136-139 infers and ClientInteraction.ts:200
+			// matter.js Invoke.ts:140-143 infers and ClientInteraction.ts:219
 			// keeps it out of the batch.
 			s, c := batchingPair(t, 10)
 			lock := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0101, Command: 0x00}
@@ -290,7 +290,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// matter.js `options.timed === false` is respected "even if we know
-			// it better" (Invoke.ts:136-139): no TimedRequest. The command goes
+			// it better" (Invoke.ts:140-143): no TimedRequest. The command goes
 			// on its own, as the batch request would infer timed again.
 			s, c := batchingPair(t, 10)
 			lock := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0101, Command: 0x00}
@@ -519,7 +519,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("an abandoned command leaves the batch to the others", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteraction.ts:791-804, :922-926: a command aborted before
+			// ClientInteraction.ts:792-804, :922-926: a command aborted before
 			// the flush is dropped from it; the other goes alone.
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
@@ -746,7 +746,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 // TestInvokeNetworkParity covers ClientInvokeTest.ts's network propagation
 // cases (ClientInvokeTest.ts:417-541 at effbe2151): the network of an invoke reaches the
 // exchange on the direct, the batched and the split path. matter.js spies
-// NetworkProfiles.select (ClientInvokeTest.ts:421-436); the provider here records the network
+// NetworkProfiles.select (ClientInvokeTest.ts:422-436); the provider here records the network
 // of every exchange it initiates (interaction.RecordNetworks), the
 // options a peer provider hands NetworkProfiles.Select
 // (provider.go peerProvider.InitiateExchange). matter.js's "unlimited"

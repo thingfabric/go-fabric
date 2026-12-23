@@ -41,7 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// identifyEffect is IdentifyServerTest.ts:30-33 EFFECT.
+// identifyEffect is IdentifyServerTest.ts:31-34 EFFECT.
 var identifyEffect = identifydef.TriggerEffectRequest{
 	EffectIdentifier: identifydef.EffectIdentifierBlink,
 	EffectVariant:    identifydef.EffectVariantDefault,

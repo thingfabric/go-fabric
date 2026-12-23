@@ -312,7 +312,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 // reassembleMu released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
-// EndpointLifecycle.ts:271-296 at effbe2151: a change raised while one is
+// EndpointLifecycle.ts:272-296 at effbe2151: a change raised while one is
 // being emitted is enqueued (#queuedUpdates, "if we're currently
 // emitting, enqueue") and emitted by the running loop after the current
 // emit returns.

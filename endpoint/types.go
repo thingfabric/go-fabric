@@ -1084,7 +1084,7 @@ func (e *Endpoint) ForgetFabricScenes(fabricIndex datatype.FabricIndex) {
 // the scene from its own logic ([mattercore.SceneInvalidator]: the OnOff,
 // LevelControl and ColorControl servers with their scenes port) is left
 // to do so: matter.js's OnOffServer invalidates only when OnOff changes
-// (OnOffServer.ts:97-100, :119-122), its LevelControlServer and
+// (OnOffServer.ts:98-101, :120-123), its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
 //
 //nolint:contextcheck // the scene table's invalidation is a module-to-module seam without a context (core.ScenesState.InvalidateCurrentScene)

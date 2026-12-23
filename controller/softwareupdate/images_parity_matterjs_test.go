@@ -98,7 +98,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 	// (DclOtaUpdateService.ts:394-407 at effbe2151; STORED_MODE_PRECEDENCE,
 	// DclOtaUpdateService.ts:59 at effbe2151) through checkForUpdate, which
 	// keeps the stored images' order on equal versions
-	// (DclOtaUpdateService.ts:379-380 at effbe2151).
+	// (DclOtaUpdateService.ts:380-381 at effbe2151).
 	t.Run("prefers a stored local, then a stored test image over a stored prod image of the same version", func(t *testing.T) {
 		t.Parallel()
 		for _, tc := range []struct {
@@ -220,7 +220,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 // whole file before it keeps it — a truncated image, or one whose payload
 // does not match the header's digest, is refused with ErrOTA and not
 // listed. Mirrors matter.js DclOtaUpdateService.ts:594-595 (#verifyUpdate
-// after the write, :388-424) with OtaImageReader.ts:65-110, :246-278.
+// after the write, :409-445) with OtaImageReader.ts:65-110, :246-278.
 func TestImagesStoreValidatesFileParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -244,7 +244,7 @@ func TestImagesStoreValidatesFileParity(t *testing.T) {
 
 // TestImagesFilenameCaseParity (W4-ctlint-08): a designator in upper case
 // is valid — matter.js's OTA_FILENAME_REGEX carries the `i` flag
-// (DclOtaUpdateService.ts:55) — and its mode reads as the lower-case Mode.
+// (DclOtaUpdateService.ts:61) — and its mode reads as the lower-case Mode.
 func TestImagesFilenameCaseParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

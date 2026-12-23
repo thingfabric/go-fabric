@@ -46,7 +46,7 @@ func TestParityMatterJS_LevelControlServerTest(t *testing.T) {
 	t.Run("works with anonymous class and downlevel features", testAnonymousClass)
 }
 
-// testStopsTimersWhenDestroyed is LevelControlServerTest.ts:134-163.
+// testStopsTimersWhenDestroyed is LevelControlServerTest.ts:306-335.
 func testStopsTimersWhenDestroyed(t *testing.T) {
 	clk := clocktest.New(fabrictest.DefaultStart)
 	// No timers initially.
@@ -81,7 +81,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 	}
 }
 
-// testAnonymousClass is LevelControlServerTest.ts:165-177: a DimmableLight
+// testAnonymousClass is LevelControlServerTest.ts:166-177: a DimmableLight
 // whose LevelControl server is an anonymous subclass with the Lighting
 // feature alone. The Go form of an anonymous subclass is an unnamed struct
 // type embedding the server; the Go server always serves OnOff (OO), so

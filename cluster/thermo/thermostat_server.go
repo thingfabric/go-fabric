@@ -236,7 +236,7 @@ type ThermostatConfig struct {
 	// :689-691 at effbe2151). A host with its own time source sets it and
 	// calls [ThermostatServer.ReevaluateSuggestions] whenever the source
 	// becomes synchronised or moves, as matter.js's override of
-	// hasSynchronizedTime calls reevaluateThermostatSuggestions (:673-683).
+	// hasSynchronizedTime calls reevaluateThermostatSuggestions (:661-671).
 	SuggestionTime clock.MatterTime
 	// Sink is the optional host port; nil keeps the server self-contained.
 	Sink Sink
@@ -913,7 +913,7 @@ func (s *ThermostatServer) setInboundSetpoint(ctx context.Context, heat bool, v 
 	}
 	s.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	// A local change of an occupied setpoint is a direct one: it ends the
-	// active preset (ThermostatServer.ts:748-773, :1187-1204 at effbe2151);
+	// active preset (ThermostatServer.ts:748-773, :1188-1204 at effbe2151);
 	// changed is empty unless the written setpoint itself moved, so a
 	// companion the reconcile moved never ends it on its own.
 	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(ctx, nil, false) {

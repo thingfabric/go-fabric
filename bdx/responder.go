@@ -223,7 +223,7 @@ func (r *Responder) sessionClock() clock.Clock {
 }
 
 // ErrActiveSession is a scope disabled without force while a transfer of
-// it runs (BdxProtocol.ts:156-158 at effbe2151).
+// it runs (BdxProtocol.ts:157-159 at effbe2151).
 var ErrActiveSession = errors.New("bdx: active BDX sessions use this scope")
 
 // EnablePeerForScope is called by a host that has something for the peer, an
@@ -494,7 +494,7 @@ func isBdxFailure(err error) bool {
 // error is reported to the peer with its code and logged at info, not higher,
 // since nothing keeps a peer from trying again; any other failure is logged at
 // warn and the exchange closed without a report, as matter.js lets it reach
-// the exchange manager's error handling (ExchangeManager.ts:438-439).
+// the exchange manager's error handling (ExchangeManager.ts:487-488).
 func (r *Responder) refuse(ctx context.Context, ex Exchange, err error) {
 	if be, ok := AsError(err); ok {
 		_ = NewMessenger(ex, nil, 0).SendError(ctx, be.Code)

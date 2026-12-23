@@ -180,7 +180,7 @@ func newWatchFixture() (*watchFixture, *sessionWatch, *clocktest.Fake, func() []
 }
 
 // pastFirstBatch gets the reports of the first batch out of a test's way
-// (WebRtcProviderSessionWatchTest.ts:69-73, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionWatchTest.ts:71-73, matterjs-server at 0bd06f2).
 func pastFirstBatch(f *watchFixture, w *sessionWatch) {
 	w.reportCompleted(datatype.NodeID(wCamera))
 	w.wait()

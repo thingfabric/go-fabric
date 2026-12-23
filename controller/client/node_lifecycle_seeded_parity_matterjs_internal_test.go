@@ -35,7 +35,7 @@ const (
 	rootOnlyMsg   = "matter.controller.client.root_only"
 )
 
-// descriptorReports is NodeLifecycleSeededTest.ts:29-85 descriptorReports:
+// descriptorReports is NodeLifecycleSeededTest.ts:32-88 descriptorReports:
 // endpoint ep's Descriptor — DeviceTypeList dts (nil: not reported),
 // PartsList parts (nil: not reported); the root's ServerList names
 // BasicInformation unless !withBasicInformation, and then the report

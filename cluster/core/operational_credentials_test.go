@@ -903,7 +903,7 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 // TestTrustedRootCertificates_IncludesPendingRoot verifies that the pending
 // root (set by AddTrustedRootCertificate before AddNOC is called) is included
 // in the TrustedRootCertificates attribute (0x0004). Mirrors matter.js
-// OperationalCredentialsServer.ts:471-474 which pushes rootCaCertificate
+// OperationalCredentialsServer.ts:472-475 which pushes rootCaCertificate
 // into state.trustedRootCertificates immediately.
 func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 	t.Parallel()
@@ -1338,7 +1338,7 @@ type opcredsStatusCoder interface{ MatterStatusCode() contract.Status }
 // argument — a wrong-length attestation/CSR nonce or an unknown
 // CertificateChainType — surfaces as IM Status::InvalidCommand (0x85), not a
 // generic Failure. Mirrors matter.js
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:98-100,121-128
+// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101,121-128
 // (StatusResponseError(..., Status.InvalidCommand)). That is the handler's
 // status, which this test calls; over the wire matter.js refuses a nonce
 // of another length before the handler, CONSTRAINT_ERROR from the request
@@ -1379,7 +1379,7 @@ func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 // IsForUpdateNOC=false (an AddNOC-targeted CSR) cannot be consumed by
 // UpdateNOC: the command fails with an IM-level Status::ConstraintError (0x87),
 // NOT an in-band NOCResponse. Mirrors matter.js
-// OperationalCredentialsServer.ts:329-332 (updateNoc raises
+// OperationalCredentialsServer.ts:331-336 (updateNoc raises
 // StatusResponseError("UpdateNoc is illegal after CsrRequest for AddNOC ...",
 // Status.ConstraintError)).
 func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {

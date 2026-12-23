@@ -43,7 +43,7 @@ func caseEntry(f uint8, priv datatype.Privilege, targets []contract.ACLTarget) c
 // caseEntryWithSubjects is caseEntry plus a non-wildcard Subjects list.
 // A request whose (NodeID, CATs) tuple does not satisfy at least one
 // listed subject must be denied per Matter §9.10.5.7 and chip
-// src/access/AccessControl.cpp:463-509.
+// src/access/AccessControl.cpp:464-509.
 func caseEntryWithSubjects(f uint8, priv datatype.Privilege, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
 	return contract.ACLEntry{
 		FabricIndex: datatype.FabricIndex(f),
@@ -144,7 +144,7 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 
-		// Subject matching (Matter §9.10.5.7 + chip AccessControl.cpp:463-509).
+		// Subject matching (Matter §9.10.5.7 + chip AccessControl.cpp:464-509).
 		{
 			"explicit subject node id matches",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA}, nil)}},

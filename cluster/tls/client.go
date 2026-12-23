@@ -349,7 +349,7 @@ func (m *ClientManagement) ClientCertificateInUse(fabricIndex datatype.FabricInd
 }
 
 // provision carries out ProvisionEndpoint. Mirrors chip
-// HandleProvisionEndpoint (TLSClientManagementCluster.cpp:177-216) and the
+// HandleProvisionEndpoint (TLSClientManagementCluster.cpp:201-240) and the
 // example delegate's ProvisionEndpoint
 // (tls-client-management-instance.cpp:262-328): the hostname and CAID
 // bounds, the fabric's root certificate (RootCertificateNotFound) and

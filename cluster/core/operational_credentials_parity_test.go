@@ -630,7 +630,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 // src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:341,
 // OperationalCredentialsCluster.cpp:472, OperationalCredentialsCluster.cpp:760 at 043d5633 (`IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`,
 // src/app/FailSafeContext.h:79-82). Ahead of matter.js: its
-// OperationalCredentialsServer.ts:602-604 reads the one failsafeContext
+// OperationalCredentialsServer.ts:603-605 reads the one failsafeContext
 // without a fabric (notes/parity/by_design.md, Ahead-of-matter.js register).
 func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 	t.Parallel()
@@ -671,7 +671,7 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 // of another fabric than the fail-safe's answers ConstraintError
 // (OperationalCredentialsServer.ts:356-361), and a root added by
 // AddTrustedRootCertificate in the same fail-safe answers the in-band
-// MissingCsr (:337-345, the certification work-around).
+// MissingCsr (:338-346, the certification work-around).
 func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 	t.Parallel()
 	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, *datatype.FabricIndex, *ecdsa.PrivateKey) {
@@ -967,7 +967,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 // validate Schema.decode runs) and an identifier twice in
 // CaseAuthenticatedTag.validateNocTagList (:96-105), each a
 // ValidationError, which #mapNocErrors answers InvalidNOC
-// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:184-192).
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:185-193).
 var badNOCCATs = map[string][]uint32{
 	"an identifier twice": {0x0001_0001, 0x0001_0002},
 	"four tags":           {0x0001_0001, 0x0002_0001, 0x0003_0001, 0x0004_0001},

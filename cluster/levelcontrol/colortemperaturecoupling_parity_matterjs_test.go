@@ -76,7 +76,7 @@ func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	}})
 }
 
-// request is REQUEST (ColorTemperatureCouplingTest.ts:35): level 1, a null
+// request is REQUEST (ColorTemperatureCouplingTest.ts:83): level 1, a null
 // transition time, no override; at sets the level, override the
 // coupling override (nil: none).
 func request(level uint8, override *bool) lvldef.MoveToLevelRequest {

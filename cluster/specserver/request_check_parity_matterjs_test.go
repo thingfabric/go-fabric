@@ -200,10 +200,10 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:174-181),
 // a member outside the field's member list (OperationType "add, modify",
 // door-lock-cluster.element.ts:428; the names become member ids,
-// EncodedConstraint.ts:205-212, :236-241, and a list constraint fails when
+// EncodedConstraint.ts:205-212, :238-241, and a list constraint fails when
 // every part fails, Constraint.ts:172-191, :207-209), and a bit no member
 // defines
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :306-310;
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:211-227, :306-310;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
 // fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The
 // decoder passes them (decision 64's split: types and constraints at the

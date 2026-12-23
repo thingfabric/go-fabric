@@ -217,7 +217,7 @@ func (f *psFixture) reportsNow() []string {
 }
 
 // trackedSession is the fixture's trackedSession
-// (WebRtcProviderSessionsTest.ts:46-57, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionsTest.ts:48-57, matterjs-server at 0bd06f2).
 func trackedSession(edit func(*wrdef.WebRTCSessionStruct)) wrdef.WebRTCSessionStruct {
 	s := wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint), StreamUsage: 3, VideoStreams: &[]uint16{1}, FabricIndex: datatype.FabricIndex(psFabric)}
 	if edit != nil {
@@ -272,7 +272,7 @@ func (f *psFixture) batch() {
 }
 
 // answerSDP routes the camera's Answer for the session and returns the
-// SDP the service passed on (WebRtcProviderSessionsTest.ts:157-161,
+// SDP the service passed on (WebRtcProviderSessionsTest.ts:149-153,
 // matterjs-server at 0bd06f2).
 func (f *psFixture) answerSDP(s wrdef.WebRTCSessionStruct) string {
 	f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})

@@ -749,8 +749,8 @@ var globalScene = sceneRef{group: scenesUndefinedGroup, scene: 0}
 
 // MakeAllFabricSceneInfoEntriesInvalid mirrors matter.js
 // ScenesManagementServer.makeAllFabricSceneInfoEntriesInvalid
-// (ScenesManagementServer.ts:966-975), the call OnOffServer makes when a
-// command changes OnOff (OnOffServer.ts:114-117): the current scene is no
+// (ScenesManagementServer.ts:972-981), the call OnOffServer makes when a
+// command changes OnOff (OnOffServer.ts:115-118): the current scene is no
 // longer valid. One of the three operations of the OnOff server's scenes
 // port (cluster/onoff Scenes).
 func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
@@ -758,7 +758,7 @@ func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
 }
 
 // StoreGlobalScene mirrors matter.js storeGlobalScene
-// (ScenesManagementServer.ts:563-582), called by OnOffServer.offWithEffect
+// (ScenesManagementServer.ts:569-588), called by OnOffServer.offWithEffect
 // while GlobalSceneControl is true (OnOffServer.ts:159-165): the endpoint's
 // scene-able values are stored as the fabric's global scene — a new entry
 // named "Global Scene" with transition time 0, or the existing entry with
@@ -788,8 +788,8 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 }
 
 // RecallGlobalScene mirrors matter.js recallGlobalScene
-// (ScenesManagementServer.ts:552-561), called by
-// OnOffServer.onWithRecallGlobalScene (OnOffServer.ts:175-184): the
+// (ScenesManagementServer.ts:558-567), called by
+// OnOffServer.onWithRecallGlobalScene (OnOffServer.ts:176-185): the
 // fabric's global scene, if stored, is applied with its transition time and
 // becomes the fabric's current scene. ctx is passed on to the servers that
 // apply the values.

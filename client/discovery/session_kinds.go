@@ -60,8 +60,8 @@ func (k *instanceKind) onStop(*Session[Candidate]) {}
 // FindAll finds every device within opts.Timeout, or until stopped or
 // cancelled — matter.js ContinuousDiscovery (ContinuousDiscovery.ts:18-44):
 // found, when set, is called as each device is found (the discovered
-// observable, :30-32); the result lists them when a timeout bounds the
-// search and is empty otherwise (:34-40). found gets ctx without its
+// observable, :31-32); the result lists them when a timeout bounds the
+// search and is empty otherwise (:35-40). found gets ctx without its
 // cancellation: a notification, which the search's own ctx keeps
 // governing.
 func FindAll(ctx context.Context, transports []Transport, opts SessionOptions, found func(ctx context.Context, c Candidate)) *Session[[]Candidate] {

@@ -12,7 +12,7 @@ import (
 
 // TestPaseAdapterAdvertisesDefaultSessionParameters: with nothing
 // configured, PBKDFParamResponse tag 5 carries the same parameters Sigma2
-// advertises (matter.js PaseServer.ts:151 and CaseServer.ts:280 both send
+// advertises (matter.js PaseServer.ts:158 and CaseServer.ts:280 both send
 // `sessions.sessionParameters`), and a host's structure replaces them.
 func TestPaseAdapterAdvertisesDefaultSessionParameters(t *testing.T) {
 	t.Parallel()

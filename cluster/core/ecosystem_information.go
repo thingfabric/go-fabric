@@ -73,7 +73,7 @@ type EcosystemDirectory interface {
 //     sees the reading fabric's entries only, an unfiltered one every
 //     fabric's, another fabric's with its fabric-sensitive fields (all of
 //     them) left out — connectedhomeip's AttributeValueEncoder
-//     ListEncodeHelper::Encode (src/app/AttributeValueEncoder.h:96-107),
+//     ListEncodeHelper::Encode (src/app/AttributeValueEncoder.h:97-107),
 //     which skips a foreign entry on a filtered read and encodes it for
 //     the accessing fabric otherwise.
 //

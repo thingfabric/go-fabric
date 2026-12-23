@@ -113,7 +113,7 @@ func TestIsMandatory(t *testing.T) {
 // deprecatedIsOptional (packages/model/src/aspects/Conformance.ts:985-987
 // at effbe2151) makes a deprecated or obsolete term optional; a disallowed
 // one stays out, and a trailing "D" still leaves the terms before it to
-// decide (:936-939).
+// decide (:937-939).
 func TestApplicabilityDeprecatedOptional(t *testing.T) {
 	t.Parallel()
 	ctx := features{"US": false}

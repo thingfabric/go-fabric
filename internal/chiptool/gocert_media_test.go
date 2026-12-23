@@ -480,7 +480,8 @@ func caseLOWPOWER22() goCertCase {
 			// The TS's TH-log check (TC-LOWPOWER-2.2.test.ts:38, "Sleep carries no parameters")
 			// mirrored onto the daemon's log: its LowPower delegate logs
 			// the Sleep it handled (examples/reference-bridge/media.go
-			// tvSleep, after tv-common's LowPowerManager.cpp:21-26).
+			// tvSleep, after examples/tv-app/
+			// tv-common/clusters/low-power/LowPowerManager.cpp:21-26).
 			offset := len(th.dut.snapshotStderr())
 			if err := th.mediaInvoke(n, ep, mediaCommand{cluster: lowpower.ClusterID, cmd: lowpower.CmdSleep, name: "Sleep", fields: lowpower.SleepRequest{}}); err != nil {
 				return err
@@ -514,7 +515,8 @@ func caseMEDIAINPUT314() goCertCase {
 			},
 			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleSelectInput makes the index
-				// current (tv-common's MediaInputManager.cpp:57-71).
+				// current (examples/tv-app/tv-common/
+				// clusters/media-input/MediaInputManager.cpp:57-71).
 				got, err := th.mediaReadU8(n, ep, mediainput.ClusterID, mediainput.AttrCurrentInput)
 				if err != nil {
 					return err

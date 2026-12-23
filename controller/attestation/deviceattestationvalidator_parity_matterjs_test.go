@@ -189,7 +189,7 @@ func TestDeviceAttestationValidatorMalformedPeerCertificates(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		// 05 for 04 before the key: no point form crypto/x509 knows
-		// (DeviceAttestationValidatorTest.ts:241-245).
+		// (DeviceAttestationValidatorTest.ts:242-245).
 		broken := bytes.Clone(f.data.DAC)
 		broken[bytes.Index(broken, []byte{0x03, 0x42, 0x00, 0x04})+3] = 0x05
 		f.data.DAC = broken

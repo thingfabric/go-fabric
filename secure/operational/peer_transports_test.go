@@ -15,7 +15,7 @@ import (
 // TestEntryKeepsPeerTransportParameters: the peer's effective transports
 // and TCP message bound from its SessionParameters are kept on the entry
 // for the TCP sender, as matter.js keeps maxTcpMessageSize on the Session
-// (Session.ts:87, :118); unset they read as zero.
+// (Session.ts:87, :119); unset they read as zero.
 func TestEntryKeepsPeerTransportParameters(t *testing.T) {
 	t.Parallel()
 	e := &Entry{}

@@ -180,7 +180,7 @@ func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 // TestInboundCloseSessionStatusReport_ClosesSession verifies the
 // Secure-Channel router closes the session an authenticated
 // CloseSession StatusReport rides on — mirrors matter.js
-// SecureChannelProtocol.ts:78-82 ("Closed by peer" →
+// SecureChannelProtocol.ts:79-82 ("Closed by peer" →
 // session.handlePeerClose) — while every other StatusReport shape is
 // ignored (SecureChannelProtocol.ts:71-77).
 func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {

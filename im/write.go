@@ -384,7 +384,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, re
 	// The chunk's writes are done: a chunk that announces more keeps only
 	// the hold of its last accepted attribute, the interaction's final
 	// message releases every hold (InteractionServer.ts:565-570 at effbe2151
-	// releaseHeldPaths(previousProcessedAttributePath), :469 the disposal).
+	// releaseHeldPaths(previousProcessedAttributePath), :474 the disposal).
 	// An interaction that ended at an element releases every hold too: the
 	// error leaves handleWriteRequest through the same disposal.
 	if req.MoreChunkedMessages && h.wr.Status.IsSuccess() {
@@ -553,7 +553,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	}
 	// A concrete path this interaction accepts becomes the marker a
 	// following ADD is checked against (matter.js
-	// InteractionServer.ts:538-542 at effbe2151); it is held only once
+	// InteractionServer.ts:539-542 at effbe2151); it is held only once
 	// the access checks below have granted the write ([WriteTransaction.hold]).
 	h.tx.accept(w.Path, h.fabricIndex)
 	// A concrete path naming another node: UnsupportedNode, the first
@@ -597,7 +597,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// = fabric`; chip OperationalCredentialsCluster.cpp:543-546
 	// AdoptFabricIndex), so the implicit Administer of the commissioning
 	// channel does not pass this gate. matter.js's wildcard path
-	// (AttributeWriteResponse.ts:326-361) carries no such check and
+	// (AttributeWriteResponse.ts:333-368) carries no such check and
 	// leaves the write to its behaviours; here the attribute is skipped,
 	// as that path skips whatever its other gates refuse — the cluster
 	// servers' own refusals remain behind both.
@@ -624,7 +624,7 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// §8.9.2.8.1 forbids a client to send one (the controller refuses
 	// to, client/interaction/write.go formulateWrite), and the
 	// server stays lenient — matter.js writes a wildcard path without
-	// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:74-78
+	// looking at the version (packages/protocol/src/action/server/AttributeWriteResponse.ts:75-78
 	// at effbe2151, "dataVersion silently ignored for Wildcard";
 	// AttributeWriteResponseTest.ts "writes version mismatch wildcard
 	// attribute where mismatch got ignored"). It used to be refused with
@@ -794,10 +794,10 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.S
 // DataVersion are judged at all: matter.js answers a path that does not
 // exist, an attribute that is not writable and a timed attribute outside a
 // timed interaction with their own statuses before it looks at either
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:221-257 —
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-257 —
 // existence, writable, write privilege, timed, then the accessing fabric and
 // the version), so the dispatcher's answer is left to those.
-// InteractionProtocolTest.ts:557-627 (WRITE_REQUEST: the read-only
+// InteractionProtocolTest.ts:558-627 (WRITE_REQUEST: the read-only
 // ProductName with a version is UNSUPPORTED_WRITE).
 func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subject, p ConcreteAttributePath) bool {
 	if writable, known := schema.AttributeWritable(p.Cluster, p.Attribute); known && !writable {
@@ -843,7 +843,7 @@ type WriteTransaction struct {
 	held map[writeHoldKey]struct{}
 	// lastQueued is the last concrete attribute a chunk accepted, the one
 	// hold that moves on to the next chunk (matter.js
-	// previousProcessedAttributePath, InteractionServer.ts:463, :536-537).
+	// previousProcessedAttributePath, InteractionServer.ts:463, :541-542).
 	lastQueued *writeHoldKey
 }
 
@@ -929,7 +929,7 @@ func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex data
 
 // accept records a concrete attribute as the interaction's last accepted
 // one — matter.js's previousProcessedAttributePath
-// (InteractionServer.ts:538-542 at effbe2151, a concrete path only). The
+// (InteractionServer.ts:539-542 at effbe2151, a concrete path only). The
 // hold is taken apart from it, by [WriteTransaction.hold] once the write's
 // access is granted.
 func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
@@ -952,7 +952,7 @@ func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricInd
 // hold takes a concrete attribute for this interaction when the write is
 // chunked or already holds an attribute — taken before the write is
 // applied, so no other exchange writes it meanwhile
-// (InteractionServer.ts:536-543). It reports false, and takes nothing,
+// (InteractionServer.ts:541-548). It reports false, and takes nothing,
 // when another interaction holds the attribute — also for a write that
 // would take no hold itself: the check and the take are one step under
 // the table's lock. A path without an endpoint is never held.
@@ -984,7 +984,7 @@ func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.F
 }
 
 // releaseHolds releases every attribute this interaction holds but keep
-// (InteractionServer.ts:460-468 releaseHeldPaths): after a chunk's writes
+// (InteractionServer.ts:465-473 releaseHeldPaths): after a chunk's writes
 // with keep its last written attribute, and with no keep when the
 // interaction ends.
 func (tx *WriteTransaction) releaseHolds(keep *writeHoldKey) {

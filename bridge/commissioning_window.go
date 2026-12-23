@@ -376,8 +376,8 @@ var ErrAdministratorWindowOpen = errors.New("bridge: an administrator's commissi
 // An AdministratorCommissioning command refused this way answers
 // FAILURE: none of the cluster's own statuses means "refused by policy"
 // (matter.js AdministratorCommissioningServer.ts: Busy only for a window
-// already open, :196; PakeParameterError and InvalidCommand for the
-// request, :74-80, :200-209).
+// already open, :222; PakeParameterError and InvalidCommand for the
+// request, :83-89, :232-237).
 var ErrCommissioningBlocked = errors.New("bridge: commissioning is blocked by the host")
 
 // SetBlocked refuses every commissioning window while err is non-nil:

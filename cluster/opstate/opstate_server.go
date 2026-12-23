@@ -141,7 +141,7 @@ const (
 // range; 0x80-0xBF are manufacturer-specific errors, which carry a label.
 type ErrorID uint8
 
-// ErrorStateEnum (operational-state.element.ts:99-105,
+// ErrorStateEnum (operational-state.element.ts:100-107,
 // rvc-operational-state.element.ts:46-66).
 const (
 	ErrorNoError                   = ErrorID(opdef.ErrorStateNoError)

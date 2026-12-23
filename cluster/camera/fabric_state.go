@@ -171,7 +171,7 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 	if len(ids) > 0 {
 		// A camera refuses to deallocate a transport that uploads; an
 		// inactive one ends its upload (OnFabricRemoved,
-		// PushAVStreamTransportLogic.cpp:212-246 at 043d5633).
+		// PushAVStreamTransportLogic.cpp:213-246 at 043d5633).
 		if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), padef.TransportStatusInactive); err != nil {
 			errs = append(errs, fmt.Errorf("camera: SetTransportStatus of removed fabric %d: %w", fabricIndex, err))
 		}

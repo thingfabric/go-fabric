@@ -207,7 +207,7 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 
 // TestDimmableLightServesMinAndMaxLevel: a default DimmableLight serves
 // MinLevel 1 and MaxLevel 254, as matter.js's DimmableLightDevice does
-// (dimmable-light.ts alterations; LevelControlServer.ts:113-120 sets both at
+// (dimmable-light.ts alterations; LevelControlServer.ts:114-121 sets both at
 // initialisation, as revision 7 of the cluster has them mandatory).
 func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 	t.Parallel()
@@ -489,7 +489,7 @@ func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []da
 
 // TestClientListCarriesTheMandatoryClientClusters: the device type's
 // mandatory client clusters reach the Descriptor's ClientList
-// (MutableEndpoint.ts:53-61, DescriptorServer.ts:290-296) — OtaRequestor's
+// (MutableEndpoint.ts:53-61, DescriptorServer.ts:289-295) — OtaRequestor's
 // OtaSoftwareUpdateProvider, Doorbell's Chime; a type with only optional
 // clients declares none.
 func TestClientListCarriesTheMandatoryClientClusters(t *testing.T) {

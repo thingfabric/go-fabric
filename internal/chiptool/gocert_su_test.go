@@ -524,7 +524,7 @@ type announced struct {
 
 // announce sends AnnounceOTAProvider to the requestor — this TH's provider
 // unless opts names another — and waits for its QueryImage
-// (announceOtaProvider, InProcessControllerAdapter.ts:1919-1981; the
+// (announceOtaProvider, InProcessControllerAdapter.ts:1916-1978; the
 // default reason UpdateAvailable, :1985-1987).
 func (o *otaTH) announce(n *client.Node, p exchange.PeerAddress, opts announceOpts) (*announced, error) {
 	reason := opts.reason
@@ -572,7 +572,7 @@ func (th *goTH) updateState(n *client.Node) (uint64, error) {
 	return v.El.Uint, err
 }
 
-// requestorIdle is requestorIdleCheck (tc-su-support.ts:572-581).
+// requestorIdle is requestorIdleCheck (tc-su-support.ts:567-576).
 func (th *goTH) requestorIdle(n *client.Node) error {
 	s, err := th.updateState(n)
 	if err != nil {
@@ -586,7 +586,7 @@ func (th *goTH) requestorIdle(n *client.Node) error {
 }
 
 // stateChange is one StateTransition event: its number and NewState
-// (requestorStateChanges, tc-su-support.ts:525-544).
+// (requestorStateChanges, tc-su-support.ts:526-544).
 type stateChange struct {
 	number   uint64
 	newState uint64
@@ -1100,11 +1100,11 @@ func isHex16(s string) bool {
 	return true
 }
 
-// unheldUpdate is #unheldUpdate (InProcessControllerAdapter.ts:724-745): an
+// unheldUpdate is #unheldUpdate (InProcessControllerAdapter.ts:728-749): an
 // UpdateAvailable made up by the script, no such image being in the store.
 // What the script leaves open is what the provider would send: version, a BDX
 // URI "ota/unheld-<v>" naming the provider, a 32-byte token
-// (InProcessControllerAdapter.ts:941).
+// (InProcessControllerAdapter.ts:945).
 func (o *otaTH) unheldUpdate(version uint32, uri string) *provdef.QueryImageResponse {
 	if uri == "" {
 		uri = bdx.FileDesignator(fmt.Sprintf("ota/unheld-%d", version)).BdxURI(o.nodeID)
@@ -1183,7 +1183,7 @@ func caseSU23() goCertCase {
 				if q.Response.Status != provdef.StatusUpdateAvailable {
 					return fmt.Errorf("the TH answered %d", q.Response.Status)
 				}
-				if bs := s.transfer.init.MaxBlockSize; bs == 0 || bs > 1024 { // MAX_NON_TCP_BLOCK_SIZE (tc-su-support.ts:338)
+				if bs := s.transfer.init.MaxBlockSize; bs == 0 || bs > 1024 { // MAX_NON_TCP_BLOCK_SIZE (tc-su-support.ts:333)
 					return fmt.Errorf("the DUT proposed %d bytes per block, against the plan's 1024 over a non-TCP transport", bs)
 				}
 				th.note("the DUT proposed %d bytes per block", s.transfer.init.MaxBlockSize)
@@ -1845,7 +1845,7 @@ func caseSU32() goCertCase {
 					if r.n == nil {
 						return errors.New("the TH was not commissioned")
 					}
-					delay := uint32(180) // PLAN_DELAYED_ACTION_TIME (tc-su-support.ts:415)
+					delay := uint32(180) // PLAN_DELAYED_ACTION_TIME (tc-su-support.ts:410)
 					r.o.script(r.peer, []controllerseam.QueryImageScript{busy(delay)}, nil)
 					s, err := r.o.serve(r.n, r.peer, serveOpts{budget: time.Duration(delay+90) * time.Second})
 					if err != nil {
@@ -1865,7 +1865,7 @@ func caseSU32() goCertCase {
 	}
 }
 
-// bdxImageURIFindings is tc-su-support.ts:220-281.
+// bdxImageURIFindings is tc-su-support.ts:215-276.
 func bdxImageURIFindings(uri string, provider uint64) []string {
 	var f []string
 	if !strings.HasPrefix(uri, "bdx://") {

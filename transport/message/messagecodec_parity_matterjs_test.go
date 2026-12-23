@@ -254,11 +254,11 @@ func TestMessageCodecEncode(t *testing.T) {
 }
 
 // matter.js decodeFixedHeader refuses three header shapes before it reads
-// the counter (MessageCodec.ts:232-249 at effbe2151, UnexpectedDataError):
+// the counter (MessageCodec.ts:233-250 at effbe2151, UnexpectedDataError):
 // a unicast session with a destination group id (chip
 // MessageHeader.cpp:214-217 at 043d5633 agrees), an unsecured message
 // with both or neither of the source and the destination node id
-// (:236-241), a group session without a
+// (MessageCodec.ts:236-241), a group session without a
 // destination group id — none, or a destination node id, which is MCSP
 // (:243-246) — and a group
 // session without a source node id (:247-249). Until the db021da0 lift a group
@@ -295,7 +295,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Run("the unsecured node-id rule is the decoder's, not the encoder's", func(t *testing.T) {
 		t.Parallel()
 		// matter.js's encodePacketHeader refuses only the group case
-		// (MessageCodec.ts:482-498 at effbe2151); the senders name one node
+		// (MessageCodec.ts:483-498 at effbe2151); the senders name one node
 		// id by construction.
 		for _, h := range []Header{
 			{MessageCounter: 1},

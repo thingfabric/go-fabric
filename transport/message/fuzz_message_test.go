@@ -66,7 +66,7 @@ func FuzzUnmarshalHeader(f *testing.F) {
 			return
 		}
 		// What it accepts keeps matter.js's cross-field rules
-		// (MessageCodec.ts:232-249 at effbe2151).
+		// (MessageCodec.ts:233-249 at effbe2151).
 		if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 			t.Fatalf("accepted a unicast header with a group destination: %+v", h)
 		}

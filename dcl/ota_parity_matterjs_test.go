@@ -32,7 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// dclOtaMock is one MockFetch response (MockFetch.ts:68-80).
+// dclOtaMock is one MockFetch response (MockFetch.ts:77-87).
 type dclOtaMock struct {
 	url    string
 	status int
@@ -40,7 +40,7 @@ type dclOtaMock struct {
 }
 
 // dclOtaMockFetch mirrors matter.js MockFetch (packages/general/src/util/
-// MockFetch.ts:140-190): the most recently added response whose URL the
+// MockFetch.ts:149-205): the most recently added response whose URL the
 // request URL includes answers; none is a failed request.
 type dclOtaMockFetch struct {
 	mu    sync.Mutex
@@ -112,7 +112,7 @@ func dclOtaDownloader(m *dclOtaMockFetch) *OTAVersions {
 }
 
 // dclOtaDownloadUpdate is downloadUpdate's network half and #verifyUpdate
-// (DclOtaUpdateService.ts:388-424, :667-709) on the Go surface.
+// (DclOtaUpdateService.ts:409-445, :688-730) on the Go surface.
 func dclOtaDownloadUpdate(ctx context.Context, o *OTAVersions, u SoftwareVersion) (otaimage.Header, error) {
 	var buf bytes.Buffer
 	if err := o.Download(ctx, u, &buf); err != nil {
@@ -121,7 +121,7 @@ func dclOtaDownloadUpdate(ctx context.Context, o *OTAVersions, u SoftwareVersion
 	return VerifyImage(bytes.NewReader(buf.Bytes()), u, nil)
 }
 
-// dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:15-32).
+// dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:16-32).
 func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	lo := version - 1
@@ -135,13 +135,13 @@ func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32
 	return img
 }
 
-// dclOtaVersionsList is mockVersionsList (dcl-ota-test-helpers.ts:37-44).
+// dclOtaVersionsList is mockVersionsList (dcl-ota-test-helpers.ts:38-44).
 var dclOtaVersionsList = map[string]any{"modelVersions": map[string]any{
 	"vid": 0xfff1, "pid": 0x8000, "softwareVersions": []int{1, 2, 3}, "schemaVersion": 0,
 }}
 
 // dclOtaVersionMetadata is createVersionMetadata
-// (dcl-ota-test-helpers.ts:49-77).
+// (dcl-ota-test-helpers.ts:50-77).
 func dclOtaVersionMetadata(version int, valid, hasOTA bool, overrides map[string]any) map[string]any {
 	url := ""
 	if hasOTA {
@@ -164,7 +164,7 @@ func dclOtaVersionMetadata(version int, valid, hasOTA bool, overrides map[string
 func dclOtaMeta(version int) map[string]any { return dclOtaVersionMetadata(version, true, true, nil) }
 
 // dclOtaUpdateInfo is the updateInfo of the downloadUpdate cases
-// (DclOtaUpdateServiceTest.ts:562-575): version 3, applicable over 2.
+// (DclOtaUpdateServiceTest.ts:571-584): version 3, applicable over 2.
 func dclOtaUpdateInfo(url string, size int) SoftwareVersion {
 	return SoftwareVersion{
 		VID: 0xfff1, PID: 0x8000, SoftwareVersion: 3, SoftwareVersionString: "v3.0.0", CDVersionNumber: 1,
@@ -446,7 +446,7 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 
 	t.Run("validates OTA image digest", func(t *testing.T) {
 		t.Parallel()
-		// DclOtaUpdateServiceTest.ts:711-716: a prefix stating 100 bytes
+		// DclOtaUpdateServiceTest.ts:720-725: a prefix stating 100 bytes
 		// and a 10-byte header, then 90 bytes of garbage.
 		bad := make([]byte, 16+90)
 		copy(bad, []byte{0x1e, 0xf1, 0xee, 0x1b, 100, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0})

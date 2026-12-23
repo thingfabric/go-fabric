@@ -738,7 +738,7 @@ func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 }
 
 // validateStreamID refuses a stream id outside its kind's range. Mirrors
-// matterjs-server packages/ws-controller/src/camera/cameraCommands.ts:61-65
+// matterjs-server packages/ws-controller/src/camera/cameraCommands.ts:62-65
 // at 0bd06f2. The refusal names the field of the deallocate command whose
 // range it is (VideoStreamId, AudioStreamId, SnapshotStreamId), as the
 // module's other field checks name the Matter field, not a wire key of

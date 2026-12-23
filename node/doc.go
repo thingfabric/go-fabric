@@ -6,7 +6,7 @@
 // host adds its bridged endpoints to (ADR 0018 decision 5).
 //
 // It mirrors matter.js ServerNode (packages/node/src/node/ServerNode.ts:
-// 107-127 create, :274-309 the root endpoint composition) and Node
+// 107-127 create, :276-311 the root endpoint composition) and Node
 // (Node.ts:114-132 start, :183-186 run, :193 stop): a node is configured
 // by behaviour ids — `network`, `commissioning`, `productDescription`,
 // `basicInformation` — and its root carries the system servers without

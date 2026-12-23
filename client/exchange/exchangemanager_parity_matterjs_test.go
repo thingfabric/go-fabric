@@ -24,7 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// emFailingPeer is failingPeer (ExchangeManagerTest.ts:94-142): a fabric
+// emFailingPeer is failingPeer (ExchangeManagerTest.ts:110-155): a fabric
 // session whose every send fails, created a second before the exchange.
 func emFailingPeer(t *testing.T, suppress bool) (*Manager, *Session, *lossRecorder, *fakeClock) {
 	t.Helper()
@@ -120,7 +120,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 		t.Parallel()
 		m, _, clock := newTestManager(t, Config{})
 		s, peer := newSecurePair(t, m, 0x0410, false)
-		// An unsolicited standalone ack (ExchangeManagerTest.ts:460-470).
+		// An unsolicited standalone ack (ExchangeManagerTest.ts:1165-1175).
 		ack := peer.send(t, s.ID(), message.ProtocolHeader{
 			Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID,
 			HasAck: true, AckCounter: 0x5678,

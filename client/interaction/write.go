@@ -217,7 +217,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 
 // writeChunks sends a write's chunks, each answered by its WriteResponse,
 // and returns their statuses concatenated with the made-up statuses of the
-// ADDs it did not send (sendWriteCommand, InteractionMessenger.ts:1355-1406
+// ADDs it did not send (sendWriteCommand, InteractionMessenger.ts:1344-1407
 // at effbe2151).
 func (c *Interaction) writeChunks(ctx context.Context, m *messenger, chunks []im.WriteRequest, how im.RequestEncoding) (WriteStatuses, error) {
 	var out WriteStatuses

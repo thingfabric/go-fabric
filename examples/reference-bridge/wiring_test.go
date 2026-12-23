@@ -84,7 +84,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	}
 	arm(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 	// The CSR comes from the fabric the window is armed for: a window is
-	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
+	// armed for its accessing fabric only (chip FailSafeContext.h:79-82).
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
 	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), make([]byte, 16))

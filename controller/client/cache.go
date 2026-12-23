@@ -39,7 +39,7 @@ type cache struct {
 	// it counts in none (structure.attachCache).
 	total *int
 	// version is the cluster's DataVersion; hasVersion false is
-	// Datasource.UNKNOWN_VERSION (DatasourceCache.ts:47-48).
+	// Datasource.UNKNOWN_VERSION (DatasourceCache.ts:87-88).
 	version    datatype.DataVersion
 	hasVersion bool
 
@@ -69,10 +69,10 @@ func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.Cluster
 }
 
 // externalSet applies what the peer reported — DatasourceCache.externalSet
-// and #applyExternal (DatasourceCache.ts:132-174): a nil value deletes the
-// key (EndpointStore.ts:104-105), a version replaces the cluster's
-// (:151-154); buffered, the keys are marked dirty and the node's flusher
-// armed (:156-160), else the store is written now (:161-163).
+// and #applyExternal (DatasourceCache.ts:161-235): a nil value deletes the
+// key (EndpointStore.ts:86-87), a version replaces the cluster's
+// (DatasourceCache.ts:191-194); buffered, the keys are marked dirty and the node's flusher
+// armed (:198-204), else the store is written now (:206-213).
 func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version *datatype.DataVersion) {
 	if c.erased {
 		return

@@ -12,7 +12,7 @@ import (
 
 // TestBuildOperationalService_ICD holds the operational record of an ICD:
 // the ICD key, the threshold as SAT, and no SII for a LIT ICD (matter.js
-// IcdManagementServer.ts:482-495, MdnsAdvertisement.ts:209-211).
+// IcdManagementServer.ts:482-495, MdnsAdvertisement.ts:217-219).
 func TestBuildOperationalService_ICD(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

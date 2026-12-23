@@ -162,7 +162,7 @@ func TestTlvBoundsParityMatterJS(t *testing.T) {
 // packages/types/test/tlv/TlvNumberTest.ts:231-273 at effbe2151 (describe
 // "relaxNumberTypeChecks"). matter.js decodes strictly by default and
 // relaxes the signedness check only for incoming data reports
-// (InputChunk.ts:42-48); the Go server decoders (DecodeUint, DecodeInt) are
+// (InputChunk.ts:43-48); the Go server decoders (DecodeUint, DecodeInt) are
 // the strict default and spec.DecodeValue, the controller's decode of a
 // reported value, is the relaxed one. Relaxed, an integer of the other
 // signedness is taken when its value fits — still range-checked — and a

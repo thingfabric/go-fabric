@@ -267,7 +267,7 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 // address on port 5540 and decodes on the receive side as a group message
 // from this node — P flag, counter of the node-global counter, a new
 // initiator exchange per message, no acknowledgement requested
-// (MessageExchange.ts:660, :719-749).
+// (MessageExchange.ts:706, :752-796).
 func TestSenderSendsTheGroupMessage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

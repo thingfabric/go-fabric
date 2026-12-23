@@ -242,7 +242,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
-	// A record without counters reads 0, as chip's fallback (DirectThreadNetworkDiagnosticsProvider.cpp:733-736).
+	// A record without counters reads 0, as chip's fallback (DirectThreadNetworkDiagnosticsProvider.cpp:735-736).
 	br.set(func(f *fakeBorderRouter) { f.diag.Self = nil })
 	mustT(t, s.Refresh(context.Background()))
 	if got := read(t, s, uint32(tnd.AttrRxUnicastCount)); got != uint32(0) {

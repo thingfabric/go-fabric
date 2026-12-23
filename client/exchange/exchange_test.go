@@ -154,7 +154,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	})
 }
 
-// TestSecondSendWhileUnackedIsFlowError: MessageExchange.ts:669-673.
+// TestSecondSendWhileUnackedIsFlowError: MessageExchange.ts:715-719.
 func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -453,7 +453,7 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 // TestCloseBehaviour: an unused exchange closes at once; Close acks an
 // owed message at once; with a message of ours unacknowledged it waits
 // for the remaining transmissions and closes on a late standalone ack
-// (MessageExchange.ts:1053-1130, :513-516); a closed exchange refuses.
+// (MessageExchange.ts:1139-1216, :556-559); a closed exchange refuses.
 func TestCloseBehaviour(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -521,7 +521,7 @@ func TestCloseBehaviour(t *testing.T) {
 		w.Abort(errors.New("shut down"))
 		<-w.Done()
 		if err := waitErr(t, done); err != nil {
-			t.Fatalf("Send resolved by Abort = %v (matter.js resolves it, MessageExchange.ts:1145)", err)
+			t.Fatalf("Send resolved by Abort = %v (matter.js resolves it, MessageExchange.ts:1231)", err)
 		}
 		if err := w.Send(context.Background(), 0x20, nil, SendOptions{}); err == nil || err.Error() != "exchange: exchange closed: shut down" {
 			t.Fatalf("Send after Abort = %v", err)
@@ -780,7 +780,7 @@ func TestSessionIDAllocation(t *testing.T) {
 
 // TestUnsecuredSessionParameters: SetTimingParameters replaces the
 // intervals with the fallback for each one not stated
-// (Session.ts:249-254); the session's parameters start from what the
+// (Session.ts:261-266); the session's parameters start from what the
 // discovery knew.
 func TestUnsecuredSessionParameters(t *testing.T) {
 	t.Parallel()

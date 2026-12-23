@@ -48,7 +48,7 @@ func (e *sessionEvents) info(id datatype.SessionID) (SessionInfo, bool) {
 }
 
 // opened announces a session a handshake established (#sessionOpened,
-// SessionsBehavior.ts:57-64): a PASE session is skipped. The session can
+// SessionsBehavior.ts:58-65): a PASE session is skipped. The session can
 // close on another goroutine at any point: one that closed before opened
 // recorded it — the table no longer holds it then, and closed found
 // nothing to report — is dropped unannounced, and one that closes while
@@ -115,7 +115,7 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 }
 
 // closed reports an announced session's close with its last state
-// (#sessionClosed, SessionsBehavior.ts:66-73); a session whose open is
+// (#sessionClosed, SessionsBehavior.ts:67-74); a session whose open is
 // still being announced has its close reported by opened, after the open.
 func (e *sessionEvents) closed(id datatype.SessionID) {
 	e.mu.Lock()
@@ -135,7 +135,7 @@ func (e *sessionEvents) closed(id datatype.SessionID) {
 }
 
 // subscriptionsChanged reports an announced session's new subscription
-// count (#subscriptionsChanged, SessionsBehavior.ts:75-93).
+// count (#subscriptionsChanged, SessionsBehavior.ts:76-95).
 func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 	e.mu.Lock()
 	info, ok := e.known[id]

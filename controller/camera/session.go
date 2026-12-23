@@ -336,7 +336,7 @@ const (
 
 // iceCandidateSends cuts the candidates, in order, into sends that each
 // fit the byte budget; a candidate larger than the budget goes alone.
-// Mirrors matterjs-server packages/ws-controller/src/server/startingSessionSignalling.ts:233-265
+// Mirrors matterjs-server packages/ws-controller/src/server/startingSessionSignalling.ts:235-265
 // at 0bd06f2.
 func iceCandidateSends(candidates []wpdef.ICECandidateStruct) [][]wpdef.ICECandidateStruct {
 	var sends [][]wpdef.ICECandidateStruct

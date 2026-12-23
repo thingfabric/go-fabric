@@ -9,7 +9,7 @@ package mdns
 // 127.0.0.1), eth0 (2, 10.0.0.2) and docker0 (3, 172.17.0.1), as the
 // describe's beforeEach (:3366-3376). The service is a published
 // operational Service, so its address records follow each interface's
-// addresses, as matter.js's generator's (:3351-3354). An interface the
+// addresses, as matter.js's generator's (:3352-3354). An interface the
 // fake wire no longer lists has no addresses: the responder reads
 // addresses on every record rebuild and keeps no last details
 // (BD-Matter-MdnsFollowsAdvertisedAddresses).
@@ -130,7 +130,7 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 		if n := len(warnings(logs)); n != 0 {
 			t.Fatalf("%d log lines above debug, want 0", n)
 		}
-		// One line, as matter.js's levels are [DEBUG] (MdnsServerTest.ts:3591-3607).
+		// One line, as matter.js's levels are [DEBUG] (MdnsServerTest.ts:3592-3607).
 		if got := logs.at(slog.LevelDebug); !slices.Equal(got, []string{"mdns.responder.multicast_not_sent"}) {
 			t.Fatalf("debug lines %v, want the failed multicast only", got)
 		}

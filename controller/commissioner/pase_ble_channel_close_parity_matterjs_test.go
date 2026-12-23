@@ -69,7 +69,7 @@ func (c *losingChannel) Close(context.Context) error {
 
 // forwardingChannel is a [Channel] to a real node, by UDP, so PASE succeeds;
 // the test says when the link is lost (ForwardingBleChannel,
-// PaseBleChannelCloseTest.ts:63-112).
+// PaseBleChannelCloseTest.ts:64-112).
 type forwardingChannel struct {
 	mgr       *exchange.Manager
 	peer      *net.UDPAddr

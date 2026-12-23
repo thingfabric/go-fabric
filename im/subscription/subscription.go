@@ -122,8 +122,8 @@ type Subscription struct {
 	// the occurrences from the event log at drain time, so an event storm
 	// under a long MinIntervalFloor costs a subscription nothing and the
 	// log's own bound bounds it. Mirrors matter.js
-	// packages/node/src/node/server/ServerSubscription.ts:391-394
-	// (#handleAddedEvents keeps #outstandingEventsMinNumber) and :545-546
+	// packages/node/src/node/server/ServerSubscription.ts:393-397
+	// (#handleAddedEvents keeps #outstandingEventsMinNumber) and :546
 	// (#sendUpdate takes it and reads the log).
 	eventsPending bool
 	eventsMin     datatype.EventNumber

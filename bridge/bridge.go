@@ -20,7 +20,7 @@
 //
 // Transports: Start binds the UDP socket and, when [Config].TCP.Incoming
 // is set, a TCP listener on the same port (matter.js
-// ServerNetworkRuntime.ts:203-214). Every message enters through one
+// ServerNetworkRuntime.ts:211-232). Every message enters through one
 // transport-neutral receive path and every reply leaves on the
 // connection the request arrived on (conn.go). Over TCP, MRP is off,
 // PASE and CASE are served on the connection like any other message,

@@ -95,7 +95,7 @@ type endpointWatch struct {
 // within leftoverSweepRetryDelay and maxFailedLeftoverSweeps; an offer in
 // flight holds one off.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:45-252
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:46-252
 // at 0bd06f2.
 type sessionWatch struct {
 	io  watchIO
@@ -152,7 +152,7 @@ func (w *sessionWatch) currentSessionsChanged(t target) {
 }
 
 // startedUp records the node's StartUp event. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:100-103
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-107
 // at 0bd06f2.
 func (w *sessionWatch) startedUp(nodeID datatype.NodeID) {
 	w.mu.Lock()
@@ -254,7 +254,7 @@ func (w *sessionWatch) report(t target, changed bool) {
 }
 
 // useRestartMark consumes the node's StartUp mark for the endpoint.
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:157-167
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:158-167
 // at 0bd06f2.
 func (w *sessionWatch) useRestartMark(t target) bool {
 	w.mu.Lock()
@@ -269,7 +269,7 @@ func (w *sessionWatch) useRestartMark(t target) bool {
 
 // endpointAdded has the sweep include an endpoint that was not there before.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:169-172
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:170-172
 // at 0bd06f2.
 func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 	w.mu.Lock()
@@ -280,7 +280,7 @@ func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 // sweepAgain resets the endpoint's sweep, failures included, after the end of
 // a given-up session failed.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:174-180
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:175-180
 // at 0bd06f2.
 func (w *sessionWatch) sweepAgain(t target) {
 	w.mu.Lock()
@@ -292,7 +292,7 @@ func (w *sessionWatch) sweepAgain(t target) {
 
 // nodeRemoved forgets the node, but for the offers in flight to it.
 // Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:182-194
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:183-194
 // at 0bd06f2.
 func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 	w.mu.Lock()

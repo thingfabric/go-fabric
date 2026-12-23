@@ -85,7 +85,7 @@ func (cp *clientPair) loseSubscription(t *testing.T) {
 func (cp *clientPair) state() client.ConnectionState { return cp.node.ConnectionState() }
 
 // TestConnectionStateParityMatterJS ports the describe "ConnectionState"
-// (ConnectionStateTest.ts:29-207).
+// (ConnectionStateTest.ts:56-281).
 func TestConnectionStateParityMatterJS(t *testing.T) {
 	// ConnectionStateTest.ts:61-68.
 	t.Run("reports Connected with an active subscription", func(t *testing.T) {

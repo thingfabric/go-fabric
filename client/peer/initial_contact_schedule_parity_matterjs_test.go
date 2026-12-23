@@ -62,7 +62,7 @@ func newScheduleRig(t *testing.T) *scheduleRig {
 }
 
 // sendSigma1 begins the next attempt of s and sends a Sigma1 nobody
-// acknowledges on it (InitialContactScheduleTest.ts:45-88).
+// acknowledges on it (InitialContactScheduleTest.ts:46-88).
 func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDelayedFallback bool) *sigma1Send {
 	t.Helper()
 	a, err := s.begin(isDelayedFallback)

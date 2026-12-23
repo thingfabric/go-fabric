@@ -154,7 +154,7 @@ func parityCtx(t *testing.T) context.Context {
 
 // thermostatPair is a commissioned pair whose device serves srv on the
 // "thermostat" endpoint — MockSite.addCommissionedPair with
-// presetsEndpoint (PresetsAtomicWriteTest.ts:15-27).
+// presetsEndpoint (PresetsAtomicWriteTest.ts:23-34).
 type thermostatPair struct {
 	site *fabrictest.Site
 	pair *fabrictest.Pair
@@ -283,8 +283,8 @@ func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabri
 }
 
 // presetReports is a subscription's Presets reports — the cache of
-// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:29, :48-50,
-// :84): every Presets value the controller received, in order.
+// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:29, :55-57,
+// :91): every Presets value the controller received, in order.
 type presetReports struct {
 	mu      sync.Mutex
 	reports [][]tdef.PresetStruct

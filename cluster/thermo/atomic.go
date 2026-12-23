@@ -194,7 +194,7 @@ func (w *atomicWrites) forPeer(now time.Time, peer atomicPeer) *atomicWriteState
 }
 
 // forAttribute is the state that holds attrID, whoever its peer — matter.js
-// #pendingWriteStateForAttribute (AtomicWriteHandler.ts:405-420). An
+// #pendingWriteStateForAttribute (AtomicWriteHandler.ts:413-428). An
 // attribute a state holds is answered BUSY to every other peer, so there
 // is at most one.
 func (w *atomicWrites) forAttribute(now time.Time, attrID datatype.AttributeID) *atomicWriteState {
@@ -207,7 +207,7 @@ func (w *atomicWrites) forAttribute(now time.Time, attrID datatype.AttributeID) 
 }
 
 // closeFabric closes the states of fabricIndex's peers — matter.js
-// #handleFabricRemoval (AtomicWriteHandler.ts:378-388).
+// #handleFabricRemoval (AtomicWriteHandler.ts:386-396).
 func (w *atomicWrites) closeFabric(fabricIndex datatype.FabricIndex, log *slog.Logger) {
 	w.mu.Lock()
 	all := slices.Clone(w.states)
@@ -298,7 +298,7 @@ func isGlobalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 // validateAtomicRequest makes the checks whose failure leaves no
 // AttributeStatus to answer: an operational peer, at least one attribute,
 // every one supported and none twice. Mirrors matter.js #validateRequest
-// (AtomicWriteHandler.ts:97-122).
+// (AtomicWriteHandler.ts:105-130).
 func (s *ThermostatServer) validateAtomicRequest(ctx context.Context, req tdef.AtomicRequestRequest) (atomicPeer, error) {
 	// #assertValidPeer (AtomicWriteHandler.ts:494-502): a remote actor on
 	// an operational session.
@@ -323,7 +323,7 @@ func (s *ThermostatServer) validateAtomicRequest(ctx context.Context, req tdef.A
 }
 
 // existingAtomicState is matter.js #assertExistingState
-// (AtomicWriteHandler.ts:127-150): the state a CommitWrite or RollbackWrite
+// (AtomicWriteHandler.ts:135-158): the state a CommitWrite or RollbackWrite
 // addresses, holding exactly the attributes the request names.
 func (s *ThermostatServer) existingAtomicState(ctx context.Context, req tdef.AtomicRequestRequest) (*atomicWriteState, error) {
 	peer, err := s.validateAtomicRequest(ctx, req)
@@ -346,7 +346,7 @@ func (s *ThermostatServer) existingAtomicState(ctx context.Context, req tdef.Ato
 }
 
 // beginWrite is matter.js AtomicWriteHandler.beginWrite
-// (AtomicWriteHandler.ts:155-237).
+// (AtomicWriteHandler.ts:163-245).
 func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicRequestRequest) (any, error) {
 	peer, err := s.validateAtomicRequest(ctx, req)
 	if err != nil {
@@ -403,7 +403,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 }
 
 // rollbackWrite is matter.js AtomicWriteHandler.rollbackWrite
-// (AtomicWriteHandler.ts:358-373): the state closes and its staged values
+// (AtomicWriteHandler.ts:366-381): the state closes and its staged values
 // are dropped.
 func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicRequestRequest) (any, error) {
 	st, err := s.existingAtomicState(ctx, req)
@@ -426,7 +426,7 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 // in the attributes' statuses. The state closes whatever the outcome.
 //
 // The unit runs in three passes, as matter.js's does: every staged
-// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:298-312,
+// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:306-320,
 // [atomicValue].staged), then the $AtomicChanged checks of the ones that
 // passed (:314-320, changed) — which read the other attributes of the same
 // unit as staged — and, only when all passed, the commit
@@ -527,7 +527,7 @@ type atomicUnit struct {
 // commit.
 type atomicValue interface {
 	// staged is the attribute's $AtomicChanging and store
-	// (AtomicWriteHandler.ts:298-312 at effbe2151).
+	// (AtomicWriteHandler.ts:306-320 at effbe2151).
 	staged() error
 	// changed is the attribute's $AtomicChanged, after every value of the
 	// unit was staged (AtomicWriteHandler.ts:314-320).
@@ -688,7 +688,7 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 	return fmt.Sprintf("0x%04X", attr)
 }
 
-// statusOf is matter.js's #statusOf (AtomicWriteHandler.ts:345-353): the
+// statusOf is matter.js's #statusOf (AtomicWriteHandler.ts:353-361): the
 // error's Matter status, else FAILURE.
 func statusOf(err error, step string, log *slog.Logger) contract.Status {
 	if sc, ok := asStatus(err); ok {

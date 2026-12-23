@@ -108,12 +108,12 @@ type Node struct {
 	noInitialRead bool
 	// boundPeer is the remote node and ia the interaction with it, nil while
 	// the node is not commissioned ([Node.bind]). Without a peer the
-	// connection state follows the subscription alone (NetworkClient.ts:223).
+	// connection state follows the subscription alone (NetworkClient.ts:382).
 	boundPeer *peer.Peer
 	ia        *interaction.Interaction
 	// defaultSub is the default subscription being established or held, nil
 	// for none — matter.js internal.subscriptionOwner and
-	// activeSubscription (NetworkClient.ts:165-167, :207, :245, :380-382).
+	// activeSubscription (NetworkClient.ts:165-167, :208, :246, :552-554).
 	defaultSub *defaultSub
 	// statuses carries the announcements of the default subscription's
 	// status, each added under mu with the change it tells: they are told
@@ -324,7 +324,7 @@ func (n *Node) configurationVersionsLocked() map[datatype.EndpointNumber]uint64 
 // matter.js Peers #instrumentBasicInformation and
 // #instrumentBridgedConfigurationVersion, configurationVersion$Changed
 // emitting the endpoint's lifecycle.configurationVersionChanged
-// (packages/node/src/node/client/Peers.ts:775, :821-832 at effbe2151).
+// (packages/node/src/node/client/Peers.ts:775, :822-832 at effbe2151).
 // The caller holds the lock.
 func (n *Node) changedConfigurationVersionsLocked(before map[datatype.EndpointNumber]uint64) []*Endpoint {
 	var out []*Endpoint
@@ -369,7 +369,7 @@ func (n *Node) IntervalBounds(floor, ceiling *time.Duration) (minFloor, maxCeili
 // deliver tells the observers what the structure emitted, in order; live
 // is whether the default subscription was active when the report arrived
 // (deliveryLive). A panic in an observer is logged, never raised
-// (ClientStructureEvents.ts:138-144).
+// (ClientStructureEvents.ts:155-161).
 func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
 	n.deliveryLive.Store(live)
 	for i := range em {
@@ -626,7 +626,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	}
 	// The deferred report jobs drain before the store's final flush, so
 	// none lands after a stop (or the erase that follows a delete) —
-	// ClientStructure.ts:482-486 drains its queue on every exit path.
+	// ClientStructure.ts:496-500 drains its queue on every exit path.
 	// matter.js has no deadline there; this drain ends with ctx, and the
 	// flush then is the queue's own last job.
 	if werr := n.jobs.waitContext(ctx); werr != nil {
@@ -856,7 +856,7 @@ func (n *Node) isErased() bool {
 }
 
 // ConnectionState is the node's connection state
-// (ClientNodeLifecycle.ts:80-82).
+// (ClientNodeLifecycle.ts:83-85).
 func (n *Node) ConnectionState() ConnectionState {
 	n.mu.RLock()
 	defer n.mu.RUnlock()

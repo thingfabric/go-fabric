@@ -19,7 +19,7 @@ const GroupSecurityInfo = "GroupKey v1.0"
 // OperationalIPKSize is the length of a derived operational IPK in bytes.
 //
 // It is matter.js's `CRYPTO_SYMMETRIC_KEY_LENGTH`
-// (packages/general/src/crypto/Crypto.ts:31 = 16), which is the default
+// (packages/general/src/crypto/Crypto.ts:38 = 16), which is the default
 // output length of `createHkdfKey`
 // (packages/general/src/crypto/StandardCrypto.ts:176-180) — and
 // `Fabric.create` takes that default rather than passing a length

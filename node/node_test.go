@@ -309,7 +309,7 @@ func TestRunStopsWithTheContext(t *testing.T) {
 // (BD-Matter-EndpointNumber-Monotonic).
 //
 // matter.js's delete() erases the endpoint's storage
-// (packages/node/src/endpoint/Endpoint.ts:987-992).
+// (packages/node/src/endpoint/Endpoint.ts:961-966).
 func TestAggregatorAcrossRestart(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")
@@ -751,7 +751,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 
 // TestStartFailureLeavesTheNodeStartable: a Start that fails — its UDP
 // port held by another socket — leaves the node startable, as matter.js's
-// Node.start does (packages/node/src/node/Node.ts:113-128 at effbe2151:
+// Node.start does (packages/node/src/node/Node.ts:114-129 at effbe2151:
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later

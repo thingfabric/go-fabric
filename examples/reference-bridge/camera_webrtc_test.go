@@ -298,7 +298,7 @@ func simRefCounts(t *testing.T, c *demoCamera) (video, audio uint8) {
 }
 
 // simProvideOffer sends TC-AVSM-2.17 step 6's ProvideOffer
-// (TC_AVSM_2_17.py:268-283 at 043d5633) and returns the session id.
+// (TC_AVSM_2_17.py:269-283 at 043d5633) and returns the session id.
 func simProvideOffer(t *testing.T, c *demoCamera, video, audio uint16) uint16 {
 	t.Helper()
 	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
@@ -361,7 +361,7 @@ func TestCameraSimAnswersOfferAndEndsOnPrivacy(t *testing.T) {
 // TestCameraSimEndSessionReleasesStreams: TC-AVSM-2.16 steps 5-13 — the
 // session's streams are counted and cannot be deallocated (INVALID_IN_STATE)
 // until EndSession releases them (chip HandleEndSession → CleanupSession →
-// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:725-736, :1032).
+// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:725-736, :1142).
 func TestCameraSimEndSessionReleasesStreams(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

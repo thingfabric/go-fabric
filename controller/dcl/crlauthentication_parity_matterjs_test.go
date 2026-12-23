@@ -86,7 +86,7 @@ func dclCrlAttr(oidHex, value string, tag byte) []byte {
 	return dclCrlTLV(0x31, dclCrlSeq(dclCrlOID(oidHex), dclCrlTLV(tag, []byte(value))))
 }
 
-// dclCrlName is nameOf (DclCrlAuthenticationTest.ts:47-53) as DER: the
+// dclCrlName is nameOf (DclCrlAuthenticationTest.ts:48-57) as DER: the
 // common name and the ids as UTF8String, or the common name alone as
 // PrintableString when printable (X520.CommonName(…, true)).
 func dclCrlName(cn string, ids dclCrlIDs, printable bool) []byte {
@@ -312,7 +312,7 @@ func dclCrlBuild(t *testing.T, signer dclCrlSigner, serials []string, o dclCrlOp
 	return dclCrlSeq(tbs, alg, dclCrlTLV(derBitString, append([]byte{o.signaturePadding}, signature...)))
 }
 
-// dclCrlPoint is Point (DclCrlAuthenticationTest.ts:118-130); path is the
+// dclCrlPoint is Point (DclCrlAuthenticationTest.ts:132-144); path is the
 // CRL's path on the fake ledger, "/<index>.crl" when empty.
 type dclCrlPoint struct {
 	signer     []byte

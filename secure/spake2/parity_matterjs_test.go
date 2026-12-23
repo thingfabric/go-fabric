@@ -8,7 +8,7 @@
 // output to the matter.js HEAD reference values.
 //
 // Test-vector provenance:
-//   - ietf_draft01_*   — Spake2pTest.ts:14-62 at effbe2151 (IETF draft-bar-cfrg-spake2plus-01)
+//   - ietf_draft01_*   — Spake2pTest.ts:15-62 at effbe2151 (IETF draft-bar-cfrg-spake2plus-01)
 //   - pase_*           — PasePairingTest.ts:205-315 at effbe2151 ("test fix
 //     for elliptic library failure" :206-261, "do special successful pase
 //     process" :263-314)
@@ -152,7 +152,7 @@ func TestParityMatterJS_Spake2_Vectors(t *testing.T) {
 }
 
 // testComputeX verifies X = x·G + w0·M.
-// Mirrors matter.js Spake2pTest.ts:35-39.
+// Mirrors matter.js Spake2pTest.ts:36-39.
 func testComputeX(t *testing.T, v matterJSVector) {
 	t.Helper()
 	w0 := mustBigInt(t, v.Input["w0"])
@@ -168,7 +168,7 @@ func testComputeX(t *testing.T, v matterJSVector) {
 }
 
 // testComputeY verifies Y = y·G + w0·N.
-// Mirrors matter.js Spake2pTest.ts:41-45.
+// Mirrors matter.js Spake2pTest.ts:42-45.
 func testComputeY(t *testing.T, v matterJSVector) {
 	t.Helper()
 	w0 := mustBigInt(t, v.Input["w0"])
@@ -185,7 +185,7 @@ func testComputeY(t *testing.T, v matterJSVector) {
 
 // testSharedSecretAndVerifiers verifies the full verifier-side
 // computeSecretAndVerifiersFromX path: Z, V, key schedule → Ke, hAY, hBX.
-// Mirrors matter.js Spake2pTest.ts:55-61.
+// Mirrors matter.js Spake2pTest.ts:56-61.
 //
 // The IETF test vectors use context = "SPAKE2+-P256-SHA256-HKDF draft-01"
 // instead of Matter's "CHIP PAKE V1 Commissioning", so we drive the
@@ -257,7 +257,7 @@ func testSharedSecretAndVerifiers(t *testing.T, v matterJSVector) {
 }
 
 // testPBKDF verifies PBKDF2(passcode, salt, iter) → (w0, L).
-// Mirrors matter.js PasePairingTest.ts:60-65 and PasePairingTest.ts:113-117.
+// Mirrors matter.js PasePairingTest.ts:211-219 and PasePairingTest.ts:113-117.
 // The passcode 20202021 is encoded as a 4-byte little-endian uint32
 // (hex "614e3401") per Matter §3.10.
 func testPBKDF(t *testing.T, v matterJSVector) {
@@ -291,7 +291,7 @@ func testPBKDF(t *testing.T, v matterJSVector) {
 
 // testComputeYAndVerifier verifies Y = y·G + w0·N and the receiver-side
 // hBX tag for a pinned (w0, L, y, X) tuple.
-// Mirrors matter.js PasePairingTest.ts:150-158.
+// Mirrors matter.js PasePairingTest.ts:252-260.
 //
 // Note: the context for this vector is SHA-256(SPAKE_CONTEXT || requestPayload
 // || responsePayload). matter.js computes it at runtime via crypto.computeHash;

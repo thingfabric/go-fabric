@@ -175,7 +175,7 @@ func TestBtpCodecErrors(t *testing.T) {
 	}
 }
 
-// The refusals of BtpCodec.ts:156-167 the matter.js test does not reach.
+// The refusals of BtpCodec.ts:157-167 the matter.js test does not reach.
 func TestBtpCodecFlagConsistency(t *testing.T) {
 	_, err := EncodePacket(Packet{Header: Header{IsBeginningSegment: true, IsContinuingSegment: true}, Payload: Payload{MessageLength: u16(1), SegmentPayload: []byte{1}}})
 	wantProtocolError(t, err, "a segment both beginning and continuing")

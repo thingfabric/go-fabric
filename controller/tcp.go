@@ -25,7 +25,7 @@ import (
 // TCP off.
 type TCPConfig struct {
 	// Incoming accepts TCP connections on the controller's UDP port (the
-	// tcpServer role, ServerNetworkRuntime.ts:342-346; the listener :203-226).
+	// tcpServer role, ServerNetworkRuntime.ts:342-346; the listener :211-232).
 	Incoming bool
 	// Outgoing opens TCP connections to peers that serve TCP when an
 	// interaction requires or prefers it (the tcpClient role).

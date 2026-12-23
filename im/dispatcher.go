@@ -140,7 +140,7 @@ type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.C
 // drives device commands) inside the expansion loop.
 //
 // Mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:333-352
 // (#writeAttributeForWildcard authorizes the resolved attribute at its own
 // location and returns without emitting a status on denial).
 type AuthorizingWriter interface {
@@ -275,8 +275,8 @@ type ReadResult struct {
 	// DataVersion carries the per-cluster DataVersion that the cluster
 	// reported at read time when HasDataVersion is set; 0 is then an
 	// ordinary version, as every value is in matter.js
-	// (packages/node/src/behavior/state/managed/Datasource.ts:597,
-	// :695-697). endpoint.TopologyDispatcher reports one for every
+	// (packages/node/src/behavior/state/managed/Datasource.ts:763,
+	// :861-863). endpoint.TopologyDispatcher reports one for every
 	// cluster instance.
 	DataVersion datatype.DataVersion
 	// HasDataVersion reports that DataVersion is the cluster's version.

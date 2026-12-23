@@ -246,12 +246,12 @@ type Config struct {
 	// name no profile has is [ErrConfiguration].
 	OwnNetworkProfile string
 	// TCP selects the controller's TCP roles ([TCPConfig]); the zero value
-	// is TCP off, as matter.js's (NetworkServer.ts:211-217).
+	// is TCP off, as matter.js's (NetworkServer.ts:212-217).
 	TCP TCPConfig
 	// Sessions sets the session intervals the controller reports in its
 	// handshakes (PBKDFParamRequest / Sigma1 SessionParameters) —
 	// matter.js's sessions.intervals fed into the SessionManager
-	// (ServerNetworkRuntime.ts:362-367 at effbe2151), the controller-side
+	// (ServerNetworkRuntime.ts:363-367 at effbe2151), the controller-side
 	// counterpart of node.Config.Sessions. nil is the Matter defaults
 	// (500 ms / 300 ms / 4000 ms); an interval outside whole milliseconds
 	// from 0 to the field's bound is [ErrConfiguration].

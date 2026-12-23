@@ -170,8 +170,8 @@ func (failingCancel) CancelPowerAdjust(context.Context, dem.CauseEnum) error {
 }
 
 // TestEvseTransitions covers the state machine's remaining transitions
-// (EnergyEvseDelegateImpl.cpp:605-1160) and the enabled-until expiry of
-// both directions (:197-335).
+// (EnergyEvseDelegateImpl.cpp:794-1396) and the enabled-until expiry of
+// both directions (:296-377).
 func TestEvseTransitions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

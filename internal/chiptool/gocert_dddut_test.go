@@ -63,8 +63,8 @@ const (
 )
 
 // ddInvalidPasscodes are the trivial passcodes the plans list
-// (INVALID_PASSCODES tc-dd-support.ts:107-109); ddTestVendorIDs the test vendor ids
-// (TEST_VENDOR_IDS :112).
+// (INVALID_PASSCODES tc-dd-support.ts:108-110); ddTestVendorIDs the test vendor ids
+// (TEST_VENDOR_IDS :113).
 var (
 	ddInvalidPasscodes = []int{0, 11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321}
 	ddTestVendorIDs    = []int{0xfff1, 0xfff2, 0xfff3, 0xfff4}
@@ -138,7 +138,7 @@ func (d *dutRun) refuse(th *goTH, code, what string) error {
 	return nil
 }
 
-// refuseEach is requireEachRefused (tc-dd-support.ts:807-825): every code is tried and
+// refuseEach is requireEachRefused (tc-dd-support.ts:808-826): every code is tried and
 // recorded before the step fails.
 func (d *dutRun) refuseEach(th *goTH, codes, whats []string) error {
 	var failures []string
@@ -153,9 +153,9 @@ func (d *dutRun) refuseEach(th *goTH, codes, whats []string) error {
 	return nil
 }
 
-// advertising is recordCommissionable (tc-dd-support.ts:1227-1233): the TH's
+// advertising is recordCommissionable (tc-dd-support.ts:1228-1234): the TH's
 // commissionable record, under the instance its own log names
-// (commissionableCheck :1218-1221, [goTH.commissionableOf]), so a give-up
+// (commissionableCheck :1219-1222, [goTH.commissionableOf]), so a give-up
 // is about the code, not about a TH that is not there.
 func (d *dutRun) advertising(th *goTH) error {
 	if _, err := th.commissionableOf(th.dut); err != nil {
@@ -164,7 +164,7 @@ func (d *dutRun) advertising(th *goTH) error {
 	return nil
 }
 
-// giveUp is requireGiveUp (tc-dd-support.ts:836-873): the TH advertises, code
+// giveUp is requireGiveUp (tc-dd-support.ts:837-874): the TH advertises, code
 // is in order and for another device, and Pair has to return
 // gocontroller.ErrNoDevice once ABSENT_DEVICE_GIVE_UP passes; a payload
 // and failed (DiscoveryAggregateError, tc-dd-support.ts:1486-1496) is not
@@ -205,9 +205,9 @@ func (d *dutRun) giveUp(th *goTH, code, what string) error {
 	return nil
 }
 
-// honored is recordDiscriminatorHonored (tc-dd-support.ts:986-1013): the TH's own QR code
+// honored is recordDiscriminatorHonored (tc-dd-support.ts:987-1014): the TH's own QR code
 // with a discriminator no device of the run advertises
-// (absentDiscriminator :949-959, the TH's XOR 0xFFF) ends in a give-up.
+// (absentDiscriminator :950-960, the TH's XOR 0xFFF) ends in a give-up.
 func (d *dutRun) honored(th *goTH) error {
 	absent := int(th.dut.info.discriminator ^ 0xFFF)
 	code, err := qrPayloadWith(th.dut.info.qrCode, map[string]int{"discriminator": absent})
@@ -246,7 +246,7 @@ type offering struct {
 	flow int
 }
 
-// parse is recordParse (tc-dd-support.ts:311-340): the DUT reads the payload — its own
+// parse is recordParse (tc-dd-support.ts:312-341): the DUT reads the payload — its own
 // parse, not the harness's — as the TH's discriminator and passcode, and,
 // for a leg, as offering the leg's capability over its flow
 // (offeringCheck :416-445).
@@ -270,7 +270,7 @@ func (d *dutRun) parse(th *goTH, payload string, o *offering) error {
 	return nil
 }
 
-// manualParse is recordManualParse (tc-dd-support.ts:1110-1143):
+// manualParse is recordManualParse (tc-dd-support.ts:1111-1144):
 // ParsePairingCode gets the TH's values out of code, with the short form of
 // the discriminator, and the ids code was made with.
 func (d *dutRun) manualParse(th *goTH, code string) error {
@@ -298,7 +298,7 @@ func (d *dutRun) manualParse(th *goTH, code string) error {
 
 // commission is commissionByTarget (tc-dd-support.ts:1804-1831): the TH back in
 // commissioning mode if an earlier step commissioned it, the DUT's parse
-// of the code, then commissionChecked (:137-162) — the DUT's result
+// of the code, then commissionChecked (:138-163) — the DUT's result
 // naming the node, and the TH's own line that a commissioning completed
 // (its CommissioningComplete answered, bridge's matter.gencomm.cmd_ok).
 func (d *dutRun) commission(th *goTH, code string) error {
@@ -335,7 +335,7 @@ func (d *dutRun) commission(th *goTH, code string) error {
 	return nil
 }
 
-// vendorOutcome is recordVendorOutcome (tc-dd-support.ts:1515-1600). The plan
+// vendorOutcome is recordVendorOutcome (tc-dd-support.ts:1516-1601). The plan
 // leaves a choice for a foreign vendor id, to stop or to go on after a
 // warning, so a give-up passes and an onboarded TH does too; the note says
 // which it was. The TH is seen advertising first.
@@ -409,7 +409,7 @@ func generatedManual(th *goTH, code string, stated map[string]string, unchangedF
 
 func itoa(v int) string { return strconv.Itoa(v) }
 
-// thQR is thQrPayload (tc-dd-support.ts:274-292): the TH's own QR code.
+// thQR is thQrPayload (tc-dd-support.ts:275-293): the TH's own QR code.
 func thQR(th *goTH) string { return th.dut.info.qrCode }
 
 // qrWithFields is qrPayloadWith over the TH's QR code; a failure is the
@@ -427,7 +427,7 @@ func thElevenDigitParts(th *goTH) manualParts {
 	return manualParts{discriminator: int(th.dut.info.discriminator), passcode: int(th.dut.info.passcode)}
 }
 
-// thCodeParts is thCodeParts (tc-dd-support.ts:1081-1102): the 21-digit form's parts,
+// thCodeParts is thCodeParts (tc-dd-support.ts:1082-1103): the 21-digit form's parts,
 // with the vendor and product the TH's QR code names, which must be set.
 func thCodeParts(th *goTH) (manualParts, error) {
 	f, err := qrPayloadFields(thQR(th))

@@ -128,7 +128,7 @@ type Administrator struct {
 	// (R2-P6-conc-1112).
 	announce *announcement
 	// attempt is the joint commissioning in progress, joined the fabric one
-	// completed on, 0 for none (mJCMOwner, mJCMCompleted, joint-fabric-administrator-server.cpp:106-114).
+	// completed on, 0 for none (mJCMOwner, mJCMCompleted, joint-fabric-administrator-server.cpp:107-114).
 	attempt jcmAttempt
 	joined  datatype.FabricIndex
 }
@@ -405,7 +405,7 @@ func nocCATs(noc []byte) []uint32 {
 	return c.Subject.CASEAuthTags()
 }
 
-// hasCATIdentifier is CATValues::ContainsIdentifier (CASEAuthTag.h:158-169).
+// hasCATIdentifier is CATValues::ContainsIdentifier (CASEAuthTag.h:168-179).
 func hasCATIdentifier(cats []uint32, identifier uint16) bool {
 	return slices.ContainsFunc(cats, func(c uint32) bool { return c>>16 == uint32(identifier) })
 }

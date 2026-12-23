@@ -55,7 +55,7 @@ func TestMlDsa(t *testing.T) {
 	})
 	for _, params := range []mldsa.Parameters{mldsa.MLDSA44(), mldsa.MLDSA65()} {
 		t.Run("signs and verifies with a generated "+params.String()+" key", func(t *testing.T) {
-			// MlDsaTest.ts:248-259: a certificate the generated key signs verifies.
+			// MlDsaTest.ts:249-259: a certificate the generated key signs verifies.
 			key, err := mldsa.GenerateKey(params)
 			if err != nil {
 				t.Fatal(err)
@@ -377,7 +377,7 @@ func pqcFeatureOffCases(t *testing.T, certs pqcCerts) {
 }
 
 // TestCertificatesPQCSizeLimit: "rejects a DER attestation certificate
-// larger than the PQC limit before parsing" (CertificatesTest.ts:698): a
+// larger than the PQC limit before parsing" (CertificatesTest.ts:738): a
 // DAC above MAX_PQC_DER_CERTIFICATE_SIZE (10240 bytes, kinds/common.ts:19)
 // is refused by its size, before it is parsed.
 func TestCertificatesPQCSizeLimit(t *testing.T) {

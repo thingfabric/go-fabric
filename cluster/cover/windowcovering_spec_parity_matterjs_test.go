@@ -78,7 +78,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 // LiftPositionAware out of ConfigStatus, and moves by direction —
 // UpOrOpen Opening, DownOrClose Closing, StopMotion Stopped — as matter.js's
 // WindowCoveringServer does without position awareness
-// (WindowCoveringServer.ts:123-127, :420-446, :487-504, :518-560 at
+// (WindowCoveringServer.ts:123-127, :384-464, :487-504, :518-560 at
 // effbe2151).
 func TestLiftWithoutPositionAwareness(t *testing.T) {
 	t.Parallel()

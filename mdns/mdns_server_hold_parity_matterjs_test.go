@@ -7,7 +7,7 @@ package mdns
 // matter.js packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151. The cases:
 // "server answers the same ANY query within a second once the second has
 // passed" (:644-710) and the describe "Last multicast answer (RFC 6762
-// §5.4 and §6, as CHIP counts it)" (:1226-1342), on the fake wire and the
+// §5.4 and §6, as CHIP counts it)" (:1227-1340), on the fake wire and the
 // fake clock.
 
 import (
@@ -39,7 +39,7 @@ func (s *stampWire) collect() {
 }
 
 // waitFor is the test's waitFor: d passes in 5 ms steps while the sends
-// of each step are collected (MdnsServerTest.ts:84-86).
+// of each step are collected (MdnsServerTest.ts:85-86).
 func (s *stampWire) waitFor(d time.Duration) {
 	s.collect()
 	for d > 0 {

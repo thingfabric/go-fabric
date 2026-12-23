@@ -415,7 +415,7 @@ func (c *Conn) serve(handler Handler) {
 					defer release()
 					<-prev
 					// matter.js stops delivering once the channel closed
-					// (TcpChannel.ts:203-205).
+					// (TcpChannel.ts:196-198).
 					if c.isClosed() {
 						return
 					}

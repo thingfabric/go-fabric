@@ -24,8 +24,8 @@ import (
 // is a Peers.#mutex task nothing awaits (:847). #onShutdown and #onStartUp
 // are async and their promises are awaited by the emit
 // (general/src/util/Observable.ts:359-402) and so by the report's processing
-// (ClientEventEmitter.ts:56-60, ClientStructure.ts:1844); their guards
-// (:901, :931) run before the subscription can become active
+// (ClientEventEmitter.ts:56-60, ClientStructure.ts:1848); their guards
+// (Peers.ts:901, :931) run before the subscription can become active
 // (SustainedSubscription.ts:224, :282), so for an event of the priming
 // report they see it inactive by construction. The Go reactions get that
 // by the report's live flag: each acts only when the subscription was

@@ -438,7 +438,7 @@ func (v *DeviceTypeValidator) Mode() DeviceTypeValidationMode { return v.mode }
 //
 // A violation flagged [DeviceTypeViolation].AssertedAtRoot is never
 // refused and is reported apart, in FreshAssertedAtRoot; once it binds it
-// is fresh again (DeviceTypeConformanceService.ts:401, :433-442, :479-494
+// is fresh again (DeviceTypeConformanceService.ts:401, :433-442, :480-494
 // at effbe2151).
 //
 // A refusal returns a *DeviceTypeConformanceError with the refused
@@ -530,7 +530,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 		}
 		byEndpoint[viol.Endpoint][viol.Key()] = viol.AssertedAtRoot
 		// Known, but without consequences until now (#judge,
-		// DeviceTypeConformanceService.ts:479-494 at effbe2151).
+		// DeviceTypeConformanceService.ts:480-494 at effbe2151).
 		if flagged, ok := v.reported[viol.Endpoint][viol.Key()]; ok && (!flagged || viol.AssertedAtRoot) {
 			continue
 		}

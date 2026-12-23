@@ -135,7 +135,7 @@ type connection struct {
 // confirmation failing — ends that address only, not the device: the
 // device's next address is tried, and the mismatch is the result only
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
-// next address after any PASE failure (src/controller/SetUpCodePairer.cpp:981-989
+// next address after any PASE failure (src/controller/SetUpCodePairer.cpp:982-989
 // at 043d5633). matter.js drops every address of the device
 // (CommissioningConnection.ts:169-172 at effbe2151), so a responder at any
 // address of the device — one a party on the link added to its host

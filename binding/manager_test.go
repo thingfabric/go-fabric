@@ -312,7 +312,7 @@ func TestHandlerPanic(t *testing.T) {
 // TestAttachDetachClose: an attached Binding server's entries are
 // registered at once and on every write; a write that removes an entry
 // emits removed; Detach and Close emit removed for every live binding
-// (BindingServer.ts:120-163, BindingManager.ts:207-244).
+// (BindingServer.ts:120-163, BindingManager.ts:191-228).
 func TestAttachDetachClose(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

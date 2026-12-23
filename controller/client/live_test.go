@@ -201,7 +201,7 @@ func TestLiveClientNode(t *testing.T) {
 	}
 
 	// The tree: the root keeps the RootNode type with an unknown revision
-	// (ClientStructure.ts:876-892); the aggregator under it; the plug under
+	// (ClientStructure.ts:1034-1050); the aggregator under it; the plug under
 	// the aggregator.
 	root := n.Endpoint(0)
 	if root == nil || root.DeviceType() != 0x0016 || root.Name() != "RootNode" {

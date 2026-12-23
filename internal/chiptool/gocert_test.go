@@ -575,7 +575,7 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 	}
 	pipe := filepath.Join(t.TempDir(), "app-pipe")
 	// The Matter port: a group message goes to it (groups/sender.go
-	// groupPort, GroupSession.ts:191-194), and the cases run one at a time.
+	// groupPort, GroupSession.ts:193-196), and the cases run one at a time.
 	listen := c.listen
 	if listen == "" {
 		listen = fmt.Sprintf(":%d", matterPort)
@@ -771,10 +771,10 @@ func (th *goTH) undeclared(expr string) []string {
 // except where the mirror table names a code (picsSpecial), which a TH case
 // keeps mirroring. A DUT case may only name codes declared here (undeclared).
 var goTHPICS = map[string]string{
-	"MCORE.ROLE.COMMISSIONER":          "1", // InProcessControllerAdapter.ts:181
-	"MCORE.DD.QR_COMMISSIONING":        "1", // InProcessControllerAdapter.ts:182
-	"MCORE.DD.MANUAL_PC_COMMISSIONING": "1", // InProcessControllerAdapter.ts:183
-	"MCORE.DD.SCAN_QR_CODE":            "1", // InProcessControllerAdapter.ts:186
+	"MCORE.ROLE.COMMISSIONER":          "1", // InProcessControllerAdapter.ts:187
+	"MCORE.DD.QR_COMMISSIONING":        "1", // InProcessControllerAdapter.ts:188
+	"MCORE.DD.MANUAL_PC_COMMISSIONING": "1", // InProcessControllerAdapter.ts:189
+	"MCORE.DD.SCAN_QR_CODE":            "1", // InProcessControllerAdapter.ts:192
 	// Own: ParsePairingCode reads both manual code lengths
 	// (secure/setup.DecodeManualCode); ci-pics-values:1117-1118.
 	"MCORE.DD.11_MANUAL_PC": "1",

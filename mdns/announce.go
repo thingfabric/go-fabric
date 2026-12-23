@@ -142,7 +142,7 @@ type pendingAnnouncement struct {
 // of no delay on the responder's clock (matter.js: the next macrotask). A
 // starting node registers two records that share most of their contents, and
 // peers get both in one message per interface. The one-second rule is not
-// asked (MdnsServer.ts:216-221 at effbe2151). Caller holds r.mu.
+// asked (MdnsServer.ts:217-221 at effbe2151). Caller holds r.mu.
 func (r *Responder) announceLocked(keys []string, all bool) {
 	p := r.pending
 	if p == nil {

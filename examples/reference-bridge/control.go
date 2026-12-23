@@ -65,7 +65,7 @@ type pipeCommand struct {
 	NumPresses *uint8                  `json:"MultiPressNumPresses"`
 	// ButtonID and the four times are the switch simulation's
 	// (SimulateLongPress, SimulateMultiPress; matter.js
-	// packages/testing/src/device/backchannel.ts:33-60).
+	// packages/testing/src/device/backchannel.ts:37-64).
 	ButtonID                *uint8 `json:"ButtonId"`
 	LongPressDelayMillis    uint32 `json:"LongPressDelayMillis"`
 	LongPressDurationMillis uint32 `json:"LongPressDurationMillis"`

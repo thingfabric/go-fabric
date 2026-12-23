@@ -23,7 +23,7 @@ import (
 // found inferred again on the next change of the endpoint tree; once
 // found, the state is no longer UNKNOWN_DEVICE_TYPE and the inference does
 // not run again). matter.js reads the state at each window it opens
-// (DeviceCommissioner.ts:244-254, #openWindow), so a window opened after
+// (DeviceCommissioner.ts:277-287, #openWindow), so a window opened after
 // the endpoints changed carries the type then found; this module
 // evaluates it at the same point, the announcement of a window.
 //

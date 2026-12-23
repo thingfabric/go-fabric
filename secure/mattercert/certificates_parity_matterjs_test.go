@@ -61,7 +61,7 @@ func certificatesSetByName(t *testing.T, name string) certificatesSet {
 }
 
 // TestCertificatesGeneratesTheCorrectASN1Bytes is the describe "generates
-// the correct ASN1 bytes" (CertificatesTest.ts:81): Rcac/Icac/Noc.fromTlv
+// the correct ASN1 bytes" (CertificatesTest.ts:82): Rcac/Icac/Noc.fromTlv
 // then asUnsignedDer is TBSToDER over the decoded TLV.
 func TestCertificatesGeneratesTheCorrectASN1Bytes(t *testing.T) {
 	certificatesASN1Cases(t, certificatesSets)
@@ -94,7 +94,7 @@ func certificatesASN1Cases(t *testing.T, sets []certificatesSet) {
 }
 
 // TestCertificatesVerifiesCertificates is the describe "verifies
-// certificates" (CertificatesTest.ts:341). Rcac.verify is ValidateRCAC; a
+// certificates" (CertificatesTest.ts:416). Rcac.verify is ValidateRCAC; a
 // NOC chain is Verifier.Verify. Go verifies an ICAC only as
 // a NOC's issuer, so "verify intermediate certificate via ROOT" checks the
 // ICAC's signature against the root key, the step Icac.verify ends with.
@@ -146,7 +146,7 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 					t.Fatalf("Verify: %v", err)
 				}
 			})
-			// nocIssuerKey is Noc.verify's issuer choice (Noc.ts:170-186):
+			// nocIssuerKey is Noc.verify's issuer choice (Noc.ts:174-190):
 			// the certificate whose subjectKeyIdentifier the NOC's
 			// authorityKeyIdentifier names.
 			nocIssuerKey := func(t *testing.T, icac, noc *Certificate) {
@@ -240,7 +240,7 @@ type certificatesICAC struct {
 }
 
 // TestCertificatesDecodeicacificate is the describe "decodeicacificate"
-// (CertificatesTest.ts:543): every field of an ICAC, that of
+// (CertificatesTest.ts:621): every field of an ICAC, that of
 // certificatesOwnSet. TestCertificatesPinnedSetParityMatterJS decodes
 // matter.js's and holds it to the values matter.js expects.
 func TestCertificatesDecodeicacificate(t *testing.T) {

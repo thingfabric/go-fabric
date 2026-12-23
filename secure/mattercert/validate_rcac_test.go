@@ -20,7 +20,7 @@ import (
 // extension fields. All parameters that are not overridden assume
 // chip-valid defaults (keyCertSign set, PathLen=1, SKI==AKI).
 //
-// Mirrors chip CHIPCert.cpp:1116-1144 ValidateChipRCAC — used to pin
+// Mirrors chip CHIPCert.cpp:1118-1146 ValidateChipRCAC — used to pin
 // each of the four new checks introduced in chip NEW-1.
 type rcacBuildOpts struct {
 	rcacID uint64
@@ -269,7 +269,7 @@ func TestValidateRCAC_SKIMismatch(t *testing.T) {
 // BasicConstraints PathLenConstraint is accepted. chip-tool and the
 // default openssl-generated commissioner RCACs omit the constraint
 // (an absent constraint means "no caller-imposed depth limit") and
-// chip CHIPCert.cpp:1136 gates the upper-bound check on its presence.
+// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence.
 // A stricter validation here rejected every chip-tool commissioning
 // at SendTrustedRootCert; see the regression diagnosis on
 // audit/full-parity.
@@ -329,7 +329,7 @@ func TestValidateRCAC_PathLenTooLarge(t *testing.T) {
 
 // TestValidateRCAC_SelfSigFail verifies that an RCAC signed by a
 // foreign key (self-signature fails) is rejected.
-// Mirrors chip CHIPCert.cpp:1144 VerifyCertSignature(certData, certData).
+// Mirrors chip CHIPCert.cpp:1145 VerifyCertSignature(certData, certData).
 func TestValidateRCAC_SelfSigFail(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

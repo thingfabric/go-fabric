@@ -480,7 +480,7 @@ The controller stopped pairing before it checked the device's attestation.
 
 ### `controller-stopped-after-attestation` {#controller-stopped-after-attestation}
 
-The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1652-1657, :1725-1745). The device cannot see the controller's reason.
+The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1652-1657, :1814-1829). The device cannot see the controller's reason.
 
 - Constant: `CodeControllerStoppedAfterAttestation` ([`diagreport/code.go`](../../diagreport/code.go))
 - Reported in: [`pairing`](#kind-pairing) (diagnosis)

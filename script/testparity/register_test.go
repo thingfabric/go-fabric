@@ -350,7 +350,7 @@ const (
 // (BD-Matter-AESCCMMatterOnly), and JavaScript type checks, text parsers,
 // model resolution, hashing and key-format APIs (js-runtime-only).
 // T3-SW-1 adds ClientInvokeTest.ts's beforeDispatch row (js-runtime-only:
-// a server-only field of the shared Invoke type, Invoke.ts:52-55): 577.
+// a server-only field of the shared Invoke type, Invoke.ts:53-57): 577.
 // Phase 39 adds NobleBleChannelTest.ts's 17 left rows — noble's connect
 // retries, interview and abort handling (js-runtime-only, the platform's
 // behind the ble.Central seam) and the unsubscribe after a handshake

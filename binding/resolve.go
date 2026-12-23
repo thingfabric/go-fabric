@@ -363,7 +363,7 @@ func (m *Manager) call(h *handler, res Resolution, reason string, it *item, leve
 // disposeServer forgets a source endpoint's entries and emits removed for
 // the established ones, in the order they were established. A handler that
 // fails here is logged as an error, not a warning, as matter.js does
-// (packages/node/src/behaviors/binding/BindingManager.ts:217-227 at
+// (packages/node/src/behaviors/binding/BindingManager.ts:218-227 at
 // effbe2151).
 func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 	m.stateMu.Lock()

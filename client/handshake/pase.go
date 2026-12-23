@@ -29,7 +29,7 @@ import (
 const DefaultPasscodeID uint16 = 0
 
 // sessionKeysInfo is the HKDF info of the session keys — matter.js
-// session/NodeSession.ts:45 (SESSION_KEYS_INFO).
+// session/NodeSession.ts:47 (SESSION_KEYS_INFO).
 const sessionKeysInfo = "SessionKeys"
 
 // PASEOptions configures [PASE].

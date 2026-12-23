@@ -29,7 +29,7 @@ const clusterBooleanState = 0x0045
 // the unsolicited priming report on its subscription id
 // (src/app/ReadClient.cpp:628-663). chip-tool advertises its operational
 // node (interactive --advertise-operational, default true,
-// InteractiveCommands.h:34-44), which the daemon resolves. auto-resubscribe
+// examples/chip-tool/commands/interactive/InteractiveCommands.h:34-44), which the daemon resolves. auto-resubscribe
 // stays off, so a report after the restart can only come from the
 // daemon's re-establishment. The negative leg (chip-tool itself
 // restarted, InvalidSubscription) is not run: chip-tool keeps no

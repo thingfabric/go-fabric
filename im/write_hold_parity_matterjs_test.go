@@ -134,7 +134,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1667-1731.
+	// InteractionProtocolTest.ts:1681-1745.
 	t.Run("releases the attribute a chunked write held once the write moves to another attribute", func(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
@@ -173,7 +173,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1783-1823: the competing write overlaps the
+	// InteractionProtocolTest.ts:1840-1880: the competing write overlaps the
 	// first chunk's write — the hold is taken before the value is applied.
 	t.Run("answers BUSY to a write that overlaps another exchange's first chunk of the same attribute", func(t *testing.T) {
 		t.Parallel()

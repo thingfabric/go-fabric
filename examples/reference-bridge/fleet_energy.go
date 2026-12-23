@@ -48,7 +48,7 @@ const (
 
 // The WaterHeaterManagement test event triggers (connectedhomeip
 // WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler clears
-// the endpoint bits first (WaterHeaterManagementTestEventTriggerHandler.h:75,
+// the endpoint bits first (WaterHeaterManagementTestEventTriggerHandler.h:78,
 // clearEndpointInEventTrigger), the
 // same mask the SmokeCoAlarm triggers use here (control.go
 // smokeTriggerMask).

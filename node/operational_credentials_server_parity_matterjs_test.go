@@ -206,8 +206,8 @@ func addNOC(noc, icac, ipk []byte, caseAdminSubject uint64, adminVendorID dataty
 // (OperationalCredentialsServerTest.ts:72-84): an AddNOC from the
 // commissioned controller with a ten-byte NOC and no fail-safe answers
 // InvalidCommand for the Matter Standard and a reserved admin vendor ID —
-// checked first (OperationalCredentialsServer.ts:217-222) — and
-// FailsafeRequired for a valid one, the next check (:224).
+// checked first (OperationalCredentialsServer.ts:218-223) — and
+// FailsafeRequired for a valid one, the next check (:225).
 func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 	holdSite(t)
 	for _, tc := range []struct {
@@ -236,7 +236,7 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 // authority's NOC for the CSR key. A NOC node ID outside the operational
 // range answers InvalidNodeOpId, a CAT admin subject of version 0
 // InvalidAdminSubject, a valid pair Ok (OperationalCredentialsServer.ts
-// #mapNocErrors :168-206).
+// #mapNocErrors :169-207).
 func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 	holdSite(t)
 	addNOCStatus := func(t *testing.T, nocNodeID datatype.NodeID, caseAdminSubject uint64) uint64 {
@@ -283,7 +283,7 @@ func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 // TestOperationalCredentialsSetVIDVerificationStatementVendor ports
 // "refuses the Matter Standard vendor ID" of setVidVerificationStatement
 // (OperationalCredentialsServerTest.ts:169-177): VendorID 0 answers ConstraintError
-// (OperationalCredentialsServer.ts:516-518, VendorId.isOperational).
+// (OperationalCredentialsServer.ts:518, VendorId.isOperational).
 func TestOperationalCredentialsSetVIDVerificationStatementVendor(t *testing.T) {
 	holdSite(t)
 	p := quietSite(t).CommissionedPair(fabrictest.PairOptions{})
@@ -298,7 +298,7 @@ func TestOperationalCredentialsSetVIDVerificationStatementVendor(t *testing.T) {
 // updateNOCGroup is the describe's GROUP, 0x0001.
 const updateNOCGroup datatype.GroupID = 0x0001
 
-// groupState is groupStateOf (OperationalCredentialsServerTest.ts:212-229):
+// groupState is groupStateOf (OperationalCredentialsServerTest.ts:244-261):
 // what a group message for the group meets on the fabric — the key set
 // GroupKeyMap names, the endpoints, the multicast address and the access a
 // group subject has to OnOff on the group's endpoint (Operate and View:
@@ -459,7 +459,7 @@ func identity(t *testing.T, d *fabrictest.Device, fabric datatype.FabricIndex) s
 }
 
 // TestOperationalCredentialsUpdateNOC ports the describe "UpdateNOC"
-// (OperationalCredentialsServerTest.ts:166-318). The Go UpdateNOC replaces
+// (OperationalCredentialsServerTest.ts:179-331). The Go UpdateNOC replaces
 // the fabric's identity in place (fabric index, group keys, group table and
 // ACL keyed by it), and a fail-safe expiry restores the identity
 // (revertUpdateNOC); "fabrics[0] not equals previous" is the stored NOC
@@ -588,7 +588,7 @@ const ocUpdateFabricLabel datatype.CommandID = 0x09
 
 // TestOperationalCredentialsFinalFabricChange ports the describe "while a
 // fail-safe without AddNOC or UpdateNOC is armed"
-// (OperationalCredentialsServerTest.ts:320-359). matter.js's
+// (OperationalCredentialsServerTest.ts:333-372). matter.js's
 // fabricsChanged(index, "updated") is the host's Observers.OnFabricUpdated
 // (fix: a label or vendor ID change reports the fabric,
 // FabricManager.ts:265-275); its captureLog of errors is the node's records

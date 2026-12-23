@@ -26,7 +26,7 @@ func TestParityConstants(t *testing.T) {
 }
 
 // TestParityProviderPathFloors: ExchangeProvider.readPathsSupported /
-// subscribePathsSupported (protocol/ExchangeProvider.ts:85-90): 9 and 3.
+// subscribePathsSupported (protocol/ExchangeProvider.ts:86-91): 9 and 3.
 func TestParityProviderPathFloors(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultReadPathsSupported != 9 || interaction.DefaultSubscribePathsSupported != 3 {
@@ -36,7 +36,7 @@ func TestParityProviderPathFloors(t *testing.T) {
 
 // TestParityWriteExemption: the paths whose list values are never chunked
 // — AccessControl (0x001F) acl (0x0000) and extension (0x0001),
-// action/request/Write.ts:14-21 with the ids of
+// action/request/Write.ts:16-29 with the ids of
 // packages/model/src/standard/elements/access-control.element.ts:20, :31, :35.
 func TestParityWriteExemption(t *testing.T) {
 	t.Parallel()

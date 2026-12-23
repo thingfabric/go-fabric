@@ -62,7 +62,7 @@ func existingStreamProvenance(allocatedByUs bool) Provenance {
 }
 
 // StreamEvicted is a stream a request deallocated to make room. Mirrors
-// matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:158-164
+// matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:159-164
 // at 0bd06f2.
 type StreamEvicted struct {
 	NodeID   datatype.NodeID
@@ -219,7 +219,7 @@ func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (s
 // or cut give-back is logged, and a stream left behind stays leased; one
 // a cut give-back did deallocate is NotFound to a later release, which
 // drops its lease. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:380-398 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:381-398 at
 // 0bd06f2 in the order and the budget; matterjs-server abandons the chain
 // at the budget and lets it run on, since its invoke takes no abort signal
 // (packages/ws-controller/src/util/deviceCleanupBudget.ts:24-26) — Go's

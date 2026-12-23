@@ -20,7 +20,7 @@ const (
 	bdxTransferFailedUnknown = 0x1F
 	// otaBusyRetries is how often a requestor retries a Busy provider
 	// (matter.js MAX_BUSY_RETRIES,
-	// OtaSoftwareUpdateRequestorServer.ts:61, :669-688; chip
+	// OtaSoftwareUpdateRequestorServer.ts:63, :678-697; chip
 	// kMaxBusyProviderRetryCount, DefaultOTARequestorDriver.h:117,
 	// DefaultOTARequestorDriver.cpp:222-229, :363, :517-521 — three each);
 	// the Busy answer after the last retry, the fourth in a row, is the

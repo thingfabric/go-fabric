@@ -323,12 +323,13 @@ ahead-check: ## check the Ahead-of-matter.js markers of notes/parity/by_design.m
 	exit $$rc
 
 .PHONY: cite-report
-cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json, bare.json, chip.json and edges.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
+cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json, bare.json, chip.json, edges.json and stale.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
 	@# Reads MATTERJS_DIR, MATTERJS_SERVER_DIR and CHIP_ROOT through git
 	@# plumbing only (a clone may stand at any commit that has the cited ones;
-	@# CHIP_ROOT must hold CHIP_TEST_IMAGE_COMMIT). Exit 2 when a clone or the
-	@# pin is missing.
-	$(GO) run ./script/citecheck -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT) -report
+	@# CHIP_ROOT must hold CHIP_TEST_IMAGE_COMMIT). stale.json compares with
+	@# the commits followed before (stalecheck.go), which both clones must hold
+	@# too. Exit 2 when a clone or a commit is missing.
+	$(GO) run ./script/citecheck -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT) -report -earlier
 
 .PHONY: chip-drift
 chip-drift: ## list the connectedhomeip files the production code cites that changed since FROM=<old harness commit>, most changed first (TO=<commit>, default the harness commit): what a chip lift reads

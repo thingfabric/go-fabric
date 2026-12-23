@@ -186,7 +186,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 		t.Parallel()
 		t.Run("TCP connection is NOT closed by MessageChannel.close()", func(t *testing.T) {
 			// A session closing leaves the connection to the other session
-			// on it (ExchangeManager.ts:668-680).
+			// on it (ExchangeManager.ts:742-754).
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
 			s1, _ := sessionOn(t, m, 1, ch), sessionOn(t, m, 2, ch)

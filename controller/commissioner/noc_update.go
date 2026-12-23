@@ -409,7 +409,7 @@ type nocUpdate struct {
 }
 
 // complete runs the passes after UpdateNOC and turns their completion
-// into the result. Mirrors matter.js OperationalCertificateUpdate.ts:287-352
+// into the result. Mirrors matter.js OperationalCertificateUpdate.ts:288-352
 // at effbe2151: pass 1 within the fail-safe left after the margin; one
 // recovery pass unless ctx ended; the final switch.
 func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeLeft func() time.Duration) (CertificateUpdateResult, error) {
@@ -668,7 +668,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 			Message: fmt.Sprintf("No certificate update for %s: the certificate it shows as its own does not verify", addr),
 		}}
 	}
-	// OperationalCertificateUpdate.ts:409-419: Breadcrumb not 0 — another operation may hold the fail-safe.
+	// OperationalCertificateUpdate.ts:410-419: Breadcrumb not 0 — another operation may hold the fail-safe.
 	if *state.breadcrumb != 0 {
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: &CertificateUpdateError{
 			kind: ErrCertificateUpdateBusy, FabricIndexOnPeer: fabricIndex,
@@ -685,7 +685,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 		return installed{kind: installRefused, fabricIndex: fabricIndex, cause: err}
 	}
 
-	// OperationalCertificateUpdate.ts:430-480: the DAC, the CSR, its check against the DAC and the session's
+	// OperationalCertificateUpdate.ts:431-480: the DAC, the CSR, its check against the DAC and the session's
 	// challenge, the NOC; a failure disarms.
 	nocValue, operationalKey, err := u.issueCertificate(ctx, s, previousCATs)
 	if err != nil {
@@ -747,7 +747,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 }
 
 // issueCertificate is the DAC, the CSR and the NOC of
-// OperationalCertificateUpdate.ts:430-475 at effbe2151: the DAC's key
+// OperationalCertificateUpdate.ts:431-475 at effbe2151: the DAC's key
 // (:432-445), a CSRRequest with a 32-byte nonce and IsForUpdateNOC
 // (:447-460), the CSR checked against the session's attestation
 // challenge, the nonce and the DAC key (:461-464, NocsrValidator.validate),

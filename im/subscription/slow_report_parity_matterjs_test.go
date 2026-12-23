@@ -136,7 +136,7 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 	t.Parallel()
 	const sendInterval = 8 * time.Second
 
-	// ServerSubscriptionTest.ts:557-637: report A in flight, a change
+	// ServerSubscriptionTest.ts:617-697: report A in flight, a change
 	// queues B; a deferral of 5 s requested meanwhile holds B until it
 	// ends, and nothing follows it within a second.
 	t.Run("holds a report queued behind a report being sent until its deferral ends", func(t *testing.T) {

@@ -34,7 +34,7 @@ func conditionConfig(condition uint8) filter.Config {
 
 // TestHepaFilterMonitoringServerParityMatterJS ports the two cases of the
 // describes "HepaFilterMonitoringServer" (HepaFilterMonitoringServerTest.ts:15-63) and
-// "HepaFilterMonitoringServer condition" (HepaFilterMonitoringServerTest.ts:65-91).
+// "HepaFilterMonitoringServer condition" (HepaFilterMonitoringServerTest.ts:66-91).
 func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 

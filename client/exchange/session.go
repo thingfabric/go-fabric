@@ -231,7 +231,7 @@ func (s *Session) PeerNodeID() datatype.NodeID {
 
 // Parameters is the peer's session parameters as the session uses them:
 // the fallbacks overlaid by what the peer reported — matter.js
-// Session.ts:204-227 (parameters).
+// Session.ts:205-228 (parameters).
 func (s *Session) Parameters() sessionparams.Parameters {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -310,7 +310,7 @@ func (s *Session) AuthMode() datatype.AuthMode { return s.authMode }
 func (s *Session) CreatedAt() time.Time { return s.createdAt }
 
 // IsPeerActive reports whether the peer sent a message within its active
-// threshold — matter.js Session.ts:149-151. The unsecured session of an
+// threshold — matter.js Session.ts:150-152. The unsecured session of an
 // initiator starts idle (UnsecuredSession.ts:30), a secure one active
 // (NodeSession.ts:119).
 func (s *Session) IsPeerActive() bool {
@@ -320,7 +320,7 @@ func (s *Session) IsPeerActive() bool {
 }
 
 // isPeerActiveLocked judges the active threshold on the monotonic reading
-// nowMono (Session.ts:149-151 on Time.nowUs).
+// nowMono (Session.ts:150-152 on Time.nowUs).
 func (s *Session) isPeerActiveLocked(nowMono time.Duration) bool {
 	if s.activeTimestamp.IsZero() {
 		return false
@@ -330,7 +330,7 @@ func (s *Session) isPeerActiveLocked(nowMono time.Duration) bool {
 
 // notifyActivity records traffic: every message sent or received updates
 // the session's timestamp, a received one also its active timestamp —
-// matter.js Session.ts:141-147.
+// matter.js Session.ts:142-148.
 func (s *Session) notifyActivity(received bool) {
 	now, mono := s.m.clock.Now(), clock.MonotonicOf(s.m.clock)
 	s.mu.Lock()
@@ -475,7 +475,7 @@ func (s *Session) markClosing() {
 // marked lost, the manager's PeerLost hook is called, every exchange on it
 // is aborted with cause, and it is closed without a CloseSession on the
 // wire. Mirrors matter.js NodeSession.ts:412-415 (handlePeerLoss) and
-// :349-352 with Session.ts:318-331 (initiateForceClose). It is a no-op on
+// :438-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
 // a session already closed or lost.
 func (s *Session) HandlePeerLoss(cause error) { s.handlePeerLoss(cause, nil) }
 
@@ -653,7 +653,7 @@ func (s *Session) Close() { s.closeWith(ErrSessionClosed) }
 
 // closeWith closes the session, its exchanges aborted with cause; the
 // last session of a TCP connection closes the connection
-// (ExchangeManager.ts:668-710).
+// (ExchangeManager.ts:748-755).
 func (s *Session) closeWith(cause error) {
 	s.mu.Lock()
 	if s.closed {

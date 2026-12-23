@@ -561,7 +561,7 @@ func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
 	// A qualified reference ("holdTimeLimits.holdTimeMin") names a sibling
 	// attribute by its first segment and a field of its value by each
 	// further one. Mirrors matter.js
-	// packages/node/src/behavior/state/managed/NameResolver.ts:107-131 at
+	// packages/node/src/behavior/state/managed/NameResolver.ts:108-131 at
 	// effbe2151 (resolveQualifiedName); an unresolved field admits every
 	// value, as an unresolved bound does. Such a bound was never resolved.
 	segments := strings.Split(ref, ".")

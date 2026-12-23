@@ -185,7 +185,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "unimplemented mandatory commands" (ValidatedElementsTest.ts:496-592): CmdA M, CmdB FT
+	// "unimplemented mandatory commands" (ValidatedElementsTest.ts:497-592): CmdA M, CmdB FT
 	// (supported), CmdC OT, CmdD "CmdA".
 	mandatory := func(t *testing.T) *spec.Cluster {
 		t.Helper()
@@ -249,7 +249,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "element IDs" (ValidatedElementsTest.ts:594-668).
+	// "element IDs" (ValidatedElementsTest.ts:595-668).
 	t.Run("refuses illegal attribute, command and event IDs together", func(t *testing.T) { // ValidatedElementsTest.ts:596-611
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"IllegalCommand": {id: 0xFFF1_0100, conformance: "O"}},

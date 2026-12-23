@@ -54,7 +54,7 @@ func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 }
 
 // RootClusters is endpoint 0's server set: matter.js's root endpoint
-// composition (ServerNode.ts:274-309) as the reference daemon builds it
+// composition (ServerNode.ts:276-311) as the reference daemon builds it
 // (examples/reference-bridge/wiring.go:93-299 at b4ea1f96^, buildRootClusters, and
 // root_optional.go). The fields are the servers a host may read or add a
 // callback to ([Node.Root]).
@@ -422,7 +422,7 @@ func (r *RootClusters) configured() []contract.ClusterServer {
 
 // withAttestation puts the attestation material into opcredsCfg: with
 // an AttestationProvider a provider the server calls on the commissioner's
-// first ask, never here (OperationalCredentialsServer.ts:560-572), else the
+// first ask, never here (OperationalCredentialsServer.ts:561-573), else the
 // configured or test material; a host's chain is checked against the
 // product description either way (checkProduct).
 func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {

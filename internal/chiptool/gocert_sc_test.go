@@ -515,11 +515,11 @@ func (g *groupPlan) legacyOnly(run func(th *goTH) error) func(th *goTH) error {
 	}
 }
 
-// groupcastOnly is GroupcastBranch.groupcastStepsApply (tc-group-support.ts:414-424).
+// groupcastOnly is GroupcastBranch.groupcastStepsApply (tc-group-support.ts:415-424).
 func (g *groupPlan) groupcastOnly(run func(th *goTH) error) func(th *goTH) error {
 	return func(th *goTH) error {
 		if !g.groupcast {
-			return goSkip("The TH's root ServerList does not name the Groupcast cluster, so the plan skips its Groupcast steps (tc-group-support.ts:414-424)")
+			return goSkip("The TH's root ServerList does not name the Groupcast cluster, so the plan skips its Groupcast steps (tc-group-support.ts:415-425)")
 		}
 		if !g.listener {
 			return goSkip("The TH's root Groupcast FeatureMap lacks the Listener feature (tc-group-support.ts:418-423)")

@@ -319,7 +319,7 @@ func TestRegistryDecommission(t *testing.T) {
 		if len(rr.AttributeRequests) != 1 || rr.AttributeRequests[0].Cluster != opCreds || rr.AttributeRequests[0].Attribute != opCredsCurrent || !rr.FabricFiltered {
 			t.Fatalf("read %+v", rr)
 		}
-		// A second fabric operation meanwhile is refused (Peers.ts:596-601).
+		// A second fabric operation meanwhile is refused (Peers.ts:642-647).
 		if err := sr.reg.Commission(context.Background(), n, client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			t.Fatalf("a concurrent commission: %v", err)
 		}
@@ -348,7 +348,7 @@ func TestRegistryDecommission(t *testing.T) {
 }
 
 // TestRegistryDecommissionRefused: a non-Ok status is an error a leave
-// cannot override (CommissioningClient.ts:396-404, :418-420); the node
+// cannot override (CommissioningClient.ts:442-450, :464-466); the node
 // stays commissioned and kept.
 func TestRegistryDecommissionRefused(t *testing.T) {
 	t.Parallel()
@@ -484,7 +484,7 @@ func TestRegistryCommissionGuards(t *testing.T) {
 		if err := sr.reg.Decommission(ctx, n); !errors.Is(err, client.ErrClosed) {
 			t.Fatalf("closed: %v", err)
 		}
-		// Decommissioning an uncommissioned node deletes it (ClientNode.ts:178-184).
+		// Decommissioning an uncommissioned node deletes it (ClientNode.ts:202-208).
 		if err := sr.reg.Decommission(ctx, sr.reg.Get("peer2")); err != nil || sr.reg.Get("peer2") != nil {
 			t.Fatalf("an uncommissioned node: %v", err)
 		}

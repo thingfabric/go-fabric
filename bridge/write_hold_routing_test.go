@@ -35,7 +35,7 @@ func (holdDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteComma
 }
 
 // TestWriteTransactionsShareHolds holds the bridge's side of matter.js's
-// #writingExchanges (InteractionServer.ts:180, :505-508): the write
+// #writingExchanges (InteractionServer.ts:180, :510-513): the write
 // transactions of two exchanges share one hold table, so a chunked write on
 // one exchange answers the other's write of its attribute BUSY, and a
 // chunked write abandoned past writeTxTTL releases what it held.

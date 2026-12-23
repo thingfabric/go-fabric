@@ -63,7 +63,7 @@ func ciRequest(t *testing.T, m msg) im.InvokeRequest {
 }
 
 // ciRefLess answers like RefLessDeviceExchangeProvider
-// (ClientInteractionInvokeTest.ts:221-254): a ref-less Success per command.
+// (ClientInteractionInvokeTest.ts:227-260): a ref-less Success per command.
 func ciRefLess(t *testing.T, s *scripted, m msg) im.InvokeRequest {
 	t.Helper()
 	req := ciRequest(t, m)
@@ -241,7 +241,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
 // infers LargeMessage on a copy (ClientInteraction.ts:726-729) — the
 // caller's options keep their nil. The session-bound rig ignores the
-// required transport (ClientRequest.ts:81-84), so the request goes out.
+// required transport (ClientRequest.ts:96-99), so the request goes out.
 func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 	t.Parallel()
 	t.Run("does not mutate the caller's request when inferring largeMessage", func(t *testing.T) {

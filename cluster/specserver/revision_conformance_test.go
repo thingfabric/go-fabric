@@ -19,7 +19,7 @@ import (
 // "Rev >= v7, O" is served by default on a v7 definition and refused on a
 // v6 one; "[Rev >= v7]" is optional on v7 and not applicable on v6. A
 // feature selection is not judged on the revision
-// (IllegalFeatureCombinations.ts:441-443, 464-468).
+// (IllegalFeatureCombinations.ts:442-443, 464-468).
 func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 	t.Parallel()
 	rev7 := schema.Conformance{Op: schema.ConfRevision, Rev: 7}

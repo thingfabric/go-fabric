@@ -324,7 +324,7 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 		t.Errorf("unknown Speed = %v, want CONSTRAINT_ERROR", got)
 	}
 	// Speed alone: accepted, recorded, Moving (chip
-	// ClosureControlCluster.cpp:597-602, :626-635).
+	// ClosureControlCluster.cpp:597-602, :627-635).
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != contract.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
 		t.Errorf("Speed alone = %v, calls %v", got, m.calls)
 	}

@@ -24,7 +24,7 @@ func device(id string, addrs ...string) discovery.Device {
 // tick advances the clock by one expiration interval.
 func (h *regHarness) tick() { h.clock.Advance(ExpirationInterval) }
 
-// TestExpirationOf: Peers.ts:959-966.
+// TestExpirationOf: Peers.ts:1014-1021.
 func TestExpirationOf(t *testing.T) {
 	t.Parallel()
 	at := time.Unix(1000, 0)
@@ -82,9 +82,9 @@ func TestCullUncommissioned(t *testing.T) {
 }
 
 // TestCullCommissioned: a commissioned node is never deleted; with every
-// address expired it keeps the freshest (Peers.ts:692-702); one with a
-// single address is left alone (:669-672); a node with a fabric operation
-// is skipped (:659-661).
+// address expired it keeps the freshest (Peers.ts:738-748); one with a
+// single address is left alone (:715-718); a node with a fabric operation
+// is skipped (:705-707).
 func TestCullCommissioned(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
@@ -146,7 +146,7 @@ func TestCullCommissioned(t *testing.T) {
 
 // TestForDevice: Peers.forDescriptor — a second sighting of the same
 // instance refreshes its node (RemoteDescriptor.toLongForm); a node under
-// decommission is waited for (Peers.ts:360-368); a device without an
+// decommission is waited for (Peers.ts:377-396); a device without an
 // instance id never matches (RemoteDescriptor.ts:42-47).
 func TestForDevice(t *testing.T) {
 	t.Parallel()

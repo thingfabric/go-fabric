@@ -32,7 +32,7 @@ var ErrSourceNodeMismatch = errors.New("channel: group encode sender node id dif
 
 // privacyHeaderOffset is where the obfuscated header region starts: the
 // Message Flags byte, the Session ID and the Security Flags stay in the
-// clear (GroupSession.ts:321, :324 — `headerBytes.slice(4)` /
+// clear (GroupSession.ts:322, :324 — `headerBytes.slice(4)` /
 // `headerBytes.slice(0, 4)`).
 const privacyHeaderOffset = 4
 

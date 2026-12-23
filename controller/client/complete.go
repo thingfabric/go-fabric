@@ -48,7 +48,7 @@ type CompleteOptions struct {
 // out with the extended fail-safe response timeout (:308-320), and a
 // status or error code other than Ok is a commissioner.CommissioningError
 // (:322-346). Any failure up to an Ok deletes the node, so none is left
-// behind (:347-359). On the address of a node that failed to load the
+// behind (:353-365). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
 // (Peers.ts:278, :282, :641 at effbe2151; [Registry.Forget] drops it). A
 // save that fails is no failure of the commissioning: the node is

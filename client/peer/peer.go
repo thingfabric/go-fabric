@@ -374,7 +374,7 @@ func (p *Peer) mergeKnown(d Descriptor) {
 // changedLocked records a descriptor change: one save runs for every
 // burst of changes made before it takes its copy — matter.js's #isSaving
 // guard (packages/protocol/src/peer/Peer.ts:99-106 at effbe2151: a change
-// while #isSaving is set starts no save) around #save (:576-580: it clears
+// while #isSaving is set starts no save) around #save (:566-570: it clears
 // #isSaving, then awaits #updated.emit). A change made after the copy is
 // saved again by the same worker, not by a second one. This module's
 // reasoning, not a matter.js statement: two goroutines could reach the
@@ -458,7 +458,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
-	// (Peer.ts:182-186).
+	// (Peer.ts:183-186).
 	s.SetPeerMargins(func() *exchange.Margins {
 		if p.medium() == nil {
 			return nil

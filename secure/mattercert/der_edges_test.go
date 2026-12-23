@@ -364,7 +364,7 @@ func TestDecodeDERRefusesEveryTruncation(t *testing.T) {
 }
 
 // Extension entries that are not Matter's are skipped whatever their
-// shape — parseExtensions (Certificate.ts:406-547) reads the five by OID
+// shape — parseExtensions (Certificate.ts:431-587) reads the five by OID
 // and leaves the rest — and every extended-key-usage purpose maps to its
 // Matter id.
 func TestDecodeDERSkipsForeignExtensionsAndReadsEveryKeyPurpose(t *testing.T) {

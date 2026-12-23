@@ -38,7 +38,7 @@ type Fake struct {
 	// [Fake.Monotonic] measures from start; wall is the wall-clock
 	// offset [Fake.StepWall] accumulates, which [Fake.Now] adds and
 	// nothing else sees (MockTime's monotonicMs and wallClockOffsetMs,
-	// packages/testing/src/mocks/time.ts:455-478 at effbe2151).
+	// packages/testing/src/mocks/time.ts:456-478 at effbe2151).
 	now     time.Time
 	start   time.Time
 	wall    time.Duration

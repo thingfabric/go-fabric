@@ -140,7 +140,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		if n := fabrics(t, u); n != 0 || !spy.commissionable() {
 			t.Fatalf("%d fabrics, commissionable %v after the expiry", n, spy.commissionable())
 		}
-		// FailsafeCommissioningTest.ts:175-186: the expiry closes the PASE
+		// FailsafeCommissioningTest.ts:176-186: the expiry closes the PASE
 		// session, and the device announces itself again.
 		if err := site.Eventually(ctx, "the commissionable re-announcement", func() bool { return spy.announced() > 0 }); err != nil {
 			t.Fatal(err)

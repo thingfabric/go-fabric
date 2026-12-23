@@ -354,7 +354,7 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // PAA implements attestation.PAAStore: the certificate whose key
 // identifier is skid, test certificates considered — the validator's
 // getCertificate and getCertificateAsDer with considerTestCertificates
-// (DeviceAttestationValidator.ts:370, :269), the self-heal of
+// (DeviceAttestationValidator.ts:370, :404), the self-heal of
 // [CertificateStore.CertificateDER] included.
 func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
@@ -409,7 +409,7 @@ func (s *CertificateStore) Certificate(skid string, o GetCertificateOptions) (Ce
 }
 
 // storedDER is #getCertificateDer — mirrors matter.js packages/protocol/
-// src/dcl/DclCertificateService.ts:604-617.
+// src/dcl/DclCertificateService.ts:612-625.
 func (s *CertificateStore) storedDER(id string, o GetCertificateOptions) (storedCertificate, error) {
 	e, ok := s.lookup(id)
 	if !ok || !s.isRelevant(e.CertificateMetadata, s.considers(o)) {
@@ -484,7 +484,7 @@ type GetOrFetchCertificateOptions struct {
 // [ErrCertificateNotFound] is an answer — neither has it, or the trust
 // policy filters it out; any other error is a failed fetch or the end of
 // ctx. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:747-792 (getOrFetchCertificate).
+// DclCertificateService.ts:755-800 (getOrFetchCertificate).
 func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, error) {
 	id := normalizeKeyID(skid)
 	if m, ok := s.Certificate(id, o.GetCertificateOptions); ok {
@@ -527,7 +527,7 @@ func (s *CertificateStore) certificate(id string, o GetCertificateOptions) (Cert
 
 // DeleteCertificate removes a certificate from the store; one it does not
 // hold is no error. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:797-812 (deleteCertificate).
+// DclCertificateService.ts:805-820 (deleteCertificate).
 func (s *CertificateStore) DeleteCertificate(ctx context.Context, skid string) {
 	id := normalizeKeyID(skid)
 	s.mu.Lock()

@@ -286,7 +286,7 @@ func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) 
 		t.Errorf("event = 0x%04X, want 0x0000 (AccessControlEntryChanged)", ev.event)
 	}
 	if ev.priority != contract.EventPriorityInfo {
-		t.Errorf("priority = %v, want Info (matter.js access-control.element.ts:62)", ev.priority)
+		t.Errorf("priority = %v, want Info (matter.js access-control.element.ts:73)", ev.priority)
 	}
 }
 
@@ -366,7 +366,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 // the events the cluster may emit.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/access-control.element.ts:62-88 — events section lists
+// elements/access-control.element.ts:72-88 — events section lists
 // AccessControlEntryChanged (id 0, priority Info, conformance M) and
 // AccessControlExtensionChanged (id 1, priority Info, conformance EXTS).
 func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.T) {

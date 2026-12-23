@@ -511,7 +511,7 @@ func (e *Entry) RetransmitBaseInterval(_ time.Time) time.Duration {
 func (e *Entry) PeerMRPSchedule() (idle, active, threshold time.Duration, peerActive bool) {
 	// The peer-active decision is an interval, judged on the clock's
 	// monotonic reading so a wall-clock step cannot flip it (matter.js
-	// Session.ts:149-151 on Time.nowUs).
+	// Session.ts:150-152 on Time.nowUs).
 	e.mu.Lock()
 	lastPeer, lastPeerMono := e.lastPeerActivity, e.lastPeerActivityMono
 	idleMs := cmp.Or(e.peerIdleIntervalMs, e.knownIdleIntervalMs)
@@ -732,7 +732,7 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// open them for as many node ids as it issues NOCs: a session is
 	// closed and its id reused, as matter.js closes
 	// findOldestInactiveSession's session and takes its id
-	// (packages/protocol/src/session/SessionManager.ts:636-644, :610-618
+	// (packages/protocol/src/session/SessionManager.ts:637-644, :610-618
 	// at effbe2151). Which session is [Manager.leastRecentlyActiveLocked]'s
 	// choice: inside the fabric holding the most (R2-P6-bound-0107). Its
 	// close runs below, outside the lock (review II, R2-P3-admin-05).
@@ -925,12 +925,12 @@ func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricI
 // [Manager.CloseEntry]; the resumption record is saved only after the
 // completion. bridge.CaseConfig.OnCompletion is told both outcomes.
 //
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:314-327
-// (a new session: createSecureSession with `establishing: true`), :331
-// (completed once SigmaFinished went out), :333-336 (a failure while
-// establishing force-closes it), :177-190 and :214-220 (a resumption,
-// completed at waitForSuccess, force-closed on any failure), :216-217 and
-// :356-357 (the resumption record saved after the completion); the state
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:324-337
+// (a new session: createSecureSession with `establishing: true`), :341
+// (completed once SigmaFinished went out), :343-346 (a failure while
+// establishing force-closes it), :186-199 and :214-220 (a resumption,
+// completed at waitForSuccess, force-closed on any failure), :225-226 and
+// :366-367 (the resumption record saved after the completion); the state
 // table of packages/protocol/src/session/NodeSession.ts:216-217 (an
 // establishing session is not in SessionManager.sessions, does not count
 // for eviction, neither supersedes nor is superseded) and :223-224 (it
@@ -1280,7 +1280,7 @@ func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte,
 // reads, group-key writes) find an accessing fabric.
 //
 // Mirrors chip's `SecureSession::AdoptFabricIndex(newFabricIndex)`
-// invoked at OperationalCredentialsCluster.cpp:510-514 BEFORE the
+// invoked at OperationalCredentialsCluster.cpp:545-547 BEFORE the
 // ACL replace. Without the adoption Apple's commissioner sends
 // CommissioningComplete on the same session, the bridge sees
 // FabricIndex=0 (PASE) for an access check that requires the just-

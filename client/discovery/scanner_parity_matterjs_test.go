@@ -19,7 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// The constants of CommissionableMdnsScannerTest.ts:25-34.
+// The constants of CommissionableMdnsScannerTest.ts:26-35.
 const (
 	cmsServerIPv4 = "10.10.10.1"
 	cmsInstanceID = "ABCD1234EFGH5678"
@@ -112,7 +112,7 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 		n, _, _ := testNames(t)
 		s := NewScanner(n)
 		defer s.Close()
-		// CommissionableMdnsScannerTest.ts:131-136.
+		// CommissionableMdnsScannerTest.ts:132-137.
 		txts := []struct {
 			instance string
 			txt      []string

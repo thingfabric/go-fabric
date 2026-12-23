@@ -90,7 +90,7 @@ var (
 	// (CommissioningClient.ts:220-223).
 	ErrNotLocated = errors.New("client: node has not been located")
 	// ErrForeignFabric: a peer address of a fabric that is not ours
-	// (Peers.ts:446-448).
+	// (Peers.ts:464-466).
 	ErrForeignFabric = errors.New("client: the peer address names a fabric that is not ours")
 )
 
@@ -159,10 +159,10 @@ type Registry struct {
 }
 
 // NewRegistry builds the registry and restores every node its store holds
-// — Peers.initialize (Peers.ts:123-152): synchronous, nothing started. A
+// — Peers.initialize (Peers.ts:139-168): synchronous, nothing started. A
 // commissioned node's protocol peer is bound from its record
-// (CommissioningClient.ts:139-142, #bindPeer :810-839). A node that fails
-// to load is logged and skipped (:141-147). The id counter moves past
+// (CommissioningClient.ts:187-190, #bindPeer :810-839). A node that fails
+// to load is logged and skipped (Peers.ts:160-164). The id counter moves past
 // every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
 // from cfg.Store.
 func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
@@ -371,7 +371,7 @@ func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*held, e
 	}
 	n.storedICD = nil
 	if n.Record().DiscoveredAt.IsZero() {
-		// CommissioningClient.initialize (CommissioningClient.ts:125-127).
+		// CommissioningClient.initialize (CommissioningClient.ts:173-175).
 		now := r.clock.Now()
 		n.warnUnsaved(n.updateRecord(ctx, func(rec *Record) { rec.DiscoveredAt = now }))
 	}
@@ -442,7 +442,7 @@ func (r *Registry) receiveCheckIn(payload []byte) bool {
 // bindPeer couples the node with its protocol peer — #bindPeer
 // (CommissioningClient.ts:810-839): the node's peer and interaction are
 // set, and the record follows the peer's descriptor (#update, :846-866)
-// on every descriptor save (peer.updated, :711) and whenever the peer
+// on every descriptor save (peer.updated, :836) and whenever the peer
 // takes a session.
 func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 	n := h.node
@@ -824,7 +824,7 @@ func isGroupNodeID(id datatype.NodeID) bool { return id&0xFFFF_FFFF_FFFF_0000 ==
 // a node created later may receive the same id (ClientNodeStores.ts:71-75).
 // Hold a node by its peer address ([Registry.GetByAddress]) for anything
 // that outlives a commissioning — and even an address names one device
-// only while it stays commissioned (Peers.ts:402-411).
+// only while it stays commissioned (Peers.ts:421-445).
 func (r *Registry) Get(id string) *Node {
 	r.mu.Lock()
 	defer r.mu.Unlock()

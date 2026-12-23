@@ -5,7 +5,7 @@
 // packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151:
 // the wildcardTestCases table (:1049-1105) the "replies with attributes with
 // ${testCase} wildcard Filter" case runs (:1262-1290), and the
-// WildcardFilterConfigurationVersion cases (:1292-1322).
+// WildcardFilterConfigurationVersion cases (:1293-1322).
 //
 // matter.js reads through handleReadRequest on a mocked exchange; the port
 // reads over the wire from a commissioned fabrictest pair, the paths carrying
@@ -83,7 +83,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		})
 	}
 
-	// InteractionProtocolTest.ts:1292-1322: ConfigurationVersion defaults
+	// InteractionProtocolTest.ts:1293-1322: ConfigurationVersion defaults
 	// to 1; skipGlobalAttributes drops 3 of the 23 BasicInformation
 	// attributes while the filter version is current.
 	withVersion := func(version uint32, has bool) im.ConcreteAttributePath {

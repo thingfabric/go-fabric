@@ -35,7 +35,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 // TestStatus_ConnectingResolvesUntilAnAddressAppears: an attempt on an
 // unreachable service starts the resolution (IpServiceStatus.ts:114-186);
 // the new address it finds marks the service reachable (IpService.ts:324-325)
-// and ends the resolution; the attempt's success settles it (:117-133).
+// and ends the resolution; the attempt's success settles it (IpServiceStatus.ts:117-134).
 func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)

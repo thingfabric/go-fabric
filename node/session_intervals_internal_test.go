@@ -4,7 +4,7 @@
 package node
 
 // The node's reported session intervals (Config.Sessions): matter.js
-// ServerNetworkRuntime.ts:357-363 spreads sessions.intervals into the
+// ServerNetworkRuntime.ts:364-367 spreads sessions.intervals into the
 // session manager's parameters, which the PASE and CASE responders report.
 // matter.js refuses an active threshold above 65535 ms
 // (SessionManager.ts:63-69, assertActiveThreshold).

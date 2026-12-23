@@ -181,7 +181,7 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 // TestWrite_UnlistedAttributeIsUnsupportedAttribute verifies a concrete write
 // to an attribute the cluster does not list answers UNSUPPORTED_ATTRIBUTE
 // and never reaches the server — before, and regardless of, its schema
-// writability (matter.js AttributeWriteResponse.ts:225-231). OnTime is
+// writability (matter.js AttributeWriteResponse.ts:228-236). OnTime is
 // schema-writable; this server simply does not implement it. Found by the
 // CHIP Python harness (TC-IDM-3.2 step 3).
 func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {

@@ -122,7 +122,7 @@ func TestCameraServesTheKitTransports(t *testing.T) {
 		t.Fatalf("WebRtcTransportProvider is %T", d.Server(wpdef.ClusterID))
 	}
 	// No video stream is allocated on the device's AvStream: a null
-	// VideoStreamID is INVALID_IN_STATE (WebRTCTransportProviderCluster.cpp:517).
+	// VideoStreamID is INVALID_IN_STATE (WebRTCTransportProviderCluster.cpp:581).
 	null := spec.NullOf[uint16]()
 	_, err = prov.MatterInvoke(peerContext(), wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, VideoStreamId: &null})
 	if got := codeOf(err); got != contract.StatusInvalidInState {

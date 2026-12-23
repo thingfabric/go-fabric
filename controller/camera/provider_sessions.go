@@ -22,7 +22,7 @@ import (
 
 // streamListMinRevision is the WebRtcTransportProvider ClusterRevision from
 // which VideoStreams and AudioStreams replace the singular ids. Mirrors
-// matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:44-45
+// matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:48-49
 // at 0bd06f2.
 const streamListMinRevision = 2
 
@@ -415,7 +415,7 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // newSession sends an offer that opens a session. After it either the
 // requestor holds the session or it is ended on the camera.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:270-317
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:271-317
 // at 0bd06f2.
 //
 // The session is registered at the response's arrival, on the receive path
@@ -735,7 +735,7 @@ func (p *providerSessions) removeTrackedOf(k sessionKey, life *lifecycle) {
 
 // abandon stops tracking a session this controller gave up and could not
 // end; the next batch end sweeps the endpoint. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:260-267
+// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:261-267
 // at 0bd06f2.
 func (p *providerSessions) abandon(k sessionKey) {
 	p.removeTracked(k)

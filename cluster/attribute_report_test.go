@@ -20,7 +20,7 @@ var _ contract.AttributeReportNotifier = (*cluster.AttributeChanges)(nil)
 // listeners, ChangedFrom the change listeners alone, ReportFrom the report
 // listeners alone — the host's `$Changed` view and the wire's `online`
 // view of matter.js's events (packages/node/src/behavior/Events.ts:231-239,
-// :267-297) — in registration order across both, with the origin.
+// :269-297) — in registration order across both, with the origin.
 func TestAttributeChangesTwoViews(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges

@@ -61,7 +61,7 @@ func TestCommissionerAdvertisementParity(t *testing.T) {
 	t.Run("omits vendor details from commissioner broadcasts when privacy masked", func(t *testing.T) {
 		t.Parallel()
 		svc := mdns.BuildCommissionerService(testCommissioner(true))
-		// MdnsTest.ts:676: ["DT=1", "DN=Test Commissioner"]; :694-709: _T1 only.
+		// MdnsTest.ts:676: ["DT=1", "DN=Test Commissioner"]; :696-711: _T1 only.
 		if got, want := svc.MarshalTXT(), []string{"DN=Test Commissioner", "DT=1"}; !slices.Equal(got, want) {
 			t.Errorf("TXT %v, want %v", got, want)
 		}

@@ -771,7 +771,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // construction (Parts.ts:64-70), which an active one refuses
 // (packages/general/src/util/Construction.ts:284-287) — and Go keeps the
 // state clean where matter.js's owner setter leaves the endpoint without
-// an owner (packages/node/src/endpoint/Endpoint.ts:719-723; R2-P6-fsm-2501,
+// an owner (packages/node/src/endpoint/Endpoint.ts:723-727; R2-P6-fsm-2501,
 // decision 225). The node counts as running from before its first
 // snapshot (deviceseam.Composing), so no move lands between that snapshot and the node's start. Every refusal comes
 // before the move, so a refused AddPart leaves p with its former owner, as
@@ -904,7 +904,7 @@ func (d *Device) composeLocked(parts []*Device, via deviceseam.Host, check func(
 		if former == d {
 			continue
 		}
-		// The move (packages/node/src/endpoint/Endpoint.ts:709-721 at effbe2151): out of the former owner, then in.
+		// The move (packages/node/src/endpoint/Endpoint.ts:710-722 at effbe2151): out of the former owner, then in.
 		var formerHost deviceseam.Host
 		if former != nil {
 			former.mu.Lock()
@@ -1072,7 +1072,7 @@ func (d *Device) deviceTypes() []datatype.DeviceTypeID {
 // clientClusters are the client clusters the device type mandates — what
 // matter.js's MutableEndpoint registers into the type
 // (packages/node/src/endpoint/type/MutableEndpoint.ts:53-61) and its
-// DescriptorServer lists as ClientList (DescriptorServer.ts:290-296) —
+// DescriptorServer lists as ClientList (DescriptorServer.ts:289-295) —
 // followed by those the host declared ([WithClientClusters],
 // MutableEndpoint.ts:123-129), each once.
 func (d *Device) clientClusters() []datatype.ClusterID {

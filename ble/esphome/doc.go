@@ -112,7 +112,7 @@ var (
 	ErrUnknownPeripheral = errors.New("esphome: no proxy has seen the peripheral")
 	// ErrNoMatterService is a peripheral whose GATT database has no Matter
 	// service with C1, C2 and C2's CCCD — matter.js's "Missing required
-	// Matter characteristics" (packages/nodejs-ble/src/NobleBleChannel.ts:378-384).
+	// Matter characteristics" (packages/nodejs-ble/src/NobleBleChannel.ts:381-384).
 	ErrNoMatterService = errors.New("esphome: no Matter service with C1 and C2")
 	// ErrNoC3 is ReadC3 on a peripheral without C3.
 	ErrNoC3 = errors.New("esphome: the peripheral has no C3")

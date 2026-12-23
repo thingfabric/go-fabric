@@ -64,7 +64,7 @@ func icmReadAsync(c *interaction.Interaction, paths ...im.ConcreteAttributePath)
 
 // TestInteractionClientMessengerRead ports "reads attributes" and "throws
 // a received error when the peer answers a read with a StatusResponse
-// ${status}" (InteractionClientMessengerTest.ts:93-162). The 0x7777
+// ${status}" (InteractionClientMessengerTest.ts:99-167). The 0x7777
 // variant has no Go form: a status is a uint8 (contract.Status).
 func TestInteractionClientMessengerRead(t *testing.T) {
 	t.Parallel()
@@ -205,7 +205,7 @@ func icmOctetList(n int) spec.Node {
 	return l
 }
 
-// icmWrite is attributeData of InteractionClientMessengerTest.ts:535-544:
+// icmWrite is attributeData of InteractionClientMessengerTest.ts:544-553:
 // endpoint 1, cluster 0x1234.
 func icmWrite(attribute datatype.AttributeID, value spec.Node) interaction.WriteRequest {
 	return interaction.WriteRequest{Path: attrPath(1, 0x1234, attribute), Value: interaction.Raw(value)}
