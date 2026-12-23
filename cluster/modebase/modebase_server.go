@@ -888,7 +888,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
 // (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:75-81 at
-// effbe2151); this is ported from connectedhomeip's robotic vacuum, the
+// effbe2151); this is the rule of connectedhomeip's robotic vacuum, the
 // device the CSA case TC_RVCRUNM_2_2 (steps 6-7) runs against
 // (SimulatedRoboticVacuumCleaner.cpp:702-707, :721-726), and its
 // all-clusters app, which asks for the feature too (rvc-modes.cpp:45-54),

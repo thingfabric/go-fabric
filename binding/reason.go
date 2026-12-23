@@ -12,9 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// The reasons a binding entry is dropped or waits, matter.js's log
-// messages verbatim: this file ports parts of matter.js
-// packages/node/src/behaviors/binding/BindingManager.ts at effbe2151, line of each.
+// The reasons a binding entry is dropped or waits: one for each log message of
+// matter.js packages/node/src/behaviors/binding/BindingManager.ts at effbe2151,
+// whose line stands beside it.
 const (
 	reasonNodeXorGroup        = "Binding entry has both a node and a group, or neither"                  // BindingManager.ts:245
 	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                           // BindingManager.ts:261

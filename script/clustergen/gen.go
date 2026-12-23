@@ -1865,8 +1865,9 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // packages/node/src/behavior/state/validation/constraint.ts:83) — and any
 // other expression as a tree the runtime computes
 // (cluster/specserver/bound_expr.go). A unit the type does not scale is
-// spec.BoundUnresolved and admits every value, as matter.js's unscaled bound
-// does (EncodedConstraint.ts:56-61).
+// spec.BoundUnresolved. As an end of a range it admits every value, as matter.js's
+// unscaled bound does; as an exact value matter.js's admits none
+// (EncodedConstraint.ts:56-61).
 //
 // A bound of any other shape fails the generation ([renderError], recovered
 // in generate): one without a number admits every value, so a snapshot that

@@ -27,7 +27,7 @@ import (
 )
 
 // Parts of this file are ported from connectedhomeip:
-//   - src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp: the checks of a request and its log texts;
+//   - src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp: the checks of a request;
 //   - examples/fabric-sync/bridge/CommissionerControlDelegate.cpp: the steps of a commissioning;
 //   - examples/fabric-sync/bridge/CommissionerControlDelegate.h: the names of the steps.
 

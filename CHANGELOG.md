@@ -293,6 +293,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `secure/mattercert`: a certificate whose key usage has no flag is written in DER with an empty BIT STRING (`03 01 00`), as connectedhomeip writes it, no longer with an octet of unused bits.
 - `endpoint`, `cluster/core`: BridgedDeviceBasicInformation serves what the host states also where it is 0 or empty: a HardwareVersion or SoftwareVersion 0, an empty VendorName, ProductName, ProductLabel, PartNumber, ProductURL or SerialNumber. They were left out as if not stated. A NodeLabel stated in `endpoint.Spec.BridgedBasicInformation` without a `FriendlyName` was served empty. A host that points a field at an empty string to mean "none" leaves it nil now.
 - `client/interaction`: the log line that a read or a subscription has more paths than the peer may take (`matter.controller.interaction.read_paths`, `.subscribe_paths`) goes by the numbers a commissioned peer states in its CapabilityMinima, `ReadPathsSupported` and `SubscribePathsSupported`; before, it went by the least a peer has to take, 9 and 3, for every peer. A host with a peer table of its own reports the numbers with `peer.Peer.SetPathLimits`.
 - `client/peer`: a device that comes back in the instant its return deadline after an update ends counts as back; its sessions were given up. Of two sessions it opens at once both count for the report that shows its subscriptions live.

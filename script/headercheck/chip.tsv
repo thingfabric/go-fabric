@@ -101,7 +101,8 @@ im/read_parity_test.go	src/app/tests/TestReadInteraction.cpp
 im/subscription/manager.go	src/app/InteractionModelEngine.cpp
 im/timed_status_test.go	src/app/tests/TestTimedHandler.cpp
 im/write_parity_test.go	src/app/tests/TestWriteInteraction.cpp
-internal/aclsubject/aclsubject.go	src/lib/core/CASEAuthTag.h
+internal/aclrule/aclrule.go	src/access/AccessControl.cpp
+internal/aclsubject/aclsubject.go	src/lib/core/CASEAuthTag.h,src/lib/core/NodeId.h
 mdns/parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 mdns/rotating_id_test.go	src/setup_payload/tests/TestAdditionalDataPayload.cpp
 script/clustergen/ports_camera.go	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h,src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h,src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h,src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h

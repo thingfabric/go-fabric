@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12939,
-  "initializers": 429,
+  "entry_points": 12936,
+  "initializers": 428,
   "entry_packages": [
     ".",
     "bdx",
@@ -257,7 +257,6 @@
     "internal/moved",
     "internal/netwatch",
     "internal/observe",
-    "internal/onoffseam",
     "internal/ordered",
     "internal/outbox",
     "internal/pairsignal",
@@ -346,9 +345,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30081,
-    "reachable": 22853,
-    "whitelisted": 7212,
+    "total_exported": 30077,
+    "reachable": 22848,
+    "whitelisted": 7213,
     "unreachable": 16
   },
   "by_package": [
@@ -45425,6 +45424,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
       "line": 617
+    },
+    {
+      "package": "secure/mattercert",
+      "identifier": "TestKeyUsageDER",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/mattercert/key_usage_internal_test.go",
+      "line": 13
     },
     {
       "package": "secure/mattercert",

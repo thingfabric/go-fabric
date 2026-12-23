@@ -347,32 +347,44 @@ func baseSnapshot(root string) (*snapshot, string, error) {
 	return &s, base, err
 }
 
-// atBase is the file called name at the commit this one is compared with, ""
-// when that has none: where it leaves origin/main, or, on main itself and in a
-// pull request's shallow merge checkout, its first parent.
-func atBase(root, name string) (text, commit string, err error) {
-	git := func(args ...string) (string, error) {
-		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output() //nolint:gosec,noctx // G204: plumbing on the caller's checkout
-		return strings.TrimSpace(string(out)), err
-	}
-	head, err := git("rev-parse", "HEAD")
+// gitOutput is the output of git in the checkout at root, without the blanks
+// around it.
+func gitOutput(root string, args ...string) (string, error) {
+	out, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output() //nolint:gosec,noctx // G204: plumbing on the caller's checkout
+	return strings.TrimSpace(string(out)), err
+}
+
+// baseCommit is the commit this one is compared with: where it leaves
+// origin/main, or, on main itself and in a pull request's shallow merge
+// checkout, its first parent.
+func baseCommit(root string) (string, error) {
+	head, err := gitOutput(root, "rev-parse", "HEAD")
 	if err != nil {
-		return "", "", fmt.Errorf("%w: %s has no commit: %w", errEnv, root, err)
+		return "", fmt.Errorf("%w: %s has no commit: %w", errEnv, root, err)
 	}
-	base, err := git("merge-base", "HEAD", "origin/main")
+	base, err := gitOutput(root, "merge-base", "HEAD", "origin/main")
 	if err != nil || base == head {
-		if base, err = git("rev-parse", "--verify", "-q", "HEAD^1"); err != nil {
-			return "", "", fmt.Errorf("%w: neither origin/main nor a parent commit to compare the record with (fetch-depth 2 has one): %w", errEnv, err)
+		if base, err = gitOutput(root, "rev-parse", "--verify", "-q", "HEAD^1"); err != nil {
+			return "", fmt.Errorf("%w: neither origin/main nor a parent commit to compare the record with (fetch-depth 2 has one): %w", errEnv, err)
 		}
 	}
-	listed, err := git("ls-tree", "--name-only", base, "--", name)
+	return base, nil
+}
+
+// atBase is the file called name at [baseCommit], "" when that has none.
+func atBase(root, name string) (text, commit string, err error) {
+	base, err := baseCommit(root)
+	if err != nil {
+		return "", "", err
+	}
+	listed, err := gitOutput(root, "ls-tree", "--name-only", base, "--", name)
 	if err != nil {
 		return "", "", fmt.Errorf("%w: %w", errEnv, err)
 	}
 	if listed == "" {
 		return "", base, nil
 	}
-	if text, err = git("cat-file", "blob", base+":"+name); err != nil {
+	if text, err = gitOutput(root, "cat-file", "blob", base+":"+name); err != nil {
 		return "", "", fmt.Errorf("%w: %w", errEnv, err)
 	}
 	return text, base, nil

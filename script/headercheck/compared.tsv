@@ -80,6 +80,8 @@ client/exchange/manager.go	matter.js	packages/protocol/src/protocol/ExchangeMana
 client/exchange/manager.go	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	36-83	portion	the statements of the lines
 client/exchange/manager.go	matter.js	packages/protocol/src/session/SessionManager.ts	416-424, 530-554, 600-608, 627-645, 648-652, 722-735, 812-838	portion	the statements of the lines
 client/exchange/margins.go	matter.js	packages/protocol/src/protocol/MRP.ts	22-27, 79-120, 162-169, 198-201	portion	the statements of the lines
+client/exchange/mrp.go	matter.js	packages/protocol/src/protocol/MRP.ts	162-190	mirrors behaviour	the order and the outcomes of the steps
+client/exchange/mrp.go	matter.js	packages/protocol/src/protocol/MRP.ts	198-224	portion	the statements of the lines
 client/exchange/session.go	matter.js	packages/protocol/src/session/NodeSession.ts	233-251, 438-447, 450-453, 455-462, 490-496	portion	the statements of the lines
 client/exchange/session.go	matter.js	packages/protocol/src/session/Session.ts	142-148, 150-152, 261-266, 304-320, 331-344	portion	the statements of the lines
 client/handshake/messenger.go	matter.js	packages/protocol/src/securechannel/SecureChannelMessenger.ts	83-100, 222-230, 251-276	portion	the statements of the lines
@@ -108,6 +110,7 @@ client/peer/attempt.go	matter.js	packages/protocol/src/peer/PeerConnection.ts	47
 client/peer/connection.go	matter.js	packages/protocol/src/peer/PeerConnection.ts	125-223	portion	the statements of the lines
 client/peer/descriptor.go	matter.js	packages/protocol/src/peer/PeerDescriptor.ts	39-66	portion	the statements of the lines
 client/peer/exchange.go	matter.js	packages/protocol/src/peer/PeerExchangeProvider.ts	74-144	portion	the statements of the lines
+client/peer/initial_contact.go	matter.js	packages/protocol/src/peer/InitialContactSchedule.ts	112-127	portion	the statements of the lines
 client/peer/monitor.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	77-127, 129-292	portion	the statements of the lines
 client/peer/network.go	matter.js	packages/protocol/src/peer/NetworkProfile.ts	123-221	portion	the statements of the lines
 client/peer/observer.go	matter.js	packages/protocol/src/peer/Peer.ts	64-92, 190-205	portion	the statements of the lines
@@ -192,6 +195,7 @@ cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/softw
 cluster/core/scenes_attributes.go	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	594-634, 736-766, 803-820	portion	the statements of the lines
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines
+cluster/core/time_synchronization_features.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	954-1010	portion	the statements of the lines
 cluster/core/user_label.go	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	22-31	portion	the outcome for a list that is too long
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	mirrors behaviour	the order and the outcomes of the steps
@@ -226,7 +230,7 @@ cluster/jointfabric/administrator.go	connectedhomeip	examples/jf-admin-app/jfa-c
 cluster/jointfabric/administrator.go	connectedhomeip	examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp	72-87	portion	the statements of the lines
 cluster/jointfabric/administrator.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	190-254, 256-381, 389-421, 436-485, 487-534, 643-748	portion	the statements of the lines
 cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	99-121, 1738-1754, 1756-1767, 1769-1783, 1785-1820, 1821-1837, 1852-1877, 1879-1892, 1894-1919, 1941-1966, 1968-1989, 1990-2294, 2295-2317, 2319-2331, 2333-2339, 2341-2353, 2355-2368, 2370-2452, 2454-2501, 2504-2527, 2611-2616, 2618-2670, 2672-2692, 3106-3187, 3189-3206, 3223-3234, 3236-3270, 3272-3289, 3307-3317, 3319-3328	portion	the statements of the lines
-cluster/jointfabric/datastore_refresh.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	51-60, 564-1580, 611-656, 683-735, 768-849, 878-935, 968-1045, 1184-1369, 1405-1537, 1587-1691	portion	the statements of the lines
+cluster/jointfabric/datastore_refresh.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	51-60, 487-544, 564-1580, 611-656, 683-735, 768-849, 878-935, 968-1045, 1184-1369, 1405-1537, 1587-1691	portion	the statements of the lines
 cluster/jointfabric/icac.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	643-698, 700-741	mirrors behaviour	the order and the outcomes of the steps
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	114-149, 221-245, 275-285, 786-797	mirrors behaviour	the order and the outcomes of the steps
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	248-268, 909-930	portion	the statements of the lines
@@ -236,6 +240,7 @@ cluster/levelcontrol/scenes.go	matter.js	packages/node/src/behaviors/level-contr
 cluster/levelcontrol/transitions.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	544-558, 611-646, 661-680, 722-757	portion	the statements of the lines
 cluster/light/colorcontrol_server.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	425-443, 1948-1960, 2069-2071, 2117-2126	portion	the statements of the lines
 cluster/lock/schedules.go	matter.js	packages/node/src/behaviors/door-lock/LockSchedule.ts	84-127	portion	the statements of the lines
+cluster/modebase/modebase_server.go	matter.js	packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts	27-56	portion	the statements of the lines
 cluster/modeselect/modeselect_server.go	matter.js	packages/node/src/behaviors/mode-select/ModeSelectServer.ts	73-115	portion	the statements of the lines
 cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/DefaultThreadNetworkDirectoryStorage.cpp	88-113	mirrors behaviour	the order and the outcomes of the steps
 cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp	139-151, 153-183, 213-276, 231-245, 278-307, 309-335	mirrors behaviour	the order and the outcomes of the steps
@@ -246,7 +251,7 @@ cluster/opstate/opstate_server.go	matter.js	packages/model/src/standard/elements
 cluster/opstate/opstate_server.go	matter.js	packages/node/src/behaviors/operational-state/OperationalStateServer.ts	30-38, 63-76	portion	the statements of the lines
 cluster/opstate/opstate_server.go	matter.js	packages/node/src/behaviors/operational-state/OperationalStateUtils.ts	11-94	portion	the statements of the lines
 cluster/opstate/opstate_server.go	matter.js	packages/node/src/behaviors/oven-cavity-operational-state/OvenCavityOperationalStateServer.ts	35-46	portion	the statements of the lines
-cluster/sensing/ambient.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp	186-205, 225-321, 389-405, 463-469, 518-529, 586-602, 620-666, 669-701, 729-798, 812-840, 842-862, 864-912	portion	the statements of the lines
+cluster/sensing/ambient.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp	91-118, 186-205, 225-321, 389-405, 463-469, 518-529, 586-602, 620-666, 669-701, 729-798, 812-840, 842-862, 864-912	portion	the statements of the lines
 cluster/sensing/ambient.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.h	60-66	portion	the statements of the lines
 cluster/sensing/ambient.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingDelegate.h	29-46, 48-56	portion	the statements of the lines
 cluster/sensing/occupancy.go	matter.js	packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts	22-65, 67-74, 88-90	portion	the statements of the lines
@@ -282,11 +287,12 @@ cluster/thermo/thermostat_server.go	matter.js	packages/node/src/behaviors/thermo
 cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	65-94, 104-147, 735-738	mirrors behaviour	the order and the outcomes of the steps
 cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	647-660	protocol layout	laid down in Core §11.14.5.7
 cluster/tls/certificates.go	connectedhomeip	src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp	43-47	portion	the statements of the lines
-cluster/tls/client.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp	262-328, 410-431	portion	the statements of the lines
+cluster/tls/client.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp	262-328	portion	the statements of the lines
 cluster/tls/client.go	connectedhomeip	src/app/clusters/tls-client-management-server/TLSClientManagementCluster.cpp	43-45	portion	the statements of the lines
-cluster/transition/transition.go	matter.js	packages/general/src/util/Number.ts	62-65	portion	the statements of the lines
-cluster/transition/transition.go	matter.js	packages/node/src/behavior/Transitions.ts	34-43, 125-134, 150-173, 190-204, 215-221, 232-236, 255-338, 260, 348-370, 401-410, 412-426, 435-442, 447-461, 476-481, 487-492, 497-519, 543-575, 580-592, 606-635, 637-647, 657-777, 678-729, 805-873, 824-854, 880-905, 961-962, 1031-1046, 1057-1123, 1128-1175	portion	the statements of the lines
-cluster/transition/transition.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	1720-1744	portion	the statements of the lines
+cluster/transition/movement.go	matter.js	packages/general/src/util/Number.ts	62-65	portion	the statements of the lines
+cluster/transition/movement.go	matter.js	packages/node/src/behavior/Transitions.ts	125-134	portion	the statements of the lines
+cluster/transition/movement.go	matter.js	packages/node/src/behavior/Transitions.ts	880-905	mirrors behaviour	the order and the outcomes of the steps
+cluster/transition/transition.go	matter.js	packages/node/src/behavior/Transitions.ts	34-43, 150-173, 190-204, 215-221, 232-236, 255-338, 260, 348-370, 401-410, 412-426, 435-442, 447-461, 476-481, 487-492, 497-519, 543-575, 580-592, 606-635, 637-647, 657-777, 678-729, 805-873, 824-854, 961-962, 1031-1046, 1057-1123, 1128-1175	portion	the statements of the lines
 controller/attestation/cdsigners.go	matter.js	packages/protocol/src/certificate/CdSigners.ts	11-47, 64-74, 76-83, 85-88, 104-136	portion	the statements of the lines
 controller/attestation/check.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	33-107, 110-119, 122-136	portion	the statements of the lines
 controller/attestation/policy.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	1461-1488	portion	the statements of the lines
@@ -364,7 +370,7 @@ controller/client/registry.go	matter.js	packages/node/src/node/ClientNode.ts	251
 controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	170-185	portion	the statements of the lines
 controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	150-167, 187-192, 463-504, 534-545	mirrors behaviour	the order and the outcomes of the steps
 controller/client/window.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	579-590, 610-659, 663-674, 913-926	portion	the statements of the lines
-controller/client/window.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	33, 50-53, 55-67, 69-71	portion	the statements of the lines
+controller/client/window.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	50-53, 69-71	portion	the statements of the lines
 controller/code.go	matter.js	packages/matter.js/src/CommissioningController.ts	922	portion	the statements of the lines
 controller/code.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts	181-185	mirrors behaviour	the order and the outcomes of the steps
 controller/commissioner/errors.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	240-267	portion	the statements of the lines
@@ -468,8 +474,8 @@ icd/checkin/checkin.go	matter.js	packages/protocol/src/icd/CheckInMessage.ts	36-
 icd/peer_wakefulness.go	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	36-48, 56-66, 95-104, 110-117, 123-138, 141-144, 147-150, 153-156, 159-162, 168-179, 185-191, 194-200, 203-207, 213-215, 221-244, 246-252, 254-259, 261-271	portion	the statements of the lines
 icd/registrations.go	matter.js	packages/model/src/standard/elements/icd-management.element.ts	132-136	protocol layout	laid down in Core §9.16.5
 icd/registrations.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	281-286	portion	the statements of the lines
-icd/suppression.go	matter.js	packages/protocol/src/icd/IcdCheckInSuppression.ts	13-16, 24-36	portion	the statements of the lines
-icd/suppression.go	matter.js	packages/protocol/src/interaction/subjectMatches.ts	18-31	portion	the statements of the lines
+icd/suppression.go	matter.js	packages/protocol/src/icd/IcdCheckInSuppression.ts	13-16	portion	the statements of the lines
+im/eventlog.go	matter.js	packages/protocol/src/events/OccurrenceManager.ts	347-426	portion	the statements of the lines
 im/invoke.go	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	131-173, 240-296, 330-361, 363-398, 439-472, 474-547	mirrors behaviour	the order and the outcomes of the steps
 im/invoke.go	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	53-54, 68-99, 159-165, 186-212, 298	portion	the statements of the lines
 im/invoke.go	matter.js	packages/types/src/protocol/definitions/interaction.ts	12-13	portion	the statements of the lines
@@ -491,9 +497,8 @@ im/wildcard_path_flags.go	matter.js	packages/protocol/src/action/server/Attribut
 im/wildcard_path_flags.go	matter.js	packages/types/src/globals/WildcardPathFlags.ts	18-60	protocol layout	laid down in Core §8.9.2.5
 internal/aclrule/aclrule.go	matter.js	packages/protocol/src/interaction/FabricAccessControl.ts	148-173	portion	the statements of the lines
 internal/aclrule/aclrule.go	connectedhomeip	src/access/AccessControl.cpp	512-541	mirrors behaviour	the order and the outcomes of the steps
-internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/CASEAuthTag.h	32-34, 184-200	portion	the statements of the lines
-internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/NodeId.h	47-49	portion	the statements of the lines
-internal/aclsubject/aclsubject.go	connectedhomeip	src/lib/core/CASEAuthTag.h	184-200	portion	the statements of the lines
+internal/aclsubject/aclsubject.go	connectedhomeip	src/lib/core/CASEAuthTag.h	32-34, 184-200	portion	the statements of the lines
+internal/aclsubject/aclsubject.go	connectedhomeip	src/lib/core/NodeId.h	47-49	portion	the statements of the lines
 internal/chipdm/acknowledged.go	matter.js	support/codegen/src/chipdm/by-design.ts	33-46, 48-308, 310-329, 344-356	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	100-141, 143-151, 153-172, 174-185, 187-192, 194-228, 230-249, 251-264, 266-280, 319-334, 336-342, 344-354	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-aspects.ts	11-16, 18-27, 29-32, 40-78, 85-109, 111-123	portion	the statements of the lines
@@ -570,11 +575,13 @@ secure/mattercert/decode.go	connectedhomeip	src/controller/CHIPDeviceController.
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	19-28	portion	the statements of the lines
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts	288-318	portion	the statements of the lines
 secure/mattercert/der.go	matter.js	packages/general/src/crypto/EcdsaSignature.ts	23-37	mirrors behaviour	the order and the outcomes of the steps
-secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	400-406, 431-493, 494-596, 667-837, 698-705, 742-776	portion	the statements of the lines
+secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	667-837, 698-705, 742-776	portion	the statements of the lines
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	242-249, 302-358	portion	the statements of the lines
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	277-283, 489-583, 613-666	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/asn.ts	93-114	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	56-112	protocol layout	laid down in Core §6.5.6.1
+secure/mattercert/extensions.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	400-406, 431-493, 494-596	portion	the statements of the lines
+secure/mattercert/extensions.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	37-50	protocol layout	laid down in Core §6.5.11
 secure/mattercert/tbs_der.go	matter.js	packages/general/src/crypto/X520.ts	46-75	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Icac.ts	119-152	portion	the statements of the lines
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	137-172	portion	the statements of the lines
@@ -589,6 +596,7 @@ secure/sessionparams/sessionparams.go	matter.js	packages/protocol/src/session/Se
 secure/sessionparams/sessionparams.go	matter.js	packages/protocol/src/session/pase/PaseMessages.ts	28-55	portion	the statements of the lines
 secure/setup/decode.go	matter.js	packages/types/src/schema/Base38Schema.ts	44-101	portion	the statements of the lines
 secure/setup/decode.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts	217-230, 256-265, 279-293, 330-345, 461-493	portion	the statements of the lines
+secure/setup/random_passcode.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	33, 55-67	portion	the statements of the lines
 secure/setup/setup.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts	279-286	portion	the statements of the lines
 secure/sigma/initiator.go	matter.js	packages/protocol/src/session/case/CaseClient.ts	293-302	mirrors behaviour	the order and the outcomes of the steps
 secure/sigma/protocol.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	283-333	mirrors behaviour	the order and the outcomes of the steps
@@ -610,7 +618,7 @@ thread/otbr/borderrouter.go	connectedhomeip	src/platform/OpenThread/GenericThrea
 thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/caseNormalizer.ts	38-47	portion	the statements of the lines
 thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/parseHexBytes.ts	17-28, 30-31, 39-47	portion	the statements of the lines
 thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	142-160	mirrors behaviour	the order and the outcomes of the steps
-thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	152-165, 167-172, 174-187, 189-192, 209-216, 218-227, 246-253, 255-262, 264-271, 273-281, 283-290, 292-299, 301-308, 310-317, 328-335	portion	the statements of the lines
+thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	152-165, 167-172, 174-187, 189-192, 194-207, 209-216, 218-227, 246-253, 255-262, 264-271, 273-281, 283-290, 292-299, 301-308, 310-317, 328-335	portion	the statements of the lines
 thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.h	260	portion	the statements of the lines
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	154-157	mirrors behaviour	the order and the outcomes of the steps
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	159-177	portion	the statements of the lines
@@ -631,6 +639,6 @@ transport/tcp/conn.go	matter.js	packages/protocol/src/transport/tcp/TcpTransport
 transport/tcp/listener.go	matter.js	packages/protocol/src/transport/tcp/TcpTransport.ts	27-28, 30-31, 78-112, 184-195, 228-237	portion	the statements of the lines
 transport/tcp/listener.go	connectedhomeip	src/transport/raw/TCPConfig.h	39-46	portion	the statements of the lines
 wifi/wpasupplicant/bss.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	1436-1530, 1535-1693	portion	the statements of the lines
-wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	57-62, 298-408, 361-382, 473-544, 904-910, 912-914, 953-962, 1099-1108, 1401-1430, 1695-1725	portion	the statements of the lines
+wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	57-62, 298-408, 361-382, 473-544, 904-910, 912-914, 953-962, 1014-1017, 1099-1108, 1401-1430, 1695-1725	portion	the statements of the lines
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/WirelessDefs.h	127-148	portion	the statements of the lines
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/WpaSupplicantClient.cpp	239-245	portion	the statements of the lines

@@ -79,7 +79,11 @@
   },
   {
     "file": "notes/parity/by_design.md",
+<<<<<<< HEAD
     "line": 5082,
+=======
+    "line": 5065,
+>>>>>>> merge-tmp
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
