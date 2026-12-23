@@ -116,10 +116,9 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 			}
 		})
 		var subID uint32
-		b.reports.rangeTargets(func(k, _ any) bool {
-			subID, _ = k.(uint32)
-			return false
-		})
+		for sub := range b.subscriptionManagerLocked().All() {
+			subID = sub.ID
+		}
 		if subID == 0 {
 			t.Fatal("no subscription was routed")
 		}

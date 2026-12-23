@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"iter"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,19 +42,20 @@ type reporter struct {
 	manager atomic.Pointer[subscription.Manager]
 }
 
-// attach makes m the manager whose subscriptions rangeTargets covers.
+// attach makes m the manager whose subscriptions targets covers.
 func (r *reporter) attach(m *subscription.Manager) { r.manager.Store(m) }
 
-// rangeTargets calls f with the ID and the target ([subTarget]) of every live
-// subscription until f returns false.
-func (r *reporter) rangeTargets(f func(subID, target any) bool) {
-	m := r.manager.Load()
-	if m == nil {
-		return
-	}
-	for sub := range m.All() {
-		if target, live := reportStateOf(sub).live(); live && !f(sub.ID, target) {
+// targets yields the target of every live subscription.
+func (r *reporter) targets() iter.Seq[subTarget] {
+	return func(yield func(subTarget) bool) {
+		m := r.manager.Load()
+		if m == nil {
 			return
+		}
+		for sub := range m.All() {
+			if target, live := reportStateOf(sub).live(); live && !yield(target) {
+				return
+			}
 		}
 	}
 }

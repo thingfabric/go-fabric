@@ -38,14 +38,8 @@ func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, 
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		b.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			ek, ok := k.(mrp.ExchangeKey)
-			if ok && ek.SessionID == sessionID && ek.Initiator {
-				key, found = ek, true
-			}
-			return !found
-		})
+		var found bool
+		key, found = b.routing.reportWait(sessionID)
 		return found
 	})
 	if !b.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {

@@ -578,7 +578,7 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// write SHALL NOT be chunked (Core §10.7.6.2). The window goes with the refusal, as the exchange does
 	// in matter.js.
 	if req.MoreChunkedMessages && b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
-		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
+		b.routing.timedDeadlines.Delete(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID})
 		b.signalRefused(pairsignal.OpWrite, requestHdr.SessionID, contract.StatusInvalidAction, pairsignal.OriginTimed, func() []uint16 { return writeEndpoints(req) }, 0)
 		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_timed_chunked", contract.StatusInvalidAction)
 	}
@@ -594,12 +594,8 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 // lapsed ([writeTxTTL]) — so the chunk that arrives on it continues that
 // write.
 func (b *Bridge) writeContinues(key mrp.ExchangeKey) bool {
-	v, ok := b.routing.writeTxs.Load(key)
-	if !ok {
-		return false
-	}
-	w, isTx := v.(*writeTx)
-	return isTx && w.idle(clock.MonotonicOf(b.clk())) <= writeTxTTL
+	w, ok := b.routing.writeTxs.Load(key)
+	return ok && w.idle(clock.MonotonicOf(b.clk())) <= writeTxTTL
 }
 
 // chunkWriteTransaction is [exchangeRouting.writeTransaction] at the
@@ -1007,13 +1003,13 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// Invoke or Write the window waits for InvalidAction. A window that
 	// expired is replaced.
 	if b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
-		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})
+		b.routing.timedDeadlines.Delete(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID})
 		return b.replyTimedStatus(src, requestHdr, proto, "already_running", contract.StatusInvalidAction)
 	}
 	deadline := now.Add(time.Duration(req.TimeoutMs) * time.Millisecond)
 	// Key on (sessionID, exchangeID) so a different session cannot
 	// consume a deadline registered by another session.
-	b.routing.timedDeadlines.Store(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID}, deadline)
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: requestHdr.SessionID, ExchangeID: proto.ExchangeID}, deadline)
 	b.wakeAckPump() // the pump sweeps a deadline its follow-up never consumes
 	// Reclaim abandoned deadlines at the site that creates them: a
 	// controller whose follow-up Write / Invoke never arrives leaves an

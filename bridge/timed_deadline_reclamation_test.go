@@ -26,15 +26,14 @@ import (
 // timedDeadlineCount reports how many entries the table currently holds.
 func timedDeadlineCount(r *exchangeRouting) int {
 	n := 0
-	r.timedDeadlines.Range(func(_, _ any) bool {
+	for range r.timedDeadlines.All() {
 		n++
-		return true
-	})
+	}
 	return n
 }
 
 // hasTimedDeadline reports whether the table holds an entry for key.
-func hasTimedDeadline(r *exchangeRouting, key timedKey) bool {
+func hasTimedDeadline(r *exchangeRouting, key mrp.ExchangeKey) bool {
 	_, ok := r.timedDeadlines.Load(key)
 	return ok
 }
@@ -50,8 +49,8 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
-		abandoned := timedKey{sessionID: 11, exchangeID: 1}
-		inFlight := timedKey{sessionID: 12, exchangeID: 2}
+		abandoned := mrp.ExchangeKey{SessionID: 11, ExchangeID: 1}
+		inFlight := mrp.ExchangeKey{SessionID: 12, ExchangeID: 2}
 		b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
 		b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
@@ -86,7 +85,7 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 func TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		abandoned := timedKey{sessionID: 21, exchangeID: 3}
+		abandoned := mrp.ExchangeKey{SessionID: 21, ExchangeID: 3}
 		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
 			// The pump goroutine only runs when a tracker is wired before
 			// Start, exactly as the daemon wires it.
@@ -109,8 +108,8 @@ func TestInboundCloseSessionStatusReport_DropsTimedDeadlines(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionRegistry(&fakeSessionRegistry{})
 
-		closing := timedKey{sessionID: 9, exchangeID: 4}
-		surviving := timedKey{sessionID: 10, exchangeID: 4}
+		closing := mrp.ExchangeKey{SessionID: 9, ExchangeID: 4}
+		surviving := mrp.ExchangeKey{SessionID: 10, ExchangeID: 4}
 		b.routing.timedDeadlines.Store(closing, time.Now().Add(30*time.Second))
 		b.routing.timedDeadlines.Store(surviving, time.Now().Add(30*time.Second))
 

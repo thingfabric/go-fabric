@@ -386,29 +386,17 @@ func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
 	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
 		return addr
 	}
-	var addr net.Addr
-	b.reports.rangeTargets(func(_, v any) bool {
-		if t, ok := v.(subTarget); ok && t.sessionID == sessionID && !isNilRoute(t.src) {
-			addr = t.src
-			return false
+	for t := range b.reports.targets() {
+		if t.sessionID == sessionID && !isNilRoute(t.src) {
+			return t.src
 		}
-		return true
-	})
-	if !isNilRoute(addr) {
-		return addr
 	}
-	b.routing.exchangeSrcs.Range(func(k, v any) bool {
-		key, ok := k.(mrp.ExchangeKey)
-		if !ok || key.SessionID != sessionID {
-			return true
+	for _, t := range onSession(&b.routing.exchangeSrcs, sessionID) {
+		if !isNilRoute(t.src) {
+			return t.src
 		}
-		if t, ok := v.(exchangeReplyTarget); ok && !isNilRoute(t.src) {
-			addr = t.src
-			return false
-		}
-		return true
-	})
-	return addr
+	}
+	return nil
 }
 
 // sendCloseSessionReport ships a Secure-Channel CloseSession

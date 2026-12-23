@@ -34,12 +34,11 @@ import (
 // either role.
 func routesOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) int {
 	n := 0
-	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID && key.ExchangeID == exchangeID {
+	for key := range onSession(&b.routing.exchangeSrcs, sessionID) {
+		if key.ExchangeID == exchangeID {
 			n++
 		}
-		return true
-	})
+	}
 	return n
 }
 

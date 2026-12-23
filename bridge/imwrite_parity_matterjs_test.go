@@ -326,12 +326,12 @@ func TestExpiredTimedWindowParity(t *testing.T) {
 	t.Parallel()
 	for _, flag := range []bool{false, true} {
 		b := &Bridge{}
-		b.routing.timedDeadlines.Store(timedKey{sessionID: 4, exchangeID: 21}, time.Now().Add(-time.Millisecond))
+		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 4, ExchangeID: 21}, time.Now().Add(-time.Millisecond))
 		status, gated := b.checkTimedGate(flag, 4, 21)
 		if !gated || status != contract.StatusTimeout {
 			t.Errorf("timed flag %t: gated %t status %v, want TIMEOUT", flag, gated, status)
 		}
-		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 4, exchangeID: 21}); ok {
+		if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: 4, ExchangeID: 21}); ok {
 			t.Errorf("timed flag %t: the expired window is still present", flag)
 		}
 	}

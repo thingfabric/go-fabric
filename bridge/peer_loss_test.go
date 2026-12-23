@@ -265,13 +265,11 @@ func (p *chunkedReportPeer) exhaust() {
 func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, counter datatype.MessageCounter) {
 	t.Helper()
 	settle(t, "the wait for the first chunk's StatusResponse armed", func() bool {
-		found := false
-		p.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			key, _ = k.(mrp.ExchangeKey)
-			found = key.SessionID == p.reportSID
-			return !found
-		})
-		return found
+		for held := range onSession(&p.dev.br.routing.statusResponseWaits, p.reportSID) {
+			key = held
+			return true
+		}
+		return false
 	})
 	p.outbound.mu.Lock()
 	defer p.outbound.mu.Unlock()
@@ -340,7 +338,7 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 		p.awaitPending(t, 1)
 		key, first := p.firstChunk(t)
 		p.outbound.Ack(p.reportSID, first)
-		p.dev.br.releaseReportCounter(p.reportSID, first)
+		p.dev.br.releaseReportCounter(p.reportSID, key.ExchangeID, first)
 		p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, contract.StatusSuccess)
 		p.awaitPending(t, 1) // the second chunk
 

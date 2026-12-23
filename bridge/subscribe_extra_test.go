@@ -129,8 +129,6 @@ func TestReportEventsWith_UnknownSubID_IsNoop(t *testing.T) {
 	})
 }
 
-// ─── releaseReportCounter ───────────────────────────────────────────────────
-
 // ─── reportSubscription ──────────────────────────────────────────────────────
 
 // TestReportSubscription_NilSub_IsNoop verifies that nil sub returns early.
@@ -162,7 +160,7 @@ func TestReleaseReportCounter_ZeroIsNoop(t *testing.T) {
 		// Pre-store something to confirm nothing is deleted for counter=0.
 		b.plantTarget(42, subTarget{})
 		b.plantReport(42, 0, 5, 1)
-		b.releaseReportCounter(0, 0) // must not panic, must not touch counter=1
+		b.releaseReportCounter(0, 5, 0) // must not panic, must not touch counter=1
 		if !b.reportUnderWay(42, 1) {
 			t.Error("releaseReportCounter(0) deleted an unrelated counter entry")
 		}
@@ -177,7 +175,11 @@ func TestReleaseReportCounter_NonZeroDeletesEntry(t *testing.T) {
 		b := newStartedBridge(t)
 		b.plantTarget(7, subTarget{})
 		b.plantReport(7, 0, 5, 99)
-		b.releaseReportCounter(0, 99)
+		b.releaseReportCounter(0, 6, 99)
+		if !b.reportUnderWay(7, 99) {
+			t.Error("an acknowledgement on another exchange took the report")
+		}
+		b.releaseReportCounter(0, 5, 99)
 		if b.reportUnderWay(7, 99) {
 			t.Error("releaseReportCounter(99): entry still present, expected deleted")
 		}

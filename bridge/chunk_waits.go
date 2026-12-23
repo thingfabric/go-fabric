@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // A handler that has sent a chunk of a priming report, of a chunked read
@@ -203,12 +202,9 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 // endSessionChunkWaits disarms every StatusResponse wait of sessionID: a
 // chunk loop waiting on one returns [errChunkWaitAborted] at once.
 func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
-	b.routing.statusResponseWaits.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
-			b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)
-		}
-		return true
-	})
+	for key := range onSession(&b.routing.statusResponseWaits, sessionID) {
+		b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)
+	}
 }
 
 // subscriptionEnded closes when sub ended: a priming report's chunk waits stop.

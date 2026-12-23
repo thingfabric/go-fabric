@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -133,4 +135,38 @@ func TestWriteTransactionKeptAtExactlyItsTTL(t *testing.T) {
 	if _, ok := r.writeTxs.Load(a); ok {
 		t.Fatal("a chunked write idle past writeTxTTL was kept")
 	}
+}
+
+// TestAChunkedWriteOutlivesASweepAtItsOpening: a chunked write that opens long
+// after the clock's start is not idle at any moment another exchange's sweep may
+// see it, so its first chunk keeps the transaction and its holds.
+func TestAChunkedWriteOutlivesASweepAtItsOpening(t *testing.T) {
+	t.Parallel()
+	const at = 1000 * writeTxTTL
+	var holds im.WriteHolds
+	if idle := newWriteTx(&holds, at).idle(at); idle != 0 {
+		t.Errorf("a new transaction is idle for %v", idle)
+	}
+	var r exchangeRouting
+	var done atomic.Bool
+	var sweeps sync.WaitGroup
+	for sweeper := range 4 {
+		sweeps.Go(func() {
+			key := mrp.ExchangeKey{SessionID: 2, ExchangeID: datatype.ExchangeID(sweeper)}
+			for !done.Load() {
+				r.writeTransaction(key, false, at) // a write of one chunk, which sweeps
+			}
+		})
+	}
+	key := mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}
+	for i := range 50_000 {
+		tx := r.writeTransaction(key, true, at)
+		if held, ok := r.writeTxs.Load(key); !ok || held.tx != tx {
+			t.Errorf("opening %d: the sweep of another exchange took the write", i)
+			break
+		}
+		r.writeTransaction(key, false, at)
+	}
+	done.Store(true)
+	sweeps.Wait()
 }

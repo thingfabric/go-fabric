@@ -24,18 +24,12 @@ func sessionStateCounts(b *Bridge, sessionID datatype.SessionID) (outbound, time
 		}
 	}
 	b.outboundReliable.mu.Unlock()
-	b.routing.timedDeadlines.Range(func(k, _ any) bool {
-		if key, ok := k.(timedKey); ok && key.sessionID == sessionID {
-			timed++
-		}
-		return true
-	})
-	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
-			routes++
-		}
-		return true
-	})
+	for range onSession(&b.routing.timedDeadlines, sessionID) {
+		timed++
+	}
+	for range onSession(&b.routing.exchangeSrcs, sessionID) {
+		routes++
+	}
 	return outbound, timed, routes
 }
 
@@ -57,7 +51,7 @@ func TestSessionClosedPurgesTheSessionsState(t *testing.T) {
 
 	for _, sid := range []uint16{closing, other} {
 		b.outboundReliable.Track(100, datatype.SessionID(sid), exchangeID, []byte{0x01}, peer, now)
-		b.routing.timedDeadlines.Store(timedKey{sessionID: datatype.SessionID(sid), exchangeID: exchangeID}, now.Add(time.Minute))
+		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sid), ExchangeID: exchangeID}, now.Add(time.Minute))
 		b.owedInboundAck(peer,
 			&message.Header{SessionID: datatype.SessionID(sid), MessageCounter: 700},
 			message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, ExchangeID: exchangeID, Initiator: true, NeedsAck: true})

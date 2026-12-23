@@ -262,7 +262,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			dev, w, sid, peerSID, peer := revokePASEDeviceWith(t, func(br *Bridge, _ *operational.Manager) {
 				br.clock = fake
 			})
-			dev.br.routing.timedDeadlines.Store(timedKey{sessionID: sid, exchangeID: 0x33}, fake.Now().Add(2*time.Second))
+			dev.br.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sid, ExchangeID: 0x33}, fake.Now().Add(2*time.Second))
 			if err := w.RevokeWindow(context.Background()); err != nil {
 				t.Fatalf("RevokeWindow: %v", err)
 			}

@@ -122,7 +122,9 @@ func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget
 
 // plantedTargets counts the live, routed subscriptions.
 func (b *Bridge) plantedTargets() (n int) {
-	b.reports.rangeTargets(func(any, any) bool { n++; return true })
+	for range b.reports.targets() {
+		n++
+	}
 	return n
 }
 

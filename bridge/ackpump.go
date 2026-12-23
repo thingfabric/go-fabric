@@ -270,12 +270,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 
 // replyRoute returns the reply route recorded for key.
 func (b *Bridge) replyRoute(key mrp.ExchangeKey) (exchangeReplyTarget, bool) {
-	raw, ok := b.routing.exchangeSrcs.Load(key)
-	if !ok {
-		return exchangeReplyTarget{}, false
-	}
-	target, ok := raw.(exchangeReplyTarget)
-	return target, ok
+	return b.routing.exchangeSrcs.Load(key)
 }
 
 // releaseReplyRouteLocked drops the reply route of an exchange once
@@ -481,9 +476,7 @@ func (b *Bridge) armStatusResponseWait(sessionID datatype.SessionID, exchangeID 
 		// exchange without disarming the first. Close the orphan
 		// channel so a goroutine blocked on it unblocks (interpreting
 		// the close as "moved on"); the new wait wins.
-		if prevCh, ok := prev.(chan statusAnswer); ok {
-			safeClose(prevCh)
-		}
+		close(prev)
 	}
 	return ch
 }
@@ -496,10 +489,8 @@ func (b *Bridge) armStatusResponseWait(sessionID datatype.SessionID, exchangeID 
 // closed channel that a goroutine has already abandoned.
 func (b *Bridge) disarmStatusResponseWait(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) {
 	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
-	if v, loaded := b.routing.statusResponseWaits.LoadAndDelete(key); loaded {
-		if ch, ok := v.(chan statusAnswer); ok {
-			safeClose(ch)
-		}
+	if ch, armed := b.routing.statusResponseWaits.LoadAndDelete(key); armed {
+		close(ch)
 	}
 }
 
@@ -526,13 +517,12 @@ func (b *Bridge) signalUndecodableStatusResponseRX(sessionID datatype.SessionID,
 // any, and reports whether one took it.
 func (b *Bridge) signalStatusAnswer(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, answer statusAnswer) (waited bool) {
 	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
-	if v, loaded := b.routing.statusResponseWaits.LoadAndDelete(key); loaded {
-		if ch, ok := v.(chan statusAnswer); ok {
-			safeSendAndClose(ch, answer)
-			return true
-		}
+	ch, armed := b.routing.statusResponseWaits.LoadAndDelete(key)
+	if armed {
+		ch <- answer // the one answer it has room for
+		close(ch)
 	}
-	return false
+	return armed
 }
 
 // statusAnswer is what a StatusResponse wait receives: the status the
@@ -542,26 +532,6 @@ func (b *Bridge) signalStatusAnswer(sessionID datatype.SessionID, exchangeID dat
 type statusAnswer struct {
 	status      contract.Status
 	undecodable bool
-}
-
-// safeSendAndClose hands status to the waiter and closes the channel,
-// recovering from "send on closed channel" / "close of closed channel"
-// panics. Belt-and-suspenders for the rendezvous channel lifecycle
-// when arm/disarm/signal races.
-func safeSendAndClose(ch chan statusAnswer, answer statusAnswer) {
-	defer func() { _ = recover() }()
-	select {
-	case ch <- answer:
-	default:
-	}
-	close(ch)
-}
-
-// safeClose closes a channel and recovers from "close of closed
-// channel" / "close of nil channel" panics.
-func safeClose(ch chan statusAnswer) {
-	defer func() { _ = recover() }()
-	close(ch)
 }
 
 // runAckPump is the goroutine that fires StandaloneAck datagrams for

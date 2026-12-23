@@ -318,19 +318,6 @@ func (x *reportExchanges) on(sessionID datatype.SessionID, exchangeID datatype.E
 	return x.subs[reportExchangeKey(sessionID, exchangeID)]
 }
 
-// onSession returns the subscriptions whose last report rides an exchange of
-// sessionID.
-func (x *reportExchanges) onSession(sessionID datatype.SessionID) (subs []*subscription.Subscription) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	for key, sub := range x.subs {
-		if key.SessionID == sessionID {
-			subs = append(subs, sub)
-		}
-	}
-	return subs
-}
-
 // reportExchangeKey is the key of an exchange this node opened for a report.
 func reportExchangeKey(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) mrp.ExchangeKey {
 	return mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: true}

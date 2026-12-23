@@ -228,6 +228,17 @@ func (r *undeliveredReportRig) reportPaths(t *testing.T, paths []im.ConcreteAttr
 	return ended
 }
 
+// acknowledged is the receive path's note that the peer acknowledged counter on
+// the exchange of the last report.
+func (r *undeliveredReportRig) acknowledged(t *testing.T, counter datatype.MessageCounter) {
+	t.Helper()
+	exchange, ok := lastReportExchange(r.sub)
+	if !ok {
+		t.Fatal("no report rides an exchange")
+	}
+	r.dev.br.releaseReportCounter(exchange.SessionID, exchange.ExchangeID, counter)
+}
+
 // answer answers the report that waits for its StatusResponse on the
 // subscription's session with status, as the inbound StatusResponse does
 // ([Bridge.absorbStatusResponse] → signalStatusResponseRX).
@@ -235,14 +246,8 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-				key, found = ek, true
-				return false
-			}
-			return true
-		})
+		var found bool
+		key, found = r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
 	if !r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
@@ -255,12 +260,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 func (r *undeliveredReportRig) answerChecked(t *testing.T, status contract.Status, before func()) {
 	t.Helper()
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			ek, ok := k.(mrp.ExchangeKey)
-			found = ok && ek.SessionID == r.reportSID && ek.Initiator
-			return !found
-		})
+		_, found := r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
 	before()
@@ -377,7 +377,7 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
+		r.acknowledged(t, datatype.MessageCounter(counter))
 		if raw, _ := r.dev.br.failedUpdatesOf(r.sub.ID); raw != 2 {
 			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
 		}
@@ -433,7 +433,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(first)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(first))
+		r.acknowledged(t, datatype.MessageCounter(first))
 		for range 3 {
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
@@ -502,7 +502,7 @@ func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the keep-alive's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
+		r.acknowledged(t, datatype.MessageCounter(counter))
 		// The keep-alive's reporter waits for its StatusResponse (answer
 		// finds the wait) and has not returned on the acknowledgement.
 		r.answerChecked(t, contract.StatusSuccess, func() {

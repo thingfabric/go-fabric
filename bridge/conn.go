@@ -445,17 +445,12 @@ func (b *Bridge) purgeSessionState(sessionID datatype.SessionID) {
 func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID datatype.SessionID) {
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
-		key, ok := k.(mrp.ExchangeKey)
-		if !ok || key.SessionID != sessionID {
-			return true
-		}
+	for key := range onSession(&b.routing.exchangeSrcs, sessionID) {
 		if tracker != nil {
 			tracker.Discharge(key)
 		}
-		b.routing.exchangeSrcs.Delete(k)
-		return true
-	})
+		b.routing.exchangeSrcs.Delete(key)
+	}
 }
 
 // receive is the transport-neutral receive entry: buf is one complete

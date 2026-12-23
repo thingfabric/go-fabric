@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/transport/mrp"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -158,7 +160,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 			sessionID  = paseTestSessionID
 			exchangeID = uint16(1) // buildProtocolHeader fixes ExchangeID at 1.
 		)
-		b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
+		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
 		payload := encodeWriteChunkedTestRequest(t, false, true, true, im.ConcreteAttributePath{
@@ -173,7 +175,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 
-		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(exchangeID)}); ok {
+		if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(exchangeID)}); ok {
 			t.Error("timed window still present after a timed+chunked write — checkTimedGate must consume it before the chunked check rejects")
 		}
 	})
