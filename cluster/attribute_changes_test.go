@@ -48,6 +48,7 @@ func TestAttributeChangesTellsBothSetsInOneOrder(t *testing.T) {
 	var c cluster.AttributeChanges
 	var got []string
 	var stopLast func()
+	c.OnAttributeChange(nil)() // nobody to tell, nothing to remove
 	c.OnAttributeReport(func(_ context.Context, change contract.Change) {
 		got = append(got, "report1:"+change.Origin.String())
 	})

@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	5c116d582112	0
+CHANGELOG.md	14614f2cad6a	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -1055,7 +1055,7 @@ cluster/appliance/typed_coverage_internal_test.go	34afc7d9a4e6	0
 cluster/appliance/typed_coverage_test.go	7c30986198c5	0
 cluster/attribute_changes.go	ecccb8b4f7ee	0
 cluster/attribute_changes_internal_test.go	d9a7a6e7399d	0
-cluster/attribute_changes_test.go	1e85f75f9237	0
+cluster/attribute_changes_test.go	dd275d370e19	0
 cluster/attribute_report_test.go	4ee8b651eda1	0
 cluster/boolcfg/boolcfg.go	742923bb5a19	0
 cluster/boolcfg/boolcfg_parity_matterjs_test.go	caf454b80984	0
@@ -4736,7 +4736,7 @@ internal/valueenc/valueenc.go	5ebcc1ffb7ab	0
 internal/valueenc/valueenc_test.go	6981e59c43a2	0
 internal/valueenc/valueenc_tripwire_test.go	123944d7f951	0
 internal/valuejson/encode.go	e29ed65e4ce7	0
-internal/valuejson/encode_test.go	34f7387e58e7	0
+internal/valuejson/encode_test.go	227e44ce5799	0
 internal/valuejson/valuejson.go	f3cdb94459a3	0
 internal/valuejson/valuejson_test.go	d2af106c5f93	0
 internal/vocabseam/vocabseam.go	f076723656af	0
@@ -5756,6 +5756,7 @@ schema/attribute_order_gen.go	320c87a2ca5a	0
 schema/attribute_order_test.go	7361ef4a9f82	0
 schema/clusters.go	c0e261326aab	0
 schema/conformance.go	13077c78bfe0	0
+schema/conformance_evaluation_test.go	e5bad9346e2c	0
 schema/conformance_names_test.go	2de0c1107a9d	0
 schema/devicetype_clone_internal_test.go	34bbba6af89e	0
 schema/devicetype_copies_test.go	d963885c1d64	0

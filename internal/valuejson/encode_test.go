@@ -105,3 +105,18 @@ func TestEncodeEnumHasNoFallback(t *testing.T) {
 		t.Fatalf("filled %s, want %s", got, want)
 	}
 }
+
+// TestEncodeFillsStatedDefaults: a mandatory member left out takes the
+// default its definition states, of every kind that has a JSON form.
+func TestEncodeFillsStatedDefaults(t *testing.T) {
+	t.Parallel()
+	m := schema.Conformance{Op: schema.ConfMandatory}
+	f := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
+		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m, Default: spec.NumberDefault(7)},
+		{ID: 1, Name: "Active", Type: spec.Type{Kind: spec.KindBool}, Conformance: m, Default: spec.BoolDefault(true)},
+		{ID: 2, Name: "Region", Type: spec.Type{Kind: spec.KindString}, Conformance: m, Default: spec.StringDefault("XX")},
+	}}}}
+	if got, want := encodeRoundTrip(t, f, `{}`, true), `{"active":true,"level":7,"region":"XX"}`; got != want {
+		t.Fatalf("filled %s, want %s", got, want)
+	}
+}
