@@ -48,6 +48,8 @@ func sceneStatus(r im.InvokeResult) contract.Status {
 		return resp.Status
 	case scenesdef.ViewSceneResponse:
 		return resp.Status
+	case scenesdef.StoreSceneResponse:
+		return resp.Status
 	}
 	return r.Status
 }
