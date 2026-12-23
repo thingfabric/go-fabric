@@ -508,6 +508,7 @@ func (w *CommissioningWindow) OpenWindow(_ context.Context, params core.OpenWind
 		adminVendor:   params.AdminVendorID,
 	}
 	switch params.Kind {
+	case core.WindowKindEnhanced: // next is one already
 	case core.WindowKindBasic:
 		next.kind = windowAdminBasic
 	case core.WindowKindJointFabric:

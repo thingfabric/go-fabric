@@ -65,7 +65,6 @@ type recordingCaseHandler struct {
 	sigma1Err            error
 	sigma2ResumeResp     []byte
 	sigma2ResumeRespCode mrp.SCOpcode
-	sigma2ResumeErr      error
 }
 
 func (h *recordingCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {

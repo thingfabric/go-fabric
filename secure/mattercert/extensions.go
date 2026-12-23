@@ -47,9 +47,9 @@ type (
 	KeyUsage uint16
 	// ExtendedKeyUsage are the purposes of the certificate's key.
 	ExtendedKeyUsage []KeyPurpose
-	// SubjectKeyID and AuthorityKeyID name the certificate's key and its
-	// issuer's.
-	SubjectKeyID   []byte
+	// SubjectKeyID names the certificate's key.
+	SubjectKeyID []byte
+	// AuthorityKeyID names the issuer's key.
 	AuthorityKeyID []byte
 	// FutureExtension is an extension of another kind, as its X.509 bytes.
 	FutureExtension []byte

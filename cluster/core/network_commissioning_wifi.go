@@ -439,7 +439,7 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 		w.mu.Unlock()
 		return
 	}
-	run := w.beginAttemptLocked()
+	run := w.beginAttemptLocked() //nolint:contextcheck // it runs under w.life, which is ctx
 	w.mu.Unlock()
 	run()
 }
