@@ -37,3 +37,25 @@ func TestCovers(t *testing.T) {
 		}
 	}
 }
+
+// TestSameCATs: two lists hold the same tags whatever their order and
+// repetition, and not when either has one the other lacks.
+func TestSameCATs(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		a, b []uint32
+		want bool
+	}{
+		"none":              {nil, []uint32{}, true},
+		"another order":     {[]uint32{1, 2}, []uint32{2, 1}, true},
+		"a repetition":      {[]uint32{1, 2, 2}, []uint32{1, 2}, true},
+		"one more in a":     {[]uint32{1, 2}, []uint32{1}, false},
+		"one more in b":     {[]uint32{1}, []uint32{1, 2}, false},
+		"another version":   {[]uint32{0xABCD_0001}, []uint32{0xABCD_0002}, false},
+		"none against some": {nil, []uint32{1}, false},
+	} {
+		if got := aclsubject.SameCATs(tc.a, tc.b); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}

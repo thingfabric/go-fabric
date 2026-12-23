@@ -19,9 +19,9 @@ import (
 	"errors"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -31,10 +31,10 @@ var errRecorded = errors.New("recorded")
 
 type recordingProvider struct {
 	mu        sync.Mutex
-	requested []ExchangeOptions
+	requested []peer.ExchangeOptions
 }
 
-func (p *recordingProvider) InitiateExchange(_ context.Context, o ExchangeOptions) (*exchange.Exchange, error) {
+func (p *recordingProvider) InitiateExchange(_ context.Context, o peer.ExchangeOptions) (*exchange.Exchange, error) {
 	p.mu.Lock()
 	p.requested = append(p.requested, o)
 	p.mu.Unlock()
@@ -44,16 +44,15 @@ func (p *recordingProvider) InitiateExchange(_ context.Context, o ExchangeOption
 func (p *recordingProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	return exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, true
 }
-func (p *recordingProvider) MaximumPeerResponseTime(time.Duration, bool) time.Duration { return 0 }
-func (p *recordingProvider) VerifyReachability(context.Context) bool                   { return true }
-func (p *recordingProvider) ReadPathsSupported() int                                   { return 9 }
-func (p *recordingProvider) SubscribePathsSupported() int                              { return 3 }
-func (p *recordingProvider) Session() *exchange.Session                                { return nil }
+
+func (p *recordingProvider) VerifyReachability(context.Context) bool { return true }
+
+func (p *recordingProvider) Session() *exchange.Session { return nil }
 
 func (p *recordingProvider) Manager() *exchange.Manager { return nil }
-func (p *recordingProvider) MaxPathsPerInvoke() int     { return 0 }
+func (p *recordingProvider) Limits() PeerLimits         { return PeerLimits{} }
 
-func (p *recordingProvider) Connect(context.Context, ExchangeOptions) error { return nil }
+func (p *recordingProvider) Connect(context.Context, peer.ExchangeOptions) error { return nil }
 
 func (p *recordingProvider) required() []*route.Transport {
 	p.mu.Lock()

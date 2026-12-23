@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -104,7 +105,7 @@ type Interaction struct {
 	// attemptHook, a test seam, replaces a sustained subscription's
 	// subscribe of one attempt — matter.js's injected subscribe
 	// (SustainedSubscription.Configuration.subscribe).
-	attemptHook func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error)
+	attemptHook func(ctx context.Context, req SubscribeRequest, opts clientpeer.ExchangeOptions) (*Subscription, error)
 
 	// closeMu guards closed and the in-flight count's Add against Close;
 	// inflight is #interactions (ClientInteraction.ts:246-247 at effbe2151),
@@ -209,7 +210,7 @@ func (c *Interaction) Session() *exchange.Session { return c.provider.Session() 
 // (packages/protocol/src/action/client/ClientInteraction.ts:1359-1360 at
 // effbe2151), the provider's computation (review II, R2-P6-doc-2906).
 func (c *Interaction) MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration {
-	return c.provider.MaximumPeerResponseTime(ept, includeSending)
+	return c.provider.Limits().ResponseTime(ept, includeSending)
 }
 
 // Close ends what the interaction has open: its own subscriptions, a
@@ -410,7 +411,7 @@ func (m *messenger) close() {
 // exchange's work runs under, ends with ctx and with [Interaction.Close];
 // a closed interaction refuses with its close reason, where matter.js
 // throws an ImplementationError (:1265-1269).
-func (c *Interaction) begin(ctx context.Context, opts ExchangeOptions) (*messenger, context.Context, error) {
+func (c *Interaction) begin(ctx context.Context, opts clientpeer.ExchangeOptions) (*messenger, context.Context, error) {
 	opts.Network = c.networkFor(opts.Network)
 	c.closeMu.Lock()
 	if err := c.closed; err != nil {

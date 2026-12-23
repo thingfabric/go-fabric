@@ -123,7 +123,7 @@ func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 // TestEvictionCauseString holds the causes' names, which the device-side
 // reachability report records as close reasons.
 func TestEvictionCauseString(t *testing.T) {
-	for c, want := range map[EvictionCause]string{EvictedPerPeer: "evicted-per-peer", EvictedTableFull: "evicted-table-full", EvictedIdle: "idle"} {
+	for c, want := range map[EvictionCause]string{EvictedPerPeer: "evicted-per-peer", EvictedTableFull: "evicted-table-full", EvictedIdle: "idle", 9: "EvictionCause(9)"} {
 		if got := c.String(); got != want {
 			t.Errorf("%d: %q, want %q", c, got, want)
 		}

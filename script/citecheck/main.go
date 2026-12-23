@@ -202,7 +202,7 @@ func main() {
 		chip      = flag.String("chip", "", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT (make passes CHIP_ROOT); empty skips the chip check")
 		out       = flag.String("out", "script/citecheck", "directory for drift.json and summary.md, relative to -root")
 		report    = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
-		earlier   = flag.Bool("earlier", false, "also compare with the commits followed before and write stale.json (make cite-report)")
+		compare   = flag.Bool("earlier", false, "also compare with the commits followed before and write stale.json (make cite-report)")
 		fixFile   = flag.String("fixes", "", "also write the derived corrections to this file")
 		driftFrom = flag.String("chip-drift", "", "measure how the chip files the production code cites changed from this commit (make chip-drift), and nothing else")
 		driftTo   = flag.String("chip-to", "", "the commit -chip-drift measures to; empty is the harness commit")
@@ -251,8 +251,8 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "citecheck:", err)
 	}
-	if *earlier && code != 2 {
-		if err := writeStale(*root, dir, *chip, filepath.Join(*root, *out)); err != nil {
+	if *compare && code != 2 {
+		if err := writeStale(*root, dir, *chip, filepath.Join(*root, *out), earlier); err != nil {
 			fmt.Fprintln(os.Stderr, "citecheck:", err)
 			code = 2
 		}
