@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admindef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -45,7 +46,10 @@ func newSyncSite(t *testing.T) *syncSite {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
-	site := fabrictest.NewSite(t, fabrictest.Options{})
+	// The simulation searches for a node while the test opens its window: a
+	// clock that jumps to the next timer whenever the site is quiet would end
+	// the search first.
+	site := fabrictest.NewSite(t, fabrictest.Options{Clock: clock.System{}})
 	return &syncSite{Site: site, t: t, ctx: ctx, th: site.AddController(fabrictest.ControllerOptions{})}
 }
 
@@ -289,7 +293,10 @@ func TestFabricSyncCommissionsAnApprovedNode(t *testing.T) {
 	}
 	const another datatype.VendorID = 0x6006
 	request(1, another)
-	s.must("the refused node", s.Eventually(s.ctx, "the slot free again", func() bool { return len(daemon.Node().CommissionerControl().MatterHeldFabrics()) == 0 }))
+	// Refused for what it is and not for the 30 s the client had.
+	refused, cancel := context.WithTimeout(s.ctx, 20*time.Second)
+	defer cancel()
+	s.must("the refused node", s.Eventually(refused, "the slot free again", func() bool { return len(daemon.Node().CommissionerControl().MatterHeldFabrics()) == 0 }))
 	if n := fabrics(); n != 1 {
 		t.Fatalf("the node is on %d fabrics though the request named another vendor", n)
 	}

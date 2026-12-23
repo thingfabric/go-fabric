@@ -100,6 +100,14 @@ func newDemoFabricSync(f *fleet, logger *slog.Logger) *demoFabricSync {
 	return &demoFabricSync{logger: logger, options: f.bridged, requests: make(chan approvalRequest)}
 }
 
+// applyFabricSync adds the simulation with --fabric-sync-sim.
+func applyFabricSync(cfg *node.Config, f flags, devices *fleet, logger *slog.Logger) {
+	if f.fabricSyncSim {
+		devices.fabricSync = newDemoFabricSync(devices, logger)
+		devices.fabricSync.configure(cfg)
+	}
+}
+
 // configure mounts CommissionerControl on the Aggregator.
 func (s *demoFabricSync) configure(cfg *node.Config) {
 	cfg.CommissionerControl = &node.CommissionerControlConfig{
@@ -530,8 +538,9 @@ const fabricSyncLocation = "fabric-sync"
 // EcosystemDevices implements [node.EcosystemDirectory]: the node, for every
 // fabric of the bridge.
 func (sn *syncedNode) EcosystemDevices(ctx context.Context) []ecodef.EcosystemDeviceStruct {
-	var out []ecodef.EcosystemDeviceStruct
-	for _, fabric := range sn.fabrics(ctx) {
+	fabrics := sn.fabrics(ctx)
+	out := make([]ecodef.EcosystemDeviceStruct, 0, len(fabrics))
+	for _, fabric := range fabrics {
 		d := ecodef.EcosystemDeviceStruct{
 			DeviceTypes: sn.types, UniqueLocationIds: []string{fabricSyncLocation}, UniqueLocationIdsLastEdit: sn.synced, FabricIndex: fabric,
 		}
@@ -548,8 +557,9 @@ func (sn *syncedNode) EcosystemDevices(ctx context.Context) []ecodef.EcosystemDe
 
 // EcosystemLocations implements [node.EcosystemDirectory].
 func (sn *syncedNode) EcosystemLocations(ctx context.Context) []ecodef.EcosystemLocationStruct {
-	var out []ecodef.EcosystemLocationStruct
-	for _, fabric := range sn.fabrics(ctx) {
+	fabrics := sn.fabrics(ctx)
+	out := make([]ecodef.EcosystemLocationStruct, 0, len(fabrics))
+	for _, fabric := range fabrics {
 		out = append(out, ecodef.EcosystemLocationStruct{
 			UniqueLocationId: fabricSyncLocation, LocationDescriptor: ecodef.Locationdesc{
 				LocationName: "Synchronized devices", FloorNumber: spec.NullOf[int16](), AreaType: spec.NullOf[uint8](),

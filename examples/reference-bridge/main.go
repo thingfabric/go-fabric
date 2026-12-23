@@ -432,12 +432,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		devices.jointFabric = newDemoJointFabric(policies, logger)
 		applyJointFabric(&cfg)
 	}
-	if f.fabricSyncSim {
-		// The fabric-synchronizing administrator (fabric_sync.go), TESTING
-		// ONLY.
-		devices.fabricSync = newDemoFabricSync(devices, logger)
-		devices.fabricSync.configure(&cfg)
-	}
+	applyFabricSync(&cfg, f, devices, logger)
 	if f.tlsSim {
 		// The root's TLS clusters over a software key store (tls.go),
 		// TESTING ONLY.

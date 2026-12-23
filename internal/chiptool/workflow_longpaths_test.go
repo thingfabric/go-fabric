@@ -62,8 +62,15 @@ func longPathCovers(entry, f string) bool {
 // daemon's path is classified before a release can skip the wait over a
 // change to it.
 var longOutside = map[string]string{
-	"internal/dclguard/": "the guard of dcl's ledger HTTP client: no init(), built lazily (dcl's sharedGuard, a sync.OnceValue) on a ledger lookup, which only --dcl enables; the harness never passes --dcl",
-	"thread/otbr/":       "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (familyrun_test.go variantThread), never to DGGEN's daemon",
+	"internal/dclguard/":        "the guard of dcl's ledger HTTP client: no init(), built lazily (dcl's sharedGuard, a sync.OnceValue) on a ledger lookup, which only --dcl enables; the harness never passes --dcl",
+	"controller/":               "the controller of --fabric-sync-sim (examples/reference-bridge/fabric_sync.go), opened with that flag alone, which the harness passes to its variant only (composition_test.go variantFabricSync), never to DGGEN's daemon; its init()s assign the module's test seams and nothing else. The Go-TH leg calls it in the test process, which chiptool-families does not",
+	"internal/commissionbound/": "linked through controller/ only, as above",
+	"internal/controllerseam/":  "linked through controller/ only, as above",
+	"internal/dclcert/":         "linked through controller/ only, as above",
+	"internal/der/":             "linked through controller/ only, as above",
+	"internal/forward/":         "linked through controller/ only, as above",
+	"thread/brdiscovery/":       "linked through controller/ only, as above",
+	"thread/otbr/":              "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (familyrun_test.go variantThread), never to DGGEN's daemon",
 }
 
 // longHarnessOnly names, with the reason, the go-fabric packages the
@@ -71,14 +78,7 @@ var longOutside = map[string]string{
 // what `make chiptool-families` runs) links beyond the daemon and the
 // list. They run in the test process, never in the DUT.
 var longHarnessOnly = map[string]string{
-	"controller/":               "the Go-TH leg's commissioner and controller (gocert_*.go, gocontroller_test.go); TestChipCertificationFamilies, which chiptool-families runs alone, calls none of it, and a change that breaks the binary's build fails that change's own lint (make lint builds -tags chiptool)",
-	"internal/commissionbound/": "linked through controller/ only, as above",
-	"internal/controllerseam/":  "linked through controller/ only, as above",
-	"internal/dclcert/":         "linked through controller/ only, as above",
-	"internal/der/":             "linked through controller/ only, as above",
-	"internal/forward/":         "linked through controller/ only, as above",
-	"thread/brdiscovery/":       "linked through controller/ only, as above",
-	"internal/chiptool.test":    "the test binary's main package itself",
+	"internal/chiptool.test": "the test binary's main package itself",
 }
 
 // TestLongExercisedPaths holds long-exercised-paths.txt to the tree and to
