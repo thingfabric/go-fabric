@@ -1664,7 +1664,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	if known == nil {
 		return req.search(ctx, st, opts)
 	}
-	commissioner.ReportDiscovery(ctx, opts.Progress, PairingSkipped, nil)
+	commissioner.DiscoveryStep.Report(ctx, opts.Progress, PairingSkipped, nil)
 	ci := rec.candidate(string(discovery.TransportIP), *known)
 	bctx, cancel, ended, remaining := opts.commissionContext(ctx, c.clock)
 	defer cancel()

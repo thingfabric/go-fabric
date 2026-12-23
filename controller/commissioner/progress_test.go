@@ -76,9 +76,9 @@ func TestStepPhaseNames(t *testing.T) {
 		}
 	}
 	var got []Step
-	ReportDiscovery(context.Background(), func(_ context.Context, s Step) { got = append(got, s) }, StepStarted, nil)
-	ReportDiscovery(context.Background(), nil, StepStarted, nil)
+	DiscoveryStep.Report(context.Background(), func(_ context.Context, s Step) { got = append(got, s) }, StepStarted, nil)
+	DiscoveryStep.Report(context.Background(), nil, StepStarted, nil)
 	if len(got) != 1 || got[0].Number != 2 || got[0].Sub != 1 || got[0].Name != StepDiscovery {
-		t.Fatalf("ReportDiscovery: %+v", got)
+		t.Fatalf("the search step reported as %+v", got)
 	}
 }

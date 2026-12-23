@@ -631,10 +631,13 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepDat
 		DatasetChannel: ev.DatasetChannel, ScanExtPANIDMatched: ev.ScanExtPANIDMatched, ScanChannels: slices.Clone(ev.ScanChannels),
 	}
 	if rs := ev.Reconnect; rs != nil {
-		d.ReconnectProbe = rec.scrub(rs.Summary)
+		d.ReconnectProbe = rec.scrub(rs.String())
 		d.Reconnect = &diagreport.ReconnectState{
-			ThreadRole: rs.ThreadRole, ThreadChannel: rs.ThreadChannel, Connected: rs.Connected,
-			RoutableAddresses: rs.RoutableAddresses, MeshLocalAddresses: rs.MeshLocalAddresses,
+			ThreadRole: rs.ThreadRoleName(), ThreadChannel: rs.ThreadChannel, Connected: rs.Connected,
+		}
+		if ifaces := rs.Interfaces; ifaces != nil {
+			n := len(ifaces.Routable)
+			d.Reconnect.RoutableAddresses, d.Reconnect.MeshLocalAddresses = &n, ifaces.MeshLocal
 		}
 	}
 	if ev.NetworkingStatus != nil {
