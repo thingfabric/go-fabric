@@ -36,7 +36,7 @@ type paseSessionOf struct {
 	window uint64
 }
 
-// inPaseStep is the step of stage of the pairing key in its handler h. A
+// takePaseStep hands the message of stage of the pairing key to its handler h. A
 // step that is refused or establishes the session ends the pairing, and the
 // result carries the pairing's span; so a pairing ends once, by one of its
 // messages, and counts once (matter.js
@@ -53,41 +53,39 @@ type paseSessionOf struct {
 //
 // A handler that panics ends the pairing as a refused step does, unanswered:
 // the panic goes on to the transport, which contains it.
-func (b *Bridge) inPaseStep(src peerRoute, key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
-	return func(payload []byte) (stepResult, error) {
-		before := b.listPASESessions()
-		running, span, err := b.sc.beginPaseStep(key, stage)
-		if err != nil {
-			return stepResult{span: span}, err
-		}
-		returned := false
-		defer func() {
-			if !returned {
-				b.endPanickedStep(src, key, running)
-			}
-		}()
-		res, err := paseStepperOf(h).step(stage, payload)
-		returned = true
-		ends := res.outcome != stepAdvanced
-		span, over := b.sc.endPaseStep(running, res.session, ends, b.listPASESessions())
-		if !over {
-			res.span = span
-			return res, err
-		}
-		switch {
-		case res.session != 0:
-			b.closePASESessionAndFailSafe(b.runValues(), res.session)
-		case res.outcome == stepEstablished:
-			// A host's own handler does not name its session: every one that
-			// opened during the step goes, but those another step recorded.
-			for _, id := range b.listPASESessions() {
-				if !slices.Contains(before, id) && !b.sc.paseSessionRecorded(id) {
-					b.closePASESessionAndFailSafe(b.runValues(), id)
-				}
-			}
-		}
-		return stepResult{}, errPairingAborted
+func (b *Bridge) takePaseStep(src peerRoute, key HandshakeKey, stage paseStage, h PaseHandler, payload []byte) (stepResult, error) {
+	before := b.listPASESessions()
+	running, begun, err := b.sc.beginPaseStep(key, stage)
+	if err != nil {
+		return stepResult{span: begun}, err
 	}
+	returned := false
+	defer func() {
+		if !returned {
+			b.endPanickedStep(src, key, running)
+		}
+	}()
+	res, err := paseStepperOf(h).step(stage, payload)
+	returned = true
+	ends := res.outcome != stepAdvanced
+	span, over := b.sc.endPaseStep(running, res.session, ends, b.listPASESessions())
+	if !over {
+		res.span = span
+		return res, err
+	}
+	switch {
+	case res.session != 0:
+		b.closePASESessionAndFailSafe(b.runValues(), res.session)
+	case res.outcome == stepEstablished:
+		// A host's own handler does not name its session: every one that
+		// opened during the step goes, but those another step recorded.
+		for _, id := range b.listPASESessions() {
+			if !slices.Contains(before, id) && !b.sc.paseSessionRecorded(id) {
+				b.closePASESessionAndFailSafe(b.runValues(), id)
+			}
+		}
+	}
+	return stepResult{}, errPairingAborted
 }
 
 // errPaseHandlerPanicked ends the span of a pairing whose handler panicked.

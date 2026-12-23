@@ -92,10 +92,6 @@ func (h erroringCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 
-func (h erroringCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, h.err
-}
-
 // TestHandleCase_ErrorMapsToSecureChannelStatusCode pins the router's
 // mapping for a CaseHandler that surfaces an error: ErrNoSharedTrustRoots
 // → NoSharedTrustRoots, any other failure → InvalidParameter (matter.js

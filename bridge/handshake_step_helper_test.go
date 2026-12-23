@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -144,4 +145,18 @@ func (w *watchedResponder) ProcessSigma3(payload []byte) (*sigma.Established, er
 		w.built = append(w.built, est)
 	}
 	return est, err
+}
+
+// handlePase runs a PASE message through the router with step for its handler.
+func (b *Bridge) handlePase(src peerRoute, hdr *message.Header, proto message.ProtocolHeader, payload []byte, stage paseStage, step func([]byte) (stepResult, error)) error {
+	m := b.paseReceived(inbound{src: src, hdr: hdr, proto: proto}, stage)
+	res, err := step(payload)
+	return b.answerPase(m, stage, res, err)
+}
+
+// handleCase runs a CASE message through the router with step for its handler.
+func (b *Bridge) handleCase(src peerRoute, hdr *message.Header, proto message.ProtocolHeader, payload []byte, stage caseStage, step func([]byte) (stepResult, error)) error {
+	m := b.handshakeMessageOf(inbound{src: src, hdr: hdr, proto: proto})
+	res, err := step(payload)
+	return b.answerCase(m, stage, res, err)
 }

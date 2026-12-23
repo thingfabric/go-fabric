@@ -4,7 +4,7 @@
 package bridge
 
 // End-to-end CASE handshake harness for CaseAdapter.ProcessSigma1 /
-// ProcessSigma3 / ProcessSigma2Resume. Drives a real sigma.Initiator
+// ProcessSigma3. Drives a real sigma.Initiator
 // against a real sigma.Responder wrapped in a CaseAdapter, asserting
 // the wire opcodes, the StatusReport success reply on Sigma3, and the
 // onEstablished-fires-exactly-once invariant against Apple-Home-style
@@ -146,20 +146,6 @@ func TestCaseAdapter_ProcessSigma3_MalformedPayload_Errors(t *testing.T) {
 	}
 	if len(payload) == 0 {
 		t.Error("StatusReport body must not be empty")
-	}
-}
-
-func TestCaseAdapter_ProcessSigma2Resume_AlwaysErrors(t *testing.T) {
-	t.Parallel()
-	// The bridge is always a CASE responder — opcode 0x33 inbound is a
-	// commissioner-side error that the adapter must reject.
-	a, _, _ := pairedCaseAdapter(t)
-	op, payload, err := replyParts(a.ProcessSigma2Resume([]byte{0x01, 0x02, 0x03}))
-	if err == nil {
-		t.Fatal("inbound Sigma2_Resume must always error (bridge is responder)")
-	}
-	if op != 0 || payload != nil {
-		t.Errorf("op=%#x payload=%v, want 0 + nil on error", op, payload)
 	}
 }
 

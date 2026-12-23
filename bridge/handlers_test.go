@@ -102,17 +102,6 @@ func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	}
 }
 
-// TestCaseAdapter_Sigma2ResumeNotImplemented — ProcessSigma2Resume
-// always returns a non-nil error regardless of payload.
-func TestCaseAdapter_Sigma2ResumeNotImplemented(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(CaseConfig{})
-	_, err := a.ProcessSigma2Resume([]byte{})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma2Resume")
-	}
-}
-
 // --- PaseAdapter callback tests ---
 
 // paseRoundTrip is a test helper that runs a full PASE exchange

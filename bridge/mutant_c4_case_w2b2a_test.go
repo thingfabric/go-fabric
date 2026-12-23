@@ -117,10 +117,6 @@ func (h resumingHandlerW2B2a) ProcessSigma3([]byte) (mrp.HandshakeReply, error) 
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, errors.New("bridge: test: unused")
-}
-
 func (h resumingHandlerW2B2a) establishedSession() (datatype.SessionID, bool) {
 	return datatype.SessionID(h.session), true
 }

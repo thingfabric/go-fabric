@@ -78,11 +78,6 @@ func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, erro
 	return mrp.HandshakeReply{}, nil
 }
 
-func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
-	h.sigma2ResumeCalls.Add(1)
-	return mrp.HandshakeReply{Opcode: h.sigma2ResumeRespCode, Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
-}
-
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 // scProto builds a ProtocolHeader for the SecureChannel protocol with the
@@ -713,10 +708,6 @@ func (h *errorCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 }
 
 func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, h.err
-}
-
-func (h *errorCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 

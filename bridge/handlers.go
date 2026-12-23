@@ -11,9 +11,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
-	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 
@@ -484,10 +482,6 @@ type CaseAdapter struct {
 	// is answered with. It goes back to the host once, unless it is session's
 	// ([CaseAdapter.returnStake]); 0 when there is none to go back.
 	staked datatype.SessionID
-	// wait is the resumed session that waits for the initiator's Success
-	// ([CaseAdapter.awaitResumeSuccess]). It is no stage: on a handler its
-	// provider shares between keys another handshake may run meanwhile.
-	wait resumeWait
 }
 
 // CaseConfig is what a [CaseAdapter] answers with, fixed at
@@ -543,26 +537,6 @@ type caseResponder interface {
 	Fabric() (index datatype.FabricIndex, ok bool)
 }
 
-// resumeWait is the wait of a resumed session for the initiator's Success on
-// the exchange its Sigma2_Resume went out on; the zero value waits for
-// nothing.
-type resumeWait struct {
-	session datatype.SessionID
-	key     HandshakeKey
-	// timer ends the wait at its deadline, once armed.
-	timer clock.Timer
-	// acked is set once the deadline was armed again at the
-	// Sigma2_Resume's acknowledgement, which happens once.
-	acked bool
-}
-
-// stop stops the wait's deadline.
-func (w resumeWait) stop() {
-	if w.timer != nil {
-		w.timer.Stop()
-	}
-}
-
 // completeEstablishment tells the host that the handshake of the session
 // sessionID completed — completed true: a new session's Success went out
 // for the first time, or a resumed one's initiator sent its Success — or
@@ -580,58 +554,9 @@ func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, comple
 	return a.cfg.OnCompletion(sessionID, completed)
 }
 
-// awaitResumeSuccess records that the resumed session sessionID waits for
-// the initiator's Success on the exchange key names: set before the
-// Sigma2_Resume goes out, so a Success that arrives before the send
-// returned finds it ([Bridge.handleCase]). A wait it replaces is returned
-// (prev, true) for the caller to fail: no session is left waiting without
-// its deadline.
-func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID datatype.SessionID) (prev datatype.SessionID, replaced bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.wait.stop()
-	prev, replaced = a.wait.session, a.wait.session != 0 && a.wait.session != sessionID
-	a.wait = resumeWait{session: sessionID, key: key}
-	return prev, replaced
-}
-
-// armAwaitedResume (re)starts the deadline of the wait for the initiator's
-// Success on the exchange key names: expire runs with the waiting session
-// once d passed on clk, unless the wait ended before. A deadline armed
-// before is replaced, at the acknowledgement (atAck) once only; without a
-// wait on key nothing is armed.
-func (a *CaseAdapter) armAwaitedResume(key HandshakeKey, clk clock.Clock, d time.Duration, atAck bool, expire func(sessionID datatype.SessionID)) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.wait.session == 0 || a.wait.key != key || (atAck && a.wait.acked) {
-		return
-	}
-	a.wait.acked = a.wait.acked || atAck
-	a.wait.stop()
-	a.wait.timer = clk.AfterFunc(d, func() {
-		if id, ok := a.takeAwaitedResume(key); ok {
-			expire(id)
-		}
-	})
-}
-
 // completesEstablishment reports whether a host hook completes or ends the
 // establishment of the adapter's sessions ([CaseConfig.OnCompletion]).
 func (a *CaseAdapter) completesEstablishment() bool { return a.cfg.OnCompletion != nil }
-
-// takeAwaitedResume returns, once, the resumed session that waits for the
-// initiator's Success on the exchange key names.
-func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (datatype.SessionID, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.wait.session == 0 || a.wait.key != key {
-		return 0, false
-	}
-	id := a.wait.session
-	a.wait.stop()
-	a.wait = resumeWait{}
-	return id, true
-}
 
 // establishedUnder reports whether the handshake established its session
 // under id.
@@ -740,17 +665,6 @@ func (a *CaseAdapter) handshakeEnded() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.stage == caseEnded
-}
-
-// awaitsResume reports whether a resumed session waits for the initiator's
-// Success on the exchange key names ([CaseAdapter.awaitResumeSuccess]). A
-// session a host installed established — no completion hook
-// ([CaseAdapter.completesEstablishment]) — has nothing to wait for, and its
-// wait, which no deadline ends ([Bridge.armResumeDeadline]), holds nothing.
-func (a *CaseAdapter) awaitsResume(key HandshakeKey) bool {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.cfg.OnCompletion != nil && a.wait.session != 0 && a.wait.key == key
 }
 
 // CaseEstablished fires once for every session a handshake of the adapter
@@ -1181,15 +1095,4 @@ func caseEstablishedReport() []byte {
 // refuses a Sigma3.
 func caseSigma3Refusal() []byte {
 	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-}
-
-// ProcessSigma2Resume handles an inbound Sigma2_Resume (opcode 0x33)
-// which would arrive only if the bridge were acting as CASE initiator
-// resuming a prior session. The bridge is always a CASE responder, so
-// in practice this path is never reached — the bridge SENDS opcode 0x33
-// (via ProcessSigma1 on the resume fast path) and does NOT receive it.
-// Implemented as a stub that rejects with an error; the commissioner
-// (if it ever sends 0x33 in error) falls back to a fresh Sigma1.
-func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (reply mrp.HandshakeReply, err error) {
-	return mrp.HandshakeReply{}, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
 }

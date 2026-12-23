@@ -114,8 +114,7 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 // adapter, the second accepted inside the first's established-callback and
 // settled by the router between the first's step and the first's
 // settlement — another goroutine's schedule, reproduced in line. Each
-// awaits the initiator's Success for the session its own step installed;
-// the first, settled last, holds the adapter's one wait with its own id.
+// awaits the initiator's Success for the session its own step installed.
 func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -164,8 +163,13 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		if id1 == 0 || id2 == 0 || id1 == id2 {
 			t.Fatalf("installed %#x, %#x; want two sessions", id1, id2)
 		}
-		if got, ok := a.takeAwaitedResume(handshakeKeyOf(hdr1, proto1.ExchangeID)); !ok || got != id1 {
-			t.Fatalf("the first resume awaits %#x (%v); want its own session %#x (the second's is %#x)", got, ok, id1, id2)
+		for _, tc := range []struct {
+			key  HandshakeKey
+			want datatype.SessionID
+		}{{handshakeKeyOf(hdr1, proto1.ExchangeID), id1}, {handshakeKeyOf(hdr2, proto2.ExchangeID), id2}} {
+			if w := r.b.sc.resumeWaitOf(tc.key); w == nil || w.session != tc.want {
+				t.Errorf("exchange %#x awaits %+v; want its own session %#x", tc.key.ExchangeID, w, tc.want)
+			}
 		}
 	})
 }
