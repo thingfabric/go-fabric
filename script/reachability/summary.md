@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12855 across 339 test packages, and 427 package initializers.
+Entry points: 12863 across 339 test packages, and 427 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 30022 |
-| Reached by a test | 22838 |
-| Whitelisted | 7168 |
+| Total exported | 30021 |
+| Reached by a test | 22834 |
+| Whitelisted | 7171 |
 | **Unreached** | **16** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -33,15 +33,15 @@ Entry points: 12855 across 339 test packages, and 427 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 654 |
 | bdx | ServerSession.Scope | bdx/responder.go | 648 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1295 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1287 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 319 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 730 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
-| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 429 |
-| icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 244 |
+| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 431 |
+| icd | ModeState.IsActive | icd/mode.go | 96 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 246 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 230 |
 | node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 199 |

@@ -205,7 +205,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 614,
+      "line": 616,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -227,7 +227,7 @@
     {
       "file": "cluster/camera/provider.go",
       "tree": "connectedhomeip",
-      "line": 34,
+      "line": 36,
       "citation": "WebRTCTransportProviderCluster.cpp:41",
       "resolved": "src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -249,7 +249,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 331,
+      "line": 333,
       "citation": "PushAVStreamTransportLogic.cpp:112-120",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -260,7 +260,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 449,
+      "line": 451,
       "citation": "PushAVStreamTransportLogic.cpp:647-780",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -271,7 +271,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 509,
+      "line": 511,
       "citation": "PushAVStreamTransportLogic.cpp:788-844",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -282,7 +282,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 581,
+      "line": 583,
       "citation": "PushAVStreamTransportLogic.cpp:871-966",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -403,7 +403,7 @@
     {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 913,
+      "line": 904,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -590,7 +590,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 78,
+      "line": 80,
       "citation": "EnergyEvseDelegateImpl.cpp:1614-1626",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -601,7 +601,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 91,
+      "line": 93,
       "citation": "EVSEManufacturerImpl.cpp:495-535",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -810,7 +810,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 221,
+      "line": 223,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -821,7 +821,7 @@
     {
       "file": "controller/commissioner/flow.go",
       "tree": "connectedhomeip",
-      "line": 240,
+      "line": 242,
       "citation": "src/app/server/CommissioningWindowManager.cpp:265-283",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -865,7 +865,7 @@
     {
       "file": "examples/reference-bridge/fleet_energy.go",
       "tree": "connectedhomeip",
-      "line": 366,
+      "line": 368,
       "citation": "meter-identification-server/CodegenIntegration.cpp:30-41",
       "resolved": "src/app/clusters/meter-identification-server/CodegenIntegration.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -887,7 +887,7 @@
     {
       "file": "examples/reference-bridge/fleet_evse.go",
       "tree": "connectedhomeip",
-      "line": 480,
+      "line": 482,
       "citation": "EVSEManufacturerImpl.cpp:73-78",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

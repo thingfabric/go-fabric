@@ -235,13 +235,9 @@ func (s *standing) undeclared(name string) (left map[string]string, compared boo
 func (s *standing) structure(name string) (cell, error) {
 	if !structure.Readable(name) {
 		if path.Ext(name) == ".sh" {
-			row, ok, _, err := s.current(name)
-			if err != nil || ok {
-				return cell{read, "read as " + string(row.Class)}, err
-			}
-			src, err := s.source(name)
-			return cell{open, "the functions of a shell script are not measured: read it and give reads.tsv its row, for the code with the hash " + fileheader.CodeHash(name, src)}, err
+			return s.shellStructure(name)
 		}
+
 		return cell{notApplicable, "no functions"}, nil
 	}
 	if !s.tree.Has(name) || s.class(name) == fileheader.ClassWritten {
@@ -295,6 +291,16 @@ func (s *standing) structure(name string) (cell, error) {
 	}
 	at := sortedKeys(left)[0]
 	return cell{open, fmt.Sprintf("it follows %s, %s, and does not say so. %s", at, left[at], ruleFour(at))}, nil
+}
+
+// shellStructure is the state of a shell script: only a read closes it.
+func (s *standing) shellStructure(name string) (cell, error) {
+	row, ok, _, err := s.current(name)
+	if err != nil || ok {
+		return cell{read, "read as " + string(row.Class)}, err
+	}
+	src, err := s.source(name)
+	return cell{open, "the functions of a shell script are not measured: read it and give reads.tsv its row, for the code with the hash " + fileheader.CodeHash(name, src)}, err
 }
 
 // ruleFour says what to do with a file that follows the source file at, a
