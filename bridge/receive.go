@@ -389,7 +389,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 		return b.handleIMOpcode(ctx, inbound{src: src, hdr: &hdr, proto: proto}, payload)
 	case mrp.SecureChannelProtocolID:
 		//nolint:contextcheck // secure-channel handshake (PASE/CASE) runs on the bridge handler context internally; the per-datagram dispatch + test harness keep a ctx-free signature
-		return b.dispatchSecureChannel(src, &hdr, proto, payload)
+		return b.dispatchSecureChannel(inbound{src: src, hdr: &hdr, proto: proto}, payload)
 	default:
 		err := fmt.Errorf("%w: 0x%04X", ErrUnknownProtocol, proto.ProtocolID)
 		b.logger.DebugContext(ctx, "matter.rx.unknown_protocol",

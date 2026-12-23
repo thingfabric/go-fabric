@@ -150,7 +150,7 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 				r.b.attachSharedPaseHandler(h)
 				beginPaseAt(t, r.b, scKey(1), paseAwaitPake3)
 				tc.run(t, r.w, h, func() {
-					if err := r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, 1, false, 0), nil); err != nil {
+					if err := r.b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, 1, false, 0)}, nil); err != nil {
 						t.Errorf("Pake3: %v", err)
 					}
 				})
@@ -226,7 +226,7 @@ func (r *laterWindow) step(id datatype.SessionID) *lastStep {
 // pake3 delivers the last message of the pairing on exchange.
 func (r *laterWindow) pake3(t *testing.T, exchange datatype.ExchangeID) {
 	t.Helper()
-	if err := r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, exchange, false, 0), nil); err != nil {
+	if err := r.b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, exchange, false, 0)}, nil); err != nil {
 		t.Errorf("Pake3: %v", err)
 	}
 }

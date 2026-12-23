@@ -152,7 +152,7 @@ func (c *caseOverConn) send(t *testing.T, opcode mrp.SCOpcode, payload []byte) {
 	c.counter++
 	hdr := &message.Header{MessageCounter: c.counter, HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(opcode), ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
-	if err := c.r.b.dispatchSecureChannel(routeOf(c.route), hdr, proto, payload); err != nil {
+	if err := c.r.b.dispatchSecureChannel(inbound{src: routeOf(c.route), hdr: hdr, proto: proto}, payload); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -85,7 +85,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x5200, Initiator: true}
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: proto.ExchangeID, Initiator: false}, 1, time.Now())
-		if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
+		if err := b.sendHandshakeFailureReport(inbound{src: &connRoute{conn: &fakeConn{}}, hdr: hdr, proto: proto}, body, nil); err != nil {
 			t.Fatalf("sendHandshakeFailureReport: %v", err)
 		}
 		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: proto.ExchangeID, Initiator: false}) {
@@ -93,7 +93,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 		}
 
 		proto.ExchangeID = 0x5201
-		if err := b.sendHandshakeFailureReport(nil, hdr, proto, body, nil); err == nil {
+		if err := b.sendHandshakeFailureReport(inbound{src: nil, hdr: hdr, proto: proto}, body, nil); err == nil {
 			t.Error("a report with no route to the peer returned no error")
 		}
 
@@ -109,7 +109,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 			t.Fatalf("sendHandshakeReplyReliable: %v", err)
 		}
 		c := &fakeConn{}
-		if err := b.sendHandshakeFailureReport(&connRoute{conn: c}, hdr, proto, body, nil); err != nil {
+		if err := b.sendHandshakeFailureReport(inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, body, nil); err != nil {
 			t.Fatalf("sendHandshakeFailureReport: %v", err)
 		}
 		c.mu.Lock()

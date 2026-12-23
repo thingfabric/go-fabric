@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -147,24 +146,24 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
 // failure is counted against the window (:118-120,
 // DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
-func (b *Bridge) endRepeatedPairing(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) {
-	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+func (b *Bridge) endRepeatedPairing(rx inbound) {
+	key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
 	t, ended := b.sc.releasePase(key)
 	if !ended {
 		return // another of its messages ended the pairing meanwhile
 	}
 	b.logger.Info("matter.rx.sc.pase_request_repeated",
-		slog.String("src", srcString(src)),
+		slog.String("src", srcString(rx.src)),
 		slog.Int("exchange_id", int(key.ExchangeID)))
 	// Unreported while the pairing's last reply waits for its
 	// acknowledgement ([Bridge.sendHandshakeFailureReport]).
 	body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
+	if err := b.sendHandshakeFailureReport(rx, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_request_repeated.status_report_send_failed", slog.Any("err", err))
 	}
 	b.recordFailedAttempt(t.context(b.runValues()), attemptPASEPairing)
 	t.end(errPASERepeated)
-	b.releaseHandshake(src, key)
+	b.releaseHandshake(rx.src, key)
 }
 
 // paseHandshakeOfAnother reports whether the single-active-PASE slot is

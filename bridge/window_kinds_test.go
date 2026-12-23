@@ -208,7 +208,7 @@ func TestWindowLastFailureIsAnsweredBeforeTheClose(t *testing.T) {
 			if !r.w.isOpen() {
 				t.Fatalf("the window closed after %d failures", i)
 			}
-			_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(i+1), false, 0), nil)
+			_ = r.b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(i+1), false, 0)}, nil)
 		}
 		if st := r.w.Snapshot(); st.Open || st.CloseReason != WindowClosedFailedAttempts || !r.b.paseLockedOut() {
 			t.Fatalf("window %+v, locked out %v", st, r.b.paseLockedOut())

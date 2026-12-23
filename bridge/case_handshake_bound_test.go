@@ -31,7 +31,7 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 		b.attachSharedCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
 		const extra = 8
 		for i := range maxCaseHandshakes + extra {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(datatype.NodeID(0x1000 + i)), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}
@@ -108,7 +108,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 				if tc.handler != nil {
 					b.attachSharedCaseHandler(tc.handler)
 				}
-				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
+				_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma1, 5, false, 0)}, []byte{0x01})
 				b.mu.RLock()
 				_, held := b.sc.recordOf(scKey(5))
 				b.mu.RUnlock()
@@ -131,7 +131,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
 		b.attachSharedCaseHandler(begins)
 		for i := range maxCaseHandshakes {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(datatype.NodeID(0x1000 + i)), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}
@@ -146,13 +146,13 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		// The handler refuses the next Sigma1 — set on the handler;
 		// dispatch is synchronous here.
 		begins.sigma1Err = errors.New("test: refused")
-		_ = b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9000), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x02})
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(0x9000), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, []byte{0x02})
 		if !held() {
 			t.Fatal("a refused Sigma1 at the bound took the oldest handshake's record")
 		}
 
 		begins.sigma1Err = nil
-		if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9001), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x03}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(0x9001), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, []byte{0x03}); err != nil {
 			t.Fatal(err)
 		}
 		b.mu.RLock()

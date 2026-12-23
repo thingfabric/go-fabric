@@ -129,7 +129,7 @@ func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	r.b.attachSharedPaseHandler(pake3Refuser{})
 	hdr, proto := r.request(mrp.SCOpcodePake1, datatype.ExchangeID(x))
 	beginPase(t, r.b, handshakeKeyOf(hdr, datatype.ExchangeID(x)))
-	if err := r.b.dispatchPase(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+	if err := r.b.dispatchPase(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Pake1: %v", err)
 	}
 	if acked {
@@ -137,7 +137,7 @@ func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	}
 	before := r.b.gate.attempts()
 	hdr, proto = r.request(mrp.SCOpcodePake3, datatype.ExchangeID(x))
-	if err := r.b.dispatchPase(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err == nil {
+	if err := r.b.dispatchPase(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err == nil {
 		t.Fatal("dispatchPase accepted a refused Pake3")
 	}
 	if got := r.b.gate.attempts() - before; got != 1 {
@@ -170,14 +170,14 @@ func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
 	r.b.attachSharedCaseHandler(sigma2ThenRefusalHandler{})
 	hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(x))
-	if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+	if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Sigma1: %v", err)
 	}
 	if acked {
 		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodeSigma2)
 	}
 	hdr, proto = r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
-	if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+	if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Sigma3: %v", err)
 	}
 }

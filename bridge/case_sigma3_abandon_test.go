@@ -34,7 +34,7 @@ func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 		b.markSigma1Replied(key, hash)
 		b.outboundReliable.trackUnsecured(77, key, []byte{0x01}, loopbackSrc(), time.Now(), nil)
 
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0xEE})
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0)}, []byte{0xEE})
 		if got := pendingOnUnsecuredExchange(b, datatype.ExchangeID(exchange)); got != 1 {
 			t.Fatalf("the tracked report after a Sigma3 the handler did not take: %d pending, want 1", got)
 		}

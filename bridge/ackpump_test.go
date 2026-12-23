@@ -658,7 +658,7 @@ func TestAckPump_PeerAckLeavesTheAckTheBridgeOwes(t *testing.T) {
 			AckCounter: msgCounter,
 		}
 		hdr := buildMsgHdr(1)
-		_ = b.dispatchSecureChannel(loopbackSrc(), hdr, proto, nil)
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, nil)
 
 		if tracker.Pending() != 1 {
 			t.Errorf("tracker.Pending() = %d after the peer's acknowledgement; want 1 — the acknowledgement the bridge owes is still owed", tracker.Pending())

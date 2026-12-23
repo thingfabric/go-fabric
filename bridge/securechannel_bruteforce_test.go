@@ -226,7 +226,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		// reaching the handler.
 		before := b.gate.attempts()
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 9, false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, 9, false, 0)}, reqBytes); err != nil {
 			t.Fatalf("dispatch while locked out: %v", err)
 		}
 		if got := b.gate.attempts(); got != before {
@@ -238,7 +238,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		if b.paseLockedOut() {
 			t.Fatal("paseLockedOut still true after a fresh acceptor was installed; the operator has no way back")
 		}
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 10, false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, 10, false, 0)}, reqBytes); err != nil {
 			t.Fatalf("dispatch after re-attach: %v", err)
 		}
 		if got := b.gate.attempts(); got != 0 {
@@ -310,11 +310,11 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 
 		const firstExchange = uint16(11)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(firstExchange), false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(firstExchange), false, 0)}, reqBytes); err != nil {
 			t.Fatalf("dispatch PBKDFParamRequest: %v", err)
 		}
 		badPake1 := spake2.EncodePake1(make([]byte, 10)) // wrong pA length
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(firstExchange), false, 0), badPake1)
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, datatype.ExchangeID(firstExchange), false, 0)}, badPake1)
 
 		// The commissioner retries on a fresh exchange id.
 		if !b.claimPaseInFlight(onExchange(datatype.ExchangeID(firstExchange + 1))) {
@@ -427,15 +427,15 @@ func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange+1), false, 0), failure)
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0), success)
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange+1), false, 0)}, failure)
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0)}, success)
 		if b.claimPaseInFlight(onExchange(datatype.ExchangeID(exchange + 2))) {
 			t.Fatal("a report on another exchange, or a success report, released the handshake")
 		}
 		if got := b.gate.attempts(); got != 0 {
 			t.Fatalf("failedAttempts = %d before the peer's failure report, want 0", got)
 		}
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0), failure)
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0)}, failure)
 		if got := b.gate.attempts(); got != 1 {
 			t.Errorf("failedAttempts = %d after the peer's failure report, want 1", got)
 		}
@@ -476,7 +476,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		src := peer.LocalAddr().(*net.UDPAddr)
 
 		const xid = uint16(21)
-		if err := b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), false, 0), nil); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: routeOf(src), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), false, 0)}, nil); err != nil {
 			t.Fatalf("PBKDFParamRequest: %v", err)
 		}
 		buf := make([]byte, 1500)
@@ -487,7 +487,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		b.sc.setPaseStage(paseAwaitPake3)
 		done := make(chan error, 1)
 		go func() {
-			done <- b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0), nil)
+			done <- b.dispatchSecureChannel(inbound{src: routeOf(src), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0)}, nil)
 		}()
 		if _, _, err := peer.ReadFromUDP(buf); err != nil {
 			t.Fatalf("no Pake3 reply: %v", err)

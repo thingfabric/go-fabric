@@ -627,7 +627,7 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 			}{{uint8(mrp.SCOpcodeSigma1), c.sigma1}, {uint8(mrp.SCOpcodeSigma3), c.sigma3}} {
 				hdr := &message.Header{MessageCounter: datatype.MessageCounter(0x7000 + i), HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
 				proto := message.ProtocolHeader{Initiator: true, Opcode: step.opcode, ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
-				if err := c.r.b.dispatchSecureChannel(route, hdr, proto, step.payload); err != nil {
+				if err := c.r.b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, step.payload); err != nil {
 					t.Fatal(err)
 				}
 				if i == 0 && holds() != 1 {

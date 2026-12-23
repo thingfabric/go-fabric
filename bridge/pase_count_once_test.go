@@ -94,7 +94,7 @@ func TestALateFailureLeavesTheNextPairing(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, 1, false, 0), nil)
+			_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, 1, false, 0)}, nil)
 		}()
 		synctest.Wait()
 		time.Sleep(pasePairingTimeout + time.Second)

@@ -80,7 +80,7 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 		}
 		for i := range 300 {
 			hdr := &message.Header{MessageCounter: datatype.MessageCounter(i + 1), HasSourceNodeID: true, SourceNodeID: 0x2222}
-			if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(100+i), false, 0), nil); err != nil {
+			if err := b.dispatchPase(inbound{src: loopbackSrc(), hdr: hdr, proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(100+i), false, 0)}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -99,7 +99,7 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 			t.Fatal("the second claim was not taken")
 		}
 		hdr := &message.Header{MessageCounter: 1000, HasSourceNodeID: true, SourceNodeID: 0x2222}
-		if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, 999, false, 0), nil); err != nil {
+		if err := b.dispatchPase(inbound{src: loopbackSrc(), hdr: hdr, proto: scProto(mrp.SCOpcodePBKDFParamRequest, 999, false, 0)}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if n := busy(); n != 2 {
@@ -148,11 +148,11 @@ func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
 		r.b.mu.Unlock()
 		r.b.attachSharedCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
 		hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-		if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+		if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("Sigma1: %v", err)
 		}
 		hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-		if err := r.b.dispatchSecureChannel(routeOf(r.peer.LocalAddr()), hdr, proto, []byte{0x15, 0x18}); err != nil {
+		if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("Sigma3: %v", err)
 		}
 		evs := sessionEvents(ring)
