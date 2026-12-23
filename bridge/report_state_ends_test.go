@@ -425,7 +425,7 @@ func TestRetransmissionsRunOutWhileTheAnswerArrivesSettlesOnce(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r, done, key, giveUp := start(t)
 			giveUp()
-			if r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, contract.StatusSuccess) {
+			if r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, contract.StatusSuccess) {
 				t.Error("the answer found a wait after the give-up")
 			}
 			<-done
@@ -454,7 +454,7 @@ func TestRetransmissionsRunOutWhileTheAnswerArrivesSettlesOnce(t *testing.T) {
 			var wg sync.WaitGroup
 			wg.Go(giveUp)
 			wg.Go(func() {
-				r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, contract.StatusSuccess)
+				r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, contract.StatusSuccess)
 			})
 			wg.Wait()
 			<-done

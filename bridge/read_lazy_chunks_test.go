@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -174,7 +175,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 		if k == checked-1 {
 			status = contract.StatusFailure
 		}
-		b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, status)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, status)
 	}
 }
 

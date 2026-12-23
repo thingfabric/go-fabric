@@ -267,7 +267,7 @@ func TestAckPump_Discharge(t *testing.T) {
 		b.owedInboundAck(peerAddr, hdr, proto)
 		// Discharge before pump fires — simulates a piggybacked ACK on a reply.
 		// buildMsgHdr always sets SessionID 0, matching owedInboundAck's key.
-		b.dischargeOwedAck(0, exchangeID, true)
+		b.dischargeOwedAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: true})
 
 		if n := b.runAckPumpOnce(time.Now()); n != 0 {
 			t.Errorf("runAckPumpOnce after Discharge: want 0, got %d", n)
@@ -322,7 +322,7 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// Discharge session 99's obligation — session 0's must survive intact.
-		b.dischargeOwedAck(datatype.SessionID(dischargeSession), exchangeID, true)
+		b.dischargeOwedAck(mrp.ExchangeKey{SessionID: datatype.SessionID(dischargeSession), ExchangeID: exchangeID, Initiator: true})
 		if got := tracker.Pending(); got != 1 {
 			t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
 		}
@@ -501,10 +501,12 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false}, msgCounter, time.Now())
 		before := sock.writes.Load()
 
-		// Pump should drain the obligation (returns 1) but not send to any peer.
-		n := b.runAckPumpOnce(time.Now())
-		if n != 1 {
-			t.Errorf("runAckPumpOnce: want 1 (drained), got %d", n)
+		// The pass drains the obligation and sends nothing: it emitted none.
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("runAckPumpOnce = %d for an obligation without a route, want 0 emitted", n)
+		}
+		if n := tracker.Pending(); n != 0 {
+			t.Errorf("%d obligations left after the pass, want 0", n)
 		}
 		if sent := sock.writes.Load() - before; sent != 0 {
 			t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
@@ -575,7 +577,7 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 		}
 
 		// Simulate the duplicate-retransmit path: expedite, then pump.
-		b.expediteDuplicateAck(0, exchangeID, true)
+		b.expediteDuplicateAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: true})
 		if n := b.runAckPumpOnce(time.Now()); n != 1 {
 			t.Fatalf("runAckPumpOnce after expedite: want 1, got %d", n)
 		}
@@ -616,7 +618,7 @@ func TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp(t *testing.T) {
 		tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
 		b.AttachAckTracker(tracker)
 
-		b.expediteDuplicateAck(0, 4242, true)
+		b.expediteDuplicateAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: 4242, Initiator: true})
 		if n := b.runAckPumpOnce(time.Now()); n != 0 {
 			t.Errorf("runAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
 		}

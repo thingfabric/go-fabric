@@ -476,7 +476,7 @@ func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.Excha
 		}
 		got = append(got, stackMessage{opcode: p.Opcode, payload: plain[pl:], exchange: p.ExchangeID})
 		if p.Opcode == im.OpcodeReportData {
-			r.b.signalStatusResponseRX(on.id, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+			r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: on.id, ExchangeID: p.ExchangeID, Initiator: p.Initiator}, contract.StatusSuccess)
 		}
 	}
 }
@@ -1004,7 +1004,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.b.signalStatusResponseRX(stackOwnID, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+		r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: stackOwnID, ExchangeID: p.ExchangeID, Initiator: p.Initiator}, contract.StatusSuccess)
 		return p.Opcode
 	}
 	t.Run("from the other stack to the bridge", func(t *testing.T) {

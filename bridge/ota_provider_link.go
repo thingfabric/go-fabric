@@ -771,7 +771,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		ProtocolID: protocolID,
 		NeedsAck:   tracker != nil,
 	}
-	if counter, owed := b.takeOwedAck(e.sessionID, e.exchangeID, !e.responder); owed {
+	if counter, owed := b.takeOwedAck(e.key()); owed {
 		proto.HasAck, proto.AckCounter = true, counter
 	}
 	e.protocol.CompareAndSwap(0, uint32(protocolID)+1)
@@ -942,7 +942,7 @@ func (e *initiatedSecureExchange) Close() error {
 		close(e.done)
 		// Its own entry only: the key may name a newer exchange by now.
 		e.b.bdx.exchanges.CompareAndDelete(e.key(), e)
-		e.b.expediteDuplicateAck(e.sessionID, e.exchangeID, !e.responder)
+		e.b.expediteDuplicateAck(e.key())
 		e.b.runAckPumpOnce(e.b.clk().Now())
 	})
 	return nil

@@ -773,7 +773,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// `AckCounter: requestHdr.MessageCounter` piggybacks the freshest
 	// observed counter (cumulative ack per Matter §4.12.2.2).
 	subRespHdr := *requestHdr
-	if counter, ok := b.takeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator); ok {
+	if counter, ok := b.takeOwedAck(exchangeOf(requestHdr, proto)); ok {
 		subRespHdr.MessageCounter = counter
 	}
 	b.load.subscriptionsSucceeded.Add(1)

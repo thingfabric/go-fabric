@@ -68,7 +68,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 				t.Fatalf("routes after the inbound message = %d, want 1", n)
 			}
 			hdr := message.Header{SessionID: 0, MessageCounter: 1}
-			b.refreshAckCounter(&hdr, exchangeID, true)
+			b.refreshAckCounter(&hdr, mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: exchangeID, Initiator: true})
 			if hdr.MessageCounter != 700 {
 				t.Fatalf("refreshed counter = %d, want 700", hdr.MessageCounter)
 			}

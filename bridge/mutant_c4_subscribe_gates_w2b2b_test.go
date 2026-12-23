@@ -282,7 +282,7 @@ func (c *failingSecondSendConnW2B2b) Send(msg []byte) error {
 		return errNoRoute
 	}
 	_ = c.fakeConn.Send(msg)
-	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, contract.StatusSuccess)
+	c.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: c.exchange}, contract.StatusSuccess)
 	return nil
 }
 

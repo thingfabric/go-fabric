@@ -422,8 +422,8 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(13)
 
-		ch1 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true)
-		ch2 := b.armStatusResponseWait(0, datatype.ExchangeID(exch), true) // second arm → ch1 is orphaned
+		ch1 := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
+		ch2 := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true}) // second arm → ch1 is orphaned
 
 		// ch1 must be closed by the second arm (orphan path).
 		select {
@@ -442,7 +442,7 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 		}
 
 		// Clean up.
-		b.disarmStatusResponseWait(0, datatype.ExchangeID(exch), true)
+		b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
 	})
 }
 

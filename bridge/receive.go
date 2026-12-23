@@ -262,7 +262,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// unless #kickRetransmissionForLiveness re-sent the pending message).
 	if duplicate {
 		if proto.NeedsAck && b.kickForLiveness(&hdr, proto) {
-			b.dischargeOwedAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
+			b.dischargeOwedAck(exchangeOf(&hdr, proto))
 			b.logger.DebugContext(ctx, "matter.rx.duplicate_kicked",
 				slog.String("src", srcString(src)),
 				slog.Int("session_id", int(hdr.SessionID)),
@@ -270,7 +270,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 				slog.Uint64("counter", uint64(hdr.MessageCounter)))
 			return nil
 		}
-		b.expediteDuplicateAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		b.expediteDuplicateAck(exchangeOf(&hdr, proto))
 		b.runAckPumpOnce(b.clk().Now())
 		b.logger.DebugContext(ctx, "matter.rx.duplicate_acked",
 			slog.String("src", srcString(src)),
@@ -613,7 +613,7 @@ func (b *Bridge) inboundAckRoute(src net.Addr, hdr *message.Header, proto messag
 	if !duplicate || hdr.SessionID == 0 || !routeUsesMRP(src) {
 		return src
 	}
-	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+	key := exchangeOf(hdr, proto)
 	if target, ok := b.replyRoute(key); ok && !isNilRoute(target.src) {
 		return target.src
 	}
@@ -1049,7 +1049,7 @@ func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto 
 // duplicate is acknowledged. No-op when nothing is owed or no tracker is
 // wired.
 func (b *Bridge) ackUnansweredRequest(requestHdr *message.Header, proto message.ProtocolHeader) {
-	b.expediteDuplicateAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.expediteDuplicateAck(exchangeOf(requestHdr, proto))
 	b.runAckPumpOnce(b.clk().Now())
 }
 
@@ -1066,7 +1066,7 @@ func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, prot
 		debugReplyError(b.logger, "send_timed_"+stage, src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	b.logger.Debug("matter.rx.im.timed_reject",
 		slog.String("src", srcString(src)),
 		slog.String("stage", stage),
@@ -1287,7 +1287,7 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 		debugReplyError(b.logger, "send_"+op+"_decode_status", src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	return decodeErr
 }
 

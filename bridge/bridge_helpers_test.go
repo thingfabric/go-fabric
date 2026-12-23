@@ -83,7 +83,7 @@ func TestSignalStatusResponseRX_NoPendingWait_IsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// No wait is registered — must not panic.
-		b.signalStatusResponseRX(0, 7, true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 0, ExchangeID: 7, Initiator: true}, contract.StatusSuccess)
 	})
 }
 
@@ -97,7 +97,7 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 		)
 		ch := make(chan statusAnswer, 1)
 		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
-		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, contract.StatusInvalidSubscription)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusInvalidSubscription)
 		// The channel should carry the status and be closed.
 		select {
 		case answer, open := <-ch:
@@ -129,11 +129,11 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(5)
 
-		waitCh := b.armStatusResponseWait(10, datatype.ExchangeID(exch), true)
+		waitCh := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
 
 		// A StatusResponse for a different session on the same exchange ID
 		// must not release the waiter.
-		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 20, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
@@ -142,7 +142,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// The StatusResponse for the actual owning session releases it.
-		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			// OK — closed.

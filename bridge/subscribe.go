@@ -512,7 +512,7 @@ func (b *Bridge) rejectSubscribeStatus(ctx context.Context, src net.Addr, reques
 		debugReplyError(b.logger, "send_subscribe_reject_"+stage, src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(exchangeOf(requestHdr, proto))
 	b.logger.Debug("matter.rx.im.subscribe.reject",
 		slog.String("src", srcString(src)),
 		slog.String("stage", stage),

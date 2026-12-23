@@ -858,7 +858,7 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 	}
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
-	defer b.disarmStatusResponseWait(target.sessionID, exchangeID, true)
+	defer b.disarmStatusResponseWait(reportExchangeKey(target.sessionID, exchangeID))
 	select {
 	case st, ok := <-wait:
 		if !ok {
@@ -867,7 +867,7 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 				slog.String("hint", "wait ended without an answer"))
 			return statusAnswer{}, false, false
 		}
-		b.expediteDuplicateAck(target.sessionID, exchangeID, true)
+		b.expediteDuplicateAck(reportExchangeKey(target.sessionID, exchangeID))
 		b.runAckPumpOnce(b.clk().Now())
 		return st, true, false
 	case <-target.abort:
@@ -912,7 +912,7 @@ func (b *Bridge) noteReportUndelivered(sessionID datatype.SessionID, exchangeID 
 		b.noteSubscriptionSendError(sub, "report_undelivered", mrp.ErrMaxRetransmissionsReached)
 		owed.requeue(sub)
 	}
-	b.disarmStatusResponseWait(sessionID, exchangeID, true)
+	b.disarmStatusResponseWait(reportExchangeKey(sessionID, exchangeID))
 }
 
 // closeSubscriptionByExchange ends the subscription whose latest ongoing
@@ -1196,7 +1196,7 @@ func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportDat
 	counters, wait, err = b.sendReportChunksNotify(freshTarget, report, arm)
 	if err != nil {
 		if arm {
-			b.disarmStatusResponseWait(target.sessionID, freshExchangeID, true)
+			b.disarmStatusResponseWait(reportExchangeKey(target.sessionID, freshExchangeID))
 		}
 		return nil, 0, nil, err
 	}
@@ -1233,10 +1233,10 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 	timeout := flushStatusResponseTimeout
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
-	defer b.disarmStatusResponseWait(sessionID, exchangeID, true)
+	defer b.disarmStatusResponseWait(reportExchangeKey(sessionID, exchangeID))
 	select {
 	case answer, answered = <-wait:
-		b.expediteDuplicateAck(sessionID, exchangeID, true)
+		b.expediteDuplicateAck(reportExchangeKey(sessionID, exchangeID))
 		b.runAckPumpOnce(b.clk().Now())
 		b.logger.DebugContext(ctx, "matter.tx."+op+".flush_answered",
 			slog.Int("exchange_id", int(exchangeID)),
@@ -1259,7 +1259,7 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 // does not also send it standalone. target is returned unchanged when
 // nothing is owed or no tracker is wired.
 func (b *Bridge) piggybackOwedAck(target reportSend) reportSend {
-	if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
+	if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {
 		target.hasAck = true
 		target.ackCounter = counter
 	}

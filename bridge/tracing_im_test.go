@@ -128,7 +128,7 @@ func (r *traceRun) read() {
 		}
 		r.got <- raw
 		if proto.Opcode == im.OpcodeReportData && !r.silent.Load() {
-			r.b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
+			r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, contract.StatusSuccess)
 		}
 	}
 }

@@ -368,7 +368,7 @@ func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) er
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
-			if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
+			if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {
 				chunkTarget.hasAck, chunkTarget.ackCounter = true, counter
 			}
 			return b.sendUnsolicitedIM(chunkTarget, im.OpcodeReportData, body)

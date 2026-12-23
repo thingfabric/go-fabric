@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // chunkLeg is how one interaction's chunks go out and how the wait for
@@ -91,12 +92,12 @@ func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData
 	}
 	var waitCh <-chan statusAnswer
 	if wait != chunkNoWait {
-		waitCh = b.armStatusResponseWait(leg.sessionID, leg.exchangeID, leg.role)
+		waitCh = b.armStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
 	}
 	counter, err := leg.send(i, body)
 	if err != nil {
 		if waitCh != nil {
-			b.disarmStatusResponseWait(leg.sessionID, leg.exchangeID, leg.role)
+			b.disarmStatusResponseWait(mrp.ExchangeKey{SessionID: leg.sessionID, ExchangeID: leg.exchangeID, Initiator: leg.role})
 		}
 		return chunkSent{}, err
 	}

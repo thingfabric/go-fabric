@@ -54,9 +54,9 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 		second     uint32              = 11
 	)
 	piggybacks := map[string]func(b *Bridge){
-		"dischargeOwedAck": func(b *Bridge) { b.dischargeOwedAck(0, exchangeID, false) },
+		"dischargeOwedAck": func(b *Bridge) { b.dischargeOwedAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID}) },
 		"takeOwedAck": func(b *Bridge) {
-			if counter, ok := b.takeOwedAck(0, exchangeID, false); !ok || counter != datatype.MessageCounter(second) {
+			if counter, ok := b.takeOwedAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID}); !ok || counter != datatype.MessageCounter(second) {
 				t.Errorf("takeOwedAck = (%d, %v), want the second counter %d", counter, ok, second)
 			}
 		},
@@ -167,7 +167,7 @@ func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 			done := make(chan struct{}, 2)
 			go func() {
 				<-start
-				b.takeOwedAck(0, exchangeID, false)
+				b.takeOwedAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID})
 				done <- struct{}{}
 			}()
 			go func() {

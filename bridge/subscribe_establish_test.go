@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // answerReportChunks does what a real controller does with each
@@ -55,7 +56,7 @@ func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 			}
 			opcodes <- rproto.Opcode
 			if rproto.Opcode == im.OpcodeReportData {
-				b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+				b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 			}
 		}
 	}()
@@ -187,7 +188,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		if n := mgr.Active(); n != 1 {
 			t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
 		}
-		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, contract.StatusInvalidSubscription)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: chunkHdr.SessionID, ExchangeID: chunk.ExchangeID, Initiator: chunk.Initiator}, contract.StatusInvalidSubscription)
 
 		if err := <-done; !errors.Is(err, errChunkRejected) {
 			t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // doneSpyContext reports the first call of Done: the flush calls it only
@@ -80,7 +81,7 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 		if flushExch == 0 {
 			t.Fatal("the flush that waited for an aborted report sent nothing, as after a failed update")
 		}
-		if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(flushExch), true, contract.StatusSuccess) {
+		if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: r.reportSID, ExchangeID: datatype.ExchangeID(flushExch), Initiator: true}, contract.StatusSuccess) {
 			t.Fatal("the StatusResponse found no waiting flush report")
 		}
 		<-flushed

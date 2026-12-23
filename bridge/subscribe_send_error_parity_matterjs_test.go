@@ -250,7 +250,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 		key, found = r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
-	if !r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }
