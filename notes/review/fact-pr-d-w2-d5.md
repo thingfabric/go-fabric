@@ -25,7 +25,7 @@ nicht vor**.
 - wirft `ImplementationError`, wenn `productId === 0` (`val.ts:38-40`);
 - warnt (Log), wenn `uniqueId === serialNumber`, beide gesetzt (`val.ts:42-44`);
 - warnt, wenn `vendorName` gesetzt und nach `trim()` leer (`val.ts:46-48`), sonst wenn `productLabel` den
-  `vendorName` enthält (`val.ts:49-50`); „`vendorName` may be undefined (optional on bridged devices)" (`val.ts:23`);
+  `vendorName` enthält (`val.ts:49-50`); `vendorName` darf bei überbrückten Geräten fehlen (`val.ts:23`);
 - warnt bei `manufacturingDate === "20200101"` (`val.ts:9`, `:54-56`).
 
 Default für ProductName: **keiner** im Bridged-Server. `BDBI.ts:30-46` (`initialize`) schreibt genau ein Attribut,
@@ -47,7 +47,7 @@ Befund (Schema `bdbi.el`, Cluster 0x39, `ClusterRevision` Default 6 `:20`, `type
 | --- | --- | --- | --- |
 | Reachable 0x11 | `M` | `bdbi.el:42` | `true` (`BDBI.ts:131`; Basis `default: true` `bi.el:82`) |
 | UniqueId 0x12 | `Rev >= v4, O` | `bdbi.el:43` | erzeugt, wenn `undefined` (`BDBI.ts:39-43`) |
-| ConfigurationVersion 0x18 | `[Rev >= v6]` | `bdbi.el:48` | keiner im Bridged-Server; „enable it by providing an initial value" (`BDBI.ts:22-23`). Basis-Schema `default: 1`, `min 1`, Qualität `N` (`bi.el:104-105`) — ob dieser Schema-Default bei einem nicht gesetzten optionalen Attribut greift: **[U]** |
+| ConfigurationVersion 0x18 | `[Rev >= v6]` | `bdbi.el:48` | keiner im Bridged-Server; ein Anfangswert schaltet es ein (`BDBI.ts:22-23`). Basis-Schema `default: 1`, `min 1`, Qualität `N` (`bi.el:104-105`) — ob dieser Schema-Default bei einem nicht gesetzten optionalen Attribut greift: **[U]** |
 | VendorName, VendorId, ProductId | `desc` | `bdbi.el:26,27,29` | keiner |
 | ProductName, NodeLabel, HardwareVersion(+String), SoftwareVersion(+String), ManufacturingDate, PartNumber, ProductUrl, ProductLabel, SerialNumber | `O` | `bdbi.el:28,30,32-40` | keiner |
 | ProductAppearance | `[Rev >= v2]` | `bdbi.el:45` | keiner |
@@ -107,7 +107,7 @@ Befund, Reihenfolge wie im Code (`BDBI.ts:61-91`):
 6. Rückgabe: das Ergebnis von `change` (`:90`), nicht die neue Version.
 
 `nextConfigurationVersion(current = 0)`: `current >= 0xffffffff ? 1 : current + 1` (`BI.ts:144-146`) — Überlauf auf 1,
-nie 0; „overflow behavior is not defined by the specification" (`BI.ts:141-142`).
+nie 0; die Spezifikation regelt den Überlauf nicht (`BI.ts:141-142`).
 
 Regressionsschutz (`configurationVersion$Changing` → `ImplementationError` bei Abnahme außer von `0xffffffff`) ist nur
 im **Root**-Server verdrahtet (`BI.ts:76`, `:148-153`); in `BDBI.ts` gibt es keine entsprechende Zeile.

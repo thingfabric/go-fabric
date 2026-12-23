@@ -71,8 +71,7 @@ Where it would be red (inferred):
 
 ### (c) What time chip's server gates on
 
-- `ThermostatClusterSuggestions.cpp:173-178` at `6170af84`: "If time is not
-  synced, return INVALID_IN_STATE" — the test is
+- `ThermostatClusterSuggestions.cpp:173-178` at `6170af84`: INVALID_IN_STATE without a synchronized clock — the test is
   `System::Clock::GetClock_MatterEpochS(...) != CHIP_NO_ERROR`. Same lines at
   `043d5633` (the diff there only changes the preset lookup, `:180-186`).
 - `src/system/SystemClock.cpp:284-306`: `GetClock_MatterEpochS` reads
@@ -98,8 +97,7 @@ its CI app has a non-null UTCTime (4a skipped) or no clock at all.
 
 - matter.js at the pin: `hasSynchronizedTime` is
   `Time.nowMs >= EARLIEST_SYNCHRONIZED_TIME_MS` (`ThermostatServer.ts:689-691`,
-  constant `:67`); its doc (`:673-688`) says "Without synchronized time
-  AddThermostatSuggestion fails with INVALID_IN_STATE" and cites § 4.3.4.3.
+  constant `:67`); its doc (`:673-688`) gives INVALID_IN_STATE for an AddThermostatSuggestion before that and cites § 4.3.4.3.
   The file names no TimeSynchronization at `effbe2151` (grep: no hit).
   `ThermostatSuggestionsTest.ts:798-809` asserts the state step 4a tests:
   a node with a TimeSynchronizationServer whose `utcTime` is null accepts

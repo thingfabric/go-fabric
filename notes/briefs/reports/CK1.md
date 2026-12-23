@@ -30,8 +30,7 @@ line numbers below are the pin's. Brief:
 - The steps before the flow: matter.js names none; `ControllerCommissioner.ts`
   (`commission` :255-308, `#establishEphemeralNodeSession` :413-425) only
   logs `Establish PASE to device`. The names `Discovery` 2.1 and `PASE` 2.2
-  are **Go's own**. Their number 2 follows the "step 2 (device discovery and
-  commissioning channel establishment)" in executeCommissioning's TODO
+  are **Go's own**. Their number 2 is the step that executeCommissioning's TODO leaves to discovery and the PASE channel
   (`:444-446`). CASE is part of matter.js's `Reconnect` 18.1 ("includes
   step 19", `:629`), so it gets no extra step.
 - `controller.PairingStep` / `PairingPhase` are aliases of the

@@ -254,8 +254,7 @@ Modul-eigene Aussagen; die AdministratorCommissioning-Relaxation stimmt
 ### C1 Zitat `:59-62` (`plan-pr-a2.md:108`) — hält, ist `SessionManager.ts`
 
 `protocol/src/session/SessionManager.ts:59-62` ist der Doc-Kommentar über
-`assertActiveThreshold`; der Satz „SII/SAI are uint32 and intentionally not
-bounded here" steht in `:61`. Zweiter Beleg in der anderen Datei:
+`assertActiveThreshold`; der Satz, dass SII und SAI uint32 sind und dort mit Absicht keine Grenze haben, steht in `:61`. Zweiter Beleg in der anderen Datei:
 `SessionIntervals.ts:51-56` („accepted unbounded", `:53`) — das ist der
 Kommentar zu `maxAdvertisedInterval`, den der Plan schon als `:51-56` führt.
 

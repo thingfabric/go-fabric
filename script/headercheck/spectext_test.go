@@ -16,7 +16,7 @@ import (
 
 // headercheckSpecRatchet is the number of runs of the specification's words in
 // the tracked text, by the record. It is exact and only falls.
-const headercheckSpecRatchet = 13
+const headercheckSpecRatchet = 0
 
 // TestHeadercheckSpecText holds the record to the words of the tracked files:
 // it fails for a text that was not compared since it changed.

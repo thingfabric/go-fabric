@@ -98,8 +98,7 @@ Order: by severity. matter.js paths are relative to `../matter.js/packages/`.
 - **matter.js:** `node/src/node/ClientNode.ts:291-300` (`cancelWithMutex` →
   `interaction?.close()`); `protocol/src/action/client/ClientInteraction.ts:264-282`
   (close iterates `this.#subscriptions`, which is the *active* user-facing set,
-  `ClientSubscriptions.ts:189-191`, and closes every one of the peer's, "a
-  sustained subscription would otherwise retry forever");
+  `ClientSubscriptions.ts:189-191`, and closes every one of the peer's, a sustained one would go on retrying);
   `ClientSubscriptions.ts:160-171` (`closeForPeer` is documented as "triggering
   re-subscription").
 - **Fix:** in `deleteNode`, call the node interaction's `CloseSubscriptions()`

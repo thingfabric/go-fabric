@@ -69,6 +69,9 @@ cluster/spec/status.go	matter.js	packages/model/src/logic/cluster-variance/Illeg
 cluster/spec/stored.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/value.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/vocabseam.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
+cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
+cluster/switch/sources.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
+cluster/switch/typed.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp
 contract/keystore.go	connectedhomeip	src/crypto/OperationalKeystore.h
 controller/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts

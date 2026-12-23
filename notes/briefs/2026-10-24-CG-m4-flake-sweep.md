@@ -13,8 +13,7 @@ mirror is `packages/general/src/time/Time.ts` + `MockTime`
 (`packages/testing/src/mocks/time.ts`): every timer and every deadline of
 the stack goes through the injectable `Time`, a test's `MockTime.resolve`
 advances only when nothing is scheduled to run, and an operation's budget
-is counted in yields, not wall time, so it "shrinks exactly when the
-machine is loaded" (`time.ts:60-75` at the pin — the same reasoning as
+is counted in yields, not wall time, so a loaded machine leaves less of it (`time.ts:60-75` at the pin — the same reasoning as
 §0.1 here) — cite the lines. go-fabric
 `main` after CE has merged (one implementing agent at a time). Branch
 `m4/flake-sweep`, commits `m4 CG: <step>`, one pull request, no

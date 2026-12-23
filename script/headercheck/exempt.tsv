@@ -12,6 +12,7 @@ THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cp
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	examples/java-matter-controller/.gn	b5ed803abe0aa28c	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
+cluster/spec/scenesmanagement/definition_gen.go	specification	§1.4.7.3.2	1486357f6f4b1d7e	the names of a struct's fields, in the order of their ids
 controller/attestation/cert.go	connectedhomeip	src/python_testing/support_modules/pqc_support.py	33acc027a9fa07f9	names the algorithm a certificate has to be signed with, in the error of the check
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	06d9da8ac2887bd8	the message of error 102, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:148 at 0bd06f22)
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	56f840773eb4633d	the message of error 103, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:305 at 0bd06f22)
@@ -24,7 +25,6 @@ controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/Web
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	f7233890ebaaee24	the message of error 105, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:337 at 0bd06f22)
 controller/commissioner/fabric.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	d89426dac209b421	operational node id is the specification's term; the sentence around it is the module's
 diagreport/code.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	bc325c6931476b22	part of a longer sentence about two Thread datasets
-docs/certifiability.md	connectedhomeip	src/app/tests/suites/certification/Test_TC_CNET_4_11.yaml	393dc795f537f398	a quotation, in quotation marks with its place
 docs/certifiability.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the arguments of a tool
 docs/guides/first-boot-without-network.md	connectedhomeip	examples/temperature-measurement-app/esp32/README.md	d59038b9939bfa4e	the arguments of a tool
 examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file
@@ -35,88 +35,39 @@ notes/briefs/2026-10-11-H-energy-management-and-evse.md	connectedhomeip	examples
 notes/briefs/2026-10-11-J-soil-actions-ecosystem-power-source-configuration.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 notes/briefs/2026-10-11-J-soil-actions-ecosystem-power-source-configuration.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the path of a source file
 notes/briefs/2026-10-11-K-commodity-grid-second-esa.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	a2159620d05cdbd1	the path of a source file
-notes/briefs/2026-10-12-T-device-layer-gaps.md	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	eebe946c1014964e	a quotation, in quotation marks with its place
 notes/briefs/2026-10-12-T-device-layer-gaps.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/briefs/2026-10-12-Y-thermostat-and-cover-host-ports.md	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	a23cb50658ba1261	a quotation, in quotation marks with its place
 notes/briefs/2026-10-14-AR-media-clusters.md	matter.js	support/chip-testing/test/cert/AGENTS.md	8cc7ae9645b3b188	the path of a source file
-notes/briefs/2026-10-24-CG-m4-flake-sweep.md	matter.js	packages/testing/src/mocks/time.ts	1a32fdd0f796cc4f	a quotation, in quotation marks with its place
-notes/briefs/2026-11-08-462-bdx-finished-at-arrival.md	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	0d682224ad88702b	a quotation, in quotation marks with its place
-notes/briefs/2026-11-11-28b-wifi-driver.md	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	2c7b9ed66080ab41	a quotation, in quotation marks with its place
-notes/briefs/693-fact-note.md	connectedhomeip	src/credentials/CHIPCert.h	d8787704d388fbaf	a quotation, in quotation marks with its place
 notes/briefs/chip-image-lift-043d5633.md	connectedhomeip	examples/lighting-app-data-mode-no-unique-id/linux/README.md	d39e44363641fcd5	the name of an example app
-notes/briefs/phase-36-parity-features.md	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	ca712af37c50e26b	a quotation, in quotation marks with its place
-notes/briefs/phase-38-consumer-features.md	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	567531dea660367b	a quotation, in quotation marks with its place
-notes/briefs/phase-39-protocol-remainder.md	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	d65f59745ee093e0	a quotation, in quotation marks with its place
-notes/briefs/phase-39-protocol-remainder.md	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	25c5ec2d4eff2df8	a quotation, in quotation marks with its place
+notes/briefs/phase-36-parity-features.md	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	ca712af37c50e26b	the name of a matter.js test case
 notes/briefs/reads/read-gate1-inventory.md	matter.js	packages/protocol/src/session/SessionManager.ts	14b4375fcf8169eb	the first words of this module's own comment, as the inventory lists them
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/model/src/logic/RequirementResolver.ts	8c41c7b5f131822c	a quotation, in quotation marks with its place
+notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/model/src/logic/RequirementResolver.ts	8c41c7b5f131822c	the name of a matter.js test case
 notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	c06e21bbf4849664	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/node/src/node/client/ClientCommandMethod.ts	11c4bc2fe6eefe39	a quotation, in quotation marks with its place
+notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/node/src/node/client/ClientCommandMethod.ts	11c4bc2fe6eefe39	the name of a matter.js test case
 notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	support/chip-testing/test/cert/AGENTS.md	5cfb9dd71cda115b	the name of a matter.js test case
+notes/briefs/reads/read-m3-phase-18-system-set.md	specification	§11.27.7.2	fb690de8cde4d774	the name of a matter.js test case
 notes/briefs/reads/read-m3-phase-19.md	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	cf51ccbc687b7cb9	the name of a matter.js test case
 notes/briefs/reads/read-m3-phase-19.md	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	a330a7146033f890	the name of a matter.js test case
 notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	8c229656cc15757a	the name of a matter.js test case
 notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	9b7822396d59df71	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	bdbd378eb8e9bd15	a quotation, in quotation marks with its place
 notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	b669de1132f18de6	the name of a matter.js test case
 notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts	41b6477851a76246	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	support/chip-testing/test/cert/AGENTS.md	590901112668e866	a quotation, in quotation marks with its place
-notes/briefs/reads/read-m5-ports-in-m4.md	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	b7f454c2dc0d649d	a quotation, in quotation marks with its place
+notes/briefs/reads/read-m5-ports-in-m4.md	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	b7f454c2dc0d649d	the name of a matter.js test case
 notes/briefs/reads/read-m5-ports-in-m4.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/briefs/reports/28c.md	connectedhomeip	src/python_testing/TC_SC_TC_2_1.py	ef9ad4f3dcac0e52	a quotation, in quotation marks with its place
 notes/briefs/reports/BB.md	connectedhomeip	src/python_testing/TC_CNET_4_23.py	ead634065b397a80	the arguments of a tool
-notes/briefs/reports/BH.md	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	46184ee9c14d55b2	a quotation, in quotation marks with its place
 notes/briefs/reports/BX3-scripts/bx3-logs.py	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	be90c74c835654dd	the pattern of the replacement that takes this sentence out of a test
-notes/briefs/reports/CG.md	matter.js	packages/node/test/behavior/system/subscriptions/SubscriptionsServerTest.ts	002f28b19e0894e1	a quotation, in quotation marks with its place
-notes/briefs/reports/CK1.md	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	074c4b2a34fdf994	a quotation, in quotation marks with its place
 notes/briefs/reports/J.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the path of a source file
 notes/briefs/reports/K.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	a2159620d05cdbd1	the path of a source file
-notes/briefs/reports/Z.md	matter.js	packages/protocol/src/fabric/FabricManager.ts	02f61344a9a6be6c	a quotation, in quotation marks with its place
 notes/manual-test-plan-m7-ble-wifi.md	connectedhomeip	examples/all-clusters-app/ameba/README.md	95e5e1eec0238f5f	the arguments of a tool
 notes/parity/by_design.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	f1884b7b2eec50a8	the path of a source file
 notes/parity/by_design.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
-notes/parity/by_design.md	connectedhomeip	src/app/WriteHandler.cpp	84fd6723eb13467e	a quotation, in quotation marks with its place
-notes/parity/by_design.md	connectedhomeip	src/app/app-platform/ContentAppPlatform.cpp	354eee21f0911198	a quotation, in quotation marks with its place
 notes/parity/by_design.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/parity/by_design.md	connectedhomeip	src/app/clusters/service-area-server/service-area-storage-delegate.h	660bf675c651fc16	a quotation, in quotation marks with its place
 notes/parity/by_design.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
-notes/parity/by_design.md	connectedhomeip	src/ble/BLEEndPoint.cpp	2f9fe00689a7d438	a quotation, in quotation marks with its place
-notes/parity/by_design.md	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	413714e2af001826	a quotation, in quotation marks with its place
-notes/parity/by_design.md	connectedhomeip	src/lib/core/CHIPConfig.h	48bbbcec122d4c78	a quotation, in quotation marks with its place
-notes/parity/by_design.md	connectedhomeip	src/protocols/secure_channel/CASESession.cpp	da4f1dc455c780a4	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningServer.ts	c6d9d2b964687478	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningServer.ts	d8016e615c539cfa	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	d65f59745ee093e0	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	b59046e76784f062	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/node/client/Peers.ts	7feebcc80dcdb5c9	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/node/src/node/server/ServerSubscription.ts	cb4d9c6d3f5eeab5	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	9493a8dd14868f11	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/groups/MessagingState.ts	1575daac74d76738	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/mdns/MdnsServer.ts	827e07166d1ebef3	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	0f478f40a93a8b73	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	2c680c72588436a6	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	a523879a559317e7	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/session/SessionManager.ts	3e9edab2306eb06c	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/session/case/CaseClient.ts	a00ff7437889c0ec	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/protocol/src/thread/OperationalDataset.ts	65f5de3c074bd475	a quotation, in quotation marks with its place
-notes/parity/by_design.md	matter.js	packages/types/src/clusters/time-synchronization.d.ts	ede70a887fac4d39	a quotation, in quotation marks with its place
+notes/parity/by_design.md	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	b59046e76784f062	the name of a matter.js test case
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	c7b4d8c4b78e4754	the message the extracted cases expect, compared with what matter.js throws
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	29e13ab0aed7664a	the message the extracted cases expect, compared with what matter.js throws
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	876dd47c10181b5a	the message the extracted cases expect, compared with what matter.js throws
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	88b712bf995d5f3a	the message the extracted cases expect, compared with what matter.js throws
-notes/parity/matter_behaviour_findings.md	connectedhomeip	src/app/clusters/color-control-server/ColorControlCluster.cpp	8ab8cfedf69977a5	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings.md	connectedhomeip	src/app/clusters/color-control-server/ColorControlCluster.cpp	981f35da420909f9	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings.md	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	5166265176c74338	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings.md	matter.js	support/models/src/local/semtag.ts	88bd29f8e42372ee	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	connectedhomeip	src/app/InteractionModelEngine.cpp	a5251d5e93c4b53b	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	3a95c65d34305986	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/model/src/logic/EncodedConstraint.ts	9862ceb5ae00db10	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/node/src/node/server/ServerSubscription.ts	86a304f91ed9440d	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	816ecc6f986d21cf	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/protocol/src/peer/Peer.ts	1c91ce5bdab5efdb	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/protocol/src/protocol/MessageExchange.ts	f78cfc0df27cd47c	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/protocol/src/session/pase/PaseServer.ts	5fd929bb181a8b29	a quotation, in quotation marks with its place
-notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/types/test/protocol/TlvInvokeRequestTest.ts	70904d22c205abc1	a quotation, in quotation marks with its place
+notes/parity/matter_behaviour_findings_closed.md	matter.js	packages/model/src/logic/EncodedConstraint.ts	9862ceb5ae00db10	the name of a matter.js test case
 notes/parity/matterjs_tests.md	matter.js	packages/general/src/crypto/Crypto.ts	5e59f5de3ec76630	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/general/src/net/dns-sd/DnssdParameters.ts	e39f437b934c4f3a	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/general/src/net/dns-sd/MdnsSocket.ts	be066fd4a2073d40	the name of a matter.js test case, as the register's key
@@ -125,7 +76,7 @@ notes/parity/matterjs_tests.md	matter.js	packages/general/src/net/udp/UdpMultica
 notes/parity/matterjs_tests.md	matter.js	packages/general/src/net/udp/UdpMulticastServer.ts	f0e22e754b1f0d77	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/model/src/logic/EncodedConstraint.ts	9862ceb5ae00db10	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	8c229656cc15757a	the name of a matter.js test case, as the register's key
-notes/parity/matterjs_tests.md	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	b2a14aea102abe5a	a quotation, in quotation marks with its place
+notes/parity/matterjs_tests.md	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	b2a14aea102abe5a	the name of a matter.js test case
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	b6477c4abd9ad68a	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	b7f454c2dc0d649d	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/node/server/ServerEndpointFacts.ts	3fbd50d3738e1a0a	the name of a matter.js test case, as the register's key
@@ -135,30 +86,15 @@ notes/parity/matterjs_tests.md	matter.js	packages/protocol/src/session/pase/Pase
 notes/parity/matterjs_tests.md	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	c2cdb1b22249d613	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/types/src/tlv/TlvNumber.ts	13da0a8aacabbdba	the name of a matter.js test case, as the register's key
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/test/WebSocketCredentialsApiTest.ts	cd2fd24c0025a0b7	the name of a matterjs-server test case, as the register's key
-notes/parity/pin-lifts.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	741ff68a18ed6d66	the numbers of certification cases
-notes/parity/pin-lifts.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	f768116ee56d149d	the numbers of certification cases
-notes/parity/pin-lifts.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	fa8972a07a9ac1fa	the numbers of certification cases
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	9565a539af7afe14	the title of a matter.js commit
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6c587c95ffe1b7de	the numbers of certification cases
-notes/reads/2026-12-14-fact-composition-command-report.md	matter.js	packages/node/src/behavior/context/server/RemoteActorContext.ts	eaf366f5b18456c7	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-ota-camera-report.md	connectedhomeip	examples/ota-requestor-app/linux/README.md	7bf27523648f224b	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-pairing-report-node.md	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	bc2ebaed6bf272aa	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-pairing-report-node.md	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	7c8ffbb38cbb0125	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-pairing-report-node.md	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	3a539799e681b79b	a quotation, in quotation marks with its place
 notes/reads/2026-12-14-fact-pairing-report.md	matter.js	packages/model/README.md	7c2debc264196c9d	the path of a source file
-notes/reads/2026-12-14-fact-reachability-report.md	matter.js	packages/node/src/node/client/Peers.ts	9a69a4c143efade9	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-reachability-report.md	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	18ab4e024ff73adf	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-startup-report.md	connectedhomeip	src/inet/UDPEndPointImplSockets.cpp	487964e9fcd6c05b	a quotation, in quotation marks with its place
-notes/reads/2026-12-14-fact-startup-report.md	matter.js	packages/protocol/src/mdns/MdnsService.ts	febc636ef06ce954	a quotation, in quotation marks with its place
-notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md	connectedhomeip	examples/ota-provider-app/ota-provider-common/BdxOtaSender.cpp	842b0ab72841a363	a quotation, in quotation marks with its place
-notes/reads/2026-12-21-834-link-fact.md	connectedhomeip	src/app/app-platform/ContentAppPlatform.cpp	354eee21f0911198	a quotation, in quotation marks with its place
+notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md	connectedhomeip	examples/ota-provider-app/ota-provider-common/BdxOtaSender.cpp	842b0ab72841a363	the name of a matter.js test case
 notes/reads/2026-12-21-cert-wave-fact.md	connectedhomeip	src/python_testing/TC_ACS_2_1.py	b471e457dcb7a9da	the arguments of a tool
 notes/reads/2026-12-21-cert-wave-fact.md	connectedhomeip	src/python_testing/TC_CNET_4_1.py	e6ffc2827ee78df5	the arguments of a tool
 notes/reads/2026-12-21-chip-043d5633-fact.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	87d9571622175054	the path of a source file
 notes/reads/2026-12-21-chip-043d5633-u3-fact.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	f1884b7b2eec50a8	the path of a source file
 notes/reads/2026-12-21-chip-043d5633-u3-fact.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/reads/2026-12-21-tstat43-and-citations-fact.md	connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterSuggestions.cpp	a2a21dccf5069113	a quotation, in quotation marks with its place
-notes/reads/2026-12-21-tstat43-and-citations-fact.md	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	fff9277126b9dba5	a quotation, in quotation marks with its place
 notes/reads/read-review-w3-cluster-a.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/reads/read-review-w3-cluster-b.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	packages/general/src/net/dns-sd/DnssdParameters.ts	e39f437b934c4f3a	the name of a matter.js test case
@@ -170,65 +106,25 @@ notes/reference/read-matterjs-delta-862ad75f.md	matter.js	support/chip-testing/t
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	support/chip-testing/test/cert/AGENTS.md	a9138f716ef81bd6	the path of a source file
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	support/chip-testing/test/cert/AGENTS.md	fcb5401d74ce4e1f	the path of a source file
 notes/reference/read-matterjs-delta-b25ed960.md	connectedhomeip	examples/all-devices-app/docs/supported_device_types.md	8392202c6c6eab4f	the names of clusters
-notes/reference/read-matterjs-delta-b25ed960.md	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	0306dfa1ad171f44	a quotation, in quotation marks with its place
 notes/reference/read-matterjs-delta-b25ed960.md	matter.js	packages/protocol/src/peer/Peer.ts	b9cdc8b674986b8f	the title of a matter.js commit
-notes/reference/read-matterjs-delta-b25ed960.md	matter.js	packages/protocol/src/session/case/CaseServer.ts	4f84a1ec7af093b4	a quotation, in quotation marks with its place
 notes/reference/read-matterjs-delta-b25ed960.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/reference/read-matterjs-delta-b25ed960.md	matter.js	support/chip-testing/test/cert/AGENTS.md	fcb5401d74ce4e1f	the path of a source file
-notes/reference/read-matterjs-delta-b25ed960.md	matter.js	support/models/src/local/LocalizationConfigurationOverrides.ts	689d816617f2db45	a quotation, in quotation marks with its place
-notes/reference/read-matterjs-delta-db021da0.md	matter.js	packages/protocol/src/certificate/CdSigners.ts	2482eaeebe2ee97d	a quotation, in quotation marks with its place
 notes/reference/read-matterjs-delta-db021da0.md	matter.js	packages/testing/src/chip/cert/controller-adapter.ts	9c3b00a939119af0	the path of a source file
-notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	741ff68a18ed6d66	the numbers of certification cases
-notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	bb2750ac6afcf891	the numbers of certification cases
-notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	fa8972a07a9ac1fa	the numbers of certification cases
 notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/test/cert/AGENTS.md	8da1ef6e14aa7e1d	the numbers of certification cases
-notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/test/cert/AGENTS.md	948e33f153800f80	the numbers of certification cases
 notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/test/cert/AGENTS.md	adb05fee8f994777	the numbers of certification cases
 notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/test/cert/AGENTS.md	fcb5401d74ce4e1f	the path of a source file
 notes/reference/read-matterjs-inventory-roadmap.md	connectedhomeip	examples/all-devices-app/docs/supported_device_types.md	8392202c6c6eab4f	the names of clusters
-notes/reference/read-matterjs-tests-862ad75f.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	dd1708986f8dc0d1	a quotation, in quotation marks with its place
-notes/reference/read-test-helpers-for-fabrictest.md	matter.js	packages/testing/src/mocks/time.ts	e46c087aa4969bba	a quotation, in quotation marks with its place
-notes/review/2026-11-13/phase-0-fix2-cluster.md	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	2016f486846042e0	a quotation, in quotation marks with its place
-notes/review/2026-11-13/phase-0-reg-w4w5.md	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	9493a8dd14868f11	a quotation, in quotation marks with its place
-notes/review/2026-11-13/phase-0-reg-w6.md	matter.js	packages/protocol/src/protocol/MessageExchange.ts	eb2bd21b668d7452	a quotation, in quotation marks with its place
-notes/review/2026-11/wave-1-conc.md	matter.js	packages/protocol/src/session/GroupSession.ts	a06154ab6b32ff2c	a quotation, in quotation marks with its place
-notes/review/2026-11/wave-3-clu-a1.md	matter.js	packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts	3b66b199d8a566b5	a quotation, in quotation marks with its place
+notes/reference/read-matterjs-tests-862ad75f.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	dd1708986f8dc0d1	the name of a matter.js test case
 notes/review/2026-11/wave-3-clu-b1.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
-notes/review/2026-11/wave-3-clu-core.md	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	175cb6e7105e0841	a quotation, in quotation marks with its place
-notes/review/2026-11/wave-4-ctl-im.md	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	6c8e2dfceb2c423d	a quotation, in quotation marks with its place
-notes/review/2026-11/wave-5-api.md	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	2f041d6dbb9d0dbf	a quotation, in quotation marks with its place
-notes/review/fact-714-w8b.md	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	3f17f0d9dd9c28b9	a quotation, in quotation marks with its place
 notes/review/fact-714-w8b.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/review/fact-bd-candidates.md	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	1384aa8c5b6fa0f6	a quotation, in quotation marks with its place
-notes/review/fact-bd-candidates.md	matter.js	packages/protocol/src/mdns/MdnsServer.ts	668d333269ad1f06	a quotation, in quotation marks with its place
-notes/review/fact-bd-candidates.md	matter.js	packages/protocol/src/mdns/MdnsServer.ts	827e07166d1ebef3	a quotation, in quotation marks with its place
-notes/review/fact-f1-f3.md	matter.js	packages/protocol/src/interaction/FabricAccessControl.ts	c51da7abe737d37d	a quotation, in quotation marks with its place
-notes/review/fact-f5.md	connectedhomeip	src/app/ReadClient.cpp	31586d92904791d0	a quotation, in quotation marks with its place
-notes/review/fact-f5.md	connectedhomeip	src/messaging/ExchangeMgr.cpp	3a6d6089cd41594f	a quotation, in quotation marks with its place
-notes/review/fact-f5.md	matter.js	packages/protocol/src/protocol/errors.ts	c7648b2add708180	a quotation, in quotation marks with its place
-notes/review/fact-f5.md	matter.js	packages/protocol/src/session/Session.ts	3f78b6d00cff90dd	a quotation, in quotation marks with its place
-notes/review/fact-pr-a-fixes-read.md	matter.js	packages/protocol/src/groups/FabricGroups.ts	cf4229d0e1cabd9d	a quotation, in quotation marks with its place
-notes/review/fact-pr-a2-security-2.md	matter.js	packages/protocol/src/session/SessionManager.ts	2493ba2b1fe63f24	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-followup.md	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	b02b11d4f54ec4c1	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w1.md	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	735a71d793b8dd43	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w1.md	matterjs-server	packages/ws-controller/src/camera/webRtcProviderArguments.ts	88c1f8cfcd866ab3	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w2-d5.md	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	340f8dd57428eff6	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w2-d5.md	matter.js	packages/node/src/behaviors/basic-information/basic-information-validators.ts	f584bbdd91beb6d5	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w2-d5.md	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	1035d068a4bda11e	a quotation, in quotation marks with its place
 notes/review/fact-pr-d-w2-d5.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/review/fact-pr-d-w3-read.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/review/fact-pr-d-w5.md	connectedhomeip	src/crypto/OperationalKeystore.h	77df15cf7c43b9dc	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w5.md	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	413714e2af001826	a quotation, in quotation marks with its place
-notes/review/fact-pr-d-w5.md	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	1035d068a4bda11e	a quotation, in quotation marks with its place
 notes/review/fact-pr-d-w5.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/review/fact-pr2-mediums.md	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	ca316d77b5b295f1	a quotation, in quotation marks with its place
-notes/review/fact-resolver.md	matter.js	packages/general/src/net/dns-sd/IpService.ts	01f861789675f595	a quotation, in quotation marks with its place
-notes/review/fact-w10.md	matter.js	packages/node/src/behavior/context/server/RemoteActorContext.ts	1d227930785b81d2	a quotation, in quotation marks with its place
-notes/review/fact-w10.md	matter.js	packages/node/src/behavior/context/server/RemoteActorContext.ts	eaf366f5b18456c7	a quotation, in quotation marks with its place
-notes/review/fact-w5-b7.md	connectedhomeip	src/access/SubjectDescriptor.h	49a1e4a3ccbaa8ba	a quotation, in quotation marks with its place
-notes/review/fact-w5-b7.md	connectedhomeip	src/app/CommandHandlerImpl.cpp	eba5ea375266f71a	a quotation, in quotation marks with its place
-notes/review/read-e15-camera-json.md	matterjs-server	packages/ws-controller/src/camera/webRtcProviderArguments.ts	df9ebb0534cd832a	a quotation, in quotation marks with its place
 notes/upstream/uc-04-chip-large-message-gate-generated-metadata.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
+parity/schema.json	specification	§11.15.5.2	3da5c3e566bfaaea	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
+parity/schema.json	specification	§11.15.5.2	5748c4a2495fd07c	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
+parity/schema.json	specification	§11.15.5.2	65fd22b8bf92c886	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
+parity/schema.json	specification	§11.15.5.2	b5a7fab601fa2162	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 secure/aesccm/aesccm_test.go	specification	§14.5.7.5	f50f73aa6a6de985	the bytes of the vectors of RFC 3610 §8, which count up

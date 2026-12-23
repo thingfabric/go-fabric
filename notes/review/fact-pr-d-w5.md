@@ -81,8 +81,7 @@ dort). Begründung: matter.js modelliert die Naht nicht, chip ist die Verhaltens
   Schlüssel für eine neue Fabric aktiviert, chips Failure bricht einen Ablauf, den matter.js annimmt.
 
 **Pending-Persistenz des Default-Keystores.**
-- chip: Pending nur im RAM, erster Schreibvorgang im Commit (`PS.cpp:262` `StoreOperationalKey`), Revert „Just reset
-  the pending key, we never stored anything" (`PS.cpp:297-303`, Kommentar `:301`).
+- chip: Pending nur im RAM, erster Schreibvorgang im Commit (`PS.cpp:262` `StoreOperationalKey`), Revert verwirft nur den Pending-Key (`PS.cpp:297-303`, Kommentar `:301`).
 - matter.js: Paar im `FabricBuilder` (RAM) bis `build`; persistiert wird `fabric.config` über `persistFabrics`
   (`FabricManager.ts:216-228`). Wann genau im AddNOC-Ablauf: nicht gelesen [U].
 - Go: AddNOC/UpdateNOC schreiben den Schlüssel in die Pending-Zeile (`operational_credentials_keystore.go:33-38`,
@@ -105,7 +104,7 @@ ohne Host-Keystore bleibt er im Store. Referenzsätze dazu nur aus §1/§2. Der 
 ## 4. BDBI
 
 **4a `BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed` (`by_design.md:5258-5272`) — schließen.**
-- matter.js am Pin: optional, „enable it by providing an initial value" (`BDBI.ts:22-23`, `:58-59`); `increase…`
+- matter.js am Pin: optional, ein Anfangswert schaltet es ein (`BDBI.ts:22-23`, `:58-59`); `increase…`
   wirft, wenn `state.configurationVersion === undefined` (`BDBI.ts:65-70`); Test `ConfigurationVersionTest.ts:110-125`.
   (Der Eintrag zitiert `:61-70`; die Prüfung ist `:65-70`.)
 - Go nach D5: serviert nur aktiviert (`cluster/core/bridged_device_basic_information.go:345`, `:556`), `Increase…`
@@ -436,5 +435,4 @@ jede Stelle am HEAD gegen diese Notiz, die zitierten Zeilen am Pin mit `sed -n` 
 - Nebenpunkt `store/icd_cipher.go:26` `IcdManagementServer.ts:787-791 at db91886c`: richtig am Pin — `:788`
   `export class State`, `:790` `@field(listOf(IcdKeyEntry), nonvolatile)`, `:791` `icdKeys`, `}` `:792`. Engerer
   Bereich als §8 (`:777-792` schließt `IcdKeyEntry` ein), kein Widerspruch; nichts zu ändern.
-- Nachtrag zu §1 [U]: `OK.h:207-209` (aus `contract/keystore.go:30`) gelesen — „temporarily active … Otherwise, the
-  last committed private key is used" — hält.
+- Nachtrag zu §1 [U]: `OK.h:207-209` (aus `contract/keystore.go:30`) gelesen — der Pending-Key gilt vorübergehend, sonst der zuletzt übernommene — hält.

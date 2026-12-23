@@ -108,7 +108,7 @@ Gemessen (`TestFableReconsentSameVersion`):
 Hinweis zur Sonde des Reviews: `ov/zz_review_test.go` in der abgelegten Fassung läuft nicht durch. Sie wendet das Update an, der Eintrag ist danach weg, `isFailedLocked(nil)` panict unter `m.mu`, das Cleanup hängt. Die berichtete Zeile stammt aus einer früheren Fassung. Der Befund selbst ist mit meiner Sonde gemessen.
 
 Referenz:
-- matter.js `:2305-2307`: „A failed update is reported once per consent“.
+- matter.js `:2305-2307`: ein Fehlschlag wird je Zustimmung einmal gemeldet.
 - `#storeConsent` legt die Zustimmung ohne `failedAt` neu an (`:1604-1611`).
 - `#failUpdate` meldet dann wieder (`:1164-1166`).
 - Eine neue Zustimmung ist bei matter.js also ein neuer Meldezyklus, auch für dieselbe Version. Das Schweigen beim Retry des Knotens unter derselben Zustimmung (A79) bleibt richtig.

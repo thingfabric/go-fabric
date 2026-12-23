@@ -16,8 +16,7 @@ two are ahead of matter.js with connectedhomeip as the authority:
   `OtaDownloadError`, the body streams into the download location with
   progress; `:1072-1115` `#handleDownload` routes `bdx://` and `https://`
   by the announced `transferProtocolsSupported`, refuses the rest) and
-  announces BDX only by default (`:1362-1372`, "HTTPS can be added as
-  protocol as well"). chip has no HTTPS (`DefaultOTARequestor.cpp:747`
+  announces BDX only by default (`:1362-1372`, an application may add HTTPS). chip has no HTTPS (`DefaultOTARequestor.cpp:747`
   `kProtocolsSupported[] = { kBDXSynchronous }`). Here: BDX only
   (`cluster/core/ota_requestor_query.go:423`, `:514-519` refuses a non-bdx
   URI; `ota_software_update_requestor.go:48-50` states the gap;
@@ -31,8 +30,7 @@ two are ahead of matter.js with connectedhomeip as the authority:
   every send awaits it, `:891-918` `#renegotiate`: unsubscribe C2,
   handshake with `MINIMUM_ATT_MTU`, adopt the session, replay the
   unacknowledged messages; `packages/protocol/src/ble/BtpSessionHandler.ts:50-84`
-  the stall observable — "an interop workaround with no basis in the
-  specification"). chip closes after the 15 s ack timeout
+  the stall observable — which its comment calls a workaround for interoperation, outside the specification). chip closes after the 15 s ack timeout
   (`src/ble/BLEEndPoint.cpp:1454-1464`). Here the session half exists
   (`transport/btp/session.go:282-291` `OnStall`, `:559-566` `Suspend`,
   `:644-680`); nothing calls `OnStall` — `controller/ble/channel.go`

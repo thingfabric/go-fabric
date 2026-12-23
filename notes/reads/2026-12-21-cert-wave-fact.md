@@ -19,7 +19,7 @@ clock · **TET** = GeneralDiagnostics TestEventTrigger with enable key · **TH2*
 
 ### TIMESYNC (13 py + 1 yaml)
 
-Common header: app `${ALL_CLUSTERS_APP}`, app-args `--discriminator 1234 --KVS kvs1 --trace-to …`, `--PICS
+Common header: app `${ALL_CLUSTERS_APP}`, app-args discriminator 1234, a KVS file and the traces, `--PICS
 CERT/ci-pics-values`, no `--endpoint` (except 2.1), no app-pipe, no restart (e.g. `PT/TC_TIMESYNC_2_2.py:21-36`).
 Every case hard-codes endpoint 0 (`TC_TIMESYNC_2_2.py:62-63`, `2_4.py:76-77`). PICS file: `TIMESYNC.S=1`,
 `F00=1`, `F01=1`, `F02=0`, `F03=1` (`ci-pics-values:2254-2258`). No case uses an NTP server or any time source

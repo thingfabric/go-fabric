@@ -168,8 +168,7 @@ marker `PeerSet.ts:85`. It removes a warn loop nobody can act on.
 Measured: `controller/attestation/validate.go:229-241` judges the chain at
 the DAC's notBefore and never reads the clock; an expired DAC or PAI
 passes. matter.js at `db021da0` is identical
-(`certificate/DeviceAttestationValidator.ts:393-420`, "Step 3b:
-Certificate validity at DAC's notBefore timestamp"). connectedhomeip
+(`certificate/DeviceAttestationValidator.ts:393-420`, step 3b, at the notBefore of the DAC). connectedhomeip
 refuses an expired DAC:
 `src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:638-641`
 (`IsCertificateValidAtCurrentTime(info.dacDerBuffer)` → `kDacExpired`,

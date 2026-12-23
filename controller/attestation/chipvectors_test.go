@@ -22,7 +22,6 @@ import (
 
 // chipVector is one test_case_vector.json.
 type chipVector struct {
-	Description              string `json:"description"`
 	BasicInfoPID             uint16 `json:"basic_info_pid"`
 	DACCert                  string `json:"dac_cert"`
 	PAICert                  string `json:"pai_cert"`

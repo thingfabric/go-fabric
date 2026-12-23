@@ -20,7 +20,7 @@ matter.js `packages/protocol/src/interaction/FabricAccessControl.ts`
 - :313 `fabricIndex: FabricIndex.NO_FABRIC` (Startwert des ISD).
 - :320-327 PASE-Zweig: `subject.id === UNSPECIFIED_NODE_ID` (:320) → authMode Pase, isCommissioning; `isd.fabricIndex = fabricIndex` nur wenn `!== undefined && !== NO_FABRIC` (:325-327).
 - :328-336 Gruppe: ohne Fabric MatterFlowError (:329-331). :337-341 Node/CASE ohne Fabric MatterFlowError.
-- :294-299 „should never grant Administer privilege to a Group" (MatterFlowError).
+- :294-299 eine Gruppe mit Administer-Recht ist ein MatterFlowError.
 - matter.js kennt für eine Sitzung nur „Fabric" oder „keine Fabric"; einen dritten Zustand „nicht auflösbar" gibt es nicht.
 
 matter.js `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts`
