@@ -464,7 +464,7 @@ const (
 // 881.
 // SwitchServerTest.ts's two resetState cases on the switch state lock
 // (by-design, BD-Matter-Switch-LockAsMutexAndOutbox): 883.
-const testparityLeftRatchet = 883
+const testparityLeftRatchet = 875
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

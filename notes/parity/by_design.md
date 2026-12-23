@@ -5033,10 +5033,13 @@ matter.js's node platform drives BLE through noble/bleno over raw HCI
 (`packages/nodejs-ble/src/NobleBleClient.ts`, `NobleBleChannel.ts` at
 `0ceb202d`); this module's `ble/bluez` drives BlueZ over D-Bus. The
 sequence and the timeouts are noble's (`NobleBleChannel.ts:203` connect
-2 min, :220 interview 1 min, :38 stop 5 s); not ported are the reconnect on
-a disconnect during connect (:273-297), the 2 s MTU settle wait (:526-560)
-and the `connectable` check (`NobleBleClient.ts:184-187`), which BlueZ
-either does itself or has no property for. Report BB §1 (phase 13,
+2 min, :220 interview 1 min, :38 stop 5 s). The three attempts to open a
+channel (`NobleBleChannel.ts:152-160`, `:274-298` at `effbe2151`) and the 2 s
+MTU settle wait are `ble.Dial`'s, above every central; `ble/bluez` only marks
+what is not tried again (`ble.NotRetried`). Not ported is the `connectable`
+check (`NobleBleClient.ts:184-187`), which BlueZ has no property for. One
+difference in the attempts: matter.js also waits up to 5 s for the disconnect
+after the last one (`:415`), `ble.Dial` returns. Report BB §1 (phase 13,
 2026-10-18).
 
 By design. A different stack under the same seam; what BlueZ guarantees is
