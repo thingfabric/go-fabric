@@ -121,8 +121,8 @@ func TestParityMatterJS_BridgedServer_ReachableIsMandatory(t *testing.T) {
 // SetReachable emits the ReachableChanged event (id 0x0003) at priority
 // Info.
 //
-// Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37 (the reaction to
-// reachable$Changed) and packages/model/src/standard/
+// Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37
+// (#emitReachableChange, the reaction to reachable$Changed) and packages/model/src/standard/
 // elements/bridged-device-basic-information.element.ts:55 (ReachableChanged
 // event, priority Info).
 func TestParityMatterJS_BridgedServer_ReachableChangedEventFired(t *testing.T) {
