@@ -102,6 +102,7 @@ func main() {
 		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
 		list    = flag.Bool("structures", false, "print the files that declare the structure of a source file, tab-separated")
 		reason  = flag.String("reason", "", "with -structures: only the declarations whose reason contains this text")
+		sample  = flag.Uint64("sample", 0, "print the files of the sample of this seed (above 0), for a read that judges them")
 		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
 		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
 		at      = flag.String("upstream", "", "measure against this revision of every clone and report what the next lift brings; writes nothing")
@@ -124,6 +125,8 @@ func main() {
 		err = runLedger(&out, *root, *dry)
 	case *list:
 		err = runStructures(&out, *root, dirs, *reason)
+	case *sample != 0:
+		err = runSample(&out, *root, *sample)
 	case *spec:
 		err = runSpecText(&out, *root, os.Getenv(specEnv), *update)
 	case *overlap:

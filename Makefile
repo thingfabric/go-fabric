@@ -411,6 +411,10 @@ structure-list: ## list the files that declare the structure of a source file, a
 ledger: ## print the open cells of the provenance ledger and its totals (script/headercheck)
 	$(GO) run ./script/headercheck -ledger
 
+.PHONY: provenance-sample
+provenance-sample: ## print the repeatable random sample of files of SEED, without their class, for an independent read (script/headercheck/sample.go)
+	@$(GO) run ./script/headercheck -sample $(SEED)
+
 # --- the real-commissioner guard ----------------------------------------
 #
 # CHIP_TEST_IMAGE (below) is the SINGLE SOURCE for the commissioner, the CSA

@@ -140,7 +140,9 @@ The weekly job
   every name is another. A kind without a rate is not measured. What the
   measures miss is found by reading only.
 - **Reads.** A row says what a model read, against what, and found. It is
-  evidence of a read, not a proof.
+  evidence of a read, not a proof. `make provenance-sample SEED=<n>` draws a
+  repeatable sample for a read that does not know the rows: no finding among
+  its 300 files excludes a share above 1 % at 95 %, not a single file.
 - **Specification text.** The public checks verify that a result is recorded
   for exactly these texts, not that the comparison ran.
 - **Works not on the list** are not compared, and one that is used and named
