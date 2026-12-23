@@ -10,6 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -67,7 +69,7 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	if got := b.chunkStatusResponseTimeout(b.routeFor(c), 1); got != 35*time.Second {
 		t.Fatalf("bound over a connection = %v, want 35s", got)
 	}
-	if got := b.chunkStatusResponseTimeout(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got == 35*time.Second {
+	if got := b.chunkStatusResponseTimeout(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), 1); got == 35*time.Second {
 		t.Fatal("a UDP peer took the connection's bound")
 	}
 }
@@ -118,6 +120,15 @@ func TestMaxScheduleTimeLeavesActiveOnlyPastTheThreshold(t *testing.T) {
 	}
 }
 
+// scheduledPeer is a lookup whose every peer has one MRP schedule.
+type scheduledPeer operational.PeerSchedule
+
+func (scheduledPeer) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+
+func (p scheduledPeer) PeerMRPSchedule(datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule(p), true
+}
+
 // TestChunkStatusResponseTimeoutSumsThePeersSchedule (review II,
 // F-db021da0-13): with the session lookup stating the peer's whole MRP
 // schedule, the peer term is matter.js's maxResponseTimeOf over it — on
@@ -136,21 +147,20 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		opt := SessionResolvers{
-			RetransmitInterval: func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true },
+		var sessions SessionLookup = scheduledPeer(operational.PeerSchedule{Idle: idle, Active: active, Threshold: threshold, PeerActive: true})
+		if !withSchedule {
+			sessions = mustSessionLookup(t, noSession, noDescriptor)
 		}
-		if withSchedule {
-			opt.PeerSchedule = func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
-				return idle, active, threshold, true, true
-			}
+		if err := b.AttachSessionLookup(sessions); err != nil {
+			t.Fatal(err)
 		}
-		b.AttachSessionLookup(mustSessionLookup(t, noSession, noDescriptor, opt))
 		return b.chunkStatusResponseTimeout(nil, 1)
 	}
 	got, onBase := bound(true), bound(false)
-	want := maxScheduleTime(idle, active, threshold, true, 0) - maxScheduleTime(active, active, 0, false, 0)
+	base := mrp.SessionIdleIntervalDefault
+	want := maxScheduleTime(idle, active, threshold, true, 0) - maxScheduleTime(base, base, 0, false, 0)
 	if got-onBase != want {
-		t.Fatalf("the schedule moved the bound by %v, want %v (bound %v, on the base interval %v)", got-onBase, want, got, onBase)
+		t.Fatalf("the schedule moved the bound by %v, want %v (bound %v, on the default interval %v)", got-onBase, want, got, onBase)
 	}
 	if want <= 0 {
 		t.Fatalf("the test needs a schedule that reaches the idle interval (difference %v)", want)

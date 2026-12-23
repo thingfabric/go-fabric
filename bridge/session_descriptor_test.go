@@ -4,34 +4,19 @@
 package bridge
 
 import (
-	"errors"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
-
-// entryDescriptor is the descriptor of an operational entry, as the node
-// facade's resolver answers it: one read of the entry's fabric, the rest
-// fixed when the entry and its session were built.
-func entryDescriptor(e *operational.Entry) SessionDescriptor {
-	mode := datatype.AuthModeCASE
-	if e.IsPASE() {
-		mode = datatype.AuthModePASE
-	}
-	return SessionDescriptor{
-		AuthMode:    mode,
-		Fabric:      e.FabricIndex(),
-		PeerNodeID:  e.Session().PeerNodeID(),
-		PeerCATs:    e.Session().PeerCATs(),
-		LocalNodeID: e.Session().LocalNodeID(),
-	}
-}
 
 // localNodeOf is the local node id of the session l holds for id, 0 when
 // it holds none: what a test lookup's descriptor names as LocalNodeID.
@@ -213,57 +198,81 @@ func noSession(datatype.SessionID) (*channel.Session, bool) { return nil, false 
 // noDescriptor is a descriptor resolver that describes no session.
 func noDescriptor(datatype.SessionID) (SessionDescriptor, bool) { return SessionDescriptor{}, false }
 
-// mustSessionLookup is [NewOperationalSessionLookup] that fails tb on an
-// error.
-func mustSessionLookup(tb testing.TB, get func(datatype.SessionID) (*channel.Session, bool), describe func(datatype.SessionID) (SessionDescriptor, bool), opt SessionResolvers) *OperationalSessionLookup {
-	tb.Helper()
-	l, err := NewOperationalSessionLookup(get, describe, opt)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return l
+// funcSessionLookup is a [SessionLookup] of two functions.
+type funcSessionLookup struct {
+	get      func(datatype.SessionID) (*channel.Session, bool)
+	describe func(datatype.SessionID) (SessionDescriptor, bool)
 }
 
-// TestOperationalSessionLookupDescriptorResolver (review #27): the
-// constructor refuses a missing session getter and a missing descriptor
-// resolver, each with its port error; the zero adapter and a nil one
-// answer (_, false); a built one answers through its resolver.
-func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
+func (l funcSessionLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) { return l.get(id) }
+
+func (l funcSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	return l.describe(id)
+}
+
+func mustSessionLookup(tb testing.TB, get func(datatype.SessionID) (*channel.Session, bool), describe func(datatype.SessionID) (SessionDescriptor, bool)) SessionLookup {
+	tb.Helper()
+	return funcSessionLookup{get, describe}
+}
+
+// TestOperationalSessionLookup: a session of the table answers every
+// capability from its entry; an unknown one, and a lookup without a table,
+// answer none.
+func TestOperationalSessionLookup(t *testing.T) {
 	t.Parallel()
-	if _, err := NewOperationalSessionLookup(noSession, nil, SessionResolvers{}); !errors.Is(err, ErrSessionDescriptorResolverMissing) {
-		t.Fatalf("without a descriptor resolver: %v, want ErrSessionDescriptorResolverMissing", err)
+	mgr := operational.NewManager()
+	s, err := mgr.AllocateStake()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := NewOperationalSessionLookup(nil, noDescriptor, SessionResolvers{}); !errors.Is(err, ErrSessionLookupMissing) {
-		t.Fatalf("without a session getter: %v, want ErrSessionLookupMissing", err)
+	e, err := mgr.OpenEstablishing(s, operational.CASESession{
+		FabricIndex: 2, LocalNodeID: 0x20, PeerNodeID: 0x10, PeerCATs: []uint32{0x0001_0001},
+		PeerParameters: &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000, SupportedTransports: sessionparams.TransportTCPServer, MaxTCPMessageSize: 32000, SpecificationVersion: sessionparams.MinTCPSpecificationVersion},
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	zero := &OperationalSessionLookup{}
-	if descriptorResolutionWired(zero) {
-		t.Fatal("the zero adapter reports a wired descriptor resolver")
+	mgr.CompleteEstablishment(e)
+	l := NewOperationalSessionLookup(mgr)
+	if !descriptorResolutionWired(l) {
+		t.Error("the lookup reports no descriptor resolver")
 	}
-	if d, ok := zero.DescriptorFor(7); ok || d.AuthMode != datatype.AuthModeNone {
-		t.Fatalf("zero DescriptorFor(7) = (%+v, %v), want the zero descriptor and false", d, ok)
+	if got, ok := l.Lookup(e.SessionID()); !ok || got != e.Session() {
+		t.Errorf("Lookup = %v, %v", got, ok)
 	}
-	want := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10}
-	wired := mustSessionLookup(t, noSession, func(id datatype.SessionID) (SessionDescriptor, bool) {
-		return want, id == 7
-	}, SessionResolvers{})
-	if !descriptorResolutionWired(wired) {
-		t.Fatal("a built adapter does not report a wired descriptor resolver")
+	want := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x20}
+	if got, ok := l.DescriptorFor(e.SessionID()); !ok || !reflect.DeepEqual(got, want) {
+		t.Errorf("DescriptorFor = %+v, %v; want %+v", got, ok, want)
 	}
-	if d, ok := wired.DescriptorFor(7); !ok || d.Fabric != 2 || d.PeerNodeID != 0x10 {
-		t.Fatalf("wired DescriptorFor(7) = (%+v, %v), want (%+v, true)", d, ok, want)
+	if got, ok := l.PeerMRPSchedule(e.SessionID()); !ok || got != e.PeerMRPSchedule() || got.Idle != 5*time.Second {
+		t.Errorf("PeerMRPSchedule = %+v, %v", got, ok)
 	}
-	if _, ok := wired.DescriptorFor(8); ok {
-		t.Fatal("wired DescriptorFor(8) = known, want unknown")
+	if transports, size, ok := l.TransportParametersFor(e.SessionID()); !ok || transports != sessionparams.TransportTCPServer || size != 32000 {
+		t.Errorf("TransportParametersFor = %d, %d, %v", transports, size, ok)
 	}
-	var nilLookup *OperationalSessionLookup
-	if descriptorResolutionWired(nilLookup) {
-		t.Fatal("nil adapter reports a wired descriptor resolver")
+	for _, none := range []struct {
+		name string
+		l    *OperationalSessionLookup
+	}{{"unknown session", l}, {"zero lookup", &OperationalSessionLookup{}}, {"nil lookup", nil}} {
+		id := e.SessionID() + 1
+		if _, ok := none.l.Lookup(id); ok {
+			t.Errorf("%s: Lookup knows it", none.name)
+		}
+		if _, ok := none.l.DescriptorFor(id); ok {
+			t.Errorf("%s: DescriptorFor knows it", none.name)
+		}
+		if _, ok := none.l.PeerMRPSchedule(id); ok {
+			t.Errorf("%s: PeerMRPSchedule knows it", none.name)
+		}
+		if _, _, ok := none.l.TransportParametersFor(id); ok {
+			t.Errorf("%s: TransportParametersFor knows it", none.name)
+		}
+		none.l.MarkActiveRx(id)
+		none.l.MarkActiveTx(id)
+		if wired := descriptorResolutionWired(none.l); wired != (none.l == l) {
+			t.Errorf("%s: descriptor resolver wired %v", none.name, wired)
+		}
 	}
-	if _, ok := nilLookup.DescriptorFor(7); ok {
-		t.Fatal("nil adapter DescriptorFor = known")
-	}
-	var _ SessionDescriptorResolver = (*OperationalSessionLookup)(nil)
 }
 
 // paseIs5 describes session 5 as a PASE session and every other one as a

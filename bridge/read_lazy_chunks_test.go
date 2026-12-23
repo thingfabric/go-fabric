@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -174,7 +175,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 		if k == checked-1 {
 			status = contract.StatusFailure
 		}
-		b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, status)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, status)
 	}
 }
 
@@ -197,7 +198,7 @@ func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+		go func() { done <- b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req) }()
 
 		assertChunksStreamed(t, b, d, peerConn, peerSess)
 		if err := <-done; err == nil {
@@ -224,7 +225,7 @@ func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.subscribeWith(ctx, d, peerAddr, hdr, proto, req) }()
+		go func() { done <- b.subscribeWith(ctx, d, inbound{src: peerAddr, hdr: hdr, proto: proto}, req) }()
 
 		assertChunksStreamed(t, b, d, peerConn, peerSess)
 		if err := <-done; err == nil {

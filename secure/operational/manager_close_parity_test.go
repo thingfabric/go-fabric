@@ -39,31 +39,42 @@ import (
 // reannounce-trigger invocations for assertion.
 type closeRecorder struct {
 	mu         sync.Mutex
-	graceful   []datatype.SessionID // sessionIDs passed to the graceful-close notifier
-	encryptOK  []bool               // whether the session could still encrypt inside the notifier
+	graceful   []datatype.SessionID // sessionIDs passed to SendCloseSession
+	encryptOK  []bool               // whether the session could still encrypt then
 	closed     []datatype.SessionID // sessionIDs passed to the onSessionClose hook
 	reannounce int
-	fabrics    []datatype.FabricIndex // fabric index of every reannounce-trigger invocation
+	fabrics    []datatype.FabricIndex // fabric index of every Reannounce
+	keepsIdle  func(sessionID datatype.SessionID) bool
 }
 
-// wire installs all three hooks on m.
+// own makes o the owner of m.
+func own(m *Manager, o Owner) {
+	if _, err := m.Own(o); err != nil {
+		panic(err)
+	}
+}
+
+// wire makes r the owner of m and an observer of its closes.
 func (r *closeRecorder) wire(m *Manager) {
-	m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, sess *channel.Session) {
-		_, err := sess.Encrypt(&message.Header{}, []byte{0x01})
-		r.mu.Lock()
-		r.graceful = append(r.graceful, sessionID)
-		r.encryptOK = append(r.encryptOK, err == nil)
-		r.mu.Unlock()
+	own(m, Owner{
+		SendCloseSession: func(sessionID datatype.SessionID, sess *channel.Session) {
+			_, err := sess.Encrypt(&message.Header{}, []byte{0x01})
+			r.mu.Lock()
+			r.graceful = append(r.graceful, sessionID)
+			r.encryptOK = append(r.encryptOK, err == nil)
+			r.mu.Unlock()
+		},
+		Reannounce: func(fabricIndex datatype.FabricIndex) {
+			r.mu.Lock()
+			r.reannounce++
+			r.fabrics = append(r.fabrics, fabricIndex)
+			r.mu.Unlock()
+		},
+		KeepsIdle: r.keepsIdle,
 	})
 	m.OnSessionClose(func(sessionID datatype.SessionID) {
 		r.mu.Lock()
 		r.closed = append(r.closed, sessionID)
-		r.mu.Unlock()
-	})
-	m.SetReannounceTrigger(func(fabricIndex datatype.FabricIndex) {
-		r.mu.Lock()
-		r.reannounce++
-		r.fabrics = append(r.fabrics, fabricIndex)
 		r.mu.Unlock()
 	})
 }
@@ -121,7 +132,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, entry.sessionID)
 	}
 	if len(encryptOK) != 1 || !encryptOK[0] {
-		t.Errorf("session could not encrypt inside the notifier — keys zeroised too early")
+		t.Errorf("session could not encrypt then — keys zeroised too early")
 	}
 	if len(closed) != 1 || closed[0] != entry.sessionID {
 		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.sessionID)
@@ -362,7 +373,7 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	}
 	for i, ok := range encryptOK {
 		if !ok {
-			t.Errorf("session (call %d) could not encrypt inside the notifier", i)
+			t.Errorf("session (call %d) could not encrypt then", i)
 		}
 	}
 	if len(closed) != 2 {

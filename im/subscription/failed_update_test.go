@@ -63,7 +63,7 @@ func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 			if failed {
 				sub.RequeueAttributes([]im.ConcreteAttributePath{path})
 			} else {
-				sub.markDirty(path)
+				sub.markDirty([]im.ConcreteAttributePath{path})
 			}
 			sub.endReport()
 			<-done

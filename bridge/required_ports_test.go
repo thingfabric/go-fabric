@@ -127,7 +127,7 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 // finding A-1 of the PR 2 review in the one capability that replaced the
 // fabric, subject and PASE resolvers (#719): the session lookup must
 // describe a session. Start refuses a lookup that cannot — an
-// OperationalSessionLookup not built by its constructor, a lookup
+// OperationalSessionLookup without a session table, a lookup
 // without DescriptorFor — with ErrSessionDescriptorResolverMissing, an
 // ErrPortMissing, before it binds a socket; the helper's lookup describes
 // sessions, and a CASE read on it is served.

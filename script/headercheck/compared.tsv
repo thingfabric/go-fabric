@@ -33,10 +33,13 @@ bridge/bridge.go	matter.js	packages/protocol/src/fabric/Fabric.ts	441-448, 456-4
 bridge/bridge_lifecycle.go	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	336-378, 456-490	mirrors behaviour	the order and the outcomes of the steps
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/protocol/MessageCounter.ts	57-60	portion	the statements of the lines
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/session/SessionManager.ts	1189-1200	mirrors behaviour	the order and the outcomes of the steps
+bridge/case_provider.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	62-65, 97-100	mirrors behaviour	one run per exchange, every end releases it
+bridge/case_resume.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	206-226	mirrors behaviour	a resumed session waits for its exchange's Success, a failure closes it
 bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	186-198	portion	the statements of the lines
 bridge/commissioning_window.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	213-262, 269-301, 318-334	mirrors behaviour	the order of an open and a close
 bridge/conn.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	724-740	portion	the statements of the lines
 bridge/handlers.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	144-203	mirrors behaviour	the order and the outcomes of the steps
+bridge/handlers.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	181-199, 283-287, 324-337	mirrors behaviour	the session is created before the reply, one Sigma3 per handshake
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	622-652	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	189, 390-392, 478-482, 490, 648-667, 674-681, 882-892, 914-916	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/session/SessionManager.ts	812-838	mirrors behaviour	the order and the outcomes of the steps
@@ -56,6 +59,8 @@ bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/Interacti
 bridge/receive_dispatch.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	1088-1106	portion	the statements of the lines
 bridge/receive_dispatch.go	connectedhomeip	src/app/InteractionModelEngine.cpp	1121-1125, 1141-1144	portion	the statements of the lines
 bridge/sc_router.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	86-120	mirrors behaviour	one pairing at a time, one failure per pairing
+bridge/securechannel.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	727-730, 831-833	mirrors behaviour	the acknowledgement goes with the message
+bridge/securechannel.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	339-354	mirrors behaviour	established at the Success's first transmission
 bridge/securechannel_router.go	matter.js	packages/protocol/src/protocol/MRP.ts	79-120	portion	the statements of the lines
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	1672-1686	mirrors behaviour	the order and the outcomes of the steps
 bridge/subscribe_wiring.go	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts	25-34	portion	the statements of the lines

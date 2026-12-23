@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -95,41 +96,31 @@ func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 			if tc.callback {
 				a.setOnEstablished(func(sigma.Established) error { return nil })
 			}
-			var dropped []sigma.Established
-			a.cfg.dropped = func(est *sigma.Established) { dropped = append(dropped, *est) }
+			w := watchResponder(a)
 			for call := 1; call <= tc.dropped; call++ {
 				if op, _, err := replyParts(a.ProcessSigma1(s1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 					t.Fatalf("resume %d: opcode %#x, err %v; want a Sigma2_Resume", call, op, err)
 				}
-				if call < tc.dropped && len(dropped) != 0 {
-					t.Fatalf("resume %d installed its session and dropped %d values", call, len(dropped))
+				if got := w.built[call-1].SharedSecret; call < tc.dropped && bytes.Equal(got, make([]byte, len(got))) {
+					t.Fatalf("resume %d installed its session, whose shared secret is %x", call, got)
 				}
 			}
-			if len(dropped) != 1 {
-				t.Fatalf("%d values dropped; want 1", len(dropped))
+			if len(w.built) != tc.dropped {
+				t.Fatalf("%d session values; want %d", len(w.built), tc.dropped)
 			}
-			got := dropped[0].SharedSecret
-			if len(got) == 0 {
-				t.Fatal("the dropped value carries no shared secret")
-			}
-			for _, b := range got {
-				if b != 0 {
-					t.Fatalf("the dropped value's shared secret is %x; want it zeroed", got)
-				}
-			}
+			zeroedA7(t, w.built[tc.dropped-1:])
 		})
 	}
 }
 
 // zeroedA7 fails unless every dropped value carries a shared secret, all
 // of it zero.
-func zeroedA7(t *testing.T, dropped []sigma.Established) {
+func zeroedA7(t *testing.T, dropped []*sigma.Established) {
 	t.Helper()
 	if len(dropped) == 0 {
 		t.Fatal("no session value dropped")
 	}
-	for i := range dropped {
-		est := &dropped[i]
+	for i, est := range dropped {
 		if len(est.SharedSecret) == 0 {
 			t.Fatalf("dropped value %d carries no shared secret", i)
 		}
@@ -142,14 +133,13 @@ func zeroedA7(t *testing.T, dropped []sigma.Established) {
 }
 
 // sigma3AdapterA7 runs a full handshake up to its Sigma3 on a fresh
-// adapter and returns the adapter, the Sigma3 and the values it drops.
-func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) {
+// adapter and returns the adapter, the Sigma3 and its watched responder.
+func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *watchedResponder) {
 	t.Helper()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
 	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
-	dropped := &[]sigma.Established{}
-	a.cfg.dropped = func(est *sigma.Established) { *dropped = append(*dropped, *est) }
+	w := watchResponder(a)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +152,7 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return a, s3, dropped
+	return a, s3, w
 }
 
 // TestDroppedSessionValuesClearTheirSecret (N1 of the Fable diff read of
@@ -183,28 +173,27 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})
 		a.setOnEstablished(refuse)
-		var dropped []sigma.Established
-		a.cfg.dropped = func(est *sigma.Established) { dropped = append(dropped, *est) }
+		w := watchResponder(a)
 		if _, err := a.ProcessSigma1(s1); err == nil {
 			t.Fatal("a resume the callback refused: want an error")
 		}
-		zeroedA7(t, dropped)
+		zeroedA7(t, w.built)
 	})
 	t.Run("Sigma3 refused by the callback", func(t *testing.T) {
 		t.Parallel()
-		a, s3, dropped := sigma3AdapterA7(t)
+		a, s3, w := sigma3AdapterA7(t)
 		a.setOnEstablished(refuse)
 		if _, err := a.ProcessSigma3(s3); err == nil {
 			t.Fatal("a Sigma3 the callback refused: want an error")
 		}
-		zeroedA7(t, *dropped)
+		zeroedA7(t, w.built)
 	})
 	t.Run("Sigma3 without a callback", func(t *testing.T) {
 		t.Parallel()
-		a, s3, dropped := sigma3AdapterA7(t)
+		a, s3, w := sigma3AdapterA7(t)
 		if _, err := a.ProcessSigma3(s3); err != nil {
 			t.Fatal(err)
 		}
-		zeroedA7(t, *dropped)
+		zeroedA7(t, w.built)
 	})
 }

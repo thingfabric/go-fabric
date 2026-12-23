@@ -70,10 +70,10 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 // it when its session is dropped (review II, R2-P4-nv-07).
 func TestOutboundReliableRemembersAnAbandonedMessage(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	tr := newTestTracker(nil, nil)
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	start := time.Now()
-	send := func(net.Addr, []byte) error { return nil }
+	send := func(peerRoute, []byte) error { return nil }
 	tr.Track(7, 0x10, 1, []byte{1}, dest, start)
 	tr.Track(8, 0x10, 2, []byte{2}, dest, start)
 	if !tr.Ack(0x10, 8) {

@@ -254,16 +254,16 @@ func TestTcpSessionBindingChannelTypeDetection(t *testing.T) {
 	t.Run("TCP channels have type TCP", func(t *testing.T) {
 		b, _ := tcpSessionBindingBridge(t, nil)
 		r := b.routeFor(&tcpSessionBindingChannel{name: "tcp-1"})
-		if !isConnRoute(r) || r.Network() != "tcp" || routeUsesMRP(r) {
-			t.Fatalf("route %T network=%s mrp=%v", r, r.Network(), routeUsesMRP(r))
+		if connectionOf(r) == nil || r.Network() != "tcp" || usesMRP(r) {
+			t.Fatalf("route %T network=%s mrp=%v", r, r.Network(), usesMRP(r))
 		}
 	})
 	t.Run("UDP channels have type UDP", func(t *testing.T) {
 		b, _ := tcpSessionBindingBridge(t, nil)
 		var l udp.Listener
 		r := b.routeFor(l.Conn(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}))
-		if isConnRoute(r) || r.Network() != "udp" || !routeUsesMRP(r) {
-			t.Fatalf("route %T network=%s mrp=%v", r, r.Network(), routeUsesMRP(r))
+		if connectionOf(r) != nil || r.Network() != "udp" || !usesMRP(r) {
+			t.Fatalf("route %T network=%s mrp=%v", r, r.Network(), usesMRP(r))
 		}
 	})
 }

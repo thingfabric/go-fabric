@@ -65,15 +65,6 @@ func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 	}
 }
 
-func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
-	t.Parallel()
-	h := noopCaseHandler{}
-	_, err := h.ProcessSigma2Resume(nil)
-	if !errors.Is(err, ErrCaseHandlerMissing) {
-		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
-	}
-}
-
 // ─── resolveCaseHandler ───────────────────────────────────────────────────────
 
 func TestResolveCaseHandler_NoProvider_ReturnsNoop(t *testing.T) {

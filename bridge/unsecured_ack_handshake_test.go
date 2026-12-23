@@ -83,7 +83,7 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 						Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 						HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 					}
-					if err := r.b.dispatch(ctx, responderDatagram(600, datatype.NodeID(dest), ack, nil), r.peer.LocalAddr()); err != nil {
+					if err := r.b.dispatch(ctx, responderDatagram(600, datatype.NodeID(dest), ack, nil), routeOf(r.peer.LocalAddr())); err != nil {
 						t.Fatalf("dispatch(ack): %v", err)
 					}
 					if kept := len(r.tracked(t, sigma1.ExchangeID)) == 1; kept != tc.wantKept {

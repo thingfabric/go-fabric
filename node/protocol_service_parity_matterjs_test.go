@@ -578,7 +578,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			mei := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x1234, Attribute: 0xFFF1_0001, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 			standard := mei
 			standard.Attribute = 0
-			wild := func(flags uint32) im.ConcreteAttributePath {
+			wild := func(flags im.WildcardPathFlags) im.ConcreteAttributePath {
 				return im.ConcreteAttributePath{Cluster: 0x1234, HasCluster: true, WildcardPathFlags: flags}
 			}
 			ctx := t.Context()

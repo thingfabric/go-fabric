@@ -65,7 +65,7 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 			mustAttachRoot(t, b, []contract.ClusterServer{srv})
 			peerConn := memPeer(t, nw)
 			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), routeOf(peerConn.LocalAddr())); err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
 			if got := srv.fact.Load(); got != 0 {
@@ -97,16 +97,16 @@ func TestRouteCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		if routeCarriesLargeMessages(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}) {
+		if carriesLargeMessages(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})) {
 			t.Error("a UDP route carries large messages")
 		}
-		if !routeCarriesLargeMessages(b.routeFor(&fakeConn{})) {
+		if !carriesLargeMessages(b.routeFor(&fakeConn{})) {
 			t.Error("a TCP connection does not carry large messages")
 		}
-		if routeCarriesLargeMessages(b.routeFor(&bleLikeConn{})) {
+		if carriesLargeMessages(b.routeFor(&bleLikeConn{})) {
 			t.Error("a BTP connection carries large messages")
 		}
-		if routeCarriesLargeMessages(nil) {
+		if carriesLargeMessages(nil) {
 			t.Error("no route carries large messages")
 		}
 	})
@@ -139,7 +139,7 @@ func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		peerConn := memPeer(t, nw)
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), routeOf(peerConn.LocalAddr())); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 		id := uint16(srv.id.Load())

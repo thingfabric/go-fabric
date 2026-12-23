@@ -21,12 +21,15 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -203,7 +206,7 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}
-		if err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, body, false); err != nil {
+		if err := b.sendReply(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, body); err != nil {
 			t.Fatalf("sendReplyOpts: %v", err)
 		}
 
@@ -232,7 +235,7 @@ func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 
 		requestHdr := &message.Header{SessionID: 7, MessageCounter: 42}
 		requestProto := message.ProtocolHeader{ExchangeID: 1, ProtocolID: im.InteractionModelProtocolID}
-		err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, []byte{0x15, 0x18}, false)
+		err := b.sendReply(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, []byte{0x15, 0x18})
 		if err == nil {
 			t.Fatal("sendReplyOpts succeeded on a closed session")
 		}
@@ -243,28 +246,28 @@ func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 	})
 }
 
-// TestOperationalSessionLookup_ActivityMarkers pins the adapter half: the
-// SessionResolvers.MarkActiveRx and MarkActiveTx closures receive the session id, and an adapter built
-// without them degrades to a no-op (the capability type-assertion in
-// [Bridge.notifySessionActivity] still matches, so the methods themselves
-// must be nil-safe).
+// TestOperationalSessionLookup_ActivityMarkers pins the adapter half: a
+// message in and one out move the marks of the session's entry, the peer's
+// activity by the first alone.
 func TestOperationalSessionLookup_ActivityMarkers(t *testing.T) {
 	t.Parallel()
-	var gotRx, gotTx []uint16
-	l := mustSessionLookup(t, noSession, noDescriptor, SessionResolvers{
-		MarkActiveRx: func(id datatype.SessionID) { gotRx = append(gotRx, uint16(id)) },
-		MarkActiveTx: func(id datatype.SessionID) { gotTx = append(gotTx, uint16(id)) },
-	})
-	l.MarkActiveRx(7)
-	l.MarkActiveTx(9)
-	if len(gotRx) != 1 || gotRx[0] != 7 {
-		t.Errorf("rx closure calls = %v, want [7]", gotRx)
+	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
+	mgr := operational.NewManager()
+	mgr.SetClock(clk)
+	e, err := openPaseFresh(mgr, 1, 2, 0, make([]byte, 16))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(gotTx) != 1 || gotTx[0] != 9 {
-		t.Errorf("tx closure calls = %v, want [9]", gotTx)
+	l := NewOperationalSessionLookup(mgr)
+	clk.Advance(time.Second)
+	l.MarkActiveRx(e.SessionID())
+	heard := clk.Now()
+	if !e.LastPeerActivity().Equal(heard) || !e.LastActivity().Equal(heard) {
+		t.Errorf("after a message in: activity %v, peer's %v; want %v", e.LastActivity(), e.LastPeerActivity(), heard)
 	}
-
-	bare := mustSessionLookup(t, noSession, noDescriptor, SessionResolvers{})
-	bare.MarkActiveRx(1) // must not panic
-	bare.MarkActiveTx(1) // must not panic
+	clk.Advance(time.Second)
+	l.MarkActiveTx(e.SessionID())
+	if !e.LastPeerActivity().Equal(heard) || !e.LastActivity().Equal(clk.Now()) {
+		t.Errorf("after a message out: activity %v, peer's %v; want %v, %v", e.LastActivity(), e.LastPeerActivity(), clk.Now(), heard)
+	}
 }

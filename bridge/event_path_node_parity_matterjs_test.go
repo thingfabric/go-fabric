@@ -126,8 +126,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}
@@ -159,7 +158,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2203, Initiator: true}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		if err := b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req); err != nil {
+		if err := b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req); err != nil {
 			t.Fatalf("dispatchReadRequest: %v", err)
 		}
 		rd := readEventReport(t, peerConn, peerSess)

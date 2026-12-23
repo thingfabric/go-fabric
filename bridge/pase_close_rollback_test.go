@@ -98,7 +98,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			return entryDescriptor(e), true
 		}
 		return SessionDescriptor{}, false
-	}, SessionResolvers{}))
+	}))
 
 	secret := []byte("pase-shared-secret")
 	paseStake, err := mgr.AllocateStake()
@@ -166,7 +166,7 @@ func (r *rollbackRig) sendOver(t *testing.T, pase bool, payload []byte) error {
 	}
 	return r.b.dispatch(context.Background(), encryptIMFromPeer(t, peer, datatype.SessionID(session), message.ProtocolHeader{
 		Opcode: im.OpcodeInvokeRequest, ExchangeID: r.exchange, Initiator: true, NeedsAck: true,
-	}, payload), r.peerAddr)
+	}, payload), routeOf(r.peerAddr))
 }
 
 // invokeResponsesOn counts the InvokeResponses among got that went out on

@@ -104,7 +104,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, rs, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
+		m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		changed = nil
 
@@ -166,7 +166,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, _, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
+		m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		if err := m.Close(sub.ID); err != nil {
 			t.Fatal(err)

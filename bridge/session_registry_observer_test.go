@@ -42,7 +42,7 @@ func (r *registryObserverRig) open(t *testing.T) datatype.SessionID {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.b.routes.storePeer(e.SessionID(), r.addr)
+	r.b.routes.storePeer(e.SessionID(), routeOf(r.addr))
 	return e.SessionID()
 }
 

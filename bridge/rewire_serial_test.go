@@ -7,6 +7,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	electricalpowermeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
@@ -109,18 +110,13 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 		// The second re-wiring starts inside the first one's registration;
 		// the first goes on once the second finished or waits for it.
 		second := make(chan struct{})
-		queued := make(chan struct{}, 1)
-		r.b.wiring.setRewireQueuedHook(func() { queued <- struct{}{} })
 		g.gmu.Lock()
 		g.onRegister = func() {
 			go func() {
 				r.b.rewireMeasurementListeners()
 				close(second)
 			}()
-			select {
-			case <-second:
-			case <-queued:
-			}
+			synctest.Wait()
 		}
 		g.gmu.Unlock()
 		r.b.rewireMeasurementListeners()

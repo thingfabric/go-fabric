@@ -23,8 +23,8 @@ import (
 )
 
 // writerEncodes reports whether the bridge's attribute value writer
-// (bridge/reply.go defaultAttributeValueWriter: its hand-written
-// residualValue cases, then cluster/wire.AttributeValueWriter) encodes a
+// (bridge/reply.go defaultAttributeValueWriter, over
+// cluster/wire.AttributeValueWriter) encodes a
 // non-null value of v's type as itself, through the exported predicate
 // bridge.EncodesAttributeValue. A value of a type no writer knows is
 // unencodable, and its path answers FAILURE.

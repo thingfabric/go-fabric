@@ -167,8 +167,8 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				continue
 			}
 			ev := evs[0]
-			if ev.FabricIndex != gh.fabric || ev.GroupcastTestResult != row.result || ev.GroupID != nil ||
-				ev.EndpointID != nil || ev.AccessAllowed != nil || !slices.Equal(ev.DestinationIPAddress, row.dest) {
+			if ev.FabricIndex != gh.fabric || ev.GroupcastTestResult != row.result || ev.GroupId != nil ||
+				ev.EndpointId != nil || ev.AccessAllowed != nil || ev.DestinationIpAddress == nil || !slices.Equal(*ev.DestinationIpAddress, row.dest) {
 				t.Errorf("%s: event %+v, want result %d on fabric %d from %v without a group id", row.name, ev, row.result, gh.fabric, row.dest)
 			}
 		}

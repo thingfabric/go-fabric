@@ -29,7 +29,7 @@ func (s *sessionRoutes) lockFree() bool {
 
 // storePeer, loadPeer and deletePeer set, read and drop a session's route
 // entry as the receive path would, without the connection counts.
-func (s *sessionRoutes) storePeer(sid datatype.SessionID, addr net.Addr) {
+func (s *sessionRoutes) storePeer(sid datatype.SessionID, addr peerRoute) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.bound == nil {

@@ -275,74 +275,76 @@ type sigma2Outcome struct {
 // certificate chain is verified first, so nothing else of the certificate is
 // used before the fabric vouches for it; matter.js makes the same checks with
 // the chain last
-// (packages/protocol/src/session/case/CaseClient.ts:290-316 at effbe2151).
-func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (*sigma2Outcome, error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
+// (packages/protocol/src/session/case/CaseClient.ts:290-314 at effbe2151).
+func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (out *sigma2Outcome, err error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
 	// S2K, S3K, the salts that carry the IPK and the session-key material
-	// end with this step on every way out; a failure takes the shared
-	// secret with it ([zero]).
+	// end with this step on every way out; one without an outcome, a panic of
+	// the host's verifier or signer included, takes the shared secret with it
+	// ([zero]).
 	var sc scrub
 	defer sc.wipe()
 	var shared []byte
-	fail := func(err error) (*sigma2Outcome, error) {
-		secretHook("sharedSecret", shared)
-		zero(shared)
-		return nil, err
-	}
+	defer func() {
+		if out == nil {
+			secretHook("sharedSecret", shared)
+			zero(shared)
+		}
+	}()
 	sigma2, err := UnmarshalSigma2(sigma2Bytes)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	if err := validatePoint(sigma2.ResponderEphPubKey); err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	respECDH, err := ecdh.P256().NewPublicKey(sigma2.ResponderEphPubKey)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %v", ErrInvalidPoint, err)) //nolint:errorlint // intentional double-wrap
+		return nil, fmt.Errorf("%w: %v", ErrInvalidPoint, err) //nolint:errorlint // intentional double-wrap
 	}
 	shared, err = ecdhSharedSecret(ephPriv, respECDH)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	// S2K per Matter §4.14.2.3:
 	// salt = IPK || responderRandom || responderEphPubKey || SHA256(sigma1)
 	salt2 := sc.add("sigma2.salt", sigma2Salt(i.identity.IPK[:], sigma2.ResponderRandom[:], sigma2.ResponderEphPubKey, i.sigma1Bytes))
 	s2k, err := hkdfDerive(shared, salt2, HKDFInfoSigma2, SessionKeySize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sigma2.s2k", s2k)
 	// AES-CCM AAD is empty for Sigma2/Sigma3; the transcript binding rides
 	// in the salt (matter.js `crypto.decrypt(key, data, nonce)`).
 	cipher, err := aesccm.New(s2k)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	plain, err := cipher.Open(nil, nonceTBE2, sigma2.Encrypted2, nil)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %w", ErrUnauthenticated, err))
+		return nil, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
 	}
 	tbe2, err := unmarshalTBE2(plain)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	peer, err := i.verifier.Verify(tbe2.ResponderNOC, tbe2.ResponderICAC)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %w", ErrSignatureInvalid, err))
+		return nil, fmt.Errorf("%w: %w", ErrSignatureInvalid, err)
 	}
 	if err := verifyTranscript(peer.PublicKey, tbe2.Signature, tbe2.ResponderNOC, tbe2.ResponderICAC, sigma2.ResponderEphPubKey, i.ephPubBytes); err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	// matter.js CaseClient.ts:#doPair checks the NOC subject's node id
 	// and fabric id against the peer it set out to reach, after the
 	// signature and before Sigma3.
 	if peer.NodeID != i.peerNodeID {
-		return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID))
+		return nil, fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID)
 	}
 	if peer.FabricID != i.identity.FabricID {
-		return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID))
+		return nil, fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID)
 	}
 	// The responder's CATs, lifted from its now-authenticated NOC, are
 	// the subject CATs of requests it sends over this session
@@ -358,7 +360,7 @@ func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (*
 	// respEph) per Matter §4.14.2.3.
 	mySig, err := signTranscript(i.identity.Signer, i.identity.NOC, i.identity.ICAC, i.ephPubBytes, sigma2.ResponderEphPubKey)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	tbe3Bytes := marshalTBE3(TBE3Plaintext{
 		InitiatorNOC:  i.identity.NOC,
@@ -370,16 +372,16 @@ func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (*
 	salt3 := sc.add("sigma3.salt", sigma3Salt(i.identity.IPK[:], i.sigma1Bytes, sigma2Bytes))
 	s3k, err := hkdfDerive(shared, salt3, HKDFInfoSigma3, SessionKeySize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sigma3.s3k", s3k)
 	enc, err := aesccm.New(s3k)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	enc3, err := enc.Seal(nil, nonceTBE3, tbe3Bytes, nil)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sigma3Bytes := Sigma3{Encrypted3: enc3}.Marshal()
 
@@ -387,10 +389,10 @@ func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (*
 	finalSalt := sc.add("sessionKeys.salt", sessionKeysSalt(i.identity.IPK[:], i.sigma1Bytes, sigma2Bytes, sigma3Bytes))
 	final, err := hkdfDerive(shared, finalSalt, HKDFInfoSessionKeys, FinalKeyMaterialSize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sessionKeyMaterial", final)
-	out := &sigma2Outcome{
+	out = &sigma2Outcome{
 		sigma3: sigma3Bytes, peerSessionID: sigma2.ResponderSessionID, peerSessionParams: sigma2.SessionParams,
 		peerCATs: peerCATs, peerNOC: tbe2.ResponderNOC, shared: shared, resumptionID: tbe2.ResumptionID,
 	}

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // failingValueW625 is a host value whose EncodeTLV fails the way kind
@@ -176,7 +177,7 @@ func answerAndDecodeW625(t *testing.T, b *Bridge, peerConn deadlineConn) <-chan 
 				if s.report, err = im.UnmarshalReportDataTLV(tlv.NewDecoder(got[hdrLen+protoLen:]), nil, nil); err != nil {
 					return
 				}
-				b.signalStatusResponseRX(hdr.SessionID, proto.ExchangeID, proto.Initiator, contract.StatusSuccess)
+				b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, contract.StatusSuccess)
 			}
 			out <- s
 		}
@@ -251,7 +252,7 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
 				}}
-				if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
+				if err := b.dispatchReadRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, b.Dispatcher(), req); err != nil {
 					t.Fatalf("dispatchReadRequest: %v", err)
 				}
 				rd := nextSentW625(t, sent, im.OpcodeReportData).report
@@ -288,7 +289,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(600 + i)}
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(0x6260 + i)}
 				req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path, other}, MaxIntervalCeiling: 60}
-				if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+				if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 					t.Fatalf("handleSubscribeRequest: %v", err)
 				}
 				checkFailedAttributeW625(t, "priming", nextSentW625(t, sent, im.OpcodeReportData).report.Reports)
@@ -369,7 +370,7 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x6270 + i), Initiator: true}
 				attachPASETestPeer(t, b)
 				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
-				if err := b.dispatchInvokeRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
+				if err := b.dispatchInvokeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, failingInvokerW625{kind: kind}, req); err != nil {
 					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}
 				buf := make([]byte, 1500)
@@ -508,7 +509,7 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 800}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x6280, Initiator: true}
 		req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true}}}
-		if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{}, req); err != nil {
+		if err := b.dispatchReadRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, failingInvokerW625{}, req); err != nil {
 			t.Fatalf("dispatchReadRequest: %v", err)
 		}
 		evs := nextSentW625(t, sent, im.OpcodeReportData).report.EventReports

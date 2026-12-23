@@ -114,8 +114,7 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 // adapter, the second accepted inside the first's established-callback and
 // settled by the router between the first's step and the first's
 // settlement — another goroutine's schedule, reproduced in line. Each
-// awaits the initiator's Success for the session its own step installed;
-// the first, settled last, holds the adapter's one wait with its own id.
+// awaits the initiator's Success for the session its own step installed.
 func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -129,6 +128,7 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnCompletion(func(_ datatype.SessionID, completed bool) bool { return completed })
 
 		hdr2, proto2 := r.request(mrp.SCOpcodeSigma1, 0x7002)
 		var step2 stepResult
@@ -148,13 +148,13 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 			var err1 error
 			step1, err1 = a.step(caseAwaitSigma1, p)
 			// The second resume's goroutine settles before this one does.
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr2, proto2, nil, caseAwaitSigma1,
+			if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr2, proto2, nil, caseAwaitSigma1,
 				func([]byte) (stepResult, error) { return step2, err2 }); err != nil {
 				t.Errorf("handleCase (second): %v", err)
 			}
 			return step1, err1
 		}
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr1, proto1, first, caseAwaitSigma1, process1); err != nil {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr1, proto1, first, caseAwaitSigma1, process1); err != nil {
 			t.Fatalf("handleCase (first): %v", err)
 		}
 		if step2.reply.Opcode != mrp.SCOpcodeSigma2Resume || err2 != nil {
@@ -164,8 +164,13 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		if id1 == 0 || id2 == 0 || id1 == id2 {
 			t.Fatalf("installed %#x, %#x; want two sessions", id1, id2)
 		}
-		if got, ok := a.takeAwaitedResume(handshakeKeyOf(hdr1, proto1.ExchangeID)); !ok || got != id1 {
-			t.Fatalf("the first resume awaits %#x (%v); want its own session %#x (the second's is %#x)", got, ok, id1, id2)
+		for _, tc := range []struct {
+			key  HandshakeKey
+			want datatype.SessionID
+		}{{handshakeKeyOf(hdr1, proto1.ExchangeID), id1}, {handshakeKeyOf(hdr2, proto2.ExchangeID), id2}} {
+			if w := r.b.sc.resumeWaitOf(tc.key); w == nil || w.session != tc.want {
+				t.Errorf("exchange %#x awaits %+v; want its own session %#x", tc.key.ExchangeID, w, tc.want)
+			}
 		}
 	})
 }
@@ -205,7 +210,9 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	// returns the responder's id, once each (C5-h1b-A).
 	detached := 0
 	var released []uint16
-	a.bindProvider(func(bool) { detached++ }, nil)
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
+	p.OnEvict(func(HandshakeKey) { detached++ })
+	p.Resolve(HandshakeKey{InitiatorNodeID: 1, ExchangeID: 1})
 	a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 	taken, err := a.processSigma3(s3)
 	reply3 := taken.reply
@@ -228,8 +235,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if established || id != 0 {
 		t.Fatalf("adapter reads established %v (session %#x) after a step without a value", established, id)
 	}
-	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != a.staked {
-		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id %#x",
-			detached, released, a.staked)
+	if detached != 1 || len(released) != 1 || released[0] != 0x2001 {
+		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id 0x2001",
+			detached, released)
 	}
 }

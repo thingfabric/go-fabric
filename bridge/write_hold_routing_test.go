@@ -56,9 +56,11 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	now := time.Now()
 	holder := mrp.ExchangeKey{SessionID: 1, ExchangeID: 10}
 	other := mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}
-	if s := write(r.writeTransaction(holder, true, monoOf(now)), true); s != contract.StatusSuccess {
+	tx := r.writeTransaction(holder, true, monoOf(now))
+	if s := write(tx, true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
+	r.endWriteChunk(holder, tx, true, monoOf(now))
 	if s := write(r.writeTransaction(other, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("competing write %v, want BUSY", s)
 	}
@@ -90,7 +92,7 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	if s := write(tx, true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
-	r.endWriteChunk(holder, tx, true)
+	r.endWriteChunk(holder, tx, true, monoOf(now))
 	if s := write(r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("a competing write after the open write's chunk ended: %v, want BUSY", s)
 	}

@@ -36,6 +36,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -44,7 +45,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/datatype"
@@ -125,23 +125,23 @@ func (g *gcNode) leave(t *testing.T, fabric datatype.FabricIndex, groupID dataty
 }
 
 // membership is node.stateOf(GroupcastServer).membership.
-func (g *gcNode) membership(t *testing.T) []core.GroupcastMembershipStruct {
+func (g *gcNode) membership(t *testing.T) spec.List[groupcast.MembershipStruct] {
 	t.Helper()
 	v, ok := g.dev.Node().Root().Groupcast.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("Membership unreadable")
 	}
-	return v.([]core.GroupcastMembershipStruct)
+	return v.(spec.List[groupcast.MembershipStruct])
 }
 
-func (g *gcNode) member(t *testing.T, groupID datatype.GroupID) (core.GroupcastMembershipStruct, bool) {
+func (g *gcNode) member(t *testing.T, groupID datatype.GroupID) (groupcast.MembershipStruct, bool) {
 	t.Helper()
 	for _, m := range g.membership(t) {
-		if m.FabricIndex == g.fabric && m.GroupID == groupID {
+		if m.FabricIndex == g.fabric && m.GroupId == groupID {
 			return m, true
 		}
 	}
-	return core.GroupcastMembershipStruct{}, false
+	return groupcast.MembershipStruct{}, false
 }
 
 // groupProperties is node.stateOf(GroupcastServer).groupProperties of the
@@ -291,7 +291,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 		if got := g.address(t, 0x0001); !got.Equal(groups.IANAGroupcastAddress) {
 			t.Errorf("address after the replacement %v, want the IANA address", got)
 		}
-		if m, ok := g.member(t, 0x0001); !ok || m.KeySetID == nil || *m.KeySetID != 1 {
+		if m, ok := g.member(t, 0x0001); !ok || m.KeySetId != 1 {
 			t.Errorf("membership after the replacement %+v (%v), want key set 1", m, ok)
 		}
 		if err := g.site.Settle(parityCtx(t)); err != nil {
@@ -549,13 +549,13 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("clearing GroupKeyMap: %v", err)
 		}
-		if m, ok := g.member(t, 0x0202); !ok || m.KeySetID == nil || *m.KeySetID != groups.UnmappedKeySetID {
+		if m, ok := g.member(t, 0x0202); !ok || m.KeySetId != groups.UnmappedKeySetID {
 			t.Fatalf("before the reload: %+v (%v), want KeySetId 0xFFFF", m, ok)
 		}
 		if err := g.dev.Restart(parityCtx(t)); err != nil {
 			t.Fatal(err)
 		}
-		if m, ok := g.member(t, 0x0202); !ok || m.KeySetID == nil || *m.KeySetID != groups.UnmappedKeySetID {
+		if m, ok := g.member(t, 0x0202); !ok || m.KeySetId != groups.UnmappedKeySetID {
 			t.Errorf("after the reload: %+v (%v), want the member with KeySetId 0xFFFF", m, ok)
 		}
 	})
@@ -645,7 +645,7 @@ func TestGroupcastPersistenceParityMatterJS(t *testing.T) {
 		if got := g.groupProperties(t, g.fabric); !slices.Equal(got, []uint16{0x0101}) {
 			t.Errorf("groupProperties after the reload %v, want [0x0101]", got)
 		}
-		if m, ok := g.member(t, 0x0101); !ok || m.McastAddrPolicy != groups.PolicyIanaAddr {
+		if m, ok := g.member(t, 0x0101); !ok || m.McastAddrPolicy != groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr) {
 			t.Errorf("Membership derived after the reload %+v (%v)", m, ok)
 		}
 	})

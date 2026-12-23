@@ -12,7 +12,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -25,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -49,11 +49,10 @@ func buildMsgHdr(counter datatype.MessageCounter) *message.Header {
 
 // openPeerSocket opens a peer socket on n and returns it plus its
 // address; the socket closes with the test.
-func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
+func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, udpRoute) {
 	t.Helper()
 	conn := memPeer(t, n)
-	addr := conn.UDPAddr()
-	return conn, addr
+	return conn, udpRoute{conn.UDPAddr()}
 }
 
 // TestAckPump_NoTrackerNoOp verifies that without AttachAckTracker,
@@ -67,7 +66,7 @@ func TestAckPump_NoTrackerNoOp(t *testing.T) {
 		hdr := buildMsgHdr(1)
 		src := loopbackSrc()
 		// Must not panic.
-		b.owedInboundAck(src, hdr, proto)
+		b.owedInboundAck(inbound{src: src, hdr: hdr, proto: proto})
 		// No tracker → nothing due.
 		if n := b.runAckPumpOnce(time.Now()); n != 0 {
 			t.Errorf("runAckPumpOnce without tracker: want 0, got %d", n)
@@ -96,7 +95,7 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
 
-		b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 
 		n := b.runAckPumpOnce(time.Now())
 		if n != 1 {
@@ -171,7 +170,7 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 			SourceNodeID:    uint64(peerNodeID),
 		}
 
-		b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 		if n := b.runAckPumpOnce(time.Now()); n != 1 {
 			t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 		}
@@ -223,7 +222,7 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: uint64(ourNodeID)}
-		b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 		if n := b.runAckPumpOnce(time.Now()); n != 1 {
 			t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 		}
@@ -264,10 +263,10 @@ func TestAckPump_Discharge(t *testing.T) {
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
 
-		b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 		// Discharge before pump fires — simulates a piggybacked ACK on a reply.
 		// buildMsgHdr always sets SessionID 0, matching owedInboundAck's key.
-		b.dischargeOwedAck(0, exchangeID, true)
+		b.dischargeOwedAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: true})
 
 		if n := b.runAckPumpOnce(time.Now()); n != 0 {
 			t.Errorf("runAckPumpOnce after Discharge: want 0, got %d", n)
@@ -314,15 +313,15 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 		protoDischarged := buildNeedsAckProto(exchangeID, dischargeCounter)
 		hdrDischarged := &message.Header{SessionID: datatype.SessionID(dischargeSession), MessageCounter: dischargeCounter}
 
-		b.owedInboundAck(addrSurvivor, hdrSurvivor, protoSurvivor)
-		b.owedInboundAck(addrDischarged, hdrDischarged, protoDischarged)
+		b.owedInboundAck(inbound{src: addrSurvivor, hdr: hdrSurvivor, proto: protoSurvivor})
+		b.owedInboundAck(inbound{src: addrDischarged, hdr: hdrDischarged, proto: protoDischarged})
 
 		if got := tracker.Pending(); got != 2 {
 			t.Fatalf("Pending() = %d after two sessions on the same exchange, want 2", got)
 		}
 
 		// Discharge session 99's obligation — session 0's must survive intact.
-		b.dischargeOwedAck(datatype.SessionID(dischargeSession), exchangeID, true)
+		b.dischargeOwedAck(mrp.ExchangeKey{SessionID: datatype.SessionID(dischargeSession), ExchangeID: exchangeID, Initiator: true})
 		if got := tracker.Pending(); got != 1 {
 			t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
 		}
@@ -416,7 +415,7 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 				)
 				proto := buildNeedsAckProto(exchangeID, msgCounter)
 				proto.Initiator = tc.peerInitiator
-				b.owedInboundAck(peerAddr, buildMsgHdr(msgCounter), proto)
+				b.owedInboundAck(inbound{src: peerAddr, hdr: buildMsgHdr(msgCounter), proto: proto})
 				if n := b.runAckPumpOnce(time.Now()); n != 1 {
 					t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 				}
@@ -461,7 +460,7 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 		for i, exchangeID := range []uint16{1, 2} {
 			proto := buildNeedsAckProto(datatype.ExchangeID(exchangeID), datatype.MessageCounter(100+i))
 			hdr := buildMsgHdr(datatype.MessageCounter(100 + i))
-			b.owedInboundAck(peerAddr, hdr, proto)
+			b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 		}
 
 		if n := b.runAckPumpOnce(time.Now()); n != 2 {
@@ -501,10 +500,12 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false}, msgCounter, time.Now())
 		before := sock.writes.Load()
 
-		// Pump should drain the obligation (returns 1) but not send to any peer.
-		n := b.runAckPumpOnce(time.Now())
-		if n != 1 {
-			t.Errorf("runAckPumpOnce: want 1 (drained), got %d", n)
+		// The pass drains the obligation and sends nothing: it emitted none.
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("runAckPumpOnce = %d for an obligation without a route, want 0 emitted", n)
+		}
+		if n := tracker.Pending(); n != 0 {
+			t.Errorf("%d obligations left after the pass, want 0", n)
 		}
 		if sent := sock.writes.Load() - before; sent != 0 {
 			t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
@@ -566,7 +567,7 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := buildMsgHdr(msgCounter)
 
-		b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(inbound{src: peerAddr, hdr: hdr, proto: proto})
 
 		// Negative control: the grace window has not elapsed, so an immediate
 		// pump pass must emit nothing.
@@ -575,7 +576,7 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 		}
 
 		// Simulate the duplicate-retransmit path: expedite, then pump.
-		b.expediteDuplicateAck(0, exchangeID, true)
+		b.expediteDuplicateAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: true})
 		if n := b.runAckPumpOnce(time.Now()); n != 1 {
 			t.Fatalf("runAckPumpOnce after expedite: want 1, got %d", n)
 		}
@@ -616,7 +617,7 @@ func TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp(t *testing.T) {
 		tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
 		b.AttachAckTracker(tracker)
 
-		b.expediteDuplicateAck(0, 4242, true)
+		b.expediteDuplicateAck(mrp.ExchangeKey{SessionID: 0, ExchangeID: 4242, Initiator: true})
 		if n := b.runAckPumpOnce(time.Now()); n != 0 {
 			t.Errorf("runAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
 		}
@@ -707,7 +708,7 @@ func TestAckPump_SleepsWhileIdle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b, fake, tracker := startIdlePump(t)
-		b.owedInboundAck(loopbackSrc(), buildMsgHdr(9), buildNeedsAckProto(9, 9))
+		b.owedInboundAck(inbound{src: loopbackSrc(), hdr: buildMsgHdr(9), proto: buildNeedsAckProto(9, 9)})
 		requireTicker(t, fake, "an owed acknowledgement")
 		fake.Advance(ackPumpInterval)
 		synctest.Wait()
@@ -740,7 +741,7 @@ func TestAckPump_TimedRequestWakesThePump(t *testing.T) {
 		b, fake, _ := startIdlePump(t)
 		hdr := &message.Header{SessionID: 0x20, MessageCounter: 5}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeTimedRequest, ExchangeID: 11, Initiator: true, NeedsAck: true}
-		_ = b.dispatchTimedRequest(loopbackSrc(), hdr, proto, im.TimedRequest{TimeoutMs: 1000})
+		_ = b.dispatchTimedRequest(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, im.TimedRequest{TimeoutMs: 1000})
 		requireTicker(t, fake, "a timed deadline")
 	})
 }
@@ -768,7 +769,7 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 				b.AttachAckTracker(mrp.NewAckTracker(0))
 				peerConn, peerAddr := openPeerSocket(t, nw)
 				defer peerConn.Close()
-				b.owedInboundAck(peerAddr, &c.hdr, buildNeedsAckProto(88, c.hdr.MessageCounter))
+				b.owedInboundAck(inbound{src: peerAddr, hdr: &c.hdr, proto: buildNeedsAckProto(88, c.hdr.MessageCounter)})
 				if n := b.runAckPumpOnce(time.Now().Add(time.Second)); n != 1 {
 					t.Fatalf("runAckPumpOnce = %d, want 1", n)
 				}
@@ -835,12 +836,8 @@ type wakingPeer struct {
 
 func (p wakingPeer) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == p.sid }
 
-func (p wakingPeer) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
-	return 7 * time.Second, 300 * time.Millisecond, 200 * time.Millisecond, true, id == p.sid
-}
-
-func (p wakingPeer) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
-	return time.Duration(p.base.Load()), id == p.sid
+func (p wakingPeer) PeerMRPSchedule(id datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule{Idle: time.Duration(p.base.Load()), Active: 300 * time.Millisecond, Threshold: 200 * time.Millisecond}, id == p.sid
 }
 
 // TestAckPump_LivenessKickWakesThePump: the kick schedules the outstanding

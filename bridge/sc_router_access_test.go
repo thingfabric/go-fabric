@@ -93,3 +93,17 @@ func (r *scRouter) paseStepsRunning() int {
 	defer r.mu.Unlock()
 	return len(r.paseSteps)
 }
+
+// resumeWaitOf is the wait for the initiator's Success on key, nil for none.
+func (r *scRouter) resumeWaitOf(key HandshakeKey) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.resumes[key]
+}
+
+// resumeWaits is the number of resumed sessions that wait.
+func (r *scRouter) resumeWaits() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.resumes)
+}

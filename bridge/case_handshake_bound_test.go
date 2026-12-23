@@ -73,7 +73,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 		if !ok {
 			t.Fatalf("Resolve %d: no adapter", i)
 		}
-		a.sigma1BeganHandshake() // its Sigma1 began a handshake
+		a.place.began() // its Sigma1 began a handshake
 
 	}
 	if got := p.Active(); got != maxCaseHandshakes {

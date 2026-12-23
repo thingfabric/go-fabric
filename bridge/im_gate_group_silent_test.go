@@ -42,7 +42,7 @@ func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 			if got := classifyIMOpcode(proto.Opcode, hdr.SessionType, hdr.SessionID); got != imGateRejectGroupSession {
 				t.Fatalf("opcode %#x: gate = %v, want imGateRejectGroupSession", opcode, got)
 			}
-			if err := b.handleIMOpcode(context.Background(), peerAddr, hdr, proto, nil); err != nil {
+			if err := b.handleIMOpcode(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, nil); err != nil {
 				t.Errorf("opcode %#x: handleIMOpcode = %v, want nil (dropped)", opcode, err)
 			}
 		}

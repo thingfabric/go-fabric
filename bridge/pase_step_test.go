@@ -186,7 +186,7 @@ func TestUnnamedSessionGoesWithItsWindow(t *testing.T) {
 		r := newLaterWindow(t)
 		openAdmin(t, r.w)
 		r.reg.open(0x11)
-		r.b.gate.markClosing([]datatype.SessionID{0x11}) // leaves the gate open
+		r.b.gate.closing().begin([]datatype.SessionID{0x11}, false) // leaves the gate open
 		h := &lastStep{id: 0x22, establish: func() error { r.reg.open(0x22); return nil }}
 		h.after = func() { r.b.AttachPaseHandlerProvider(nil) }
 		r.b.attachSharedPaseHandler(unnamedStep{h})

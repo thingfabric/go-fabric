@@ -72,7 +72,7 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 	t.Helper()
 	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a.cfg.Rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest (priming): %v", err)
@@ -89,7 +89,7 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a.cfg.Rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 
 	opcode, body, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5)))
@@ -120,7 +120,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a.cfg.Rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
@@ -188,7 +188,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a.cfg.Rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		const exchangeID = uint16(7)

@@ -122,37 +122,6 @@ type groupcastTestingRequest struct {
 	DurationSeconds *uint16
 }
 
-// GroupcastMembershipStruct is one Membership entry (MembershipStruct). The
-// server sets KeySetID on every entry; the dispatcher withholds it — a
-// fabric-sensitive field — from a request of another fabric. A nil
-// KeySetID is left out by the bridge's writer.
-type GroupcastMembershipStruct struct {
-	GroupID         datatype.GroupID
-	Endpoints       []datatype.EndpointNumber
-	KeySetID        *uint16
-	HasAuxiliaryACL bool
-	McastAddrPolicy uint8
-	FabricIndex     datatype.FabricIndex
-}
-
-// GroupcastTestingEvent is the GroupcastTesting event (access "S A"). Every
-// field but GroupcastTestResult and FabricIndex is optional; nil leaves it
-// out. The two addresses are 16-byte IPv6 addresses.
-type GroupcastTestingEvent struct {
-	SourceIPAddress      []byte
-	DestinationIPAddress []byte
-	GroupID              *datatype.GroupID
-	EndpointID           *datatype.EndpointNumber
-	ClusterID            *datatype.ClusterID
-	ElementID            *datatype.CommandID
-	AccessAllowed        *bool
-	GroupcastTestResult  groupcastdef.GroupcastTestResultEnum
-	FabricIndex          datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e GroupcastTestingEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
-
 // A Groupcast command answers with a status (a StatusResponseError in
 // matter.js).
 
@@ -376,18 +345,17 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		if err != nil {
 			return nil, false
 		}
-		out := []GroupcastMembershipStruct{}
+		// Every entry names its key set; the dispatcher withholds it, a
+		// fabric-sensitive field, from a request of another fabric.
+		out := spec.List[groupcastdef.MembershipStruct]{}
 		for _, m := range ms {
 			if filtered && !local && m.FabricIndex != fabric {
 				continue
 			}
-			e := GroupcastMembershipStruct{
-				GroupID: m.GroupID, Endpoints: m.Endpoints, HasAuxiliaryACL: m.HasAuxiliaryACL,
-				McastAddrPolicy: m.McastAddrPolicy, FabricIndex: m.FabricIndex,
-			}
-			ks := m.KeySetID
-			e.KeySetID = &ks
-			out = append(out, e)
+			out = append(out, groupcastdef.MembershipStruct{
+				GroupId: m.GroupID, Endpoints: &m.Endpoints, KeySetId: m.KeySetID, HasAuxiliaryAcl: &m.HasAuxiliaryACL,
+				McastAddrPolicy: groupcastdef.MulticastAddrPolicyEnum(m.McastAddrPolicy), FabricIndex: m.FabricIndex,
+			})
 		}
 		return out, true
 	case groupcastAttrMaxMembershipCount:
@@ -1039,31 +1007,31 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 		}
 	}
 	if rejected {
-		emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, GroupcastTestingEvent{
-			SourceIPAddress:      ipv6EventAddress(ev.SourceIP),
-			DestinationIPAddress: ipv6EventAddress(dest),
+		emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, groupcastdef.GroupcastTestingEvent{
+			SourceIpAddress:      ipv6EventAddress(ev.SourceIP),
+			DestinationIpAddress: ipv6EventAddress(dest),
 			GroupcastTestResult:  ev.ResultFor(fut),
 			FabricIndex:          fut,
 		}, contract.EventPriorityInfo)
 		return
 	}
-	out := GroupcastTestingEvent{
-		SourceIPAddress:      ipv6EventAddress(ev.SourceIP),
-		DestinationIPAddress: ipv6EventAddress(dest),
+	out := groupcastdef.GroupcastTestingEvent{
+		SourceIpAddress:      ipv6EventAddress(ev.SourceIP),
+		DestinationIpAddress: ipv6EventAddress(dest),
 		GroupcastTestResult:  ev.Result,
 		AccessAllowed:        ev.AccessAllowed,
 		FabricIndex:          fut,
 	}
 	if ev.HasGroupID {
 		gid := ev.GroupID
-		out.GroupID = &gid
+		out.GroupId = &gid
 	}
 	if ev.HasPath {
-		cl, el := ev.ClusterID, ev.ElementID
-		out.ClusterID, out.ElementID = &cl, &el
+		cl, el := ev.ClusterID, uint32(ev.ElementID)
+		out.ClusterId, out.ElementId = &cl, &el
 		if ev.HasEndpoint {
 			ep := ev.EndpointID
-			out.EndpointID = &ep
+			out.EndpointId = &ep
 		}
 	}
 	emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, out, contract.EventPriorityInfo)
@@ -1071,7 +1039,7 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 
 // ipv6EventAddress is the 16-byte ipv6adr of an IPv6 address; an IPv4
 // sender has none. Mirrors matter.js toIpv6EventAddress.
-func ipv6EventAddress(ip net.IP) []byte {
+func ipv6EventAddress(ip net.IP) *[]byte {
 	if ip == nil || ip.To4() != nil {
 		return nil
 	}
@@ -1079,7 +1047,8 @@ func ipv6EventAddress(ip net.IP) []byte {
 	if v6 == nil {
 		return nil
 	}
-	return slices.Clone([]byte(v6))
+	out := slices.Clone([]byte(v6))
+	return &out
 }
 
 // Close stops a running GroupcastTesting period and its report listener.

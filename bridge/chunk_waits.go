@@ -203,7 +203,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 // chunk loop waiting on one returns [errChunkWaitAborted] at once.
 func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
 	for key := range onSession(&b.routing.statusResponseWaits, sessionID) {
-		b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)
+		b.disarmStatusResponseWait(key)
 	}
 }
 

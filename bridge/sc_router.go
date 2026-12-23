@@ -26,7 +26,7 @@ import (
 // Bridge and no port is called under it. Under it the router arms and
 // stops a record's deadline on the host's clock — whose expiry calls the
 // host after mu is released — and reads whether a record's adapter is
-// still held by its provider ([CaseAdapter.heldByProvider], the adapter's
+// still held by its provider ([CaseAdapter.heldByProvider], the provider's
 // own lock), as both ran under the Bridge's mu before. "Check a Sigma1 and
 // make its record" ([scRouter.markSigma1]) and "check the PASE claim and
 // take it" ([scRouter.claimPase]) are each one critical section.
@@ -110,6 +110,8 @@ type scRouter struct {
 	// alone, :593-596), and a message whose id the pending reply
 	// acknowledges gets that reply again (:525-533).
 	sigma1Replied map[HandshakeKey]sigma1Record
+	// resumes holds the resumed sessions that wait for the initiator's Success.
+	resumes map[HandshakeKey]*resumeWait
 	// sigma1Seq numbers the Sigma1 records in the order they were made,
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
 	// by mu.
@@ -136,6 +138,7 @@ func (r *scRouter) init() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sigma1Replied = make(map[HandshakeKey]sigma1Record)
+	r.resumes = make(map[HandshakeKey]*resumeWait)
 }
 
 // hasStandingPase reports that the PASE acceptor is one the host attached
@@ -402,6 +405,116 @@ func (r *scRouter) freeClaimLocked() *handshakeTrace {
 	t := r.paseTrace
 	r.paseInFlight, r.paseInFlightSince, r.paseTrace = HandshakeKey{}, time.Time{}, nil
 	return t
+}
+
+// resumeWait is the wait of a resumed session, which the host installed
+// establishing ([CaseAdapter.completesEstablishment]), for the initiator's
+// Success on the exchange its Sigma2_Resume went out on. Every wait has a
+// deadline ([Bridge.awaitResume]), so none stays. The router's mu guards timer and
+// acked.
+type resumeWait struct {
+	// adapter is the one whose step installed session.
+	adapter *CaseAdapter
+	session datatype.SessionID
+	// timer ends the wait at its deadline, once armed.
+	timer clock.Timer
+	// acked is set once the Sigma2_Resume was acknowledged.
+	acked bool
+}
+
+func (w *resumeWait) stopLocked() {
+	if w.timer != nil {
+		w.timer.Stop()
+	}
+}
+
+// awaitSuccess makes w the wait of the handshake key and returns the one it
+// replaces, nil for none.
+func (r *scRouter) awaitSuccess(key HandshakeKey, w *resumeWait) (replaced *resumeWait) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	replaced = r.resumes[key]
+	if replaced != nil {
+		replaced.stopLocked()
+	}
+	r.resumes[key] = w
+	return replaced
+}
+
+// resumeOfRecordLocked is the wait of the handshake key while the router holds
+// its record, nil for none. The caller holds r.mu.
+func (r *scRouter) resumeOfRecordLocked(key HandshakeKey) *resumeWait {
+	if _, held := r.sigma1Replied[key]; !held {
+		return nil
+	}
+	return r.resumes[key]
+}
+
+// endResumeLocked takes key's wait out. The caller holds r.mu.
+func (r *scRouter) endResumeLocked(key HandshakeKey, w *resumeWait) {
+	w.stopLocked()
+	delete(r.resumes, key)
+}
+
+// takeResume ends the wait of the handshake key, whose record the router holds,
+// and returns it, once; nil for none.
+func (r *scRouter) takeResume(key HandshakeKey) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w := r.resumeOfRecordLocked(key)
+	if w != nil {
+		r.endResumeLocked(key, w)
+	}
+	return w
+}
+
+// endResume ends the wait w of the handshake key and reports whether it was
+// still that.
+func (r *scRouter) endResume(key HandshakeKey, w *resumeWait) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.resumes[key] != w {
+		return false
+	}
+	r.endResumeLocked(key, w)
+	return true
+}
+
+// resumeAcked is the wait of the handshake key at the first acknowledgement of
+// its Sigma2_Resume, nil for none and for every further one.
+func (r *scRouter) resumeAcked(key HandshakeKey) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w := r.resumeOfRecordLocked(key)
+	if w == nil || w.acked {
+		return nil
+	}
+	w.acked = true
+	return w
+}
+
+// awaitsSuccess reports whether a resumed session of the handshake key waits
+// for the initiator's Success.
+func (r *scRouter) awaitsSuccess(key HandshakeKey) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.resumes[key] != nil
+}
+
+// armResume (re)starts the deadline of the wait w of the handshake key: once d
+// passed on clk the wait ends, and expire runs.
+func (r *scRouter) armResume(key HandshakeKey, w *resumeWait, clk clock.Clock, d time.Duration, expire func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.resumes[key] != w {
+		return
+	}
+	w.stopLocked()
+	w.timer = clk.AfterFunc(d, func() {
+		if r.endResume(key, w) {
+			expire()
+		}
+	})
 }
 
 // sigma1Held reports whether a record of the handshake key is held.

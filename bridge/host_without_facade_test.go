@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -73,33 +72,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 
 	b.AttachACLLister(endpoint.UnenforcedACL{})
 	sessions := r.sessions
-	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return nil, false
-		}
-		return e.Session(), true
-	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session() == nil {
-			return bridge.SessionDescriptor{}, false
-		}
-		mode := datatype.AuthModeCASE
-		if e.IsPASE() {
-			mode = datatype.AuthModePASE
-		}
-		return bridge.SessionDescriptor{
-			AuthMode:    mode,
-			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session().PeerNodeID(),
-			PeerCATs:    e.Session().PeerCATs(),
-			LocalNodeID: e.Session().LocalNodeID(),
-		}, true
-	}, bridge.SessionResolvers{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSessionLookup(lookup)
+	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(sessions))
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
 	// The subscription manager, whose sessions' subscriptions end with the
 	// session: registered before the attach, its observer runs before the

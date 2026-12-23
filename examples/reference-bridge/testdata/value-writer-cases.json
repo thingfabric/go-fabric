@@ -651,6 +651,28 @@
     },
     {
       "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics.NetworkInterface]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0033/0x0000"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/groupcast.MembershipStruct]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0065/0x0000"
+      ]
+    },
+    {
+      "case": "default",
       "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring.ReplacementProductStruct]",
       "attributes": 2,
       "wire": {
@@ -975,6 +997,17 @@
     },
     {
       "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning.BasicCommissioningInfo",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0030/0x0001"
+      ]
+    },
+    {
+      "case": "default",
       "type": "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning.RegulatoryLocationTypeEnum",
       "attributes": 2,
       "wire": {
@@ -1089,49 +1122,11 @@
       "wire": {
         "equal": 176
       }
-    },
-    {
-      "case": "residualValue: []mattercore.GroupcastMembershipStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.GroupcastMembershipStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0065/0x0000"
-      ]
-    },
-    {
-      "case": "residualValue: []mattercore.NetworkInterfaceStruct",
-      "type": "[]thingfabric.dev/go-fabric/cluster/core.NetworkInterfaceStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0033/0x0000"
-      ]
-    },
-    {
-      "case": "residualValue: mattercore.BasicCommissioningInfoStruct",
-      "type": "thingfabric.dev/go-fabric/cluster/core.BasicCommissioningInfoStruct",
-      "attributes": 1,
-      "wire": {
-        "unencodable": 1
-      },
-      "paths": [
-        "0x0030/0x0001"
-      ]
     }
   ],
   "unreached": [
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
-    "defaultAttributeValueWriter: rawEncodedValue",
-    "residualValue: matterlock.LockOperationEvent",
-    "residualValue: mattercore.AccessControlEntryChangedEvent",
-    "residualValue: mattercore.AuxiliaryAccessUpdatedEvent",
-    "residualValue: mattercore.GroupcastTestingEvent",
-    "residualValue: mattercore.AccessControlExtensionChangedEvent"
+    "defaultAttributeValueWriter: rawEncodedValue"
   ]
 }

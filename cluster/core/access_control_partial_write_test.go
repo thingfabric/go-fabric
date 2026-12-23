@@ -22,7 +22,7 @@ import (
 type aclChanges struct{ types []acldef.ChangeTypeEnum }
 
 func (c *aclChanges) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, payload any, _ contract.EventPriority) {
-	if e, ok := payload.(core.AccessControlEntryChangedEvent); ok {
+	if e, ok := payload.(acldef.AccessControlEntryChangedEvent); ok {
 		c.types = append(c.types, e.ChangeType)
 	}
 }

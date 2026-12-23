@@ -45,7 +45,7 @@ func newIMPeer(t *testing.T, b *Bridge, n *memnet.Network) *imPeer {
 func (p *imPeer) send(exchange datatype.ExchangeID, opcode uint8, payload []byte) {
 	p.t.Helper()
 	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true})
-	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr()); err != nil {
+	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), routeOf(p.conn.LocalAddr())); err != nil {
 		p.t.Fatalf("dispatch: %v", err)
 	}
 }
@@ -238,7 +238,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 func (p *imPeer) sendReliable(exchange datatype.ExchangeID, opcode uint8, initiator bool, payload []byte) error {
 	p.t.Helper()
 	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: initiator, NeedsAck: true})
-	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr())
+	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), routeOf(p.conn.LocalAddr()))
 }
 
 // received collects what the bridge sends within wait: the number of

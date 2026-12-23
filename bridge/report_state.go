@@ -5,14 +5,12 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -80,13 +78,13 @@ func reportStateOf(sub *subscription.Subscription) *reportState {
 // subscribeTarget is the target of the subscription a SubscribeRequest asks
 // for. subject is the one the request was judged by: the ongoing reports are
 // authorised against the exact identity that opened the subscription.
-func subscribeTarget(src net.Addr, requestHdr *message.Header, subject contract.Subject) subTarget {
+func subscribeTarget(rx inbound, subject contract.Subject) subTarget {
 	subject.LargeMessage = false // each report's route says it ([Bridge.reportSubject])
 	return subTarget{
-		src:                 src,
-		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
-		peerSourceNodeID:    datatype.NodeID(requestHdr.SourceNodeID),
-		sessionID:           requestHdr.SessionID,
+		src:                 kept(rx.src),
+		hasPeerSourceNodeID: rx.hdr.HasSourceNodeID,
+		peerSourceNodeID:    datatype.NodeID(rx.hdr.SourceNodeID),
+		sessionID:           rx.hdr.SessionID,
 		subject:             subject,
 	}
 }
@@ -95,7 +93,7 @@ func subscribeTarget(src net.Addr, requestHdr *message.Header, subject contract.
 // ended, or when it has no route.
 func (s *reportState) current() (target subTarget, ok bool) {
 	target, ok = s.live()
-	return target, ok && !isNilRoute(target.src)
+	return target, ok && target.src != nil
 }
 
 // live is the target, routed or not; ok is false once the subscription ended.

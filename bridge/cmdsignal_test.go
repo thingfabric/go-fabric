@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport"
 )
 
 // hostStub is an OnOff server that holds no state of its own: every read
@@ -488,6 +489,21 @@ func TestObserveCommissioningInvoke(t *testing.T) {
 	}
 	if transportOf(nil) != "ip" {
 		t.Error("a nil route is not ip")
+	}
+}
+
+// TestPairingReportNamesTheTransportOfTheRoute: a message that arrived on a
+// BTP connection is reported as "ble", one over TCP or UDP as "ip".
+func TestPairingReportNamesTheTransportOfTheRoute(t *testing.T) {
+	t.Parallel()
+	b := &Bridge{}
+	for _, tc := range []struct {
+		conn transport.Conn
+		want string
+	}{{&bleLikeConn{}, "ble"}, {&fakeConn{}, "ip"}, {b.udpConn(loopbackSrc().UDPAddr), "ip"}} {
+		if got := transportOf(b.routeFor(tc.conn)); got != tc.want {
+			t.Errorf("transportOf(%T) = %q, want %q", tc.conn, got, tc.want)
+		}
 	}
 }
 

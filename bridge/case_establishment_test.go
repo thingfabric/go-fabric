@@ -304,8 +304,8 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			// The wait ends by entry while the Sigma2_Resume is still
 			// unacknowledged — as its deadline or a failure on another path
 			// ends it.
-			if id, byEntry := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 || !byEntry {
-				t.Fatalf("ended %#x by entry %v, want 0x2001 by entry", id, byEntry)
+			if id := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 {
+				t.Fatalf("ended %#x, want 0x2001", id)
 			}
 			// The id is free again; a later session may hold it. The give-up
 			// of the unacknowledged Sigma2_Resume must not close it.

@@ -112,7 +112,7 @@ func (b *Bridge) AttachSessionLookup(lookup SessionLookup) error {
 // [Bridge.handleDatagram] so tests can drive it without spinning up
 // a real UDP listener. Returns the first error encountered for
 // observability; the UDP handler discards it after logging.
-func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error { //nolint:funlen // one sequential receive pipeline; the initiated-exchange hook and the protocol switch read as one
+func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error { //nolint:funlen // one sequential receive pipeline; the initiated-exchange hook and the protocol switch read as one
 	// A group message is authenticated under an operational group key,
 	// not a session: it takes its own path before any unicast handling
 	// (matter.js ExchangeManager #receiveMessage branches on the session
@@ -137,7 +137,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 		// the way serialising unicast receive did (transport/udp Serve).
 		b.groupRx.Lock()
 		defer b.groupRx.Unlock()
-		return b.dispatchGroupMessage(ctx, buf, udpAddrOf(src))
+		return b.dispatchGroupMessage(ctx, buf, src)
 	}
 	// A unicast frame carrying the P bit is dropped before its header is
 	// read ([refuseUnicastPrivacy]).
@@ -187,7 +187,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// follows connectedhomeip's rule — every new message — so a peer
 	// whose address changed is reached again by its next message on any
 	// exchange (by_design BD-chip-SessionRouteByNewCounter).
-	if !duplicate && hdr.SessionID != 0 && !isNilRoute(src) {
+	if !duplicate && hdr.SessionID != 0 && src != nil {
 		b.bindSessionRoute(hdr.SessionID, src)
 	}
 	if len(plain) == 0 {
@@ -233,7 +233,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	if !duplicate {
 		turn := b.enterSessionTurn(hdr.SessionID)
 		defer b.exitSessionTurn(hdr.SessionID, turn)
-		if err := b.refuseNewMessage(src, &hdr, proto); err != nil {
+		if err := b.refuseNewMessage(inbound{src: src, hdr: &hdr, proto: proto}); err != nil {
 			return err
 		}
 	}
@@ -243,7 +243,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// arises within the grace window; sendReply paths discharge the
 	// obligation directly when they fire.
 	if proto.NeedsAck {
-		b.owedInboundAck(b.inboundAckRoute(src, &hdr, proto, duplicate), &hdr, proto)
+		b.owedInboundAck(inbound{src: b.inboundAckRoute(inbound{src: src, hdr: &hdr, proto: proto}, duplicate), hdr: &hdr, proto: proto})
 	}
 
 	// Authentic duplicate (MRP retransmit): we already ran the IM
@@ -262,7 +262,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// unless #kickRetransmissionForLiveness re-sent the pending message).
 	if duplicate {
 		if proto.NeedsAck && b.kickForLiveness(&hdr, proto) {
-			b.dischargeOwedAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
+			b.dischargeOwedAck(exchangeOf(&hdr, proto))
 			b.logger.DebugContext(ctx, "matter.rx.duplicate_kicked",
 				slog.String("src", srcString(src)),
 				slog.Int("session_id", int(hdr.SessionID)),
@@ -270,7 +270,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 				slog.Uint64("counter", uint64(hdr.MessageCounter)))
 			return nil
 		}
-		b.expediteDuplicateAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
+		b.expediteDuplicateAck(exchangeOf(&hdr, proto))
 		b.runAckPumpOnce(b.clk().Now())
 		b.logger.DebugContext(ctx, "matter.rx.duplicate_acked",
 			slog.String("src", srcString(src)),
@@ -301,7 +301,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 			if outbound.AckUnsecured(hk, proto.AckCounter) {
 				b.unsecuredReplyAcknowledged(hk)
 			}
-		case outbound.AckOnExchange(hdr.SessionID, proto.ExchangeID, roleOf(!proto.Initiator), proto.AckCounter):
+		case outbound.AckOnExchange(exchangeOf(&hdr, proto), proto.AckCounter):
 			b.releaseReportCounter(hdr.SessionID, proto.ExchangeID, proto.AckCounter)
 		}
 	}
@@ -348,7 +348,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 
 	switch proto.ProtocolID {
 	case im.InteractionModelProtocolID:
-		return b.handleIMOpcode(ctx, src, &hdr, proto, payload)
+		return b.handleIMOpcode(ctx, inbound{src: src, hdr: &hdr, proto: proto}, payload)
 	case mrp.SecureChannelProtocolID:
 		//nolint:contextcheck // secure-channel handshake (PASE/CASE) runs on the bridge handler context internally; the per-datagram dispatch + test harness keep a ctx-free signature
 		return b.dispatchSecureChannel(src, &hdr, proto, payload)
@@ -609,15 +609,15 @@ func (b *Bridge) unsecuredExchangeLive(key HandshakeKey) bool {
 // route the exchange already has, else the session's route (bound by new
 // messages only), else none — the obligation is then dropped by the pump,
 // and the peer's next new message repairs the route.
-func (b *Bridge) inboundAckRoute(src net.Addr, hdr *message.Header, proto message.ProtocolHeader, duplicate bool) net.Addr {
-	if !duplicate || hdr.SessionID == 0 || !routeUsesMRP(src) {
-		return src
+func (b *Bridge) inboundAckRoute(rx inbound, duplicate bool) peerRoute {
+	if !duplicate || rx.hdr.SessionID == 0 || !usesMRP(rx.src) {
+		return rx.src
 	}
-	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
-	if target, ok := b.replyRoute(key); ok && !isNilRoute(target.src) {
+	key := rx.exchange()
+	if target, ok := b.replyRoute(key); ok && target.src != nil {
 		return target.src
 	}
-	if addr, ok := b.routes.peerAddr(hdr.SessionID); ok && !isNilRoute(addr) {
+	if addr, ok := b.routes.peerAddr(rx.hdr.SessionID); ok && addr != nil {
 		return addr
 	}
 	return nil
@@ -744,19 +744,19 @@ func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 //     deadline is stamped into `exchangeRouting.timedDeadlines` and the
 //     matching follow-up Write/Invoke is gated against it via
 //     `Bridge.checkTimedGate` per Matter §8.7.
-func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
+func (b *Bridge) handleIMOpcode(ctx context.Context, rx inbound, payload []byte) error {
 	b.load.imReceived.Add(1)
-	b.countIM(ctx, contract.MetricIMReceived, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
-	switch classifyIMOpcode(proto.Opcode, requestHdr.SessionType, requestHdr.SessionID) {
+	b.countIM(ctx, contract.MetricIMReceived, rx.hdr.SessionID, rx.hdr.SessionType == message.SessionGroup)
+	switch classifyIMOpcode(rx.proto.Opcode, rx.hdr.SessionType, rx.hdr.SessionID) {
 	case imGateProceed:
-		if b.unsolicitedRequest(src, requestHdr, proto) {
+		if b.unsolicitedRequest(rx) {
 			return nil
 		}
 		// fall through to decode + dispatch below
 	case imGateAbsorbStatusResp:
-		return b.absorbStatusResponse(src, requestHdr, proto, payload)
+		return b.absorbStatusResponse(rx, payload)
 	case imGateRejectUnsupported:
-		return b.rejectUnsupportedOpcode(src, requestHdr, proto)
+		return b.rejectUnsupportedOpcode(rx)
 	case imGateRejectGroupSession:
 		// Dropped without a reply, as the live group path does
 		// ([Bridge.dispatchGroupMessage] — group datagrams leave the
@@ -767,14 +767,14 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		// :368-372, :472-474 at effbe2151); chip returns without one
 		// (src/app/InteractionModelEngine.cpp:1085-1092 at 043d5633).
 		b.logger.DebugContext(ctx, "matter.rx.im.group_reject",
-			slog.String("src", srcString(src)),
-			slog.Int("opcode", int(proto.Opcode)))
+			slog.String("src", srcString(rx.src)),
+			slog.Int("opcode", int(rx.proto.Opcode)))
 		return nil
 	case imGateDropUnsecured:
-		err := fmt.Errorf("%w: opcode=0x%02X", ErrUnsecuredIM, proto.Opcode)
+		err := fmt.Errorf("%w: opcode=0x%02X", ErrUnsecuredIM, rx.proto.Opcode)
 		b.logger.DebugContext(ctx, "matter.rx.im.unsecured",
-			slog.String("src", srcString(src)),
-			slog.Int("opcode", int(proto.Opcode)),
+			slog.String("src", srcString(rx.src)),
+			slog.Int("opcode", int(rx.proto.Opcode)),
 			slog.Any("err", err))
 		return err
 	}
@@ -782,32 +782,32 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
 		b.logger.DebugContext(ctx, "matter.rx.im.no_dispatcher",
-			slog.String("src", srcString(src)),
-			slog.Int("opcode", int(proto.Opcode)))
+			slog.String("src", srcString(rx.src)),
+			slog.Int("opcode", int(rx.proto.Opcode)))
 		return nil
 	}
 	// A request served is a server span (concept v16 §E), begun before
 	// the decode; without a tracer this is a nil check.
 	if b.obs.tracer.Load() != nil {
-		if name, ok := imServerSpanName(proto.Opcode); ok {
-			return b.serveIMTraced(ctx, name, src, requestHdr, proto, payload, dispatcher)
+		if name, ok := imServerSpanName(rx.proto.Opcode); ok {
+			return b.serveIMTraced(ctx, name, rx, payload, dispatcher)
 		}
 	}
-	return b.serveIMRequest(ctx, src, requestHdr, proto, payload, dispatcher)
+	return b.serveIMRequest(ctx, rx, payload, dispatcher)
 }
 
 // serveIMRequest decodes an IM request that passed handleIMOpcode's gates
 // and dispatches it to its arm against dispatcher.
-func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
+func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte, dispatcher im.Dispatcher) error {
 	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(payload)
-	switch proto.Opcode {
+	switch rx.proto.Opcode {
 	case im.OpcodeReadRequest:
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.read_decode", slog.Any("err", err))
 			t.noteDecodeError(err)
-			return b.replyDecodeError(src, requestHdr, proto, "read", err)
+			return b.replyDecodeError(rx, "read", err)
 		}
 		if t.recording() {
 			t.span.SetAttributes(
@@ -815,18 +815,18 @@ func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *m
 				slog.Int(contract.TraceEventPaths, len(req.EventRequests)),
 				slog.Bool(contract.TraceFabricFiltered, req.FabricFiltered))
 		}
-		return b.dispatchReadRequest(ctx, src, requestHdr, proto, dispatcher, req)
+		return b.dispatchReadRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeWriteRequest:
 		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
 				t.noteDecodeErrorStatus(contract.StatusInvalidAction)
-				b.suppressStatus(src, requestHdr, proto, "write_decode", contract.StatusInvalidAction)
+				b.suppressStatus(rx, "write_decode", contract.StatusInvalidAction)
 				return err
 			}
 			t.noteDecodeError(err)
-			return b.replyDecodeError(src, requestHdr, proto, "write", err)
+			return b.replyDecodeError(rx, "write", err)
 		}
 		if t.recording() {
 			t.span.SetAttributes(
@@ -834,18 +834,18 @@ func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *m
 				slog.Bool(contract.TraceTimed, req.TimedRequest),
 				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
-		return b.dispatchWriteRequest(ctx, src, requestHdr, proto, dispatcher, req)
+		return b.dispatchWriteRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeInvokeRequest:
 		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
 				t.noteDecodeErrorStatus(contract.StatusInvalidAction)
-				b.suppressStatus(src, requestHdr, proto, "invoke_decode", contract.StatusInvalidAction)
+				b.suppressStatus(rx, "invoke_decode", contract.StatusInvalidAction)
 				return err
 			}
 			t.noteDecodeError(err)
-			return b.replyDecodeError(src, requestHdr, proto, "invoke", err)
+			return b.replyDecodeError(rx, "invoke", err)
 		}
 		if t.recording() {
 			t.span.SetAttributes(
@@ -853,13 +853,13 @@ func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *m
 				slog.Bool(contract.TraceTimed, req.TimedRequest),
 				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
-		return b.dispatchInvokeRequest(ctx, src, requestHdr, proto, dispatcher, req)
+		return b.dispatchInvokeRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeSubscribeRequest:
 		req, err := im.UnmarshalSubscribeRequestTLV(dec)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.subscribe_decode", slog.Any("err", err))
 			t.noteDecodeError(err)
-			return b.replyDecodeError(src, requestHdr, proto, "subscribe", err)
+			return b.replyDecodeError(rx, "subscribe", err)
 		}
 		if t.recording() {
 			t.span.SetAttributes(
@@ -867,14 +867,14 @@ func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *m
 				slog.Int(contract.TraceEventPaths, len(req.EventRequests)),
 				slog.Bool(contract.TraceFabricFiltered, req.FabricFiltered))
 		}
-		return b.handleSubscribeRequest(ctx, src, requestHdr, proto, req)
+		return b.handleSubscribeRequest(ctx, rx, req)
 	case im.OpcodeTimedRequest:
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.timed_decode", slog.Any("err", err))
-			return b.replyDecodeError(src, requestHdr, proto, "timed", err)
+			return b.replyDecodeError(rx, "timed", err)
 		}
-		return b.dispatchTimedRequest(src, requestHdr, proto, req)
+		return b.dispatchTimedRequest(rx, req)
 	}
 	return nil
 }
@@ -890,15 +890,15 @@ func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *m
 // message that requires an ack is acknowledged and ignored; :497 sends the
 // standalone acknowledgement before the exchange closes, not after a
 // piggyback window).
-func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) bool {
-	if proto.Initiator {
+func (b *Bridge) unsolicitedRequest(rx inbound) bool {
+	if rx.proto.Initiator {
 		return false
 	}
-	b.ackUnansweredRequest(requestHdr, proto)
+	b.ackUnansweredRequest(rx)
 	b.logger.Debug("matter.rx.im.unsolicited",
-		slog.String("src", srcString(src)),
-		slog.Int("opcode", int(proto.Opcode)),
-		slog.Int("exchange_id", int(proto.ExchangeID)))
+		slog.String("src", srcString(rx.src)),
+		slog.Int("opcode", int(rx.proto.Opcode)),
+		slog.Int("exchange_id", int(rx.proto.ExchangeID)))
 	return true
 }
 
@@ -1017,22 +1017,22 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 // Timed requests have no such field.
 //
 // The status is the request's outcome on its span (concept v16 §E).
-func (b *Bridge) replyStatusUnlessSuppressed(ctx context.Context, suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+func (b *Bridge) replyStatusUnlessSuppressed(ctx context.Context, suppress bool, rx inbound, stage string, status contract.Status) error {
 	b.imTraceOf(ctx).noteStatus(status)
 	if suppress {
-		b.suppressStatus(src, requestHdr, proto, stage, status)
+		b.suppressStatus(rx, stage, status)
 		return nil
 	}
-	return b.replyTimedStatus(src, requestHdr, proto, stage, status)
+	return b.replyStatus(rx, stage, status)
 }
 
 // suppressStatus ends a suppressed request's transaction without a
 // StatusResponse; the acknowledgement it owes goes out
 // ([Bridge.ackUnansweredRequest]).
-func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) {
-	b.ackUnansweredRequest(requestHdr, proto)
+func (b *Bridge) suppressStatus(rx inbound, stage string, status contract.Status) {
+	b.ackUnansweredRequest(rx)
 	b.logger.Debug("matter.rx.im.status_suppressed",
-		slog.String("src", srcString(src)),
+		slog.String("src", srcString(rx.src)),
 		slog.String("stage", stage),
 		slog.String("status", status.String()))
 }
@@ -1048,28 +1048,27 @@ func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto 
 // discharged, it is never sent and the peer retransmits until the
 // duplicate is acknowledged. No-op when nothing is owed or no tracker is
 // wired.
-func (b *Bridge) ackUnansweredRequest(requestHdr *message.Header, proto message.ProtocolHeader) {
-	b.expediteDuplicateAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+func (b *Bridge) ackUnansweredRequest(rx inbound) {
+	b.expediteDuplicateAck(rx.exchange())
 	b.runAckPumpOnce(b.clk().Now())
 }
 
-// replyTimedStatus is the rejection path for a checkTimedGate hit. It
-// emits a StatusResponse with the supplied code and discharges the
-// owed ACK so the commissioner doesn't retransmit.
-func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+// replyStatus answers rx with a StatusResponse of status, which carries the
+// acknowledgement owed. op names what is refused, for the log.
+func (b *Bridge) replyStatus(rx inbound, op string, status contract.Status) error {
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
-		debugReplyError(b.logger, "encode_timed_"+stage, src, err)
+		debugReplyError(b.logger, "encode_status_"+op, rx.src, err)
 		return err
 	}
-	if err := b.sendReply(src, requestHdr, proto, im.OpcodeStatusResponse, body); err != nil {
-		debugReplyError(b.logger, "send_timed_"+stage, src, err)
+	if err := b.sendReply(rx, im.OpcodeStatusResponse, body); err != nil {
+		debugReplyError(b.logger, "send_status_"+op, rx.src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-	b.logger.Debug("matter.rx.im.timed_reject",
-		slog.String("src", srcString(src)),
-		slog.String("stage", stage),
+	b.dischargeOwedAck(rx.exchange())
+	b.logger.Debug("matter.rx.im.status_reply",
+		slog.String("src", srcString(rx.src)),
+		slog.String("op", op),
 		slog.String("status", status.String()))
 	return nil
 }
@@ -1094,7 +1093,7 @@ func protocolHeaderSize(p message.ProtocolHeader) int {
 // srcString defends against nil src — the udp.Handler signature
 // allows it on certain error paths.
 func srcString(src net.Addr) string {
-	if isNilRoute(src) {
+	if src == nil {
 		return "<nil>"
 	}
 	return src.String()
@@ -1277,17 +1276,17 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // StatusResponseError.of(error)?.code ?? Status.Failure for any error the
 // handling of a request throws. Found by the CHIP harness (TC-ACL-2.3 waited
 // ten seconds for a WriteResponse to a write it could not decode).
-func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, op string, decodeErr error) error {
+func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error {
 	status := im.StatusOf(decodeErr)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		return err
 	}
-	if err := b.sendReply(src, requestHdr, proto, im.OpcodeStatusResponse, body); err != nil {
-		debugReplyError(b.logger, "send_"+op+"_decode_status", src, err)
+	if err := b.sendReply(rx, im.OpcodeStatusResponse, body); err != nil {
+		debugReplyError(b.logger, "send_"+op+"_decode_status", rx.src, err)
 		return err
 	}
-	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
+	b.dischargeOwedAck(rx.exchange())
 	return decodeErr
 }
 
@@ -1315,31 +1314,31 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 // retransmissions of it are duplicates, acknowledged and never processed.
 // Called before [Bridge.owedInboundAck] and before the acknowledgement is
 // applied, so a refused message's acknowledgement clears nothing.
-func (b *Bridge) refuseUnacknowledging(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) error {
-	expected := b.outstandingOn(hdr, proto)
+func (b *Bridge) refuseUnacknowledging(rx inbound) error {
+	expected := b.outstandingOn(rx)
 	if len(expected) == 0 {
 		return nil
 	}
 	attrs := []any{
-		slog.String("src", srcString(src)),
-		slog.Int("session_id", int(hdr.SessionID)),
-		slog.Int("exchange_id", int(proto.ExchangeID)),
-		slog.Uint64("counter", uint64(hdr.MessageCounter)),
+		slog.String("src", srcString(rx.src)),
+		slog.Int("session_id", int(rx.hdr.SessionID)),
+		slog.Int("exchange_id", int(rx.proto.ExchangeID)),
+		slog.Uint64("counter", uint64(rx.hdr.MessageCounter)),
 	}
 	switch {
-	case !proto.HasAck:
+	case !rx.proto.HasAck:
 		b.logger.Debug("matter.rx.previous_ack_missing", attrs...)
-		return fmt.Errorf("%w: session=%d exchange=%d", errPreviousAckMissing, hdr.SessionID, proto.ExchangeID)
-	case slices.Contains(expected, proto.AckCounter):
+		return fmt.Errorf("%w: session=%d exchange=%d", errPreviousAckMissing, rx.hdr.SessionID, rx.proto.ExchangeID)
+	case slices.Contains(expected, rx.proto.AckCounter):
 		return nil
-	case isStandaloneAck(proto):
+	case isStandaloneAck(rx.proto):
 		return nil
 	default:
 		attrs = append(attrs,
 			slog.Uint64("expected", uint64(expected[len(expected)-1])),
-			slog.Uint64("ack_counter", uint64(proto.AckCounter)))
+			slog.Uint64("ack_counter", uint64(rx.proto.AckCounter)))
 		b.logger.Debug("matter.rx.incorrect_ack", attrs...)
-		return fmt.Errorf("%w: session=%d exchange=%d expected=%d received=%d", errIncorrectAck, hdr.SessionID, proto.ExchangeID, expected[len(expected)-1], proto.AckCounter)
+		return fmt.Errorf("%w: session=%d exchange=%d expected=%d received=%d", errIncorrectAck, rx.hdr.SessionID, rx.proto.ExchangeID, expected[len(expected)-1], rx.proto.AckCounter)
 	}
 }
 

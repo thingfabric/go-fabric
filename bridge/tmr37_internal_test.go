@@ -68,7 +68,6 @@ func TestTMR37(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		b.SetFabricCounter(func(context.Context) (int, error) { return 2, nil })
 		const holders = 256
 		ids := make([]uint16, 0, holders+1)

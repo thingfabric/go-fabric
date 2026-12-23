@@ -365,41 +365,27 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) error {
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
+		exchange: reportExchangeKey(target.sessionID, target.exchangeID),
 		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
-			if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
+			if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {
 				chunkTarget.hasAck, chunkTarget.ackCounter = true, counter
 			}
 			return b.sendUnsolicitedIM(chunkTarget, im.OpcodeReportData, body)
 		},
 		done: b.handlerContext().Done(),
 	}
-	chunk, have, err := chunker.Next()
-	if err != nil {
+	first, have, err := chunker.Next()
+	if err != nil || !have {
 		return err
 	}
-	for i := 0; have; i++ {
-		body, err := EncodeReportData(chunk)
-		if err != nil {
-			return err
-		}
-		res, err := b.sendChunk(leg, i, body, chunk, chunkWaitHere)
-		var rejected *chunkRejectedError
-		switch {
-		case err == nil:
-		case !res.sent:
-			return fmt.Errorf("%w: %w", errPeerGone, err)
-		case errors.As(err, &rejected):
-			return &chunkStatusError{status: rejected.status}
-		case errors.Is(err, errChunkUnanswered), errors.Is(err, errChunkWaitDisarmed):
-			return fmt.Errorf("%w: chunk %d: %w", errPeerGone, i, err)
-		default:
-			return err
-		}
-		if chunk, have, err = chunker.Next(); err != nil {
-			return err
-		}
+	n, err := b.streamChunks(leg, first, chunker)
+	var rejected *chunkRejectedError
+	switch {
+	case errors.As(err, &rejected):
+		return &chunkStatusError{status: rejected.status}
+	case errors.Is(err, errChunkUnsent), errors.Is(err, errChunkUnanswered), errors.Is(err, errChunkWaitDisarmed):
+		return fmt.Errorf("%w: chunk %d: %w", errPeerGone, n, err)
 	}
-	return nil
+	return err
 }

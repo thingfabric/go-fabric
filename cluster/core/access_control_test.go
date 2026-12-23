@@ -547,21 +547,21 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 				if ev.cluster != 0x001F || ev.event != 0x0000 || ev.priority != contract.EventPriorityInfo || ev.endpoint != 0 {
 					t.Errorf("event %d: %+v, want AccessControlEntryChanged at Info on endpoint 0", i, ev)
 				}
-				payload, ok := ev.data.(core.AccessControlEntryChangedEvent)
+				payload, ok := ev.data.(acldef.AccessControlEntryChangedEvent)
 				if !ok {
 					t.Fatalf("event %d data = %T", i, ev.data)
 				}
 				if payload.ChangeType != tc.want[i] {
 					t.Errorf("event %d ChangeType = %d, want %d", i, payload.ChangeType, tc.want[i])
 				}
-				if payload.FabricIndex != 1 || payload.LatestValue == nil || payload.LatestValue.FabricIndex != 1 {
+				if payload.FabricIndex != 1 || payload.LatestValue.Null || payload.LatestValue.Value.FabricIndex != 1 {
 					t.Errorf("event %d: FabricIndex %d, LatestValue %+v; want fabric 1 and the entry", i, payload.FabricIndex, payload.LatestValue)
 				}
 				switch {
-				case tc.pase && (payload.AdminNodeID != nil || payload.AdminPasscodeID == nil || *payload.AdminPasscodeID != 0):
-					t.Errorf("event %d over PASE: AdminNodeID %v, AdminPasscodeID %v; want null and 0", i, payload.AdminNodeID, payload.AdminPasscodeID)
-				case !tc.pase && (payload.AdminNodeID == nil || *payload.AdminNodeID != 112233 || payload.AdminPasscodeID != nil):
-					t.Errorf("event %d over CASE: AdminNodeID %v, AdminPasscodeID %v; want 112233 and null", i, payload.AdminNodeID, payload.AdminPasscodeID)
+				case tc.pase && (!payload.AdminNodeId.Null || payload.AdminPasscodeId != spec.ValueOf(uint16(0))):
+					t.Errorf("event %d over PASE: AdminNodeID %v, AdminPasscodeID %v; want null and 0", i, payload.AdminNodeId, payload.AdminPasscodeId)
+				case !tc.pase && (payload.AdminNodeId != spec.ValueOf(datatype.NodeID(112233)) || !payload.AdminPasscodeId.Null):
+					t.Errorf("event %d over CASE: AdminNodeID %v, AdminPasscodeID %v; want 112233 and null", i, payload.AdminNodeId, payload.AdminPasscodeId)
 				}
 			}
 		})
@@ -1262,7 +1262,7 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	if len(emitter.events) != 1 {
 		t.Fatalf("an append emitted %d events, want 1 (Added)", len(emitter.events))
 	}
-	if ev := emitter.events[0].data.(core.AccessControlEntryChangedEvent); ev.ChangeType != acldef.ChangeTypeAdded || ev.LatestValue.Privilege != 3 {
+	if ev := emitter.events[0].data.(acldef.AccessControlEntryChangedEvent); ev.ChangeType != acldef.ChangeTypeAdded || ev.LatestValue.Value.Privilege != 3 {
 		t.Fatalf("event %+v, want Added for the appended entry", ev)
 	}
 }

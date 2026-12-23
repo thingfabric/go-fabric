@@ -18,8 +18,8 @@ import (
 // pairings itself: the bridge runs one at a time
 // ([Bridge.AttachPaseHandlerProvider]).
 //
-// The factory makes the adapter. It runs under the provider's lock: it must
-// not call the provider, nor block, as every other Resolve waits for it.
+// The factory makes a fresh adapter on every call. Of two messages of one pairing that ask at
+// once, the adapter of one may go unused; it is ended as at the pairing's end.
 type PerExchangePaseProvider struct {
 	clock   clockvar.Var // see SetClock
 	factory func() *PaseAdapter
@@ -28,9 +28,12 @@ type PerExchangePaseProvider struct {
 	// ([PerExchangePaseProvider.Opened]).
 	window atomic.Uint64
 
-	mu      sync.Mutex // guards entries and closed
+	mu      sync.Mutex // guards the fields below
 	entries map[HandshakeKey]*paseEntry
-	closed  bool
+	// era counts the times the provider let go of every pairing: an adapter
+	// made before one is not entered after it.
+	era    uint64
+	closed bool
 }
 
 type paseEntry struct {
@@ -67,34 +70,56 @@ func NewPerExchangePaseProvider(factory func() *PaseAdapter) *PerExchangePasePro
 // takes a pairing request (packages/protocol/src/session/pase/PaseServer.ts:35,
 // :129-138 at effbe2151), and a further Resolve does not extend it.
 func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
-	var over *paseEntry
-	defer func() {
-		if over != nil {
-			over.end()
+	for {
+		a, era, open := p.held(key)
+		if a != nil {
+			return a
 		}
-	}()
+		if !open || p.factory == nil {
+			return nil
+		}
+		if a = p.factory(); a == nil {
+			return nil
+		}
+		if p.enter(key, a, era) {
+			return a
+		}
+		a.dropped()
+	}
+}
+
+// held is the adapter of key's pairing, nil for none, with the era of the
+// answer. A pairing that is over is ended on the way. open is false once the
+// provider is closed.
+func (p *PerExchangePaseProvider) held(key HandshakeKey) (a *PaseAdapter, era uint64, open bool) {
+	p.mu.Lock()
+	e, era, open := p.entries[key], p.era, !p.closed
+	p.mu.Unlock()
+	if e == nil {
+		return nil, era, open
+	}
+	if e.adapter.isSpent() {
+		p.forget(key, e)
+		return nil, era, open
+	}
+	return e.adapter, era, open
+}
+
+// enter makes a, made in era, the adapter of key's pairing and starts its time.
+// It reports false when another adapter was entered since, or the provider let
+// go of all of them.
+func (p *PerExchangePaseProvider) enter(key HandshakeKey, a *PaseAdapter, era uint64) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if e, ok := p.entries[key]; ok {
-		if !e.adapter.isSpent() {
-			return e.adapter
-		}
-		delete(p.entries, key)
-		over = e
-	}
-	if p.factory == nil || p.closed {
-		return nil
-	}
-	a := p.factory()
-	if a == nil {
-		return nil
+	if _, taken := p.entries[key]; taken || p.closed || p.era != era {
+		return false
 	}
 	e := &paseEntry{adapter: a}
 	// The timer ends the entry it was started for: one that fired while the
 	// entry left must not take the next pairing under the key.
 	e.expiry = p.clock.Load().AfterFunc(pasePairingTimeout, func() { p.forget(key, e) })
 	p.entries[key] = e
-	return a
+	return true
 }
 
 // Forget ends key's pairing: the next [PerExchangePaseProvider.Resolve]
@@ -128,6 +153,7 @@ func (p *PerExchangePaseProvider) Reset() {
 	p.mu.Lock()
 	old := p.entries
 	p.entries = make(map[HandshakeKey]*paseEntry)
+	p.era++
 	p.mu.Unlock()
 	for _, e := range old {
 		e.end()
@@ -140,10 +166,3 @@ func (p *PerExchangePaseProvider) Opened(generation uint64) { p.window.Store(gen
 // Window is the generation of the commissioning window the provider serves
 // ([WindowState].Generation), 0 until one opened with it.
 func (p *PerExchangePaseProvider) Window() uint64 { return p.window.Load() }
-
-// Active reports how many adapters the provider holds.
-func (p *PerExchangePaseProvider) Active() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return len(p.entries)
-}
