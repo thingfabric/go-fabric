@@ -1652,12 +1652,11 @@ when Actions or another optional cluster lands.
   `TlvUInt64` (`TlvNumber.ts:295-300`; `encodeTlvInternal`, `:118-122` at
   `db91886c`) uses smallest-fit width
   for any schema-declared `uint64` field (e.g. `BigInt(1)` → 1 byte via
-  `TlvLength.OneByte`). go-fabric's `PutUint64` emits the smallest width
-  too: it is `e.PutUint(tag, v)` (`tlv/encode.go:130-132`); chip reads
+  `TlvLength.OneByte`). go-fabric's `PutUint`, the one writer of unsigned
+  fields of any width, emits the smallest width too (`tlv/encode.go`); chip reads
   every width (`TLVReader::Get(uint64_t&)`, `src/lib/core/TLVReader.cpp:240-255` at `6170af84`). **Implemented helper in
   Run #02:** `PutUintWidth(tag, value, widthBytes)` allows callers to emit
-  any exact fixed width. (Corrected 2026-12-11, review #26: this entry said
-  `PutUint64` continues to emit 8 bytes, which the code does not.)
+  any exact fixed width.
 
 - **L3-D7 TlvObject.injectField not implemented:** matter.js
   TlvObject.ts:279-294 provides `injectField` for IM-layer DataVersion

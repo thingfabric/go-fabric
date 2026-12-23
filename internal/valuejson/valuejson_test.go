@@ -64,7 +64,7 @@ func TestDecodeForms(t *testing.T) {
 		e.StartArray(tlv.AnonymousTag())
 		e.PutBool(tlv.AnonymousTag(), true)
 		e.PutInt(tlv.AnonymousTag(), -3)
-		e.PutUint64(tlv.AnonymousTag(), math.MaxUint64)
+		e.PutUint(tlv.AnonymousTag(), math.MaxUint64)
 		e.PutFloat32(tlv.AnonymousTag(), 1.5)
 		e.PutFloat64(tlv.AnonymousTag(), math.NaN())
 		e.PutUTF8(tlv.AnonymousTag(), "x")

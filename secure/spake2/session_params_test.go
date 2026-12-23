@@ -112,7 +112,7 @@ func TestPBKDFParamRequestRefusesMalformedSessionParameters(t *testing.T) {
 	if _, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint32(tlv.ContextTag(3), 0x10000) })); !errors.Is(err, spake2.ErrWireMalformed) {
 		t.Fatalf("SessionActiveThreshold above 16 bits: err = %v, want ErrWireMalformed", err)
 	}
-	req, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint64(tlv.ContextTag(1), 500) }))
+	req, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 500) }))
 	if err != nil {
 		t.Fatal(err)
 	}

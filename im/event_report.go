@@ -286,9 +286,9 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// two through TLVReader::Get(uint64_t&), which takes any unsigned
 		// width (src/app/MessageDef/EventDataIB.cpp:169-177,
 		// src/lib/core/TLVReader.cpp:243-258 at 043d5633).
-		enc.PutUint64(tlv.ContextTag(tagEventDataNumber), uint64(rep.Number))
+		enc.PutUint(tlv.ContextTag(tagEventDataNumber), uint64(rep.Number))
 		enc.PutUint(tlv.ContextTag(tagEventDataPriority), uint64(rep.Priority))
-		enc.PutUint64(tlv.ContextTag(tagEventDataEpochTimestamp), rep.Timestamp)
+		enc.PutUint(tlv.ContextTag(tagEventDataEpochTimestamp), rep.Timestamp)
 		// Tag 7 carries the cluster-specific event payload (TlvAny).
 		// Omit entirely when there is no payload — matter.js treats the
 		// field as optional and an explicit `null` at tag 7 is still
