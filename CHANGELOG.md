@@ -49,6 +49,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `groups`: the listeners of `Manager.OnGroupMessage` run in the order they were registered, and one that panics is logged and the others still run.
 - `transport/btp`: `Accept` calls `open` without a lock held, so the owner may close the connection in it; the central's writes wait until it returns. The observer hears of the connect before anything else of the connection, and the reason of its end is the one that came first.
 - **Break:** `bdx`: `NewMessenger(ex, clk, timeout)` takes the clock its waits are measured on; nil is `clock.System`. Migration: `bdx.NewMessenger(ex, nil, timeout)`. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) do not call it.
 - `cluster/core`: the bounds of the calls to the host — the radio's scan, connect and disconnect, the border router's attach, the CommissionerControl's approval and commissioning — and the BDX waits of DiagnosticLogs and the OTA requestor run on the configured clock, as the rest of the server does. `ThreadNetworkCommissioningConfig.Clock` is new. On `clock.System`, the default, nothing changes.

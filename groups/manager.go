@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -188,11 +189,9 @@ type Manager struct {
 	tableObservers     []func(fabricIndex datatype.FabricIndex)
 	groupcastObservers []func(ctx context.Context, fabricIndex datatype.FabricIndex)
 
-	// messageListeners receive the outcome of every group message
-	// (matter.js SessionManager.onGroupMessage); see ReportGroupMessage.
-	listenersMu      sync.Mutex
-	messageListeners map[uint64]func(GroupMessageEvent)
-	nextListener     uint64
+	// groupMessages are told the outcome of every group message
+	// ([Manager.ReportGroupMessage]).
+	groupMessages observe.Listeners[GroupMessageEvent]
 
 	// counter is the group data counter (counter.go), created on the first
 	// send; counterRandom is its random start. counterMu serialises its
