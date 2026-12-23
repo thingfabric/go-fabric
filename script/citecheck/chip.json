@@ -403,7 +403,7 @@
     {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 913,
+      "line": 904,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -920,7 +920,7 @@
     {
       "file": "im/eventlog.go",
       "tree": "connectedhomeip",
-      "line": 446,
+      "line": 479,
       "citation": "src/app/EventManagement.cpp:433-439",
       "resolved": "src/app/EventManagement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
