@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -87,6 +88,9 @@ type OperationalCredentials struct {
 	// fabricRemoved are the callbacks of a fabric's removal
 	// ([OperationalCredentials.OnFabricRemoved]), in registration order.
 	fabricRemoved fabricHooks
+	// heldIndexes are the indexes of the fabrics whose rows are gone and
+	// whose removal is still being told (holdIndex).
+	heldIndexes map[datatype.FabricIndex]bool
 	// facadeOwedFabricEvent is the node facade's delivery of an owed
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
@@ -365,7 +369,7 @@ func invokeSessionBinding(ctx context.Context) any {
 type StoreFacade interface {
 	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
 	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
-	AddFabric(ctx context.Context, rec store.FabricRecord) (datatype.FabricIndex, error)
+	AddFabric(ctx context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error)
 	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
 	// UpdateFabricNodeID follows an UpdateNOC whose new NOC carries a
 	// different operational NodeID; the fabric row must track it so
@@ -1047,7 +1051,15 @@ func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatyp
 // leaves its row pending, still listed and still served, and the next
 // fail-safe's end — or the next start — rolls it back and reports it
 // (review II, R2-P2-fabric-07). nocMu is not held.
+//
+// The index of each added fabric is held since its row went
+// (rollbackPendingLocked) and is free again on the way out.
 func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, updated []store.FabricRecord) {
+	defer func() {
+		for i := range added {
+			o.releaseIndex(added[i].FabricIndex)
+		}
+	}()
 	for i := range updated {
 		u := &updated[i]
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingUpdate, u.FabricIndex, func(ctx context.Context) {
@@ -1144,6 +1156,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 		switch was {
 		case store.FabricPendingAdd:
 			added = append(added, *f)
+			o.holdIndex(f.FabricIndex)
 			o.removeKey(ctx, f.FabricIndex)
 		case store.FabricPendingUpdate:
 			updated = append(updated, *f)
@@ -2333,7 +2346,10 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// rolls it back with everything it owns (owner decision 36). Every
 	// step that fails after it ends in that rollback.
 	rec.Pending = store.FabricPendingAdd
-	idx, err := o.store.AddFabric(ctx, rec)
+	idx, err := o.store.AddFabric(ctx, rec, o.held()...)
+	if errors.Is(err, store.ErrFabricExhausted) {
+		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusTableFull, "no fabric index is free", err)
+	}
 	if err != nil {
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusFabricConflict, "the fabric could not be stored", err)
 	}
@@ -2945,6 +2961,9 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 		}
 		return err
 	}
+	// removeFabricRow holds the index: no AddNOC takes it before what
+	// follows here has run, a hook that panics included.
+	defer o.releaseIndex(fabricIndex)
 
 	// Explicit in-memory cleanup for the removed fabric. FK CASCADE has
 	// already wiped the DB rows (matter_node_identities, matter_group_keys,
@@ -3116,6 +3135,43 @@ func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex datatype.Fabric
 	o.dataVersion.Bump()
 }
 
+// holdIndex keeps the index of a fabric whose row just went from the next
+// AddNOC until releaseIndex: what the removal entails — the servers' state,
+// the event log, the sessions, the host's hooks — is told after nocMu is
+// released, by index, and must not meet the next fabric at the index.
+// Nothing waits for a held index, so a hook of the removal may remove or
+// add a fabric; the next one gets another index. The caller holds nocMu.
+//
+// matter.js keeps the index taken as well: the fabric stays in the table
+// while the deleting event is awaited (packages/protocol/src/fabric/
+// Fabric.ts:487-491 at effbe2151), which removes its state and events
+// (packages/node/src/node/server/ServerEnvironment.ts:187-195), and
+// allocateFabricIndex passes over every fabric of the table
+// (packages/protocol/src/fabric/FabricManager.ts:203-214); the fabric
+// leaves the table afterwards, before the deleted event (:291-302).
+func (o *OperationalCredentials) holdIndex(index datatype.FabricIndex) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.heldIndexes == nil {
+		o.heldIndexes = map[datatype.FabricIndex]bool{}
+	}
+	o.heldIndexes[index] = true
+}
+
+// releaseIndex ends holdIndex.
+func (o *OperationalCredentials) releaseIndex(index datatype.FabricIndex) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.heldIndexes, index)
+}
+
+// held are the held indexes, in order.
+func (o *OperationalCredentials) held() []datatype.FabricIndex {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return slices.Sorted(maps.Keys(o.heldIndexes))
+}
+
 // removeFabricRow is RemoveFabric's store removal, serialised with the
 // NOC commands, the commit and the rollback (nocMu): a removal never lands
 // between a command's writes. A removal stands also against the holder of the
@@ -3129,6 +3185,7 @@ func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricInde
 	if err := o.store.RemoveFabric(ctx, fabricIndex); err != nil {
 		return err
 	}
+	o.holdIndex(fabricIndex)
 	o.mu.Lock()
 	own := o.pendingFabric == fabricIndex
 	if own {

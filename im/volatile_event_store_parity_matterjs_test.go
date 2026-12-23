@@ -75,7 +75,7 @@ func TestVolatileEventStore(t *testing.T) {
 		t.Parallel()
 		l := esStart(&esStorage{}, 0)
 		occ := esOccurrence()
-		n := l.AppendRecord(occ).Number
+		n := appended(l, occ).Number
 		got, ok := esGet(l, uint64(n))
 		occ.Number = n
 		if !ok || got != occ {
@@ -119,18 +119,18 @@ func TestVolatileEventStoreNumbering(t *testing.T) {
 		var wg sync.WaitGroup
 		numbers := make([]uint64, 2)
 		for i := range numbers {
-			wg.Go(func() { numbers[i] = uint64(l.AppendRecord(esOccurrence()).Number) })
+			wg.Go(func() { numbers[i] = uint64(appended(l, esOccurrence()).Number) })
 		}
 		wg.Wait()
 		last := max(numbers[0], numbers[1])
-		if next := esStart(s, 0).AppendRecord(esOccurrence()).Number; next <= datatype.EventNumber(last) {
+		if next := appended(esStart(s, 0), esOccurrence()).Number; next <= datatype.EventNumber(last) {
 			t.Fatalf("after a restart %d, want > %d", next, last)
 		}
 	})
 
 	t.Run("ignores a stored reservation below 1", func(t *testing.T) {
 		t.Parallel()
-		if n := esStart(&esStorage{ceiling: 0}, 0).AppendRecord(esOccurrence()).Number; n != 1 {
+		if n := appended(esStart(&esStorage{ceiling: 0}, 0), esOccurrence()).Number; n != 1 {
 			t.Fatalf("first number %d, want 1", n)
 		}
 	})
@@ -146,9 +146,9 @@ func TestVolatileEventStoreClear(t *testing.T) {
 		t.Parallel()
 		l := esStart(&esStorage{}, 0)
 		l.AppendRecord(esOccurrence())
-		last := l.AppendRecord(esOccurrence()).Number
+		last := appended(l, esOccurrence()).Number
 		l.DropBuffered()
-		if n := l.AppendRecord(esOccurrence()).Number; n != last+1 {
+		if n := appended(l, esOccurrence()).Number; n != last+1 {
 			t.Fatalf("after the clear %d, want %d", n, last+1)
 		}
 	})
@@ -157,9 +157,9 @@ func TestVolatileEventStoreClear(t *testing.T) {
 		t.Parallel()
 		s := &esStorage{}
 		l := esStart(s, 0)
-		last := l.AppendRecord(esOccurrence()).Number
+		last := appended(l, esOccurrence()).Number
 		l.DropBuffered()
-		if n := esStart(s, 0).AppendRecord(esOccurrence()).Number; n != last+1 {
+		if n := appended(esStart(s, 0), esOccurrence()).Number; n != last+1 {
 			t.Fatalf("after a restart %d, want %d", n, last+1)
 		}
 	})
@@ -172,8 +172,8 @@ func TestVolatileEventStoreClear(t *testing.T) {
 			l.AppendRecord(esOccurrence())
 		}
 		l.DropBuffered()
-		last := l.AppendRecord(esOccurrence()).Number
-		if n := esStart(s, 0).AppendRecord(esOccurrence()).Number; n <= last {
+		last := appended(l, esOccurrence()).Number
+		if n := appended(esStart(s, 0), esOccurrence()).Number; n <= last {
 			t.Fatalf("after a restart %d, want > %d", n, last)
 		}
 	})

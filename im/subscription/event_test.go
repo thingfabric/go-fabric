@@ -47,7 +47,7 @@ func newEventManager(cfg subscription.Config) (m *subscription.Manager, fire fun
 	log := im.NewEventLog()
 	m.SetEventSource(log)
 	return m, func(ev subscription.EventFiring) {
-		ev.Number = log.AppendRecord(im.EventRecord{
+		ev.Number = appended(log, im.EventRecord{
 			Priority: ev.Priority,
 			Endpoint: ev.Path.Endpoint,
 			Cluster:  ev.Path.Cluster,
