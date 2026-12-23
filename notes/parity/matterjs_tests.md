@@ -850,7 +850,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | file | lines | status | Go tests or class | note |
 | --- | ---: | --- | --- | --- |
-| ThreadNetworkDiagnosticsProvisionalTest.ts | 37 | ported | `device:TestParityMatterJS_ThreadNetworkDiagnosticsProvisional` | Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 ("P, M") are optional to spec.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go). |
+| ThreadNetworkDiagnosticsProvisionalTest.ts | 37 | ported | `device:TestParityMatterJS_ThreadNetworkDiagnosticsProvisional` | Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 ("P, M") are optional to schema.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go). |
 
 ## node/test/behaviors/time-format-localization
 
