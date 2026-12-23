@@ -362,7 +362,7 @@ type Scanner struct {
 	names *Names
 
 	filter              *ingressFilter
-	discoveredObserver  *discoveredObserver
+	unlisten            func()
 	cache               *omap[string, *cachedDevice]
 	pending             map[*nameObserver]pendingDevice
 	waiters             []*waiter
@@ -393,7 +393,7 @@ func NewScanner(names *Names) *Scanner {
 // start. Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:91-114.
 func (s *Scanner) start() {
 	s.filter = s.names.addFilter(isCommissionableRecord)
-	s.discoveredObserver = s.names.onDiscovered(s.onDiscovered)
+	s.unlisten = s.names.discovered.Add(s.onDiscovered)
 	s.armCleanup()
 }
 
@@ -660,7 +660,7 @@ func (s *Scanner) close() {
 	}
 	s.speculative.clear()
 	s.names.deleteFilter(s.filter)
-	s.names.offDiscovered(s.discoveredObserver)
+	s.unlisten()
 	for obs, p := range s.pending {
 		p.name.off(obs)
 		p.service.close()

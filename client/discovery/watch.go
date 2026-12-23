@@ -63,13 +63,13 @@ type watch struct {
 	n        *Names
 	suffixes []string
 	fn       func(NameState)
-	disc     *discoveredObserver
+	unlisten func()
 	names    map[*Name]*nameObserver
 	stopped  bool
 }
 
 func (w *watch) start() {
-	w.disc = w.n.onDiscovered(w.discovered)
+	w.unlisten = w.n.discovered.Add(w.discovered)
 	for _, nm := range w.n.discoveredNames() {
 		w.discovered(nm)
 	}
@@ -77,7 +77,7 @@ func (w *watch) start() {
 
 func (w *watch) stop() {
 	w.stopped = true
-	w.n.offDiscovered(w.disc)
+	w.unlisten()
 	for nm, o := range w.names {
 		nm.off(o)
 	}

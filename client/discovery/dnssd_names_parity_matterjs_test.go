@@ -83,7 +83,7 @@ func TestDnssdNamesDiscoversParityMatterJS(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
 	var discovered []string
-	inTurn(t, n, func() { n.onDiscovered(func(nm *Name) { discovered = append(discovered, nm.QName()) }) })
+	inTurn(t, n, func() { n.discovered.Add(func(nm *Name) { discovered = append(discovered, nm.QName()) }) })
 	at := clk.Now()
 	deliver(t, n, 7,
 		[]dns.RR{srvRR(instQ, hostQ, 5540, 3600, false), txtRR(instQ, 3600, false, "foo=bar", "flag")},

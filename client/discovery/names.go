@@ -6,7 +6,6 @@
 package discovery
 
 import (
-	"container/list"
 	"context"
 	"fmt"
 	"log/slog"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	fabricclock "thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -132,10 +132,6 @@ type stagedIP struct {
 	sourceIntf string
 }
 
-type discoveredObserver struct {
-	fn func(*Name)
-}
-
 // Names is the record cache of DNS-SD names collected by multicast DNS,
 // matter.js DnssdNames (packages/general/src/net/dns-sd/DnssdNames.ts).
 // It receives every response on its [mdns.QueryConn], keeps the records of
@@ -195,12 +191,14 @@ type Names struct {
 	// [Name], [Service] with its [Status], [Solicitor], [Scanner], watch,
 	// browse and resolution built on it, which change together in one turn
 	// ([Names.turn]). It is held for no send, no callback and no wait. Only
-	// the outbox and a search's delivery queue have a lock taken inside it.
+	// the outbox, the discovered listeners and a search's delivery queue have a
+	// lock taken inside it.
 	mu     sync.Mutex
 	closed bool
-	// reactions and changed, the services that have yet to tell their
-	// observers, are what the turn in progress has still to do
-	// ([Names.settle]); between turns they are empty.
+	// newly, the names that got their first record, reactions and changed, the
+	// services that have yet to tell their observers, are what the turn in
+	// progress has still to do ([Names.settle]); between turns they are empty.
+	newly     []*Name
 	reactions []recordReaction
 	changed   []*Service
 	// outbox is what the turns have to hand to the outside — query packets
@@ -218,19 +216,15 @@ type Names struct {
 	// against [maxCachedRecords] with the cached records.
 	stagedCount int
 	filters     []*ingressFilter
-	discovered  []*discoveredObserver
-	// expiring is every cached record, each with its place in installed
-	// or resolvedInstalled, the records in the order they were installed
-	// or refreshed ([maxCachedRecords]): resolvedInstalled holds those of
-	// names a resolution observes ([Name.isResolved]), inResolved marks
-	// them, and evictOverflow takes the other list first.
-	expiring          map[*Record]*list.Element
-	installed         *list.List
-	resolvedInstalled *list.List
-	inResolved        map[*Record]bool
-	expiryTimer       *timer
-	expiryAt          time.Time
-	currentBatch      *[]*Name
+	// discovered are told every name that got its first record, in the turn.
+	discovered observe.Listeners[*Name]
+	// ages are the cached records, by when they expire and by how long ago
+	// they were installed or refreshed.
+	ages recordAges
+	// expiryTimer is armed for expiryAt, when the first of the cached records
+	// and the staged addresses expires.
+	expiryTimer *timer
+	expiryAt    time.Time
 }
 
 // namesConfig carries the knobs tests turn; production uses the defaults.
@@ -273,11 +267,6 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 		timers:         make(map[*timer]struct{}),
 		names:          newOmap[string, *Name](),
 		stagedIPs:      newOmap[string, []stagedIP](),
-		expiring:       make(map[*Record]*list.Element),
-		installed:      list.New(),
-
-		resolvedInstalled: list.New(),
-		inResolved:        make(map[*Record]bool),
 	}
 	if n.clock == nil {
 		n.clock = fabricclock.System{}
@@ -409,11 +398,7 @@ func (n *Names) get(qname string) *Name {
 			}
 		}
 		if nm.isDiscovered() {
-			if n.currentBatch != nil {
-				*n.currentBatch = append(*n.currentBatch, nm)
-			} else {
-				n.emitDiscovered(nm)
-			}
+			n.newly = append(n.newly, nm)
 		}
 	}
 	return nm
@@ -440,16 +425,6 @@ func (n *Names) deleteName(nm *Name) {
 	}
 }
 
-func (n *Names) onDiscovered(fn func(*Name)) *discoveredObserver {
-	o := &discoveredObserver{fn: fn}
-	n.discovered = append(n.discovered, o)
-	return o
-}
-
-func (n *Names) offDiscovered(o *discoveredObserver) {
-	n.discovered = slices.DeleteFunc(n.discovered, func(x *discoveredObserver) bool { return x == o })
-}
-
 func (n *Names) addFilter(accept func(*Record) bool) *ingressFilter {
 	f := &ingressFilter{accept: accept}
 	n.filters = append(n.filters, f)
@@ -458,12 +433,6 @@ func (n *Names) addFilter(accept func(*Record) bool) *ingressFilter {
 
 func (n *Names) deleteFilter(f *ingressFilter) {
 	n.filters = slices.DeleteFunc(n.filters, func(x *ingressFilter) bool { return x == f })
-}
-
-func (n *Names) emitDiscovered(nm *Name) {
-	for _, o := range slices.Clone(n.discovered) {
-		o.fn(nm)
-	}
 }
 
 func (n *Names) accepted(r *Record) bool {
@@ -478,33 +447,24 @@ func (n *Names) accepted(r *Record) bool {
 	return false
 }
 
-// handleMessage folds one received packet into the cache and announces
-// the names it discovered once the whole packet is in. Mirrors matter.js
-// effbe2151 DnssdNames.ts:151-165.
+// handleMessage folds one received packet into the cache. The names it
+// discovered are announced once the whole packet is in, at the end of the turn
+// ([Names.settle]). Mirrors matter.js effbe2151 DnssdNames.ts:151-165.
 func (n *Names) handleMessage(in mdns.QueryResponse) {
 	msg, err := mdns.ParseDNSMessage(in.Msg)
 	if err != nil {
 		return
 	}
-	var newly []*Name
-	func() {
-		defer func() { n.currentBatch = nil }()
-		newly = n.processMessage(msg, n.interfaceName(in.IfIndex))
-	}()
-	for _, nm := range newly {
-		if nm.isDiscovered() {
-			n.emitDiscovered(nm)
-		}
-	}
+	n.processMessage(msg, n.interfaceName(in.IfIndex))
 }
 
 // processMessage. Mirrors matter.js effbe2151 DnssdNames.ts:167-314.
-func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
+func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) {
 	// What a query names as known is not ours to keep: it is second-hand, and
 	// a link-local address in it need not be of this link
 	// (DnssdNames.ts:168-172).
 	if !msg.Response {
-		return nil
+		return
 	}
 	wire := slices.Concat(msg.Answers, msg.Additional)
 	records := make([]*Record, len(wire))
@@ -513,8 +473,6 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 	}
 	consumed := make([]bool, len(records))
 	packetAt := n.clock.Now()
-	newly := []*Name{}
-	n.currentBatch = &newly
 	packetRelevant := false
 
 	handle := func(i int) {
@@ -528,7 +486,7 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 				packetRelevant = true
 			}
 			if !was && nm.isDiscovered() {
-				newly = append(newly, nm)
+				n.newly = append(n.newly, nm)
 			}
 		} else {
 			packetRelevant = true
@@ -566,7 +524,6 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 		n.stageAddresses(records, consumed, packetAt, sourceIntf)
 	}
 	n.evictOverflow()
-	return newly
 }
 
 // boundedTTL is rec with its TTL raised to the cache's minimum or lowered
@@ -591,7 +548,7 @@ func (n *Names) boundedTTL(rec *Record) *Record {
 // record (review II, R2-P3-ctl-lan-01).
 func (n *Names) evictOverflow() {
 	unstaged := 0
-	for n.stagedCount > 0 && len(n.expiring)+n.stagedCount > maxCachedRecords {
+	for n.stagedCount > 0 && n.ages.len()+n.stagedCount > maxCachedRecords {
 		n.dropOldestStaged()
 		unstaged++
 	}
@@ -600,13 +557,9 @@ func (n *Names) evictOverflow() {
 			slog.String("reason", "the cache holds at most "+strconv.Itoa(maxCachedRecords)+" records and staged addresses"))
 	}
 	evicted := 0
-	for len(n.expiring) > maxCachedRecords {
-		front := n.installed.Front()
-		if front == nil {
-			front = n.resolvedInstalled.Front()
-		}
-		rec, _ := front.Value.(*Record)
-		n.unregisterForExpiration(rec)
+	for n.ages.len() > maxCachedRecords {
+		rec := n.ages.oldest()
+		n.ages.remove(rec)
 		if nm := n.maybeGet(rec.Name); nm != nil {
 			nm.deleteRecord(rec)
 		}
@@ -771,19 +724,7 @@ func (n *Names) pruneStagedIPs() {
 	if n.stagedIPs.len() == 0 {
 		return
 	}
-	now := n.clock.Now()
-	for _, key := range n.stagedIPs.snapshotKeys() {
-		staged, _ := n.stagedIPs.get(key)
-		live := slices.DeleteFunc(slices.Clone(staged), func(s stagedIP) bool {
-			return now.Sub(s.receivedAt) >= n.graced(s.record.TTL)
-		})
-		switch {
-		case len(live) == 0:
-			n.delStaged(key)
-		case len(live) != len(staged):
-			n.setStaged(key, live)
-		}
-	}
+	n.expireStaged(n.clock.Now())
 	if n.stagedIPs.len() > stagedIPMaxHosts {
 		for _, key := range n.stagedIPs.snapshotKeys() {
 			if n.stagedIPs.len() <= stagedIPMinHosts {
@@ -804,51 +745,20 @@ func (n *Names) armPrune() {
 // registerForExpiration schedules rec's deletion at its ExpiresAt
 // (matter.js's expiration Scheduler, DnssdNames.ts:85-95).
 func (n *Names) registerForExpiration(rec *Record) {
-	if _, ok := n.expiring[rec]; ok {
-		return
-	}
-	if nm := n.maybeGet(rec.Name); nm != nil && nm.isResolved() {
-		n.expiring[rec] = n.resolvedInstalled.PushBack(rec)
-		n.inResolved[rec] = true
-	} else {
-		n.expiring[rec] = n.installed.PushBack(rec)
-	}
+	nm := n.maybeGet(rec.Name)
+	n.ages.add(rec, nm != nil && nm.isResolved())
 	if n.expiryTimer == nil || rec.ExpiresAt.Before(n.expiryAt) {
 		n.armExpiry(rec.ExpiresAt)
 	}
 }
 
-func (n *Names) unregisterForExpiration(rec *Record) {
-	if e, ok := n.expiring[rec]; ok {
-		if n.inResolved[rec] {
-			n.resolvedInstalled.Remove(e)
-			delete(n.inResolved, rec)
-		} else {
-			n.installed.Remove(e)
-		}
-		delete(n.expiring, rec)
-	}
-}
-
-// reclassify moves nm's cached records to the order list its observation
-// now puts them in — at its back, as a refresh would — when a resolution
-// starts or stops observing it (U3-ctl-lan-1).
+// reclassify has nm's cached records evicted with the others of names a
+// resolution observes, or of names none does, when a resolution starts or stops
+// observing it (U3-ctl-lan-1).
 func (n *Names) reclassify(nm *Name) {
 	resolved := nm.isResolved()
 	for _, rec := range nm.records.values() {
-		e, ok := n.expiring[rec]
-		if !ok || n.inResolved[rec] == resolved {
-			continue
-		}
-		if resolved {
-			n.installed.Remove(e)
-			n.expiring[rec] = n.resolvedInstalled.PushBack(rec)
-			n.inResolved[rec] = true
-		} else {
-			n.resolvedInstalled.Remove(e)
-			delete(n.inResolved, rec)
-			n.expiring[rec] = n.installed.PushBack(rec)
-		}
+		n.ages.reclassify(rec, resolved)
 	}
 }
 
@@ -865,27 +775,14 @@ func (n *Names) armExpiry(at time.Time) {
 func (n *Names) expireDue() {
 	n.expiryTimer = nil
 	now := n.clock.Now()
-	var due []*Record
-	for rec := range n.expiring {
-		if !rec.ExpiresAt.After(now) {
-			due = append(due, rec)
-		}
-	}
-	slices.SortFunc(due, func(a, b *Record) int { return a.ExpiresAt.Compare(b.ExpiresAt) })
-	for _, rec := range due {
-		if _, still := n.expiring[rec]; !still {
-			continue
-		}
-		n.unregisterForExpiration(rec)
+	for rec := n.ages.takeDue(now); rec != nil; rec = n.ages.takeDue(now) {
 		if nm := n.maybeGet(rec.Name); nm != nil {
 			nm.deleteRecord(rec)
 		}
 	}
 	next := n.expireStaged(now)
-	for rec := range n.expiring {
-		if next.IsZero() || rec.ExpiresAt.Before(next) {
-			next = rec.ExpiresAt
-		}
+	if at := n.ages.next(); next.IsZero() || (!at.IsZero() && at.Before(next)) {
+		next = at
 	}
 	if !next.IsZero() {
 		n.armExpiry(next)
@@ -911,11 +808,7 @@ func (n *Names) shutdown() (idle <-chan struct{}) {
 	}
 	n.stagedIPs.clear()
 	n.stagedCount = 0
-	n.discovered = nil
-	n.expiring = make(map[*Record]*list.Element)
-	n.installed.Init()
-	n.resolvedInstalled.Init()
-	n.inResolved = make(map[*Record]bool)
+	n.ages = recordAges{}
 	n.names.clear()
 	return n.outbox.Close()
 }

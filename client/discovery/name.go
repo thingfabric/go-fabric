@@ -402,7 +402,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	}
 
 	if old, ok := n.records.get(key); ok {
-		n.names.unregisterForExpiration(old)
+		n.names.ages.remove(old)
 	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
 		n.boundAddresses()
 	}
@@ -521,7 +521,7 @@ func (n *Name) retire(key string, current *Record) {
 	expiring.TTL = delay
 	expiring.ExpiresAt = expiresAt
 	n.names.registerForExpiration(&expiring)
-	n.names.unregisterForExpiration(current)
+	n.names.ages.remove(current)
 	n.records.set(key, &expiring)
 }
 
@@ -539,7 +539,7 @@ func (n *Name) deleteRecord(rec *Record) {
 		delete(n.dependencies, key)
 		dep.off(n.nullObserver)
 	}
-	n.names.unregisterForExpiration(installed)
+	n.names.ages.remove(installed)
 	if n.deleteIfUnused() {
 		return
 	}
