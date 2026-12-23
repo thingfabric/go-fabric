@@ -327,7 +327,7 @@ func TestLiterals(t *testing.T) {
 	if got := accessLiteral(&access{Fabric: "S", Timed: true}); got != "spec.Access{Fabric: spec.FabricSensitive, Timed: true}" {
 		t.Errorf("accessLiteral %q", got)
 	}
-	if confLiteral(nil) != "spec.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
+	if confLiteral(nil) != "schema.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
 		t.Error("empty conformance")
 	}
 	// An unknown node fails the generation, not a silent "desc"
