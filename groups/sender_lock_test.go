@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"testing/synctest"
+
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 )
 
 // blockingCounterStore is a memStore whose counter read waits for gate,
@@ -51,8 +53,10 @@ func TestSenderCounterCreationBlocksNoDecode(t *testing.T) {
 		<-st.entered
 		go func() { _, _ = m.Sender(ctx, 1, 257) }()
 		synctest.Wait() // the second Sender waits for the first's counter
-		policy := uint8(1)
-		go func() { _ = m.SetGroupProperties(ctx, 1, 257, &policy, nil) }()
+		policy := groupcastdef.MulticastAddrPolicyEnum(1)
+		go func() {
+			_ = m.UpdateGroupProperties(ctx, 1, 257, func(p *GroupProperties) { p.McastAddrPolicy = policy })
+		}()
 		synctest.Wait() // the group change is through, or waits
 
 		done := make(chan struct{})

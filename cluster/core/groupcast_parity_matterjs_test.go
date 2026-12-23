@@ -205,9 +205,9 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("adds a membership entry on the IANA address with its key", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyIanaAddr))})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyIanaAddr)})
 		m, ok := f.memberOf(t, 1, 1)
-		if !ok || *m.KeySetID != 1 || m.McastAddrPolicy != groups.PolicyIanaAddr || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) || m.HasAuxiliaryACL {
+		if !ok || *m.KeySetID != 1 || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) || m.HasAuxiliaryACL {
 			t.Fatalf("membership = %+v", m)
 		}
 		if addr, _ := f.mgr.MulticastAddressFor(context.Background(), 1, 1); !addr.Equal(net.ParseIP("ff05::fa")) {
@@ -226,8 +226,8 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
-		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
-		if m, _ := f.memberOf(t, 1, 1); m.McastAddrPolicy != groups.PolicyIanaAddr {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup)})
+		if m, _ := f.memberOf(t, 1, 1); m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr {
 			t.Errorf("omitted policy = %d, want IanaAddr", m.McastAddrPolicy)
 		}
 		if addr, _ := f.mgr.MulticastAddressFor(context.Background(), 1, 2); !addr.Equal(groups.MulticastAddress(0x0FA0, 2)) {
@@ -280,7 +280,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 			t.Fatalf("empty endpoint list: %v, want Success", st)
 		}
 		m, ok := f.memberOf(t, 1, 1)
-		if !ok || len(m.Endpoints) != 0 || *m.KeySetID != 1 || m.McastAddrPolicy != groups.PolicyIanaAddr || !m.HasAuxiliaryACL {
+		if !ok || len(m.Endpoints) != 0 || *m.KeySetID != 1 || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr || !m.HasAuxiliaryACL {
 			t.Fatalf("sender-only membership = %+v (%v)", m, ok)
 		}
 		if table, _ := f.mgr.GroupTable(ctx, 1); len(table) != 0 {
@@ -310,10 +310,10 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("replacing the endpoints with none keeps the group sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
-		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, ReplaceEndpoints: boolp(true), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, ReplaceEndpoints: boolp(true), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup)})
 		m, ok := f.memberOf(t, 1, 1)
-		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groups.PolicyPerGroup {
+		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup {
 			t.Fatalf("after replacing with none: %+v (%v), want a sender-only member", m, ok)
 		}
 		if table, _ := f.mgr.GroupTable(context.Background(), 1); len(table) != 0 {
@@ -453,7 +453,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 			t.Errorf("removed %v, want [3]", r.Endpoints)
 		}
 		m, ok := f.memberOf(t, 1, 1)
-		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groups.PolicyIanaAddr || *m.KeySetID != 1 {
+		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr || *m.KeySetID != 1 {
 			t.Fatalf("after the last endpoint left: %+v (%v), want a sender-only member", m, ok)
 		}
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 1); !ok {
@@ -496,7 +496,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		}
 		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x10, Endpoints: new([]datatype.EndpointNumber{3})})
 		m, ok := f.memberOf(t, 1, 0x10)
-		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groups.PolicyPerGroup {
+		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup {
 			t.Fatalf("legacy group after LeaveGroup = %+v (%v), want sender-only on PerGroup", m, ok)
 		}
 	})
@@ -593,11 +593,11 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 		t.Fatal("AddGroup failed")
 	}
 	legacy, ok := f.memberOf(t, 1, 0x10)
-	if !ok || legacy.McastAddrPolicy != groups.PolicyPerGroup || legacy.HasAuxiliaryACL || *legacy.KeySetID != 7 {
+	if !ok || legacy.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup || legacy.HasAuxiliaryACL || *legacy.KeySetID != 7 {
 		t.Fatalf("a Groups-cluster group in Membership = %+v, want PerGroup defaults", legacy)
 	}
 	f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x10, UseAuxiliaryAcl: true})
-	if m, _ := f.memberOf(t, 1, 0x10); m.McastAddrPolicy != groups.PolicyPerGroup || !m.HasAuxiliaryACL {
+	if m, _ := f.memberOf(t, 1, 0x10); m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup || !m.HasAuxiliaryACL {
 		t.Errorf("legacy group after ConfigureAuxiliaryAcl = %+v", m)
 	}
 	// A legacy RemoveAllGroups empties the group: it leaves Membership
@@ -614,7 +614,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
 	f := newGCFixture(t, 2)
-	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
+	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup)})
 	var notified int
 	unsub := f.gc.OnMatterValueChanged(func(_ context.Context) { notified++ })
 	defer unsub()
@@ -1125,7 +1125,7 @@ func (f *gcFixture) clearGroupTable(t *testing.T, fabric datatype.FabricIndex) {
 // ianaReq is the file's usual JoinGroup: key set 1, the key when it
 // creates the set, the IanaAddr policy.
 func ianaReq(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcastdef.JoinGroupRequest {
-	req := groupcastdef.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyIanaAddr))}
+	req := groupcastdef.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyIanaAddr)}
 	if withKey {
 		req.Key = new(testKey)
 	}
@@ -1164,7 +1164,7 @@ func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 		f := newGCFixture(t, 1)
 		f.join(admin, t, ianaReq(0x0102, []datatype.EndpointNumber{1}, true))
 		p, ok := f.gcProps(t, 1)[0x0102]
-		if !ok || p.FabricIndex != 1 || p.McastAddrPolicy != groups.PolicyIanaAddr || p.HasAuxiliaryACL {
+		if !ok || p.FabricIndex != 1 || p.McastAddrPolicy != uint8(groupcastdef.MulticastAddrPolicyIanaAddr) || p.HasAuxiliaryACL {
 			t.Errorf("groupProperties entry %+v (%v), want fabric 1, IanaAddr, no auxiliary ACL", p, ok)
 		}
 	})
@@ -1288,10 +1288,10 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 		if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x0400, UseAuxiliaryAcl: true}); st != contract.StatusSuccess {
 			t.Fatal(st)
 		}
-		if m, _ := f.memberOf(t, 1, 0x0400); m.McastAddrPolicy != groups.PolicyPerGroup {
+		if m, _ := f.memberOf(t, 1, 0x0400); m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup {
 			t.Errorf("membership policy %d, want PerGroup", m.McastAddrPolicy)
 		}
-		if p := f.gcProps(t, 1)[0x0400]; p.McastAddrPolicy != groups.PolicyPerGroup {
+		if p := f.gcProps(t, 1)[0x0400]; p.McastAddrPolicy != uint8(groupcastdef.MulticastAddrPolicyPerGroup) {
 			t.Errorf("groupProperties policy %d, want PerGroup", p.McastAddrPolicy)
 		}
 	})
@@ -1600,22 +1600,22 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
-	nodeWithAddrLimit := func(t *testing.T) (*gcFixture, func(groupID datatype.GroupID, policy uint8) error) {
+	nodeWithAddrLimit := func(t *testing.T) (*gcFixture, func(groupID datatype.GroupID, policy groupcastdef.MulticastAddrPolicyEnum) error) {
 		t.Helper()
 		f := newGCFixtureWith(t, 1, func(cfg *core.GroupcastConfig) { cfg.MaxMcastAddrCount = 4 })
-		join := func(groupID datatype.GroupID, policy uint8) error {
+		join := func(groupID datatype.GroupID, policy groupcastdef.MulticastAddrPolicyEnum) error {
 			req := ianaReq(groupID, []datatype.EndpointNumber{1}, groupID == 1)
-			req.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyEnum(policy))
+			req.McastAddrPolicy = new(policy)
 			_, err := f.gc.MatterInvoke(admin, 0x00, req)
 			return err
 		}
 		for _, id := range []uint16{1, 2, 3} {
-			if err := join(datatype.GroupID(id), groups.PolicyPerGroup); err != nil {
+			if err := join(datatype.GroupID(id), groupcastdef.MulticastAddrPolicyPerGroup); err != nil {
 				t.Fatal(err)
 			}
 		}
 		for _, id := range []uint16{4, 5} {
-			if err := join(datatype.GroupID(id), groups.PolicyIanaAddr); err != nil {
+			if err := join(datatype.GroupID(id), groupcastdef.MulticastAddrPolicyIanaAddr); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -1628,8 +1628,8 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 	t.Run("rejects a new per-group address beyond the limit and accepts another IANA group", func(t *testing.T) {
 		t.Parallel()
 		f, join := nodeWithAddrLimit(t)
-		refusal(t, join(6, groups.PolicyPerGroup), contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
-		if err := join(6, groups.PolicyIanaAddr); err != nil {
+		refusal(t, join(6, groupcastdef.MulticastAddrPolicyPerGroup), contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
+		if err := join(6, groupcastdef.MulticastAddrPolicyIanaAddr); err != nil {
 			t.Fatalf("another IANA group: %v", err)
 		}
 		if used := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)); used != 4 {
@@ -1640,7 +1640,7 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 	t.Run("rejects switching an existing group to a per-group address beyond the limit", func(t *testing.T) {
 		t.Parallel()
 		f, join := nodeWithAddrLimit(t)
-		refusal(t, join(5, groups.PolicyPerGroup), contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
+		refusal(t, join(5, groupcastdef.MulticastAddrPolicyPerGroup), contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
 		if used := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)); used != 4 {
 			t.Errorf("UsedMcastAddrCount %d, want 4", used)
 		}
@@ -1777,9 +1777,9 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	}
 	// joinOn is joinGroup (GroupcastServerTest.ts:1938-1953 at effbe2151): endpoint 1,
 	// key set 1, TEST_KEY, the given policy.
-	joinOn := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, group datatype.GroupID, policy uint8) {
+	joinOn := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, group datatype.GroupID, policy groupcastdef.MulticastAddrPolicyEnum) {
 		t.Helper()
-		f.join(as(fabric, 5), t, groupcastdef.JoinGroupRequest{GroupId: group, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy))})
+		f.join(as(fabric, 5), t, groupcastdef.JoinGroupRequest{GroupId: group, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(policy)})
 		f.emitter.take()
 	}
 	rejection := func(candidates []datatype.FabricIndex, group datatype.GroupID, owner uint8) groups.GroupMessageEvent {
@@ -1833,7 +1833,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("does not use the fabric under test's address for a group id that another fabric owns", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
-		joinOn(t, f, 1, 1, groups.PolicyPerGroup)
+		joinOn(t, f, 1, 1, groupcastdef.MulticastAddrPolicyPerGroup)
 		f.mgr.ReportGroupMessage(rejection([]datatype.FabricIndex{1}, 1, 2))
 		if evs := events(f); len(evs) != 1 || !slices.Equal(evs[0].DestinationIPAddress, iana) {
 			t.Errorf("events %+v, want one from the IANA address", evs)
@@ -1843,8 +1843,8 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("derives the arrival address from the fabric that owns the group id", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
-		joinOn(t, f, 1, 1, groups.PolicyIanaAddr)
-		joinOn(t, f, 2, 1, groups.PolicyPerGroup)
+		joinOn(t, f, 1, 1, groupcastdef.MulticastAddrPolicyIanaAddr)
+		joinOn(t, f, 2, 1, groupcastdef.MulticastAddrPolicyPerGroup)
 		f.mgr.ReportGroupMessage(rejection([]datatype.FabricIndex{1}, 1, 2))
 		addr, err := f.mgr.MulticastAddressFor(context.Background(), 2, 1)
 		if err != nil || addr.Equal(groups.IANAGroupcastAddress) {
@@ -1871,9 +1871,9 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("reports a received datagram that a key of another group authenticated as failed authentication", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
-		joinOn(t, f, 1, 1, groups.PolicyPerGroup)
+		joinOn(t, f, 1, 1, groupcastdef.MulticastAddrPolicyPerGroup)
 		other := []byte{0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff}
-		f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 2, Key: new(other), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
+		f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 2, Key: new(other), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup)})
 		f.emitter.take()
 		// Group 1 has no mapping to key set 2, so that key authenticates
 		// no message for it.
@@ -1899,7 +1899,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("derives the arrival address of an unauthenticated plain header group id from the fabric under test", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
-		joinOn(t, f, 1, 1, groups.PolicyPerGroup)
+		joinOn(t, f, 1, 1, groupcastdef.MulticastAddrPolicyPerGroup)
 		f.mgr.ReportGroupMessage(rejection(nil, 1, 0))
 		addr, err := f.mgr.MulticastAddressFor(context.Background(), 1, 1)
 		if err != nil {
@@ -1915,7 +1915,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		f := newGCFixture(t, 1)
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		perGroup := ianaReq(0x0002, []datatype.EndpointNumber{1}, false)
-		perGroup.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))
+		perGroup.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyPerGroup)
 		f.join(admin, t, perGroup)
 		enable(t, f, 1)
 		for _, gid := range []uint16{1, 2} {
@@ -1943,7 +1943,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{
-			GroupId: 2, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup)),
+			GroupId: 2, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyPerGroup),
 		}); st != contract.StatusSuccess {
 			t.Fatalf("sender-only PerGroup join: %v", st)
 		}
@@ -2011,7 +2011,7 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 		req.KeySetId, req.UseAuxiliaryAcl = 3, boolp(true)
 		f.join(admin, t, req)
 		m, ok := f.memberOf(t, 1, 0x0102)
-		if !ok || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{1}) || *m.KeySetID != 3 || !m.HasAuxiliaryACL || m.McastAddrPolicy != groups.PolicyIanaAddr {
+		if !ok || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{1}) || *m.KeySetID != 3 || !m.HasAuxiliaryACL || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr {
 			t.Errorf("membership %+v (%v)", m, ok)
 		}
 	})
@@ -2027,7 +2027,7 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 			t.Fatal("a legacy group has groupProperties")
 		}
 		m, ok := f.memberOf(t, 1, 0x0201)
-		if !ok || m.McastAddrPolicy != groups.PolicyPerGroup || m.HasAuxiliaryACL {
+		if !ok || m.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup || m.HasAuxiliaryACL {
 			t.Errorf("membership %+v (%v), want PerGroup without auxiliary ACL", m, ok)
 		}
 	})

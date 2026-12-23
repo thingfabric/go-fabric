@@ -91,7 +91,7 @@ type joinGroupRequest struct {
 	Key              []byte
 	UseAuxiliaryACL  *bool
 	ReplaceEndpoints *bool
-	McastAddrPolicy  *uint8
+	McastAddrPolicy  *groupcastdef.MulticastAddrPolicyEnum
 }
 
 // leaveGroupRequest is the server's reading of Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
@@ -137,7 +137,7 @@ type GroupcastMembershipStruct struct {
 	Endpoints       []datatype.EndpointNumber
 	KeySetID        *uint16
 	HasAuxiliaryACL bool
-	McastAddrPolicy uint8
+	McastAddrPolicy groupcastdef.MulticastAddrPolicyEnum
 	FabricIndex     datatype.FabricIndex
 }
 
@@ -427,9 +427,9 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 	iana := false
 	for _, m := range ms {
 		switch m.McastAddrPolicy {
-		case groups.PolicyPerGroup:
+		case groupcastdef.MulticastAddrPolicyPerGroup:
 			perGroup++
-		case groups.PolicyIanaAddr:
+		case groupcastdef.MulticastAddrPolicyIanaAddr:
 			iana = true
 		}
 	}
@@ -561,7 +561,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	if err := g.validateJoin(ctx, req); err != nil {
 		return err
 	}
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if req.McastAddrPolicy != nil {
 		policy = *req.McastAddrPolicy
 	}
@@ -612,7 +612,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:153-155,
 	// :173-183 at effbe2151); the auxiliary-ACL flag follows with the
 	// properties at the end (GroupcastServer.ts:332-335).
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, &policy, nil); err != nil {
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) { p.McastAddrPolicy = policy }); err != nil {
 		return g.groupStateErr("JoinGroup", err)
 	}
 	if err := g.mirrorEndpoints(ctx, fabric, req, existing.Endpoints, name); err != nil {
@@ -621,7 +621,12 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	if err := g.gkm.setGroupKeyMapping(ctx, fabric, req.GroupID, req.KeySetID); err != nil {
 		return err
 	}
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, &policy, req.UseAuxiliaryACL); err != nil {
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) {
+		p.McastAddrPolicy = policy
+		if req.UseAuxiliaryACL != nil {
+			p.HasAuxiliaryACL = *req.UseAuxiliaryACL
+		}
+	}); err != nil {
 		return g.groupStateErr("JoinGroup", err)
 	}
 	return nil
@@ -637,7 +642,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
-	if req.McastAddrPolicy != nil && *req.McastAddrPolicy != groups.PolicyIanaAddr && *req.McastAddrPolicy != groups.PolicyPerGroup {
+	if req.McastAddrPolicy != nil && *req.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr && *req.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: McastAddrPolicy %d is no MulticastAddrPolicyEnum value", *req.McastAddrPolicy)
 	}
 	if req.GroupID > groupcastMaxGroupID {
@@ -678,7 +683,7 @@ func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datat
 // checkJoinCapacity applies the membership limits — per fabric
 // floor(MaxMembershipCount/2), in total MaxMembershipCount, for a new group
 // only — and MaxMcastAddrCount for the address the join would use.
-func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy uint8, maxMcastAddr uint16) error {
+func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum, maxMcastAddr uint16) error {
 	if !isMember {
 		perFabric := 0
 		for _, m := range ms {
@@ -840,8 +845,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entr
 		keepsSenderOnly = len(remaining) == 0 && len(removed) > 0
 	}
 	if keepsSenderOnly {
-		policy := entry.McastAddrPolicy
-		if err := g.groups.SetGroupProperties(ctx, fabric, entry.GroupID, &policy, nil); err != nil {
+		if err := g.groups.UpdateGroupProperties(ctx, fabric, entry.GroupID, func(p *groups.GroupProperties) { p.McastAddrPolicy = entry.McastAddrPolicy }); err != nil {
 			return nil, g.groupStateErr("LeaveGroup", err)
 		}
 	}
@@ -900,8 +904,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 	if _, ok := memberOf(ms, fabric, req.GroupID); !ok {
 		return groupcastErr(contract.StatusNotFound, "Group %d not found", req.GroupID)
 	}
-	aux := req.UseAuxiliaryACL
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, nil, &aux); err != nil {
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) { p.HasAuxiliaryACL = req.UseAuxiliaryACL }); err != nil {
 		return g.groupStateErr("ConfigureAuxiliaryAcl", err)
 	}
 	return nil
@@ -1123,13 +1126,10 @@ func joinGroupRequestFrom(fields any) (joinGroupRequest, bool) {
 		KeySetID:         r.KeySetId,
 		UseAuxiliaryACL:  r.UseAuxiliaryAcl,
 		ReplaceEndpoints: r.ReplaceEndpoints,
+		McastAddrPolicy:  r.McastAddrPolicy,
 	}
 	if r.Key != nil {
 		out.Key = append([]byte{}, *r.Key...)
-	}
-	if r.McastAddrPolicy != nil {
-		policy := uint8(*r.McastAddrPolicy)
-		out.McastAddrPolicy = &policy
 	}
 	return out, ok
 }

@@ -10,19 +10,10 @@ import (
 	"net"
 	"slices"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
-)
-
-// MulticastAddrPolicyEnum values of the Groupcast cluster
-// (groupcast.element.ts MulticastAddrPolicyEnum).
-const (
-	// PolicyIanaAddr puts a group on the shared [IANAGroupcastAddress].
-	PolicyIanaAddr uint8 = 0
-	// PolicyPerGroup puts a group on its own fabric- and group-derived
-	// address ([MulticastAddress]); conformance PGA.
-	PolicyPerGroup uint8 = 1
 )
 
 // DefaultMcastAddrPolicy covers the groups nobody set a policy for, those of
@@ -30,7 +21,7 @@ const (
 // before Groupcast. A Groupcast server without the PerGroup feature would need
 // another default; this module builds none. Mirrors matter.js GroupcastServer
 // #defaultMcastAddrPolicy and Groups.multicastAddress.
-const DefaultMcastAddrPolicy = PolicyPerGroup
+const DefaultMcastAddrPolicy = groupcastdef.MulticastAddrPolicyPerGroup
 
 // UnmappedKeySetID is the Membership KeySetId of a group GroupKeyMap does
 // not bind to a key set. Mirrors matter.js GroupcastServer
@@ -48,7 +39,10 @@ var IANAGroupcastAddress = net.ParseIP("ff05::fa")
 // FabricIndex. A group with properties is a Groupcast member even while the
 // group table holds none of its endpoints.
 type GroupProperties struct {
-	McastAddrPolicy uint8
+	// McastAddrPolicy selects the address the group is received on: IanaAddr
+	// the shared [IANAGroupcastAddress], PerGroup, whose conformance is PGA,
+	// the group's own ([MulticastAddress]).
+	McastAddrPolicy groupcastdef.MulticastAddrPolicyEnum
 	HasAuxiliaryACL bool
 }
 
@@ -65,14 +59,14 @@ type GroupcastMembership struct {
 	// [UnmappedKeySetID].
 	KeySetID        uint16
 	HasAuxiliaryACL bool
-	McastAddrPolicy uint8
+	McastAddrPolicy groupcastdef.MulticastAddrPolicyEnum
 }
 
 // multicastAddress returns the address a group of f is received on.
 // Mirrors matter.js Groups.multicastAddress: IanaAddr shares FF05::FA,
 // everything else uses the per-group address. Called with m.mu held.
 func (f *fabricGroups) multicastAddress(groupID datatype.GroupID) net.IP {
-	if p, ok := f.props[groupID]; ok && p.McastAddrPolicy == PolicyIanaAddr {
+	if p, ok := f.props[groupID]; ok && p.McastAddrPolicy == groupcastdef.MulticastAddrPolicyIanaAddr {
 		return slices.Clone(IANAGroupcastAddress)
 	}
 	return MulticastAddress(f.fabricID, groupID)
@@ -148,13 +142,15 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 	return out
 }
 
-// SetGroupProperties creates or updates the Groupcast properties of a
-// group, applying only the fields given: a new entry takes
-// [DefaultMcastAddrPolicy] and no auxiliary ACL for a field left nil.
+// UpdateGroupProperties creates or updates the Groupcast properties of a
+// group: edit gets what the group has — for one without properties,
+// [DefaultMcastAddrPolicy] and no auxiliary ACL — and changes what it means
+// to change. It runs once, while no other change of the state does, and must
+// not call the manager.
 // Mirrors matter.js GroupcastServer #upsertGroupProperties. A policy change
 // of a group with member endpoints moves its multicast membership, as
 // ServerGroupNetworking rebinds on a policy change.
-func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, policy *uint8, hasAuxiliaryACL *bool) error {
+func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, edit func(p *GroupProperties)) error {
 	var changed, rebind bool
 	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
 		m.mu.RLock()
@@ -165,17 +161,12 @@ func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.F
 			next = prev
 		}
 		oldPolicy := next.McastAddrPolicy // a group without properties is on the default policy's address
-		if policy != nil {
-			next.McastAddrPolicy = *policy
-		}
-		if hasAuxiliaryACL != nil {
-			next.HasAuxiliaryACL = *hasAuxiliaryACL
-		}
+		edit(&next)
 		if existed && next == prev {
 			return nil
 		}
 		if err := m.st.UpsertGroupcastGroup(ctx, store.GroupcastGroup{
-			FabricIndex: fabricIndex, GroupID: groupID, McastAddrPolicy: next.McastAddrPolicy, HasAuxiliaryACL: next.HasAuxiliaryACL,
+			FabricIndex: fabricIndex, GroupID: groupID, McastAddrPolicy: uint8(next.McastAddrPolicy), HasAuxiliaryACL: next.HasAuxiliaryACL,
 		}); err != nil {
 			return fmt.Errorf("groups: persist groupcast group %d: %w", groupID, err)
 		}

@@ -196,7 +196,7 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		for _, m := range fx {
 			v = append(v, mattercore.GroupcastMembershipStruct{
 				GroupID: m.GroupID, Endpoints: m.Endpoints, KeySetID: m.KeySetID,
-				HasAuxiliaryACL: m.HasAuxiliaryACL, McastAddrPolicy: m.McastAddrPolicy, FabricIndex: m.FabricIndex,
+				HasAuxiliaryACL: m.HasAuxiliaryACL, McastAddrPolicy: groupcastdef.MulticastAddrPolicyEnum(m.McastAddrPolicy), FabricIndex: m.FabricIndex,
 			})
 		}
 		if got := encodeValue(t, v); got != f.BytesHex {

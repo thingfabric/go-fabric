@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/aesccm"
@@ -360,7 +361,7 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 		return nil, fmt.Errorf("groups: load groupcast groups of fabric %d: %w", idx, err)
 	}
 	for _, g := range props {
-		f.props[g.GroupID] = GroupProperties{McastAddrPolicy: g.McastAddrPolicy, HasAuxiliaryACL: g.HasAuxiliaryACL}
+		f.props[g.GroupID] = GroupProperties{McastAddrPolicy: groupcastdef.MulticastAddrPolicyEnum(g.McastAddrPolicy), HasAuxiliaryACL: g.HasAuxiliaryACL}
 	}
 	f.indexSessions()
 	return f, nil

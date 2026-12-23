@@ -96,7 +96,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 			gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 			lamps := gh.lampIDs()
 			key := bytes.Repeat([]byte{0x5A}, 16)
-			if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+			if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 				t.Fatalf("JoinGroup: %v", st)
 			}
 			if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {
@@ -138,7 +138,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 				lamps := gh.lampIDs()
 				key := bytes.Repeat([]byte{0x5B}, 16)
-				if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+				if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 					t.Fatalf("JoinGroup: %v", st)
 				}
 				if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {

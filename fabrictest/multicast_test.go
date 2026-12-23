@@ -48,7 +48,7 @@ func TestDeviceMulticastGroups(t *testing.T) {
 		t.Fatalf("fabrics %v, %v", fabrics, err)
 	}
 	fabric := fabrics[0].FabricIndex
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
 			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
@@ -99,7 +99,7 @@ func TestDeviceGroupSend(t *testing.T) {
 		t.Fatalf("fabrics %v, %v", fabrics, err)
 	}
 	fabric := fabrics[0].FabricIndex
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
 			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
