@@ -90,8 +90,8 @@ func fabricOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 // ianaJoin is the file's usual JoinGroup: one endpoint, key set 1, the
 // key when it creates the set, the IanaAddr policy.
 func ianaJoin(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcast.JoinGroupRequest {
-	policy := groups.PolicyIanaAddr
-	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(policy))}
+	policy := groupcast.MulticastAddrPolicyIanaAddr
+	req := groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(policy)}
 	if withKey {
 		req.Key = new(gcTestKey)
 	}
@@ -562,10 +562,10 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 
 	t.Run("networking and auxiliary ACLs reconstruct identically after reload", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		perGroup := groups.PolicyPerGroup
+		perGroup := groupcast.MulticastAddrPolicyPerGroup
 		g.join(t, g.fabric, groupcast.JoinGroupRequest{
 			GroupId: 0x0203, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetId: 1, Key: new(gcTestKey),
-			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(groupcast.MulticastAddrPolicyEnum(perGroup)),
+			UseAuxiliaryAcl: &[]bool{true}[0], McastAddrPolicy: new(perGroup),
 		})
 		g.join(t, g.fabric, ianaJoin(0x0205, []datatype.EndpointNumber{1}, false))
 		g.join(t, g.fabric, ianaJoin(0x0204, []datatype.EndpointNumber{1}, false))
@@ -627,15 +627,15 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 
 // TestGroupcastPersistenceParityMatterJS ports the describe "persistence"
 // (GroupcastServerTest.ts:2504-2536 at effbe2151): a groupProperties entry written
-// locally — groups.Manager.SetGroupProperties, the writer of the state
+// locally — groups.Manager.UpdateGroupProperties, the writer of the state
 // matter.js sets — is there after a reload.
 func TestGroupcastPersistenceParityMatterJS(t *testing.T) {
 	holdSite(t)
 	t.Run("persists groupProperties across reload", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
-		iana, noAux := groups.PolicyIanaAddr, false
+		iana, noAux := groupcast.MulticastAddrPolicyIanaAddr, false
 		if err := g.dev.Act(func(n *node.Node) error {
-			return n.Groups().SetGroupProperties(context.Background(), g.fabric, 0x0101, &iana, &noAux)
+			return n.Groups().UpdateGroupProperties(context.Background(), g.fabric, 0x0101, func(p *groups.GroupProperties) { p.McastAddrPolicy = iana; p.HasAuxiliaryACL = noAux })
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -645,7 +645,7 @@ func TestGroupcastPersistenceParityMatterJS(t *testing.T) {
 		if got := g.groupProperties(t, g.fabric); !slices.Equal(got, []uint16{0x0101}) {
 			t.Errorf("groupProperties after the reload %v, want [0x0101]", got)
 		}
-		if m, ok := g.member(t, 0x0101); !ok || m.McastAddrPolicy != groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr) {
+		if m, ok := g.member(t, 0x0101); !ok || m.McastAddrPolicy != groupcast.MulticastAddrPolicyIanaAddr {
 			t.Errorf("Membership derived after the reload %+v (%v)", m, ok)
 		}
 	})
@@ -668,7 +668,7 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 			t.Fatal("the light has no endpoint")
 		}
 		ctx := parityCtx(t)
-		key, aux, policy := gcTestKey, true, groupcast.MulticastAddrPolicyEnum(groups.PolicyIanaAddr)
+		key, aux, policy := gcTestKey, true, groupcast.MulticastAddrPolicyIanaAddr
 		if _, err := fabrictest.Invoke(ctx, g.pair, 0, groupcast.JoinGroupRequest{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{ep}, KeySetId: 1, Key: &key, UseAuxiliaryAcl: &aux, McastAddrPolicy: &policy}); err != nil {
 			t.Fatalf("JoinGroup over CASE: %v", err)
 		}

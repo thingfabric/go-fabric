@@ -139,7 +139,27 @@ func notServed(err error) error { return fmt.Errorf("%w: %w", ErrSelectionNotSer
 // connector to reach a provider (node/ota.go), so a device that mounts it —
 // OtaRequestor — answers [ErrNoDefaultServer] and the host supplies it
 // as the cluster's declared HostServer.
-var selfHeldDefaults = map[datatype.ClusterID]serverFactory{
+var selfHeldDefaults = joinDefaults(
+	kitDefaults, modeDefaults, declaredDefaults, opstateDefaults, sensingDefaults, mediaDefaults, cameraDefaults, jointFabricDefaults,
+)
+
+// joinDefaults is every family's factories in one table. A cluster has one
+// default, so two families naming the same one is a mistake in the source.
+func joinDefaults(families ...map[datatype.ClusterID]serverFactory) map[datatype.ClusterID]serverFactory {
+	out := map[datatype.ClusterID]serverFactory{}
+	for _, family := range families {
+		for id, f := range family {
+			if _, twice := out[id]; twice {
+				panic(fmt.Sprintf("device: cluster 0x%04X has two default servers", uint32(id)))
+			}
+			out[id] = f
+		}
+	}
+	return out
+}
+
+// kitDefaults are the servers no family's file lists.
+var kitDefaults = map[datatype.ClusterID]serverFactory{
 	onoffdef.ClusterID:      newOnOffServer,                // OnOff: cluster/onoff, matter.js OnOffServer.ts.
 	lvldef.ClusterID:        newLevelControlServer,         // LevelControl: cluster/levelcontrol.New, matter.js LevelControlServer.ts.
 	bindingdef.ClusterID:    newBindingServer,              // Binding: cluster/core.Binding, matter.js BindingServer.ts.

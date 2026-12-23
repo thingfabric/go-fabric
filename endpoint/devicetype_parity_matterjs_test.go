@@ -143,11 +143,11 @@ func TestParityMatterJSNodeConditions(t *testing.T) {
 	f := newFakeTree()
 	root := f.add("root", nil, rootID)
 	light := f.add("light", root, lightID).server(6)
-	if newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
+	if newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[string(schema.ConditionCustomNetworkConfig)] {
 		t.Error("CustomNetworkConfig holds without the node stating it")
 	}
-	f.node = []string{condCustomNetworkConfig}
-	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
+	f.node = []string{string(schema.ConditionCustomNetworkConfig)}
+	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[string(schema.ConditionCustomNetworkConfig)] {
 		t.Error("CustomNetworkConfig does not hold although the node states it")
 	}
 }
@@ -429,7 +429,7 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 		}, nil, []string{"Tagged"}},
 		{"judges a condition the node's configuration decides", func(f *fakeTree, root *fakeEP) *fakeEP {
 			return f.add("switch", root, 0xfff1_0010)
-		}, []string{condCustomNetworkConfig}, []string{"Networked"}},
+		}, []string{string(schema.ConditionCustomNetworkConfig)}, []string{"Networked"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -445,7 +445,7 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 	// "counts an extended application server for the Server condition"
 	f := newFakeTree()
 	target := f.add("switch", f.add("root", nil, rootID), 0xfff1_0010).server(6)
-	if !newDTPass(f, l).ownStructuralConditions(datatype.EndpointNumber(target.id))[condServer] {
+	if !newDTPass(f, l).ownStructuralConditions(datatype.EndpointNumber(target.id))[string(schema.ConditionServer)] {
 		t.Error("an application server does not make Server true")
 	}
 }
@@ -456,13 +456,13 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 func TestParityMatterJSStructuralConditionSpelling(t *testing.T) {
 	t.Parallel()
 	base := schema.BaseDeviceTypes()[0]
-	for _, name := range []string{condNode, condApp, condSimple, condDynamic, condComposed, condClient, condServer, condDuplicate, condEthernet, condWiFi, condThread} {
+	for _, name := range []string{string(schema.ConditionNode), string(schema.ConditionApp), string(schema.ConditionSimple), string(schema.ConditionDynamic), string(schema.ConditionComposed), string(schema.ConditionClient), string(schema.ConditionServer), string(schema.ConditionDuplicate), string(schema.ConditionEthernet), string(schema.ConditionWiFi), string(schema.ConditionThread)} {
 		if !slices.Contains(base.Conditions, schema.Condition(name)) {
 			t.Errorf("Base declares no condition spelled %q", name)
 		}
 	}
 	root, _ := schema.DeviceTypeDefinitionOf(rootID)
-	if !slices.Contains(root.Conditions, condCustomNetworkConfig) {
+	if !slices.Contains(root.Conditions, schema.ConditionCustomNetworkConfig) {
 		t.Error("RootNode declares no CustomNetworkConfig")
 	}
 }

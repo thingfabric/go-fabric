@@ -281,6 +281,13 @@ func (st colorState) color() ccdef.Color {
 	}
 }
 
+// quietAttribute is the throttle of one "Q" attribute and the
+// contract.Origin of the attribute's last change, for the throttle's report.
+type quietAttribute struct {
+	cluster.Quieter
+	origin atomic.Uint32
+}
+
 // ColorControlServer is the ColorControl cluster server (cluster 0x0300),
 // a port of matter.js ColorControlServer for the features it is configured
 // with. It holds the colour state in-process and, when sinks are wired
@@ -316,12 +323,9 @@ type ColorControlServer struct {
 	// from commands and from transition steps.
 	commit sync.Mutex
 	// changes and quiet report the attributes the server changes; quiet
-	// holds a quieter per "Q" attribute.
+	// holds the throttle of each "Q" attribute.
 	changes cluster.AttributeChanges
-	// cause is the contract.Origin of the last colour change, for the
-	// quieters' reports of it.
-	cause atomic.Uint32
-	quiet map[datatype.AttributeID]*cluster.Quieter
+	quiet   map[datatype.AttributeID]*quietAttribute
 
 	// mu guards everything below: commands, the transition's steps and
 	// subscription reports reach the server from different goroutines.
@@ -442,9 +446,11 @@ func New(cfg Config) (*ColorControlServer, error) {
 		s.initializeColorTemperature()
 	}
 
-	s.quiet = map[datatype.AttributeID]*cluster.Quieter{}
+	s.quiet = map[datatype.AttributeID]*quietAttribute{}
 	for _, id := range quietAttributes {
-		s.quiet[id] = &cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		q := &quietAttribute{}
+		q.Quieter = cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(q.origin.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		s.quiet[id] = q
 	}
 	s.engine = transition.New(transition.Config{
 		Manage:       cfg.ManageTransitions,

@@ -107,7 +107,6 @@ type Requestor struct {
 	// (matter.js internal.recheck,
 	// WebRtcTransportRequestorServer.ts:418-422).
 	recheck chan struct{}
-
 	// heldForTests, nil in production, runs under pub once a change is
 	// stored: a test that blocks in it holds the table as a transaction
 	// holds matter.js's lock.
@@ -332,34 +331,39 @@ func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit fun
 	defer tell() // after pub's release, or op's: see begin
 	r.pub.Lock()
 	defer r.pub.Unlock()
-	next, changed := edit(r.Sessions())
-	if !changed {
-		return nil
+	type sessions = []wrdef.WebRTCSessionStruct
+	table := kept[sessions]{
+		pub: &r.pub, mu: &r.mu, state: &r.sessions, clone: deepcopy.Each[wrdef.WebRTCSessionStruct],
+		then: r.sessionsChangedLocked,
 	}
-	if next == nil {
-		next = []wrdef.WebRTCSessionStruct{}
-	}
-	keep := func() {
-		r.mu.Lock()
-		r.sessions = next
-		// The committed change marks the held signals whose session it
-		// tracks and wakes them all (matter.js #sessionsChanged,
-		// WebRtcTransportRequestorServer.ts:230-231).
-		for w := range r.waiters {
-			if !w.registered && slices.ContainsFunc(next, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == w.key }) {
-				w.registered = true
-			}
+	if err := table.store(tx, origin, func(next *sessions) map[datatype.AttributeID]any {
+		list, changed := edit(*next)
+		if !changed {
+			return nil
 		}
-		r.recheckLocked()
-		r.mu.Unlock()
-	}
-	if err := tx.SetAttributesKept(origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
+		*next = nonNil(list)
+		value := deepcopy.Each(*next)
+		return wrdef.Patch{CurrentSessions: &value}.AttributeValues()
+	}); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	if r.heldForTests != nil {
 		r.heldForTests()
 	}
 	return nil
+}
+
+// sessionsChangedLocked marks the held signals whose session the table now
+// tracks and wakes them all (matter.js #sessionsChanged,
+// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:230-231
+// at effbe2151); the caller holds mu.
+func (r *Requestor) sessionsChangedLocked() {
+	for w := range r.waiters {
+		if !w.registered && slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == w.key }) {
+			w.registered = true
+		}
+	}
+	r.recheckLocked()
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: CurrentSessions

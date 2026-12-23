@@ -44,9 +44,25 @@ func TestConditionScopesGolden(t *testing.T) {
 		return fmt.Sprintf("%d %.8x", len(list), sha256.Sum256([]byte(strings.Join(list, "\n"))))
 	}
 	keys := func(m map[string]bool) string { return digest(slices.Sorted(maps.Keys(m))) }
+	// names are the stated names and the features known in a scope.
+	names := func(s reqScope) map[string]bool {
+		out, known := map[string]bool{}, l.known(s)
+		for _, name := range stated {
+			if known(name) {
+				out[name] = true
+			}
+		}
+		for _, f := range schema.ClusterFeatures(0x0006) {
+			if known(f.Name) {
+				out[f.Name] = true
+			}
+		}
+		return out
+	}
 	for _, dt := range l.m.all() {
-		known, features := l.knownNames(dt, 0x0006, true)
-		out = append(out, fmt.Sprintf("%s: known %s, features %s, in scope %s", dt.Name, keys(known), keys(features), keys(l.scopeNames(dt))))
+		s := reqScope{dt: dt, cluster: 0x0006, hasCluster: true}
+		known, features := names(s), names(reqScope{cluster: 0x0006, hasCluster: true})
+		out = append(out, fmt.Sprintf("%s: known %s, features %s, in scope %s", dt.Name, keys(known), keys(features), keys(l.scopes[dt].names)))
 		var resolved []string
 		for _, name := range stated {
 			if got, suggestion := l.resolveStated([]*schema.DeviceTypeDefinition{dt}, name); got != "" || suggestion != "" {
@@ -55,13 +71,13 @@ func TestConditionScopesGolden(t *testing.T) {
 		}
 		out = append(out, fmt.Sprintf("%s: resolved %s", dt.Name, digest(resolved)))
 		walkRequirements(dt.Requirements, func(r *schema.DeviceTypeRequirement) {
-			none, all := l.requirementApplicability(r, nil, known), l.requirementApplicability(r, known, known)
+			none, all := l.requirementApplicability(r, nil, l.known(s)), l.requirementApplicability(r, known, l.known(s))
 			if none != schema.ApplicabilityOptional || all != schema.ApplicabilityOptional {
 				out = append(out, fmt.Sprintf("%s: %s %s %q %d/%d", dt.Name, r.Element, r.Name, r.Conformance.Text, none, all))
 			}
 		})
 	}
-	known, _ := l.knownNames(nil, 0x0006, true)
+	known := names(reqScope{cluster: 0x0006, hasCluster: true})
 	out = append(out, "no type: known "+keys(known))
 
 	const path = "testdata/condition_scopes.golden"

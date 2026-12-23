@@ -1614,8 +1614,8 @@ func conditionConst(name string) string { return "Condition" + name }
 // conditionConsts lists every condition the snapshot's device types and
 // Base device types declare, each once, in name order. A name that is no
 // Go identifier fails the generation, as does one whose constant would
-// take an identifier package schema already declares ("ScopeOf" would be
-// ConditionScopeOf, a function there).
+// take an identifier package schema already declares ("Location" would be
+// ConditionLocation, a type there).
 func conditionConsts(snap snapshot) ([]string, error) {
 	seen := map[string]bool{}
 	var out []string

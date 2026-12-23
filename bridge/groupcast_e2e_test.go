@@ -65,7 +65,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		// both lamps join, the group goes on FF05::FA, and the auxiliary ACL
 		// grants it Operate on the two lamps.
 		before := gh.lastEventNumber()
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if got := member.addresses(); !slices.Equal(got, []string{"ff05::fa"}) {
@@ -113,7 +113,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 
 		// A second, PerGroup group for the third lamp joins its own address.
 		hallKey := bytes.Repeat([]byte{0x6B}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []datatype.EndpointNumber{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(groups.PolicyPerGroup))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []datatype.EndpointNumber{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyPerGroup)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup hall: %v", st)
 		}
 		hallAddr := groups.MulticastAddress(harnessFabricID, 0x0202).String()
@@ -275,7 +275,7 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 		gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 		lamps := gh.lampIDs()
 		key := bytes.Repeat([]byte{0x3C}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {

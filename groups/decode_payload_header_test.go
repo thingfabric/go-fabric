@@ -38,7 +38,7 @@ func TestUnparsablePayloadFailsItsCandidate(t *testing.T) {
 	m.receptionMu.Lock()
 	windows := 0
 	for _, perKey := range m.reception {
-		windows += len(perKey)
+		windows += len(perKey.windows)
 	}
 	m.receptionMu.Unlock()
 	if windows != 0 {

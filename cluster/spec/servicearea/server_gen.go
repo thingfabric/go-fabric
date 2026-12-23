@@ -294,7 +294,8 @@ func (s *Server) Host() Host {
 // Selector decides a SelectAreas request whose areas are all
 // supported (areas without duplicates): a non-Success status is
 // answered as is and changes nothing, an error answers its status,
-// FAILURE without one (cluster/servicearea).
+// FAILURE without one (cluster/servicearea). What the device sets on
+// the server with ctx is a part of the command.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends
@@ -305,8 +306,8 @@ type Selector interface {
 }
 
 // Skipper carries out SkipArea for a selected area and updates
-// Progress itself; without one SkipArea is not accepted
-// (cluster/servicearea).
+// Progress itself, with ctx, which makes the change the command's;
+// without one SkipArea is not accepted (cluster/servicearea).
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends

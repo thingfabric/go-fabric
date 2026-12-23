@@ -23,9 +23,9 @@ import (
 // featureMap is EXTS, plus AUX once an auxiliary source is registered.
 func (a *AccessControl) featureMap() uint32 {
 	if a.auxiliaryEnabled() {
-		return accessControlFeatureExtension | accessControlFeatureAuxiliary
+		return uint32(acldef.FeatureExtension) | uint32(acldef.FeatureAuxiliary)
 	}
-	return accessControlFeatureExtension
+	return uint32(acldef.FeatureExtension)
 }
 
 // auxChange is a change of a fabric's auxiliary entries by a request of that
@@ -270,7 +270,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 			// they were (P10S-err-7301, kept).
 			continue
 		}
-		emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
+		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAuxiliaryAccessUpdated,
 			acldef.AuxiliaryAccessUpdatedEvent{AdminNodeId: nullableOf(change.admin), FabricIndex: fabric}, contract.EventPriorityInfo)
 	}
 }
@@ -295,15 +295,10 @@ func requestFabricOf(ctx context.Context) (datatype.FabricIndex, bool) {
 	return f, request && f != 0
 }
 
-// sameACLEntry reports whether a and b are the same entry in the same place.
-// An empty list of subjects or targets is no other than an absent one: both
-// match all of them.
+// sameACLEntry reports whether a and b are the same entry in the same place:
+// the same grant ([sameACLGrant]) under the same row id and position.
 func sameACLEntry(a, b store.ACLEntry) bool {
-	return a.ID == b.ID && a.FabricIndex == b.FabricIndex && a.Privilege == b.Privilege && a.AuthMode == b.AuthMode &&
-		a.Position == b.Position && slices.Equal(a.Subjects, b.Subjects) &&
-		slices.EqualFunc(a.Targets, b.Targets, func(a, b store.ACLTarget) bool {
-			return sameOptional(a.Cluster, b.Cluster) && sameOptional(a.Endpoint, b.Endpoint) && sameOptional(a.DeviceType, b.DeviceType)
-		})
+	return a.ID == b.ID && a.Position == b.Position && sameACLGrant(a, b)
 }
 
 // sameOptional reports whether a and b hold the same value, or both none.

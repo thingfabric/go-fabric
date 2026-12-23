@@ -65,7 +65,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -519,21 +518,14 @@ type Server struct {
 	quiet    *cluster.Quieter
 	hooks    specserver.HostHandlers
 	veto     specserver.WriteVeto
-	// running counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, and a host call's context carries no origin
-	// (internal/hostcall.Enter). A count, not a flag, so a command that
-	// ends does not clear another's (R2-P6-conc-1509); a host setter on
-	// another goroutine while a command runs is still counted as the
-	// command's (BD-Matter-CommandOrigin-PerServerFlag).
-	running atomic.Int32
-
-	// mu guards emitter, endpoint, mounted and st.
-	mu       sync.Mutex
-	st       opState
-	emitter  contract.EventEmitter
-	endpoint datatype.EndpointNumber
-	mounted  bool // the endpoint is known ([Server.SetEndpoint])
+	// mu guards countOrigin, emitter, endpoint, mounted and st.
+	mu sync.Mutex
+	st opState
+	// countOrigin is the origin of the last CountdownTime.
+	countOrigin contract.Origin
+	emitter     contract.EventEmitter
+	endpoint    datatype.EndpointNumber
+	mounted     bool // the endpoint is known ([Server.SetEndpoint])
 }
 
 // opState is the state the host moves (state.go). It is a value: a change
@@ -633,7 +625,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		states: slices.Clone(cfg.States), countOn: countdown,
 		st: initial,
 	}
-	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) { s.reported(ctx, opdef.AttrCountdownTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: s.reportCountdown, Clock: cfg.Clock}
 	return s, nil
 }
 
@@ -764,8 +756,9 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// reported is the wire report of a quieter attribute when its throttle
-// emits: the report listeners are told. The DataVersion advanced, and the
+// reportCountdown is the wire report of CountdownTime when its throttle
+// emits: the report listeners are told, with the origin of the value's last
+// change. The DataVersion advanced, and the
 // change listeners were told, when the change happened
 // ([Server.SetCountdownTime]): CountdownTime is ordinary state in
 // matter.js, whose commit advances the version
@@ -775,17 +768,11 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 // calls advanceVersionFor, Datasource.ts:845-854), which
 // OperationalStateServer declares none of. ctx is the reported change's
 // ([cluster.Quieter.Report]).
-func (s *Server) reported(ctx context.Context, attrs ...datatype.AttributeID) {
-	s.ReportFrom(ctx, s.origin(), attrs...)
-}
-
-// origin is where the change being reported comes from: a command's
-// while its handler runs, the host's otherwise.
-func (s *Server) origin() contract.Origin {
-	if s.running.Load() > 0 {
-		return contract.OriginCommand
-	}
-	return contract.OriginHostSet
+func (s *Server) reportCountdown(ctx context.Context) {
+	s.mu.Lock()
+	origin := s.countOrigin
+	s.mu.Unlock()
+	s.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -869,6 +856,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if !ok || s.commands&cmd == 0 {
 		return nil, im.UnsupportedCommandf("opstate: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	if resp, handled, err := s.hooks.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
@@ -890,9 +879,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if verdict != ErrorNoError || st == target {
 		return s.v.gen.response(ErrorState{ID: verdict}), nil
 	}
-	s.running.Add(1)
 	reply, err := s.handler.HandleOperationalCommand(ctx, cmd)
-	s.running.Add(-1)
 	if err != nil {
 		return nil, fmt.Errorf("opstate: command 0x%02X: %w", cmdID, err)
 	}

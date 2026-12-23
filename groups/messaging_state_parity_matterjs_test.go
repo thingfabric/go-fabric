@@ -19,12 +19,12 @@ func TestMessagingStateReceptionStateFor(t *testing.T) {
 	t.Run("returns a stable instance per (source node, key)", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager(t)
-		key := []byte{1, 2, 3} // MessagingStateTest.ts:11
-		first := window(m, key, 1)
-		if window(m, key, 1) != first {
+		key := opKey{1, 2, 3} // MessagingStateTest.ts:11, padded to a key's length
+		first := window(m, key[:], 1)
+		if window(m, key[:], 1) != first {
 			t.Error("receptionStateFor(1, key) returned a new instance")
 		}
-		if window(m, key, 2) == first {
+		if window(m, key[:], 2) == first {
 			t.Error("receptionStateFor(2, key) returned the instance of node 1")
 		}
 	})

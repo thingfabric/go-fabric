@@ -42,48 +42,45 @@ import (
 // errNoPort: the declaration carries no port for a server that needs one.
 var errNoPort = errors.New("device: the declaration carries no host port for the cluster's server")
 
-func init() {
-	for id, f := range map[datatype.ClusterID]serverFactory{
-		lwmdef.ClusterID: modeServer(modebase.NewLaundryWasherMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(lwmdef.Declare)
-			return modeChangerOf[lwmdef.ModeChangeStatus](d.ModeChanger)
+// modeDefaults are the mode servers over a declared ModeChanger ([selfHeldDefaults]).
+var modeDefaults = map[datatype.ClusterID]serverFactory{
+	lwmdef.ClusterID: modeServer(modebase.NewLaundryWasherMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(lwmdef.Declare)
+		return modeChangerOf[lwmdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	dwmdef.ClusterID: modeServer(modebase.NewDishwasherMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(dwmdef.Declare)
+		return modeChangerOf[dwmdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	rvcrdef.ClusterID: modeServer(modebase.NewRvcRunMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(rvcrdef.Declare)
+		return modeChangerOf[rvcrdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	rvccdef.ClusterID: modeServer(modebase.NewRvcCleanMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(rvccdef.Declare)
+		return modeChangerOf[rvccdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	ovenmdef.ClusterID: modeServer(modebase.NewOvenMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(ovenmdef.Declare)
+		return modeChangerOf[ovenmdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	rtccdef.ClusterID: modeServer(modebase.NewRefrigeratorAndTemperatureControlledCabinetMode,
+		func(p any) modebase.ModeChanger {
+			d, _ := p.(rtccdef.Declare)
+			return modeChangerOf[rtccdef.ModeChangeStatus](d.ModeChanger)
 		}),
-		dwmdef.ClusterID: modeServer(modebase.NewDishwasherMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(dwmdef.Declare)
-			return modeChangerOf[dwmdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		rvcrdef.ClusterID: modeServer(modebase.NewRvcRunMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(rvcrdef.Declare)
-			return modeChangerOf[rvcrdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		rvccdef.ClusterID: modeServer(modebase.NewRvcCleanMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(rvccdef.Declare)
-			return modeChangerOf[rvccdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		ovenmdef.ClusterID: modeServer(modebase.NewOvenMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(ovenmdef.Declare)
-			return modeChangerOf[ovenmdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		rtccdef.ClusterID: modeServer(modebase.NewRefrigeratorAndTemperatureControlledCabinetMode,
-			func(p any) modebase.ModeChanger {
-				d, _ := p.(rtccdef.Declare)
-				return modeChangerOf[rtccdef.ModeChangeStatus](d.ModeChanger)
-			}),
-		evsemdef.ClusterID: modeServer(modebase.NewEnergyEvseMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(evsemdef.Declare)
-			return modeChangerOf[evsemdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		whmdef.ClusterID: modeServer(modebase.NewWaterHeaterMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(whmdef.Declare)
-			return modeChangerOf[whmdef.ModeChangeStatus](d.ModeChanger)
-		}),
-		demmdef.ClusterID: modeServer(modebase.NewDeviceEnergyManagementMode, func(p any) modebase.ModeChanger {
-			d, _ := p.(demmdef.Declare)
-			return modeChangerOf[demmdef.ModeChangeStatus](d.ModeChanger)
-		}),
-	} {
-		selfHeldDefaults[id] = f
-	}
+	evsemdef.ClusterID: modeServer(modebase.NewEnergyEvseMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(evsemdef.Declare)
+		return modeChangerOf[evsemdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	whmdef.ClusterID: modeServer(modebase.NewWaterHeaterMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(whmdef.Declare)
+		return modeChangerOf[whmdef.ModeChangeStatus](d.ModeChanger)
+	}),
+	demmdef.ClusterID: modeServer(modebase.NewDeviceEnergyManagementMode, func(p any) modebase.ModeChanger {
+		d, _ := p.(demmdef.Declare)
+		return modeChangerOf[demmdef.ModeChangeStatus](d.ModeChanger)
+	}),
 }
 
 // newFanControlServer is the module's FanControl server ([fan.New])

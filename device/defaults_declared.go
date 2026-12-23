@@ -55,27 +55,24 @@ import (
 // ([take], configfill_gen.go); a server whose state is its port's (the pump, the
 // valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
 
-func init() {
-	for id, f := range map[datatype.ClusterID]serverFactory{
-		pumpdef.ClusterID:  newPumpServer,
-		valvedef.ClusterID: newValveServer,
-		msdef.ClusterID:    newModeSelectServer,
-		sadef.ClusterID:    newServiceAreaServer,
-		ccldef.ClusterID:   newClosureControlServer,
-		cddef.ClusterID:    newClosureDimensionServer,
-		tcdef.ClusterID:    newTemperatureControlServer,
-		mwocdef.ClusterID:  newMicrowaveControlServer,
-		mwomdef.ClusterID:  newMicrowaveModeServer,
-		whmgdef.ClusterID:  newWaterHeaterServer,
-		demdef.ClusterID:   newDeviceEnergyManagementServer,
-		ldcdef.ClusterID:   newDryerControlsServer,
-		smokedef.ClusterID: newSmokeCoAlarmServer,
-		ctdef.ClusterID:    newCommodityTariffServer,
-		epdef.ClusterID:    newEnergyPreferenceServer,
-		bsdef.ClusterID:    newBooleanStateServer,
-	} {
-		selfHeldDefaults[id] = f
-	}
+// declaredDefaults are the servers over a declared host port or value ([selfHeldDefaults]).
+var declaredDefaults = map[datatype.ClusterID]serverFactory{
+	pumpdef.ClusterID:  newPumpServer,
+	valvedef.ClusterID: newValveServer,
+	msdef.ClusterID:    newModeSelectServer,
+	sadef.ClusterID:    newServiceAreaServer,
+	ccldef.ClusterID:   newClosureControlServer,
+	cddef.ClusterID:    newClosureDimensionServer,
+	tcdef.ClusterID:    newTemperatureControlServer,
+	mwocdef.ClusterID:  newMicrowaveControlServer,
+	mwomdef.ClusterID:  newMicrowaveModeServer,
+	whmgdef.ClusterID:  newWaterHeaterServer,
+	demdef.ClusterID:   newDeviceEnergyManagementServer,
+	ldcdef.ClusterID:   newDryerControlsServer,
+	smokedef.ClusterID: newSmokeCoAlarmServer,
+	ctdef.ClusterID:    newCommodityTariffServer,
+	epdef.ClusterID:    newEnergyPreferenceServer,
+	bsdef.ClusterID:    newBooleanStateServer,
 }
 
 // tariffSyncInterval is the kit's CommodityTariff time sync: chip's

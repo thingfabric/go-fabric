@@ -53,7 +53,9 @@ func (b *Bridge) SetOnAttributeChange(fn func(ctx context.Context, endpoint data
 // number, priority, path, timestamp and payload — after the log recorded
 // it and the subscriptions were told. It runs on the emitter's goroutine,
 // outside the bridge's locks; nil detaches. fn gets the emitting work's
-// context without its cancellation and deadline ([Bridge.EmitEvent]).
+// context without its cancellation and deadline ([Bridge.EmitEvent]). A
+// fabric's removal waits for the events of the fabric's ACL writes, so a fn
+// that has a fabric removed hands that on to another goroutine.
 func (b *Bridge) SetOnEvent(fn func(ctx context.Context, rec im.EventRecord)) {
 	if fn == nil {
 		b.onEvent.Store(nil)

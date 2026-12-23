@@ -224,23 +224,8 @@ func sameAST(raw json.RawMessage, c schema.Conformance) error {
 	return nil
 }
 
-func TestDeviceTypeConditionScope(t *testing.T) {
+func TestDeviceTypeConditions(t *testing.T) {
 	t.Parallel()
-	root := schema.DeviceTypeConditionScope(0x0016)
-	for _, want := range []schema.Condition{schema.ConditionCustomNetworkConfig, schema.ConditionGroupcastListenerCond, schema.ConditionDuplicate, schema.ConditionEthernet} {
-		if !slices.Contains(root, want) {
-			t.Errorf("RootNode scope lacks %s: %v", want, root)
-		}
-	}
-	// DimmableLight derives from OnOffLight; neither declares a condition,
-	// so the scope is Base's.
-	base := schema.ConditionScopeOf(schema.BaseDeviceTypes()[0])
-	if got := schema.DeviceTypeConditionScope(0x0101); !slices.Equal(got, base) {
-		t.Errorf("DimmableLight scope = %v, want Base's %v", got, base)
-	}
-	if schema.DeviceTypeConditionScope(0xFFFF) != nil || schema.ConditionScopeOf(nil) != nil {
-		t.Error("an unknown device type has a condition scope")
-	}
 	if got := schema.DeviceTypeConditions(0x000E); !slices.Equal(got, []schema.Condition{schema.ConditionFabricSynchronization}) {
 		t.Errorf("Aggregator conditions = %v", got)
 	}
