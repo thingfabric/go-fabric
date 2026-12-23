@@ -441,3 +441,45 @@ func TestDefinitionEnumsAreDeclared(t *testing.T) {
 		t.Error("no package references an enum or bitmap of a definition: the check reached nothing")
 	}
 }
+
+// TestConformanceLogicTakesConditionsOnly: "&", "|", "^" and "!" take a
+// name, a comparison or another such expression; an operand that states a
+// demand of its own fails the generation on either side.
+func TestConformanceLogicTakesConditionsOnly(t *testing.T) {
+	t.Parallel()
+	const name = `{"type":"name","param":"A"}`
+	expressions := func(operand string) []string {
+		out := []string{`{"type":"!","param":` + operand + `}`}
+		for _, op := range []string{"&", "|", "^"} {
+			out = append(out,
+				`{"type":"`+op+`","param":{"lhs":`+operand+`,"rhs":`+name+`}}`,
+				`{"type":"`+op+`","param":{"lhs":`+name+`,"rhs":`+operand+`}}`)
+		}
+		return out
+	}
+	for _, operand := range []string{
+		`{"type":"M"}`, `{"type":"O"}`, `{"type":"X"}`, `{"type":"P"}`, `{"type":"D"}`, `{"type":"desc"}`, `{"type":"empty"}`,
+		`{"type":"optionalIf","param":` + name + `}`,
+		`{"type":"otherwise","param":[` + name + `,` + name + `]}`,
+		`{"type":"choice","param":{"name":"a","num":1,"expr":` + name + `}}`,
+	} {
+		for _, e := range expressions(operand) {
+			if lit, err := astLiteral([]byte(e)); err == nil || !strings.Contains(err.Error(), "is no condition") {
+				t.Errorf("%s: %q, %v, want a refusal", e, lit, err)
+			}
+		}
+	}
+	for _, operand := range []string{
+		name, `{"type":"value","param":1}`, `{"type":"revision","param":2}`, `{"type":"!","param":` + name + `}`,
+		`{"type":"==","param":{"lhs":` + name + `,"rhs":` + name + `}}`, `{"type":".","param":{"lhs":` + name + `,"rhs":` + name + `}}`,
+	} {
+		for _, e := range expressions(operand) {
+			if _, err := astLiteral([]byte(e)); err != nil {
+				t.Errorf("%s: %v", e, err)
+			}
+		}
+	}
+	if _, err := astLiteral([]byte(`{"type":"optionalIf","param":` + name + `}`)); err != nil {
+		t.Error(err)
+	}
+}

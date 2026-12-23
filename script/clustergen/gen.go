@@ -2299,6 +2299,9 @@ func astLiteral(raw json.RawMessage) (string, error) {
 		}
 		parts = append(parts, "Args: []schema.Conformance{"+strings.Join(args, ", ")+"}")
 	case "optionalIf", "!":
+		if err := checkLogicOperand(node.Type, node.Param); err != nil {
+			return "", err
+		}
 		e, err := child(node.Param)
 		if err != nil {
 			return "", err
@@ -2312,6 +2315,11 @@ func astLiteral(raw json.RawMessage) (string, error) {
 		if err := json.Unmarshal(node.Param, &bin); err != nil {
 			return "", err
 		}
+		for _, operand := range []json.RawMessage{bin.LHS, bin.RHS} {
+			if err := checkLogicOperand(node.Type, operand); err != nil {
+				return "", err
+			}
+		}
 		l, err := child(bin.LHS)
 		if err != nil {
 			return "", err
@@ -2323,6 +2331,29 @@ func astLiteral(raw json.RawMessage) (string, error) {
 		parts = append(parts, "Args: []schema.Conformance{"+l+", "+r+"}")
 	}
 	return strings.Join(parts, ", "), nil
+}
+
+// checkLogicOperand refuses an operand of "&", "|", "^" or "!" that states a
+// demand of its own — "O", "X", "[A]", a list, a choice, a description —
+// rather than a condition that holds or not. The runtime reads an operand as
+// true or false (cluster/specserver/field_conformance.go), matter.js can pass
+// such an operand through as what the element is; no conformance of the
+// snapshot has one, so a pin that brings one is decided, not generated.
+func checkLogicOperand(op string, raw json.RawMessage) error {
+	if !slices.Contains([]string{"&", "|", "^", "!"}, op) {
+		return nil
+	}
+	var operand struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(raw, &operand); err != nil {
+		return err
+	}
+	switch operand.Type {
+	case "name", "value", "revision", ".", "!", "&", "|", "^", "==", "!=", ">", "<", ">=", "<=":
+		return nil
+	}
+	return fmt.Errorf("operand %q of %q is no condition", operand.Type, op)
 }
 
 // ---------------------------------------------------------------------------
