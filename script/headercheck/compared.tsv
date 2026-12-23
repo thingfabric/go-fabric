@@ -33,6 +33,7 @@ bridge/bridge.go	matter.js	packages/protocol/src/fabric/Fabric.ts	441-448, 456-4
 bridge/bridge_lifecycle.go	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	336-378, 456-490	mirrors behaviour	the order and the outcomes of the steps
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/protocol/MessageCounter.ts	57-60	portion	the statements of the lines
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/session/SessionManager.ts	1189-1200	mirrors behaviour	the order and the outcomes of the steps
+bridge/chunk_send.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	838-859	portion	the statements of the lines
 bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	186-198	portion	the statements of the lines
 bridge/commissioning_window.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	213-262, 269-301, 318-334	mirrors behaviour	the order of an open and a close
 bridge/conn.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	724-740	portion	the statements of the lines
@@ -52,7 +53,7 @@ bridge/receive.go	connectedhomeip	src/transport/SessionManager.cpp	1072-1085	por
 bridge/receive_dispatch.go	matter.js	packages/node/src/node/server/InteractionServer.ts	592-609	mirrors behaviour	the order and the outcomes of the steps
 bridge/receive_dispatch.go	matter.js	packages/node/src/node/server/InteractionServer.ts	137-141, 373-381, 415-441, 953-973, 975-1205, 1121-1166, 1189-1204	portion	the statements of the lines
 bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	429-433, 472-474	mirrors behaviour	the order and the outcomes of the steps
-bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	813-860	portion	the statements of the lines
+bridge/receive_dispatch.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	858	portion	the statements of the lines
 bridge/receive_dispatch.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	1088-1106	portion	the statements of the lines
 bridge/receive_dispatch.go	connectedhomeip	src/app/InteractionModelEngine.cpp	1121-1125, 1141-1144	portion	the statements of the lines
 bridge/sc_router.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	86-120	mirrors behaviour	one pairing at a time, one failure per pairing
@@ -456,7 +457,6 @@ im/subscription/manager.go	matter.js	packages/node/src/node/server/InteractionSe
 im/subscription/manager.go	matter.js	packages/node/src/node/server/InteractionServer.ts	958-973	portion	the statements of the lines
 im/subscription/manager.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	298-315, 305-347, 836-846	portion	the statements of the lines
 im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	1190-1264	mirrors behaviour	the order and the outcomes of the steps
-im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	494-519, 549-570	portion	the statements of the lines
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	404-412, 629-644	mirrors behaviour	the order and the outcomes of the steps
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	72, 74, 273-296, 388-402, 435-441, 464-489, 494-499, 508-514, 541-555, 569-577, 612-624	portion	the statements of the lines
 im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	429-432, 475-500	mirrors behaviour	the order and the outcomes of the steps
