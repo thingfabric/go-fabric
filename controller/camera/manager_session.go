@@ -200,7 +200,7 @@ func (s *sessionStart) resolveTracks(ctx context.Context) error {
 			return err
 		}
 	}
-	if err = s.checkpoint(); err != nil {
+	if err := s.checkpoint(); err != nil {
 		return err
 	}
 	if s.args.audioState != trackDeclined {
