@@ -279,6 +279,9 @@ func (l *EventLog) refusesLocked(rec EventRecord) bool {
 
 // AdmitFabric takes records of fabricIndex again after [EventLog.DropFabric]:
 // a new fabric has the index. An index nobody dropped is admitted already.
+// Whatever installs a fabric at an index has to admit it, before the fabric's
+// first event: AddNOC's way does (bridge, rootAdminEntryLink; node,
+// observedFabricInstalled), and any further one must.
 func (l *EventLog) AdmitFabric(fabricIndex datatype.FabricIndex) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
