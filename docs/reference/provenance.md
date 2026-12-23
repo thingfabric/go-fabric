@@ -146,6 +146,10 @@ All below `script/headercheck/`:
 | `unchecked.tsv` | files a check leaves out, with class and reason | by hand |
 | `works.tsv`, `licences.tsv` | the works, their revisions and licences | by hand |
 
+A row stands for the whole file it names: one whose reason says that a part was
+not read or not compared leaves the file open in `reads.tsv`, `decided.tsv` and
+`compared.tsv` alike.
+
 A read holds as long as the code is the one that was read; another comment does
 not end it, any change of the code does. The row of a changed test is set anew
 without a read when the measures find no new run and no new pair in it.

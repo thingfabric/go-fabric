@@ -166,7 +166,7 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			1, datatype.NodeID(peerB), nil, otherCluster, privView, contract.StatusUnsupportedAccess,
 		},
 
-		// CAT subject matching (chip CASEAuthTag.h:174-190).
+		// CAT subject matching (chip CheckSubjectAgainstCATs, CASEAuthTag.h:184-200).
 		{
 			"CAT subject grants when peer holds same identifier+version",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},

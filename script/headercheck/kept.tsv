@@ -246,7 +246,6 @@ thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRest
 thread/otbr/doc.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts
 thread/otbr/errors.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestError.ts
 thread/otbr/probe.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestProbe.ts
-thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts
 thread/security_policy.go	matter.js	packages/protocol/src/thread/SecurityPolicy.ts
 thread/tlv.go	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts
 thread/view.go	matter.js	packages/protocol/src/thread

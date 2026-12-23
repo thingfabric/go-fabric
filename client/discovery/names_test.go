@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Tests of the cache. TestNames_StagedAddressReplayedWhenAnSRVNamesTheHost,
+// TestNames_StagedGoodbyeAndFlushAndPrune and
+// TestNames_QueryKnownAnswersAreNotCached port cases of matter.js
+// packages/general/test/net/dns-sd/DnssdNamesTest.ts, as
+// script/testparity/register.json records; the others are the module's own.
+
 package discovery
 
 import (

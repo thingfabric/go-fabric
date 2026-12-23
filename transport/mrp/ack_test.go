@@ -202,9 +202,9 @@ func TestAckTrackerMultipleExchangesIndependent(t *testing.T) {
 // IDs are picked independently by every peer, so a bare-exchange key would
 // let a second controller (or a fresh CASE session replacing an old one)
 // silently clobber or discharge the first controller's pending obligation.
-// Mirrors matter.js ExchangeManager.ts:340, which invalidates an exchange
-// lookup as soon as `exchange.session.id !== session.id` — the session id
-// is part of the exchange identity, not just routing metadata.
+// matter.js looks an exchange up under its session
+// (#exchanges, packages/protocol/src/protocol/ExchangeManager.ts:400): the session is part
+// of the exchange's identity.
 func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
 	const exch = uint16(5)

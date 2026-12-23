@@ -434,7 +434,7 @@ func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) 
 // [CertificateStore.CertificatePEM]. For a stored entry that is damaged the
 // ledger is asked once more; without a better answer the caller gets the
 // damaged bytes and its own validation fails.
-// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
+// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:457-488
 // (getCertificateAsDer).
 func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o GetCertificateOptions) ([]byte, error) {
 	e, err := s.healed(ctx, normalizeKeyID(skid), o)

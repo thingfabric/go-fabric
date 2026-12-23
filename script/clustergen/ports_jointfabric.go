@@ -11,7 +11,7 @@ package main
 // host's admin application reaches the nodes and holds the administrator
 // key.
 var jointFabricPorts = map[string]portSet{
-	"JointFabricDatastore": {ports: []portDecl{{
+	"JointFabricDatastore": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "DatastoreSync",
 		doc: []string{
 			"DatastoreSync carries the datastore's entries to the member nodes",
@@ -76,7 +76,7 @@ var jointFabricPorts = map[string]portSet{
 			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
 	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
-	"JointFabricAdministrator": {ports: []portDecl{{
+	"JointFabricAdministrator": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "AdministratorPort",
 		doc: []string{
 			"AdministratorPort is the administrator application's key: IcacCsr",

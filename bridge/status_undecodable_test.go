@@ -26,7 +26,7 @@ var undecodableStatusResponse = []byte{0x15, 0x20, 0x00, 0x01, 0x18}
 // TestUndecodableAnswerToAReportIsAFailedUpdate: a StatusResponse whose
 // Status cannot be decoded, answering an ongoing report, is a failed send
 // that is retried — the subscription stays, the failed update is counted —
-// not the peer's refusal. matter.js: ServerSubscription.ts:938-944
+// not the peer's refusal. matter.js: ServerSubscription.ts:977-981
 // rethrows a decode error past the terminating branch, :558-608 counts it
 // and requeues.
 func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
@@ -61,8 +61,8 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 // Status cannot be decoded, answering the priming report on the
 // Subscribe's exchange, is answered StatusResponse(FAILURE) and the
 // subscription is not established. matter.js:
-// InteractionServer.ts:828-834 closes the subscription and rethrows;
-// InteractionMessenger.ts:431, :472-477 send Failure and close the
+// InteractionServer.ts:837-840 closes the subscription and rethrows;
+// InteractionMessenger.ts:445, :472-477 send Failure and close the
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
@@ -146,7 +146,7 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 }
 
 // TestUndecodableAnswerToAReadChunkFails (the read on the request's own
-// exchange as the priming report, InteractionMessenger.ts:431, :472-477):
+// exchange as the priming report, InteractionMessenger.ts:445, :472-477):
 // the read ends with StatusResponse(FAILURE).
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()

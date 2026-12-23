@@ -199,7 +199,7 @@ cluster/core/time_synchronization_features.go	connectedhomeip	src/app/clusters/t
 cluster/core/user_label.go	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	22-31	portion	the outcome for a list that is too long
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	mirrors behaviour	the order and the outcomes of the steps
-cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	portion	not read since the file was rewritten, in doubt a portion
+cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	portion	the steps of signVidVerificationRequest in its order: the fabric exists, the bytes to sign, the signature in the answer; in doubt a portion
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts	64-97	protocol layout	laid down in Core §6.4.10.1
 cluster/core/vid_verification.go	matter.js	packages/protocol/src/fabric/Fabric.ts	210-246	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/vid_verification.go	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	906-940	mirrors behaviour	the order and the outcomes of the steps
@@ -243,7 +243,8 @@ cluster/lock/schedules.go	matter.js	packages/node/src/behaviors/door-lock/LockSc
 cluster/modebase/modebase_server.go	matter.js	packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts	27-56	portion	the statements of the lines
 cluster/modeselect/modeselect_server.go	matter.js	packages/node/src/behaviors/mode-select/ModeSelectServer.ts	73-115	portion	the statements of the lines
 cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/DefaultThreadNetworkDirectoryStorage.cpp	88-113	mirrors behaviour	the order and the outcomes of the steps
-cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp	139-151, 153-183, 213-276, 231-245, 278-307, 309-335	mirrors behaviour	the order and the outcomes of the steps
+cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp	139-151, 153-183, 213-230, 246-276, 278-307, 309-335	mirrors behaviour	the order and the outcomes of the steps
+cluster/netinfra/threaddir.go	connectedhomeip	src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp	231-245	portion	the ten getters of the dataset in the source's order
 cluster/netinfra/wifimgmt.go	connectedhomeip	src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp	44-56, 62-72, 74-103, 129-138	portion	the statements of the lines
 cluster/onoff/server.go	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	34-39, 40-50, 72-85, 98-113, 116-118, 120-140, 147-153, 159-170, 172-192, 199-226, 240-254, 269-290, 292-296, 298-309, 311-323	portion	the statements of the lines
 cluster/opstate/opstate_server.go	matter.js	packages/model/src/standard/elements/operational-state.element.ts	109-120	protocol layout	laid down in Application Cluster §1.14.4.4
@@ -263,6 +264,9 @@ cluster/spec/ids.go	matter.js	packages/types/src/datatype/ClusterId.ts	22-41	por
 cluster/spec/ids.go	matter.js	packages/types/src/datatype/CommandId.ts	21-32	portion	the statements of the lines
 cluster/spec/ids.go	matter.js	packages/types/src/datatype/EventId.ts	20-29	portion	the statements of the lines
 cluster/spec/ids.go	matter.js	packages/types/src/datatype/ManufacturerExtensibleIdentifier.ts	29-52	portion	the statements of the lines
+cluster/spec/jointfabricadministrator/server_gen.go	connectedhomeip	src/app/server/JointFabricAdministrator.h	34-40	portion	the names of the operations, from script/clustergen/ports_jointfabric.go
+cluster/spec/jointfabricadministrator/server_gen.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h	66-67	portion	the names of the operations, from script/clustergen/ports_jointfabric.go
+cluster/spec/jointfabricdatastore/server_gen.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444, 452-586	portion	the names of the operations and setters, from script/clustergen/hosts_jointfabric.go and script/clustergen/ports_jointfabric.go
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Access.ts	33-38, 40-46, 304-324, 329-344	portion	the statements of the lines
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Constraint.ts	47-61	portion	the statements of the lines
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Quality.ts	250-262	portion	the statements of the lines
@@ -284,7 +288,8 @@ cluster/thermo/suggestions.go	matter.js	packages/node/src/behaviors/thermostat/T
 cluster/thermo/temperaturecontrol.go	connectedhomeip	src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp	41-56, 116-129, 131-140, 166-220	mirrors behaviour	the order and the outcomes of the steps
 cluster/thermo/temperaturecontrol.go	connectedhomeip	src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp	185-191	portion	the statements of the lines
 cluster/thermo/thermostat_server.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	271-277, 406-492, 813-815, 813-846, 985-1001, 1007-1045	portion	the statements of the lines
-cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	65-94, 104-147, 735-738	mirrors behaviour	the order and the outcomes of the steps
+cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	65-94, 184-293, 735-738	mirrors behaviour	the order and the outcomes of the steps
+cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	104-147	portion	the five roles in the source's order, in doubt a portion
 cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	647-660	protocol layout	laid down in Core §11.14.5.7
 cluster/tls/certificates.go	connectedhomeip	src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp	43-47	portion	the statements of the lines
 cluster/tls/client.go	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp	262-328	portion	the statements of the lines
@@ -557,6 +562,7 @@ schema/devicetype_requirements.go	matter.js	packages/model/src/elements/Requirem
 schema/devicetype_requirements.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts	181-188	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/models/RequirementModel.ts	170-180	portion	the statements of the lines
 script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	14-150	portion	the statements of the lines
+script/clustergen/hosts_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	452-586	portion	the names of the operations and setters
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	46-69	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricAdministrator.h	34-40	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444	portion	the statements of the lines

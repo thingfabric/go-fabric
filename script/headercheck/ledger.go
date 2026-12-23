@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -76,6 +77,9 @@ type standing struct {
 	header    *fileheader.Unchecked
 	overlap   *fileheader.Unchecked
 	spec      map[string]specRow
+	// halfRead are the files whose row says that a part of them was not read,
+	// and where it says so.
+	halfRead map[string]string
 	// pages are the notices of each module of the tree, by its directory.
 	pages map[string]string
 }
@@ -110,6 +114,9 @@ func readStanding(root string) (*standing, error) {
 	if s.spec, err = readSpecRecord(root); err != nil {
 		return nil, err
 	}
+	if s.halfRead, err = readHalfRead(root); err != nil {
+		return nil, err
+	}
 	s.pages = map[string]string{}
 	for _, name := range s.names {
 		if base := path.Base(name); base != "NOTICE" && base != "THIRD-PARTY-NOTICES.md" {
@@ -122,6 +129,32 @@ func readStanding(root string) (*standing, error) {
 		s.pages[path.Dir(name)] += string(page)
 	}
 	return s, nil
+}
+
+// notRead is how a reason says that a part was left out of the read.
+var notRead = regexp.MustCompile(`(?i)\b(?:not|never)\b(?: \w+){0,2} (?:compared|read|looked at|checked)\b|\bun(?:read|compared)\b`)
+
+// readHalfRead collects the rows of the records of reads whose reason, the last
+// column, says that a part was not read. A row stands for the whole file, so
+// such a part would count as read.
+func readHalfRead(root string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, file := range []string{fileheader.ReadsFile, fileheader.DecidedFile, fileheader.ComparedFile} {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file))) //nolint:gosec // G304: a file of the checkout
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(string(raw)) {
+			cols := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
+			if strings.HasPrefix(line, "#") {
+				continue
+			}
+			if m := notRead.FindString(cols[len(cols)-1]); m != "" {
+				out[cols[0]] = fmt.Sprintf("its row of %s says %q: read that part and say what was found", file, m)
+			}
+		}
+	}
+	return out, nil
 }
 
 // module is the directory of the notices that go with name: those of the
@@ -165,6 +198,9 @@ func (s *standing) class(name string) fileheader.Class {
 
 // classCell holds what a file says of its origin to what a read found.
 func (s *standing) classCell(name string) (cell, error) {
+	if why, ok := s.halfRead[name]; ok {
+		return cell{open, why}, nil
+	}
 	class := s.class(name)
 	if class == "" {
 		return cell{open, "no head and no row of unchecked.tsv gives it a class"}, nil

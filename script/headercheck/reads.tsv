@@ -1093,7 +1093,7 @@ controller/camera/device_io_parity_matterjsserver_test.go	dc9fd9138d64	ported te
 controller/camera/diagreport.go	33db3826c48d	own	-	-	whole	-
 controller/camera/doc.go	3b670ea47f9d	own	-	-	whole	-
 controller/camera/errors.go	09cf6511804f	mirrors behaviour	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	whole	-
-controller/camera/field_ranges.go	197bec6e5546	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	whole	-
+controller/camera/field_ranges.go	197bec6e5546	parallel structure	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	whole	-
 controller/camera/late_end_identity_internal_test.go	b604d5d81b94	own	-	-	whole	-
 controller/camera/manager.go	515c0a1b2c8e	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	passages	a passage only, CameraStreamManager.ts:158-169,220-222,327-331,345-399,653-671,916-967,2187-2199; the rest of the file is own
 controller/camera/manager_audio.go	28be8f1d4ddc	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
@@ -1134,7 +1134,7 @@ controller/camera/types.go	cc0eaa32245b	mirrors behaviour	matterjs-server	packag
 controller/camera/watch_stop_internal_test.go	20db92f35a33	own	-	-	whole	-
 controller/camera/wire_names.go	8b5f044e2964	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	whole	the domain divides it so: the names of the enums and of SDP as tables
 controller/camera/wire_names_parity_matterjsserver_test.go	14227d394fbd	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	passages	-
-controller/client/addresses.go	205ab748c820	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	passages	a passage only, Peers.ts:547-552,661-758,1014-1021; the rest of the file is own
+controller/client/addresses.go	205ab748c820	mirrors behaviour	matter.js	packages/node/src/node/client/Peers.ts	passages	passages of a class of a thousand lines, in an order of the module: Peers.ts:77-78,377-396,547-552,661-758,997-1007,1014-1021
 controller/client/adopt_window_internal_test.go	49e6d57cc9be	own	-	-	whole	-
 controller/client/attested_product_test.go	ef0441634443	own	-	-	whole	-
 controller/client/cache.go	362aa1689b21	mirrors behaviour	matter.js	packages/node/src/storage/client/DatasourceCache.ts	whole	-
@@ -1576,7 +1576,7 @@ examples/reference-bridge/fleet_kitchen.go	385432541d6d	mirrors behaviour	connec
 examples/reference-bridge/fleet_lighting.go	757e21bdbc79	mirrors behaviour	matter.js	support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts	whole	-
 examples/reference-bridge/fleet_nim.go	a4518b8f368d	own	-	-	whole	-
 examples/reference-bridge/fleet_node.go	e029f49c57b1	own	-	-	whole	-
-examples/reference-bridge/fleet_safety.go	1deda6e1a7c8	mirrors behaviour	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	whole	-
+examples/reference-bridge/fleet_safety.go	101b35aec948	mirrors behaviour	connectedhomeip	src/app/clusters/smoke-co-alarm-server/SmokeCoAlarmCluster.cpp	passages	-
 examples/reference-bridge/fleet_sensors.go	beecce2b7b69	mirrors behaviour	matter.js	support/chip-testing/src/simulators/SwitchSimulator.ts	whole	-
 examples/reference-bridge/fleet_servicearea.go	b47c335b26b4	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestServiceAreaServer.ts	whole	-
 examples/reference-bridge/icd.go	89a678a69eae	mirrors behaviour	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	whole	-
@@ -2151,7 +2151,7 @@ script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
 script/clustergen/ports_camera.go	7f4f8c8f2ea9	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
 script/clustergen/ports_device.go	60142761408f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
-script/clustergen/ports_jointfabric.go	7878c61d4de9	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
+script/clustergen/ports_jointfabric.go	fc3b872f8ec5	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	0315f7d0b6e8	mirrors behaviour	-	-	whole	-
 script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
@@ -2396,7 +2396,7 @@ thread/otbr/otbrtest/fixtures.go	dfc21211a9b8	mirrors behaviour	-	-	whole	-
 thread/otbr/otbrtest/otbrtest.go	1d6709305816	mirrors behaviour	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	whole	-
 thread/otbr/probe.go	4bf67aac94c1	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestProbe.ts	passages	a passage only, OtbrRestProbe.ts:28-51; the rest of the file is own
 thread/otbr/probe_parity_matterjs_test.go	a262d07bd887	ported test	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	passages	-
-thread/otbr/translate.go	34a2316e57b4	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	passages	a passage only, translation.ts:66-72,94-138,165-209,270-353; the rest of the file is own
+thread/otbr/translate.go	34a2316e57b4	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	whole	-
 thread/otbr/translate_parity_matterjs_test.go	9bd30ed376fa	ported test	matter.js	packages/thread-br-client/test/TranslationTest.ts	passages	-
 thread/security_policy.go	9be8d0eabce7	protocol layout	matter.js	packages/protocol/src/thread/SecurityPolicy.ts	whole	the four bytes of the Security Policy TLV, Thread §8.10.1.15
 thread/tlv.go	a9592e429b4f	mirrors behaviour	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts	passages	a passage only, BasicTlvCodec.ts:22-84; the rest of the file is own

@@ -192,7 +192,7 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	}
 	// Beyond chip: an empty Network Name, which ThreadNetworks cannot
 	// serve ("1 to 16"), and the one-byte Channel chip's getter refuses
-	// (ThreadOperationalDataset.cpp:206).
+	// (GetChannel, ThreadOperationalDataset.cpp:218-222).
 	unnamed := slices.Concat(dataset1[:len(dataset1)-len(tlvSuffix)], tlvSuffix[:28], []byte{0x03, 0x00}, tlvSuffix[45:])
 	if st := add(unnamed); st != contract.StatusConstraintError {
 		t.Errorf("empty Network Name: %v, want CONSTRAINT_ERROR", st)

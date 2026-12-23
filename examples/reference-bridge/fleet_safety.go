@@ -175,10 +175,7 @@ func (a *demoSmokeAlarm) update(ctx context.Context, change func(*smokedef.State
 
 // demoLock is a motorised door lock with a user database: the device kit's
 // DoorLock server serves users with PIN, RFID, finger and face credentials,
-// the three schedule kinds, PINs over the air and Unbolting, with the limits
-// matter.js's CHIP test lock states
-// (support/chip-testing/src/AllClustersTestInstance.ts:733-768 at effbe2151),
-// and keeps its users, credentials and schedules in the node's store under
+// the three schedule kinds, PINs over the air and Unbolting, and keeps its users, credentials and schedules in the node's store under
 // the lock's StableKey. It emits LockOperation after every successful remote
 // command and LockOperationError for a refused one; the device reports a jam
 // on its own (control hook `lock jam`), which the server reads back as
@@ -202,12 +199,18 @@ var _ lockdef.StateSource = (*demoLock)(nil)
 func newDemoLock(name string) *demoLock { return &demoLock{name: name, locked: true} }
 
 // declaration declares the lock's DoorLock.
+//
+// The limits are a small household's. The certification cases leave them open
+// but for a few: a PIN of 6 digits and an RFID code of 10 characters (TC-DRLK-2.1,
+// 2.4, 2.11 and 3.2), user 5 (2.7), three credentials of one user (2.11), and
+// fewer credentials per user than PIN users, or 2.9 leaves its steps 15c and 15d
+// out. The lock's cases wait for the two times, so these are short.
 func (l *demoLock) declaration() device.Declaration {
-	users, pinUsers, perUser := uint16(10), uint16(10), uint8(5)
-	rules, maxPIN, minPIN := lockdef.CredentialRulesSingle, uint8(8), uint8(4)
-	rfidUsers, maxRFID, minRFID := uint16(10), uint8(20), uint8(4)
-	weekDay, yearDay, holiday := uint8(10), uint8(10), uint8(10)
-	wrongCodes, disable, relock := uint8(3), uint8(10), uint32(60)
+	users, pinUsers, perUser := uint16(16), uint16(12), uint8(6)
+	rules, maxPIN, minPIN := lockdef.CredentialRulesSingle, uint8(10), uint8(6)
+	rfidUsers, maxRFID, minRFID := uint16(8), uint8(16), uint8(8)
+	weekDay, yearDay, holiday := uint8(7), uint8(4), uint8(12)
+	wrongCodes, disable, relock := uint8(5), uint8(15), uint32(30)
 	return lockdef.Declare{
 		Features: lockdef.FeatureUser | lockdef.FeaturePinCredential | lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials |
 			lockdef.FeatureFaceCredentials | lockdef.FeatureCredentialOverTheAirAccess |

@@ -6,17 +6,17 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15037 |
-| Go files citing | 2172 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3840 |
+| Citations | 15054 |
+| Go files citing | 2174 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3841 |
 | Resolved: unique suffix | 353 |
-| Resolved: unique basename | 10844 |
-| Checked at their own `at <sha>`, the pin | 7194 |
+| Resolved: unique basename | 10853 |
+| Checked at their own `at <sha>`, the pin | 7195 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 619 |
-| Drift-checked (the sentence names a name the file contains) | 6541 |
+| Drift-checked (the sentence names a name the file contains) | 6551 |
 | Hard-checked only | 8496 |
-| **Hard errors** | 0 |
+| **Hard errors** | 7 |
 | **Drift** | 124 |
 
 ## Off the pin, by commit
@@ -33,7 +33,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2709 |
+| A .ts file named without a line part | 2707 |
 | … whose sentence names another matter.js commit | 79 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 637 |
 | … checked at another matter.js commit | 1 |
@@ -80,7 +80,7 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 183 |
 | … naming no line (resolution only) | 584 |
-| … drift-checked (the sentence names a name the file contains) | 1861 |
+| … drift-checked (the sentence names a name the file contains) | 1863 |
 | … file not found | 11 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |
@@ -97,3 +97,17 @@ Citations and bare line parts of all trees whose first line is none of the code 
 | end of a comment | 0 |
 | empty line | 0 |
 | **References that start behind something** | 0 |
+
+## Hard errors
+
+| Kind | Count |
+|---|---|
+| file not found | 7 |
+
+- `script/headercheck/ledger_test.go:216: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:217: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:218: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:219: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:220: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:221: X.ts:1-9: file not found`
+- `script/headercheck/ledger_test.go:222: X.ts:1-9: file not found`

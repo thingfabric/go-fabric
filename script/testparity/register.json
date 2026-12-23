@@ -706,15 +706,15 @@
       "status": "partial",
       "go": [
         "client/discovery:TestService_AddressesFollowTheSRVTarget",
-        "client/discovery:TestService_AddressChanges"
+        "client/discovery:TestService_AddressChanges",
+        "client/discovery:TestService_NotificationsCoalesceAndTXTBySignature"
       ],
       "missing": [
-        "notifies on parameter changes but swallows identical re-announcements and TXT expiry",
         "notifies when a superseding TXT record drops a key",
         "expires",
         "updates ttl"
       ],
-      "reason": "A service noticing new addresses and streaming adds and deletes. Missing: the TXT notification rules, a service's TTL expiry and a re-announcement extending it, asserted on the service.",
+      "reason": "A service noticing new addresses and streaming adds and deletes. A changed TXT notifies, the same one again and its end do not. Missing: a TXT that drops a key, a service's TTL expiry and a re-announcement extending it, asserted on the service.",
       "snapshotSha": "27197bee646abdf010c365863f089189e794b811"
     },
     {

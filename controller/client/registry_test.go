@@ -376,7 +376,8 @@ func TestRegistryDecommissionRefused(t *testing.T) {
 
 // TestRegistryDecommissionConfirmed: an invoke that fails is a confirmed
 // removal when the leave event arrived meanwhile or the session was lost
-// to the removal (CommissioningClient.ts:405-417).
+// to the removal (onLeave, CommissioningClient.ts:430-437; leaveSeen,
+// CommissioningClient.ts:451-463).
 func TestRegistryDecommissionConfirmed(t *testing.T) {
 	t.Parallel()
 	t.Run("leave event", func(t *testing.T) {

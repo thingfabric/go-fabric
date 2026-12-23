@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Tests of a service. TestService_AddressesFollowTheSRVTarget,
+// TestService_AddressChanges and TestService_NotificationsCoalesceAndTXTBySignature
+// port cases of matter.js packages/general/test/net/dns-sd/IpServiceTest.ts, as
+// script/testparity/register.json records; the others are the module's own.
+
 package discovery
 
 import (
@@ -103,6 +108,14 @@ func TestService_NotificationsCoalesceAndTXTBySignature(t *testing.T) {
 	if v, _ := s.Parameters().Get("D"); v != "2" {
 		t.Fatalf("D = %q", v)
 	}
+	// The end of the TXT itself, with the address still there, does not notify.
+	deliver(t, n, 0, []dns.RR{txtRR(instQ, 0, true, "D=2")})
+	clk.advance(n, 2*time.Second)
+	inTurn(t, n, func() {
+		if count != 2 {
+			t.Errorf("notifications = %d after the TXT ended", count)
+		}
+	})
 	// Removing the SRV removes its addresses.
 	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 0, false)})
 	clk.advance(n, 2*time.Second)
