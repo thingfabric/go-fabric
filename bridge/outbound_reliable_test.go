@@ -187,7 +187,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	t.Parallel()
 	const sessionFast = uint16(7)
 	const sessionSlow = uint16(9)
-	baseFor := func(sessionID datatype.SessionID, _ time.Time) time.Duration {
+	baseFor := func(sessionID datatype.SessionID) time.Duration {
 		if sessionID == datatype.SessionID(sessionFast) {
 			return 100 * time.Millisecond
 		}

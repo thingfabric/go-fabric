@@ -15,7 +15,7 @@ import (
 // statedForever is the base interval a session resolves from the largest
 // SessionIdleInterval a peer may state (a uint32 of milliseconds): no entry
 // of such a session ends by its retransmissions within a day.
-func statedForever(datatype.SessionID, time.Time) time.Duration {
+func statedForever(datatype.SessionID) time.Duration {
 	return time.Duration(0xFFFFFFFF) * time.Millisecond
 }
 
