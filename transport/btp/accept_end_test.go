@@ -4,7 +4,11 @@
 package btp
 
 import (
+	"context"
+	"log/slog"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -102,6 +106,58 @@ func TestAcceptWriteWaitsForTheSession(t *testing.T) {
 		t.Fatalf("messages %x, want the one written while the session began", o.msgs)
 	}
 }
+
+// TestAcceptWriteBesideTheSubscription: a message written while the
+// subscription arrives is refused, when it came first, or reaches the
+// receiver open returned; it never finds the session without its receiver.
+// The other writes contend for the server's lock, so that the message's
+// write is held up wherever it lets go of it.
+func TestAcceptWriteBesideTheSubscription(t *testing.T) {
+	t.Parallel()
+	for round := range 400 {
+		var refused atomic.Int32
+		log := slog.New(countRefusals{&refused})
+		f, delivered := newFakeGATT(), make(chan struct{}, 1)
+		err := Accept(f, func(*Conn) func([]byte) {
+			time.Sleep(200 * time.Microsecond) // the receiver is late
+			return func([]byte) { delivered <- struct{}{} }
+		}, Options{TimeSource: newFakeClock(), Logger: log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.write(handshakeRequest(100))
+		msg := message(t, 1)
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for range 32 {
+			wg.Go(func() { <-start; f.write(handshakeRequest(100)) })
+		}
+		wg.Go(func() { <-start; f.write(msg) })
+		wg.Go(func() { <-start; f.subscribe(100) })
+		close(start)
+		wg.Wait()
+		if got := int(refused.Load()) + len(delivered); got != 1 {
+			t.Fatalf("round %d: the message was refused %d times and delivered %d times, want one of them once", round, refused.Load(), len(delivered))
+		}
+		f.unsubscribe()
+	}
+}
+
+// countRefusals counts the C1 writes a server refused.
+type countRefusals struct{ n *atomic.Int32 }
+
+func (countRefusals) Enabled(context.Context, slog.Level) bool { return true }
+
+func (c countRefusals) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == "matter.btp.c1_refused" {
+		c.n.Add(1)
+	}
+	return nil
+}
+
+func (c countRefusals) WithAttrs([]slog.Attr) slog.Handler { return c }
+
+func (c countRefusals) WithGroup(string) slog.Handler { return c }
 
 // TestAcceptWaitingWriteEndsWithTheConnection: a write that waits for a
 // session is let go when the connection ends without one.

@@ -149,9 +149,10 @@ type gattServer struct {
 	timer clock.Timer
 	// request is the handshake request the subscription will answer.
 	request []byte
-	// served is closed once the subscription that left gattHandshake is
-	// through: a write waits for it, so that what the central sends right
-	// after its confirmation finds the session and its receiver.
+	// served is made once, by the subscription that leaves gattHandshake, and
+	// closed when that is through: a write waits for it, so that what the
+	// central sends right after its confirmation finds the session and its
+	// receiver.
 	served  chan struct{}
 	session *Session
 }
@@ -180,14 +181,16 @@ func isHandshakeRequest(data []byte) bool {
 // subscription, anything else is the session's.
 func (s *gattServer) written(data []byte) {
 	data = slices.Clone(data)
-	s.mu.Lock()
-	served := s.served
-	s.mu.Unlock()
-	if served != nil {
-		<-served
-	}
 	request := isHandshakeRequest(data)
 	s.mu.Lock()
+	if served := s.served; served != nil {
+		s.mu.Unlock()
+		<-served
+		s.mu.Lock()
+	}
+	// The hold that finds no subscription under way, or found the one there
+	// is through, is the one that decides: a write that let go in between
+	// could meet a session whose receiver is not set yet.
 	phase, session := s.phase, s.session
 	if request && phase == gattHandshake {
 		s.request = data
