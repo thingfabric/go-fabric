@@ -260,7 +260,7 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		failSafeCtx:                  cfg.FailSafeContext,
 	}
 	g.failSafe = failSafe{clock: g.clock, maxCumulative: time.Duration(cfg.MaxCumulativeFailsafeSeconds) * time.Second}
-	cfg.FailSafeContext.BindFailSafe(&FailSafeControl{state: g, g: g})
+	cfg.FailSafeContext.BindFailSafe(&FailSafeControl{g: g})
 	return g, nil
 }
 

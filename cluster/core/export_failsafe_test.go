@@ -6,7 +6,9 @@ package core
 import (
 	"context"
 	"sync"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -130,7 +132,7 @@ func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.C
 }
 
 // Ctl is the control of g's fail-safe, as its role holds it.
-func (g *GeneralCommissioning) Ctl() *FailSafeControl { return &FailSafeControl{state: g, g: g} }
+func (g *GeneralCommissioning) Ctl() *FailSafeControl { return &FailSafeControl{g: g} }
 
 // TestSessions is a [contract.CommissioningSessions] port for the tests:
 // each method runs its hook when set.
@@ -247,56 +249,35 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpenForTest(fn func() boo
 	s.mu.Unlock()
 }
 
-// fixedFailSafe is a fail-safe port that is armed, or not, for a fabric
-// the test sets; a re-stamp moves its fabric.
-type fixedFailSafe struct {
-	mu     sync.Mutex
-	fabric datatype.FabricIndex
-	armed  bool
-}
-
-func (f *fixedFailSafe) FailSafeFabric() (datatype.FabricIndex, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !f.armed {
-		return 0, false
-	}
-	return f.fabric, true
-}
-
-func (f *fixedFailSafe) setCurrentFabric(idx datatype.FabricIndex) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.armed {
-		f.fabric = idx
-	}
-}
-
-// FixedFailSafe returns a control over a fail-safe no server runs: armed
-// or not, for fabric, as SetFixedFailSafe moves it. Its operations other
-// than the read and the re-stamp are errors or no-ops.
+// FixedFailSafe is the control of a server of its own whose fail-safe is
+// armed, or not, for fabric. The server's clock stands still, so nothing but
+// an operation of the control moves it.
 func FixedFailSafe(fabric datatype.FabricIndex, armed bool) *FailSafeControl {
-	return &FailSafeControl{state: &fixedFailSafe{fabric: fabric, armed: armed}}
+	role := NewTestFailSafe()
+	if _, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: role, Clock: clocktest.New(time.Unix(0, 0))}); err != nil {
+		panic(err)
+	}
+	c := role.Control()
+	if armed {
+		if err := c.ArmFailSafeFor(context.Background(), 60, fabric); err != nil {
+			panic(err)
+		}
+	}
+	return c
 }
 
-// FuncFailSafe returns a control whose read is fn; the re-stamp does
-// nothing.
+// FuncFailSafe is [FixedFailSafe] with another read: what the fail-safe is
+// armed for is fn's to say, so AddNOC's re-stamp does not show.
 func FuncFailSafe(fn func() (datatype.FabricIndex, bool)) *FailSafeControl {
-	return &FailSafeControl{state: funcFailSafe(fn)}
+	return &FailSafeControl{g: readFailSafe{failSafeServer: FixedFailSafe(0, false).g, read: fn}}
 }
 
-type funcFailSafe func() (datatype.FabricIndex, bool)
-
-func (f funcFailSafe) FailSafeFabric() (datatype.FabricIndex, bool) { return f() }
-func (funcFailSafe) setCurrentFabric(datatype.FabricIndex)          {}
-
-// SetFixedFailSafe moves a FixedFailSafe control.
-func SetFixedFailSafe(c *FailSafeControl, fabric datatype.FabricIndex, armed bool) {
-	f := c.state.(*fixedFailSafe)
-	f.mu.Lock()
-	f.fabric, f.armed = fabric, armed
-	f.mu.Unlock()
+type readFailSafe struct {
+	failSafeServer
+	read func() (datatype.FabricIndex, bool)
 }
+
+func (f readFailSafe) FailSafeFabric() (datatype.FabricIndex, bool) { return f.read() }
 
 // ReplaceFailSafeForTest replaces o's fail-safe control, for the tests
 // that move the window mid-test.
