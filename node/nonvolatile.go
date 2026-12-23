@@ -254,6 +254,9 @@ type nvForm interface {
 	read(srv contract.ClusterServer) (any, bool)
 	// encode is value as the store keeps it.
 	encode(value any) (string, error)
+	// storesHeld reports whether a write of the value the server holds is
+	// stored under a key the store never held.
+	storesHeld() bool
 }
 
 // attributeForm is an attribute under a key of the persister's own: its TLV in
@@ -273,6 +276,11 @@ func (attributeForm) encode(value any) (string, error) {
 	return hex.EncodeToString(b), err
 }
 
+// storesHeld: a write of the held value changes nothing, which matter.js
+// neither notes nor stores (Datasource.ts:1662-1668, :1692-1697 at effbe2151;
+// F-db021da0-47); a restart serves the same value from the declaration.
+func (attributeForm) storesHeld() bool { return false }
+
 // labelForm is a bridged endpoint's UserLabel list in the JSON
 // persistUserLabels restores, which also says whose lists are kept.
 type labelForm struct{ kept *userLabelSync }
@@ -287,6 +295,10 @@ func (labelForm) encode(value any) (string, error) {
 	b, err := json.Marshal(value)
 	return string(b), err
 }
+
+// storesHeld: a list a controller wrote is the controller's from then on, also
+// when the host declared the same one and declares another at the next start.
+func (labelForm) storesHeld() bool { return true }
 
 // nvServer is a server met: its change subscription.
 type nvServer struct {
@@ -406,15 +418,13 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	k.srv = srv
 	prev, had, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
 	// A value the store holds already is not written again: the write
-	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
-	// server holds under a key never stored: a write of the held value
-	// changes nothing, which matter.js neither notes nor stores
-	// (Datasource.ts:1662-1668, :1692-1697 at effbe2151; F-db021da0-47) —
-	// a restart serves the same value from the declaration. An owed key
-	// is not skipped: the server holds a change the store refused, which
-	// a restart would not serve (review II, R2-C2-store-2402).
+	// changes nothing stored (review II, R2-P5-write-04). Nor is an
+	// attribute's value the server holds under a key never stored
+	// ([nvForm]). An owed key is not skipped: the server holds a change the
+	// store refused, which a restart would not serve (review II,
+	// R2-C2-store-2402).
 	wrote := !had || prev != stored
-	if err == nil && !had && !k.owed {
+	if err == nil && !had && !k.owed && !k.form.storesHeld() {
 		if held, ok := v.heldForm(k); ok && held == stored {
 			wrote = false
 		}
@@ -437,13 +447,18 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		if applied {
 			k.changed = true // to what the server made of it
 		}
-		if k.changed {
-			v.settle(ctx, k)
+		if k.changed && v.settle(ctx, k) || applied {
 			return
 		}
-		// The server refused the value: the store holds what it held.
-		// An absent key is put back as the empty value, which reads as
-		// none; a value that was not written has nothing to put back.
+		// The server refused the value, and no change of the host's is
+		// stored in its place: none was made, or the server left with it.
+		// The store holds what it held before, unless the key was erased
+		// meanwhile ([nonVolatile.erase]). An absent key is put back as the
+		// empty value, which reads as none; a value that was not written has
+		// nothing to put back.
+		if k.stored != stored {
+			return
+		}
 		if !had && wrote {
 			prev = ""
 		}
@@ -488,29 +503,34 @@ func (v *nonVolatile) heldForm(k *nvKey) (string, bool) {
 
 // settle stores the value k's server holds after a change of it, once no write
 // and no restore of the value is under way: the last of them settles instead.
-// The caller holds k.store.
-func (v *nonVolatile) settle(ctx context.Context, k *nvKey) {
+// false when the server holds no value to store ([nonVolatile.storeHeld]). The
+// caller holds k.store.
+func (v *nonVolatile) settle(ctx context.Context, k *nvKey) bool {
 	if k.unsettled > 0 || !k.changed {
-		return
+		return true
 	}
 	k.changed = false
-	v.storeHeld(ctx, k)
+	return v.storeHeld(ctx, k)
 }
 
 // storeHeld stores the value k's server holds when the store does not hold it
 // already. A server whose value is not k's any more (its endpoint left the
 // topology) takes the key's debt with it, and the one in its place stores its
-// own. The caller holds k.store. A crash before it ran leaves the value stored
-// before the change.
-func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) {
+// own. false without a held value to store: what the store holds then stays. The
+// caller holds k.store. A crash before it ran leaves the value stored before the
+// change.
+func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) bool {
 	if k.srv != nil && !k.form.holds(k, k.srv) {
 		k.srv, k.owed = nil, false
 	}
 	held, ok := v.heldForm(k)
-	if !ok || k.known && !k.owed && held == k.stored {
-		return
+	if !ok {
+		return false
 	}
-	v.set(ctx, k, held)
+	if !k.known || k.owed || held != k.stored {
+		v.set(ctx, k, held)
+	}
+	return true
 }
 
 // set stores value under k. A store that refuses it is logged and the key owed:
