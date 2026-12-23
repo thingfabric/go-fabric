@@ -14,6 +14,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/datatype"
@@ -56,10 +57,8 @@ func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeI
 
 // withInitiatorW2B2b wires p and a resolver into b.
 func withInitiatorW2B2b(b *Bridge, p *countingProviderW2B2b) {
-	b.resumption.mu.Lock()
-	b.resumption.caseInitiator = p.provide
-	b.resumption.resolver = resolverW2B2b{}
-	b.resumption.mu.Unlock()
+	b.AttachCaseInitiatorProvider(p.provide)
+	b.AttachOperationalResolver(resolverW2B2b{})
 }
 
 // TestConnectPeerFailureIsNotAFabricUpdateW2B2b: a CASE that fails on its
@@ -264,6 +263,7 @@ func TestBDXGateLeavesOtherProtocolsW2B2b(t *testing.T) {
 		if !b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
 			t.Fatal("a BDX message with vendor id 0 stated was not taken by the BDX responder")
 		}
+		synctest.Wait() // the responder runs on its own goroutine
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.n != 1 {

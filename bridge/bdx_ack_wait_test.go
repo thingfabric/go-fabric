@@ -164,9 +164,8 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 				break
 			}
 		}
-		// The responder waits for the acknowledgement as it waits for a
-		// message: the acknowledgement is dispatched at once, not after the
-		// session's turn on the ReceiveInit ran out ([responderTurnBound]).
+		// The responder waits for the acknowledgement and does not hold the
+		// session meanwhile: the acknowledgement is dispatched at once.
 		ackedAt := time.Now()
 		peer.sendSecureAck(message.ProtocolHeader{Initiator: false, ExchangeID: x, ProtocolID: mrp.SecureChannelProtocolID}, accept.counter, uint8(mrp.StandaloneAckOpcode), nil)
 		var block0 bdxSeen
@@ -309,72 +308,69 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 // effbe2151).
 func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 	t.Parallel()
-	now := time.Unix(1_700_000_000, 0)
-	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
-	wait := func(tr *outboundReliableTracker, done chan struct{}) chan error {
-		out := make(chan error, 1)
-		blocked := make(chan struct{})
-		go func() {
-			out <- tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done, func() { close(blocked) })
-		}()
-		select {
-		case <-blocked:
-		case err := <-out:
-			t.Fatalf("the wait returned (%v) while the message waits for its acknowledgement", err)
+	inBubble(t, func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0)
+		dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
+		wait := func(tr *outboundReliableTracker, done chan struct{}) chan error {
+			out := make(chan error, 1)
+			go func() {
+				out <- tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done)
+			}()
+			settle(t, "the wait on the exchange's message", tr.awaited)
+			return out
 		}
-		return out
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	result := func(out chan error) error {
-		t.Helper()
-		select {
-		case err := <-out:
-			return err
-		case <-ctx.Done():
-			t.Fatal("the wait did not end")
-			return nil
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		result := func(out chan error) error {
+			t.Helper()
+			select {
+			case err := <-out:
+				return err
+			case <-ctx.Done():
+				t.Fatal("the wait did not end")
+				return nil
+			}
 		}
-	}
 
-	tr := newTestTracker(nil, clock.System{})
-	if err := tr.trackKickable(1, 7, 0x10, false, []byte{1}, dest, now, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	out := wait(tr, make(chan struct{}))
-	tr.mu.Lock()
-	for _, e := range tr.entriesLocked() {
-		e.retries = mrp.MaxRetransmissions
-	}
-	tr.mu.Unlock()
-	tr.Tick(now.Add(time.Hour), func(peerRoute, []byte) error { return nil })
-	if err := result(out); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
-		t.Fatalf("a wait whose message was given up: %v, want ErrMaxRetransmissionsReached", err)
-	}
+		tr := newTestTracker(nil, clock.System{})
+		if err := tr.trackKickable(1, 7, 0x10, false, []byte{1}, dest, now, 0, nil); err != nil {
+			t.Fatal(err)
+		}
+		out := wait(tr, make(chan struct{}))
+		tr.mu.Lock()
+		for _, e := range tr.entriesLocked() {
+			e.retries = mrp.MaxRetransmissions
+		}
+		tr.mu.Unlock()
+		tr.Tick(now.Add(time.Hour), func(peerRoute, []byte) error { return nil })
+		if err := result(out); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
+			t.Fatalf("a wait whose message was given up: %v, want ErrMaxRetransmissionsReached", err)
+		}
 
-	tr = newTestTracker(nil, clock.System{})
-	if err := tr.trackKickable(2, 7, 0x10, false, []byte{2}, dest, now, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	out = wait(tr, done)
-	close(done)
-	if err := result(out); !errors.Is(err, errExchangeEnded) {
-		t.Fatalf("a wait whose exchange ended: %v, want errExchangeEnded", err)
-	}
+		tr = newTestTracker(nil, clock.System{})
+		if err := tr.trackKickable(2, 7, 0x10, false, []byte{2}, dest, now, 0, nil); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		out = wait(tr, done)
+		close(done)
+		if err := result(out); !errors.Is(err, errExchangeEnded) {
+			t.Fatalf("a wait whose exchange ended: %v, want errExchangeEnded", err)
+		}
 
-	// The slot freed and the exchange ended together — a session drop
-	// that ends its exchanges: the end wins.
-	tr = newTestTracker(nil, clock.System{})
-	if err := tr.trackKickable(3, 7, 0x10, false, []byte{3}, dest, now, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	done = make(chan struct{})
-	close(done)
-	tr.DropSession(7)
-	if err := tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done, nil); !errors.Is(err, errExchangeEnded) {
-		t.Fatalf("a wait on a free slot of an ended exchange: %v, want errExchangeEnded", err)
-	}
+		// The slot freed and the exchange ended together — a session drop
+		// that ends its exchanges: the end wins.
+		tr = newTestTracker(nil, clock.System{})
+		if err := tr.trackKickable(3, 7, 0x10, false, []byte{3}, dest, now, 0, nil); err != nil {
+			t.Fatal(err)
+		}
+		done = make(chan struct{})
+		close(done)
+		tr.DropSession(7)
+		if err := tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done); !errors.Is(err, errExchangeEnded) {
+			t.Fatalf("a wait on a free slot of an ended exchange: %v, want errExchangeEnded", err)
+		}
+	})
 }
 
 // TestBDXSendAfterAGiveUpSendsNothing (review II, phase 7, decision 283):

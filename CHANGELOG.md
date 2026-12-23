@@ -256,6 +256,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 ### Fixed
 
 - `bridge`: the pairing report names a message that arrived over Bluetooth `ble`. It was reported as `ip`, because the transport was read off the peer address and not off the connection.
+- `bridge`: a chunked write keeps its transaction while one of its chunks is applied. A chunk that took longer than the idle time of an abandoned write could lose it to the next write of another exchange, and with it the attributes the write holds.
+- `bridge`: `Stop` leaves no goroutine behind when its context ends before the last BDX responder, and a BDX responder that does not take its messages no longer holds the session's next message for up to two seconds.
 - `bridge/bridgetest`: `AckPumpTick` returns the standalone acknowledgements that went out. It counted an obligation without a reply route, and one whose send failed, as emitted.
 - `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and on an emptied one it put the key back; both are `ErrFabricMismatch`.
 - `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.

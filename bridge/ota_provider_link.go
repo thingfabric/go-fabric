@@ -325,10 +325,7 @@ type initiatedSecureExchange struct {
 	// responder is set on an exchange the peer opened (bdx_responder.go):
 	// this node answers on it with the I flag clear.
 	responder bool
-	// reading is the turn of the message its reader works on, nil between two
-	// ([initiatedSecureExchange.through]).
-	reading   atomic.Pointer[chan struct{}]
-	in        chan receivedMessage
+	in        chan bdx.Message
 	done      chan struct{}
 	closeOnce sync.Once
 	// cause is why the exchange ended when it did not end by Close: the
@@ -390,9 +387,8 @@ func (e *initiatedSecureExchange) key() mrp.ExchangeKey {
 // exchange, drops msg without telling the notifier ([bdx.ReceiveNotifier]).
 // A session's messages arrive one at a time on its ordered turn
 // (ServeOrdered, message.SessionOrderKey), so the room checked before the
-// notifier is the room the send finds. turn is closed once the reader is through
-// with msg; nil when nobody waits for that.
-func (e *initiatedSecureExchange) enqueue(msg bdx.Message, turn chan struct{}) bool {
+// notifier is the room the send finds.
+func (e *initiatedSecureExchange) enqueue(msg bdx.Message) bool {
 	if e.ended() || len(e.in) == cap(e.in) {
 		return false
 	}
@@ -401,7 +397,7 @@ func (e *initiatedSecureExchange) enqueue(msg bdx.Message, turn chan struct{}) b
 		(*fn)(msg)
 	}
 	select {
-	case e.in <- receivedMessage{msg, turn}:
+	case e.in <- msg:
 		return true
 	default:
 		return false
@@ -491,7 +487,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 	}
 	ex := &initiatedSecureExchange{
 		b: b, sessionID: link.sessionID, addr: link.addr, session: sess,
-		createdAt: b.clk().Now(), in: make(chan receivedMessage, 16), done: make(chan struct{}),
+		createdAt: b.clk().Now(), in: make(chan bdx.Message, 16), done: make(chan struct{}),
 	}
 	// The count is read after the lookup: the session found is below it.
 	if order, ok := registry.(PeerLossOrder); ok {
@@ -662,7 +658,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 		return false
 	}
 	msg := bdx.Message{ProtocolID: proto.ProtocolID, Opcode: proto.Opcode, Payload: append([]byte(nil), payload...)}
-	if !ex.enqueue(msg, nil) && !ex.ended() {
+	if !ex.enqueue(msg) && !ex.ended() {
 		b.logger.Debug("matter.exchange.initiated.overflow",
 			slog.Int("session_id", int(hdr.SessionID)), slog.Int("exchange_id", int(proto.ExchangeID)))
 	}
@@ -704,9 +700,7 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // tracker's refusal keeps for a concurrent send —
 // [outboundReliableTracker.track]; the give-up rejects the
 // ack wait and leaves #sentMessageToAck set, :995-1000); review II, phase 7,
-// decisions 276, 283. While it waits, the responder is through with the message
-// it answers ([initiatedSecureExchange.through]), so the session's next message — the
-// acknowledgement — is dispatched.
+// decisions 276, 283.
 func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, opcode uint8, payload []byte) error {
 	select {
 	case <-e.done:
@@ -735,7 +729,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		}
 		// The counter is taken after the wait: the encryption below
 		// allocates it.
-		if err := tracker.waitExchangeFree(ctx, e.key(), e.done, e.through); err != nil {
+		if err := tracker.waitExchangeFree(ctx, e.key(), e.done); err != nil {
 			if e.ended() {
 				return e.closedErr()
 			}
@@ -813,8 +807,8 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // liveness kick reads of the exchange ([exchangeKick]).
 func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest peerRoute, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
-	message := outboundMessage{exchange: e.key(), counter: counter, datagram: datagram, dest: dest, margin: time.Duration(e.peerMargin.Load()), kick: kick}
-	if err := tracker.track(message, at); err != nil {
+	sent := outboundMessage{exchange: e.key(), counter: counter, datagram: datagram, dest: dest, margin: time.Duration(e.peerMargin.Load()), kick: kick}
+	if err := tracker.track(sent, at); err != nil {
 		// A concurrent send on the exchange took its place since the
 		// wait: this message is not sent.
 		return err
@@ -861,11 +855,9 @@ func (e *initiatedSecureExchange) isBDX() bool {
 // packages/protocol/src/protocol/MessageExchange.ts:670-681 at effbe2151
 // (#reportsPeerLoss: only while #messageReceivedCounter === 0).
 func (e *initiatedSecureExchange) Receive(ctx context.Context) (bdx.Message, error) {
-	e.through()
 	select {
 	case msg := <-e.in:
-		e.begins(msg.turn)
-		return msg.Message, nil
+		return msg, nil
 	case <-e.done:
 		return bdx.Message{}, e.closedErr()
 	case <-ctx.Done():
