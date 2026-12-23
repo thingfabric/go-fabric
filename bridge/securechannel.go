@@ -807,7 +807,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // acknowledgement: nothing is sent, and that message is not dropped — it
 // goes on being retransmitted until the peer acknowledges it or its
 // retransmissions are spent ([Bridge.sendHandshakeFailureReport]); the
-// failing message's own acknowledgement is left to the ACK pump. before,
+// failing message's own acknowledgement is left to the ACK pump. Before,
 // the unacknowledged messages were dropped and the report sent as a
 // reliable message.
 //

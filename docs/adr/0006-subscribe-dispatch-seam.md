@@ -41,7 +41,7 @@ handler. It chains four coherent concerns in one function:
    ack counter refresh (`LookupAndDischarge`), `sendReplyReliable`,
    `TouchLastReport`, final diagnostic log.
 
-*Note, 2026-12-10:* since v0.38 (review #163) `LookupAndDischarge`, here
+*Note, 2026-12-10:* since v0.38 `LookupAndDischarge`, here
 and in section 4, is `AckTracker.Discharge(key mrp.ExchangeKey)`; the ADR
 keeps the name it was decided under.
 

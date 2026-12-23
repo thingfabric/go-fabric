@@ -142,7 +142,7 @@ session an invoke arrived on into the invoke's context
 and a request without it answers FAILURE. The
 derivation described above is unchanged.
 
-*Note, 2026-12-10:* since v0.38 (review #162) `Entry.AttestationChallenge`
+*Note, 2026-12-10:* since v0.38 `Entry.AttestationChallenge`
 is a method, `Entry.AttestationChallenge()`, which returns a copy of the
 challenge; the entry's fields are no longer exported.
 

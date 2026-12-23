@@ -613,7 +613,7 @@ func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 // TransitionTime nil — BD-Matter-LevelControl-LenientDecoders, a
 // divergence from matter.js, which refuses the absent mandatory field
 // (CommandInvokeResponse.ts:486, :529-535 at effbe2151); connectedhomeip
-// reads it as null (LevelControlCluster.cpp:371 at 043d5633). the owner
+// reads it as null (LevelControlCluster.cpp:371 at 043d5633). The owner
 // decides the dispatch path.
 func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()

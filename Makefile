@@ -799,7 +799,7 @@ esphome-check: ## the ble/esphome sub-module: build (Linux, darwin, windows), ve
 	cd $(ESPHOME_DIR) && $(GO) mod tidy -diff
 	cd $(ESPHOME_DIR) && $(GO) mod verify
 
-# wifi/wpasupplicant is a Go module of its own (brief 28b decision 3): the
+# wifi/wpasupplicant is a Go module of its own (ADR 0031): the
 # node's Wi-Fi driver over wpa_supplicant's D-Bus interface, with godbus.
 # The main module's ./... does not reach it. The !linux stub is built for
 # darwin as well; its tests run over an in-process bus.
@@ -815,7 +815,7 @@ wpasupplicant-check: ## the wifi/wpasupplicant sub-module: build (Linux and the 
 	cd $(WPASUPPLICANT_DIR) && $(GO) mod tidy -diff
 	cd $(WPASUPPLICANT_DIR) && $(GO) mod verify
 
-# examples/ble-wifi-light is a module of its own (brief 28b decision 4): it
+# examples/ble-wifi-light is a module of its own: it
 # composes ble/bluez and wifi/wpasupplicant, which neither the main module
 # nor either library module imports. Built for the Linux targets a Pi runs.
 BLEWIFI_DIR ?= examples/ble-wifi-light
@@ -827,7 +827,7 @@ ble-wifi-light-check: ## the examples/ble-wifi-light module: build (linux amd64,
 	cd $(BLEWIFI_DIR) && GOOS=linux GOARCH=arm GOARM=7 $(GO) build -o /dev/null .
 	cd $(BLEWIFI_DIR) && $(GO) vet ./...
 	cd $(BLEWIFI_DIR) && $(GO) test -count=1 ./...
-	@# Linted for the platform it runs on (N6a-lint-1): off Linux,
+	@# Linted for the platform it runs on: off Linux,
 	@# wpasupplicant.New is the stub that always fails, and staticcheck
 	@# reads its error check as always true (SA4023).
 	cd $(BLEWIFI_DIR) && GOOS=linux $(GOLANGCI_LINT) run --timeout=$(GOLANGCI_TIMEOUT) ./...
@@ -853,7 +853,7 @@ nested-release-check: ## build each nested module against the go-fabric version 
 
 .PHONY: workflow-lint
 workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLINT_VERSION, ZIZMOR_VERSION)
-	@# shellcheck runs inside actionlint over every run script (N5-ci-9).
+	@# shellcheck runs inside actionlint over every run script.
 	@# Without it on PATH actionlint skips the check silently, so the target
 	@# refuses to run; ubuntu-latest has it, `make setup` does not install
 	@# it. pyflakes is off: no step's shell is python.

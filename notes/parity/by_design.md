@@ -3416,7 +3416,7 @@ its hooks, `mu` released, so a hook may call the setters); EVSE still keeps chip
 delegate model (ports called under the state lock, the host must not call the server
 from them — `cluster/energy/evse.go`, `EvseEnergyMeter`) and is the one documented exception.
 
-a command that stores after its port call re-reads the state under the lock and re-checks or merges: thermo SetActiveScheduleRequest, BooleanStateConfiguration's EnableDisableAlarm and SuppressAlarm, ServiceArea's SelectAreas, ClosureDimension's SetTarget and Step; the command still wins the attribute it sets, and a host change to anything else survives. ClosureControl's commands run one at a time; the wait takes no context, so a second command waits as long as the mover holds the first.
+A command that stores after its port call re-reads the state under the lock and re-checks or merges: thermo SetActiveScheduleRequest, BooleanStateConfiguration's EnableDisableAlarm and SuppressAlarm, ServiceArea's SelectAreas, ClosureDimension's SetTarget and Step; the command still wins the attribute it sets, and a host change to anything else survives. ClosureControl's commands run one at a time; the wait takes no context, so a second command waits as long as the mover holds the first.
 
 ### BD-Matter-Thermostat-CompanionsAfterSink — the thermostat re-runs the reconcile after the Sink and logs companions that moved
 
