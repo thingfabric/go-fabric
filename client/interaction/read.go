@@ -4,6 +4,7 @@
 package interaction
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -76,8 +77,8 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err
 			traceAttributePath(sp, r.Attributes[0])
 		}
 	}
-	if n := len(r.Attributes) + len(r.Events); n > DefaultReadPathsSupported {
-		c.log.InfoContext(ctx, "matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", DefaultReadPathsSupported))
+	if n, supported := len(r.Attributes)+len(r.Events), cmp.Or(c.provider.Limits().ReadPaths, DefaultReadPathsSupported); n > supported {
+		c.log.InfoContext(ctx, "matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", supported))
 	}
 	m, ctx, err := c.begin(ctx, r.exchangeOptions())
 	if err != nil {

@@ -4,6 +4,7 @@
 package interaction
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -210,8 +211,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	if req.Sustain != nil && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: Sustain connects after each loss and excludes RequireExistingSession", ErrMalformedRequest)
 	}
-	if paths > DefaultSubscribePathsSupported {
-		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", DefaultSubscribePathsSupported))
+	if supported := cmp.Or(c.provider.Limits().SubscribePaths, DefaultSubscribePathsSupported); paths > supported {
+		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", supported))
 	}
 	peer, ok := c.provider.PeerAddress()
 	if !ok {

@@ -86,6 +86,30 @@ func TestRebootArmerWhileTheSessionsAreAsked(t *testing.T) {
 		c.clk.Advance(RebootResubscribeGrace)
 		c.want(t, "older", "subscriptions")
 	})
+	t.Run("both sessions of the return count, whichever reports", func(t *testing.T) {
+		t.Parallel()
+		c := newArmerCalls(t)
+		c.armer.Arm(armerPeer, 0)
+		c.since = func(ArmerSession) []ArmerSession {
+			c.since = nil
+			c.armer.SessionAdded(&armerTestSession{peer: armerPeer, position: 1})
+			return nil
+		}
+		c.armer.SessionAdded(returned)
+		c.armer.ReportStarted(returned)
+		c.clk.Advance(RebootResubscribeGrace)
+		c.want(t, "older")
+	})
+	t.Run("the return deadline had fired already", func(t *testing.T) {
+		t.Parallel()
+		c := newArmerCalls(t)
+		c.armer.Arm(armerPeer, 0)
+		w := c.armer.armed[armerPeer]
+		// Its callback gets the lock only now: the peer is back all the same.
+		c.since = func(ArmerSession) []ArmerSession { c.armer.returnTimedOut(armerPeer, w); return nil }
+		c.armer.SessionAdded(returned)
+		c.want(t, "older")
+	})
 	t.Run("a report over it", func(t *testing.T) {
 		t.Parallel()
 		c := newArmerCalls(t)

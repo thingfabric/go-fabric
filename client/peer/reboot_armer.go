@@ -171,8 +171,8 @@ func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 }
 
 // join adds s to the sessions of a peer that is back. When s announces the
-// return instead, join stops the return deadline and gives the wait to
-// complete with comeBack.
+// return, the peer is back from here on, for a return deadline too that has
+// fired and waits for the lock; join gives the wait to complete with comeBack.
 func (a *RebootResubscribeArmer) join(s ArmerSession) *awaitedReboot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -187,24 +187,24 @@ func (a *RebootResubscribeArmer) join(s ArmerSession) *awaitedReboot {
 		return nil
 	}
 	w.deadline.Stop()
+	w.returned = []ArmerSession{s}
 	return w
 }
 
 // comeBack begins the grace window of w, whose peer announced its return with
 // s. The sessions registered since s run a handshake with the returned
 // device, or are ours to it; asking for them happens outside the lock, so
-// comeBack reports false when the peer was disarmed, armed again or came back
-// with another session meanwhile.
+// comeBack reports false when the peer was disarmed or armed again meanwhile.
 func (a *RebootResubscribeArmer) comeBack(w *awaitedReboot, s ArmerSession) bool {
-	returned := append([]ArmerSession{s}, a.registeredSince(s)...)
+	since := a.registeredSince(s)
 	peer := s.Peer()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.armed[peer] != w || w.isBack() {
+	if a.armed[peer] != w {
 		return false
 	}
-	w.returned = returned
-	w.reported = slices.ContainsFunc(w.reporters, func(r ArmerSession) bool { return slices.Contains(returned, r) })
+	w.returned = append(w.returned, since...)
+	w.reported = w.reported || slices.ContainsFunc(w.reporters, func(r ArmerSession) bool { return slices.Contains(w.returned, r) })
 	w.deadline = a.clock.AfterFunc(RebootResubscribeGrace, func() { a.graceExpired(peer, w) })
 	return true
 }

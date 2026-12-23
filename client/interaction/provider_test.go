@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -316,5 +319,58 @@ func until(t *testing.T, cond func() bool) {
 		if time.Now().After(end) {
 			t.Fatal("timed out")
 		}
+	}
+}
+
+// TestPathLimitsOfThePeer: a read or a subscription with more paths than the
+// peer is known to take says so in the log; what the peer states goes before
+// the default (PeerExchangeProvider.ts:35-41, ClientInteraction.ts:334-337,
+// :1033-1036 at effbe2151).
+func TestPathLimitsOfThePeer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		stated      *peer.PathLimits
+		read, subsc int // the limits that hold
+	}{
+		{"nothing known", nil, interaction.DefaultReadPathsSupported, interaction.DefaultSubscribePathsSupported},
+		{"nothing stated", &peer.PathLimits{}, interaction.DefaultReadPathsSupported, interaction.DefaultSubscribePathsSupported},
+		{"both stated", &peer.PathLimits{Read: 12, Subscribe: 5}, 12, 5},
+		{"one stated", &peer.PathLimits{Subscribe: 20}, interaction.DefaultReadPathsSupported, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := newScripted(t)
+			p, err := peerSet(t, s).AddKnownPeer(peer.Descriptor{Address: exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.stated != nil {
+				p.SetPathLimits(func() peer.PathLimits { return *tc.stated })
+			}
+			var log bytes.Buffer
+			c := interaction.ForPeer(p, interaction.Config{Logger: slog.New(slog.NewTextHandler(&log, nil)), Subscriptions: interaction.NewSubscriptions(interaction.SubscriptionsConfig{})})
+			existing := interaction.ClientRequest{RequireExistingSession: true} // the request ends before it is sent
+			told := func(event string, send func(paths []im.ConcreteAttributePath) error, limit int) {
+				t.Helper()
+				for _, n := range []int{limit, limit + 1} {
+					log.Reset()
+					if err := send(make([]im.ConcreteAttributePath, n)); !errors.Is(err, peer.ErrNoSession) {
+						t.Fatalf("%d paths: %v", n, err)
+					}
+					if got := strings.Contains(log.String(), event); got != (n > limit) {
+						t.Errorf("%d paths, limit %d: %s in the log is %v", n, limit, event, got)
+					}
+				}
+			}
+			told("interaction.read_paths", func(paths []im.ConcreteAttributePath) error {
+				_, err := c.Read(t.Context(), interaction.ReadRequest{ClientRequest: existing, Attributes: paths})
+				return err
+			}, tc.read)
+			told("interaction.subscribe_paths", func(paths []im.ConcreteAttributePath) error {
+				_, err := c.Subscribe(t.Context(), interaction.SubscribeRequest{ClientRequest: existing, Attributes: paths})
+				return err
+			}, tc.subsc)
+		})
 	}
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/peer/PeerExchangeProvider.ts (matter.js) — the order of its steps is the behaviour, held by TestPeerExchangeAfterTheSlot.
+
 package peer
 
 import (
@@ -95,17 +97,21 @@ func (p *Peer) openOnSession(ctx context.Context, protocol uint16, opts Exchange
 	if err != nil {
 		return nil, err
 	}
+	// The slot is the exchange's from the moment it is open; until then every
+	// way out of here gives it back.
+	opened := false
+	defer func() {
+		if !opened {
+			slot.Close()
+		}
+	}()
 	s := p.SessionFor(opts.RequiredTransport, opts.PreferredTransport)
 	if s == nil {
-		slot.Close()
 		return nil, ErrNoSession
 	}
 	x, err := p.Exchanges().Initiate(s, protocol, exchange.Options{
 		AddressOverride: opts.AddressOverride, PeerAdditionalMrpDelay: &margin, OnClosing: slot.Close,
 	})
-	if err != nil {
-		slot.Close()
-		return nil, err
-	}
-	return x, nil
+	opened = err == nil
+	return x, err
 }

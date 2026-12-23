@@ -14,8 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// The paths a peer is taken to accept in one request: the CapabilityMinima
-// minimums, as nothing a peer reports says more. The values are matter.js's
+// The paths a peer is taken to accept in one request when it does not state
+// them in its CapabilityMinima, whose minimums these are. The values are matter.js's
 // (packages/protocol/src/protocol/ExchangeProvider.ts:86-91 at effbe2151).
 const (
 	DefaultReadPathsSupported      = 9
@@ -112,6 +112,10 @@ type PeerLimits struct {
 	// MaxPathsPerInvoke is the number of commands the peer takes in one
 	// InvokeRequest; 0 is unknown, read as 1.
 	MaxPathsPerInvoke int
+	// ReadPaths and SubscribePaths are the numbers of paths the peer takes in
+	// one request; 0 is [DefaultReadPathsSupported] and
+	// [DefaultSubscribePathsSupported].
+	ReadPaths, SubscribePaths int
 	// ReliableTransport is a session over TCP or BTP, which repeats nothing
 	// itself; the intervals then say nothing.
 	ReliableTransport bool
@@ -215,7 +219,10 @@ func (p peerProvider) VerifyReachability(ctx context.Context) bool {
 // does (packages/protocol/src/peer/PeerExchangeProvider.ts:146-156 at
 // effbe2151).
 func (p peerProvider) Limits() PeerLimits {
-	return limitsOf(p.p.Exchanges(), p.p.NewestSession(), p.p.SessionParameters(), true)
+	l := limitsOf(p.p.Exchanges(), p.p.NewestSession(), p.p.SessionParameters(), true)
+	paths := p.p.PathLimits()
+	l.ReadPaths, l.SubscribePaths = paths.Read, paths.Subscribe
+	return l
 }
 
 func (p peerProvider) PeerAddress() (exchange.PeerAddress, bool) { return p.p.Address(), true }
