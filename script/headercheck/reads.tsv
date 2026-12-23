@@ -2137,7 +2137,7 @@ script/citecheck/chipcheck.go	30953b55b7c3	own	-	-	whole	-
 script/citecheck/citecheck_test.go	0490ebbc0528	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/citecheck/collect.go	485adac4d32f	own	-	-	whole	-
 script/citecheck/fixes.go	5ed28262981e	own	-	-	whole	-
-script/citecheck/main.go	65e5c9be7170	own	-	-	whole	-
+script/citecheck/main.go	370f4caa90b3	own	-	-	whole	-
 script/citecheck/registers.go	db258a9a52d9	own	-	-	whole	-
 script/closecheck/testdata/fixture/fixture.go	1c281c52876f	own	-	-	whole	-
 script/clustergen/clusters.go	dbdb0a37c9f3	own	-	-	whole	-
