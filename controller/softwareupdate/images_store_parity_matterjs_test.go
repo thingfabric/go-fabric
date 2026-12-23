@@ -103,7 +103,7 @@ func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32,
 	}
 	return UpdateInfo{
 		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
-		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, record: &imageRecord{SoftwareVersion: v},
+		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, origin: originLedger, record: v,
 	}
 }
 
@@ -486,9 +486,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
 		broken := info
-		v := info.record.SoftwareVersion
+		v := info.record
 		v.OTAURL = f.url("/broken.bin")
-		broken.record = &imageRecord{SoftwareVersion: v}
+		broken.record = v
 		if _, err := imgs.DownloadUpdate(ctx, broken, true); !errors.Is(err, ErrOTA) {
 			t.Fatalf("DownloadUpdate of a missing image = %v", err)
 		}
@@ -619,9 +619,9 @@ func TestImagesOfflineParity(t *testing.T) {
 		return filenames(imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)}))
 	}
 	badChecksum := func(info UpdateInfo) UpdateInfo {
-		v := info.record.SoftwareVersion
+		v := info.record
 		v.OTAChecksum, v.OTAChecksumType = "x", 99
-		info.record = &imageRecord{SoftwareVersion: v}
+		info.record = v
 		return info
 	}
 

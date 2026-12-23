@@ -179,19 +179,19 @@ func TestImagesStreamedDownloadRefused(t *testing.T) {
 		aborts  int
 	}{
 		{"the ledger's checksum", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
-			l := info.record.SoftwareVersion
+			l := info.record
 			l.OTAChecksum, l.OTAChecksumType = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", 1
-			info.record = &imageRecord{SoftwareVersion: l}
+			info.record = l
 			return info
 		}, "checksum", 1, 0},
 		{"the ledger's size", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
-			l := info.record.SoftwareVersion
+			l := info.record
 			l.OTAFileSize++
-			info.record = &imageRecord{SoftwareVersion: l}
+			info.record = l
 			return info
 		}, "bytes", 1, 0},
 		{"the header's version", func(_ *fetchMock, info UpdateInfo) UpdateInfo {
-			info.SoftwareVersion, info.record.SoftwareVersion.SoftwareVersion = 4, 4
+			info.SoftwareVersion, info.record.SoftwareVersion = 4, 4
 			return info
 		}, "version", 1, 0},
 		{"a failed fetch", func(f *fetchMock, info UpdateInfo) UpdateInfo {
