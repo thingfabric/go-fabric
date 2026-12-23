@@ -128,9 +128,7 @@ const (
 	bridgedBasicInfoAttrNodeLabel = bdbidef.AttrNodeLabel
 	bridgedBasicInfoAttrReachable = bdbidef.AttrReachable
 	bridgedBasicInfoAttrUniqueID  = bdbidef.AttrUniqueId
-	// ConfigurationVersion, conformance "[Rev >= v6]". Apple iOS 18.4+
-	// probes for it via HMHome's bridge-validator and surfaces an
-	// "Outdated configuration" warning when absent.
+	// ConfigurationVersion, conformance "[Rev >= v6]".
 	bridgedBasicInfoAttrConfigurationVersion = bdbidef.AttrConfigurationVersion
 
 	// bridgedBasicInfoEventReachableChanged is the event (0x03, info,
@@ -329,7 +327,8 @@ func (b *BridgedDeviceBasicInformation) nodeLabelServedLocked() bool {
 // UNSUPPORTED_ATTRIBUTE. matter.js's bridge example
 // (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:91-99) sets no
 // VendorName, VendorID or ProductID. Two values that were served without a
-// statement did harm in Apple Home:
+// statement did harm in Apple Home in this project's pairing runs (no public
+// source; no log of them is in the repository):
 //
 //   - A value outside the attribute's constraint (ManufacturingDate min 8)
 //     made it reject the cluster and remove its fabric.
@@ -751,10 +750,8 @@ func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescrip
 // Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37, :100-102 at
 // effbe2151: the server emits reachableChanged with { reachableNewValue }
 // from the change of its own reachable state; the priority is the
-// definition's (bridged-device-basic-information.element.ts:55, info). Without
-// the event, Apple Home's HAP-service mapper never learns about
-// availability flips and silently caches the boot-time value, so
-// ongoing device drop-outs never surface to the user.
+// definition's (bridged-device-basic-information.element.ts:55, info), its
+// conformance M.
 //
 // The events follow the order of the changes, so the last one carries the
 // value the attribute holds, also when a listener calls SetReachable; the

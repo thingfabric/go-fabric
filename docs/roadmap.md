@@ -179,8 +179,8 @@ test.
 | 18 | **the system set:** Descriptor (303 / 685), GeneralDiagnostics (631 / 235), AccessControl (775 / 619), OperationalCredentials (632 / 360), GroupKeyManagement (618 / 209), Groups (232 / 100), Groupcast (938 / 2 243), Binding (214 / 2 455), BasicInformation (213 / 214), GeneralCommissioning (285), AdministratorCommissioning (267), ScenesManagement (1 109 / 99) | ACL, ACE, DESC, DGGEN, OPCREDS, GRPKEY, G, S, BIND, BINFO, CGEN, CADMIN green; the test files ported |
 | 19 | **OTA and the remaining behaviour tests:** OTA requestor and provider (1 436 + 697 / 2 819 + utils), and the behaviour tests of the generated servers (boolean-state, fan-control, measurement, occupancy-sensing, power-source, hepa-filter-monitoring, concentration-measurement, energy-evse-mode, rvc-operational-state, commodity-tariff, thermostat-user-interface-configuration, time-format-localization, unit-localization, window-covering) | SU green; the register at 100 % for `packages/node/test/behaviors`: no `planned` left there, every `missing` with its reason (js-runtime-only, a `by_design` entry, or `until` M4/M5 with a findings entry) — owner decision 19.4, [concept v5](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v5-behaviour-depth.md) Teil F |
 
-**Value.** This is where the ecosystems judge a bridge: a HomeMatic remote
-that double-clicks, a thermostat whose presets Apple Home writes
+**Value.** This is what a controller shows of a bridge: a HomeMatic remote
+that double-clicks, a thermostat whose presets are written
 atomically, a KeyMatic that reports its lock state the way `DoorLockServer`
 does. Consumers: loom (switches, thermostats, locks, covers), the HA bridge
 (the same surface from the Home Assistant side).

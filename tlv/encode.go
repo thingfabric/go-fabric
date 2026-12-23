@@ -107,10 +107,10 @@ func (e *Encoder) PutUint16(tag Tag, v uint16) {
 // PutUint32 writes an explicit 4-byte unsigned-int element regardless
 // of v's magnitude. Use for Matter `TlvUInt32` fields (e.g. DataVersion
 // in AttributeDataIB §10.6.4.1, SubscriptionId in ReportData §10.6.4).
-// Apple Home's MTRDevice IM-decoder is strict on element width and
-// rejects the entire AttributeDataIB when DataVersion arrives as
-// `TypeUnsignedInt1` — even though the magnitude (always 1 in v1.x
-// without per-cluster version tracking) fits in one byte.
+// Apple Home was observed to drop a message whose SubscriptionId rode as
+// `TypeUnsignedInt1` (notes/parity/by_design.md L5-Apple-Width; no public
+// source: chip's reader takes any width, src/lib/core/TLVReader.cpp:219-262 at
+// 043d5633).
 func (e *Encoder) PutUint32(tag Tag, v uint32) {
 	e.writeControlAndTag(TypeUnsignedInt4, tag)
 	e.buf = binary.LittleEndian.AppendUint32(e.buf, v)
@@ -533,8 +533,8 @@ func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 	// Note: chip TLVReader.cpp:857-863 (at 043d5633) enforces two strictness rules
 	// (no context tag at top level; no anonymous tag inside a
 	// Structure except EndOfContainer). chip's reader enforces both
-	// (and its writer too, TLVWriter.cpp:702-705, :712-714) — Apple's
-	// MTRDevice drops the whole IM message when either rule fires. go-fabric's writer stays permissive
+	// (and its writer too, TLVWriter.cpp:702-705, :712-714), and a message that
+	// breaks one is refused with it. go-fabric's writer stays permissive
 	// so codec-level tests can construct malformed fixtures to
 	// validate the decoder rejection path; the strict rules are
 	// checked by [Validate] (decode.go).

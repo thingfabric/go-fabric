@@ -29,8 +29,8 @@ var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match r
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
 // (Matter Core §4.14.2.6 / §4.14.2.3). Without the IPK prefix the
-// responder derives a different S2K than the initiator and Apple
-// surfaces SecureChannel/INVALID_PARAMETER on Sigma2.
+// responder derives a different S2K than the initiator, which then cannot open
+// Sigma2.
 func sigma2Salt(ipk, responderRandom, responderEphPub, sigma1Bytes []byte) []byte {
 	var buf bytes.Buffer
 	buf.Grow(len(ipk) + len(responderRandom) + len(responderEphPub) + sha256.Size)
@@ -195,8 +195,8 @@ type Established struct {
 	// PeerSessionID is the initiator's session id from its Sigma1. CASE
 	// callers route it into [channel.Config.PeerSessionID] so outbound
 	// packets stamp the SessionID the commissioner expects in its lookup
-	// table; without it Apple Home / chip-tool drops every reply on the
-	// encrypted path with `secure session not found`.
+	// packets stamp the SessionID the commissioner expects in its lookup table;
+	// without it the commissioner finds no session for the reply.
 	PeerSessionID datatype.SessionID
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
@@ -264,15 +264,16 @@ func (r Sigma1ProcessResult) IsResume() bool { return r.Sigma2Resume != nil }
 // to finalise. A [ResponderConfig.Resumption] enables the Sigma2_Resume
 // fast path.
 type Responder struct {
-	// mu serialises every state-mutating method on Responder. Apple
-	// iOS sends Sigma1 as a multicast on every interface (IPv4,
-	// IPv6-Link-Local, IPv6-Global), so the bridge UDP listener
-	// receives identical Sigma1 datagrams in parallel. Without the
-	// mutex, all parallel ProcessSigma1 invocations race past the
-	// state==responderStateInit check, each generates fresh ECDH key
-	// material, and emits a different Sigma2 wire payload. The
-	// initiator picks the first received and drops the rest with
-	// `Dropping message without piggyback ack` (Bug A).
+	// mu serialises every state-mutating method on Responder. In this project's
+	// pairing runs an iOS commissioner sent one Sigma1 to several addresses at
+	// once (bridge, sigma1Replied), so the bridge UDP listener receives
+	// identical Sigma1 datagrams in parallel. Without the mutex, all parallel
+	// ProcessSigma1 invocations race past the state==responderStateInit check,
+	// each generates fresh ECDH key material, and emits a different Sigma2 wire
+	// payload. The initiator takes the first and drops the rest;
+	// connectedhomeip logs `Dropping message without piggyback ack when we are
+	// waiting for an ack` (src/messaging/ExchangeContext.cpp:585-594 at
+	// 043d5633).
 	//
 	// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:
 	// the per-exchange CaseHandler lives behind a single async-await
@@ -490,17 +491,17 @@ func (r *Responder) SessionParameters() *sessionparams.Parameters {
 // (SCOpcodeSigma2Resume vs SCOpcodeSigma2). After a resume the session
 // is fully established — no Sigma3 is expected.
 //
-// Idempotency of the full handshake: Apple Home retransmits Sigma1 over
-// the post-Commissioning CASE channel (same ExchangeID, same Sigma1 payload) when its
-// MRP-layer has not yet seen our Sigma2 ACK. Without idempotency,
-// allocating fresh ephemeral keys + random + Sigma2 on every
-// retransmit yields a NEW Sigma2 each time — Apple sticks with the
-// FIRST Sigma2 it received, derives session keys against that
-// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our
-// last-generated Responder state then fails to AES-CCM-decrypt the
-// Sigma3 payload (`encrypted payload authentication failed`) and
-// Apple logs `still not subscribed, marking the device as
-// unreachable` ~16 s later. The cache holds while the handshake is in
+// Idempotency of the full handshake: an initiator retransmits Sigma1 (same
+// ExchangeID, same Sigma1 payload) while its MRP layer has not yet seen our
+// Sigma2. Without idempotency, allocating fresh ephemeral keys + random +
+// Sigma2 on every retransmit yields a NEW Sigma2 each time — the initiator
+// sticks with the FIRST Sigma2 it received, derives session keys against that
+// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our last-generated
+// Responder state then fails to AES-CCM-decrypt the Sigma3 payload (`encrypted
+// payload authentication failed`), and the public Matter.framework reports
+// `still not subscribed, marking the device as unreachable`
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:2064 at 043d5633). The cache
+// holds while the handshake is in
 // progress ([Responder.processSigma1Locked]) and is this module's own:
 // matter.js's CASE server keeps no Sigma2 to send again
 // (packages/protocol/src/session/case/CaseServer.ts:104-143 at
@@ -824,8 +825,8 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // the module's own rule (BD-Matter-CASE-Sigma1OverCompletedAcknowledgedOnly).
 func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error) { //nolint:funlen // single-purpose SIGMA-1 processing with many crypto/validation branches
 	if r.state == responderStateSigma2Sent && bytes.Equal(r.sigma1Bytes, sigma1Bytes) && r.sigma2Bytes != nil {
-		// Idempotent replay while the handshake is in progress: Apple
-		// Home retransmits Sigma1 over MRP when its layer hasn't yet
+		// Idempotent replay while the handshake is in progress: an initiator
+		// retransmits Sigma1 over MRP when its layer hasn't yet
 		// observed our Sigma2 ACK. Same Sigma1 bytes → same Sigma2 wire
 		// reply. Returning a freshly-derived Sigma2 here would hand the
 		// initiator new ephemerals; its first-received Sigma2 wins so
@@ -849,9 +850,8 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// :534-547 at effbe2151), and once that exchange is gone
 	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
-	// :104-143, :243, :249). Apple Home opens new CASE sessions on the
-	// SAME ExchangeID after CommissioningComplete (the iCloud Hub
-	// Companion fabric grafts onto the existing exchange).
+	// :104-143, :243, :249). Apple Home was seen to open a new CASE session on
+	// an ExchangeID it had already used (OpenCCU-Loom's CHANGELOG, 0.59.1).
 	//
 	// S2K and its salt, which carries the IPK, end with this step; so
 	// does the new shared secret when the step fails or the host's signer
@@ -871,8 +871,10 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	if err != nil {
 		return Sigma2{}, err
 	}
-	// Multi-fabric identity resolution. Apple Home Multi-Admin keeps
-	// two fabrics live concurrently; Sigma1's DestinationID =
+	// Multi-fabric identity resolution. Two fabrics can be live at once — Apple
+	// adds a management fabric beside the user's (matter.js
+	// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-38 at
+	// effbe2151); Sigma1's DestinationID =
 	// HMAC(opIPK, random||rootPub||fabricID||nodeID) tells us which
 	// fabric the initiator is addressing. The daemon-side resolver
 	// iterates every persisted fabric, computes the candidate
@@ -1043,11 +1045,12 @@ func (r *Responder) establishedLocked() *Established {
 // ProcessSigma3 verifies the initiator's Sigma3 envelope, validates
 // the operational signature, and finalises the session keys.
 //
-// Idempotency: Apple Home retransmits Sigma3 over MRP when its layer
-// has not yet observed our Sigma3-Success StatusReport ACK. A
-// retransmit lands here with `state == Finished`; refusing it ended
-// the handshake the initiator had completed, and Apple's pair timed out
-// 9 s later with `HMMTRErrorDomain Code=9`. A retransmit of the same
+// Idempotency: Apple Home was observed to retransmit Sigma3 over MRP
+// (docs/matter-ecosystem-observations.md), when its layer has not yet seen the
+// acknowledgement of our Sigma3-Success StatusReport. A retransmit lands here
+// with `state == Finished`; refusing it ended the handshake the initiator had
+// completed, and the pairing timed out 9 s later with `HMMTRErrorDomain
+// Code=9`. A retransmit of the same
 // Sigma3 bytes is accepted and answered with [ErrSigma3Retransmitted]
 // and no session: the caller only acknowledges the message (MRP), sends
 // no reply — the StatusReport(Success) went out for the first Sigma3 and

@@ -213,8 +213,8 @@ type BridgedDevice struct {
 	// Tags are the semantic tags its Descriptor serves in TagList, as a
 	// controller reads them; nil while the Descriptor serves no TagList —
 	// the default, and today every bridged endpoint's case: the assembler
-	// builds its Descriptor without the feature, which Apple's Matter
-	// stack refuses (cluster/core Descriptor.MatterRead).
+	// builds its Descriptor without the feature, for the finding with Apple
+	// Home at cluster/core Descriptor.MatterRead.
 	Tags []SemanticTag
 	// Labels are the entries of its FixedLabel LabelList, then of its
 	// UserLabel LabelList, each when the endpoint serves the cluster.

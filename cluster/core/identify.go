@@ -25,12 +25,11 @@ import (
 )
 
 // Identify implements the Matter Identify cluster (0x0003) per Matter
-// Application Cluster Specification §1.2. The device types a
-// bridged endpoint carries require it (Device Library) — Apple Home's
-// HAP service rebuild step uses the cluster's presence as a structural
-// gate; an endpoint that advertises a primary device type without
-// Identify in its ServerList fails HAPErrorDomain Code=24 ("Failed to
-// rebuild HAP services") and the pair aborts.
+// Application Cluster Specification §1.2. The device types a bridged endpoint
+// carries require it (Device Library). Observed with Apple Home
+// (docs/matter-ecosystem-observations.md): a bridged endpoint without Identify
+// in its ServerList fails the service rebuild with HAPErrorDomain Code=24
+// ("Failed to rebuild HAP services") and the pair aborts.
 //
 // matter.js places `IdentifyServer` in the mandatory cluster set of
 // device types such as contact-sensor
@@ -56,10 +55,10 @@ import (
 //
 // The TriggerEffect command (0x40) is optional per spec; we accept it
 // and return Success, performing no effect beyond the host's handler and
-// its coupling to the countdown ([Identify.triggerEffect]) — Apple's HAP
-// mapper expects either a working implementation or a clean Success
-// reply. Returning UnsupportedCommand here would surface as a HAP
-// build warning that some firmware revisions escalate to Code=24.
+// its coupling to the countdown ([Identify.triggerEffect]): Apple Home's
+// service rebuild invokes it and treats UnsupportedCommand as a failed pair
+// (notes/parity/by_design.md, BD-Matter-Identify-TriggerEffectEverywhere; no
+// public source).
 type Identify struct {
 	// clock paces the IdentifyTime countdown ([IdentifyConfig].Clock).
 	clock clockvar.Var
@@ -557,9 +556,8 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		return nil, nil
 	case identifyCmdTriggerEffect:
 		// Without a host handler TriggerEffect is a no-op for the
-		// bridge — we don't actuate any indicator. Return success so
-		// Apple's HAP mapper does not flag the cluster as broken during
-		// the topology probe. A host handler gets the effect.
+		// bridge — we don't actuate any indicator. Return success, as the
+		// type's comment explains. A host handler gets the effect.
 		return nil, i.triggerEffect(ctx, fields)
 	}
 	return nil, im.UnsupportedCommandf("core: Identify command 0x%02X not supported", cmdID)

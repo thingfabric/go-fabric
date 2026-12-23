@@ -569,9 +569,8 @@ func (r *logReader) Read(p []byte) (int, error) {
 //
 // The description's Attributes lists every DiagnosticLogs (0x0032) attribute the
 // server implements via MatterRead. The cluster exposes no attributes
-// beyond the globals (FeatureMap + ClusterRevision); Apple Home's HAP
-// service rebuild is satisfied by an empty list here since globals are
-// always injected by the dispatcher.
+// beyond the globals (FeatureMap + ClusterRevision); the list is empty here
+// since globals are always injected by the dispatcher.
 //
 // The description's Reportable returns no attributes — nothing on this cluster
 // changes outside command flow.

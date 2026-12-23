@@ -61,10 +61,10 @@ type Snapshot struct {
 //   - ID ≥ 2 = bridged endpoints (Source / Measurement set,
 //     BridgedDeviceBasicInformation + per-device clusters).
 //
-// Apple Home iOS rejects the older "composed bridge" pattern where
-// EP 0 carries both RootNode + Aggregator device types and lists
-// bridged endpoints directly: HMMTRAccessoryServerBrowser fails to
-// locate the Aggregator and renders the bridge as empty even though
+// The older "composed bridge" pattern, where EP 0 carries both RootNode +
+// Aggregator device types and lists bridged endpoints directly, is not built.
+// It is assumed, not on record, that Apple Home shows such a bridge as empty
+// even though
 // the pair lands. matter.js's bridge example has the three tiers above: it
 // adds an Aggregator endpoint to the node and the devices to that
 // (BridgedDevicesNode.ts:77-78 at effbe2151).
@@ -246,8 +246,10 @@ type Endpoint struct {
 	// instance-embedded state is discarded the moment a dispatch returns:
 	// an embedded DataVersion tracker would install a new random initial
 	// version after every reassembly — controllers' DataVersionFilters
-	// then never match and Apple re-transfers every endpoint on each
-	// re-subscribe — and an embedded Identify would report IdentifyTime=0
+	// then never match and a controller gets every endpoint again on each
+	// re-subscribe (seen with Apple Home,
+	// notes/parity/matter_behaviour_findings_closed.md) — and an embedded
+	// Identify would report IdentifyTime=0
 	// on the read that follows its own successful write.
 	//
 	// The state is owned by the assembler's [endpointStateRegistry] and
@@ -1027,10 +1029,8 @@ func (t *Topology) Device(device DeviceKey) []*Endpoint {
 
 // Bridged returns the bridged endpoints: everything except the root, the
 // aggregator and the parts of a bridged endpoint ([Endpoint.Part]), which
-// are components of it rather than bridged devices. Apple's HAP service
-// mapper iterates this set when it builds the per-device list; the
-// aggregator itself is structural scaffolding and never surfaces as a
-// HomeKit accessory. The Aggregator is a role ([Endpoint.Aggregator]),
+// are components of it rather than bridged devices, and the aggregator, which
+// is structural scaffolding. The Aggregator is a role ([Endpoint.Aggregator]),
 // not endpoint 1: a topology of the root and one device has that device
 // (review II, R2-P1-req2-08). A nil entry is skipped.
 func (t *Topology) Bridged() []*Endpoint {

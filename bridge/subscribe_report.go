@@ -1155,17 +1155,15 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 // caller can correlate the signalStatusResponseRX call back into the
 // per-subscription state machine.
 //
-// Background: ongoing reports on the original Subscribe exchange are
-// MRP-ACKed by Apple at the SecureChannel layer but never elicit the
-// IM StatusResponse the spec mandates for non-empty ReportData
-// (§8.6.1). Empirically Apple's HMOutlet projection trusts ongoing
-// state-change reports only after the StatusResponse handshake
-// completes, so reusing the Subscribe exchange leaves external state
-// changes invisible in the UI. Opening a fresh exchange triggers the
-// full IM handshake on Apple's side. matter.js handles the parallel
-// "subscription stays alive across exchanges" expectation via the
-// negotiated SubscriptionID — which matches the commissioner's
-// expectation regardless of which exchange carries the report.
+// Background: matter.js initiates an exchange of its own for each ongoing
+// report (packages/node/src/node/server/ServerSubscription.ts:938 at
+// effbe2151), and connectedhomeip opens a fresh one too
+// (src/app/ReadHandler.cpp:285-307 at 043d5633). Reports sent on the original
+// Subscribe exchange were MRP-ACKed by Apple Home in this project's runs, but
+// never answered with the IM StatusResponse a non-empty ReportData asks for
+// (§8.6.1), and the changes did not show in its UI (no log of the runs is in
+// the repository). The negotiated SubscriptionID names the subscription
+// regardless of which exchange carries the report.
 //
 // With arm it also arms the wait for the peer's StatusResponse to the report's
 // last chunk on the fresh exchange, just before that chunk goes out

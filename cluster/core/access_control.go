@@ -36,10 +36,8 @@ import (
 // AddNOC installs a fabric's first entry, the default Administer entry of
 // §11.18.6.8, as soon as the fabric is persisted; an administrator
 // writes the Acl and Extension lists of its own fabric afterwards
-// ([AccessControl.MatterWrite]), and both are persisted. Apple Home reads
-// Acl right after CASE; an empty / missing cluster surfaces as
-// ACCESS_DENIED on every follow-up read and Apple's pairing UI tears the
-// new fabric down via RemoveFabric.
+// ([AccessControl.MatterWrite]), and both are persisted. Without an entry no
+// request of the fabric passes the access check.
 type AccessControl struct {
 	store ACLStoreFacade
 	// log is [AccessControlConfig].Logger; nil is slog.Default().
@@ -196,10 +194,10 @@ type AuxiliaryACLSource interface {
 }
 
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
-// and writes. ReplaceACL is the post-CASE write path Apple Home uses
-// to install HomePod / AppleTV edge controllers as additional
-// Administer subjects after CommissioningComplete (see Matter §9.10
-// + the iCloud-Heim post-pairing step Apple's homed runs). ListFabrics is
+// and writes. ReplaceACL is the write path Apple Home was observed to use after
+// CommissioningComplete to add its HomePod / Apple TV controllers as Administer
+// subjects (docs/matter-ecosystem-observations.md; Matter §9.10). ListFabrics
+// is
 // what a write is checked against before it is stored ([FabricSource]): a
 // store that could not answer it would let a write of a removed fabric
 // store under the index the next fabric gets. It keeps the Extension entries
@@ -566,10 +564,8 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 		// the feature flag whenever the Extension list attribute is
 		// served. We serve Extension (`acldef.AttrExtension`
 		// returns an empty list above) → advertise the feature.
-		// FeatureMap = 0 made Apple's HAP-mapper classify the cluster
-		// as schematically inconsistent (Extension list present but
-		// not feature-flagged) and drop the entire AccessControl
-		// schema validation, so the cluster advertises EXTS.
+		// The Extension attribute is there only with the feature, so a served
+		// list with FeatureMap = 0 would contradict the model.
 		return a.featureMap(), true
 	case spec.AttrClusterRevision:
 		return acldef.Revision, true
@@ -584,11 +580,8 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 // readScoped is MatterRead's read by its reader.
 // AccessControl.ACL is a fabric-scoped attribute per Matter §9.10.6.3
 // — every entry carries a FabricIndex and the wire must return only
-// entries for the requesting fabric when FabricFiltered=true. Apple
-// Home reads ACL on the CASE session immediately after Subscribe-
-// Initial; a list without the session's own entries is "this subject
-// has no Administer privilege" to it, and it tears the fabric down via
-// RemoveFabric.
+// entries for the requesting fabric when FabricFiltered=true. A controller that
+// reads the list without its own entries does not see the privilege it holds.
 //
 // A non-fabric-filtered read returns every fabric's entries whole (see
 // unfilteredFabrics); the dispatcher withholds another fabric's
@@ -797,11 +790,11 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // MatterWrite handles writes to the cluster's writable attributes: ACL
 // (0x0000) and Extension (0x0001), each a fabric-scoped list the write
 // replaces for the accessing fabric (writeFabric); any other attribute
-// is refused. Apple Home rewrites the entire ACL ~10 ms after
-// CommissioningComplete to install HomePod / AppleTV edge controllers
-// as additional Administer subjects on the freshly-paired bridge.
-// Without a working write path Apple times out after 10 s and tears the
-// fabric down via RemoveFabric. An Extension write is held to matter.js's
+// is refused. Observed with Apple Home (docs/matter-ecosystem-observations.md):
+// it writes the ACL after CommissioningComplete to add its HomePod / Apple TV
+// controllers as Administer subjects; without a working write path the write
+// timed out after 10 s and the fabric was removed with RemoveFabric. An
+// Extension write is held to matter.js's
 // checks — at most one entry for the fabric, its Data a well-formed TLV
 // list (AccessControlServer.ts:343-361, :414-432 at effbe2151) — and to
 // the model's 128 bytes of Data (access-control.element.ts:206).

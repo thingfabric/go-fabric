@@ -309,9 +309,9 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	// The node opens --db itself (node.StorePath) and builds its
 	// advertiser: the module's mDNS responder (mdns.NewResponder), which
 	// publishes and answers the subtype records too — the
-	// `_L<discriminator>._sub` browse every commissioner filtering by
-	// discriminator sends (chip-tool's `pairing onnetwork-long`, Apple
-	// Home, Google Home) — or nothing under --advertise=false.
+	// `_L<discriminator>._sub` browse a commissioner filtering by discriminator
+	// sends (chip-tool's `pairing onnetwork-long`; Apple Home's is recorded in
+	// OpenCCU-Loom's CHANGELOG, 0.26.5) — or nothing under --advertise=false.
 	policies, err := surfacePolicies(f)
 	if err != nil {
 		return nil, nil, err

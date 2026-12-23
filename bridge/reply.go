@@ -417,11 +417,10 @@ func EncodeReportData(rd im.ReportData) ([]byte, error) {
 // a bit of headroom leaves ~1100 B for the encoded ReportData. This is
 // a soft target, not the wire's hard ceiling — [udp.MaxDatagramSize]
 // (2048 B) is the hard limit [udp.Listener.Send] enforces; see
-// [reportChunkHardCap] for the entries this budget alone cannot
-// bound. Apple Home commissioner reads (PartsList, ServerList,
-// FeatureMap, …) routinely breach this budget by an order of
-// magnitude, so the read handler now splits oversized reports into
-// multiple chunks via [chunkReportData].
+// [reportChunkHardCap] for the entries this budget alone cannot bound. A
+// wildcard read of a bridge (PartsList, ServerList, FeatureMap, … of every
+// endpoint) is far beyond this budget, so the read handler splits oversized
+// reports into multiple chunks via [chunkReportData].
 const reportChunkPayloadBudget = 1100
 
 // reportChunkHardCap is the absolute ceiling a single AttributeReport

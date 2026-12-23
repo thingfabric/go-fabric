@@ -799,8 +799,8 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 	if err != nil {
 		// chip CASESession.cpp sends a SecureChannel StatusReport on every
 		// Sigma failure so the commissioner learns the round was actively
-		// rejected and stops MRP-retransmitting. Without this report Apple
-		// retries for ~30 s before logging a timeout. A Sigma1 addressing
+		// rejected and stops retransmitting instead of waiting for its own
+		// timeout. A Sigma1 addressing
 		// a fabric this node does not hold earns NoSharedTrustRoots;
 		// everything else is InvalidParameter — matter.js CaseServer.ts:90-96
 		// at effbe2151 (FabricNotFoundError → NoSharedTrustRoots, else
@@ -973,12 +973,12 @@ func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
 // On success the optional [CaseConfig.OnEstablished]
 // callback fires with the established session ([sigma.Established]) and the
-// adapter returns a Secure-Channel StatusReport(Success/Success)
-// for the caller to ship — Apple Home (and matter.js by extension)
-// only starts operational reads on the freshly-established CASE
-// session AFTER receiving this success report. Without it Apple
-// retransmits Sigma1 every ~30s and the pairing UI hangs at
-// "verbinden …".
+// adapter returns a Secure-Channel StatusReport(Success/Success) for the caller
+// to ship: the initiator's session is established only by this report
+// (connectedhomeip src/protocols/secure_channel/CASESession.cpp:2449-2462 at
+// 043d5633; matter.js sends it at
+// packages/protocol/src/session/case/CaseServer.ts:341 at effbe2151). Without
+// it the initiator sends nothing on the CASE session.
 //
 // Once the handshake established its session, a Sigma3 — the bytes that
 // established it included — is not answered: it is acknowledged, as the
@@ -1085,9 +1085,10 @@ func (a *CaseAdapter) takeSigma3(payload []byte) (res stepResult, est *sigma.Est
 // that answers the Sigma3 establishing a CASE session. Per Matter Core
 // §4.14.2.3 + matter.js's CaseServer.#generateSigma2: after Sigma3
 // verifies, the responder ships it so the commissioner knows the CASE
-// session is live and operational reads may begin. Without this reply
-// Apple Home keeps retransmitting Sigma1 and never sends a single packet
-// on the freshly-allocated session.
+// session is live and operational reads may begin. Without this reply the
+// initiator never leaves the handshake (connectedhomeip
+// src/protocols/secure_channel/CASESession.cpp:2449-2462 at 043d5633) and sends
+// no packet on the freshly-allocated session.
 func caseEstablishedReport() []byte {
 	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 }

@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 965,
+    "line": 962,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1011,
+    "line": 1008,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1229,
+    "line": 1226,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 580,
+    "line": 566,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 663,
+    "line": 646,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -890,7 +890,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1396,
+    "line": 1386,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -1010,7 +1010,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 589,
+    "line": 586,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1068,7 +1068,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 119,
+    "line": 120,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "effbe2151",
@@ -1078,7 +1078,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 361,
+    "line": 362,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "effbe2151",
@@ -1128,7 +1128,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1103,
+    "line": 1104,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",

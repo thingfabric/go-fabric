@@ -68,10 +68,11 @@ type Config struct {
 	// whose host states none ([Spec.BridgedBasicInformation]). The zero value — the default and
 	// the only production setting — keeps each such UniqueID a
 	// stable function of its [Spec.StableKey]. A non-zero salt is a
-	// development aid: a fresh one per start makes a controller see new
-	// devices every time. Never set it in production: Apple Home and
-	// Google Home recognise accessories by their UniqueIDs across
-	// restarts. A node sets it from node.Config.RotateUniqueIDs.
+	// development aid: a fresh one per start makes a controller see new devices
+	// every time. Never set it in production: Apple Home was observed to
+	// recognise accessories by their UniqueIDs across restarts
+	// (docs/matter-ecosystem-observations.md). A node sets it from
+	// node.Config.RotateUniqueIDs.
 	UniqueIDSalt [16]byte
 }
 
@@ -238,8 +239,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 	a.gen++
 	gen := a.gen
 	a.commitMu.Unlock()
-	// Apple-compatible three-tier topology (mirrors matter.js's
-	// `BridgedDevicesNode.ts`):
+	// Three-tier topology (mirrors matter.js's `BridgedDevicesNode.ts`):
 	//   EP 0 = RootNode  (DeviceType 0x0016) — system services
 	//   EP 1 = Aggregator(DeviceType 0x000E) — Descriptor.PartsList enumerates bridged
 	//   EP ≥ 2 = bridged devices

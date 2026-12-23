@@ -463,9 +463,9 @@ func builtinMeasurementKinds() map[MeasurementClass]MeasurementKind {
 		// instead of the dedicated WaterLeakDetector (0x0043, a
 		// Matter-1.3-introduced detector type; matter.js
 		// packages/model/src/standard/elements/water-leak-detector.element.ts).
-		// Ecosystem ceiling: Amazon Alexa's bridge support predates the
-		// detector device types, and a single endpoint advertising
-		// 0x0043 renders the whole bridged node unresponsive there.
+		// Alexa is reported to stop answering for a whole bridge with one
+		// 0x0043 endpoint (docs/matter-ecosystem-observations.md, Reported: a
+		// third party's report, not reproduced here).
 		// Wire shape mirrors matter.js
 		// packages/model/src/standard/elements/contact-sensor.element.ts
 		// (device type 0x15, mandatory BooleanState 0x45 server).
@@ -810,9 +810,8 @@ type ConcentrationReadingsSource interface {
 // `events.<attr>$Changed` (see matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:954-957 at
 // effbe2151 for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
-// Without this push path the Subscribe engine emits only empty
-// heartbeats and Apple Home shows bridged sensors as "not responding"
-// shortly after the initial ReportData expires.
+// Without this push path the Subscribe engine emits only empty heartbeats and a
+// controller keeps the values of the initial ReportData.
 //
 // cb takes the context of the change, first, as matter.js hands every
 // `ChangedObservable` observer (an attribute's $Changed event) the

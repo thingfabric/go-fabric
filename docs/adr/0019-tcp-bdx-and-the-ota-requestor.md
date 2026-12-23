@@ -9,7 +9,8 @@
 - **Related**:
   [ADR 0008 — subscription resumption (the narrow CASE initiator)](./0008-subscription-resumption.md),
   [ADR 0011 — certifiability is a goal](./0011-certifiability-is-a-goal.md),
-  `notes/parity/by_design.md` `BD-chip-DiagLogs-NoBDX`, `BD-Matter-OTAProvider-NotExposed`,
+  `notes/parity/by_design.md` `BD-chip-DiagLogs-NoBDX`, `BD-Matter-OTAProvider-NotExposed`
+  (both retired with ADR 0021, `7af320da39`),
   `BD-Matter-PASE-SessionParametersLegacy`
 
 ## Context

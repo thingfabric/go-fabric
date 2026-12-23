@@ -528,14 +528,12 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		return uint32(total / time.Hour), true //nolint:gosec // 2^32 hours is ~490,000 years
 	// BootReason / ActiveHardwareFaults / ActiveRadioFaults /
 	// ActiveNetworkFaults are OPTIONAL on GeneralDiagnostics. matter.js's
-	// `examples/device-bridge-onoff` Sample (Apple-pair-success byte-
-	// dump) does NOT emit these four — Apple's MTRDevice-
-	// Cache appears to treat the presence of empty fault-list arrays
-	// as "unexpected schema" and refuses to persist the cluster.
-	// BootReason still surfaces via the §11.12.8.4 BootReason event
-	// (id 0x0000) on Subscribe-Initial, which Apple parses into
-	// `estimated start time forward to ...`. The attribute itself is
-	// not needed when the event flows.
+	// `examples/device-bridge-onoff` sample does NOT emit these four, and in 21
+	// logged pairings Apple Home did not ask for the BootReason attribute
+	// (notes/parity/by_design.md, L1-D06). That empty fault lists keep it from
+	// storing the cluster is assumed. BootReason still surfaces via the
+	// §11.12.8.4 BootReason event (id 0x0000) on Subscribe-Initial. The
+	// attribute itself is not needed when the event flows.
 	case gendiagAttrBootReason:
 		return nil, false
 	case gendiagAttrActiveHardwareFaults, gendiagAttrActiveRadioFaults, gendiagAttrActiveNetworkFaults:

@@ -697,33 +697,29 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 		b.logger.Debug("matter.rx.session_miss",
 			slog.Int("session_id", int(hdr.SessionID)),
 			slog.Any("err", err))
-		// Burst-detector emits a single INFO row when the same
-		// session-id arrives repeatedly within a short window — the
-		// classic fingerprint of an iPhone holding a stale
-		// MTRDeviceController SecureSession after a RemoveFabric. The
-		// remediation is operator-visible (reboot the iPhone) because
-		// the daemon already closed the session as part of
-		// RemoveFabric; there is no further wire action that can clear
-		// Apple's local cache. matter.js and chip behave identically on
-		// the wire (silent drop); only the diagnostic differs.
+		// Burst-detector emits a single INFO row when the same session-id
+		// arrives repeatedly within a short window: a controller that keeps
+		// sending on a session this node closed, after a RemoveFabric for
+		// instance. No further wire action of this node clears what the
+		// controller holds; that restarting the controller does is assumed.
+		// matter.js and chip behave identically on the wire (silent drop); only
+		// the diagnostic differs.
 		if b.sessionMissTracker.record(hdr.SessionID, b.clk().Now()) {
 			b.logger.Info("matter.rx.session_miss.burst",
 				slog.Int("session_id", int(hdr.SessionID)),
-				slog.String("hint", "controller is retransmitting on a session-id the bridge no longer holds — typical fingerprint of Apple iPhone stale-session cache after RemoveFabric; remediation is to reboot the iPhone"))
+				slog.String("hint", "a controller keeps sending on a session id the bridge no longer holds, after a removed fabric for instance; if it does not stop, restarting the controller app or device may help"))
 		}
 		return nil, false, err
 	}
 	plain, duplicate, err := sess.Decrypt(hdr, body)
 	if err != nil {
-		// Log at DEBUG when the failure looks like a stale-session
-		// retry (Apple Home re-emits old MRP retransmissions on a
-		// previously-known session-id for ~30 s after the controller
-		// clears the bridge from iCloud-Heim). Spec-compliant response
-		// is a Secure-Channel CLOSE_SESSION StatusReport, but the
-		// authenticated exchange ID lives inside the body we can no
-		// longer decrypt — we cannot answer cleanly. Downgrading the
-		// log keeps the operator focused on real failures while the
-		// MRP retries fade out naturally.
+		// Log at DEBUG when the failure looks like a stale-session retry (a
+		// controller's MRP retransmissions on a session-id it knew before).
+		// Spec-compliant response is a Secure-Channel CLOSE_SESSION
+		// StatusReport, but the authenticated exchange ID lives inside the body
+		// we can no longer decrypt — we cannot answer cleanly. Downgrading the
+		// log keeps the operator focused on real failures while the MRP retries
+		// fade out naturally.
 		b.logger.Debug("matter.rx.decrypt",
 			slog.Int("session_id", int(hdr.SessionID)),
 			slog.Any("err", err))

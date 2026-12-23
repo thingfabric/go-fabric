@@ -133,8 +133,11 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 //
 // The last chunk of a priming report is waited for like the others:
 // connectedhomeip sends its SubscribeResponse only after the StatusResponse to
-// the final chunk (src/app/ReadHandler.cpp:241-271), and Apple's MTRDevice
-// reached the established state only once this module did the same.
+// the final chunk (src/app/ReadHandler.cpp:241-271), and in this project's
+// pairing runs Apple's MTRDevice reached the established state only once this
+// module did the same (no log of them is in the repository); the public
+// Matter.framework enters it when the subscription is established
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3402-3414 at 043d5633).
 //
 // An error status or no answer ends the stream: the peer is not consuming the
 // report ([Bridge.awaitChunkAnswer]).

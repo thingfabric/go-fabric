@@ -431,8 +431,9 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 // armStatusResponseWait registers a per-exchange rendezvous channel
 // the caller can <-receive on to block until the peer's next
 // IM:StatusResponse arrives on this exchange (Matter §10.2.3). Used by
-// the Subscribe-Initial chunk-streaming loop in [bridge/subscribe.go]
-// to synchronise with Apple's ReadClient between chunks — see
+// the Subscribe-Initial chunk-streaming loop in [bridge/subscribe.go] to
+// wait for the peer's answer between chunks (connectedhomeip sends one for
+// each, src/app/ReadClient.cpp:780-784 at 043d5633) — see
 // [exchangeRouting.statusResponseWaits] for the full rationale. The caller
 // must [Bridge.disarmStatusResponseWait] the same exchange on the
 // exit path so a delayed StatusResponse cannot panic on a closed

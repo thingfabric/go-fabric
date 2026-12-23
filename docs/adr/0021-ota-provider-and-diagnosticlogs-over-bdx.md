@@ -37,8 +37,9 @@ BDX. The first read at the pin (`0ceb202d`, 2026-10-14) measured:
   which `bdx.FileDesignator.BdxURI` already produces. The generated
   definition `cluster/spec/otasoftwareupdateprovider` and the device type
   OtaProvider (0x0014) exist; the type needs its own endpoint
-  (`BD-Matter-OTAProvider-NotExposed`: on the root, Apple Home rejects the
-  node).
+  (`BD-Matter-OTAProvider-NotExposed`, retired with this ADR in `7af320da39`,
+  said that Apple Home rejects a node with the provider on the root; no record
+  of a run).
 - **DiagnosticLogs in matter.js:** `DiagnosticLogsServer.ts` is an empty
   class — matter.js answers nothing. The premise of `BD-chip-DiagLogs-NoBDX`
   ("matter.js has no BDX transfer") was true but incomplete: it has no

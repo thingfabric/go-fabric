@@ -31,12 +31,11 @@ import (
 // The statuses of the concrete paths go out first, in request order; the
 // values follow in ascending (endpoint, cluster) order per path, a
 // cluster's attributes in matter.js's order (im.CompareAttributeIDs).
-// Apple Home's MTRDevice processes the wildcard Subscribe-Initial in
-// stream order and the HAP-Service-Mapper's topology builder needs
-// Descriptor (0x001D) cached BEFORE the cluster surfaces it references —
-// otherwise `_attributeValueDictionaryForAttributePath` reports "PartsList
-// absent from cache" and HAP-Build aborts with HAPErrorDomain Code=14 ~5s
-// after Subscribe-Initial. The ascending endpoint and cluster order is not
+// Descriptor (0x001D) thereby precedes the clusters with a higher id on its
+// endpoint. That Apple Home needs it cached before them is assumed (no record,
+// no public source; the public Matter.framework only logs an attribute it does
+// not find cached, src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:4566 at
+// 043d5633). The ascending endpoint and cluster order is not
 // read from matter.js, which sorts nothing in a read at effbe2151: a
 // wildcard walks the node's endpoints, an endpoint's clusters and a
 // cluster's attributes
@@ -230,13 +229,13 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 	}
 }
 
-// log is the priming report's diagnostic: each AttributeReport's
-// (endpoint, cluster, attribute, value_type), so a failing pair (Apple's
-// IM-decoder silently dropping a chunk) can be traced to a single
-// attribute without re-hexing the wire bytes. Apple's `<private>` log
-// mask hides the offending path on its side; this emit is the only
-// bridge-side window into what the Subscribe-Initial actually carried for
-// a given cluster. A secret the model marks is redacted
+// log is the priming report's diagnostic: each AttributeReport's (endpoint,
+// cluster, attribute, value_type), so a failing pair can be traced to a single
+// attribute without re-hexing the wire bytes. iOS masks most identifying fields
+// of its own log as `<private>` (OpenCCU-Loom,
+// notes/contributor/apple-pair-test-guide.md §3.3); this emit is the
+// bridge-side window into what the Subscribe-Initial actually carried for a
+// given cluster. A secret the model marks is redacted
 // ([loggedAttributeValue]).
 func (p *primingSource) log(r im.AttributeReport) {
 	valueType := "<status>"
@@ -290,16 +289,13 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // primingEvents returns the EventReports of a priming report.
 // EventRequests handling — matter.js's ServerSubscription.ts:697-725 at
 // effbe2151 (#processAttributesAndEventsReport, mirrored here) runs the
-// request through EventReadResponse and emits its reports. Apple
-// Home's MTRDevice (`MTRDevice_Concrete`) transitions from
-// `Subscribing` to `InitialSubscriptionEstablished` only AFTER
-// the report-end frame; an Apple Subscribe with `events: *.*.*`
-// that comes back attributes-only leaves the controller's state
-// machine permanently stuck in `Subscribing`, which surfaces as
-// `Storing cluster information count: 3` and the bridge as
-// "added but not supported". matter.js Sample byte-dump
-// emitted 0+ EventReports per Subscribe-Initial and
-// Apple flipped to count: 21 + InitialSubscriptionEstablished.
+// request through EventReadResponse and emits its reports. The public
+// Matter.framework subscribes to every event beside every attribute
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3499-3503 at 043d5633).
+// It enters `InitialSubscriptionEstablished` when the subscription is
+// established (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3402-3414), on
+// the SubscribeResponse (src/app/ReadClient.cpp:1185-1187),
+// whatever the report held.
 //
 // The raw records seed the report; authorization filtering only affects
 // which events are disclosed, not whether the subscription establishes
@@ -629,9 +625,9 @@ func (b *Bridge) streamPrimingReport(ctx context.Context, abort <-chan struct{},
 // freshly-created subscription, and emits the final subscribe diagnostic
 // log line.
 //
-// Reliable path — Apple ACKs the SubscribeResponse via MRP; if
-// the response drops Apple times the exchange out and tears the
-// fabric down, so MRP retransmit is mandatory here.
+// Reliable path — the subscriber's side is established only by the
+// SubscribeResponse (connectedhomeip src/app/ReadClient.cpp:1185-1187 at
+// 043d5633), so a lost one must be retransmitted by MRP.
 //
 // The piggyback ack counter refresh mirrors Matter §4.12.2.2
 // (cumulative ack): the chip-tool commissioner sends an IM:StatusResponse
@@ -648,10 +644,8 @@ func (b *Bridge) sendSubscribeResponse(
 ) error {
 	// Send SubscribeResponse (opcode 0x04). Caps MaxInterval at the
 	// manager's effective ceiling (stored on the Subscription
-	// record); when no manager is wired we echo the requested max.
-	// Reliable path — Apple ACKs the SubscribeResponse via MRP; if
-	// the response drops Apple times the exchange out and tears the
-	// fabric down, so MRP retransmit is mandatory here.
+	// record); when no manager is wired we echo the requested max. Reliable
+	// path: see the function's comment.
 	maxInt := req.MaxIntervalCeiling
 	if m := b.subscriptionManagerLocked(); m != nil && subID != 0 {
 		if sub, err := m.Get(subID); err == nil {
@@ -717,22 +711,20 @@ func (b *Bridge) sendSubscribeResponse(
 	// IMPORTANT: NO primer ReportData after SubscribeResponse.
 	//
 	// Earlier code shipped an empty `ReportData{HasSubscription:true,
-	// SubscriptionID:subID}` here under the assumption that Apple's
-	// MTRDevice expected a follow-up "subscription primed" signal —
-	// that hypothesis is now falsified. matter.js's bridge sample (Apple-
-	// pair-success byte-dump) sends *only* the chunked
-	// ReportData burst followed by exactly one SubscribeResponse and
-	// stops; Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:
+	// SubscriptionID:subID}` here, on the assumption that the subscriber
+	// expected a follow-up "subscription primed" signal. It does not:
+	// matter.js sends the priming report's chunks, then one SubscribeResponse,
+	// and nothing after it (packages/node/src/node/server/
+	// InteractionServer.ts:736-797 at effbe2151);
+	// connectedhomeip's ReadClient (`src/app/ReadClient.cpp:
 	// ProcessSubscribeResponse:1158, :1185-1187`) MoveToState(SubscriptionActive)
 	// + OnSubscriptionEstablished synchronously on the SubscribeResponse
-	// itself, which is what flips MTRDevice from `Subscribing` to
-	// `InitialSubscriptionEstablished`. Sending an extra ReportData
-	// AFTER SubscribeResponse arrives at a ReadClient already in
-	// SubscriptionActive — Apple's IM machinery routes it as a
-	// regular subscription update rather than a primer, and (per
-	// Apple-pair Run 18 byte-trace) appears to interfere with the
-	// HAP-Service-Mapper's cache-flush step that gates the
-	// `1 => 2` MTRDevice state transition.
+	// itself, which is what brings the public Matter.framework's MTRDevice to
+	// `InitialSubscriptionEstablished`
+	// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3402-3414 at 043d5633).
+	// An extra ReportData after it is a regular subscription update; in run 18
+	// of this project's Apple Home pairing runs it appeared to disturb the
+	// pairing (the run's log is not in the repository).
 
 	// Stamp lastReport=now on the freshly-created subscription so the
 	// engine treats the initial-report flush + primer as the first

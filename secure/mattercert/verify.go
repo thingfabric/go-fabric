@@ -649,8 +649,9 @@ func (v *Verifier) checkValidity(c *Certificate) error {
 // Certificate.verifyChain the signature covers the certificate's
 // **X.509 DER form** with the signatureAlgorithm + signature
 // stripped — i.e. the TBSCertificate. Hashing the raw Matter TLV
-// (our previous approach) only validates self-issued test certs and
-// rejects every real-world commissioner's NOC, including Apple Home.
+// (our previous approach) only validates self-issued test certs and rejects a
+// commissioner's NOC, Apple's in matter.js's fixtures among them
+// (packages/protocol/test/certificate/TestCertificates.ts:57-64 at effbe2151).
 //
 // The TBS is [TBSToDER]'s, the TLV serial copied verbatim as
 // connectedhomeip does. Only when c carries no kept TBS and its serial is

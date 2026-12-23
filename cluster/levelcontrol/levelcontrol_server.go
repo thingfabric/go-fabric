@@ -88,8 +88,8 @@
 // peer bound) and the write privileges. Each command takes its generated
 // request alone (lvldef.MoveToLevelRequest, …WithOnOffRequest), by value
 // or by pointer: the bridge decodes every payload through the definition,
-// giving an omitted TransitionTime or Rate — Google Home omits the
-// mandatory-but-nullable field — its null fallback first
+// giving an omitted TransitionTime or Rate — mandatory but nullable — its null
+// fallback first
 // (bridge/fields_definition.go requestFallbacks, notes/parity/by_design.md
 // BD-Matter-LevelControl-LenientDecoders). The engine and a host's
 // [lvldef.LevelSource] receive the same generated requests (port.go).

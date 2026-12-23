@@ -354,8 +354,8 @@ promptly ([Host ports](../guides/ports.md), `IdentifyHandler`).
   TagList (`device.SemanticTag`); they tell sibling parts of one device
   type apart, as `CommonNumberTag` One and Two do on matter.js's composed
   device. Without tags the Descriptor serves no TagList and its FeatureMap
-  no TAGLIST bit — the default, because Apple Home rejects a Descriptor
-  that serves it.
+  no TAGLIST bit — the default, because Apple Home was observed to reject a
+  Descriptor that serves it (`notes/parity/by_design.md`, L4-TagList).
 - `Surface` are the surface policies the device is composed under; a node
   refuses a device composed under policies other than its own.
 

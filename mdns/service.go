@@ -527,10 +527,7 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	}
 	// Matter §4.3.4: SII (SessionIdleInterval) and SAI
 	// (SessionActiveInterval) are the MRP retransmission tuning hints.
-	// Apple Home reads them post-CommissioningComplete to size its CASE
-	// retry budget; SII=0 / SAI=0 on the wire collapses to a default
-	// the controller cannot interpret and the bridge appears
-	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. The keys are
+	// The keys are
 	// written at their defaults too, where matter.js leaves them out
 	// (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
 	txt := intervalTXT(cfg.Logger, cfg.SessionIdleInterval, cfg.SessionActiveInterval, cfg.SessionActiveThreshold)
@@ -557,13 +554,8 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 		Addresses:    append([]net.IP(nil), cfg.Addresses...),
 		TXT:          txt,
 		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.2.5 + matter.js
-		// MdnsConsts.ts:34. Apple Home / chip-tool's operational
-		// discovery scans `_I<myCompressedFabric>._sub._matter._tcp.local`
-		// to enumerate every node belonging to its fabric — the
-		// scan target is the COMPRESSED FABRIC ID, NOT the NodeID.
-		// Publishing `_I<NodeID>` makes the freshly-paired bridge
-		// invisible to the controller's post-CommissioningComplete
-		// reachability probe and triggers RemoveFabric.
+		// MdnsConsts.ts:34-35 at effbe2151: a browse for it lists the nodes of
+		// one fabric. The name is the COMPRESSED FABRIC ID, NOT the NodeID.
 		Subtypes:          []string{"_I" + strings.ToUpper(hex.EncodeToString(cfg.CompressedFabricID[:]))},
 		hostNameDefaulted: defaulted,
 	}

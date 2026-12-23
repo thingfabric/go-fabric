@@ -10,8 +10,7 @@ import "time"
 // diagnostic only: nothing in the bridge steers on it, and it is deliberately
 // not exposed as a cluster attribute. Matter has its own vocabulary for
 // controller-visible diagnostics (the Diagnostic Logs and network-diagnostics
-// clusters), and inventing an attribute outside it is exactly the kind of
-// hand-rolled deviation from matter.js that produces silent pair-aborts.
+// clusters), and an attribute outside it would be one no controller knows.
 //
 // What it is for: telling a controller that has gone unreachable apart from
 // one that is merely slow. A retransmit storm and a healthy fabric both show

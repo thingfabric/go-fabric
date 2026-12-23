@@ -89,11 +89,11 @@ type Certificate struct {
 
 // IsRoot reports whether the cert's Subject identifies a Root CA.
 // Root CAs carry a matter-rcac-id and never a matter-node-id; per
-// Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a
-// root (chip-tool and Apple Home both ship roots with a fabric-id
-// pre-bound). The earlier `!HasFabricID` clause rejected every
-// real-world commissioner's trust root and aborted AddNOC with
-// "cert is not a root CA".
+// Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a root. Apple's
+// root in matter.js's fixtures has one
+// (packages/protocol/test/certificate/TestCertificates.ts:48-56 at effbe2151);
+// the earlier `!HasFabricID` clause rejected such a root and aborted AddNOC
+// with "cert is not a root CA".
 func (c *Certificate) IsRoot() bool {
 	return c.Subject.Has(DNRCACID) && !c.Subject.Has(DNNodeID)
 }

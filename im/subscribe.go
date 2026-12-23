@@ -30,11 +30,9 @@ const (
 	// tagInteractionModelRevision is the global Matter 1.x IM-revision
 	// marker every IM message carries on tag 0xFF. matter.js's
 	// TlvSubscribeResponse / TlvDataReportForSend / TlvStatusResponse
-	// encode it on every reply. Apple Home strict-decodes the field
-	// and silently re-sends the request when it is missing — the
-	// SubscribeResponse appears to "never arrive", Apple's MTRDevice
-	// times the transaction out after ~10 s and resubscribes in a
-	// loop.
+	// encode it on every reply. That Apple Home sends the request again when it
+	// is missing is assumed; connectedhomeip reads it for printing only
+	// (src/app/MessageDef/MessageParser.cpp:39-56 at 043d5633).
 	tagInteractionModelRevision uint8 = 0xFF
 
 	// MatterInteractionModelRevision is the IM revision the bridge

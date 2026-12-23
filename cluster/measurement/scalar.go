@@ -123,10 +123,9 @@ func (s *scalarServer) MatterRead(ctx context.Context, attrID datatype.Attribute
 // (W3-club1-07).
 //
 // A server without one answers a nullable attribute with null (nil, true),
-// so the dispatcher encodes TLV null and Success: Apple Home takes null as
-// transiently unknown and goes on building the HAP service, where
-// (nil, false), an unsupported attribute, aborts it with HAPErrorDomain
-// Code=24.
+// so the dispatcher encodes TLV null and Success: the value is unknown for now.
+// (nil, false) would say that the server does not have the attribute, which its
+// definition lists.
 func reading(ctx context.Context, src contract.FloatMeasurementSource) (float64, bool) {
 	v, ok := src.MatterFloatValue(ctx)
 	return v, ok && !math.IsNaN(v)

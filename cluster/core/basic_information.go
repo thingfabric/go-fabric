@@ -261,21 +261,16 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		// matter.js HEAD `packages/model/src/common/Specification.ts`:
 		// `DATA_MODEL_REVISION = 21` (Matter 1.6.x), applied as the
 		// default by BasicInformationServer.ts:initialize
-		// (`setDefault("dataModelRevision", …)`). It must move in
-		// lock-step with SpecificationVersion: a pre-publication Apple
-		// Home build flagged a mismatch as `BasicInformation.
-		// DataModelRevision != SpecificationVersion's implied
-		// DataModelRevision` in some HAP-service mapper paths.
+		// (`setDefault("dataModelRevision", …)`). It must move in lock-step
+		// with SpecificationVersion, which implies it.
 		dmr = 21
 	}
 	maxPaths := cfg.MaxPathsPerInvoke
 	if maxPaths == 0 {
 		// matter.js HEAD `packages/types/src/protocol/definitions/
 		// interaction.ts:13` `DEFAULT_MAX_PATHS_PER_INVOKE = 10`.
-		// Apple Home and chip-tool never batch invokes in practice, so
-		// the previous default of 1 had no live symptom; matter.js
-		// parity makes the bridge robust against a future commissioner
-		// that DOES batch (Matter Spec §11.1.5.23 allows 1..65535).
+		// matter.js parity lets a commissioner batch its invokes (Matter Spec
+		// §11.1.5.23 allows 1..65535).
 		// im.DefaultMaxPathsPerInvoke is the single source of truth so
 		// this advertisement and im.ValidateInvokeBatch's enforcement
 		// ceiling cannot drift apart.
@@ -289,9 +284,8 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	cfgVer := max(cfg.ConfigurationVersion, 1)
 	// matter.js basic-information.element.ts: HardwareVersionString +
 	// SoftwareVersionString carry `constraint: "1 to 64"` — empty
-	// strings violate the spec's lower bound. Apple Home's HAP service
-	// mapper enforces the constraint silently and aborts pair after
-	// Subscribe-Initial. The default is the decimal rendering of the
+	// strings violate the spec's lower bound. The default is the decimal
+	// rendering of the
 	// numeric version, one byte even for 0. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/BasicInformationServer.ts:70
 	// at effbe2151 — setDefault("hardwareVersionString",
@@ -364,8 +358,9 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	return bi, nil
 }
 
-// instanceOptions declares the optional elements this instance serves:
-// the revision-gated attributes, Reachable (Apple's HMAccessory.Reachable signal depends on it),
+// instanceOptions declares the optional elements this instance serves: the
+// revision-gated attributes, Reachable (served for Apple Home, see the note at
+// its read),
 // SerialNumber, the four optional strings and ProductAppearance when the
 // host set them (ProductLabel
 // defaulted to the ProductName), and the ShutDown, Leave and
@@ -519,9 +514,8 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 // SubscriptionsPerFabric at the Matter §11.1.5.20 minimum of 3, as matter.js
 // packages/model/src/standard/elements/basic-information.element.ts:164-171
 // at effbe2151 constrains them (default 3), and gives the four revision-6
-// minima their default. Without the floor, the zero value `{0, 0}` reaches the wire and controllers
-// that interpret 0 strictly (e.g. Apple Home) refuse to establish any
-// subscription against the bridge even after a clean CASE handshake.
+// minima their default. Without the floor, the zero value `{0, 0}` reaches the
+// wire: a node that states it holds no session and no subscription.
 func defaultCapabilityMinima(in CapabilityMinimaStruct) CapabilityMinimaStruct {
 	out := in
 	if out.CaseSessionsPerFabric < 3 {
@@ -611,12 +605,11 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	case basicInfoAttrSoftwareVersionStr:
 		// matter.js basic-information.element.ts: SoftwareVersionString constraint "1 to 64".
 		return tlv.BoundedString{Value: b.softwareString, MaxBytes: 64}, true
-	// Optional attributes — return UnsupportedAttribute when unset so
-	// matter.js / Apple Home don't see a constraint-violating empty
-	// string (ManufacturingDate has min=8, PartNumber/ProductURL/
-	// ProductLabel/SerialNumber are conformance="O" but their max-N
-	// constraint is enforced by the HAP service mapper even when the
-	// value is "").
+	// Optional attributes — return UnsupportedAttribute when unset so a
+	// controller doesn't see a constraint-violating empty string
+	// (ManufacturingDate has min=8). On a bridged endpoint, empty fields were
+	// observed to fail Apple Home's service build with HAPErrorDomain Code=24
+	// (docs/matter-ecosystem-observations.md).
 	case basicInfoAttrManufacturingDate:
 		if b.manufacturingDate == "" {
 			return nil, false
@@ -651,12 +644,11 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	// (basic-information.element.ts:79) and matter.js's
 	// BasicInformationServer sets no value for it
 	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
-	// none. Reachable (0x11) IS
-	// emitted as `true` — verified empirically (Run 15 vs Run 16):
-	// omitting Reachable on Root flips Apple's HMAccessory
-	// back to Reachable=NO + Controllable=NO. Apple consults the Root
-	// Reachable attribute even when bridged endpoints also carry the
-	// attribute on BridgedDeviceBasicInformation.
+	// none. Reachable (0x11) IS emitted as `true`: in this project's pairing
+	// runs 15 and 16 omitting Reachable on the root turned Apple's HMAccessory
+	// to Reachable=NO + Controllable=NO, although the bridged endpoints carry
+	// the attribute on BridgedDeviceBasicInformation (observed with Apple Home;
+	// no public source, the runs' logs are not in the repository).
 	case basicInfoAttrLocalConfigDisabled:
 		return nil, false
 	case basicInfoAttrReachable:
@@ -695,11 +687,10 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 // derives instead of randomising so a caller without a persistence layer
 // still gets the same value on every boot. The previous
 // `"%04X-%04X" % (vendorID, productID)` form (≤ 9 chars, identical across
-// every go-fabric instance running the same test VendorID+ProductID)
-// looked like a class identifier to Apple's HAP-Service mapper —
-// MTRDevice rejects the topology silently and the bridge surfaces as
-// "added but not supported". The hex output also satisfies the Matter
-// Core Spec §11.1.5.19 32-byte UTF-8 ceiling.
+// every go-fabric instance running the same test VendorID+ProductID) identified
+// the product, not the device; that Apple Home refused the bridge for it is
+// assumed. The hex output also satisfies the Matter Core Spec §11.1.5.19
+// 32-byte UTF-8 ceiling.
 //
 // Exported so a caller that migrates to a persisted UniqueID
 // ([Config.UniqueID]) can seed the store with the value the same

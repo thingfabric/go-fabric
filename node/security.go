@@ -81,8 +81,9 @@ func peerVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 // inbound Sigma1 to the right one.
 //
 // A single-identity bridge works only until a second fabric is installed —
-// which Apple Home does within seconds of a pair, and which then signs
-// Sigma2 under the wrong fabric's NOC for every reconnect of the first.
+// which Apple's home hub was observed to do about 15 s after a pair
+// (OpenCCU-Loom, notes/contributor/apple-pair-test-guide.md §1) — and then
+// signs Sigma2 under the wrong fabric's NOC for every reconnect of the first.
 type caseIdentities struct {
 	// claims hands each resumption id to one resume at a time
 	// ([resumeClaims]; owner decision 231).
@@ -1211,9 +1212,9 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			Identity: identity, Verifier: verifier,
 			Resolver: handshakeResolver{ids: ids, held: held},
 			// The handshake's id, staked when its Sigma1 is accepted; a
-			// second Sigma1 on the same exchange — Apple grafts its iCloud
-			// companion fabric onto one — must not reuse the first session's
-			// slot.
+			// second Sigma1 on the same exchange, which Apple Home was seen to
+			// send (OpenCCU-Loom's CHANGELOG, 0.59.1), must not reuse the first
+			// session's slot.
 			RenewSessionID: held.renew,
 			// Our own ride in Sigma2 (CaseServer.ts:280 at effbe2151); nil
 			// leaves the adapter's defaults.

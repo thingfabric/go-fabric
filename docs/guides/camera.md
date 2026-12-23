@@ -706,8 +706,9 @@ Concept v10 §D (owner decision, 2026-10-27), verbatim:
 > 2026) bestanden ist — dieselbe Regel wie MSCH.
 
 In English: no host device carries a camera cluster until a live test
-with Apple Home has passed. Apple Home is the only ecosystem with Matter
-camera support in 2026. The same rule applies to MSCH. The reference
+with Apple Home has passed; the concept took Apple Home for the only
+ecosystem with Matter camera support in 2026 and names no source for it.
+The same rule applies to MSCH. The reference
 bridge's default composition carries none of these clusters;
 `--camera-sim` adds a simulated Camera and Chime for the camera
 certification families only.

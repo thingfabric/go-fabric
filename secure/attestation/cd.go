@@ -29,10 +29,12 @@ var (
 // the given (vendor, product) pair, signed by the CSA Test CMS key
 // ([TestCMSSignerPrivateKey]).
 //
-// Apple Home, Google Home, and chip-tool whitelist the signing key's
-// SubjectKeyIdentifier ([TestCMSSignerSKID]) in their CSA Test trust
-// store; commissioners verify the CD by looking up that SKID, hashing
-// the inner TLV, and checking the embedded ECDSA signature.
+// connectedhomeip lists the signing key's SubjectKeyIdentifier
+// ([TestCMSSignerSKID]) among its trusted keys
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:75-78,
+// :265 at 043d5633); a commissioner verifies the CD by looking up that SKID,
+// hashing the inner TLV, and checking the embedded ECDSA signature. That Apple
+// Home and Google Home trust it too is assumed.
 //
 // The inner CD payload mirrors matter.js's defaults:
 //

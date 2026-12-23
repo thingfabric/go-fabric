@@ -100,10 +100,12 @@ type Config struct {
 	// RemainingTime reported 1.1 s after its command, 12 tenths short.
 	// The shared tick (TickInterval) still batches what changes within it.
 	MinIntervalFloorSeconds uint16
-	// MaxIntervalCeilingSeconds is the upper bound the bridge will
-	// accept. The bridge negotiates *down* to this value if the
-	// commissioner asked for more. 0 is [DefaultMaxIntervalCeilingSeconds]
-	// (1 h) — Apple Home and Google Home both stay well below.
+	// MaxIntervalCeilingSeconds is the upper bound the bridge will accept. The
+	// bridge negotiates *down* to this value if the commissioner asked for
+	// more. 0 is [DefaultMaxIntervalCeilingSeconds] (1 h), the most the public
+	// Matter.framework asks for (10 to 60 minutes,
+	// src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:1119-1120, :3511-3525 at
+	// 043d5633).
 	MaxIntervalCeilingSeconds uint16
 	// TickInterval drives the engine's report sweeper. Smaller =
 	// finer-grained MinIntervalFloor enforcement; larger = lower
@@ -277,13 +279,12 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		inflight: inflight.Of(cfg.Clock),
 		byID:     make(map[uint32]*Subscription),
 		// SubscriptionId is a uint32 carried on every ReportData chunk
-		// and on the SubscribeResponse. matter.js Sample uses a random
-		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
-		// ReadClient (`src/app/ReadClient.cpp:687-694`) reads the id from
-		// the first priming report, stores it, and matches every
-		// follow-up. A uniform low value `1` across every Subscribe
-		// looks like a placeholder / uninitialised state; randomising
-		// the seed avoids that pattern.
+		// and on the SubscribeResponse. matter.js starts at a random uint32
+		// (packages/node/src/node/server/InteractionServer.ts:190 at
+		// effbe2151). connectedhomeip's ReadClient
+		// (`src/app/ReadClient.cpp:688-699` at 043d5633) reads the id from the
+		// first priming report, stores it, and matches every follow-up; with a
+		// random seed the ids of two runs of the bridge differ.
 		nextID: randomSubscriptionIDStart(),
 		stopCh: make(chan struct{}),
 	}
@@ -298,8 +299,7 @@ func randomSubscriptionIDStart() uint32 {
 		// invariant: crypto/rand failure at process start is a host-level
 		// entropy-source fault, not reachable via any remote input —
 		// surface as panic so the operator notices, rather than
-		// silently regressing to the predictable starting id that
-		// reproduces the Apple cache-drop symptom.
+		// silently regressing to a predictable starting id.
 		panic("matter/subscription: crypto/rand.Read failed: " + err.Error())
 	}
 	id := binary.BigEndian.Uint32(b[:])

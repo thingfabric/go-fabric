@@ -33,15 +33,12 @@ import (
 // (packages/node/src/behavior/state/managed/Datasource.ts:763,
 // `entropy.randomUint32`, advanced at :856-865, at effbe2151). The
 // initial value is a uniformly random uint32, 0 included, chosen at first
-// access — matter.js samples observed in the field carry values like
-// 3408898508 / 3191265986 / 2061169561 (per-cluster initial randoms).
-// Apple Home's MTRDevice
-// cache appears to treat a uniform DataVersion=1 across every cluster
-// as an "uninitialised" signal and refuses to persist those clusters
-// to its on-disk cache (surface symptom: `Storing cluster information
-// count: 3` despite 207 attribute reports landing live). Random init
-// makes each (endpoint, cluster) carry a distinct DataVersion before
-// the first mutation, which is what Apple looks for.
+// access.
+// Random init makes each (endpoint, cluster) carry a distinct DataVersion
+// before the first mutation. That Apple Home takes a uniform DataVersion=1 for
+// uninitialised is assumed: the public Matter.framework stores a cluster
+// whatever its version
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:2145-2194 at 043d5633).
 //
 // 0 is a version like any other: neither the generator nor the wrap
 // skips it, as matter.js's entropy.randomUint32
@@ -85,11 +82,9 @@ const installedVersion = uint64(1) << 32
 func initialDataVersion() datatype.DataVersion {
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		// crypto/rand failure on this platform is fatal — the daemon
-		// cannot ship Subscribe-Initial with a deterministic-looking
-		// DataVersion fallback (Apple-cache regression). Panic
-		// surfaces the configuration problem at start-up rather than
-		// silently degrading.
+		// crypto/rand failure on this platform is fatal — the daemon does not
+		// fall back to a deterministic DataVersion. Panic surfaces the
+		// configuration problem at start-up rather than silently degrading.
 		panic("contract: crypto/rand.Read failed: " + err.Error())
 	}
 	return datatype.DataVersion(binary.BigEndian.Uint32(b[:]))

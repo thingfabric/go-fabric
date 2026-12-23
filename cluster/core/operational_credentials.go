@@ -67,7 +67,7 @@ type OperationalCredentials struct {
 	mu                  sync.RWMutex
 	supportedFabrics    uint8                // from OpcredsConfig; default 254 (matter.js HEAD) when unset
 	pendingTrustRoot    []byte               // last AddTrustedRootCertificate decoded as the 65-byte EC-P256 pubkey; consumed by AddNOC for CASE lookups + CompressedFabricID HKDF
-	pendingTrustRootDER []byte               // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read — Apple validates per-entry, see Bug-I memory
+	pendingTrustRootDER []byte               // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read
 	pendingCSRNonce     []byte               // for binding AttestationRequest → CSRResponse
 	pendingCSR          []byte               // the CSR over the fail-safe context's pending operational key, from the keystore's New on its first CSRRequest
 	pendingCSRKey       []byte               // the public key pendingCSR certifies (uncompressed P-256 point), which AddNOC and UpdateNOC compare the NOC's with
@@ -222,9 +222,8 @@ type OperationalCredentials struct {
 // a RemoveFabric would leave the node). The daemon
 // uses it to evict every operational session, every active subscription
 // and every resumption record bound to the gone fabric — without the
-// eviction stale state survives the fabric's death and a subsequent pair
-// retry collides on session-id 1 with `aesccm: authentication failed`,
-// the chip-tool / Apple Home pair retry chain abort.
+// eviction stale state survives the fabric's death and a later pairing collides
+// on session-id 1 with `aesccm: authentication failed`.
 //
 // The callbacks run inline on the removing goroutine, without the
 // server's locks, in registration order; a callback that panics is logged
@@ -599,11 +598,11 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		// Mirrors matter.js packages/node/src/behaviors/
 		// operational-credentials/OperationalCredentialsServer.ts:88 —
 		// when no SupportedFabrics is configured, advertise the spec
-		// maximum (254). The previous "floor 5" was a non-spec
-		// invention; multi-admin commissioners (Apple iCloud Hub +
-		// iPhone + AppleTV) routinely install 3+ fabrics, so capping
-		// near the floor causes the 6th admin to see
-		// `TableFull` and abort.
+		// maximum (254). The previous "floor 5" was a non-spec invention; one
+		// ecosystem can take more than one fabric (Apple and Samsung
+		// SmartThings each add a management fabric, matter.js
+		// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-36 at
+		// effbe2151), and a low cap answers a later one with `TableFull`.
 		cfg.SupportedFabrics = 254
 	}
 	if cfg.DACSigner != nil {
@@ -1306,15 +1305,13 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		// Matter §11.18.5.5: list<octet_string<400>> where each entry is
 		// the full Matter Certificate TLV envelope (the RCAC bytes the
 		// commissioner sent via AddTrustedRootCertificate). Mirrors
-		// matter.js OperationalCredentialsServer.ts:472-474 at effbe2151. Apple Home
-		// validates every entry as a Matter Certificate TLV and silently
-		// drops the entire Subscribe-Initial ReportData stream on schema
-		// mismatch — see Bug-I memory.
+		// matter.js OperationalCredentialsServer.ts:472-474 at effbe2151. An
+		// entry in another form is no certificate to a reader.
 		//
 		// Legacy fabric rows (persisted before migration 012) carry
 		// RootCert == nil; those are omitted from the list rather than
-		// re-served as the 65-byte EC pubkey, which would re-trigger
-		// Bug I. Affected commissioners must re-pair.
+		// re-served as the 65-byte EC pubkey, which is no certificate.
+		// Affected commissioners must re-pair.
 		//
 		// Include the pending root (set by AddTrustedRootCertificate but not
 		// yet committed by AddNOC) so a second commissioner reading 0x0004
@@ -1350,9 +1347,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		o.mu.RUnlock()
 		return current, true
 	}
-	// The global lists are served whole: Apple Home caches them during the
-	// initial subscribe sweep and marks a cluster unknown whose read of one
-	// answers UnsupportedAttribute.
+	// The global lists are served whole: they are mandatory on every cluster.
 	return readGlobal(opcredsInst, opcredsDescription, attrID)
 }
 
@@ -1387,14 +1382,13 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	}
 	// CurrentFabricIndex per Matter §11.18.5.6 is the FabricIndex of
 	// the requesting session. On CASE (fabricIndex > 0) we must return
-	// the session-fabric — Apple Multi-Admin Hub#1 reads on its CASE
-	// session 1 and expects `1`, not Hub#2's `2` (which the global
-	// `o.currentFabric` would leak after a second AddNOC). Apple's Hub#1
-	// also reads it on its PASE session right after AddNOC to confirm the
-	// install: AddNOC has by then bound the session to the new fabric
-	// (operational.Manager.AdoptFabricIndex, matter.js
-	// OperationalCredentialsServer addNoc), so that read is a
-	// fabricIndex > 0 read too. Only a session that has no fabric reads 0.
+	// the session-fabric: with two administrators installed, the first reads
+	// `1` on its CASE session, not the `2` which the global `o.currentFabric`
+	// would leak after a second AddNOC. A read on the PASE session right after
+	// AddNOC sees the new fabric too: AddNOC has by then bound the session to
+	// it (operational.Manager.AdoptFabricIndex, matter.js
+	// OperationalCredentialsServer addNoc), so that read is a fabricIndex > 0
+	// read. Only a session that has no fabric reads 0.
 	if attrID == opcredsAttrCurrentFabricIndex {
 		return fabricIndex, true
 	}
@@ -1605,10 +1599,7 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // MatterDescribe implements [contract.ClusterServer].
 //
 // The description's Attributes ([contract.ClusterDescription])
-// so wildcard subscribe enumerates every attribute. Apple Home reads
-// the full set during HAP-service construction — without NOCs +
-// SupportedFabrics + TrustedRootCertificates Apple cannot validate
-// the fabric-credentials chain.
+// so wildcard subscribe enumerates every attribute.
 //
 // The globals are included so Apple's initial subscribe sweep can cache
 // GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
@@ -2146,9 +2137,8 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// but the for-UpdateNOC one (an IM ConstraintError) is reported via
 	// NOCResponse.StatusCode (in-band) per Matter §11.18.6.7.
 	//
-	// Apple's Multi-Admin flow legitimately invokes AddNOC over an
-	// existing CASE session (Hub#1 facilitates Hub#2's commissioning).
-	// matter.js makes no PASE-only check on AddNOC for this reason —
+	// An administrator may invoke AddNOC over an existing CASE session.
+	// matter.js makes no PASE-only check on AddNOC —
 	// the only session-related guard would be `csrSessionId !==
 	// session.id` (MissingCsr), which the pendingKey == nil
 	// branch covers below.
@@ -2406,11 +2396,8 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// Per Matter Core §11.18.6.8 the AddNOC implementation must
 	// install a default Access Control entry granting the
 	// CaseAdminSubject Administer privilege on every cluster of every
-	// endpoint. Without it the freshly-paired controller's first read
-	// of AccessControl.acl returns empty / ACCESS_DENIED, and Apple
-	// Home tears the fabric down via RemoveFabric immediately after
-	// CommissioningComplete — surfaces in the controller UI as a generic
-	// add-failed error even though the handshake completed cleanly.
+	// endpoint. Without it the freshly-paired controller's first read of
+	// AccessControl.acl is refused, although the handshake completed cleanly.
 	defaultACL := []store.ACLEntry{{
 		FabricIndex: idx,
 		Privilege:   datatype.PrivilegeAdminister,
@@ -3086,7 +3073,7 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	//     by OperationalCredentials.TrustedRootCertificates (Matter
 	//     §11.18.5.5). Mirrors matter.js Fabric.rootCert
 	//     (Fabric.ts:70); Apple validates each list entry as a Matter
-	//     Certificate TLV — bare pubkey trips Bug I.
+	//     Certificate TLV, not a bare public key (assumed; no record).
 	o.mu.Lock()
 	o.pendingTrustRoot = append([]byte(nil), root.PublicKey...)
 	o.pendingTrustRootDER = append([]byte(nil), req.RootCACertificate...)
@@ -3290,8 +3277,10 @@ func nocVerificationFailure(err error) *opcredsdef.NocResponse {
 //   - 0xFFF1..0xFFF4 (Test-VID range) are INTENTIONALLY accepted:
 //     chip-tool commissions with VID 0xFFF1 by default. Rejecting the
 //     Test-VID range would break every development and CSA-cert path.
-//     Apple's production commissioner enforces VID-vs-attestation
-//     alignment via the DAC chain, not the AdminVendorID field.
+//     The vendor of the device is checked through the DAC chain, not the
+//     AdminVendorID field (connectedhomeip
+//     src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:550-564
+//     at 043d5633).
 //
 // Returns false for the two universal placeholders and the reserved
 // 0xFFF5..0xFFFE range; returns true for everything else including

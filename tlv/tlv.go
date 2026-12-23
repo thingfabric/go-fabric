@@ -166,9 +166,8 @@ var (
 	// stream violates one of the chip TLVReader.cpp:842-870 (VerifyElement, at 043d5633) strictness
 	// rules — context tag at top level, anonymous tag inside Structure
 	// (except EndOfContainer), or non-anonymous tag inside Array.
-	// Apple's verifier drops the whole IM message on these patterns,
-	// so a pre-flight Validate() lets callers fail fast before
-	// emitting the bytes.
+	// chip's reader refuses such a stream, so a pre-flight Validate() lets
+	// callers fail fast before emitting the bytes.
 	ErrStrictTagViolation = errors.New("tlv: strict tag/container rule violation")
 
 	// ErrImplicitProfileTag is returned by [Decoder.Next] for an element

@@ -106,12 +106,12 @@ type exchangeRouting struct {
 	// chunk-streaming loop. matter.js's
 	// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`
 	// blocks on the peer's IM:StatusResponse between every chunk;
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:568-626`
-	// → `OnMessageReceived`) emits one per inbound ReportData and
-	// expects the next chunk only after the round-trip closes. Without
-	// this synchronisation go-fabric burst-fires every chunk and
-	// Apple's state machine never advances past
-	// `ProcessSubscribeResponse`.
+	// connectedhomeip's ReadClient, which Apple's public Matter.framework uses,
+	// sends one per inbound ReportData that does not suppress it
+	// (`src/app/ReadClient.cpp:780-784` at 043d5633). Without this
+	// synchronisation go-fabric sends every chunk at once, and in this
+	// project's pairing runs Apple Home's subscription was then never
+	// established (no log of them is in the repository).
 	//
 	// Each entry is created in [Bridge.armStatusResponseWait] just
 	// before [Bridge.sendReplyReliable], closed exactly once in

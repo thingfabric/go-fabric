@@ -118,7 +118,7 @@ The site (rendered from `docs/`) is at
 | [`docs/matterjs-comparison.md`](./docs/matterjs-comparison.md) | Feature-by-feature against matter.js, with a verdict on whether each gap is worth closing here. |
 | [`docs/certifiability.md`](./docs/certifiability.md) | What the CSA certification families say about this module, family by family. |
 | [`docs/matter-parity-contract.md`](./docs/matter-parity-contract.md) | What parity means and which standing guards enforce it. Read before your first change. |
-| [`docs/matter-ecosystem-observations.md`](./docs/matter-ecosystem-observations.md) | What Apple Home, Google Home and Alexa were actually observed to do. |
+| [`docs/matter-ecosystem-observations.md`](./docs/matter-ecosystem-observations.md) | What is known of how Apple Home, Google Home, Alexa and others behave: observed here, inherited from matter.js or reported, each with its evidence. |
 | [`docs/adr/`](./docs/adr) | Architecture decision records. |
 | [`docs/history/`](./docs/history) | Earlier planning concepts (German), kept for their reasoning. |
 | [`notes/parity/by_design.md`](./notes/parity/by_design.md) | The catalogue of intentional divergences from matter.js. |

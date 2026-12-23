@@ -487,8 +487,10 @@ func (s *Session) receive(data []byte) (msg []byte, done bool, err error) {
 		return nil, false, nil
 	}
 	if len(data) > s.fragmentSize {
-		// Apple seems to read the ATT_MTU as the size of one ATT packet
-		// (BtpSessionHandler.ts:264-275): three bytes over are accepted.
+		// Apple seems to read the ATT_MTU as the size of one ATT packet, by
+		// matter.js's comment
+		// (packages/protocol/src/ble/BtpSessionHandler.ts:264-275 at
+		// effbe2151): three bytes over are accepted.
 		if len(data) > s.fragmentSize+3 {
 			return nil, false, protocolError(fmt.Sprintf("a packet of %d bytes, segments have %d at most", len(data), s.fragmentSize))
 		}

@@ -331,7 +331,7 @@ default one, so `n.Aggregator().Partition(d.Scope)` gives the partition
 back; `Aggregator.Partitions()` lists them) — its `Tags`, the semantic
 tags its Descriptor serves as a controller reads them (none while the
 Descriptor serves no TagList — the default without `device.Options.Tags`,
-and this example's case; the feature Apple's stack refuses), and its `Labels`, the FixedLabel entries
+and this example's case; Apple Home was observed to reject it, `notes/parity/by_design.md` L4-TagList), and its `Labels`, the FixedLabel entries
 then the UserLabel entries (`User` set) it serves, as a controller reads
 them. `Added` is found in every partition.
 

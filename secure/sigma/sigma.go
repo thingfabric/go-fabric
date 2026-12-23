@@ -146,8 +146,7 @@ type Identity struct {
 	// itself. Per
 	// Matter Core §4.14.2.6 the IPK is the leading prefix of every
 	// CASE Sigma HKDF salt — without it the responder derives a
-	// different `S2K` than the initiator and Apple Home rejects
-	// Sigma2 with SecureChannel/INVALID_PARAMETER.
+	// different `S2K` than the initiator, which then cannot open Sigma2.
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
@@ -265,9 +264,10 @@ type Sigma1 struct {
 //	    [7] octets-16? initiator resume mic (omitted)
 //	}
 //
-// Apple Home, Google Home, and chip-tool all send the TLV form; the
-// previous deterministic raw-concat format made the responder reject
-// every real-world Sigma1 with `bad sigma1 length=174`.
+// Sigma1 is TLV on the wire (connectedhomeip
+// src/protocols/secure_channel/CASESession.cpp:2508-2512 at 043d5633); the
+// previous deterministic raw-concat format made the responder reject a
+// commissioner's Sigma1 with `bad sigma1 length=174`.
 func (s Sigma1) Marshal() []byte {
 	return encodeStruct(func(e *tlv.Encoder) {
 		e.PutOctets(tlv.ContextTag(1), s.InitiatorRandom[:])

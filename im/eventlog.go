@@ -524,7 +524,8 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 // IncludeEventInReport (drops only mCurrentEventNumber <
 // mStartingEventNumber).
 //
-// Wildcard semantics follow chip-tool / Apple MTRDevice conventions:
+// Wildcard semantics follow connectedhomeip's invalid ids
+// (src/lib/core/DataModelTypes.h:73, :84, :87 at 043d5633):
 //   - endpoint == 0xFFFF → match any endpoint
 //   - cluster  == 0xFFFFFFFF → match any cluster
 //   - eventID  == 0xFFFFFFFF → match any event

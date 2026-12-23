@@ -309,7 +309,7 @@ func (d *Decoder) need(n int) error {
 //
 // Returns nil when buf parses cleanly under the strict rules. Used
 // by [im.WireRoundTripGuard]-style tests + by north-bound code that
-// wants to refuse self-produced bytes Apple would silently drop.
+// wants to refuse self-produced bytes a chip reader would refuse.
 func Validate(buf []byte) error {
 	d := NewDecoder(buf)
 	containers := make([]ElementType, 0, 8)

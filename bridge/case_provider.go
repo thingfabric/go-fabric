@@ -14,15 +14,15 @@ import (
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
-// PerExchangeCaseProvider is a [CaseHandlerProvider] that lazily
-// allocates a fresh [CaseAdapter] per inbound CASE handshake — one
-// initiator's exchange, [HandshakeKey]. It supports concurrent
-// operational sessions by isolating responder state per handshake, and
-// keeps a message of one initiator from reaching another initiator's
-// responder on the same exchange id — Apple Home opens parallel CASE sessions from
-// the iPhone (IPv6) and HomePod (IPv4); a singleton CaseAdapter
-// gets stuck in `Finished` after the first successful Sigma3 and
-// rejects every subsequent Sigma1 with `ProcessSigma1 already called`.
+// PerExchangeCaseProvider is a [CaseHandlerProvider] that lazily allocates a
+// fresh [CaseAdapter] per inbound CASE handshake — one initiator's exchange,
+// [HandshakeKey]. It supports concurrent operational sessions by isolating
+// responder state per handshake, and keeps a message of one initiator from
+// reaching another initiator's responder on the same exchange id. Apple Home
+// was observed to open parallel CASE sessions
+// (docs/matter-ecosystem-observations.md); a singleton CaseAdapter gets stuck
+// in `Finished` after the first successful Sigma3 and rejects every subsequent
+// Sigma1 with `ProcessSigma1 already called`.
 //
 // The factory must return a fresh, fully-configured CaseAdapter on every call (sigma
 // responder seeded from the current operational identity, fabric

@@ -24,12 +24,12 @@ import (
 // into the cluster-native Go value the cluster server expects in
 // [contract.ClusterServer.MatterWrite].
 //
-// Apple Home's post-CommissioningComplete flow writes
-// `AccessControl.ACL` (cluster 0x001F, attribute 0x0000) to install
-// HomePod / AppleTV edge controllers as additional Administer subjects.
-// Without this decoder the IM layer cannot expose the value to the
-// AccessControl cluster server, the WriteResponse never lands, Apple
-// times out after 10 s and tears the fabric down via RemoveFabric.
+// Observed with Apple Home (docs/matter-ecosystem-observations.md): after
+// CommissioningComplete it writes `AccessControl.ACL` (cluster 0x001F,
+// attribute 0x0000) to add its HomePod / Apple TV controllers as Administer
+// subjects. Without this decoder the value does not reach the AccessControl
+// cluster server and no WriteResponse is sent; the write timed out after 10 s
+// and the fabric was removed with RemoveFabric.
 //
 // A list or a struct decodes by the attribute's registered definition
 // ([definedValue]), as matter.js decodes each value with the attribute's own

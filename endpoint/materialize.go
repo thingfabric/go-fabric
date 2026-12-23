@@ -26,10 +26,9 @@ import (
 
 // matterDeviceTypeBridgedNode is the Matter Device Type ID for the
 // BridgedNode auxiliary type per Matter Device Library §2.5.
-// Every bridged endpoint's DeviceTypeList must include this entry in
-// addition to the device's primary type so Apple Home / Google Home
-// recognise the endpoint as part of a Matter Bridge — without it,
-// Apple's iCloud-Heim sync rejects the topology after Subscribe.
+// Every bridged endpoint's DeviceTypeList must include this entry in addition
+// to the device's primary type: it marks the endpoint as a bridged node, for
+// every controller.
 const matterDeviceTypeBridgedNode datatype.DeviceTypeID = 0x0013
 
 // ClusterServers returns the dispatchable cluster servers for ep —
@@ -143,11 +142,10 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// the Descriptor cluster (DeviceTypeList containing BridgedNode +
 	// the primary type, plus a populated ServerList) and the
 	// BridgedDeviceBasicInformation cluster (NodeLabel + Reachable +
-	// UniqueID). Apple Home's HMMTRAccessoryServerBrowser builds its
-	// "topology dictionary" from these two clusters alone — without
-	// them Subscribe still works but Apple aborts pairing with
-	// HMMTRErrorDomain Code 9 ("no topology / no link layer") ~9 s
-	// after CommissioningComplete.
+	// UniqueID). Observed with Apple Home
+	// (docs/matter-ecosystem-observations.md): without one of the two,
+	// Subscribe still works but the pairing ends with HMMTRErrorDomain Code 9
+	// ("no topology / no link layer") ~9 s after CommissioningComplete.
 	//
 	// The cluster serves what the host stated of the device
 	// ([Endpoint.BridgedBasicInformation], the typed declaration's
@@ -195,36 +193,35 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	}
 
 	// Per-DeviceType revisions extracted from matter.js's
-	// `packages/model/src/standard/elements/*.element.ts`. Apple Home's
-	// HAP service mapper validates the revision against its internal
-	// schema-version table; a mismatched revision (we previously
-	// hard-coded 1 everywhere) makes Apple log "Attribute report
-	// <private> is not parsed into a known struct" + "No Endpoints In
-	// Use at endpoint 0" and abort with HAPErrorDomain Code=14.
+	// `packages/model/src/standard/elements/*.element.ts`. A mismatched
+	// revision (we previously hard-coded 1 everywhere) was observed to end
+	// Apple Home's pairing with HAPErrorDomain Code=14
+	// (docs/matter-ecosystem-observations.md; deviceTypeRevision).
 	// BridgedNode revision is sourced from the codegen'd schema table
 	// (matter.js HEAD `bridged-node.element.ts`, currently 3). Using the
 	// lookup keeps the revision in lock-step with the next
 	// schema regeneration; a hardcoded constant would
 	// silently drift when matter.js bumps. Mirrors matter.js's
 	// `BridgedNodeDt.revision` indirection via `@matter/model`.
-	// DeviceTypeList order: PRIMARY device type FIRST, BridgedNode
-	// SECONDARY. Apple Home's HAP-service mapper iterates the list and
-	// keys its HMService lookup on the *first* entry — BridgedNode (19)
-	// has no HAP-service mapping, so a list starting with BridgedNode
-	// makes Apple drop the endpoint into the fallback "Other" category
-	// and render the bridge as "not supported". matter.js's bridge
-	// sample (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts`
-	// + decoder dump of a successful Apple pair) emits
-	// `DeviceTypeList=[{OnOffLight(0x0100) rev3}, {BridgedNode(19) rev3}]`
-	// — primary first, BridgedNode last. Mirror that order.
+	// DeviceTypeList order: PRIMARY device type FIRST, BridgedNode SECONDARY,
+	// as matter.js: its bridged server appends BridgedNode to the list the
+	// endpoint's own type is already in
+	// (packages/node/src/behaviors/bridged-device-basic-information/
+	// BridgedDeviceBasicInformationServer.ts:124,
+	// packages/node/src/behaviors/descriptor/DescriptorServer.ts:91-109 at
+	// effbe2151). Observed with Apple Home
+	// (docs/matter-ecosystem-observations.md): it looks its service up by the
+	// *first* entry, and a list starting with BridgedNode puts the endpoint
+	// into "Other" and the bridge shows as not supported.
 	deviceTypes := descriptorDeviceTypes(ep)
 
 	// Identify (0x0003) is mounted on every bridged endpoint that is no
-	// part, whatever its device type: Apple Home's HAP-service rebuild
-	// step uses the cluster's presence as a structural gate — without
-	// Identify in ServerList the pair fails with HAPErrorDomain Code=24
-	// ("Failed to rebuild HAP services") regardless of how complete the
-	// rest of the cluster surface is. This departs from the device types
+	// part, whatever its device type: without Identify in ServerList Apple
+	// Home's pairing was observed to fail with HAPErrorDomain Code=24 ("Failed
+	// to rebuild HAP services") (docs/matter-ecosystem-observations.md;
+	// notes/parity/by_design.md,
+	// BD-Matter-Bridge-IdentifyOnEveryBridgedEndpoint). This departs from the
+	// device types
 	// that do not mandate Identify — ElectricalSensor (0x0510),
 	// PowerSource (0x0011) — whose endpoint then serves a cluster the
 	// device type does not list; a part mounts it only where its device
@@ -367,10 +364,9 @@ func (s *Spec) UniqueID(salt [16]byte) string {
 // uniqueIDSalted derives a stable 32-character hex string from the
 // endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
 // "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.3 requires a
-// persistent, per-device identifier; Apple Home's HAP service mapper
-// additionally requires distinct UniqueID values across bridged endpoints —
-// duplicate fingerprints make the mapper collapse the topology into a
-// single HMAccessory entry and abort pair after Subscribe-Initial.
+// persistent, per-device identifier, so the values are distinct across bridged
+// endpoints. That Apple Home merges endpoints with one UniqueID into one
+// accessory is assumed.
 //
 // salt is [Config.UniqueIDSalt], all zero unless the host turned the
 // development rotation on: a non-zero salt gives every endpoint another

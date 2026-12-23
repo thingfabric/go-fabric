@@ -104,9 +104,10 @@ type fallback struct {
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list
 // (notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders):
-// Google Home omits the mandatory-but-nullable TransitionTime (and Rate)
-// entirely, and an omitted OptionsMask / OptionsOverride reads as 0, as
-// the lenient decoders before read them.
+// connectedhomeip accepts a command without the mandatory-but-nullable
+// TransitionTime, and here it (and Rate) reads as null; no capture of a
+// controller that omits it is on record. An omitted OptionsMask /
+// OptionsOverride reads as 0, as the lenient decoders before read them.
 var requestFallbacks = map[commandKey][]fallback{
 	{lvldef.ClusterID, lvldef.CmdMoveToLevel}:          {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},

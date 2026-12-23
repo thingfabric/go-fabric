@@ -179,9 +179,9 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 // the entry is fresh or the previous hash for the handshake differs
 // (new Sigma1 round).
 //
-// Hash comparison ensures a Sigma1 retry after a state reset (e.g.
-// Apple cancelled the first attempt and started a new one with a
-// fresh ephemeral) is not mistaken for a replay.
+// Hash comparison ensures a Sigma1 retry after a state reset (e.g. an initiator
+// that cancelled the first attempt and started a new one with a fresh
+// ephemeral) is not mistaken for a replay.
 //
 // The record is made before the Sigma1 is judged, so concurrent copies of
 // it are dropped; past [maxCaseHandshakes] records the oldest one loses

@@ -12,9 +12,11 @@ package mattercert
 // `verifyEcdsa(issuerKey, this.asUnsignedDer(), this.signature)` —
 // `asUnsignedDer()` converts the in-memory cert back to ASN.1 DER and
 // hashes that. Hashing the raw TLV (our previous approach) only works
-// for our own self-issued test certs; every real-world commissioner
-// (Apple Home, chip-tool, Google Home) signs the DER form, so its
-// signature does not validate against a TLV-derived hash.
+// for our own self-issued test certs; the certificates of Apple, Google, Amazon
+// and SmartThings in matter.js's fixtures
+// (packages/protocol/test/certificate/TestCertificates.ts:48-128 at effbe2151)
+// are signed over the DER form, so their signatures do not validate against a
+// TLV-derived hash.
 //
 // This file rebuilds the X.509 TBSCertificate (ASN.1 SEQUENCE) bytes
 // from a decoded Matter [Certificate] and returns them ready for

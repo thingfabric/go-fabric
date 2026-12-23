@@ -421,10 +421,11 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	enc.StartStruct(tlv.AnonymousTag())
 	if r.HasSubscription {
 		// SubscriptionId is `TlvUInt32` per Matter §10.7.3.
-		// Apple Home's IM-decoder rejects the whole ReportDataMessage
-		// when this slot arrives as TypeUnsignedInt1 (which the
-		// magnitude-driven PutUint emits for sub-IDs ≤ 0xFF). Use the
-		// explicit-width helper to lock the wire type.
+		// Apple Home was observed to drop the message when this slot arrives as
+		// TypeUnsignedInt1, which the magnitude-driven PutUint emits for
+		// sub-IDs ≤ 0xFF (notes/parity/by_design.md L5-Apple-Width; no public
+		// source: connectedhomeip reads any width). Use the explicit-width
+		// helper to lock the wire type.
 		enc.PutUint32(tlv.ContextTag(tagReportSubscriptionID), r.SubscriptionID)
 	}
 	// Each report array is written only when it has an entry: a
@@ -461,19 +462,15 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// fills with a concrete value: `false` for every ongoing report, the
 	// keep-alive included
 	// (packages/node/src/node/server/ServerSubscription.ts:952, :966 at
-	// effbe2151). Apple Home's IM layer treats an absent SuppressResponse
-	// differently from an explicit `false` — without the
-	// field the controller answers with only a Standalone MRP-ACK and never
-	// emits the StatusResponse the spec §8.4.3.4 mandates for
-	// non-suppressed reports, which leaves matter.js's waitForSuccess gate
-	// open indefinitely (irrelevant here) but also drops the report's
-	// "delivery + parse OK" half-handshake the HMOutlet projection appears
-	// to gate on. Always-emitting locks the wire shape to matter.js HEAD's
-	// behavior.
+	// effbe2151). For connectedhomeip an absent field is `false`
+	// (src/app/MessageDef/ReportDataMessage.cpp:136-146 at 043d5633), and it
+	// answers either with a StatusResponse (src/app/ReadClient.cpp:780-784).
+	// Always-emitting locks the wire shape to matter.js HEAD's behavior.
 	enc.PutBool(tlv.ContextTag(tagReportSuppressResponse), r.SuppressResponse)
 	// Global IM revision marker (Matter 1.x §10.2.2.2, Tag 0xFF). matter.js
-	// emits this on every IM message — Apple Home decodes strictly and
-	// times subscribe transactions out when it is absent.
+	// emits this on every IM message
+	// (packages/types/src/protocol/messages/TlvDataReportForSend.ts:28 at
+	// effbe2151).
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 	_ = enc.EndContainer()
 }
@@ -502,15 +499,15 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		// instance has a version (endpoint.TopologyDispatcher, review
 		// II decision 46), and it goes out as it is, 0 included.
 		dataVersion := rep.DataVersion
-		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. Apple Home's
-		// MTRDevice IM-decoder rejects the whole AttributeDataIB when
-		// DataVersion arrives as TypeUnsignedInt1 — and the v1.x
-		// constant 1 always fits in one byte, so the magnitude-driven
-		// PutUint silently produced a non-spec wire shape. The result
-		// was MTRDevice logging "last report: (null)" while the MRP
-		// layer happily ACKed every chunk: Apple's per-element strict
-		// type check threw out every report before MTRDevice ever saw
-		// it, and HAP-service rebuild then failed with Code=24.
+		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. It keeps the 4-byte
+		// form of notes/parity/by_design.md L5-Apple-Width: with the
+		// magnitude-driven PutUint the constant 1 of v1.x rode as
+		// TypeUnsignedInt1, and in this project's pairing runs Apple Home then
+		// acknowledged every chunk but showed no report ("last report: (null)")
+		// and failed with HAPErrorDomain Code=24. No public source:
+		// connectedhomeip reads any width
+		// (src/app/MessageDef/AttributeDataIB.cpp:101-104,
+		// src/lib/core/TLVReader.cpp:219-262 at 043d5633).
 		enc.PutUint32(tlv.ContextTag(tagAttributeDataDataVersion), uint32(dataVersion))
 		rep.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
 		if scoped != nil {

@@ -16,8 +16,9 @@ package cluster
 // bridge rides on the same wire baseline as the reference
 // implementation. A commissioner of an earlier release is expected to
 // ignore the attributes it does not know, not to reject the
-// connection. Apple Home's HAP-service-mapper rejection
-// (`MTRErrorDomain Code=12 "No known schema for decoding attribute
-// value"`) lives one layer above the spec-compliant decoder; pinning
-// SpecificationVersion lower does not affect it.
+// connection. The error `MTRErrorDomain Code=12 "No known schema for decoding
+// attribute value"` of the public Matter.framework
+// (src/darwin/Framework/CHIP/MTRError.h:121, MTRBaseDevice.mm:3613 at 043d5633)
+// speaks of one attribute the framework does not know, not of this version;
+// pinning SpecificationVersion lower does not affect it.
 const SpecificationVersion uint32 = 0x01060100

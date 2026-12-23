@@ -134,7 +134,7 @@ remaining fields are accessed pervasively across `receive.go`,
 `b.subManager`, `b.timedDeadlines`, `b.sigma1Replied`, …). Moving them
 behind `b.commissioning.*` / `b.im.*` renames a large number of call
 sites in the most safety-critical Matter path — where a subtle slip
-produces silent Apple/Google pairing aborts that, per CLAUDE.md, take
+produces silently aborted pairings that, per CLAUDE.md, take
 days to attribute back.
 
 **Validation tooling for that risk is not available here.** matter.js is

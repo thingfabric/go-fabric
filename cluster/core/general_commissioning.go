@@ -35,9 +35,8 @@ import (
 //     enters a fail-safe window during which configuration writes
 //     (NOC install, network setup) are reversible if the window
 //     expires without a CommissioningComplete.
-//   - SetRegulatoryConfig records the country / regulatory locale
-//     so the bridge picks the right radio profiles (no-op for an
-//     Ethernet-only bridge).
+//   - SetRegulatoryConfig records the regulatory configuration; the
+//     country code is checked for its length and not stored.
 //   - CommissioningComplete locks the configuration in.
 //
 // go-fabric ships an Ethernet-only bridge so the regulatory
@@ -674,9 +673,9 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	//
 	// The bridge stamps the active session's subject into the invoke
 	// context ([contract.SubjectOf]); FabricIndex==0 signals a
-	// PASE session (or unsecured channel) — Apple Home, Google Home,
-	// and chip-tool always send CommissioningComplete over CASE, so
-	// the PASE branch is purely a defence-in-depth.
+	// PASE session (or unsecured channel). A commissioner sends
+	// CommissioningComplete over CASE; the PASE branch refuses one that does
+	// not.
 	// Only a CASE subject with a fabric passes: a PASE session adopted onto
 	// the fabric AddNOC installed has a fabric and is still PASE
 	// (TC-CGEN-2.4 step kSendNOC), a group subject has a fabric and is no

@@ -466,11 +466,11 @@ func parseHostIPs(ips []string) []net.IP {
 // globally-routable IPv6 addresses (an interface's link-local IPv6 only when
 // it has no routable one) from every non-loopback, non-tunnel,
 // multicast-capable interface that is currently UP — excluding container /
-// virtualisation bridges by interface name. Apple iOS Matter daemon
-// iterates the published address list during resolve and aborts on
-// unreachable addresses before trying the next — every IP on every
-// interface (loopback, link-local duplicates, tunnels) made pairing
-// silently time out. Container
+// virtualisation bridges by interface name. A controller tries the published
+// addresses one after the other (connectedhomeip
+// src/app/OperationalSessionSetup.cpp:477 at 043d5633), so every unreachable
+// one (loopback, link-local duplicates, tunnels) costs it a failed handshake.
+// Container
 // bridges (docker0, hassio, br-<hex>, veth*, …) pass the flag checks —
 // they are UP and multicast-capable — but their addresses are unroutable
 // from LAN peers, so they are dropped by exclude — nil means

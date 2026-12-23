@@ -76,9 +76,10 @@
 //     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
-//     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
-//     from two addresses at once do not share one; the attach registers
-//     [Bridge.ForgetSigma1Replied] as its eviction observer, and
+//     its own CaseAdapter, so parallel CASE sessions of one controller,
+//     which Apple Home was observed to open
+//     (docs/matter-ecosystem-observations.md), do not share one; the attach
+//     registers [Bridge.ForgetSigma1Replied] as its eviction observer, and
 //     [Bridge.Stop] removes it (so does a replacing attach or a detach
 //     before Start).
 //   - AttachAckTracker — required ([ErrAckTrackerMissing]). It also
@@ -576,11 +577,10 @@ type Bridge struct {
 	// contract.FabricScopedState itself (internal/facadeseam), so the
 	// bridge's fabric removal does not (dropFabricState).
 	fabricStateByNode atomic.Bool
-	// aggregatorClusters carry the cluster servers attached to the
-	// Aggregator endpoint (EP 1) — Descriptor (mandatory) + optional
-	// Identify. Apple-bridge topology fix: EP 1 hosts the
-	// Aggregator device type and its Descriptor.PartsList enumerates
-	// the bridged children. Mirrors matter.js's
+	// aggregatorClusters carry the cluster servers attached to the Aggregator
+	// endpoint (EP 1) — Descriptor (mandatory) + optional Identify. EP 1 hosts
+	// the Aggregator device type and its Descriptor.PartsList enumerates the
+	// bridged children. Mirrors matter.js's
 	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts`.
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
@@ -657,12 +657,11 @@ type Bridge struct {
 	// acceptor slot; a state component.
 	sc scRouter
 
-	// eventLog is the persistent (in-process lifetime) event buffer.
-	// Every call to [Bridge.EmitEvent] appends to this log in addition
-	// to fanning out to live subscriptions. Controllers that send a
-	// ReadRequest with EventRequests (e.g. chip-tool `read-event-by-id`,
-	// Apple MTRDevice liveness checks) get their answers from here.
-	// Allocated at New time; never nil.
+	// eventLog is the persistent (in-process lifetime) event buffer. Every call
+	// to [Bridge.EmitEvent] appends to this log in addition to fanning out to
+	// live subscriptions. Controllers that send a ReadRequest with
+	// EventRequests (e.g. chip-tool `read-event-by-id`) get their answers from
+	// here. Allocated at New time; never nil.
 	eventLog *im.EventLog
 
 	// reports is the per-subscription report state ([reporter]), a state
@@ -778,16 +777,14 @@ type Bridge struct {
 	servedTopology *endpoint.Topology
 	servedGen      uint64
 
-	// sessionMissTracker counts decrypt-side session-id lookup misses
-	// per source-address so the receive path can surface a single
-	// operator-actionable warning (with the "iPhone reboot" remediation
-	// hint) instead of N debug rows. The Apple iPhone holds a stale
-	// CHIP SecureSession in MTRDeviceController after a RemoveFabric;
-	// subsequent pair attempts from the same iPhone re-emit the old
-	// session-id and only an iPhone reboot clears the cache. matter.js
-	// and chip both drop these datagrams silently — go-fabric does
-	// the same on the wire, but a once-per-burst INFO log makes the
-	// failure mode self-diagnosing.
+	// sessionMissTracker counts decrypt-side session-id lookup misses per
+	// source-address so the receive path can surface a single
+	// operator-actionable log line instead of N debug rows. A controller may
+	// keep sending on a session this node closed, after a RemoveFabric for
+	// instance; that an iPhone does so until it is restarted is assumed (no
+	// record, no public source). matter.js and chip both drop these datagrams
+	// silently — go-fabric does the same on the wire, but a once-per-burst INFO
+	// log makes the failure mode self-diagnosing.
 	sessionMissTracker sessionMissBurst
 
 	// rxWarns bounds the per-datagram Warn lines of unauthenticated

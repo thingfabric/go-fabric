@@ -507,8 +507,8 @@ the divergence holds as a default.
 
 **Rationale.** The Descriptor is shared by every endpoint, and TagList is
 already disabled there for a controller-interop reason that predates this
-work: Apple's iOS Matter SDK does not ship a `semtag` struct schema, so an
-endpoint that reports TagList makes Apple reject the whole Descriptor
+work: in the pairing runs of 2026-05 (L0-D04, no log kept) an endpoint that
+reported TagList made Apple Home reject the whole Descriptor
 cluster and abort the HAP service build with `HAPErrorDomain Code=14`.
 Turning the feature on to satisfy the Closure device type would trade a
 conformance gap no controller currently checks for a pairing abort that
@@ -1562,21 +1562,25 @@ Sub-Agents über die 11 Plan-Layer.
 **L0-D04 — Descriptor.TagList not advertised when TAGLIST feature absent (by-design).**
 TagList (0x0004) conformance is "TAGLIST" per Matter §9.5.4.1 + §9.5.6.5 — only present
 when the TAGLIST FeatureMap bit is set. go-fabric advertises FeatureMap=0 (no TAGLIST).
-`descriptor.go:113-123` returns `(nil, false)` for TagList: Apple's iOS Matter SDK does
-not yet ship the `semtag` struct schema and rejects the whole Descriptor cluster when
-TagList appears in wildcard expansion (HAPErrorDomain Code=14). matter.js and chip-tool
-tolerate the absence. Re-enable only when TAGLIST FeatureMap bit is set AND Apple ships
-semtag schema. matter.js ref: `packages/model/src/standard/elements/descriptor.element.ts`.
+`Descriptor.MatterRead` returns `(nil, false)` for TagList without the feature, as chip lists
+the attribute only when the endpoint has tags (`DescriptorCluster.cpp:197-198` at `043d5633`).
+In the pairing runs of 2026-05 (no log kept) Apple Home rejected a Descriptor that listed
+TagList without the feature (HAPErrorDomain Code=14). That its SDK has no `semtag` schema was
+this entry's explanation; the public Matter.framework decodes TagList at the pin
+(`src/darwin/Framework/CHIP/zap-generated/MTRAttributeTLVValueDecoder.mm:593` at `043d5633`),
+so whether the finding still holds is not measured. matter.js ref: `packages/model/src/standard/elements/descriptor.element.ts`.
 
 **L2-D01 + EventList suppression — EventList (0xFFFA) suppressed on all clusters / all endpoints (by-design).**
 All 17 Apple cache-drops for attribute 0xFFFA (EventList) across every cluster on every
 endpoint (EP0 root, EP1 aggregator, EP14, EP28, …) are expected and harmless. Both
 matter.js HEAD and chip return `StatusUnsupportedAttribute` for 0xFFFA when Apple's
-iOS Matter SDK (pre-1.4 schema) reads it; go-fabric does the same via
-`endpoint/dispatcher.go` `attributesFor` / `synthesizeGlobalRead` (EventList is not synthesised; review II, phase 6a, N4-read-1). Apple iOS 26 does not ship a schema for EventList
-(Matter 1.4 global attr); returning `[]uint32{}` caused `MTRErrorDomain Code=12` and
-dropped the entire ReportData stream. UnsupportedAttribute is handled gracefully.
-Re-enable when Apple iOS ships Matter 1.4 SDK schema. No code change needed.
+iOS Matter SDK reads it; go-fabric does the same via
+`endpoint/dispatcher.go` `attributesFor` / `synthesizeGlobalRead` (EventList is not synthesised; review II, phase 6a, N4-read-1). In the pairing runs of 2026-05 (no log kept) returning `[]uint32{}` caused
+`MTRErrorDomain Code=12` and Apple Home dropped the entire ReportData stream; the public
+Matter.framework at the pin skips an attribute it does not know
+(`src/darwin/Framework/CHIP/MTRBaseDevice.mm:3846-3853` at `043d5633`). The attribute stays
+out in any case: matter.js marks it deprecated
+(`packages/model/src/standard/elements/event-list.element.ts:12` at `effbe2151`, conformance D).
 matter.js ref: `packages/protocol/src/interaction/InteractionServer.ts`.
 chip ref: `src/app/clusters/*/` Attribute::kEventList.
 
@@ -2073,7 +2077,7 @@ is kept as the record of the former decision.
 
 matter.js HEAD commit `47e7f2f78` (`#3751`, 2026-05-17) marks `interactionModelRevision` (tag 0xFF) as `TlvOptionalField` in 10 IM message schemas. go-fabric emits this field on every response (`im/subscribe.go:37-45`, `MatterInteractionModelRevision = 12`, matter.js `Specification.INTERACTION_MODEL_REVISION`).
 
-This is by design: matter.js' own send-path (`TlvDataReportForSend`, `TlvInvokeResponseForSend`) continues to emit the field. Apple Home fails silently when expected fields are absent. Emitting the field unconditionally matches both the prior spec requirement and the actual matter.js wire output; removing it would risk silent Apple Home pairing regressions. No code change is planned.
+This is by design: matter.js' own send-path (`TlvDataReportForSend`, `TlvInvokeResponseForSend`) continues to emit the field (`packages/types/src/protocol/messages/TlvDataReportForSend.ts:28` at `effbe2151`, there not optional). Emitting it unconditionally matches both the prior spec requirement and the actual matter.js wire output. connectedhomeip reads it for printing only (`src/app/MessageDef/MessageParser.cpp:39-56` at `043d5633`); that Apple Home needs it has no record. No code change is planned.
 
 ---
 

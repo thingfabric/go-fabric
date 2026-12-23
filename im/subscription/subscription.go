@@ -215,10 +215,8 @@ func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...cont
 //
 // The previous 5 s hard cap was an empirical workaround for a
 // chip-tool `ExchangeContext` timeout observed at ~10.45 s — the
-// audit found the workaround generates ~10× more wire traffic than
-// matter.js for typical Apple subscription cadences (Apple
-// negotiates ~max=60, so 48 s vs 5 s = ~10× delta) and likely
-// triggers Apple's MTRDevice flood-protection heuristic. The proper
+// audit found the workaround generates ~10× more wire traffic than matter.js
+// for a MaxInterval of 60 s (every 5 s instead of every 48 s). The proper
 // fix for the chip exchange timeout is the per-chunk
 // IM:StatusResponse wait applied separately; every chunk's StatusResponse
 // resets the exchange's MRP timer.
@@ -241,10 +239,8 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 
 	send := maxInt / 2
 	if send < time.Minute {
-		// matter.js: if half-interval is under 1 minute (most Apple
-		// Home subscriptions negotiate ~60 s max), use 0.8 ×
-		// maxInterval so two retransmit attempts fit inside one
-		// publisher cycle.
+		// matter.js: if half-interval is under 1 minute, use 0.8 × maxInterval
+		// so two retransmit attempts fit inside one publisher cycle.
 		eighty := time.Duration(float64(maxInt) * 0.8)
 		floor := time.Duration(s.MinIntervalFloor) * time.Second
 		send = max(floor, eighty)

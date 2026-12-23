@@ -30,8 +30,9 @@ const (
 	// DefaultEvictionDelay is how long a record survives once a goodbye
 	// or a cache-flush record supersedes it (RFC 6762 §10.1).
 	DefaultEvictionDelay = time.Second
-	// DefaultMinTTL is the lowest TTL a record is cached with; a shorter
-	// one is raised to it ("the value that Apple uses").
+	// DefaultMinTTL is the lowest TTL a record is cached with; a shorter one is
+	// raised to it. matter.js's default, "the value that Apple uses" by its own
+	// comment (packages/general/src/net/dns-sd/DnssdNames.ts:551 at effbe2151).
 	DefaultMinTTL = 15 * time.Second
 )
 

@@ -30,10 +30,9 @@ import (
 // from the CCU the notifier fires, the bridge marks every
 // (endpoint, cluster, attribute) path advertised by the cluster
 // server's the description's Reportable() set dirty, and the manager's next tick
-// ships a fresh ReportData via [Bridge.reportSubscription]. Without
-// this hop the Subscribe pipeline emits only empty heartbeats and
-// Apple Home flags bridged sensors as "not responding" once the
-// initial ReportData expires.
+// ships a fresh ReportData via [Bridge.reportSubscription]. Without this hop
+// the Subscribe pipeline emits only empty heartbeats and a controller keeps the
+// values of the initial ReportData.
 //
 // The path a change takes to the subscriptions follows matter.js's chain:
 // the behavior backing filters a committed change and broadcasts it
@@ -103,10 +102,8 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 			// every STATE flip emit a 5-attribute report (OnOff +
 			// Identify.IdentifyTime + Descriptor.PartsList +
 			// BridgedDeviceBasicInformation.{Reachable,NodeLabel}) where
-			// only OnOff actually moved. Apple Home's HMOutlet treats
-			// such bursty same-DataVersion reports as noisy and
-			// suppresses the UI refresh. matter.js ships one attribute
-			// report per real cluster-attribute change; mirror that.
+			// only OnOff actually moved. matter.js ships one attribute report
+			// per real cluster-attribute change; mirror that.
 			if pathSet := filterPathsByNotifierCluster(notifier, paths); len(pathSet) > 0 {
 				withPaths++
 				b.wireMeasurementNotifier(set, mgr, ep, notifier, pathSet)
@@ -993,9 +990,7 @@ func comparableValue(x any) bool {
 // air-quality endpoint serves both the concentration cluster and the
 // AirQuality level computed from it), so the wider set still carries
 // only attributes that genuinely moved, plus the static Descriptor/BDBI
-// ones. A future per-cluster-attribute refinement can tighten this
-// further if Apple turns out to dislike the static-attr noise on sensor
-// endpoints too.
+// ones. A per-cluster-attribute refinement could tighten this further.
 func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.ConcreteAttributePath) []im.ConcreteAttributePath {
 	srv, ok := notifier.(contract.ClusterServer)
 	if !ok {

@@ -81,8 +81,9 @@ type Config struct {
 	// are served as they are, rotation or not, and a host that assembles
 	// its endpoints itself ([Config].Snapshotter)
 	// sets endpoint.Config.UniqueIDSalt on its own assembler. Never set it
-	// in production: Apple Home and Google Home recognise a bridge's
-	// accessories by their UniqueIDs across restarts.
+	// in production: Apple Home was observed to recognise a bridge's
+	// accessories by their UniqueIDs across restarts
+	// (docs/matter-ecosystem-observations.md).
 	RotateUniqueIDs bool
 	// Store is where the node keeps its fabrics, credentials, ACL, groups,
 	// subscriptions, settings and endpoint numbers; required.

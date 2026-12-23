@@ -1241,12 +1241,9 @@ func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte,
 //
 // Mirrors chip's `SecureSession::AdoptFabricIndex(newFabricIndex)`
 // invoked at OperationalCredentialsCluster.cpp:545-547 BEFORE the
-// ACL replace. Without the adoption Apple's commissioner sends
-// CommissioningComplete on the same session, the bridge sees
-// FabricIndex=0 (PASE) for an access check that requires the just-
-// installed fabric, and the operation fails with InvalidAuthentication
-// — Apple aborts the pair attempt with `MTRErrorDomain Code=9
-// "System Commissioner Pairing — Completing"`.
+// ACL replace. Without the adoption a command sent on the same session after
+// AddNOC is seen with FabricIndex=0 (PASE) by an access check that requires the
+// just-installed fabric, and fails.
 //
 // Returns [ErrSessionNotFound] when no session matches sessionID, an id
 // only staked included, and [ErrNotPASE] for a CASE session, whose fabric is

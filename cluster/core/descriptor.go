@@ -227,23 +227,17 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 	case descriptorAttrDeviceTypeList:
 		return append([]descdef.DeviceTypeStruct(nil), d.deviceTypes...), true
 	case descriptorAttrServerList:
-		// Apple Home reads ServerList post-CASE and rejects an endpoint
-		// as schematically inconsistent when a Subscribe AttributeReport
-		// arrives for a cluster that is NOT in ServerList — or when a
-		// cluster IS in ServerList but never produces an AttributeReport.
-		// Mirrors matter.js DescriptorServer.#serverList
+		// A controller takes the served clusters from this list. Mirrors
+		// matter.js DescriptorServer.#serverList
 		// (DescriptorServer.ts:275-284 at effbe2151): always derived from the set of
 		// mounted behaviors, never hardcoded. The provider closure is
 		// the go-fabric equivalent — set after endpoint composition
 		// is complete so the list cannot drift from the actual mounted
-		// cluster set (Bug K).
+		// cluster set.
 		return d.serverIDs(ctx), true
 	case descriptorAttrClientList:
-		// Always return a non-nil slice — Apple Home's IM-decoder
-		// rejects `null` for a list-typed attribute (matter.js spec
-		// says default `[]`, not null) and drops the entire ClientList
-		// from the topology dictionary cache, which then propagates
-		// into HAPErrorDomain Code=14 "No Endpoints In Use".
+		// Always return a non-nil slice: the attribute is a list, not nullable,
+		// and matter.js's default is `[]`.
 		out := make([]datatype.ClusterID, 0, len(d.clientList))
 		out = append(out, d.clientList...)
 		return out, true
@@ -258,13 +252,15 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		// TagList (Matter 1.4 §9.5.6.5) is conformance "TAGLIST" —
 		// it is there only with that feature in the
 		// FeatureMap. Without [Descriptor.EnableTagList] FeatureMap is 0
-		// and the attribute is reported as unsupported. Returning a
-		// generic `[]datatype.ClusterID{}` here makes Apple's iOS Matter SDK
-		// reject the whole Descriptor cluster (Apple does not yet
-		// ship a `semtag` struct schema) and HAP-Service-Build
-		// aborts with HAPErrorDomain Code=14. chip lists TagList only
-		// when the endpoint has tags (DescriptorCluster.cpp:197-198 at
-		// 043d5633).
+		// and the attribute is reported as unsupported, as chip lists TagList
+		// only when the endpoint has tags (DescriptorCluster.cpp:197-198 at
+		// 043d5633). A TagList served without the feature made Apple Home
+		// reject the Descriptor in this project's pairing runs (HAPErrorDomain
+		// Code=14; notes/parity/by_design.md, L0-D04 and L4-TagList).
+		// connectedhomeip's Matter.framework decodes the attribute at the pin
+		// (src/darwin/Framework/CHIP/zap-generated/MTRAttributeTLVValueDecoder.mm:593),
+		// so whether the finding, recorded 2026-05-12, still holds is not
+		// measured.
 		return nil, false
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return d.def().ReadGlobal(attrID)
@@ -360,18 +356,16 @@ func (d *Descriptor) describeReportable() []datatype.AttributeID {
 // MatterDescribe implements [contract.ClusterServer].
 //
 // Its Attributes name every served attribute, so a wildcard read or
-// subscribe finds the whole cluster. Apple Home reads DeviceTypeList,
-// ServerList and PartsList on every endpoint to build the HAP topology — a
-// missing one triggers
-// "no enumeration/topology dictionary found" and pairing fails.
+// subscribe finds the whole cluster. A bridged endpoint without a Descriptor
+// was observed to end Apple Home's pairing with HMMTRErrorDomain Code 9, "no
+// topology" (docs/matter-ecosystem-observations.md).
 //
 // FeatureMap (0xFFFC) and ClusterRevision (0xFFFD) are included explicitly
 // here in addition to being prepended by the dispatcher's global-attribute
 // expansion (the attributesFor and synthesizeGlobalRead lists of
 // endpoint/dispatcher.go). The explicit listing ensures that any
-// Subscribe wildcard on a Descriptor cluster sees these attributes even if
-// the dispatcher's global prepend behaviour changes, and closes the Apple
-// cache-drop for EP14/EP28 Descriptor.FeatureMap / ClusterRevision.
+// Subscribe wildcard on a Descriptor cluster sees these attributes even if the
+// dispatcher's global prepend behaviour changes.
 // Mirrors chip src/app/clusters/descriptor/DescriptorCluster.cpp:207-221 (DescriptorCluster::ReadAttribute):
 // FeatureMap carries the TagList bit only when the endpoint has semantic tags, 0 otherwise, and
 // ClusterRevision is Descriptor::kRevision.
@@ -398,10 +392,8 @@ func (d *Descriptor) SetPartsList(partsList []datatype.EndpointNumber) {
 // root's and the Aggregator's Descriptor through it
 // (internal/coreseam.SetPartsListProvider), so the bridge's dynamic
 // endpoint registry (populated post-Reassemble) surfaces directly through
-// `0:0x001D:0x0003` reads. Apple Home reads
-// PartsList right after the initial subscribe; an empty list makes
-// the bridge look "empty" and Apple's iCloud-Heim sync rejects the
-// commissioning with a generic add-failed error.
+// `0:0x001D:0x0003` reads. A controller finds the node's endpoints through
+// PartsList; an empty list is a node without any.
 //
 // Pass nil to revert to the static list.
 func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {

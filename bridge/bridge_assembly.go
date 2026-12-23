@@ -598,13 +598,14 @@ func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []datatype.
 	return ids
 }
 
-// AttachAggregatorClusters wires the cluster servers the dispatcher
-// answers for endpoint 1 (Aggregator). Bug C topology fix: matter.js's
-// bridge pattern always lands the Aggregator on its own endpoint with
-// Descriptor (mandatory) + optionally Identify. Apple Home walks
-// RootNode.PartsList → Aggregator → Aggregator.PartsList → bridged
-// devices; without a dedicated Aggregator endpoint the HAP service
-// mapper renders the bridge as empty.
+// AttachAggregatorClusters wires the cluster servers the dispatcher answers for
+// endpoint 1 (Aggregator). matter.js's bridge pattern always lands the
+// Aggregator on its own endpoint with Descriptor (mandatory) + optionally
+// Identify, and its ECOSYSTEMS page has Alexa need an endpoint 1, the main
+// device or an aggregator (docs/ECOSYSTEMS.md:128 at effbe2151). A controller
+// walks RootNode.PartsList → Aggregator → Aggregator.PartsList → bridged
+// devices; that Apple Home shows a bridge without the Aggregator endpoint as
+// empty is assumed.
 //
 // Pass nil to clear. Calling this after [Bridge.Start] swaps in the
 // new servers on the next [Bridge.Reassemble] and on the live topology

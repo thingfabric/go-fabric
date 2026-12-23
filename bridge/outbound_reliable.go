@@ -740,10 +740,11 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // acknowledgement. It returns the number of entries cleared, and the secure
 // sessions their handshake installed before the peer acknowledged them.
 //
-// Called when the handshake moves past what it sent (the peer's next
-// message arrived: a Sigma2 still retransmitted after Sigma3 is wasted at
-// best, and Apple iOS drops it with "Dropping message without piggyback ack
-// when we are waiting for an ack") — before the report of a completed
+// Called when the handshake moves past what it sent (the peer's next message
+// arrived: a Sigma2 still retransmitted after Sigma3 is wasted at best, and
+// connectedhomeip drops it with "Dropping message without piggyback ack when we
+// are waiting for an ack", src/messaging/ExchangeContext.cpp:585-594 at
+// 043d5633) — before the report of a completed
 // handshake is sent, so that report stays tracked — and when the handshake
 // is ended from outside while it waits for the peer: its responder was
 // reaped or evicted, its handler was replaced or is gone. connectedhomeip

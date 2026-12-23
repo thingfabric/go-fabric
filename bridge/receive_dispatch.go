@@ -78,13 +78,10 @@ func (e *chunkRejectedError) Is(target error) bool { return target == errChunkRe
 // absorbStatusResponse handles an inbound StatusResponse opcode.
 // StatusResponse is the spec-mandated ACK for a ReportData /
 // SubscribeResponse / Invoke / Write reply we sent earlier (Matter
-// §8.6.2). Apple Home, Google Home, and chip-tool all emit it
-// after consuming our reply; silently absorbing it satisfies the
-// MRP / Reliable Messaging contract without making the dispatcher
-// see a bogus "request". Without this branch the commissioner
-// retransmits its previous request indefinitely after pairing,
-// which Apple eventually surfaces as "device added" → immediate
-// disconnect.
+// §8.6.2). A controller emits it after consuming our reply (connectedhomeip
+// src/app/ReadClient.cpp:780-784 at 043d5633); silently absorbing it satisfies
+// the MRP / Reliable Messaging contract without making the dispatcher see a
+// bogus "request".
 func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// Decode the carried status: the peer's answer is only a go-ahead
 	// when it is Success. matter.js reads it on every inbound
@@ -121,11 +118,10 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// Subscribe-Initial chunk-streaming loop in subscribe.go blocks
 	// on this signal between chunks to mirror matter.js's
 	// `sendDataReportMessage(_, waitForAck=true)` round-trip
-	// pattern. Apple's ReadClient emits one IM:StatusResponse per
-	// inbound ReportData chunk; without per-chunk sync our burst
-	// fires past Apple's state-machine and
-	// `ProcessSubscribeResponse` never triggers (Run 19 of the
-	// Apple-pair-diagnose cycle).
+	// pattern. connectedhomeip's ReadClient emits one IM:StatusResponse per
+	// inbound ReportData chunk; without per-chunk sync our burst ran past it,
+	// and in run 19 of this project's Apple Home pairing runs the subscription
+	// was then never established (the run's log is not in the repository).
 	// An undecodable one reaches the waiter as such: the waiter decides —
 	// a failed send of a subscription update, FAILURE on the request's
 	// own exchange (owner decision 176; [errChunkAnswerUndecodable]).
@@ -208,13 +204,9 @@ func (b *Bridge) rejectUnsupportedOpcode(rx inbound) error {
 // receives the already-decoded req and runs fabric-context stamping, event
 // merging, chunked report encoding, and the per-chunk IM:StatusResponse wait.
 func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher im.Dispatcher, req im.ReadRequest) error {
-	// Diagnostic: dump every requested attribute path so we can
-	// identify which spec-conformance probe Apple Home runs
-	// post-CommissioningComplete. The 27/28-byte read requests
-	// that immediately precede RemoveFabric carry one
-	// AttributePath each — logging endpoint/cluster/attribute
-	// triples reveals exactly what Apple's iCloud-Heim sync is
-	// reading and rejecting.
+	// Diagnostic: log every requested attribute path as an
+	// endpoint/cluster/attribute triple, so that the log shows what a
+	// controller read last when it then removes its fabric.
 	for _, p := range req.AttributeRequests {
 		b.logger.DebugContext(ctx, "matter.rx.im.read_path",
 			slog.String("src", srcString(rx.src)),
@@ -271,9 +263,9 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 		}
 		return rep, ok
 	}
-	// Evaluate EventRequests against the persistent event log so
-	// chip-tool `read-event-by-id` and Apple MTRDevice liveness
-	// checks return the buffered StartUp / BootReason / etc. events.
+	// Evaluate EventRequests against the persistent event log so chip-tool
+	// `read-event-by-id` returns the buffered StartUp / BootReason / etc.
+	// events.
 	// Matter §10.7.2: a ReadRequest may carry both AttributeRequests
 	// and EventRequests; the bridge merges both into one ReportData,
 	// the events after the attributes — read once the attributes are
@@ -516,20 +508,14 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 	// accessing fabric and is refused
 	// with UNSUPPORTED_ACCESS — by the write handler's gate for a
 	// fabric-scoped attribute (im/write.go, HasAccessingFabric) and
-	// by AccessControl's own writeFabric — so Apple's
-	// post-CommissioningComplete ACL update — which carries the new
-	// Resident NodeID + CAT subjects — never reaches the requesting
-	// fabric. Apple then reads the ACL from its own fabric on the
-	// Subscribe-Initial, sees only the pre-existing case_admin_subject
-	// entry, classifies the bridge as missing Administer privilege, and
-	// tears the pair down with the iOS "accessory could not be added"
-	// dialog.
-	// Mirrors the Invoke pathway below.
-	// A path naming another node is not written ([im.HandleWrite]),
-	// against this node's id on the session's fabric, as for a read. The
-	// ACL write Apple sends right after AddNOC still travels the PASE
-	// channel; without the PASE auth mode it is evaluated as fabric N /
-	// node-id 0 and denied.
+	// by AccessControl's own writeFabric. The ACL update Apple Home sends after
+	// CommissioningComplete, which adds its home hubs as subjects (observed,
+	// docs/matter-ecosystem-observations.md), would then never reach the
+	// requesting fabric. Mirrors the Invoke pathway below. A path naming
+	// another node is not written ([im.HandleWrite]), against this node's id on
+	// the session's fabric, as for a read. An ACL write sent right after AddNOC
+	// still travels the PASE channel; without the PASE auth mode it is
+	// evaluated as fabric N / node-id 0 and denied.
 	writeSubject := b.sessionSubjectOn(rx.hdr.SessionID, false, rx.src)
 	b.imTraceOf(ctx).noteSubject(writeSubject)
 	// The gate above passed, so a set TimedRequest flag means a valid
@@ -620,12 +606,9 @@ func (b *Bridge) applyWrite(ctx context.Context, rx inbound, dispatcher im.Dispa
 	b.logger.DebugContext(ctx, "matter.rx.im.write",
 		slog.String("src", srcString(rx.src)),
 		slog.Int("attribute_statuses", len(resp.Responses)))
-	// Surface non-Success statuses one-per-line so failed writes
-	// (notably AccessControl CONSTRAINT_ERROR during Apple pair)
-	// leave a forensic trail. Apple's homed prints only its own
-	// MTRInteractionErrorDomain mapping, never the raw IM status
-	// code — without daemon-side logging the chain of cause is
-	// impossible to reconstruct from the wire alone.
+	// Surface non-Success statuses one-per-line so failed writes (notably
+	// AccessControl CONSTRAINT_ERROR during commissioning) leave a trail in
+	// this node's log, whatever the controller shows of the status.
 	for _, r := range resp.Responses {
 		if r.Status.Status.IsSuccess() {
 			continue
@@ -814,8 +797,8 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		b.refreshAckCounter(&lastHdr, rx.exchange())
 		rx.hdr = &lastHdr
 	}
-	// Reliable: a lost InvokeResponse surfaces to the controller as
-	// "Not Responding" (Apple Home) even though the command executed.
+	// Reliable: a lost InvokeResponse leaves the controller without an outcome
+	// even though the command executed.
 	// matter.js ships such a reply on an MRP session reliably
 	// (MessageExchange.ts:706 at effbe2151: neither suppressAck nor a
 	// standalone ack); the ACK pump retransmits the
@@ -826,11 +809,9 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		return err
 	}
 	b.dischargeOwedAck(rx.exchange())
-	// Diagnose: capture Endpoint/Cluster/Command per InvokeRequest +
-	// Status per InvokeResponse. Apple retransmit-loops on Invokes
-	// whose response is malformed or contains an unexpected status,
-	// so we need to see which command Apple insists on and what we
-	// reply.
+	// Diagnose: capture Endpoint/Cluster/Command per InvokeRequest + Status per
+	// InvokeResponse, so that the log shows which command a controller repeats
+	// and what we reply.
 	reqPaths := make([]string, 0, len(req.Invokes))
 	for _, ir := range req.Invokes {
 		if ir.Path == nil {

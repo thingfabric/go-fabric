@@ -7,9 +7,10 @@ first change here and treat it as binding.
 `go-fabric` implements the Matter specification (currently 1.6.1) in Go. It
 follows [matter.js](https://github.com/matter-js/matter.js) HEAD as its
 reference implementation: the behaviour is mirrored, the data model
-extracted, the tests ported, and some packages are ports of named matter.js
-files ([why go-fabric](why-go-fabric.md)). The reason is that matter.js is production-hardened against Apple Home, Google
-Home and Alexa, and that hardening is what this module adopts. matter.js is our executable specification: where its production-hardened
+files ([why go-fabric](why-go-fabric.md)). The reason is that matter.js is
+tested with Apple Home, Google Home, Alexa and other ecosystems (its
+[README](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/README.md#compatibility-with-popular-ecosystems)), and what it learned there is what this
+module adopts. matter.js is our executable specification: where its
 behaviour departs from the spec text, we follow matter.js and record the
 departure. The spec still defines what is mandatory. The
 order of authority is fixed:
@@ -65,9 +66,9 @@ specification — under the evidence, interop and record conditions of
 each instance a row of the *Spec over matter.js* register in `by_design.md`.
 
 A change that "looks right" but was never checked against matter.js is not
-acceptable, no matter how reasonable it seems. The protocol's edge cases were
-encoded into matter.js through real interop testing against Apple Home, Google
-Home, and Alexa; we mirror that hard-won behaviour rather than re-deriving it.
+acceptable, no matter how reasonable it seems. matter.js names the ecosystems
+it was tested with ([README](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/README.md#compatibility-with-popular-ecosystems)); we mirror its
+behaviour rather than re-deriving it.
 
 ## 2. Why matter.js / chip, and why *behaviour*
 
@@ -84,9 +85,9 @@ the CSA reference. Together they are the authority for:
 **Schema parity is necessary but not sufficient.** It is easy to advertise the
 right attribute IDs and revisions and still get the behaviour wrong — accept a
 write matter.js rejects, return the wrong status, skip a constraint, drop a
-session that must survive. Those defects pass every schema test and surface as
-silent Apple / Google pair-aborts or mis-behaving devices that take days to
-attribute back. Behaviour parity is the bar.
+session that must survive. Those defects pass every schema test and surface
+only against a controller, as an aborted pairing or a misbehaving device.
+Behaviour parity is the bar.
 
 This is not hypothetical: a parity sweep found a whole class of write-constraint
 and command-semantics defects (wrong setpoint limits, an unenforced
@@ -120,8 +121,8 @@ have waved through.
    [`docs/adr/`](./adr/README.md). Valid divergences are TypeScript-only optimisations
    that fight Go's GC, or decorator patterns with no Go equivalent. Invalid
    divergences are hand-coding cluster revisions, attribute IDs, constraint
-   defaults, status codes, or Apple-required tag patterns — those go verbatim
-   from matter.js.
+defaults, status codes, or tag patterns — those go verbatim
+from matter.js.
 
 ## 4. The standing guards (enforcement)
 

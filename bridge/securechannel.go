@@ -224,12 +224,12 @@ type CaseHandlerProvider interface {
 	// Resolve returns the handler of key's handshake. The bridge's
 	// SecureChannel router calls it once per inbound CASE opcode (Sigma1,
 	// Sigma3) and dispatches to the returned handler. Returning a fresh
-	// handler per key is required because Apple Home opens parallel CASE
-	// sessions from different IPs (iPhone over IPv6, HomePod over IPv4) —
-	// a singleton CaseAdapter gets stuck in `Finished` after the first
-	// successful Sigma3 and rejects every subsequent Sigma1 with
-	// `ProcessSigma1 already called` — and a message of another initiator
-	// on the same exchange id has another key and must not reach it.
+	// handler per key is required because Apple Home was observed to open
+	// parallel CASE sessions (docs/matter-ecosystem-observations.md) — a
+	// singleton CaseAdapter gets stuck in `Finished` after the first successful
+	// Sigma3 and rejects every subsequent Sigma1 with `ProcessSigma1 already
+	// called` — and a message of another initiator on the same exchange id has
+	// another key and must not reach it.
 	//
 	// Returning nil drops the datagram with a debug log — the
 	// commissioner retries.
@@ -465,17 +465,17 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		return b.dispatchPase(rx, payload)
 
 	case mrp.SCOpcodeSigma1:
-		// Apple iOS multicasts the same Sigma1 onto IPv4 + IPv6-LL +
-		// IPv6-Global, so we observe 5 identical inbound Sigma1
-		// datagrams on the same exchange in <1 ms. Bug A's responder-
-		// mutex + equality cache makes every parallel ProcessSigma1
-		// return byte-identical Sigma2 bytes, but the router still
-		// calls `sendReply` 5 times — Apple processes the first, sends
-		// Sigma3, and rejects our late copies with `CASESession.cpp:
-		// 2507: CHIP Error 0x0000002A: Invalid message type` (state 3
-		// no longer accepts Sigma2). Dedupe at the router by hashing
-		// the Sigma1 payload and short-circuiting replays on the same
-		// (exchangeID, sigma1Hash) tuple. The dedupe is this module's
+		// An iOS commissioner was observed to send the same Sigma1 to several
+		// addresses at once, 5 identical datagrams on the same exchange in <1
+		// ms (sigma1Replied has the record). The responder's mutex + equality
+		// cache makes every parallel ProcessSigma1 return byte-identical Sigma2
+		// bytes, but the router still calls `sendReply` 5 times — the initiator
+		// processes the first, sends Sigma3, and refuses the late copies
+		// (connectedhomeip
+		// src/protocols/secure_channel/CASESession.cpp:2650-2652 at 043d5633).
+		// Dedupe at the router by hashing the Sigma1 payload and
+		// short-circuiting replays on the same (exchangeID, sigma1Hash) tuple.
+		// The dedupe is this module's
 		// own: matter.js's CASE server has no such step (its entry
 		// points are onNewExchange and #handleSigma1,
 		// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-143 at
@@ -585,9 +585,9 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 func (b *Bridge) dispatchSigma3(rx inbound, payload []byte) error {
 	// The initiator has moved past Sigma2: a Sigma2 still waiting for
 	// its acknowledgement is done — its retransmissions are wasted
-	// bandwidth at best and confuse Apple iOS's MRP layer at worst (it
-	// drops a late Sigma2 with `Dropping message without piggyback ack
-	// when we are waiting for an ack`, then aborts the handshake).
+	// bandwidth at best, and connectedhomeip drops a late Sigma2 with `Dropping
+	// message without piggyback ack when we are waiting for an ack`
+	// (src/messaging/ExchangeContext.cpp:585-594 at 043d5633).
 	// Once the handler established the session with the Sigma3 and
 	// before its reply is sent
 	// (the step below), so the reply to Sigma3 itself — the

@@ -500,8 +500,9 @@ type x509Extension struct {
 
 // buildExtensions is ext as the X.509 extensions, as it is listed: the order is
 // part of the signed bytes, and a list in tag order fails the signatures of
-// Amazon's and SmartThings' roots. matter.js walks its object in the order it
-// was read as well
+// Amazon's and SmartThings' roots (matter.js's fixtures,
+// packages/protocol/test/certificate/TestCertificates.ts:86-128 at effbe2151).
+// matter.js walks its object in the order it was read as well
 // (packages/protocol/src/certificate/kinds/Certificate.ts:199 at effbe2151).
 func buildExtensions(ext Extensions) ([]asn1.RawValue, error) {
 	if err := ext.check(); err != nil {

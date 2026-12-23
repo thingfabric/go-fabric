@@ -38,14 +38,11 @@ type FabricRecord struct {
 	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
 	// `Fabric.rootCert` (Fabric.ts:70 at effbe2151); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
-	// (matter.js OperationalCredentialsServer.ts:472-474). Apple Home
-	// validates every entry as a Matter Certificate TLV and silently
-	// drops the entire ReportData stream on schema mismatch.
+	// (matter.js OperationalCredentialsServer.ts:472-474).
 	//
 	// May be nil on legacy fabric rows persisted before the 012
 	// migration; those fabrics are omitted from TrustedRootCertificates
-	// rather than re-served as the old EC-pubkey-as-cert (which
-	// triggers Bug I again).
+	// rather than re-served as the old EC-pubkey-as-cert.
 	RootCert []byte
 	// VendorID is the 16-bit IANA-assigned vendor identifier embedded
 	// in the NOC.
@@ -165,9 +162,9 @@ func (p FabricPending) String() string {
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
 // monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
 // effbe2151): a persisted counter advances after each successful AddFabric so
-// a freshly-removed index is not immediately reused — Apple Home caches
-// fabric metadata by fabricIndex and may conflate old and new entries on
-// rapid re-use. Falls back to the lowest-free-slot scan when the counter
+// a freshly-removed index is not immediately reused: a controller may still
+// hold data under the old one. Falls back to the lowest-free-slot scan when the
+// counter
 // cannot be read. The matter_metadata table itself is required: the
 // transaction's first statement writes it to take the write lock, so a
 // database without it ([Apply] creates it) fails the call (review II,

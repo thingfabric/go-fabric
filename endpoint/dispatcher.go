@@ -1139,13 +1139,9 @@ func (d *TopologyDispatcher) commandTargets(path im.WildcardCommandPath, authori
 // resolveEndpoints expands the wildcard-aware endpoint selector. A
 // concrete endpoint that does not exist returns an empty slice so
 // the caller can synthesise an UnsupportedEndpoint status. Wildcard
-// endpoint includes the root (endpoint 0) — Apple Home's
-// post-CommissioningComplete wildcard subscribe needs Endpoint 0
-// reports (BasicInformation.VendorID/ProductID/NodeLabel, …) to
-// build its HAP service map. Without them Apple shows
-// `<MTRDevice ... VID: Unknown, PID: Unknown>` and aborts pairing
-// at HMMTRAccessoryPairingStep_BuildingHAPServicesAndCharacteristicsFromCHIP
-// with HAPErrorDomain Code 24.
+// endpoint includes the root (endpoint 0), where a controller finds the node's
+// identity (BasicInformation.VendorID/ProductID/NodeLabel, …). That a report
+// without it ends Apple Home's pairing is assumed.
 func (d *TopologyDispatcher) resolveEndpoints(path im.ConcreteAttributePath) []*Endpoint {
 	if path.HasEndpoint {
 		ep := d.topology.FindByID(path.Endpoint)
@@ -1216,25 +1212,19 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	if path.HasAttribute {
 		return []datatype.AttributeID{path.Attribute}
 	}
-	// All six global attributes per Matter Core Spec §7.13 are
+	// The five global attributes below are
 	// mandatory on every cluster server. matter.js's behaviour layer
 	// auto-generates them at the cluster level; we synthesize them in
 	// the dispatcher (see [synthesizeGlobalRead]) when the cluster
-	// itself does not return a value. Apple Home's HAP service rebuild
-	// reads `AttributeList` (0xFFFB) on every cluster — without it the
-	// build fails with HAPErrorDomain Code=24 even when every other
-	// cluster surface is correct.
-	// EventList (0xFFFA) is a Matter 1.4 global attribute. Apple Home's
-	// iOS Matter SDK (still on Matter 1.3 baseline as of iOS 26.4)
-	// rejects it with `MTRErrorDomain Code=12 "No known schema for
-	// decoding attribute value."` on every cluster that exposes it,
-	// then drops the entire ReportData stream — the post-Subscribe-
-	// Initial Descriptor.PartsList read returns empty, HAP-Service-
-	// Build aborts with HAPErrorDomain Code=14 "No Endpoints In Use",
-	// and the controller fires RemoveFabric ~5 s later. Spec §7.13
-	// allows omitting unsupported global attributes; we drop EventList
-	// from wildcard expansion (chip-tool / matter.js controllers do
-	// not require it). Re-enable when Apple advances to Matter 1.4.
+	// itself does not return a value. EventList (0xFFFA) is left out: matter.js
+	// marks it deprecated
+	// (packages/model/src/standard/elements/event-list.element.ts:12 at
+	// effbe2151, conformance D). In this project's pairing runs of 2026-05
+	// Apple Home answered it with `MTRErrorDomain Code=12 "No known schema for
+	// decoding attribute value."` and dropped the report stream
+	// (notes/parity/by_design.md, L2-D01); the public Matter.framework at the
+	// pin skips an attribute it does not know
+	// (src/darwin/Framework/CHIP/MTRBaseDevice.mm:3846-3853 at 043d5633).
 	out := []datatype.AttributeID{
 		spec.AttrGeneratedCommandList,
 		spec.AttrAcceptedCommandList,
@@ -1416,7 +1406,7 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 // reports `AcceptedCommandList = []`).
 //
 // AttributeList includes both the cluster's own attributes (via
-// The description's Attributes / the description's Reportable) and the six global IDs, per
+// The description's Attributes / the description's Reportable) and the five global IDs, per
 // Matter §7.13.3: AttributeList shall name every attribute the server
 // supports. That the global attributes are among them is this module's
 // reading.
@@ -1425,9 +1415,7 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	case spec.AttrAttributeList:
 		// EventList (0xFFFA) intentionally omitted — see the EventList
 		// arm below and [TopologyDispatcher.attributesFor], which leaves
-		// it out of a wildcard read's expansion. Apple's iOS Matter SDK rejects the
-		// whole ReportData stream when AttributeList advertises
-		// EventList but the SDK lacks the Matter 1.4 schema for it.
+		// it out of a wildcard read's expansion: the attribute is deprecated.
 		seen := map[datatype.AttributeID]struct{}{
 			spec.AttrGeneratedCommandList: {},
 			spec.AttrAcceptedCommandList:  {},
@@ -1460,19 +1448,14 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	case spec.AttrGeneratedCommandList:
 		return ascending(srv.MatterDescribe().GeneratedCommands), true
 	case spec.AttrEventList:
-		// Apple's iOS 26 Matter SDK does not yet ship a schema for
-		// the Matter 1.4 EventList attribute. Returning [] (or any
-		// other value) makes Apple drop the whole ReportData stream
-		// with `MTRErrorDomain Code=12 "No known schema for decoding
-		// attribute value."` and abort the pair via HAPErrorDomain
-		// Code=14. Treat the attribute as unsupported (return false):
-		// a concrete read of it is answered StatusUnsupportedAttribute,
-		// which Apple's IM-Decoder handles cleanly; a wildcard read never
-		// names it (attributesFor leaves it out), and an attribute a
-		// wildcard endpoint cannot serve is skipped, not reported
-		// (N4-read-1). matter.js / chip-tool
-		// tolerate the absence; re-enable once Apple advances to
-		// Matter 1.4 SDK schema.
+		// EventList is deprecated (matter.js
+		// packages/model/src/standard/elements/event-list.element.ts:12 at
+		// effbe2151); [TopologyDispatcher.attributesFor] has the finding with
+		// Apple Home. Treat the attribute as unsupported (return false): a
+		// concrete read of it is answered StatusUnsupportedAttribute; a
+		// wildcard read never names it (attributesFor leaves it out), and an
+		// attribute a wildcard endpoint cannot serve is skipped, not reported
+		// (N4-read-1).
 		return nil, false
 	}
 	return nil, false

@@ -188,9 +188,10 @@ func (m *Manager) recoverReport(sub *Subscription) {
 // #sendUpdateMessage once). When to send is [Subscription.drainDue]'s.
 // The keep-alive, when the send interval has elapsed, rides in the same
 // [Report]. The send interval is the matter.js-style cadence of
-// [Subscription.sendIntervalLocked], not MaxIntervalCeiling: Apple Home's
-// MTRDevice and chip-tool's ReadClient both drop a subscription on a
-// timer that fires well before the ceiling.
+// [Subscription.sendIntervalLocked], not MaxIntervalCeiling: connectedhomeip's
+// ReadClient ends a subscription it has heard nothing of for the MaxInterval
+// and one round trip (src/app/ReadClient.cpp:1048-1084 at 043d5633), so a
+// report sent only at the ceiling leaves no time for a retransmission.
 //
 // A pass whose data the sender finds is not for this subscriber is a report all
 // the same (review II, R2-P0-rv-A03; owner decision 169).

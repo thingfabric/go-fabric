@@ -82,17 +82,18 @@ type scRouter struct {
 	paseTrace *handshakeTrace
 	// sigma1Replied tracks the SHA-256 hash of the Sigma1 payload we
 	// already produced a Sigma2 reply for, keyed by the handshake
-	// (initiator node id and exchange id, [HandshakeKey]). Apple
-	// iOS multicasts the same Sigma1 onto IPv4 + IPv6-LL + IPv6-Global
-	// simultaneously, so the same exchange receives 5 identical Sigma1
-	// datagrams in rapid succession. Bug A (sigma.Responder mutex +
-	// equality cache) ensures every parallel handler invocation returns
-	// byte-identical Sigma2 bytes — but `sendReply` still fires for
-	// every invocation, putting 5 Sigma2 datagrams on the wire. Apple
-	// processes the first, advances to AwaitingStatusReport, sends
-	// Sigma3, and then receives our late Sigma2 copies in state 3, where
-	// its CASESession.cpp logs `CHIP Error 0x0000002A: Invalid message
-	// type` → commissioning aborts with "General error: 42".
+	// (initiator node id and exchange id, [HandshakeKey]). In this project's
+	// pairing runs an iOS commissioner sent the same Sigma1 to the IPv4, IPv6
+	// link-local and global IPv6 addresses at once, so one exchange received 5
+	// identical Sigma1 datagrams (no log of the runs is in the repository). The
+	// sigma.Responder's mutex and equality cache make every parallel handler
+	// invocation return byte-identical Sigma2 bytes — but `sendReply` still
+	// fires for every invocation, putting 5 Sigma2 datagrams on the wire. The
+	// initiator processes the first, sends Sigma3, and refuses a Sigma2 that
+	// arrives after it: connectedhomeip answers a message its state has no
+	// handler for with CHIP_ERROR_INVALID_MESSAGE_TYPE, 0x2A
+	// (src/protocols/secure_channel/CASESession.cpp:2650-2652,
+	// src/lib/core/CHIPError.h:933 at 043d5633), which ended the commissioning.
 	//
 	// This map gates `sendReply` in the SC-router's Sigma1 branch: the
 	// first Sigma1 arrival on an exchange records its payload hash and
