@@ -163,7 +163,7 @@ func (h *tcpHarness) sealedInvoke(xid datatype.ExchangeID) []byte {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return append(headerBytes(hdr), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed...)
 }
 
 // open decrypts one message the bridge sent under the session.
@@ -346,7 +346,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Send(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
+	if err := conn.Send(append(headerBytes(hdr), sealed...)); err != nil {
 		t.Fatal(err)
 	}
 	recvWall(t, conn.Closed(), "connection still open after the peer closed its only session")

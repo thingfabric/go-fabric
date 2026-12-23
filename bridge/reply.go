@@ -72,9 +72,8 @@ func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 // for the activity lookup. The graceful CloseSession farewell
 // deliberately bypasses this helper — it seals for a session that is
 // being torn down, whose entry has already left the manager's table.
-func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (*channel.EncryptResult, error) {
-	enc, err := sess.Encrypt(hdr, body)
-	if err != nil {
+func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID datatype.SessionID, hdr *message.Header, body []byte) (sealed []byte, err error) {
+	if sealed, err = sess.Encrypt(hdr, body); err != nil {
 		if errors.Is(err, mrp.ErrCounterExhausted) && sess.RolloverDue() {
 			b.endSessionAtRollover(localSessionID, sess)
 		}
@@ -84,7 +83,7 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 	if sess.RolloverDue() {
 		b.endSessionAtRollover(localSessionID, sess)
 	}
-	return enc, nil
+	return sealed, nil
 }
 
 // endSessionAtRollover ends the secure session localSessionID whose
@@ -349,7 +348,7 @@ func (b *Bridge) sendReplyTimed(
 	// counter; read it back so the retransmit tracker stores the
 	// canonical value the peer will see.
 	counter := respHdr.MessageCounter
-	datagram, err := packetBytes(respHdr, enc.Ciphertext)
+	datagram, err := packetBytes(respHdr, enc)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
 	}

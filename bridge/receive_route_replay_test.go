@@ -29,7 +29,7 @@ func sealHarnessStatusResponse(t *testing.T, h *secureHarness, xid datatype.Exch
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed...)
 }
 
 // assertHarnessRoute fails unless the harness session's outbound route is want.

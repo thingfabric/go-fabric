@@ -354,10 +354,10 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 		return
 	}
 	if out != nil {
-		_ = out(append(headerBytes(hdr), enc.Ciphertext...))
+		_ = out(append(headerBytes(hdr), enc...))
 		return
 	}
-	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc.Ciphertext...), c.bridgeAddr())
+	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc...), c.bridgeAddr())
 }
 
 func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode mrp.SCOpcode, payload []byte) {

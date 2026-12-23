@@ -787,7 +787,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnsolicitedEncrypt, err)
 	}
-	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	datagram, err := packetBytes(hdr, enc)
 	if err != nil {
 		return err
 	}

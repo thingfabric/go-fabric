@@ -48,7 +48,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	relabelled := hdr
 	relabelled.HasSourceNodeID = true
 	relabelled.SourceNodeID = 0xDEAD_BEEF_0000_0001
-	plain, _, err := bob.Decrypt(&relabelled, out.Ciphertext)
+	plain, _, err := bob.Decrypt(&relabelled, out)
 	if err == nil {
 		// The re-labelled header changes the AAD (S flag + 8 bytes), so a
 		// successful Open here would mean the tag did not bind the
@@ -58,7 +58,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 
 	// The honest frame: header as sealed, node id supplied only by the
 	// session. This is the path every secure unicast frame takes.
-	plain, _, err = bob.Decrypt(&hdr, out.Ciphertext)
+	plain, _, err = bob.Decrypt(&hdr, out)
 	if err != nil {
 		t.Fatalf("Decrypt: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encrypt (labelled): %v", err)
 	}
-	plain, _, err = bob.Decrypt(&labelled, out2.Ciphertext)
+	plain, _, err = bob.Decrypt(&labelled, out2)
 	if err != nil {
 		t.Fatalf("Decrypt (labelled): nonce must come from the session peer id, not the header: %v", err)
 	}

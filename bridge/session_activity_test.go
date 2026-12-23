@@ -103,7 +103,7 @@ func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSess
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return buildDatagram(headerBytes(hdr), enc.Ciphertext, nil)
+	return buildDatagram(headerBytes(hdr), enc, nil)
 }
 
 // TestDispatch_AuthenticatedInboundMarksRxActivity verifies the single

@@ -487,7 +487,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 			slog.Any("err", err))
 		return
 	}
-	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	datagram, err := packetBytes(hdr, enc)
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encode",
 			slog.Int("session_id", int(sessionID)),

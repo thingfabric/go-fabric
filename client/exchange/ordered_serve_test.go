@@ -75,7 +75,7 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := peer.Write(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
+		if _, err := peer.Write(append(headerBytes(hdr), sealed...)); err != nil {
 			t.Fatal(err)
 		}
 	}

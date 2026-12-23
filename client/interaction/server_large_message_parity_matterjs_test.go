@@ -109,7 +109,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed.Ciphertext...))
+			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed...))
 			synctest.Wait()
 			if ran := d.ran(); len(ran) != 1 || !ran[0] {
 				t.Errorf("over TCP the command ran %v, want once with the session stated as carrying large messages", ran)

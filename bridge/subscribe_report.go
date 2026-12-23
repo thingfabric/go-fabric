@@ -1358,7 +1358,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 		// Tx counter — read it back from the encoded header so the
 		// retransmit tracker stores the canonical value.
 		counter = respHdr.MessageCounter
-		if datagram, err = packetBytes(respHdr, enc.Ciphertext); err != nil {
+		if datagram, err = packetBytes(respHdr, enc); err != nil {
 			return 0, err
 		}
 	}

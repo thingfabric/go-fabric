@@ -53,7 +53,7 @@ func (n nodeSide) send(t *testing.T, proto message.ProtocolHeader, payload []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.h.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), n.s.Route())
+	n.h.mgr.HandleMessage(append(headerBytes(hdr), sealed...), n.s.Route())
 }
 
 func reportData(more, suppress bool) []byte {
