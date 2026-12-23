@@ -12,10 +12,10 @@ import (
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
-	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -39,7 +39,7 @@ var (
 //
 // ctx is the host's, entered as [Server.SetSupportedAreas] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	values := patch.AttributeValues()
 	var (
 		areas    []sa.AreaStruct
@@ -79,14 +79,14 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// DataVersion advanced — once when the set closes it (F-db91886c-10).
 	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
-	if err := s.setState(ctx, tx, set, areas, mapList, selected, current, progress); err != nil {
+	if err := s.setState(ctx, origin, tx, set, areas, mapList, selected, current, progress); err != nil {
 		return err
 	}
 	switch {
 	case set[sa.AttrEstimatedEndTime]:
-		return s.setEstimatedEndTime(ctx, tx, end)
+		return s.setEstimatedEndTime(ctx, origin, tx, end)
 	case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
-		return s.setEstimatedEndTime(ctx, tx, nil)
+		return s.setEstimatedEndTime(ctx, origin, tx, nil)
 	}
 	return nil
 }
@@ -94,7 +94,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 // setState checks and stores the list and CurrentArea values of a Set
 // under the lock, restoring the state when one is refused, and reports the
 // ones it stored, under ctx.
-func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
+func (s *Server) setState(ctx context.Context, origin contract.Origin, tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
 	s.mu.Lock()
 	before := s.observedLocked()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
@@ -122,7 +122,7 @@ func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype
 	}
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, tx, changed...)
+	s.changed(ctx, origin, tx, changed...)
 	return nil
 }
 

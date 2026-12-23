@@ -30,7 +30,9 @@ const (
 	// a typed server's Set) outside a command. A Set while the server runs
 	// a command — the host's own handler included — is reported as
 	// [OriginCommand], as matter.js commits a handler's state write with
-	// the command's transaction (BD-Matter-CommandOrigin-PerServerFlag).
+	// the command's transaction (BD-Matter-CommandOrigin-PerServerFlag). The
+	// ServiceArea server tells the two apart: a Set is the command's when it
+	// is made with the context the command handed the device.
 	OriginHostSet
 	// OriginControllerWrite: a controller wrote the attribute.
 	OriginControllerWrite

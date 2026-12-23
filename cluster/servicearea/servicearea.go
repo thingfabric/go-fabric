@@ -60,7 +60,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -134,14 +133,6 @@ type Server struct {
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
-	// commands counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, and a host call's context carries no origin
-	// (internal/hostcall.Enter). A count, not a flag, so a command that
-	// ends does not clear another's (R2-P6-conc-1509); a host setter on
-	// another goroutine while a command runs is still counted as the
-	// command's (BD-Matter-CommandOrigin-PerServerFlag).
-	commands atomic.Int32
 	// op serialises the server's own SelectAreas and SkipArea from the
 	// check to the store, so the stored selection is the one the
 	// Selector took last (R2-C2-conc-1554). The host setters do not take
@@ -154,7 +145,8 @@ type Server struct {
 	skipper  sa.Skipper
 	quiet    *cluster.Quieter
 
-	// mu guards areas, current, endTime, maps, progress and selected.
+	// mu guards areas, current, endOrigin, endTime, maps, progress and
+	// selected.
 	mu       sync.Mutex
 	areas    []sa.AreaStruct
 	maps     []sa.MapStruct
@@ -162,6 +154,8 @@ type Server struct {
 	current  *uint32
 	endTime  *uint32
 	progress []sa.ProgressStruct
+	// endOrigin is the origin of endTime.
+	endOrigin contract.Origin
 }
 
 // Compile-time assertions.
@@ -206,7 +200,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("servicearea: %w", err)
 	}
 	s.Elements, s.held = srv.Elements, specserver.NewSelfHeld(srv)
-	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) { s.reported(ctx, sa.AttrEstimatedEndTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: s.reportEndTime, Clock: cfg.Clock}
 	if len(cfg.SupportedMaps) > 0 && !s.Serves(sa.AttrSupportedMaps) {
 		return nil, fmt.Errorf("%w: SupportedMaps without MAPS", ErrConfig)
 	}
@@ -438,44 +432,45 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// changed bumps the data version and reports attrIDs: a change a command
-// makes is the command's, any other the device's own. Inside a host set
-// (tx collects, internal/changetx) the version advances once, and the
-// listeners are told once, when the set closes tx; nil outside one. The
-// listeners see ctx.
-func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+// changed bumps the data version and reports attrIDs, made by origin. Inside
+// a host set (tx collects, internal/changetx) the version advances once, and
+// the listeners are told once, when the set closes tx; nil outside one. The
+// listeners see ctx, without the command it may have been handed out for.
+func (s *Server) changed(ctx context.Context, origin contract.Origin, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	if len(attrIDs) == 0 {
 		return
 	}
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
+	tx.NotifyFrom(hostcall.PastCommand(ctx), origin, attrIDs...)
 }
 
 // bump advances the data version once.
 func (s *Server) bump() { s.tracker().Bump() }
 
-// reported is the wire report of a quieter attribute when its throttle
-// emits: the report listeners are told. The data version advanced, and the
-// change listeners were told, when the change happened
-// ([Server.SetEstimatedEndTime]): EstimatedEndTime is ordinary state in
-// matter.js, whose commit advances the version
-// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
-// calls advanceVersionFor, Datasource.ts:845-854), which ServiceAreaServer
-// declares none of. ctx is the reported change's ([cluster.Quieter.Report]).
-func (s *Server) reported(ctx context.Context, attrIDs ...datatype.AttributeID) {
-	s.ReportFrom(ctx, s.origin(), attrIDs...)
+// reportEndTime is the wire report of EstimatedEndTime when its throttle
+// emits: the report listeners are told, of the origin of the change the
+// report is of. The data version advanced, and the change listeners were
+// told, when the change happened ([Server.SetEstimatedEndTime]):
+// EstimatedEndTime is ordinary state in matter.js, whose commit advances the
+// version (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
+// at effbe2151). ctx is the reported change's ([cluster.Quieter.Report]).
+func (s *Server) reportEndTime(ctx context.Context) {
+	s.mu.Lock()
+	origin := s.endOrigin
+	s.mu.Unlock()
+	s.ReportFrom(ctx, origin, sa.AttrEstimatedEndTime)
 }
 
-// origin is where the change being reported comes from: a command's
-// while it runs, the device's own otherwise.
-func (s *Server) origin() contract.Origin {
-	if s.commands.Load() > 0 {
-		return contract.OriginCommand
+// enter enters a host's call (internal/hostcall.Enter) and says whose change
+// it makes: a command's when ctx is the one that command handed the device
+// and the command still runs, the host's otherwise.
+func (s *Server) enter(ctx context.Context) (context.Context, contract.Origin) {
+	origin := contract.OriginHostSet
+	if hostcall.InCommand(ctx, s) {
+		origin = contract.OriginCommand
 	}
-	return contract.OriginHostSet
+	return hostcall.Enter(ctx), origin
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -553,11 +548,16 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 }
 
 // MatterInvoke carries out SelectAreas and SkipArea; a host handler
-// registered with [Server.Handle] takes the command instead.
+// registered with [Server.Handle] takes the command instead. What the
+// device sets on the server with the context it gets here is the command's
+// change; a set with another context is the host's own, also while the
+// command runs.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("servicearea: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
@@ -566,8 +566,6 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
-	s.commands.Add(1)
-	defer s.commands.Add(-1)
 	if cmdID == sa.CmdSelectAreas {
 		req, ok := request[sa.SelectAreasRequest](fields)
 		if !ok {
@@ -646,7 +644,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	}
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, contract.OriginCommand, nil, changed...)
 	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
 }
 
@@ -680,7 +678,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	s.mu.Lock()
 	if err := s.checkAreas(areas); err != nil {
 		s.mu.Unlock()
@@ -690,7 +688,7 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 	s.areas = slices.Clone(areas)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
@@ -712,7 +710,7 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
@@ -734,7 +732,7 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 	s.maps = slices.Clone(maps)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 	return nil
 }
 
@@ -746,7 +744,7 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	s.mu.Lock()
 	if err := s.checkSelected(ids); err != nil {
 		s.mu.Unlock()
@@ -756,7 +754,7 @@ func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 	s.selected = slices.Clone(ids)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
@@ -768,7 +766,7 @@ func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	if !s.Serves(sa.AttrCurrentArea) {
 		return fmt.Errorf("%w: CurrentArea is not served", ErrConfig)
 	}
@@ -781,9 +779,9 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 	s.current = clonePtr(id)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, origin, nil, changed...)
 	if id == nil && s.Serves(sa.AttrEstimatedEndTime) {
-		return s.SetEstimatedEndTime(ctx, nil)
+		return s.setEstimatedEndTime(ctx, origin, nil, nil)
 	}
 	return nil
 }
@@ -801,12 +799,13 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 // abortable. A report the throttle defers goes out under it as
 // well.
 func (s *Server) SetEstimatedEndTime(ctx context.Context, t *uint32) error {
-	return s.setEstimatedEndTime(hostcall.Enter(ctx), nil, t)
+	ctx, origin := s.enter(ctx)
+	return s.setEstimatedEndTime(ctx, origin, nil, t)
 }
 
 // setEstimatedEndTime is [Server.SetEstimatedEndTime] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *uint32) error {
+func (s *Server) setEstimatedEndTime(ctx context.Context, origin contract.Origin, tx *changetx.Tx, t *uint32) error {
 	if !s.Serves(sa.AttrEstimatedEndTime) {
 		return fmt.Errorf("%w: EstimatedEndTime is not served", ErrConfig)
 	}
@@ -816,12 +815,12 @@ func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *ui
 		s.mu.Unlock()
 		return nil
 	}
-	s.endTime = clonePtr(t)
+	s.endTime, s.endOrigin = clonePtr(t), origin
 	s.mu.Unlock()
 	now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.ChangedFrom(ctx, s.origin(), sa.AttrEstimatedEndTime)
+	tx.ChangedFrom(ctx, origin, sa.AttrEstimatedEndTime)
 	// Quieter reports at once for a change from or to null; "now" covers
 	// 0 and a decrease as well.
 	tx.After(func() { s.quiet.Changed(ctx, now, t == nil) })
@@ -836,7 +835,7 @@ func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *ui
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
@@ -849,7 +848,7 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 	s.progress = deepcopy.Each(progress)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
@@ -863,7 +862,7 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	s.mu.Lock()
 	if len(s.areas) == 0 {
 		s.mu.Unlock()
@@ -873,7 +872,7 @@ func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
 	s.removeAreaLocked(areaID)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 }
 
 // observedLocked is what the server reports a change of at once. Caller
@@ -901,10 +900,10 @@ func (s *Server) removeAreaLocked(areaID uint32) {
 
 // report sends one report for the attributes a removal touched, and the
 // EstimatedEndTime reset a null CurrentArea brings, under ctx.
-func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
-	s.changed(ctx, nil, changed...)
+func (s *Server) report(ctx context.Context, origin contract.Origin, changed []datatype.AttributeID) {
+	s.changed(ctx, origin, nil, changed...)
 	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
-		_ = s.SetEstimatedEndTime(ctx, nil) // served: checked above
+		_ = s.setEstimatedEndTime(ctx, origin, nil, nil) // served: checked above
 	}
 }
 
@@ -920,7 +919,7 @@ func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := s.enter(ctx)
 	s.mu.Lock()
 	idx := slices.IndexFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == mapID })
 	if idx < 0 {
@@ -940,7 +939,7 @@ func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
 	s.maps = slices.Delete(slices.Clone(s.maps), idx, idx+1)
 	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).
