@@ -365,6 +365,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `icd`: `PeerTable.OnPeerFed` observers run in the order they were registered, and one that panics is logged and no longer keeps the others from hearing of the peer.
 - `wifi/wpasupplicant`: a network with a credential is added with `ieee80211w` 1 (protected management frames offered), as connectedhomeip does, so an access point that requires them can accept the node.
 - `examples/reference-bridge` `--camera-sim`: a motion in the last second of a push transport's clip augments the clip, as in connectedhomeip's camera app at the harness commit; it was taken for a motion in the blind period.
+- `cluster/core`: a `WiFiNetworkCommissioningConfig.Store` that is slow to write the network list at CommissioningComplete no longer keeps the Wi-Fi NetworkCommissioning cluster from answering reads and commands until the write is done. The list is still stored before the command is answered.
 
 ## [0.45.0] — 2026-12-19
 
