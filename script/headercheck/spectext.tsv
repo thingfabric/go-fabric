@@ -3324,7 +3324,6 @@ controller/internal/updates/manager_peers.go	d4a2becf87fa	0
 controller/internal/updates/manager_query_answer_parity_matterjs_test.go	c855a48cf8a9	0
 controller/internal/updates/manager_queue.go	3122215052e6	0
 controller/internal/updates/manager_reconcile_parity_matterjs_test.go	668047a6b9b2	0
-controller/internal/updates/must_new_internal_test.go	29ad2f578850	0
 controller/internal/updates/observe.go	c77d2fed27a9	0
 controller/internal/updates/observe_test.go	42b33aa4dd2b	0
 controller/internal/updates/progress.go	1d83488b03a2	0
@@ -5842,7 +5841,7 @@ script/citecheck/order_test.go	5185f56e653e	0
 script/citecheck/registers.go	0c38f26fe75e	0
 script/citecheck/testdata/expect.json	4e98d1048174	0
 script/citecheck/testdata/sample.go.txt	ca6f5f7e849c	0
-script/closecheck/closecheck_test.go	517a0dde3d87	0
+script/closecheck/closecheck_test.go	a646f4cfe6d7	0
 script/closecheck/testdata/fixture/fixture.go	7bc51bd059de	0
 script/clustergen/base_types_test.go	8974155bfc11	0
 script/clustergen/bound_runtime_test.go	497933674ff1	0

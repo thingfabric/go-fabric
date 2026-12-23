@@ -17,8 +17,10 @@ func TestOTAHandoffsCloseWaitsForNodeDeleted(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		h := &otaHandoffs{}
-		if !h.start() || !h.start() {
-			t.Fatal("not begun")
+		for range 2 {
+			if !h.start() {
+				t.Fatal("not begun")
+			}
 		}
 		h.done()
 
