@@ -1758,44 +1758,36 @@ when Actions or another optional cluster lands.
 - Dirty-marking: matter.js `Set<AttributeKey>` ↔ Go
   `map[paramset.Path]struct{}` with `sync.Mutex`.
 
-**L10-D09 — Randomisation window absent (PFAD-ASYMMETRIE, by-design):**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:282` adds
-`subscriptionRandomizationWindow * Math.random()` to the heartbeat send
-interval to distribute publisher traffic across subscriptions sharing one
-JS event loop. chip `src/app/ReadHandler.cpp:769-809` applies NO such
-randomisation — it uses the negotiated MaxInterval directly. go-fabric
-follows the chip model: subscriptions are created at different wall-clock
-offsets so their `lastReport` stamps already diverge organically, providing
-natural phase scatter without explicit randomisation. The omission is
-unobservable by Apple Home or chip-tool. Code: `im/subscription/subscription.go`
-`sendIntervalLocked()` comment.
+**L10-D09 — No random part in the granted MaxInterval (by design):**
+matter.js adds a random part of its randomisation window, 10 s by default, to the
+MaxInterval it grants, so that devices powered on together do not all report at
+the same instant; its send interval follows from that value
+(`packages/node/src/node/server/ServerSubscription.ts:329-346` at effbe2151, the
+term at :341, the reason at :93-97, the send interval at :273-296).
+connectedhomeip's negotiation has no such term (`src/app/ReadHandler.cpp:761-803`
+at 043d5633). go-fabric grants no addition either: the MaxInterval never exceeds
+the requested ceiling, unless the floor, the 2 s minimum or an ICD's idle mode
+duration raises it, and the send
+interval follows from it. The subscriber sees a MaxInterval up to 10 s below the
+one matter.js would grant. Code: `im/subscription/manager.go` `Subscribe()`,
+`im/subscription/subscription.go` `sendIntervalLocked()`.
 
-**L10-D10 — MaxInterval publisher selection semantics (chip alignment, no drift):**
-Matter §8.5.3.2 requires the SubscribeResponse MaxInterval ≤ requested
-MaxInterval. chip `src/app/ReadHandler.cpp:769-809` (non-ICD path) accepts
-the subscriber's MaxInterval and bounds it by `kSubscriptionMaxIntervalPublisherLimit`
-(3600 s). matter.js `packages/node/src/node/server/ServerSubscription.ts:269-282`
-additionally lifts by `minIntervalFloor`. go-fabric clamps `maxCeil` down to
-`cfg.MaxIntervalCeilingSeconds` (default 3600 s) and `minFloor` up to
-`cfg.MinIntervalFloorSeconds` (default 0: the requested floor, as matter.js
-keeps it — a default of 1 s once delayed TC-CC-2.2's RemainingTime report
-past its tolerance); the post-clamp inversion check
-(`ErrCadenceInvertedAfterClamp`) rejects inverted cadences — equivalent to
-matter.js's lower-bound guarantee. The advertised MaxInterval in SubscribeResponse
-satisfies §8.5.3.2. Classified as ✓ (chip-aligned, no code change needed).
-Code: `im/subscription/manager.go` `Subscribe()` comment.
+**L10-D10 — The publisher's longest MaxInterval:** recorded under
+BD-Matter-Subscription-DefaultMaxInterval. Beside it: the floor is the requested
+one (`cfg.MinIntervalFloorSeconds` is 0 by default, as matter.js keeps the
+request's; a default of 1 s once delayed TC-CC-2.2's RemainingTime report past its
+tolerance), and a configuration whose floor exceeds the granted maximum refuses the
+request (`ErrCadenceInvertedAfterClamp`).
 
-**L10-D11 — Shared engine ticker vs. matter.js per-subscription timer (PFAD-ASYMMETRIE, by-design):**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:191` gives each
-ServerSubscription its own `Time.getTimer(sendInterval, callback)`. chip uses
-per-ReadHandler state in the IM engine. go-fabric uses one shared ticker at
-`cfg.TickInterval` (default 250 ms) that iterates all subscriptions and rests
-between the ticks at which none has anything due (`internal/restticker`). A
-subscription can fire up to 250 ms early compared to a strict per-timer model —
-unobservable by any Matter commissioner because it falls within the spec window
-and the MinIntervalFloor gate prevents over-reporting. The shared ticker is the
-idiomatic Go approach; per-subscription goroutines would create O(N) timers
-unnecessarily. Code: `im/subscription/engine.go` `run()` comment.
+**L10-D11 — One engine ticker instead of a timer per subscription (by design):**
+matter.js runs timers of each subscription's own
+(`packages/node/src/node/server/ServerSubscription.ts:197-202`, :473-476, :485-488
+at effbe2151). go-fabric walks all subscriptions on one ticker (`TickInterval`,
+250 ms by default) that rests until something is due (`internal/restticker`): a
+report goes at its due instant or up to one tick interval after it, never before.
+A keep-alive is therefore up to 250 ms later than a timer of its own would send it,
+which the distance of the send interval to the granted MaxInterval covers. Code:
+`im/subscription/engine.go` `run()`.
 
 ### Systematic Parity Run #02 — Closed Drift Items (2026-05-12)
 
@@ -1827,24 +1819,8 @@ does not request the attribute when the event is present. The matter.js spec-sam
 gendiagAttrBootReason: return nil, false`). By-design for v1.1; implement if a
 future Matter-certification test (PICS DT.S.A0004) requires it.
 
-**L10-D09 — Randomisation window absent in sendIntervalLocked (by-design).**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:282` incorporates
-`subscriptionRandomizationWindow * Math.random()` in the heartbeat interval. chip
-uses the negotiated max directly (no randomisation). go-fabric mirrors chip:
-`im/subscription/subscription.go:129-161` computes from
-`MaxIntervalCeiling` without randomisation. In Go, each subscription goroutine is
-independent so the TS-runtime jitter concern (multiple subscriptions sharing one
-event loop) does not apply. No commissioner correctness impact.
-
-**L10-D11 — Shared engine ticker vs. per-subscription timer (by-design).**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:191` owns an
-independent `Time.getTimer(sendInterval, callback)` per subscription. chip has
-per-ReadHandler state machines. go-fabric uses a shared 250 ms engine ticker in
-`im/subscription/engine.go` (`Manager.run`) for all subscriptions, which rests
-until the first one has something due.
-Per-subscription goroutines would create O(N_subscriptions) goroutines with no
-functional advantage for a bridge with O(10) concurrent subscribers. Granularity
-is 250 ms vs. per-subscription precision — practically irrelevant.
+**L10-D09, L10-D11** — the granted MaxInterval without a random part, and the one
+engine ticker: stated above, under *L10 — Subscribe lifecycle*.
 
 **L4-D07 — Lenient timedFlag=false + pending TimedRequest (by-design).**
 chip `src/app/WriteHandler.cpp:669-673` rejects with `TimedRequestMismatch` when a
@@ -5830,20 +5806,23 @@ implementation (brief CA).
 
 ### BD-Matter-Subscription-DefaultMaxInterval — the publisher grants up to one hour by default, where matter.js's internal default is three minutes
 
-matter.js caps a subscription's MaxInterval at `MAX_INTERVAL_PUBLISHER_LIMIT`
-(one hour, `packages/node/src/node/server/ServerSubscription.ts:71` at
-`862ad75f`) but applies `INTERNAL_INTERVAL_PUBLISHER_LIMIT` of three
-minutes by default (`:72`), with the reasoning at `:61-70`: after a
-reboot a controller may take the whole interval to notice, and chip-tool
-does not choose its own; a host that wants the specification's hour sets
-`subscriptionOptions.maxInterval`. The module grants up to
-`subscription.DefaultMaxIntervalCeilingSeconds = 3600`
-(`im/subscription/manager.go`) and a host lowers it
-through `node.Config.Limits.SubscriptionMaxInterval` (brief CC).
-Reasoning: the ceiling is the specification's, a shorter default is a
-product choice the host makes per deployment (a battery device wants
-the hour, a mains bridge may want minutes), and the knob is on the
-facade with the matter.js reasoning in its doc comment.
+matter.js grants at most its publisher maximum, three minutes by default
+(`INTERNAL_INTERVAL_PUBLISHER_LIMIT`,
+`packages/node/src/node/server/ServerSubscription.ts:71`, :109 at effbe2151),
+raised to the subscriber's floor and to its 2 s minimum, plus the random part of
+L10-D09, and never more than one hour (`MAX_INTERVAL_PUBLISHER_LIMIT`, :70,
+:329-346). Its reason is at :60-69: after a reboot a controller may take the whole
+interval to notice, and chip-tool does not choose its own; a host that wants the
+specification's hour sets `subscriptionOptions.maxInterval`. For a requested
+ceiling above three minutes matter.js so grants 190 s at most, unless the
+subscriber's floor is higher. The module grants
+the requested ceiling up to `subscription.DefaultMaxIntervalCeilingSeconds = 3600`
+(`im/subscription/manager.go`), raised to the floor and to 2 s, and a host lowers
+the limit through `node.Config.Limits.SubscriptionMaxInterval` (brief CC).
+Reasoning: the ceiling is the specification's, a shorter default is a product
+choice the host makes per deployment (a battery device wants the hour, a mains
+bridge may want minutes), and the knob is on the facade with the matter.js
+reasoning in its doc comment.
 
 Review II, phase 6a (R2-P6-par-0705): the 3600 s is not connectedhomeip's cap on its usual path. chip takes the subscriber's ceiling as it is and refuses only `min > max` (`src/app/ReadHandler.cpp:761-765` at `6170af84`); `kSubscriptionMaxIntervalPublisherLimit` enters only through `GetPublisherSelectedIntervalLimit` (`:42-52`), used as `std::max(…, mMaxInterval)` at `:780` inside the `#if CHIP_CONFIG_ENABLE_ICD_SERVER` block (`:767-803`). Whether an application's `OnSubscriptionRequested` (`:805-812`) caps it was not read; in both builds an application's `SetMaxReportingInterval` accepts at most the larger of that limit and the subscriber's ceiling (`src/app/ReadHandler.h:323-327`, `:325`). The non-ICD path has no cap for the request (`ReadHandler.cpp:761-765`). The ceiling is this module's.
 

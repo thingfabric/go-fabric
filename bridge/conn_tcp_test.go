@@ -494,9 +494,7 @@ func TestUnsolicitedReportOverTCPHasNoMRP(t *testing.T) {
 	c := &fakeConn{}
 	route := h.bridge.routeFor(c)
 	h.bridge.bindSessionRoute(harnessLocalSessionID, route)
-	counters, err := h.bridge.sendReportChunks(subTarget{
-		src: route, sessionID: harnessLocalSessionID, exchangeID: 0x400, hasAck: true, ackCounter: 9,
-	}, im.ReportData{SubscriptionID: 7, HasSubscription: true, SuppressResponse: true})
+	counters, err := h.bridge.sendReportChunks(reportSend{subTarget: subTarget{src: route, sessionID: harnessLocalSessionID}, exchangeID: 0x400, hasAck: true, ackCounter: 9}, im.ReportData{SubscriptionID: 7, HasSubscription: true, SuppressResponse: true})
 	if err != nil {
 		t.Fatal(err)
 	}

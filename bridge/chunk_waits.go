@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -25,8 +26,7 @@ import (
 //   - The wait ends when what it serves ends: the handler's context (the
 //     bridge's Stop cancels it), the session ([Bridge.SessionClosed]
 //     disarms every wait of the session) and, for a priming report, the
-//     subscription ([Bridge.releaseSubscriptionRouting] closes its
-//     priming abort).
+//     subscription ([subscriptionEnded]).
 //   - One session holds at most [maxChunkWaitsPerSession] interactions
 //     that wait so at once; the request beyond is answered Busy — a
 //     SubscribeRequest before anything is registered, a batch
@@ -211,69 +211,24 @@ func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
 	})
 }
 
-// primingAbort registers the channel that ends subID's priming-report
-// chunk waits when the subscription closes, and closes it at once when
-// the subscription is already gone. The caller defers
-// [Bridge.forgetPrimingAbort] with the channel returned: it is the
-// table's stored value, bidirectional, so the forget's compare matches.
-func (b *Bridge) primingAbort(subID uint32) chan struct{} {
-	if subID == 0 {
-		return nil // no manager: nothing can close it
+// subscriptionEnded closes when sub ended: a priming report's chunk waits stop.
+// Nil without a subscription: nothing can end it.
+func subscriptionEnded(sub *subscription.Subscription) <-chan struct{} {
+	if st := reportStateOf(sub); st != nil {
+		return st.life.Done()
 	}
-	ch := make(chan struct{})
-	b.routing.primingAborts.Store(subID, ch)
-	// The manager drops a subscription from its tables before it runs the
-	// close hook: a close that ran before the Store is seen here, one
-	// after it finds the channel.
-	if m := b.subscriptionManagerLocked(); m != nil {
-		if _, err := m.Get(subID); err != nil {
-			b.closePrimingAbort(subID)
-		}
-	}
-	return ch
+	return nil
 }
 
-// closePrimingAbort ends subID's priming waits; the one that removes the
-// channel closes it.
-func (b *Bridge) closePrimingAbort(subID uint32) {
-	if v, loaded := b.routing.primingAborts.LoadAndDelete(subID); loaded {
-		if ch, ok := v.(chan struct{}); ok {
-			close(ch)
-		}
-	}
-}
-
-// reportAbort is the abort of an ongoing report's chunk waits: it closes
+// abort is the abort of an ongoing report's chunk waits: it closes
 // when ctx ends — the engine's stop (W2-conc-06) — and when the
-// subscription closes, as a priming report's ([Bridge.primingAbort]), so
+// subscription ends, as a priming report's ([subscriptionEnded]), so
 // a report of a subscription a KeepSubscriptions=false request, a fabric's
 // removal or an emptied grant ended returns at once instead of waiting
-// out chunkStatusResponseTimeout (review II, R2-P6-fsm-0513). A
-// subscription has one ongoing report in flight, so the priming table
-// holds it; the priming report's tail can overlap the first one, which is
-// why each forget removes only its own channel (R2-P7-req-01). done stops
-// it; the caller defers done.
-func (b *Bridge) reportAbort(ctx context.Context, subID uint32) (abort <-chan struct{}, done func()) {
-	ch := b.primingAbort(subID)
-	if ch == nil {
-		return ctx.Done(), func() {}
-	}
-	stop := context.AfterFunc(ctx, func() { b.closePrimingAbort(subID) })
-	return ch, func() {
-		stop()
-		b.forgetPrimingAbort(subID, ch)
-	}
-}
-
-// forgetPrimingAbort drops subID's abort ch once its report is done — only
-// while ch is still the registered one. The priming report's deferred
-// forget runs after EndPriming, so the first ongoing report may already
-// have registered its own channel; an unconditional delete would drop it
-// and leave that report's chunk wait to its timer when the subscription
-// closes (review II, phase 7, R2-P7-req-01).
-func (b *Bridge) forgetPrimingAbort(subID uint32, ch chan struct{}) {
-	if ch == nil {
-		return
-	}
-	b.routing.primingAborts.CompareAndDelete(subID, ch)
+// out chunkStatusResponseTimeout (review II, R2-P6-fsm-0513). The caller
+// defers done.
+func (s *reportState) abort(ctx context.Context) (abort <-chan struct{}, done func()) {
+	report, cancel := context.WithCancel(s.life)
+	stop := context.AfterFunc(ctx, cancel)
+	return report.Done(), func() { stop(); cancel() }
 }

@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -230,7 +231,15 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var terminated atomic.Int32
-		mgr.SetOnSubscriptionTerminated(func(uint32, datatype.FabricIndex) { terminated.Add(1) })
+		var closed atomic.Int32
+		b.gate.setPairingSink(func(e pairsignal.Event) {
+			if e.Kind == pairsignal.SubscriptionClosed {
+				closed.Add(1)
+				if e.Cause == "terminated" {
+					terminated.Add(1)
+				}
+			}
+		})
 		attachPASETestPeer(t, b)
 
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 105}
@@ -245,7 +254,10 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 			t.Fatalf("mgr.Active() = %d, want 0", n)
 		}
 		if n := terminated.Load(); n != 0 {
-			t.Fatalf("a Subscribe matching nothing fired the terminated hook %d times", n)
+			t.Fatalf("a Subscribe matching nothing was terminated %d times", n)
+		}
+		if n := closed.Load(); n != 1 {
+			t.Fatalf("a Subscribe matching nothing was closed %d times, want once", n)
 		}
 	})
 }

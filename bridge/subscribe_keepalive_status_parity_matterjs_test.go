@@ -47,13 +47,11 @@ func TestKeepAliveStatusParity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          21,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		keepAliveAnswered := func(status contract.Status) {
@@ -106,7 +104,7 @@ func TestKeepAliveStatusParity(t *testing.T) {
 		if mgr.Active() != 0 {
 			t.Errorf("subscriptions after an INVALID_SUBSCRIPTION answer to the keep-alive: %d, want 0", mgr.Active())
 		}
-		if _, ok := b.reports.targetMap().Load(sub.ID); ok {
+		if _, ok := b.plantedTarget(sub.ID); ok {
 			t.Error("the subscription is still routed after the peer answered its keep-alive INVALID_SUBSCRIPTION")
 		}
 	})

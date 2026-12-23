@@ -53,10 +53,6 @@ type eventReportBench struct {
 	mu      sync.Mutex
 	now     time.Duration
 	reports []reportCall
-	// filtered makes the event reporter find nothing left to send for the
-	// subscriber, as the bridge's does when its access check drops every
-	// event: it sends nothing and says so.
-	filtered bool
 }
 
 // newEventReportBench subscribes with args. takePaths makes the event
@@ -71,7 +67,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 		b.reports = append(b.reports, reportCall{at: b.now, hook: "attribute", paths: paths})
 	}, nil)
 	b.m.SetEventSource(b.log)
-	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
+	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 		call := reportCall{hook: "event"}
 		for _, ev := range events {
 			call.events = append(call.events, uint64(ev.Number))
@@ -84,13 +80,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		call.at = b.now
-		outcome := subscription.Sent
-		if b.filtered {
-			call.hook = "event, nothing sent"
-			outcome = subscription.NothingForSubscriber
-		}
 		b.reports = append(b.reports, call)
-		return outcome
 	})
 	sub, err := b.m.Subscribe(args)
 	if err != nil {

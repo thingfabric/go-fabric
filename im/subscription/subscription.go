@@ -68,6 +68,9 @@ type Subscription struct {
 	// EventRequests). Wildcards work via Has* flags. Empty slice = no
 	// event fan-out for this subscription.
 	EventPaths []im.ConcreteEventPath
+	// State is the reporting side's, given at the admission and never changed;
+	// nil for none.
+	State State
 
 	// admitted orders the subscriptions by admission: the manager's
 	// count when it admitted this one, so the lowest is a fabric's
@@ -104,11 +107,12 @@ type Subscription struct {
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
 	// they do not ask for (review II, F-db021da0-3).
 	owedPaths map[im.ConcreteAttributePath]struct{}
-	// failedUpdates counts the requeues of failed updates: a flush that
+	// failedRequeues moves with every requeue of a failed update, twice for one
+	// that carried events; the count of failed updates is the sender's. A flush that
 	// waited for a report in flight sees whether it failed. An aborted
 	// report's requeue ([Subscription.RequeueAbortedAttributes],
 	// [Subscription.RequeueAbortedEvents]) does not count.
-	failedUpdates uint64
+	failedRequeues uint64
 	// The events the subscription owes are one number, not a queue: the
 	// lowest unreported event number (eventsMin, valid while
 	// eventsPending) and whether one of them asks for a report
@@ -155,16 +159,6 @@ func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sessionID
-}
-
-// revokeReport undoes the report time work's pass stamped: the pass sent
-// nothing, so it is no report. A stamp somebody else set meanwhile stays.
-func (s *Subscription) revokeReport(work dueWork) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.lastReport.Equal(work.stamped) {
-		s.lastReport = work.prev
-	}
 }
 
 // markDirty records that an attribute path has a pending change. The
@@ -229,22 +223,11 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 // IM:StatusResponse wait applied separately; every chunk's StatusResponse
 // resets the exchange's MRP timer.
 //
-// Randomisation window (by-design):
-// matter.js adds `subscriptionRandomizationWindow * Math.random()` to
-// the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
-// effbe2151, the term at :341; the send interval at :281) to
-// distribute heartbeat traffic across a fleet of subscriptions that
-// share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
-// does NOT apply any randomisation — it uses the negotiated
-// MaxInterval directly. go-fabric follows the chip model: each
-// subscription runs in an independent Go goroutine path and the
-// shared-ticker architecture already provides natural phase scatter
-// (subscriptions are created at different wall-clock offsets, so
-// their lastReport stamps diverge organically). Per-subscription
-// randomisation is therefore unnecessary and its omission is
-// unobservable by any Matter commissioner. Documented in
-// `notes/parity/by_design.md` §"Systematic Parity Run #02".
+// The MaxInterval it follows from has no random part. matter.js adds one, up to
+// 10 s by default, to the value it grants, so that devices powered on together
+// do not report at the same instant
+// (packages/node/src/node/server/ServerSubscription.ts:329-346 at effbe2151, the
+// term at :341, the reason at :93-97; notes/parity/by_design.md, L10-D09).
 func (s *Subscription) sendIntervalLocked() time.Duration {
 	if s.sendIntervalOverride > 0 {
 		return s.sendIntervalOverride
@@ -266,8 +249,10 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 		floor := time.Duration(s.MinIntervalFloor) * time.Second
 		send = max(floor, eighty)
 	}
-	// Upper clamp — a deliberate divergence from matter.js, which has no
-	// cap because it never evicts idle operational sessions. This daemon
+	// Upper clamp, which matter.js does not have: the MaxInterval it grants
+	// is at most three minutes and ten seconds by default (ServerSubscription.ts
+	// :71, :109, :329-346 at effbe2151), so its send interval is 95 s at most,
+	// unless the subscriber's floor is higher. This daemon
 	// runs a 5-minute idle reaper on the operational session manager, and
 	// on an otherwise quiet CASE session the heartbeat report (plus the
 	// controller's ack) is the only thing that refreshes session
@@ -443,9 +428,6 @@ type dueWork struct {
 	// keepAlive: the send interval has elapsed since the last report, so
 	// a report goes out even when it carries nothing.
 	keepAlive bool
-	// stamped is the time of the last report this pass set, prev the one
-	// it replaced ([Subscription.revokeReport]).
-	stamped, prev time.Time
 	// sentOn is the session the subscription reported on when the pass
 	// took its data: the session the report goes out on.
 	sentOn datatype.SessionID
@@ -481,11 +463,7 @@ type dueWork struct {
 // to send — no source, the event gone from the log, none of the
 // subscription's paths — is not a report: the time of the last report
 // stays, so a dirty attribute past its floor and the keep-alive are not
-// held back by a report that was never sent. The same holds for a pass
-// whose data a sender filters down to nothing and does not send, which
-// only the sender can see: [NothingForSubscriber] and
-// [Subscription.revokeReport]. The bridge's sender sends the empty report
-// instead and the pass counts (owner decision 169).
+// held back by a report that was never sent.
 func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (work dueWork, due bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -551,7 +529,6 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 	// flight (takeLeftSessionResend): one this pass starts.
 	s.leftSessionRequeue = false
 	work.sentOn = s.sessionID
-	work.stamped, work.prev = now, s.lastReport
 	s.lastReport = now
 	return work, true
 }
@@ -734,7 +711,7 @@ func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueEventsLocked(fromNumber)
 }
 
@@ -770,11 +747,11 @@ func (s *Subscription) requeueEventsLocked(fromNumber datatype.EventNumber) {
 	}
 }
 
-// failedUpdateCount is the number of failed updates requeued so far.
-func (s *Subscription) failedUpdateCount() uint64 {
+// failedRequeueCount is how often data of a failed update was requeued so far.
+func (s *Subscription) failedRequeueCount() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.failedUpdates
+	return s.failedRequeues
 }
 
 // RequeueAttributes owes paths to the next report again: the reporter
@@ -791,7 +768,7 @@ func (s *Subscription) RequeueAttributes(paths []im.ConcreteAttributePath) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueAttributesLocked(paths)
 }
 

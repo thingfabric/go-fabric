@@ -91,8 +91,9 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // names a live subscription ([ErrIDInUse]), and refuses while the manager
 // has no report sender ([ErrNoReportSender]). A restored subscription fires
 // the session-subscriptions-changed hook
-// ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does.
-func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Subscription, error) {
+// ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does. state becomes
+// the subscription's ([Subscription.State]); nil for none.
+func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, state State) (*Subscription, error) {
 	if p.SubscriptionID == 0 {
 		return nil, errors.New("subscription: restore: zero subscription id")
 	}
@@ -124,6 +125,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Su
 		KeepSubscriptions:    true,
 		AttributePaths:       append([]im.ConcreteAttributePath(nil), p.AttributeRequests...),
 		EventPaths:           append([]im.ConcreteEventPath(nil), p.EventRequests...),
+		State:                state,
 		sendIntervalOverride: restoredSendInterval(p.SendInterval, p.MinIntervalFloor),
 		// As in Subscribe: the priming report is the first report, so the
 		// engine must not fire a keep-alive into it.

@@ -135,14 +135,14 @@ func TestSubscribeRejectsEventPathsTheSubjectMayNotRead(t *testing.T) {
 		aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
 			Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true, Event: 0x00, HasEvent: true,
 		}}}
-		if _, matched := b.buildInitialReport(ctx, b.Dispatcher(), aclEvent); matched != 0 {
+		if _, matched := b.primingReport(ctx, b.Dispatcher(), aclEvent); matched != 0 {
 			t.Fatalf("View-only subject: AccessControlEntryChanged matched %d path(s), want 0 (INVALID_ACTION)", matched)
 		}
 
 		admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
 			{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE},
 		}})
-		if _, matched := admin.buildInitialReport(ctx, admin.Dispatcher(), aclEvent); matched != 1 {
+		if _, matched := admin.primingReport(ctx, admin.Dispatcher(), aclEvent); matched != 1 {
 			t.Fatalf("Administer subject: AccessControlEntryChanged matched %d path(s), want 1", matched)
 		}
 	})

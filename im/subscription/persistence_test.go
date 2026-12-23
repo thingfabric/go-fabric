@@ -6,7 +6,7 @@ package subscription
 import (
 	"errors"
 	"reflect"
-	"sync"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,7 +74,7 @@ func TestRestore_KeepsIDAndNegotiatedIntervals(t *testing.T) {
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
 	p := samplePeerSubscription()
 	p.SendInterval = 97 * time.Second
-	sub, err := m.Restore(p, 0x4242)
+	sub, err := m.Restore(p, 0x4242, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,56 +110,36 @@ func TestRestore_Refusals(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{MaxSubscriptionsPerFabric: 1})
 	p := samplePeerSubscription()
-	if _, err := m.Restore(p, 1); err != nil {
+	if _, err := m.Restore(p, 1, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Restore(p, 2); !errors.Is(err, ErrIDInUse) {
+	if _, err := m.Restore(p, 2, nil); !errors.Is(err, ErrIDInUse) {
 		t.Fatalf("duplicate id: err = %v, want ErrIDInUse", err)
 	}
 	q := p
 	q.SubscriptionID++
-	if _, err := m.Restore(q, 2); !errors.Is(err, ErrFabricQuotaExceeded) {
+	if _, err := m.Restore(q, 2, nil); !errors.Is(err, ErrFabricQuotaExceeded) {
 		t.Fatalf("quota: err = %v, want ErrFabricQuotaExceeded", err)
 	}
 	z := p
 	z.SubscriptionID = 0
-	if _, err := m.Restore(z, 2); err == nil {
+	if _, err := m.Restore(z, 2, nil); err == nil {
 		t.Fatal("zero id must be refused")
 	}
 	inv := p
 	inv.SubscriptionID = 77
 	inv.FabricIndex = 9
 	inv.MinIntervalFloor, inv.MaxInterval = 10, 5
-	if _, err := m.Restore(inv, 2); !errors.Is(err, ErrCadenceOutOfRange) {
+	if _, err := m.Restore(inv, 2, nil); !errors.Is(err, ErrCadenceOutOfRange) {
 		t.Fatalf("inverted cadence: err = %v", err)
 	}
 }
 
-// terminationRecorder counts the terminated hook per subscription id
-// and records the fabric index each call carried.
-type terminationRecorder struct {
-	mu      sync.Mutex
-	ids     []uint32
-	fabrics []datatype.FabricIndex
-}
-
-func (r *terminationRecorder) record(id uint32, fabricIndex datatype.FabricIndex) {
-	r.mu.Lock()
-	r.ids = append(r.ids, id)
-	r.fabrics = append(r.fabrics, fabricIndex)
-	r.mu.Unlock()
-}
-
-func (r *terminationRecorder) count() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.ids)
-}
-
-// TestTerminatedHook_SeparatesTerminationFromClose pins which close paths
-// end a subscription for good (matter.js `isTerminated`) and which only
-// close it with its session.
-func TestTerminatedHook_SeparatesTerminationFromClose(t *testing.T) {
+// TestEndedSeparatesTerminationFromClose pins that every close path tells the
+// subscription's state of its end once, after the subscription closed and left
+// the manager, and which paths end it for good (matter.js `isTerminated`) and
+// which only close it with its session.
+func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 	t.Parallel()
 	ep := uint16(7)
 	cases := []struct {
@@ -187,34 +167,25 @@ func TestTerminatedHook_SeparatesTerminationFromClose(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := newTestManager(Config{})
-			var rec terminationRecorder
-			closed := 0
-			m.SetOnSubscriptionTerminated(rec.record)
-			m.SetOnSubscriptionClosed(func(uint32) { closed++ })
+			var ends []bool
+			state := EndFunc(func(sub *Subscription, terminated bool) {
+				ends = append(ends, terminated)
+				if _, err := m.Get(sub.ID); err == nil || !sub.IsClosed() {
+					t.Errorf("told while the manager holds the subscription (%v) or it is open", err)
+				}
+			})
 			sub, err := m.Subscribe(SubscribeArgs{
 				FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
 				AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: datatype.EndpointNumber(ep)}},
+				State:          state,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			tc.close(m, sub)
-			if closed == 0 {
-				t.Fatal("the close hook must fire on every close path")
-			}
-			want := 0
-			if tc.terminated {
-				want = 1
-			}
-			if got := rec.count(); got != want {
-				t.Fatalf("terminated hook fired %d times, want %d", got, want)
-			}
-			rec.mu.Lock()
-			defer rec.mu.Unlock()
-			for _, f := range rec.fabrics {
-				if f != 1 {
-					t.Errorf("terminated hook carried fabric %d, want the subscription's fabric 1", f)
-				}
+			_ = m.Close(sub.ID) // ended already
+			if !slices.Equal(ends, []bool{tc.terminated}) {
+				t.Fatalf("told %v, want one end, terminated %v", ends, tc.terminated)
 			}
 		})
 	}
@@ -249,7 +220,7 @@ func TestPeerSubscription_KeepsWildcardPathFlags(t *testing.T) {
 		t.Fatalf("unflagged path = %+v, want %+v", got, in.AttributeRequests[1])
 	}
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
-	sub, err := m.Restore(out, 0x4242)
+	sub, err := m.Restore(out, 0x4242, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +248,7 @@ func TestRestore_BoundsThePersistedSendInterval(t *testing.T) {
 		m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
 		p := samplePeerSubscription()
 		p.SendInterval, p.MinIntervalFloor = tc.send, tc.floor
-		sub, err := m.Restore(p, 0x4242)
+		sub, err := m.Restore(p, 0x4242, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
