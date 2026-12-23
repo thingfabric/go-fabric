@@ -5,10 +5,15 @@ package interaction
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"testing/synctest"
+	"time"
 
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // TestSustainedKeepsTheSubscriptionOfAPeerThatStoppedRequiringAwait: an attempt
@@ -81,6 +86,67 @@ func TestSustainedForgetsASubscriptionClosedAtOnce(t *testing.T) {
 		w.NoteActive()
 		if _, ok := w.NextCheckInDue(); !ok {
 			t.Error("the wakefulness is still held")
+		}
+	})
+}
+
+// TestSustainedAttemptRequests: what each attempt asks. The first goes out as
+// asked. RefreshRequest rewrites every later one: a retry's from the attempt
+// before it, the one after a loss from the request as asked. A network the
+// caller pinned stays, but for the attempt that follows a change of the peer's
+// operating mode. A peer is probed after a loss only.
+func TestSustainedAttemptRequests(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const pinned = "pinned"
+		type asked struct {
+			paths   int
+			network string
+			probes  int
+		}
+		var got []asked
+		r := newICDRig(t, func(n int) error {
+			if n == 2 || n == 3 {
+				return errTransient
+			}
+			return nil
+		})
+		attempt := r.c.attemptHook
+		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+			got = append(got, asked{len(req.Attributes), opts.Network, r.prov.probeCount()})
+			return attempt(ctx, req, opts)
+		}
+		w := sitWakefulness(r.fake)
+		node := interactionseam.SustainNode{Wakefulness: fixed(w)}
+		sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), node), SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{{}},
+			Network:    pinned,
+			Sustain: &SustainOptions{RefreshRequest: func(req SubscribeRequest) SubscribeRequest {
+				req.Attributes = append(slices.Clone(req.Attributes), im.ConcreteAttributePath{})
+				return req
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { sub.Close(); <-sub.Done() }()
+		settle()
+		r.advance(time.Hour) // it lasted: replaced at once
+		r.lose()
+		r.advance(15 * time.Second)
+		r.advance(30 * time.Second)
+		w.NoteActive()
+		w.SetRequiresAwait(true)
+		settle()
+		w.NoteActive()
+		settle()
+		want := []asked{
+			{1, pinned, 0},
+			{2, pinned, 1}, {3, pinned, 1}, {4, pinned, 1},
+			{2, clientpeer.NetworkICDLit, 1},
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("attempts\n%+v\nwant\n%+v", got, want)
 		}
 	})
 }
