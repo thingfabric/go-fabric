@@ -49,9 +49,9 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 // GroupSession.ts:367-377); one that decrypts names the owning group and
 // fabric and still fails when GroupKeyMap does not map the group to its
 // key (:426-434); the rejection carries the candidate fabrics and that
-// group (:455-462) and is reported on the fabric under test — FailedAuth
+// group (:455-462). The fabric under test gets the event — FailedAuth
 // when a key of that fabric was a candidate, NoAvailableKey otherwise
-// (:74-81) — from the owning fabric's address for the group when its
+// (:74-81) —, with the owning fabric's address for the group when its
 // table holds endpoints for it, the IANA address otherwise
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:530-538,
 // :565-571). None of these messages reaches a lamp.

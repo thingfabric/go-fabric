@@ -27,9 +27,8 @@ import (
 // would wait 0xFFFFFFFF ms — 49.7 days, before the backoff — for its first
 // retransmission; the bridge adopts them clamped to an hour
 // (handshakePeerTimingOf, owner decision 45). Neither reference clamps what a peer states (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151, "SII/SAI
-// in the CASE/PASE session-parameter struct are uint32 and accepted
-// unbounded"; chip src/protocols/secure_channel/PairingSession.cpp:175-189 at
+// packages/protocol/src/session/SessionIntervals.ts:51-57 at effbe2151, whose
+// bound of an hour is the advertisement's alone; chip src/protocols/secure_channel/PairingSession.cpp:175-189 at
 // 043d5633).
 var parkedPeer = paramsCaseHandler{params: &sessionparams.Parameters{
 	SessionIdleInterval: 0xFFFFFFFF, SessionActiveInterval: 0xFFFFFFFF,

@@ -200,9 +200,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 				defer mu.Unlock()
 				return len(sends)
 			}
-			// The first send fails after the subscriber set up a newer session,
-			// the next two on that one: three failures, of which two count —
-			// one short of giving up.
+			// Three failures, of which two count, one short of giving up: the
+			// first send's session was superseded while it failed.
 			t0 := time.Now()
 			for i := 0; i < 5 && sent() < 3; i++ {
 				m.OnAttributeChanged(attrPath)

@@ -43,7 +43,7 @@ func (a *fakeAcceptor) Opened(generation uint64) { a.window = generation }
 func (a *fakeAcceptor) Close() { a.closes++ }
 
 // newTestVerifier returns a dummy 97-byte Matter PAKE passcode verifier
-// (w0 || L per Matter §3.10.5). CommissioningWindow.OpenWindow does not
+// (w0 || L, Matter §3.10). CommissioningWindow.OpenWindow does not
 // length-validate the verifier itself — that is its acceptor source's job — so any non-empty byte slice exercises the wiring
 // path under test here.
 func newTestVerifier() []byte {

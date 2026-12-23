@@ -378,9 +378,8 @@ func persistedRowQuota(m *subscription.Manager) int {
 // boundPersistedSubscriptionsLocked keeps the persisted rows of rec's
 // fabric bounded once rec was saved (review II, R2-P6-bound-0502; owner
 // decision 134). A row outlives its subscription when the subscription
-// closes with its session, so without a bound every subscribe and
-// session loss adds one for the rest of the run, and every row is loaded
-// and dialled at the next start. Two rules, ahead of matter.js, whose
+// closes with its session, so without a bound each subscribe and
+// session loss would add one, and the next start loads and dials them all. Two rules, ahead of matter.js, whose
 // SubscriptionsServer keeps such an entry as long (verify A of review II):
 //
 //   - a peer that subscribes with KeepSubscriptions=false gives up its

@@ -365,9 +365,9 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 
 // unsecuredWindowTable is the per-source duplicate-detection state of the
 // unsecured session, and its lifetime is the handshake's: matter.js keeps
-// the reception state in the UnsecuredSession, and an unsecured session
-// created for an inbound message does not outlive that message unless a
-// protocol handler adopts it — PASE and CASE do, until their exchange ends
+// the reception state in the UnsecuredSession, which it drops with the last
+// exchange a PASE or CASE handshake holds on it, or at once when the message
+// started none
 // (packages/protocol/src/protocol/ExchangeManager.ts:244-255,
 // packages/protocol/src/session/UnsecuredSession.ts:94-102 at effbe2151).
 //

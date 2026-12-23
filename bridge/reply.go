@@ -95,10 +95,9 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // handler context, which Stop cancels. Mirrors matter.js
 // packages/protocol/src/session/NodeSession.ts:469-483
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
-// a flush through the session (:476-482, :383-395, at effbe2151) — which runs
-// on a timer rather than on the stack of the send that consumed the counter;
-// here it runs on its own goroutine for the same reason (the sender may
-// hold locks the close hooks take). Without a registry the session is
+// a flush through the session (:476-482, :383-395, at effbe2151) — which a timer
+// runs, off the sender's stack. Here a goroutine of its own does: the sender
+// may hold locks the close hooks take. Without a registry the session is
 // closed locally.
 func (b *Bridge) endSessionAtRollover(localSessionID datatype.SessionID, sess *channel.Session) {
 	b.mu.RLock()
@@ -382,9 +381,9 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// requestHdr.SessionID carries — peer sent that to address
 		// us) results in chip-tool dropping the reply silently.
 		// No P bit: a unicast message never carries privacy
-		// enhancements. Mirrors matter.js MessageExchange.ts:748
-		// (`hasPrivacyEnhancements: false, // Not supported on unicast, as
-		// in the CHIP SDK`); a request that carried the bit was dropped
+		// enhancements, as matter.js sends it
+		// (packages/protocol/src/protocol/MessageExchange.ts:748 at
+		// effbe2151, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
 		// MessageCodec.ts:252-255).

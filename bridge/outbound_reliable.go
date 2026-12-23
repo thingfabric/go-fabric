@@ -198,8 +198,8 @@ type exchangeKick struct {
 }
 
 // bdxMaxRetransmissionInterval is the retransmission interval that still
-// fits every transmission of a BDX message inside the 30 s a BDX peer waits
-// for the next message before it abandons the transfer: the budget over
+// fits every transmission of a BDX message inside the 30 s after which its
+// receiver gives the transfer up: that budget over
 // the four waits between five transmissions, less 100 ms for the last one
 // to arrive — 7.4 s.
 // Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:63-78 at effbe2151
@@ -252,8 +252,7 @@ func (t *outboundReliableTracker) baseInterval(sessionID datatype.SessionID, now
 //
 // Mirrors matter.js: the responder's UnsecuredSession is created with
 // `setActiveTimestamp: !isInitiator` (packages/protocol/src/session/
-// UnsecuredSession.ts:36, "When we are the initiator we assume the node
-// is in idle mode" — the responder counts its peer active), its timing
+// UnsecuredSession.ts:36), so the responder counts its peer active; its timing
 // parameters are replaced by the initiator's (PaseServer.ts:160-163,
 // CaseServer.ts:151-155 `session.timingParameters`; Session.ts:261-266 stores
 // them), every received message refreshes the active timestamp

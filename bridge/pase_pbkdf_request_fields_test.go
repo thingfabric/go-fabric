@@ -65,14 +65,18 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // 32, UInt16, UInt16, Boolean); Schema.decode validates
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws
 // (packages/types/src/tlv/TlvObject.ts:253-262), an element of another
-// type throws (TlvNumber.ts:124-131, TlvBoolean.ts:22-24), a UInt16 above
+// type throws (packages/types/src/tlv/TlvNumber.ts:124-131,
+// packages/types/src/tlv/TlvBoolean.ts:22-24), a UInt16 above
 // 0xFFFF fails its bound (TlvNumber.ts:155); SecureChannelMessenger.decode
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),
-// read inside handlePairingRequest (PaseServer.ts:124, the read :150;
-// PaseMessenger.ts:37), whose throw is answered (PaseServer.ts:98-109,
-// cancelPairing :108) and counted as a failed attempt of the window
-// (:118-120 `pairingFailed`, DeviceCommissioner.ts:181-198, :251). Before this check the request without
+// read inside handlePairingRequest
+// (packages/protocol/src/session/pase/PaseServer.ts:150,
+// packages/protocol/src/session/pase/PaseMessenger.ts:37), whose throw is
+// answered (PaseServer.ts:102-108, cancelPairing) and counted as a failed
+// attempt of the window (PaseServer.ts:118-120, pairingFailed;
+// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199, bound at
+// DeviceCommissioner.ts:251). Before this check the request without
 // PasscodeID and HasPBKDFParameters was answered with a
 // PBKDFParamResponse: PasscodeID read as the default 0 and
 // HasPBKDFParameters as false.

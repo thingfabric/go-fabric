@@ -189,7 +189,7 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 
 // TestInteractionProtocolBridgeParityMatterJS ports the invoke cases of
 // matter.js packages/node/test/endpoint/server/InteractionProtocolTest.ts
-// at 862ad75f that need a scripted command server or a group message.
+// at effbe2151 that need a scripted command server or a group message.
 // matter.js scripts EventedOnOffServer through its onCalled/onOff$Changing
 // events; scriptedOnOff answers the same way through its extra commands.
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
@@ -228,8 +228,8 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2452-2465 at effbe2151: a command that
-	// answers with a status only runs and sends nothing.
+	// InteractionProtocolTest.ts:2452-2465 at effbe2151: a command
+	// without a response payload runs, and nothing is sent.
 	t.Run("sends no response under SuppressResponse when only a status is generated", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -263,7 +263,8 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2496-2511: a StatusResponseError(Busy) is the command's BUSY status.
+	// InteractionProtocolTest.ts:2496-2511 at effbe2151: a
+	// StatusResponseError(Busy) is the command's BUSY status.
 	t.Run("handles StatusResponseError gracefully", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -279,8 +280,9 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2665-2692 and :2694-2713: a group invoke that ran but whose command
-	// answered a non-success status reports AccessAllowed true, and the
+	// InteractionProtocolTest.ts:2665-2692 and
+	// InteractionProtocolTest.ts:2694-2713 at effbe2151: a group invoke that
+	// ran but whose command answered a non-success status reports AccessAllowed true, and the
 	// source address of its own message (Groupcast §11.27.7.6.3).
 	t.Run("group invoke reports accessAllowed:true when the dispatched command returns a non-Success status", func(t *testing.T) {
 		t.Parallel()

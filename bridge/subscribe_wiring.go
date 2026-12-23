@@ -744,8 +744,7 @@ func quieterAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID)
 
 // powerSourceBatteryQuietInterval is the throttle interval matter.js gives
 // PowerSource's BatPercentRemaining, BatTimeRemaining and
-// BatTimeToFullCharge: "According to specs changes to these attributes
-// should not occur more often than every 10 seconds"
+// BatTimeToFullCharge, where every other quieter attribute has a second
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34 at
 // effbe2151, minimumEmitInterval = Seconds(10)).
 const powerSourceBatteryQuietInterval = 10 * time.Second

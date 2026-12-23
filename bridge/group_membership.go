@@ -119,8 +119,10 @@ func (g *groupMembership) start(h groupHost, member multicastMember) {
 	s.reconcile()
 }
 
-// stop detaches the socket and leaves every address it joined: a socket left
-// with active memberships can hang on close (ServerGroupNetworking.ts:233-247).
+// stop detaches the socket and leaves every address it joined, before the
+// socket closes, as matter.js does
+// (packages/node/src/behavior/system/network/ServerGroupNetworking.ts:232-247 at
+// effbe2151).
 func (g *groupMembership) stop() {
 	g.mu.Lock()
 	s := g.socket
@@ -183,8 +185,8 @@ func (s *groupSocket) pass() {
 }
 
 // applyWanted leaves the addresses no group uses any more, joins the missing
-// ones and reports whether nothing is left to retry. An address stays joined
-// while any fabric's group uses it.
+// ones and reports whether nothing is left to retry. Two fabrics whose groups
+// share an address join it once.
 func (s *groupSocket) applyWanted() (settled bool) {
 	ctx, cancel := clock.WithTimeout(s.host.groupContext(), s.host.clk(), 5*time.Second)
 	defer cancel()
