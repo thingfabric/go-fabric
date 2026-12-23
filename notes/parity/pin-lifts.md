@@ -68,7 +68,9 @@ The first lift of the harness commit on its own (the matter.js pin stays effbe21
 (`chip-image.yml` run 50719777689); `CHIP_TEST_IMAGE_COMMIT` and both Dockerfile `CHIP_COMMIT`s at
 043d5633. Fixture runs 50727187584 (every group) and 50762851822 (the families the fixes touch).
 What it means here (Fable's verdicts: `notes/reads/2026-12-21-chip-043d5633-fact.md`, `-u3-fact.md`,
-`-u3-textread.md`):
+`-u3-textread.md`). The module's image was built again at the same commit and base on 2026-12-23,
+`sha256:69da7e65…`: with all-devices-app, fabric-admin, fabric-bridge-app, the lighting app without a
+UniqueID and the Python packages ndeflib and pyscard, which bring the seven NFC cases into the test descriptor:
 
 - Module fixes the new cases showed: DiagnosticLogs RetrieveLogsRequest answers INVALID_COMMAND for an
   Intent/RequestedProtocol outside its enum (TC-DLOG-2.1, now a Python case); FanControl Step Increase from

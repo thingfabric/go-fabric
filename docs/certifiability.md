@@ -69,7 +69,8 @@ kernel modules and stay weekly, outside that gate.
 - **The harness** is the module's own image (`ghcr.io/thingfabric/go-fabric-chip`,
   `internal/chiptool/image`, built by `chip-image.yml`): matter.js's CHIP image
   (`ghcr.io/matter-js/chip`, the Makefile's `CHIP_BASE_IMAGE`) plus chip's
-  jf-admin-app, jf-control-app and Push AV server, pinned by digest in the
+  jf-admin-app, jf-control-app, all-devices-app, fabric-synchronization apps
+  and Push AV server, pinned by digest in the
   Makefile (`CHIP_TEST_IMAGE`) together with the CHIP commit it was built from
   (`CHIP_TEST_IMAGE_COMMIT`). It carries chip-tool,
   the YAML runner and the Python `TC_*` cases at that commit; the run uses the
@@ -831,13 +832,6 @@ TestChipPythonCasesCovered, `make chipcases-check`). They are counted in no colu
 
 | Case | Class | Reason |
 | --- | --- | --- |
-| DD/1.5 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| DD/3.23 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| DD/3.24 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| DD/3.25 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| DD/3.26 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| DD/3.27 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
-| IDM/10.7 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
 
 ### Cases that pass with a recorded gap
 
