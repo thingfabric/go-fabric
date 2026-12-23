@@ -201,6 +201,7 @@ connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.
 connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h	2021 Project CHIP Authors
 connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	2024 Project CHIP Authors
 connectedhomeip	src/protocols/secure_channel/tests/TestCASESession.cpp	2021 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_ECOINFO_2_1.py	2024 Project CHIP Authors
 connectedhomeip	src/setup_payload/AdditionalDataPayloadGenerator.cpp	2021 Project CHIP Authors
 connectedhomeip	src/setup_payload/AdditionalDataPayloadGenerator.h	2021 Project CHIP Authors
 connectedhomeip	src/setup_payload/tests/TestAdditionalDataPayload.cpp	2021-2022 Project CHIP Authors

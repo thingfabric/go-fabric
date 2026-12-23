@@ -509,6 +509,7 @@ internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/xml.ts	48-63, 65
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/by-design.ts	22-31, 331	portion	the statements of the lines
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	90-106, 108-143, 145-164, 166-240, 242-305, 307-340, 342-386, 388-431, 534-576, 584-616, 624-638, 646-695, 697-738, 740-747, 840-854, 881-900, 951-973, 998-1000, 1002-1004	portion	the statements of the lines
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/values.ts	10, 61-90	portion	the statements of the lines
+internal/chiptool/fabricsync_test.go	connectedhomeip	src/python_testing/TC_ECOINFO_2_1.py	122-141	portion	the statements of the lines
 internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts	372-387	portion	the checks of an absence and their order
 internal/dclcert/dclcert.go	matter.js	packages/general/src/crypto/Pem.ts	44-72	portion	the decoding of a PEM block, statement by statement
 internal/der/der.go	matter.js	packages/general/src/codec/DerCodec.ts	167-172, 429-463	portion	the reading of tag and length and the node it yields
