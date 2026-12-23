@@ -65,6 +65,12 @@ var commonNames = words("close start stop string get set new init reset run add 
 
 func normal(name string) string { return strings.ToLower(strings.TrimLeft(name, "#_$")) }
 
+// SameName reports whether two functions have one name, one that says something.
+func SameName(a, b string) bool {
+	n := normal(a)
+	return len(n) > 3 && n == normal(b) && !commonNames[n]
+}
+
 // Names is what two files have in common by the names of their functions.
 type Names struct{ Common, Private, Source int }
 

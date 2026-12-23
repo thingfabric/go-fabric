@@ -21,9 +21,12 @@ import (
 // parallel is a source file a file of the module is closely parallel to.
 type parallel struct {
 	Source, File string
-	// By are the measures that say so: "names", "bodies" or "names, bodies".
+	// By are the measures that say so, by commas: "names", "bodies", "order".
 	By string
 }
+
+// byOrder names the measure of follows.go.
+const byOrder = "order"
 
 func (p parallel) place() string { return p.Source + " " + p.File }
 
@@ -32,6 +35,10 @@ type reference struct {
 	files []structure.Source
 	// byBase are the files that are no test, by base name.
 	byBase map[string][]string
+	// byName are all of them, tests too, by base name.
+	byName map[string][]string
+	// orders are the orders the protocol gives: messages, by their types.
+	orders []any
 	// source is the project of each first part of a name.
 	source map[string]fileheader.Source
 	// index and functions are of all of them, once parallels has run.
@@ -40,7 +47,7 @@ type reference struct {
 }
 
 func newReference() *reference {
-	return &reference{byBase: map[string][]string{}, source: map[string]fileheader.Source{}}
+	return &reference{byBase: map[string][]string{}, byName: map[string][]string{}, source: map[string]fileheader.Source{}}
 }
 
 func (r *reference) add(src fileheader.Source, name, text string) {
@@ -50,6 +57,10 @@ func (r *reference) add(src fileheader.Source, name, text string) {
 	full := src.String() + "/" + name
 	r.source[src.String()] = src
 	r.files = append(r.files, structure.Source{Name: full, Text: text})
+	r.byName[path.Base(name)] = append(r.byName[path.Base(name)], full)
+	if strings.Contains(text, "enum") {
+		r.orders = append(r.orders, messageOrders(text)...)
+	}
 	if !isSourceTest(name) && !strings.Contains(name, ".test.") {
 		r.byBase[path.Base(name)] = append(r.byBase[path.Base(name)], full)
 	}
@@ -90,6 +101,11 @@ func (r *reference) parallels(root string, names []string, tree *fileheader.Tree
 		carried[f][found[i].from.source.String()+"/"+found[i].from.file] = true
 	}
 	r.index, r.functions = structure.NewIndex(r.files)
+	model, err := readModel(root)
+	if err != nil {
+		return nil, err
+	}
+	orders := structure.NewOrders([]any{model, r.orders})
 	var files []string
 	for _, name := range names {
 		if structure.Readable(name) && tree.Has(name) && !tree.Verdict(name).Generated {
@@ -106,8 +122,8 @@ func (r *reference) parallels(root string, names []string, tree *fileheader.Tree
 		}
 		mine := structure.Functions(name, string(raw))
 		by := map[string][]string{}
+		blocks, _ := tree.Blocks(name) // read whole, or the measurement of its text says so
 		if !strings.HasSuffix(name, "_test.go") {
-			blocks, _ := tree.Blocks(name) // read whole, or the measurement of its text says so
 			candidates := r.named(blocks)
 			for full := range carried[name] {
 				if base := path.Base(full); slices.Contains(r.byBase[base], full) {
@@ -122,6 +138,9 @@ func (r *reference) parallels(root string, names []string, tree *fileheader.Tree
 		}
 		for full := range r.index.ByBodies(mine) {
 			by[full] = append(by[full], "bodies")
+		}
+		for full := range r.follows(name, string(raw), blocks, orders) {
+			by[full] = append(by[full], byOrder)
 		}
 		for full, measures := range by {
 			src, file, _ := strings.Cut(full, "/")

@@ -5,6 +5,8 @@
 
 // Structure: parallel to packages/model/src/logic/device-types/DeviceTypeConformance.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/model/src/logic/device-types/ResolvedEndpoint.ts (matter.js) — pin lifts are followed function by function.
+
 package endpoint
 
 import (

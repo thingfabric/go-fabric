@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp (connectedhomeip) — pin lifts are followed function by function.
+
+// Structure: parallel to examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package main
 
 import (

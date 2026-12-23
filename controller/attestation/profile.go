@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/protocol/src/certificate/kinds/AttestationCertificates.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/protocol/src/certificate/kinds/Certificate.ts (matter.js) — pin lifts are followed function by function.
+
 package attestation
 
 // The DAC and PAI certificate profile (Matter Core §6.2.2.3, §6.2.2.4) as

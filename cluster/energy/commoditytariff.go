@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp (connectedhomeip) — pin lifts are followed function by function.
+
+// Structure: parallel to src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package energy
 
 import (

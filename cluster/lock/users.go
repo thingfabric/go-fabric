@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/node/src/behaviors/door-lock/DoorLockServer.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/node/src/behaviors/door-lock/LockAuth.ts (matter.js) — pin lifts are followed function by function.
+
 package lock
 
 import (

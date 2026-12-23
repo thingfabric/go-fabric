@@ -156,6 +156,7 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/core/time_synchronization_client.go` | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
 | `cluster/core/time_synchronization_features.go` | `src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp` | 2023 Project CHIP Authors |
 |  | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
+| `cluster/core/wifi_network_diagnostics.go` | `src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp` | Project CHIP Authors |
 | `cluster/energy/commoditymetering.go` | `src/app/clusters/commodity-metering-server/CommodityMeteringCluster.cpp` | 2026 Project CHIP Authors |
 | `cluster/energy/commodityprice.go` | `src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/commodity-price-server/CommodityPriceCluster.h` | 2026 Project CHIP Authors |

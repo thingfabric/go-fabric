@@ -6,6 +6,7 @@ client/jcm/trust.go	src/credentials/jcm/TrustVerification.cpp,src/credentials/jc
 client/jcm/trust_chip_test.go	src/credentials/tests/jcm/TestTrustVerification.cpp
 client/jcm/vendorid.go	src/credentials/jcm/VendorIdVerificationClient.cpp,src/credentials/jcm/VendorIdVerificationClient.h
 client/jcm/vendorid_chip_test.go	src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp
+cluster/boolcfg/boolcfg.go	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp
 cluster/camera/avsettings.go	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementConstants.h,src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp,src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h
 cluster/camera/avsettings_chip_test.go	src/app/clusters/camera-av-settings-user-level-management-server/tests/TestCameraAvSettingsUserLevelManagementCluster.cpp
 cluster/camera/avstream.go	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp,src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp,src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h
@@ -36,6 +37,7 @@ cluster/core/time_synchronization_chip_test.go	src/app/clusters/time-synchroniza
 cluster/core/time_synchronization_client.go	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp
 cluster/core/time_synchronization_client_test.go	src/app/clusters/time-synchronization-server/tests/TestTimeSynchronizationCluster.cpp
 cluster/core/time_synchronization_features.go	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp,src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp
+cluster/core/wifi_network_diagnostics.go	src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp
 cluster/energy/commodityprice.go	src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp
 cluster/energy/commoditytariff.go	src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp,src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h,src/app/clusters/commodity-tariff-server/CommodityTariffConsts.h,src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp
 cluster/energy/devicemanagement.go	examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp,src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp
@@ -111,6 +113,7 @@ secure/mattercert/decode.go	src/controller/CHIPDeviceController.cpp
 secure/sigma/fabric_parity_matterjs_test.go	src/protocols/secure_channel/tests/TestCASESession.cpp
 secure/sigma/ipk_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
 store/fabric_parity_test.go	src/credentials/tests/TestFabricTable.cpp
+thread/otbr/borderrouter.go	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp
 thread/otbr/live_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp
 thread/view.go	src/lib/support/ThreadOperationalDataset.cpp,src/lib/support/ThreadOperationalDataset.h
 thread/view_test.go	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp

@@ -5,6 +5,8 @@
 
 // Structure: parallel to examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp (connectedhomeip) — the protocol fixes its steps.
 
+// Structure: parallel to examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package main
 
 import (

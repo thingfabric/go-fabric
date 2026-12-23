@@ -298,7 +298,9 @@ func (s *standing) structure(name string) (cell, error) {
 	declared := s.tree.Declarations(name)
 	for _, d := range declared {
 		at := d.Source.String() + " " + d.File
-		if _, found := left[at]; !found && !slices.ContainsFunc(s.tree.Compared().Of(name, d.Source, d.File), isPortion) {
+		_, found := left[at]
+		found = found || slices.ContainsFunc(s.parallels[name], func(p parallel) bool { return p.place() == at })
+		if !found && !slices.ContainsFunc(s.tree.Compared().Of(name, d.Source, d.File), isPortion) {
 			return cell{open, fmt.Sprintf("line %d declares the structure of %s, and neither a measure nor a read finds it", d.Line, d.File)}, nil
 		}
 		if test := d.HeldBy(); test != "" && !s.tree.HasTest(test) {
@@ -306,13 +308,7 @@ func (s *standing) structure(name string) (cell, error) {
 		}
 		delete(left, at)
 	}
-	if s.class(name) == fileheader.ClassPortedTest { // the port says so
-		for at := range left {
-			if src, file, _ := strings.Cut(at, " "); s.tree.NamesFile(name, src, file) {
-				delete(left, at)
-			}
-		}
-	}
+	s.dropSaid(name, left, row, ok)
 	switch {
 	case len(left) == 0 && len(declared) > 0:
 		return cell{measured, "declared"}, nil
@@ -322,11 +318,36 @@ func (s *standing) structure(name string) (cell, error) {
 		return cell{read, "read as " + string(row.Class)}, nil
 	case len(left) == 0:
 		return cell{measured, "below the thresholds, not read"}, nil
-	case ok && row.Class != fileheader.ClassParallel && row.Reason != "":
+	case ok && row.Class != fileheader.ClassParallel && row.Reason != "" && !slices.ContainsFunc(sortedKeys(left), func(at string) bool { return strings.Contains(left[at], byOrder) }):
 		return cell{read, row.Reason}, nil
 	}
 	at := sortedKeys(left)[0]
 	return cell{open, fmt.Sprintf("it follows %s, %s, and does not say so. %s", at, left[at], ruleFour(at))}, nil
+}
+
+// dropSaid takes out of left what name says of itself: a test names the test
+// file whose cases it has, and the row of its read, when it is current, says of a
+// source file why name does not follow it.
+func (s *standing) dropSaid(name string, left map[string]string, row fileheader.ReadRow, current bool) {
+	ported := s.class(name) == fileheader.ClassPortedTest
+	for at, by := range left {
+		src, file, _ := strings.Cut(at, " ")
+		order := strings.Contains(by, byOrder)
+		if (ported && !order || isTestFile(name) && isTestSource(file)) && s.tree.NamesFile(name, src, file) ||
+			order && current && strings.Contains(row.Reason, path.Base(file)) {
+			delete(left, at)
+		}
+	}
+}
+
+// isTestFile reports whether a file of the module is a test, isTestSource
+// whether one of a source is.
+func isTestFile(name string) bool {
+	return strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/testdata/")
+}
+
+func isTestSource(name string) bool {
+	return isSourceTest(name) || strings.Contains(name, ".test.")
 }
 
 // shellStructure is the state of a shell script: only a read closes it.

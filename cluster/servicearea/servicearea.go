@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/service-area/ServiceAreaServer.ts (matter.js) — pin lifts are followed function by function.
+
 // Package servicearea contains the Matter ServiceArea cluster server
 // (0x0150): the areas a robotic vacuum cleaner (or any device that serves
 // areas) knows, the maps they lie on, which of them a controller selected,

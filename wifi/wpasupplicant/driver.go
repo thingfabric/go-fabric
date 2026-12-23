@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2019 Nest Labs, Inc, Copyright 2025 NXP, Apache-2.0.
 
+// Structure: parallel to src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package wpasupplicant
 
 import (

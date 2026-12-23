@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/ota/OtaImageReader.ts (matter.js) — pin lifts are followed function by function.
+
 // Package otaimage reads and writes Matter OTA software image files
 // (Matter Core §11.21.2): a fixed little-endian prefix — file identifier
 // 0x1BEEF11E (uint32), total size (uint64), header size (uint32) — then the

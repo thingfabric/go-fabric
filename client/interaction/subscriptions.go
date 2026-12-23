@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/protocol/src/action/client/subscription/ClientSubscriptions.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/protocol/src/action/client/subscription/PeerSubscription.ts (matter.js) — pin lifts are followed function by function.
+
 package interaction
 
 import (

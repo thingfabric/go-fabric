@@ -3,6 +3,8 @@
 
 // Structure: parallel to examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp (connectedhomeip) — pin lifts are followed function by function.
 
+// Structure: parallel to src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package energy
 
 import (

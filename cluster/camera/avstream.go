@@ -3,6 +3,8 @@
 
 // Structure: parallel to src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
 
+// Structure: parallel to examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package camera
 
 import (

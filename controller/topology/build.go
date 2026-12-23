@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/ws-controller/src/controller/NetworkTopologyService.ts (matterjs-server) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/ws-client/src/topology/topology-utils.ts (matterjs-server) — pin lifts are followed function by function.
+
 package topology
 
 import (

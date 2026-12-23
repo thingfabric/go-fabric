@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts (matter.js) — the protocol fixes its steps.
+
 package bdx
 
 import (

@@ -1,112 +1,365 @@
 # path	source	source file	measured by
-bdx/messenger.go	matter.js	packages/protocol/src/bdx/BdxMessenger.ts	names
-binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	names
-client/discovery/name.go	matter.js	packages/general/src/net/dns-sd/DnssdName.ts	names
-client/discovery/service.go	matter.js	packages/general/src/net/dns-sd/IpService.ts	names
-client/discovery/session.go	matter.js	packages/node/src/behavior/system/controller/discovery/Discovery.ts	names
-client/discovery/status.go	matter.js	packages/general/src/net/dns-sd/IpServiceStatus.ts	names
-client/discovery/txt_data_parity_matterjs_test.go	matter.js	packages/protocol/test/common/DiscoveryDataTest.ts	bodies
-client/exchange/exchange.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	names
-client/exchange/session.go	matter.js	packages/protocol/src/session/NodeSession.ts	names
+bdx/designator.go	matter.js	packages/protocol/src/bdx/FileDesignator.ts	order
+bdx/messages.go	matter.js	packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts	order
+bdx/messenger.go	matter.js	packages/protocol/src/bdx/BdxMessenger.ts	names, order
+bdx/otaimage/otaimage.go	matter.js	packages/protocol/src/ota/OtaImageReader.ts	order
+bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	order
+bdx/responder.go	matter.js	packages/protocol/src/bdx/BdxSession.ts	order
+bdx/session.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	order
+binding/manager_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingManagerTest.ts	order
+binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	names, order
+ble/bluez/central_linux.go	matter.js	packages/nodejs-ble/src/NobleBleClient.ts	order
+ble/bluez/peripheral_linux.go	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	order
+ble/bluez/peripheral_linux.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	order
+bridge/bridge.go	matter.js	packages/protocol/src/session/NodeSession.ts	order
+bridge/conn.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	order
+bridge/handlers.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	order
+bridge/securechannel_router.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	order
+bridge/session_routes.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	order
+bridge/subscribe_report.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	order
+client/discovery/name.go	matter.js	packages/general/src/net/dns-sd/DnssdName.ts	names, order
+client/discovery/names.go	matter.js	packages/general/src/net/dns-sd/DnssdNames.ts	order
+client/discovery/scanner.go	matter.js	packages/protocol/src/mdns/CommissionableMdnsScanner.ts	order
+client/discovery/service.go	matter.js	packages/general/src/net/dns-sd/IpService.ts	names, order
+client/discovery/session.go	matter.js	packages/node/src/behavior/system/controller/discovery/Discovery.ts	names, order
+client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/ContinuousDiscovery.ts	order
+client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/InstanceDiscovery.ts	order
+client/discovery/session_kinds.go	matter.js	packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts	order
+client/discovery/status.go	matter.js	packages/general/src/net/dns-sd/IpServiceStatus.ts	names, order
+client/discovery/txt_data_parity_matterjs_test.go	matter.js	packages/protocol/test/common/DiscoveryDataTest.ts	bodies, order
+client/discovery/window_change_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/CommissionableMdnsScannerWindowChangeTest.ts	order
+client/exchange/exchange.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	names, order
+client/exchange/manager.go	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	order
+client/exchange/manager.go	matter.js	packages/protocol/src/session/SessionManager.ts	order
+client/exchange/session.go	matter.js	packages/protocol/src/session/NodeSession.ts	names, order
 client/exchange/session.go	matter.js	packages/protocol/src/session/Session.ts	names
+client/exchange/session.go	matter.js	packages/protocol/src/session/UnsecuredSession.ts	order
+client/handshake/server.go	matter.js	packages/protocol/src/session/case/CaseServer.ts	order
+client/interaction/attribute_data_decoder_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/interaction/AttributeDataDecoderTest.ts	order
+client/interaction/client_interaction_subscribe_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts	order
+client/interaction/event_data_decoder_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/interaction/EventDataDecoderTest.ts	order
 client/interaction/input_chunk_timestamps_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/InputChunkTest.ts	bodies
-client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	names
-client/interaction/report.go	matter.js	packages/protocol/src/action/client/InputChunk.ts	names
-client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	names
+client/interaction/invoke_batcher.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	order
+client/interaction/provider.go	matter.js	packages/protocol/src/peer/PeerExchangeProvider.ts	order
+client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	names, order
+client/interaction/report.go	matter.js	packages/protocol/src/action/client/InputChunk.ts	names, order
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	names, order
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/PeerSubscription.ts	order
+client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	order
 client/interaction/sustained_icd_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts	bodies
-client/peer/peer.go	matter.js	packages/protocol/src/peer/Peer.ts	names
-client/peer/reboot_armer_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/RebootResubscribeArmerTest.ts	bodies
+client/interaction/sustained_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts	order
+client/interaction/write_chunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	order
+client/peer/initial_contact_schedule_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/InitialContactScheduleTest.ts	order
+client/peer/monitor.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	order
+client/peer/network.go	matter.js	packages/protocol/src/peer/NetworkProfile.ts	order
+client/peer/peer.go	matter.js	packages/protocol/src/peer/Peer.ts	names, order
+client/peer/reboot_armer_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/RebootResubscribeArmerTest.ts	bodies, order
+client/peer/set.go	matter.js	packages/protocol/src/peer/PeerSet.ts	order
+cluster/boolcfg/boolcfg.go	connectedhomeip	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp	order
+cluster/camera/avsettings.go	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp	order
 cluster/camera/avsettings_chip_test.go	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/tests/TestCameraAvSettingsUserLevelManagementCluster.cpp	bodies
-cluster/camera/avstream.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	names
-cluster/camera/avstream_chip_test.go	connectedhomeip	src/app/clusters/camera-av-stream-management-server/tests/TestCameraAVStreamManagementCluster.cpp	bodies
-cluster/camera/zone.go	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	names
-cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	names
+cluster/camera/avstream.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	names, order
+cluster/camera/avstream.go	connectedhomeip	src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp	order
+cluster/camera/avstream_chip_test.go	connectedhomeip	src/app/clusters/camera-av-stream-management-server/tests/TestCameraAVStreamManagementCluster.cpp	bodies, order
+cluster/camera/chime.go	connectedhomeip	src/app/clusters/chime-server/ChimeCluster.cpp	order
+cluster/camera/provider.go	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp	order
+cluster/camera/provider_chip_test.go	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/tests/TestWebRTCTransportProviderCluster.cpp	order
+cluster/camera/pushtransport.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp	order
+cluster/camera/pushtransport_chip_test.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp	order
+cluster/camera/pushtransport_chip_test.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp	order
+cluster/camera/requestor.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	order
+cluster/camera/streams.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	order
+cluster/camera/zone.go	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	names, order
+cluster/camera/zone_chip_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp	order
+cluster/camera/zone_chip_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementClusterBackwardsCompatibility.cpp	order
+cluster/camera/zone_geometry.go	matter.js	packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts	order
+cluster/camera/zone_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/zone-management/ZoneManagementServerTest.ts	order
+cluster/closure/closurecontrol_features_chip_test.go	connectedhomeip	src/app/clusters/closure-control-server/tests/TestClosureControlCluster.cpp	order
+cluster/core/basic_information.go	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	order
+cluster/core/commissioner_control.go	connectedhomeip	examples/fabric-sync/bridge/CommissionerControlDelegate.cpp	order
+cluster/core/configuration_version_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts	order
+cluster/core/descriptor_parity_test.go	matter.js	packages/node/test/behaviors/descriptor/DescriptorServerTest.ts	order
+cluster/core/diagnostic_logs.go	connectedhomeip	src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp	order
+cluster/core/ecosystem_information.go	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp	order
+cluster/core/general_diagnostics.go	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	order
+cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	order
+cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	names, order
+cluster/core/groupcast_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/groupcast/GroupcastServerTest.ts	order
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	names
-cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	names
+cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	names, order
+cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	order
+cluster/core/network_commissioning_thread_test.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	order
 cluster/core/operational_credentials.go	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	names
-cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	names
-cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names
+cluster/core/operational_credentials_parity_test.go	matter.js	packages/protocol/test/fabric/FabricManagerTest.ts	order
+cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	names, order
+cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names, order
 cluster/core/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	names
-cluster/core/ota_requestor_query.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	names
+cluster/core/ota_requestor_query.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	names, order
 cluster/core/ota_software_update_requestor.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	names
-cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names
+cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names, order
+cluster/core/scenes_attributes.go	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	order
 cluster/core/scenes_management.go	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	names
-cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp	names
-cluster/jointfabric/commissionee.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	names
-cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	names
+cluster/core/time_synchronization_features.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	order
+cluster/core/wifi_network_diagnostics.go	connectedhomeip	src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp	order
+cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	order
+cluster/energy/commodityprice.go	connectedhomeip	src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp	order
+cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp	order
+cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp	order
+cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp	names, order
+cluster/energy/devicemanagement.go	connectedhomeip	src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp	order
+cluster/energy/evse.go	connectedhomeip	examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp	order
+cluster/energy/evse.go	connectedhomeip	src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp	order
+cluster/jointfabric/administrator.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	order
+cluster/jointfabric/commissionee.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	names, order
+cluster/jointfabric/datastore.go	connectedhomeip	src/app/server/JointFabricDatastore.h	order
+cluster/jointfabric/datastore_chip_test.go	connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	order
+cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricDatastore.cpp	names, order
+cluster/jointfabric/datastore_rules_test.go	connectedhomeip	src/app/server/JointFabricDatastore.h	order
+cluster/jointfabric/datastore_sync_chip_test.go	connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	order
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	names
+cluster/levelcontrol/levelcontrol_server_test.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
+cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.cpp	order
+cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
+cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/level-control/LevelControlServerTest.ts	order
+cluster/levelcontrol/native.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
+cluster/levelcontrol/scenes.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
+cluster/levelcontrol/transitions.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
 cluster/light/colorcontrol_commands.go	connectedhomeip	src/app/clusters/color-control-server/ColorControlCluster.cpp	names
-cluster/light/colorcontrol_commands.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names
-cluster/light/colorcontrol_transitions.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names
+cluster/light/colorcontrol_commands.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names, order
+cluster/light/colorcontrol_modes.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	order
+cluster/light/colorcontrol_transitions.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names, order
+cluster/lock/credentials.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts	order
+cluster/lock/credentials.go	matter.js	packages/node/src/behaviors/door-lock/LockAuth.ts	order
+cluster/lock/doorlock_server.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts	order
+cluster/lock/doorlockserver_harness_test.go	matter.js	packages/node/test/behaviors/door-lock/DoorLockServerTest.ts	order
+cluster/lock/schedules.go	matter.js	packages/node/src/behaviors/door-lock/LockSchedule.ts	order
+cluster/lock/users.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts	order
+cluster/lock/users.go	matter.js	packages/node/src/behaviors/door-lock/LockAuth.ts	order
+cluster/netinfra/wifimgmt.go	connectedhomeip	src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h	order
+cluster/netinfra/wifimgmt_chip_test.go	connectedhomeip	src/app/clusters/wifi-network-management-server/tests/TestWiFiNetworkManagementCluster.cpp	order
 cluster/onoff/onoffserver_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/on-off/OnOffServerTest.ts	bodies
-cluster/onoff/server.go	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	names
-cluster/spec/colorcontrol/colorconversion.go	matter.js	packages/node/src/behaviors/color-control/ColorConversionUtils.ts	names, bodies
+cluster/onoff/server.go	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	names, order
+cluster/sensing/ambient.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp	order
+cluster/sensing/ambient_chip_test.go	connectedhomeip	src/app/clusters/ambient-context-sensing-server/tests/TestAmbientContextSensingCluster.cpp	order
+cluster/sensing/occupancy_chip_test.go	connectedhomeip	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp	order
+cluster/servicearea/servicearea.go	matter.js	packages/node/src/behaviors/service-area/ServiceAreaServer.ts	order
+cluster/spec/colorcontrol/colorconversion.go	matter.js	packages/node/src/behaviors/color-control/ColorConversionUtils.ts	names, bodies, order
 cluster/spec/colorcontrol/colorconversion_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts	bodies
-cluster/spec/redact.go	matter.js	packages/model/src/logic/SecretRedaction.ts	names
+cluster/spec/redact.go	matter.js	packages/model/src/logic/SecretRedaction.ts	names, order
 cluster/specserver/conformance_parity_matterjs_test.go	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	bodies
-cluster/switch/switch_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/switch/SwitchServerTest.ts	bodies
+cluster/specserver/value_patcher_parity_matterjs_test.go	matter.js	packages/node/test/behavior/state/managed/values/ValuePatcherTest.ts	order
+cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	order
+cluster/switch/switch_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/switch/SwitchServerTest.ts	bodies, order
+cluster/thermo/atomic.go	matter.js	packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts	order
+cluster/thermo/events.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
 cluster/thermo/events_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/ThermostatEventsTest.ts	bodies
+cluster/thermo/preset_helpers_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/preset-helpers.ts	order
+cluster/thermo/presets.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
+cluster/thermo/schedules.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
 cluster/thermo/schedules_atomic_write_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts	bodies
-cluster/thermo/setpoints.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	names
+cluster/thermo/schedules_chip_test.go	connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp	order
+cluster/thermo/schedules_write.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
+cluster/thermo/setpoints.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	names, order
+cluster/thermo/suggestions.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
 cluster/thermo/thermostat_behavior_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts	bodies
-cluster/transition/transition.go	matter.js	packages/node/src/behavior/Transitions.ts	names
+cluster/thermo/thermostat_server.go	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	order
+cluster/threadbr/helpers_test.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	order
+cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp	order
+cluster/tls/certificates.go	connectedhomeip	src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp	order
+cluster/tls/certificates_chip_test.go	connectedhomeip	src/app/clusters/tls-certificate-management-server/tests/TestTLSCertificateManagementCluster.cpp	order
+cluster/tls/client_chip_test.go	connectedhomeip	src/app/clusters/tls-client-management-server/tests/TestTLSClientManagementCluster.cpp	order
+cluster/transition/transition.go	matter.js	packages/node/src/behavior/Transitions.ts	names, order
+cluster/valve/valve_server.go	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	order
+controller/attestation/attestationcertificateprofile_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	order
+controller/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	order
+controller/attestation/cdsigners.go	matter.js	packages/protocol/src/certificate/CdSigners.ts	order
+controller/attestation/cdsigners_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CdSignersTest.ts	order
 controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies
-controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	names
+controller/attestation/chipvectors_test.go	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	order
+controller/attestation/deviceattestationvalidatorchipcd_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorChipCdTest.ts	order
+controller/attestation/nocsrvalidator_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/NocsrValidatorTest.ts	order
+controller/attestation/profile.go	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	order
+controller/attestation/profile.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	order
+controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	names, order
+controller/ble/channel_parity_matterjs_test.go	matter.js	packages/nodejs-ble/test/NobleBleChannelTest.ts	order
+controller/ble/scanner.go	matter.js	packages/protocol/src/common/BleScanner.ts	order
+controller/ble/scanner_parity_matterjs_test.go	matter.js	packages/protocol/test/common/BleScannerTest.ts	order
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	order
 controller/camera/client_io.go	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	names
-controller/camera/manager.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names
-controller/camera/manager_session.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names
+controller/camera/commands_errors_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraCommandsTest.ts	order
+controller/camera/field_ranges.go	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	order
+controller/camera/leases.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	order
+controller/camera/manager.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names, order
+controller/camera/manager_audio.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	order
+controller/camera/manager_fixtures_internal_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	order
+controller/camera/manager_session.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names, order
 controller/camera/manager_slice_a_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/manager_slice_b_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/manager_slice_c_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/manager_slice_d_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/policy_sdp.go	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	names, bodies
-controller/camera/policy_sdp_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SdpConstraintsTest.ts	bodies
-controller/camera/policy_snapshot.go	matterjs-server	packages/ws-controller/src/camera/snapshotPolicy.ts	names, bodies
-controller/camera/policy_snapshot_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SnapshotPolicyTest.ts	bodies
-controller/camera/policy_stream.go	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	names, bodies
-controller/camera/policy_stream_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/StreamPolicyTest.ts	bodies
-controller/camera/policy_stream_search.go	matterjs-server	packages/ws-controller/src/camera/videoWindowSearch.ts	names, bodies
-controller/camera/policy_stream_search_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/VideoWindowSearchTest.ts	bodies
-controller/camera/registry.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	names
-controller/camera/session_watch.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts	names, bodies
+controller/camera/manager_slice_b_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies, order
+controller/camera/manager_slice_c_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies, order
+controller/camera/manager_slice_d_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies, order
+controller/camera/manager_video.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	order
+controller/camera/policy_overlay.go	matterjs-server	packages/ws-controller/src/camera/overlayPolicy.ts	order
+controller/camera/policy_overlay_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/OverlayPolicyTest.ts	order
+controller/camera/policy_sdp.go	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	names, bodies, order
+controller/camera/policy_sdp_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SdpConstraintsTest.ts	bodies, order
+controller/camera/policy_snapshot.go	matterjs-server	packages/ws-controller/src/camera/snapshotPolicy.ts	names, bodies, order
+controller/camera/policy_snapshot_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SnapshotPolicyTest.ts	bodies, order
+controller/camera/policy_stream.go	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	names, bodies, order
+controller/camera/policy_stream_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/StreamPolicyTest.ts	bodies, order
+controller/camera/policy_stream_search.go	matterjs-server	packages/ws-controller/src/camera/videoWindowSearch.ts	names, bodies, order
+controller/camera/policy_stream_search_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/VideoWindowSearchTest.ts	bodies, order
+controller/camera/provider_arguments.go	matterjs-server	packages/ws-controller/src/camera/webRtcProviderArguments.ts	order
+controller/camera/provider_arguments_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcProviderArgumentsTest.ts	order
+controller/camera/provider_sessions.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	order
+controller/camera/provider_sessions_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcProviderSessionsTest.ts	order
+controller/camera/registry.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	names, order
+controller/camera/registry.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionTracking.ts	order
+controller/camera/registry_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SessionRegistryClientKeyTest.ts	order
+controller/camera/service.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	order
+controller/camera/session.go	matterjs-server	packages/ws-controller/src/camera/cameraCommands.ts	order
+controller/camera/session.go	matterjs-server	packages/ws-controller/src/server/startingSessionSignalling.ts	order
+controller/camera/session_streams_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcSessionStreamsTest.ts	order
+controller/camera/session_watch.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts	names, bodies, order
 controller/camera/session_watch_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcProviderSessionWatchTest.ts	bodies
+controller/camera/state.go	matterjs-server	packages/ws-controller/src/camera/devicePolicy.ts	order
 controller/camera/video_allocate_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraVideoAllocateTest.ts	bodies
-controller/camera/wire_names.go	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	names
-controller/client/client_chunked_write_parity_matterjs_test.go	matter.js	packages/node/test/node/ClientChunkedWriteTest.ts	bodies
-controller/client/icd.go	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	names, bodies
+controller/camera/wire_names.go	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	names, order
+controller/client/addresses.go	matter.js	packages/node/src/node/client/Peers.ts	order
+controller/client/cache.go	matter.js	packages/node/src/storage/client/DatasourceCache.ts	order
+controller/client/client_bridge_structure_parity_matterjs_internal_test.go	matter.js	packages/node/test/node/ClientBridgeStructureTest.ts	order
+controller/client/client_chunked_write_parity_matterjs_test.go	matter.js	packages/node/test/node/ClientChunkedWriteTest.ts	bodies, order
+controller/client/client_node_parity_matterjs_internal_test.go	matter.js	packages/node/test/node/ClientNodeTest.ts	order
+controller/client/icd.go	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	names, bodies, order
 controller/client/icd_hold_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/icd/IcdMultiAdminErrorTest.ts	bodies
+controller/client/interact.go	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts	order
+controller/client/network.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	order
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	matter.js	packages/node/test/behavior/system/commissioning/RemoteDescriptorTest.ts	bodies
-controller/client/structure.go	matter.js	packages/node/src/node/client/ClientStructure.ts	names, bodies
-controller/commissioner/commissioner.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	names
+controller/client/scope.go	matter.js	packages/protocol/src/action/client/ReadScope.ts	order
+controller/client/structure.go	matter.js	packages/node/src/node/client/ClientStructure.ts	names, bodies, order
+controller/commissioner/commissioner.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	names, order
+controller/commissioner/connection.go	matter.js	packages/protocol/src/peer/CommissioningConnection.ts	order
 controller/commissioner/connection_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/CommissioningConnectionTest.ts	bodies
-controller/commissioner/flow.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names
-controller/commissioner/network.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names
-controller/commissioner/noc_update.go	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	names
-controller/dcl/certstore.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
-controller/dcl/revocation.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
-controller/internal/updates/provider.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names
-dcl/client_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclClientTest.ts	bodies
-endpoint/descriptor_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/descriptor/DescriptorServerTest.ts	bodies
-endpoint/devicetype_conformance.go	matter.js	packages/model/src/logic/device-types/ConditionAssertions.ts	names, bodies
-endpoint/devicetype_conformance.go	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	names, bodies
-examples/reference-bridge/camera.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp	names
-examples/reference-bridge/camera.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	names
+controller/commissioner/fabricauthority.go	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	order
+controller/commissioner/flow.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names, order
+controller/commissioner/jcm.go	connectedhomeip	src/controller/jcm/DeviceCommissioner.cpp	order
+controller/commissioner/network.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names, order
+controller/commissioner/noc_update.go	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	names, order
+controller/commissioner/operational_certificate_update_parity_matterjs_test.go	matter.js	packages/node/test/node/OperationalCertificateUpdateTest.ts	order
+controller/dcl/certstore.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names, order
+controller/dcl/certstore_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclCertificateServiceTest.ts	order
+controller/dcl/crl.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	order
+controller/dcl/crlauthentication_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclCrlAuthenticationTest.ts	order
+controller/dcl/revocation.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names, order
+controller/dcl/revocation_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclCertificateServiceRevocationTest.ts	order
+controller/internal/updates/manager_check.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	order
+controller/internal/updates/manager_consent.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	order
+controller/internal/updates/manager_entries.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	order
+controller/internal/updates/manager_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	order
+controller/internal/updates/manager_peers.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	order
+controller/internal/updates/manager_queue.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	order
+controller/internal/updates/manager_reconcile_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	order
+controller/internal/updates/provider.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names, order
+controller/ota_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	order
+controller/ota_updates_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	order
+controller/softwareupdate/images.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts	order
+controller/topology/build.go	matterjs-server	packages/ws-client/src/topology/topology-utils.ts	order
+controller/topology/build_internal_test.go	matterjs-server	packages/ws-client/test/TopologyUtilsTest.ts	order
+controller/topology/build_internal_test.go	matterjs-server	packages/ws-controller/test/NetworkTopologyServiceTest.ts	order
+controller/topology/service.go	matterjs-server	packages/ws-controller/src/controller/NetworkTopologyService.ts	order
+controller/topology/service_internal_test.go	matterjs-server	packages/ws-controller/test/NetworkTopologyServiceTest.ts	order
+dcl/client.go	matter.js	packages/protocol/src/dcl/DclClient.ts	order
+dcl/client_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclClientTest.ts	bodies, order
+dcl/ota.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts	order
+dcl/types.go	matter.js	packages/protocol/src/dcl/DclClient.ts	order
+dcl/vendorinfo.go	matter.js	packages/protocol/src/dcl/DclVendorInfoService.ts	order
+device/defaults_selection_test.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	order
+endpoint/descriptor_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/descriptor/DescriptorServerTest.ts	bodies, order
+endpoint/devicetype_conformance.go	matter.js	packages/model/src/logic/device-types/ConditionAssertions.ts	names, bodies, order
+endpoint/devicetype_conformance.go	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	names, bodies, order
+endpoint/devicetype_conformance.go	matter.js	packages/model/src/logic/device-types/ResolvedEndpoint.ts	order
+endpoint/devicetype_node_parity_matterjs_test.go	matter.js	packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts	order
+endpoint/devicetype_validation.go	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	order
+endpoint/runtime_validation_parity_matterjs_test.go	matter.js	packages/node/test/endpoint/validation/RuntimeValidationTest.ts	order
+examples/reference-bridge/bridge_sim.go	matter.js	support/chip-testing/src/BridgeTestInstance.ts	order
+examples/reference-bridge/camera.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp	names, order
+examples/reference-bridge/camera.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	names, order
+examples/reference-bridge/camera.go	connectedhomeip	examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp	order
 examples/reference-bridge/fleet.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	names
-icd/backoff.go	matter.js	packages/protocol/src/icd/IcdCheckInBackOff.ts	names
+examples/reference-bridge/fleet_energy.go	connectedhomeip	examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp	order
+examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp	order
+examples/reference-bridge/fleet_energy_market.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp	order
+examples/reference-bridge/fleet_sensors.go	matter.js	support/chip-testing/src/simulators/SwitchSimulator.ts	order
+examples/reference-bridge/icd.go	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	order
+icd/backoff.go	matter.js	packages/protocol/src/icd/IcdCheckInBackOff.ts	names, order
 icd/backoff_parity_matterjs_test.go	matter.js	packages/protocol/test/icd/IcdCheckInBackOffTest.ts	bodies
+icd/checkin/checkin.go	matter.js	packages/protocol/src/icd/CheckInMessage.ts	order
 icd/checkin/checkin_parity_matterjs_test.go	matter.js	packages/protocol/test/icd/CheckInMessageTest.ts	bodies
+icd/counter.go	matter.js	packages/protocol/src/icd/IcdCounter.ts	order
+icd/mode.go	matter.js	packages/node/src/behaviors/icd-management/IcdMode.ts	order
 icd/mode_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/icd-management/IcdModeTest.ts	bodies
-icd/peer_schedule.go	matter.js	packages/protocol/src/icd/IcdPeerSchedule.ts	names
+icd/peer_schedule.go	matter.js	packages/protocol/src/icd/IcdPeerSchedule.ts	names, order
 icd/peer_schedule_parity_matterjs_test.go	matter.js	packages/protocol/test/icd/IcdPeerScheduleTest.ts	bodies
-icd/peer_table.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	names
-icd/peer_wakefulness.go	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	names
+icd/peer_table.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	names, order
+icd/peer_wakefulness.go	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	names, order
 icd/peer_wakefulness_parity_matterjs_test.go	matter.js	packages/protocol/test/icd/IcdPeerWakefulnessTest.ts	bodies
-internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	names, bodies
-internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-conformance.ts	names
-internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	names, bodies
+im/invoke_parity_test.go	connectedhomeip	src/app/tests/TestCommandInteraction.cpp	order
+im/messenger_parity_test.go	matter.js	packages/protocol/test/interaction/InteractionClientMessengerTest.ts	order
+im/read_parity_test.go	connectedhomeip	src/app/tests/TestReadInteraction.cpp	order
+im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	order
+im/volatile_event_store_parity_matterjs_test.go	matter.js	packages/protocol/test/events/VolatileEventStoreTest.ts	order
+im/write_parity_test.go	connectedhomeip	src/app/tests/TestWriteInteraction.cpp	order
+internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	names, bodies, order
+internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-conformance.ts	names, order
+internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	names, bodies, order
+internal/chipdm/conformance_parity_matterjs_test.go	matter.js	packages/model/test/aspects/ConformanceTest.ts	order
+internal/chiptool/gocert_bind_test.go	matter.js	support/chip-testing/test/cert/tc-bind-support.ts	order
+internal/chiptool/gocert_br_test.go	matter.js	support/chip-testing/test/cert/TC-BR-4.test.ts	order
+internal/chiptool/gocert_commissioning_test.go	matter.js	support/chip-testing/test/cert/tc-cadmin-support.ts	order
+internal/chiptool/gocert_dd_test.go	matter.js	support/chip-testing/test/cert/tc-dd-support.ts	order
+internal/chiptool/gocert_dddut_test.go	matter.js	support/chip-testing/test/cert/tc-dd-support.ts	order
+internal/chiptool/gocert_idm_test.go	matter.js	support/chip-testing/test/cert/TC-IDM-3.1.test.ts	order
+internal/chiptool/gocert_light_test.go	matter.js	support/chip-testing/test/cert/tc-cc-support.ts	order
+internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts	order
+internal/chiptool/gocert_payload_test.go	matter.js	support/chip-testing/test/cert/tc-dd-support.ts	order
+internal/chiptool/gocert_sc_test.go	matter.js	support/chip-testing/test/cert/tc-group-support.ts	order
+internal/chiptool/gocert_tcp_test.go	matter.js	support/chip-testing/test/cert/tc-sc-8-support.ts	order
+mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
+mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
+mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
+mdns/parity_mdns_server_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
+mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
+node/binding_integration_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingIntegrationTest.ts	order
+node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	order
+node/commissioning_window_lifetime_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/commissioning/CommissioningWindowLifetimeTest.ts	order
+node/groupcast_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/groupcast/GroupcastServerTest.ts	order
+node/label_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/user-label/UserLabelServerTest.ts	order
+node/operational_credentials_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/operational-credentials/OperationalCredentialsServerTest.ts	order
+node/reported_session_parameters_parity_matterjs_test.go	matter.js	packages/node/test/node/ReportedSessionParametersTest.ts	order
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	order
+schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	order
 script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	names
+script/devicegen/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	order
+script/devicegen/gen.go	matter.js	support/codegen/src/endpoints/ClusterRequirements.ts	order
+secure/mattercert/certificates_der_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	order
+secure/setup/decode.go	matter.js	packages/types/src/schema/PairingCodeSchema.ts	order
+secure/setup/decode_test.go	matter.js	packages/types/test/schema/PairingCodeSchemaTest.ts	order
 secure/setup/pairing_code_schema_parity_matterjs_test.go	matter.js	packages/types/test/schema/PairingCodeSchemaTest.ts	bodies
+secure/spake2/parity_matterjs_test.go	matter.js	packages/general/test/crypto/Spake2pTest.ts	order
+store/fabric_parity_test.go	connectedhomeip	src/credentials/tests/TestFabricTable.cpp	order
+thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	order
+thread/dataset.go	matter.js	packages/protocol/src/thread/OperationalDataset.ts	order
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
-thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies
-thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies
+thread/otbr/borderrouter.go	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	order
+thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies, order
+thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies, order
+thread/otbr/probe_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	order
+thread/otbr/translate_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/TranslationTest.ts	order
+thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	order
+tlv/codec_parity_test.go	matter.js	packages/types/test/tlv/TlvStringTest.ts	order
+tlv/object_parity_test.go	matter.js	packages/types/test/tlv/TlvArrayTest.ts	order
+tlv/object_parity_test.go	matter.js	packages/types/test/tlv/TlvObjectTest.ts	order
+transport/btp/accept_parity_matterjs_test.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	order
+transport/btp/codec.go	matter.js	packages/protocol/src/codec/BtpCodec.ts	order
+transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	order
 transport/mrp/messagereceptionstate_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/MessageReceptionStateTest.ts	bodies
+wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	order

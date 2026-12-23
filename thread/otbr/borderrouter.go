@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package otbr
 
 import (

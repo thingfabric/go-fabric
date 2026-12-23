@@ -1,7 +1,7 @@
 [
   {
     "file": "bdx/messages.go",
-    "line": 306,
+    "line": 308,
     "citation": "BdxAcceptMessagesSchema.ts:67-81",
     "resolved": "packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts",
     "identifier": "SendAccept",
@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 955,
+    "line": 957,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1000,
+    "line": 1002,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1215,
+    "line": 1217,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 561,
+    "line": 563,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 641,
+    "line": 643,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -217,7 +217,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 341,
+    "line": 343,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -227,7 +227,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 349,
+    "line": 351,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -581,7 +581,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 316,
+    "line": 318,
     "citation": "LevelControlServer.ts:190-200",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
@@ -590,7 +590,7 @@
   },
   {
     "file": "cluster/levelcontrol/scenes.go",
-    "line": 38,
+    "line": 40,
     "citation": "LevelControlServer.ts:299-306",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "at": "effbe2151",
@@ -678,7 +678,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 258,
+    "line": 260,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -688,7 +688,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 310,
+    "line": 312,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1241,
+    "line": 1243,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1527,
+    "line": 1529,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -834,7 +834,7 @@
   },
   {
     "file": "controller/dcl/github.go",
-    "line": 39,
+    "line": 41,
     "citation": "packages/general/src/util/Github.ts:131-133",
     "resolved": "packages/general/src/util/Github.ts",
     "identifier": "GitHub",
@@ -1158,7 +1158,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 378,
+    "line": 380,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",

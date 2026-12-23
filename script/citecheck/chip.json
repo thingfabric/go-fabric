@@ -104,14 +104,14 @@
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
-      "line": 32,
+      "line": 34,
       "citation": "DBusWpaBss.xml",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
-      "line": 32,
+      "line": 34,
       "citation": "DBusWpaInterface.xml",
       "kind": "ambiguous",
       "candidates": 2
@@ -132,7 +132,7 @@
     {
       "file": "ble/bluez/peripheral_linux.go",
       "tree": "connectedhomeip",
-      "line": 463,
+      "line": 465,
       "citation": "BluezAdvertisement.cpp:259-265",
       "resolved": "src/platform/Linux/bluez/BluezAdvertisement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -198,7 +198,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 645,
+      "line": 647,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -209,7 +209,7 @@
     {
       "file": "cluster/camera/chime.go",
       "tree": "connectedhomeip",
-      "line": 66,
+      "line": 68,
       "citation": "ChimeCluster.cpp:75-81",
       "resolved": "src/app/clusters/chime-server/ChimeCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -341,7 +341,7 @@
     {
       "file": "cluster/core/commissioner_control.go",
       "tree": "connectedhomeip",
-      "line": 37,
+      "line": 39,
       "citation": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:33-35",
       "resolved": "examples/fabric-sync/bridge/CommissionerControlDelegate.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -517,7 +517,7 @@
     {
       "file": "cluster/core/time_synchronization_features.go",
       "tree": "connectedhomeip",
-      "line": 44,
+      "line": 46,
       "citation": "TimeSynchronizationCluster.cpp:74-86",
       "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -561,7 +561,7 @@
     {
       "file": "cluster/energy/commoditytariff.go",
       "tree": "connectedhomeip",
-      "line": 87,
+      "line": 91,
       "citation": "CommodityTariffAttrsDataMgmt.h:563-566",
       "resolved": "src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -583,7 +583,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 80,
+      "line": 82,
       "citation": "EnergyEvseDelegateImpl.cpp:1614-1626",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -594,7 +594,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 93,
+      "line": 95,
       "citation": "EVSEManufacturerImpl.cpp:495-535",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -693,7 +693,7 @@
     {
       "file": "cluster/servicearea/servicearea.go",
       "tree": "connectedhomeip",
-      "line": 901,
+      "line": 903,
       "citation": "ServiceAreaCluster.cpp:970-995",
       "resolved": "src/app/clusters/service-area-server/ServiceAreaCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -748,7 +748,7 @@
     {
       "file": "cluster/threadbr/management.go",
       "tree": "connectedhomeip",
-      "line": 196,
+      "line": 198,
       "citation": "ThreadBorderRouterManagementCluster.cpp:242",
       "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -759,7 +759,7 @@
     {
       "file": "cluster/threadbr/management.go",
       "tree": "connectedhomeip",
-      "line": 344,
+      "line": 346,
       "citation": "ThreadBorderRouterManagementCluster.cpp:215-236",
       "resolved": "src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -770,7 +770,7 @@
     {
       "file": "cluster/tls/certificates.go",
       "tree": "connectedhomeip",
-      "line": 726,
+      "line": 728,
       "citation": "TLSCertificateManagementCluster.cpp:450-457",
       "resolved": "src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -836,7 +836,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 68,
+      "line": 70,
       "citation": "camera-device.h:87-91",
       "resolved": "examples/camera-app/linux/include/camera-device.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

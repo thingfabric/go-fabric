@@ -43,11 +43,8 @@ client/peer/reboot_armer.go	matter.js	packages/protocol/src/peer/RebootResubscri
 client/peer/semaphore.go	matter.js	packages/general/src/util/Semaphore.ts
 client/peer/store.go	matter.js	packages/protocol/src/peer
 cluster/camera/pushurl.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp
-cluster/core/ecosystem_information.go	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp
 cluster/light/attribute_scalers.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
-cluster/light/colorcontrol_commands.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/light/colorcontrol_fields.go	matter.js	packages/model/src/standard/elements/color-control.element.ts
-cluster/light/colorcontrol_modes.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/light/colorcontrol_set.go	matter.js	packages/node/src/behavior/Transitions.ts
 cluster/light/colorcontrol_typed.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/lock/auth.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts
@@ -74,7 +71,6 @@ cluster/spec/vocabseam.go	matter.js	packages/model/src/logic/cluster-variance/Il
 cluster/specserver/dotted_bound_internal_test.go	matter.js	packages/node/test/node/DotQualifiedConstraintTest.ts
 cluster/switch/sources.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/switch/typed.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
-cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp
 contract/keystore.go	connectedhomeip	src/crypto/OperationalKeystore.h
 controller/attestation/cert.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 controller/attestation/doc.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
@@ -94,11 +90,9 @@ controller/camera/device_io.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/diagreport.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/doc.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts
-controller/camera/leases.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/node_reports.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts
 controller/camera/offer.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/policy_sdp_levels.go	matterjs-server	packages/ws-controller/src/camera/codecLevels.ts
-controller/camera/provider_sessions.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts
 controller/client/cluster.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/config.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts
 controller/client/conformance.go	matter.js	packages/node/src
@@ -123,7 +117,6 @@ controller/client/store.go	matter.js	packages/node/src
 controller/client/surface.go	matter.js	packages/node/src
 controller/client/writes.go	matter.js	packages/node/src/node/client
 controller/commissioner/doc.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts
-controller/commissioner/fabricauthority.go	matter.js	packages/protocol/src/fabric/FabricAuthority.ts
 controller/commissioner/jcm.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts
 controller/commissioner/progress.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts
 controller/commissioner/reconnect_probe.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts
@@ -211,10 +204,8 @@ script/clustergen/relaxed.go	matter.js	support/codegen
 script/clustergen/snapshot.go	matter.js	support/codegen
 script/devicegen/configfill.go	matter.js	support/codegen/src/endpoints
 script/devicegen/configs.go	matter.js	support/codegen/src/endpoints
-script/devicegen/conformance.go	matter.js	support/codegen/src/endpoints/requirement-disposition.ts
 script/devicegen/devicetypes.go	matter.js	support/codegen/src/endpoints
 script/devicegen/docs.go	matter.js	support/codegen/src/endpoints
-script/devicegen/gen.go	matter.js	support/codegen/src/endpoints/RequirementGenerator.ts
 script/devicegen/hostserver.go	matter.js	support/codegen/src/endpoints
 script/devicegen/main.go	matter.js	support/codegen/src/endpoints
 script/devicegen/names.go	matter.js	support/codegen/src/endpoints/EndpointFile.ts
@@ -226,7 +217,6 @@ thread/doc.go	matter.js	packages/protocol/src/thread
 thread/errors.go	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts
 thread/meshcop.go	matter.js	packages/protocol/src/thread/meshcopTlvTypes.ts
 thread/otbr/borderrouter.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts
-thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts
 thread/otbr/doc.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts
 thread/otbr/errors.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestError.ts
 thread/otbr/probe.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestProbe.ts

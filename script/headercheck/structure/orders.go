@@ -63,6 +63,13 @@ func (o *Orders) steps(a, b *Member) bool {
 	return false
 }
 
+// Before reports whether a list of the model has the name a before the name b,
+// close to it.
+func (o *Orders) Before(a, b string) bool {
+	x, y := nameWords(a), nameWords(b)
+	return len(x) > 0 && len(y) > 0 && o.before(hashWords(x), hashWords(y))
+}
+
 // names are the names a member goes by, a string included.
 func (m *Member) names() []uint64 {
 	if w := nameWords(m.Text); len(w) > 0 && !m.name {

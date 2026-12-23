@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 // This file, gridconditions.go, commoditymetering.go and
 // commoditytariff.go add the energy-market clusters the ElectricalEnergyTariff
 // (0x0513) and ElectricalMeter (0x0514) device types carry: CommodityPrice

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package jointfabric
 
 import (

@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/ws-controller/src/camera/sessionRegistry.ts (matterjs-server) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/ws-controller/src/controller/webRtcSessionTracking.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (

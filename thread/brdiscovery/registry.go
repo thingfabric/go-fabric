@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/thread-br-client/src/discovery/BorderRouterRegistry.ts (matter.js) — pin lifts are followed function by function.
+
 // Package brdiscovery is a passive registry of the Thread border routers
 // on the LAN, discovered over DNS-SD: a port of matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at

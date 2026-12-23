@@ -49,12 +49,26 @@ its package comments describe the measurements in detail.
    - `the protocol fixes its steps`
 
    A part is connected when three or more of its functions follow one another in
-   the order the source has theirs in; functions of the module's own may stand
-   between them. A file that follows two sources declares both.
+   the order the source has theirs in, with at most one function of the module's
+   own between two. A file that follows two sources declares both.
+
+   `make header-check` measures it (`script/headercheck/follows.go`). A function
+   or method stands for the source's function that its comment, or one in its
+   first lines, cites with a line, or that has its name in a file ours names.
+   `New`, `Start`, `Stop`, `Close` and `String` stand for none, nor do types and
+   constants. A step does not count when the protocol gives it: the data model
+   lists the two names in this order, by their ids, or an enumeration of message
+   types of a source does. A test that follows a test file names it and needs no
+   declaration. A `Test…` function has the structure of no function it tests.
+
+   The measure misses two cases, which a reader declares by hand, with the class
+   *parallel structure* in `reads.tsv`: one function of the source told in several
+   of ours, and a part with two or more functions of the module's own between.
 
    A file that follows a source and declares nothing fails, unless a row of
    `reads.tsv` gives the reason: the domain divides the matter so, or fewer than
-   three functions follow the source. `make structure-list` prints the declared files
+   three functions follow the source. For a run the order measure found, the
+   reason names the source file. `make structure-list` prints the declared files
    as tab-separated columns: file, source, project, reason, lines of code, and
    the commits of the source in the six months before its pin;
    `REASON='pin lifts'` keeps the rows of one reason.
@@ -86,7 +100,7 @@ every check, and stored nowhere.
 | 1 | `make spectext-check`; `TestHeadercheckSpecText` holds its record to the texts | locally; `make ci` |
 | 2 | `make header-check`: runs of seven or more words in comments and pages, of six or more in string literals | `make ci-net`, the `cite-check` job |
 | 3, 5 | `TestLicenseHeaderOnEveryGoFile` | `make ci` |
-| 4 | `make header-check`: functions compared by their names and by their bodies; lists of five or more names, calls or values in the order of a source, tests included | `make ci-net`, the `cite-check` job |
+| 4 | `make header-check`: functions compared by their names, by their bodies and by their order; lists of five or more names, calls or values in the order of a source, tests included | `make ci-net`, the `cite-check` job |
 | 6 | `TestLicenseHeaderOnEveryGoFile`, with the words of `judging.tsv` | `make ci` |
 | 7 | `TestWorks`, `TestProjectLicences` | `make ci` |
 | all | `TestHeadercheckLedger`: every tracked file × every check | `make ci` |

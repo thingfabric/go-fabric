@@ -418,28 +418,28 @@
       "package": "bdx",
       "identifier": "ServerSession.InitType",
       "file": "bdx/responder.go",
-      "line": 654,
+      "line": 656,
       "kind": "method"
     },
     {
       "package": "bdx",
       "identifier": "ServerSession.Scope",
       "file": "bdx/responder.go",
-      "line": 648,
+      "line": 650,
       "kind": "method"
     },
     {
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1273,
+      "line": 1275,
       "kind": "method"
     },
     {
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 318,
+      "line": 320,
       "kind": "method"
     },
     {

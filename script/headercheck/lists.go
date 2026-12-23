@@ -363,16 +363,26 @@ func otherCase(s string) string {
 	return b.String()
 }
 
+// readModel reads the data model.
+func readModel(root string) (any, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "parity", "schema.json")) //nolint:gosec // G304: a file of the checkout
+	if err != nil {
+		return nil, err
+	}
+	var model any
+	if err := json.Unmarshal(raw, &model); err != nil {
+		return nil, fmt.Errorf("parity/schema.json: %w", err)
+	}
+	return model, nil
+}
+
 // lists measures the lists of the module below root in the files of the
 // sources.
 func (r *reference) lists(root string, names []string, tree *fileheader.Tree) ([]carriedList, map[rateKey]rate, error) {
 	in := &listInput{bits: listBits, noted: func(file string, src fileheader.Source) bool { return tree.Verdict(file).Sources()[src] }}
-	raw, err := os.ReadFile(filepath.Join(root, "parity", "schema.json")) //nolint:gosec // G304: a file of the checkout
-	if err != nil {
+	var err error
+	if in.model, err = readModel(root); err != nil {
 		return nil, nil, err
-	}
-	if err := json.Unmarshal(raw, &in.model); err != nil {
-		return nil, nil, fmt.Errorf("parity/schema.json: %w", err)
 	}
 	for _, name := range names {
 		if !structure.Readable(name) || !tree.Has(name) || tree.Verdict(name).Generated {

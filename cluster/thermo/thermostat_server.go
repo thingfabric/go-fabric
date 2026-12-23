@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — pin lifts are followed function by function.
+
 // Package thermo provides the Matter Thermostat cluster server (0x0201).
 // The server supports HEAT-only, COOL-only, and HEAT+COOL (with optional
 // AUTO) configurations, enforcing conformance rules on feature-gated

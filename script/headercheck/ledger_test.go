@@ -289,14 +289,19 @@ func TestParallelsEndToEnd(t *testing.T) {
 	run("a new pair", overlapMode{}, "the measured pairs of a/p.go are", undeclared)
 	run("recorded", overlapMode{update: true}, undeclared)
 	raw, err := os.ReadFile(filepath.Join(root, parallelFile))
-	if err != nil || !strings.Contains(string(raw), "a/p.go\tmatter.js\tpackages/x/src/P.ts\tnames\n") {
+	if err != nil || !strings.Contains(string(raw), "a/p.go\tmatter.js\tpackages/x/src/P.ts\tnames, order\n") {
 		t.Fatalf("the record is %q (%v)", raw, err)
 	}
 	file("// Structure: parallel to packages/x/src/P.ts (matter.js) — pin lifts are followed function by function.\n\n")
 	run("declared", overlapMode{})
 	file("")
 	text := goHead + "package a\n\n// See matter.js P." + "ts:1.\n\n" + src.String()
-	put(fileheader.ReadsFile, "a/p.go\t"+fileheader.CodeHash("a/p.go", []byte(text))+"\town\tmatter.js\tpackages/x/src/P.ts\twhole\tthe names are the commands of the cluster\n")
+	read := func(why string) {
+		put(fileheader.ReadsFile, "a/p.go\t"+fileheader.CodeHash("a/p.go", []byte(text))+"\town\tmatter.js\tpackages/x/src/P.ts\twhole\t"+why+"\n")
+	}
+	read("the names are the commands of the cluster") // of which source file, for the order
+	run("read, the source file not named", overlapMode{}, undeclared)
+	read("P.ts: the names are the commands of the cluster")
 	run("read", overlapMode{})
 	put(fileheader.ReadsFile, "")
 	put("a/p.go", goHead+"package a\n")
