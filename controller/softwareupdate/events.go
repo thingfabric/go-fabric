@@ -118,7 +118,8 @@ const (
 	// report. Go-only.
 	UpdateConsentStoreFailed
 	// UpdateConsentStoreWorks: the store that failed took what the manager holds;
-	// what was removed meanwhile is out of it. Go-only.
+	// what was removed meanwhile is out of it. It does not follow a failure with
+	// [ErrConsentsUnreadable]: what was stored then is lost, not late. Go-only.
 	UpdateConsentStoreWorks
 )
 

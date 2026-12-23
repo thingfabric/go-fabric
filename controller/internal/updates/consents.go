@@ -58,6 +58,10 @@ func (m *Manager) confirmedConsents() ([]restoredConsent, error) {
 	defer m.saveMu.Unlock()
 	if err := m.cfg.Consents.Save(m.saveCtx, set); err != nil {
 		m.log.Warn("ota.manager.consents_not_confirmed", slog.Int("count", len(set)), slog.Any("err", err))
+		// The set held what the manager was given before the read as well.
+		m.mu.Lock()
+		m.consentsKept.dirty = true
+		m.mu.Unlock()
 		return nil, err
 	}
 	return restored, nil

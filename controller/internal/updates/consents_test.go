@@ -850,6 +850,33 @@ func TestConsentsOfAStoreThatCannotBeWritten(t *testing.T) {
 	}
 }
 
+// TestConsentsGivenBesideAFailedConfirmationAreStored: a consent given before
+// the stored ones are read is stored although the save that was to confirm
+// both failed and the store has none by the next read.
+func TestConsentsGivenBesideAFailedConfirmationAreStored(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	r.store.stored = []softwareupdate.StoredConsent{{Peer: otherPeer, Target: storedTarget(3)}}
+	m := r.manager(t)
+	m.seams().node = func(p exchange.PeerAddress) (nodeView, bool) {
+		if p == otherPeer {
+			p = testPeer
+		}
+		return r.nodeOf(p)
+	}
+	addConsent(t, m, 2)
+	r.store.failNext(1)
+	m.Start()
+	awaitFailedSave(t, r.store, m)
+	r.store.mu.Lock()
+	r.store.stored = nil
+	r.store.mu.Unlock()
+	r.clock.Advance(storeRetryMost)
+	awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool {
+		return len(stored) == 1 && stored[0].Peer == testPeer && stored[0].Target.TargetSoftwareVersion == 2
+	})
+}
+
 // TestConsentsWithNoneStoredWriteNothing: a start without a stored consent does not
 // write.
 func TestConsentsWithNoneStoredWriteNothing(t *testing.T) {

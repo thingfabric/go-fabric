@@ -10472,6 +10472,10 @@ matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/me
 
 matter.js bounds neither the active provider list — `#addActiveOtaProvider` pushes (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:423-438` at `db91886c`) — nor a queue of announcements, which it handles inline (`:376-420`). The module holds each fabric to 4 active providers and 4 deferred announcements, the latest per provider (`cluster/core/ota_software_update_requestor.go` `otaActiveProvidersPerFabric`). Review II, R2-P6-bound-1205 (U3-net-1), owner decision 134. Register row above.
 
+### BD-Matter-OTARequestor-AnnouncedDelayZero — an announced-query delay of 0 is the random wait
+
+matter.js draws the random 1-600 s only when `announcedUpdateQueryDelay` is unset and takes a 0 as "at once" (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:419`, the state `:1367` at `effbe2151`). `OTARequestorConfig.AnnouncedUpdateQueryDelay` is a `time.Duration` whose zero value is the default, as for every other delay of that struct, so 0 is the random wait; a host that wants no wait names a nanosecond. Unset behaves alike in both.
+
 ### BD-Matter-OTARequestor-FabricRemoval — a removed fabric's OTA providers leave the requestor
 
 matter.js keeps `activeOtaProviders` node-wide and persisted (quality N) with no fabric-removal handling (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:111-118`, `:1398` at `effbe2151`; it is no fabric-scoped attribute, so the fabric-scoped data handler skips it — inferred); its `#online` re-adds the defaults (`:230-237`). The module drops a removed fabric's active providers, selection and deferred announcements and stores the state (`cluster/core/ota_software_update_requestor.go`). A query against a provider of the fabric ends without bringing it back, and its update is not applied, up to the moment the host has it. `MatterHeldFabrics` lists the fabric of all of it, so the node also finds a fabric removed before a crash.

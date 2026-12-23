@@ -218,7 +218,9 @@ type OTARequestorConfig struct {
 	MinimumApplyDelay time.Duration
 	// AnnouncedUpdateQueryDelay is the wait after an announcement other than a
 	// simple one; 0 is a random 1-600 s, which spreads the queries of many nodes that
-	// hear the same announcement.
+	// hear the same announcement. In matter.js only an unset delay is random and 0
+	// asks at once (OtaSoftwareUpdateRequestorServer.ts:419 at effbe2151); a wait of a
+	// nanosecond does so here (BD-Matter-OTARequestor-AnnouncedDelayZero).
 	AnnouncedUpdateQueryDelay time.Duration
 	// TimeSource is the requestor's clock; nil is [clock.System].
 	TimeSource clock.Clock
