@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -95,7 +96,7 @@ func TestPingAddressRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bare.PingAddress(t.Context(), addr); !errors.Is(err, client.ErrNoSession) || !errors.Is(err, interaction.ErrNoSession) {
+	if _, err := bare.PingAddress(t.Context(), addr); !errors.Is(err, client.ErrNoSession) || !errors.Is(err, peer.ErrNoSession) {
 		t.Fatalf("ping without a session: %v, want ErrNoSession", err)
 	}
 	n := newScriptedNode(t, client.NodeConfig{ID: "peer2"}).node

@@ -27,7 +27,7 @@ import (
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
 // ExchangeProvider.ts:123-165) names no peer address for a session without
-// a fabric, reports reachable, the base path floors, and the maximum
+// a fabric, reports reachable, and the maximum
 // response time of the session; an exchange on a closed session fails.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
@@ -39,7 +39,7 @@ func TestSessionProvider(t *testing.T) {
 	if _, ok := interaction.SessionProvider(s.mgr, paseLike(t, s)).PeerAddress(); ok {
 		t.Fatal("a session without a fabric index has a peer address")
 	}
-	if !p.VerifyReachability(context.Background()) || p.ReadPathsSupported() != 9 || p.SubscribePathsSupported() != 3 {
+	if !p.VerifyReachability(context.Background()) {
 		t.Fatal("base provider answers")
 	}
 	if p.Session() != s.session || p.Manager() != s.mgr {
@@ -57,7 +57,7 @@ func TestSessionProvider(t *testing.T) {
 		t.Fatal("including the sending time does not lengthen the wait")
 	}
 	s.session.Close()
-	if _, err := p.InitiateExchange(context.Background(), interaction.ExchangeOptions{}); !errors.Is(err, exchange.ErrSessionClosed) {
+	if _, err := p.InitiateExchange(context.Background(), peer.ExchangeOptions{}); !errors.Is(err, exchange.ErrSessionClosed) {
 		t.Fatalf("exchange on a closed session: %v", err)
 	}
 }
@@ -138,16 +138,16 @@ func TestPeerProvider(t *testing.T) {
 	if addr, ok := prov.PeerAddress(); !ok || addr != p.Address() || prov.Manager() != s.mgr || c.Session() != session {
 		t.Fatalf("peer address %+v, session %v", addr, c.Session())
 	}
-	if prov.ReadPathsSupported() != 9 || prov.SubscribePathsSupported() != 3 || prov.MaximumPeerResponseTime(0, true) <= prov.MaximumPeerResponseTime(0, false) {
+	if prov.Limits().ResponseTime(0, true) <= prov.Limits().ResponseTime(0, false) {
 		t.Fatal("provider answers")
 	}
-	x, err := prov.InitiateExchange(context.Background(), interaction.ExchangeOptions{RequireExistingSession: true})
+	x, err := prov.InitiateExchange(context.Background(), peer.ExchangeOptions{RequireExistingSession: true})
 	if err != nil || x.Session() != session {
 		t.Fatalf("exchange %v, %v", x, err)
 	}
 	x.Close()
 	session.Close()
-	if _, err := prov.InitiateExchange(context.Background(), interaction.ExchangeOptions{RequireExistingSession: true}); !errors.Is(err, interaction.ErrNoSession) {
+	if _, err := prov.InitiateExchange(context.Background(), peer.ExchangeOptions{RequireExistingSession: true}); !errors.Is(err, peer.ErrNoSession) {
 		t.Fatalf("without a session: %v", err)
 	}
 	if prov.VerifyReachability(context.Background()) {
@@ -156,7 +156,7 @@ func TestPeerProvider(t *testing.T) {
 }
 
 // TestMaximumPeerResponseTimeCarriesLocalPad (W4-ctlim-07): with a local
-// MRP margin configured, the provider's MaximumPeerResponseTime — the
+// MRP margin configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
 // (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).
@@ -231,7 +231,7 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 	}{
 		{"the newest session", false, true, nil},
 		{"the newest session, an existing one required", true, true, nil},
-		{"none, an existing one required", true, false, interaction.ErrNoSession},
+		{"none, an existing one required", true, false, peer.ErrNoSession},
 		{"none: connected again", false, false, context.Canceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,7 +264,7 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 			defer cancel()
 			done := make(chan result, 1)
 			go func() {
-				x, err := interaction.PeerProvider(p).InitiateExchange(ctx, interaction.ExchangeOptions{RequireExistingSession: tc.existing, ConnectionTimeout: -1})
+				x, err := interaction.PeerProvider(p).InitiateExchange(ctx, peer.ExchangeOptions{RequireExistingSession: tc.existing, ConnectionTimeout: -1})
 				done <- result{x, err}
 			}()
 			until(t, func() bool { return slots.Count() == 1 })

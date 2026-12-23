@@ -45,27 +45,25 @@ type icdProvider struct {
 	probes int
 }
 
-func (p *icdProvider) InitiateExchange(context.Context, ExchangeOptions) (*exchange.Exchange, error) {
+func (p *icdProvider) InitiateExchange(context.Context, clientpeer.ExchangeOptions) (*exchange.Exchange, error) {
 	return nil, errors.New("no exchanges")
 }
 
 func (p *icdProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	return exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, true
 }
-func (p *icdProvider) MaximumPeerResponseTime(time.Duration, bool) time.Duration { return 0 }
+
 func (p *icdProvider) VerifyReachability(context.Context) bool {
 	p.mu.Lock()
 	p.probes++
 	p.mu.Unlock()
 	return true
 }
-func (p *icdProvider) ReadPathsSupported() int      { return 9 }
-func (p *icdProvider) SubscribePathsSupported() int { return 3 }
-func (p *icdProvider) Session() *exchange.Session   { return nil }
-func (p *icdProvider) Manager() *exchange.Manager   { return nil }
-func (p *icdProvider) MaxPathsPerInvoke() int       { return 0 }
+func (p *icdProvider) Session() *exchange.Session { return nil }
+func (p *icdProvider) Manager() *exchange.Manager { return nil }
+func (p *icdProvider) Limits() PeerLimits         { return PeerLimits{} }
 
-func (p *icdProvider) Connect(context.Context, ExchangeOptions) error { return nil }
+func (p *icdProvider) Connect(context.Context, clientpeer.ExchangeOptions) error { return nil }
 
 func (p *icdProvider) probeCount() int {
 	p.mu.Lock()
@@ -98,7 +96,7 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 	fake := clocktest.New(time.Unix(3_000_000, 0))
 	r := &icdRig{t: t, fake: fake, prov: &icdProvider{}, fail: fail, states: make(chan bool, 64)}
 	r.c = Bind(r.prov, Config{Subscriptions: NewSubscriptions(SubscriptionsConfig{Clock: fake}), Clock: fake, Rand: func() float64 { return 0 }})
-	r.c.attemptHook = func(_ context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+	r.c.attemptHook = func(_ context.Context, req SubscribeRequest, opts clientpeer.ExchangeOptions) (*Subscription, error) {
 		r.mu.Lock()
 		r.attempts++
 		n := r.attempts

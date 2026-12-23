@@ -22,6 +22,7 @@ type armerCalls struct {
 }
 
 func newArmerCalls(t *testing.T) *armerCalls {
+	t.Helper()
 	c := &armerCalls{clk: clocktest.New(time.Unix(1, 0))}
 	c.armer = NewRebootResubscribeArmer(RebootArmerContext{
 		Clock:                             c.clk,

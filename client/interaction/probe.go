@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -20,7 +21,7 @@ type ProbeOptions struct {
 	// Network names the network profile whose throttle the probe takes a
 	// slot of; "" is the interaction's [Config].Network, then the peer's
 	// medium profile (`options?.network ?? this.#network`,
-	// ClientInteraction.ts:388; [ExchangeOptions].Network).
+	// ClientInteraction.ts:388; [peer.ExchangeOptions].Network).
 	Network string
 	// AddressOverride is where the probe goes, the session's address when it
 	// is the zero route. The session keeps its address, and so do its other
@@ -65,7 +66,7 @@ func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 		failure = err
 		return false
 	}
-	m, ictx, err := c.begin(ctx, ExchangeOptions{
+	m, ictx, err := c.begin(ctx, peer.ExchangeOptions{
 		RequireExistingSession: true, AddressOverride: opts.AddressOverride, Network: opts.Network,
 	})
 	if err != nil {

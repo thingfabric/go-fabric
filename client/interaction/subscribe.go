@@ -210,8 +210,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	if req.Sustain != nil && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: Sustain connects after each loss and excludes RequireExistingSession", ErrMalformedRequest)
 	}
-	if paths > c.provider.SubscribePathsSupported() {
-		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", c.provider.SubscribePathsSupported()))
+	if paths > DefaultSubscribePathsSupported {
+		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", DefaultSubscribePathsSupported))
 	}
 	peer, ok := c.provider.PeerAddress()
 	if !ok {
@@ -294,7 +294,7 @@ func endSubscribe(sp tracing.Span, sub *Subscription, err error) {
 // subscribeOnce is the attempt of ClientInteraction.ts:1071-1146; add registers the
 // established subscription (see register). sp is the attempt's span,
 // which takes the exchange's attributes and the interval floor.
-func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
+func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, opts clientpeer.ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
 	floor, ceiling := req.intervals()
 	if sp.Recording() {
 		sp.SetAttributes(slog.Int(contract.TraceMinInterval, int(floor/time.Second)))
@@ -369,7 +369,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	}
 	sub := c.subs.newSubscription(peer, req, c.log)
 	sub.id, sub.maxInterval = resp.SubscriptionID, resp.MaxInterval
-	sub.maxPeerResponseTime = c.provider.MaximumPeerResponseTime(SubscriptionProcessingTime, false)
+	sub.maxPeerResponseTime = c.MaximumPeerResponseTime(SubscriptionProcessingTime, false)
 	// Mirrors matter.js ClientInteraction.ts:1088-1097, :1128 at effbe2151.
 	sub.compactPriming = primesCompactly(req, allFiltersSent)
 	if err := c.register(sub, add); err != nil {

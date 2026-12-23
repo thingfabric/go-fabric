@@ -11,14 +11,15 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
 var (
 	// ErrNoSession is a node holding no operational session to run the
-	// exchange on — the client machinery's [interaction.ErrNoSession].
-	ErrNoSession = interaction.ErrNoSession
+	// exchange on — the client machinery's [peer.ErrNoSession].
+	ErrNoSession = peer.ErrNoSession
 	// ErrUnreachable is an address that did not answer [Node.PingAddress].
 	ErrUnreachable = errors.New("client: address unreachable")
 )

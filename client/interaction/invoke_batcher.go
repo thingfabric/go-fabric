@@ -21,12 +21,12 @@ import (
 // (packages/protocol/src/action/client/ClientInteraction.ts:117 at effbe2151).
 const maxCommandRef = 0xffff
 
-// maxPathsPerInvoke is the provider's MaxPathsPerInvoke, at least 1 —
+// maxPathsPerInvoke is the peer's limit, at least 1 —
 // `this.#exchangeProvider.maxPathsPerInvoke ?? 1`
 // (packages/protocol/src/action/client/ClientInteraction.ts:731 at
 // effbe2151).
 func (c *Interaction) maxPathsPerInvoke() int {
-	return max(c.provider.MaxPathsPerInvoke(), 1)
+	return max(c.provider.Limits().MaxPathsPerInvoke, 1)
 }
 
 // batchable reports whether a single command with opts may join an
