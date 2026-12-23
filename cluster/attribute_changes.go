@@ -117,7 +117,12 @@ func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origi
 
 // notify tells the change listeners when changes and the report listeners
 // when reports. A listener that panics is logged and the others still run
-// (internal/observe, which strips the context's cancellation too).
+// (internal/observe, which strips the context's cancellation too): the line
+// goes to the logger of the bridge that serves the server, which listens
+// like every other, and to slog.Default() for a server nothing serves.
+// matter.js's $Changed observers are contained and logged as well
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:263-267, OnlineEvent
+// at packages/node/src/behavior/Events.ts:161-163, effbe2151).
 func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return

@@ -216,7 +216,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
-- `cluster`: a listener of `AttributeChanges` that panics no longer keeps the change from the listeners after it, nor does its panic reach the caller of the set, write or command that made the change; it is logged as `cluster.attribute_changes.listener_panic`, as for the module's other observers.
+- `cluster`: a listener of `AttributeChanges` that panics no longer keeps the change from the listeners after it, nor does its panic reach the caller of the set, write or command that made the change, as an observer of matter.js's `$Changed` events. It is logged as `cluster.attribute_changes.listener_panic` to the logger of the node that serves the cluster.
 - `cluster/core`: with a store that refuses every write of the ICDCounter, the counter stays within the 1000 values a restart skips; the Check-Ins due go out once a write succeeds. It ran on, so a client that registered then held a start value the restarted device was behind.
 - `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.
 - `secure/mattercert`: `TBSToDER` refuses a CASE Authenticated Tag of more than 32 bits in a name, as `Encode` does; it wrote a ninth digit.
