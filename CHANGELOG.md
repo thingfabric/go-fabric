@@ -256,6 +256,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 ### Fixed
 
 - `bridge`: the pairing report names a message that arrived over Bluetooth `ble`. It was reported as `ip`, because the transport was read off the peer address and not off the connection.
+- `bridge`: on a session of another stack that runs over TCP (`bridge.ForeignSession`), a chunk or a report waits for its answer as on any TCP session, without the MRP retransmission times in the bound: MRP is off there.
 - `bridge`: a chunked write keeps its transaction while one of its chunks is applied. A chunk that took longer than the idle time of an abandoned write could lose it to the next write of another exchange, and with it the attributes the write holds.
 - `bridge`: `Stop` leaves no goroutine behind when its context ends before the last BDX responder, and a BDX responder that does not take its messages no longer holds the session's next message for up to two seconds.
 - `bridge/bridgetest`: `AckPumpTick` returns the standalone acknowledgements that went out. It counted an obligation without a reply route, and one whose send failed, as emitted.

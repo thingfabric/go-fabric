@@ -837,7 +837,9 @@ type ConcentrationReadingsSource interface {
 // unsubscribe closure may wait for a `cb` in flight to return. `cb`
 // itself may take the bridge's locks; do not call it, or wait for it,
 // while holding a lock the bridge's readers of this source need. The
-// same holds for [AttributeChangeNotifier] and [AttributeReportNotifier].
+// bridge calls MatterRead under a lock that `cb` takes too, so MatterRead
+// itself neither calls `cb` nor waits for one. The same holds for
+// [AttributeChangeNotifier] and [AttributeReportNotifier].
 //
 // A host's notifier does not re-wire from inside its registration or its
 // unsubscribe closure (the bridge's Reassemble, AttachSubscriptionManager):
