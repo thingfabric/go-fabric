@@ -237,11 +237,6 @@ func TestFailedFamilyCaseIsRecorded(t *testing.T) {
 	}
 }
 
-// goldenLacksStartUncommissioned states that the committed golden file was
-// taken before runs recorded the mark. The update run that adds it deletes
-// this constant with its use; the test fails until then.
-const goldenLacksStartUncommissioned = true
-
 // descriptorMarksICDB21 is a case the harness image's descriptor marks
 // startUncommissioned (chipcases_load_test.go): a golden file that has the
 // section and not this case lost the mark on the way.
@@ -261,12 +256,6 @@ func TestUncommissionedTable(t *testing.T) {
 	var g goldenFile
 	if err := json.Unmarshal(data, &g); err != nil {
 		t.Fatal(err)
-	}
-	if goldenLacksStartUncommissioned {
-		if len(g.StartUncommissioned) > 0 {
-			t.Fatal("the golden file records startUncommissioned now: delete goldenLacksStartUncommissioned")
-		}
-		return
 	}
 	for _, p := range uncommissionedProblems(g.StartUncommissioned, chipFamilies) {
 		t.Error(p)
