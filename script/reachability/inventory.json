@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13006,
+  "entry_points": 13007,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -3081,7 +3081,7 @@
       "identifier": "TestCommandFieldsReader_LevelControlStepAbsentTransitionTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_test.go",
-      "line": 727
+      "line": 726
     },
     {
       "package": "bridge",
@@ -3095,7 +3095,7 @@
       "identifier": "TestCommandFieldsReader_OpenCommissioningWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_test.go",
-      "line": 669
+      "line": 668
     },
     {
       "package": "bridge",
@@ -3375,7 +3375,7 @@
       "identifier": "TestDecodeMoveToLevelRequest_AbsentTransitionTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_test.go",
-      "line": 618
+      "line": 617
     },
     {
       "package": "bridge",
@@ -3389,7 +3389,7 @@
       "identifier": "TestDecodeMoveToLevelRequest_DecNextError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_test.go",
-      "line": 656
+      "line": 655
     },
     {
       "package": "bridge",

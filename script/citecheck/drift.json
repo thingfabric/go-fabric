@@ -27,6 +27,15 @@
     "occurrences": 3
   },
   {
+    "file": "ble/esphome/gatt.go",
+    "line": 31,
+    "citation": "packages/nodejs-ble/src/NobleBleChannel.ts:38",
+    "resolved": "packages/nodejs-ble/src/NobleBleChannel.ts",
+    "identifier": "disconnectTimeout",
+    "nearest": 88,
+    "occurrences": 5
+  },
+  {
     "file": "bridge/attribute_value_reader.go",
     "line": 36,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",

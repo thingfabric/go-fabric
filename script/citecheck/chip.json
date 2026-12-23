@@ -2,6 +2,13 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
+      "file": "cluster/spec/microwaveovencontrol/server_gen.go",
+      "line": 247,
+      "citation": "AppDelegate.h",
+      "kind": "ambiguous",
+      "candidates": 4
+    },
+    {
       "file": "cluster/threadbr/diagnostics_test.go",
       "line": 27,
       "citation": "test/fixtures/otbr-rest/diagnostics.json",
@@ -101,6 +108,13 @@
       "line": 391,
       "citation": "logs.txt",
       "kind": "file not found"
+    },
+    {
+      "file": "script/clustergen/ports_device.go",
+      "line": 381,
+      "citation": "AppDelegate.h",
+      "kind": "ambiguous",
+      "candidates": 4
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
@@ -792,7 +806,7 @@
     {
       "file": "controller/camera/cameratest/cameratest.go",
       "tree": "connectedhomeip",
-      "line": 205,
+      "line": 204,
       "citation": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:966-985",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
