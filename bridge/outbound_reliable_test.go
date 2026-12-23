@@ -375,7 +375,7 @@ func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	b.plantReport(42, sessionID, 5, counter)
 	b.setFailedUpdates(42, 2)
 
-	b.releaseReportCounter(sessionID, counter)
+	b.releaseReportCounter(sessionID, 5, counter)
 
 	if b.reportUnderWay(42, counter) {
 		t.Error("counter mapping still present after release")

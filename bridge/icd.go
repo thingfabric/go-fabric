@@ -216,17 +216,15 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
 	seen := map[datatype.SessionID]bool{}
-	b.reports.rangeTargets(func(_, v any) bool {
-		t, ok := v.(subTarget)
-		if !ok || t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
-			return true
+	for t := range b.reports.targets() {
+		if t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
+			continue
 		}
 		if b.resolveSessionFabric(t.sessionID) != fabricIndex {
-			return true // the session is gone, or closing
+			continue // the session is gone, or closing
 		}
 		seen[t.sessionID] = true
 		out = append(out, icd.SubscriptionSubject{NodeID: t.subject.NodeID, CATs: append([]uint32(nil), t.subject.CATs...)})
-		return true
-	})
+	}
 	return out
 }

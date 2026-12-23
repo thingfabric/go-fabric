@@ -38,14 +38,8 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 		r.pending(t)
 		var key mrp.ExchangeKey
 		settle(t, "a report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					key, found = ek, true
-					return false
-				}
-				return true
-			})
+			var found bool
+			key, found = r.dev.br.routing.reportWait(r.reportSID)
 			return found
 		})
 		hdr := &message.Header{SessionID: key.SessionID}

@@ -138,7 +138,7 @@ func TestExchangesEndWithTheirSession(t *testing.T) {
 			t.Fatal("the peer's BDX exchange outlived its session")
 		}
 		held := 0
-		for range r.dev.br.bdx.onSession(r.sid) {
+		for range onSession(&r.dev.br.bdx.exchanges, r.sid) {
 			held++
 		}
 		if held != 0 {
@@ -269,7 +269,7 @@ func TestSessionExchangesAreBounded(t *testing.T) {
 			}
 		}
 		open := 0
-		for ex := range r.dev.br.bdx.onSession(r.sid) {
+		for _, ex := range onSession(&r.dev.br.bdx.exchanges, r.sid) {
 			if !ex.ended() {
 				open++
 			}

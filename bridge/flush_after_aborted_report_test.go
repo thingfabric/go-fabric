@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // doneSpyContext reports the first call of Done: the flush calls it only
@@ -42,13 +41,8 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		var reportExch uint16
 		settle(t, "the ongoing report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					reportExch, found = uint16(ek.ExchangeID), true
-				}
-				return !found
-			})
+			key, found := r.dev.br.routing.reportWait(r.reportSID)
+			reportExch = uint16(key.ExchangeID)
 			return found
 		})
 
@@ -75,14 +69,13 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 				return true
 			default:
 			}
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator && ek.ExchangeID != datatype.ExchangeID(reportExch) {
-					flushExch, found = uint16(ek.ExchangeID), true
+			for key := range onSession(&r.dev.br.routing.statusResponseWaits, r.reportSID) {
+				if key.Initiator && key.ExchangeID != datatype.ExchangeID(reportExch) {
+					flushExch = uint16(key.ExchangeID)
+					return true
 				}
-				return !found
-			})
-			return found
+			}
+			return false
 		})
 		if flushExch == 0 {
 			t.Fatal("the flush that waited for an aborted report sent nothing, as after a failed update")

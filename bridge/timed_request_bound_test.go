@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/transport/mrp"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -48,12 +50,9 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		}
 		pending := func(session uint16) int {
 			n := 0
-			b.routing.timedDeadlines.Range(func(k, _ any) bool {
-				if key, ok := k.(timedKey); ok && key.sessionID == datatype.SessionID(session) {
-					n++
-				}
-				return true
-			})
+			for range onSession(&b.routing.timedDeadlines, datatype.SessionID(session)) {
+				n++
+			}
 			return n
 		}
 
@@ -111,7 +110,7 @@ func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		lapsed := b.clk().Now().Add(-time.Second)
 		for i := range uint16(maxPendingTimedRequests) {
-			b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(0x3000 + i)}, lapsed)
+			b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(0x3000 + i)}, lapsed)
 		}
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeTimedRequest, ExchangeID: 0x3100, Initiator: true,

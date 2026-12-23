@@ -6,6 +6,9 @@ package bridge
 import (
 	"iter"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // table is a sync.Map of one key and one value type. A lookup under a key of
@@ -25,6 +28,16 @@ func (t *table[K, V]) LoadOrStore(key K, value V) (actual V, loaded bool) {
 	held, loaded := t.m.LoadOrStore(key, value)
 	actual, _ = held.(V)
 	return actual, loaded
+}
+
+// Swap sets key's value and returns the one before.
+func (t *table[K, V]) Swap(key K, value V) (previous V, loaded bool) {
+	return typed[V](t.m.Swap(key, value))
+}
+
+// LoadAndDelete takes key's value out: of several callers at once, one gets it.
+func (t *table[K, V]) LoadAndDelete(key K) (value V, loaded bool) {
+	return typed[V](t.m.LoadAndDelete(key))
 }
 
 // Delete removes key.
@@ -49,4 +62,15 @@ func (t *table[K, V]) All() iter.Seq2[K, V] {
 func typed[V any](raw any, ok bool) (value V, held bool) {
 	value, _ = raw.(V)
 	return value, ok
+}
+
+// onSession yields the entries of t that are of an exchange of sessionID.
+func onSession[V comparable](t *table[mrp.ExchangeKey, V], sessionID datatype.SessionID) iter.Seq2[mrp.ExchangeKey, V] {
+	return func(yield func(mrp.ExchangeKey, V) bool) {
+		for key, value := range t.All() {
+			if key.SessionID == sessionID && !yield(key, value) {
+				return
+			}
+		}
+	}
 }

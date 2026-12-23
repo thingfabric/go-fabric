@@ -143,7 +143,7 @@ func TestTimedSweepRunsOncePerIntervalW2B2b(t *testing.T) {
 	var r exchangeRouting
 	now := time.Now()
 	expired := func(ex uint16) {
-		r.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: datatype.ExchangeID(ex)}, now.Add(-time.Second))
+		r.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: datatype.ExchangeID(ex)}, now.Add(-time.Second))
 	}
 	const start = time.Hour
 

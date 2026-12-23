@@ -21,49 +21,23 @@ import (
 // table proportional to the interactions actually in flight.
 const timedSweepInterval = time.Minute
 
-// timedKey is the composite key for [exchangeRouting.timedDeadlines].
-// Using a struct{sessionID, exchangeID uint16} instead of a bare
-// exchangeID means a different session cannot consume a deadline
-// that was registered by another session. Without the session
-// dimension a rogue or replaying peer could craft a Write/Invoke
-// with a matching exchangeID from a different session and pass the
-// timed gate. Mirrors connectedhomeip, where the deadline is state of
-// the TimedHandler that is the delegate of the one exchange the
-// TimedRequest arrived on (src/app/InteractionModelEngine.cpp:996-1008,
-// src/app/TimedHandler.cpp:61-72, :137-138 at 043d5633), and a message
-// reaches an exchange only when its session matches as well as its
-// exchange id (src/messaging/ExchangeMgr.cpp:296,
-// src/messaging/ExchangeContext.cpp:364-374).
-type timedKey struct {
-	sessionID  datatype.SessionID
-	exchangeID datatype.ExchangeID
-}
-
-// exchangeRouting bundles the four routing tables the receive / ack /
-// subscribe pipelines use to resolve in-flight exchange state back to
-// its owning peer, timing context, or subscription. Each table keys
-// on a different shape (exchange, session+exchange, subscription id)
-// and is populated / consumed by a different pipeline stage, but all
-// four share the same lifecycle: populated when an exchange or
-// subscription opens, consumed (and usually removed) when the
-// matching event fires or the exchange/subscription closes.
+// exchangeRouting is what the bridge keeps of an exchange between two of its
+// messages: the ones peers opened, and the reports' own in statusResponseWaits
+// and exchangeSrcs. Every table is keyed by the exchange with its
+// session, so a message of another session under the same exchange id finds
+// nothing of it. The entries live differently: each field says what ends its own,
+// and a session's close ends all it left ([Bridge.purgeSessionState]).
 //
-// Concurrency: each table is its own sync.Map — callers never need
-// cross-table atomicity, so a single shared mutex would only add
-// contention no call site benefits from. Embedded as a single
-// [Bridge.routing] field so the four tables read as one cohesive unit
-// instead of as four same-shaped anonymous fields scattered across
-// the Bridge struct.
+// Each table is safe by itself; what has to be one step over a table is a lock
+// beside it.
 type exchangeRouting struct {
-	// exchangeSrcs maps an inbound exchange (session, exchange) to the
-	// *net.UDPAddr (+ peer identity) that opened it. The ack pump uses
+	// exchangeSrcs is where an acknowledgement owed on an exchange goes: the
+	// route its message came by and the peer's identity. The ack pump uses
 	// this to route synthesised StandaloneAck datagrams back to the
 	// right peer when the piggyback grace window expires. Populated by
 	// [Bridge.owedInboundAck]; consumed by [Bridge.emitStandaloneAck];
 	// cleared by [Bridge.dischargeOwedAck].
-	//
-	// map[mrp.ExchangeKey]exchangeReplyTarget
-	exchangeSrcs sync.Map
+	exchangeSrcs table[mrp.ExchangeKey, exchangeReplyTarget]
 	// ackRouteMu orders the arrival of an obligation with its route
 	// ([Bridge.owedInboundAck]) against the release of that route (a
 	// piggyback, the pump's pass): without it a route could be released
@@ -77,9 +51,7 @@ type exchangeRouting struct {
 	// (the last successfully written path). Created by a chunk carrying
 	// MoreChunkedMessages, dropped by the final chunk; an abandoned one
 	// is dropped after [writeTxTTL] by [exchangeRouting.writeTransaction].
-	//
-	// map[mrp.ExchangeKey]*writeTx
-	writeTxs sync.Map
+	writeTxs table[mrp.ExchangeKey, *writeTx]
 	// writeTxOpen makes counting a session's open chunked writes and
 	// storing a new one a single step ([maxChunkedWritesPerSession]).
 	writeTxOpen sync.Mutex
@@ -90,11 +62,18 @@ type exchangeRouting struct {
 	// #writingExchanges).
 	writeHolds im.WriteHolds
 
-	// timedDeadlines maps a (sessionID, exchangeID) pair to the
-	// wall-clock deadline a TimedRequest established. The follow-up
-	// Write / Invoke (req.TimedRequest=true) must arrive before the
-	// deadline expires; otherwise the IM dispatcher rejects with
-	// TIMEOUT (0x94) per Matter §8.7. Map is concurrency-safe.
+	// timedDeadlines is the wall-clock deadline a TimedRequest set for its
+	// exchange, always one the peer opened. The follow-up Write / Invoke
+	// (req.TimedRequest=true) must arrive before it; otherwise the IM
+	// dispatcher rejects with TIMEOUT (0x94) per Matter §8.7. The session in the key keeps another
+	// session's Write or Invoke on the same exchange id out of the window, as
+	// in connectedhomeip, where the deadline is state of the TimedHandler that
+	// is the delegate of the one exchange the TimedRequest arrived on
+	// (src/app/InteractionModelEngine.cpp:996-1008,
+	// src/app/TimedHandler.cpp:61-72, :137-138 at 043d5633), and a message
+	// reaches an exchange only when its session matches as well as its
+	// exchange id (src/messaging/ExchangeMgr.cpp:296,
+	// src/messaging/ExchangeContext.cpp:364-374).
 	//
 	// Reclamation has three paths, because an interaction that is
 	// simply abandoned reaches none of the first one: consumption in
@@ -103,9 +82,7 @@ type exchangeRouting struct {
 	// the registration site and from the bridge's ack pump), and the
 	// session-teardown drop
 	// ([exchangeRouting.dropSessionTimedDeadlines]).
-	//
-	// map[timedKey]time.Time
-	timedDeadlines sync.Map
+	timedDeadlines table[mrp.ExchangeKey, time.Time]
 
 	// lastTimedSweep is the monotonic reading ([clock.MonotonicOf]), in
 	// nanoseconds, of the last expiry sweep over timedDeadlines, so the
@@ -134,9 +111,10 @@ type exchangeRouting struct {
 	// StatusResponse branch), and torn down by the caller's
 	// [Bridge.disarmStatusResponseWait] on timeout / completion.
 	//
-	// map[mrp.ExchangeKey]chan statusAnswer (buffered 1, carries the
-	// status the peer answered with, or that its Status was undecodable)
-	statusResponseWaits sync.Map
+	// The channel has room for the one answer. Whoever takes it out of the
+	// table closes it and nobody else does, so it is closed once however arm,
+	// signal and disarm meet.
+	statusResponseWaits table[mrp.ExchangeKey, chan statusAnswer]
 
 	// chunkWaits counts the interactions per session that wait for a
 	// chunk's StatusResponse ([maxChunkWaitsPerSession], chunk_waits.go).
@@ -156,12 +134,10 @@ const maxPendingTimedRequests = 8
 // hasTimedDeadlines reports whether any timed deadline is registered —
 // one the ACK pump's sweep may still have to reclaim.
 func (r *exchangeRouting) hasTimedDeadlines() bool {
-	found := false
-	r.timedDeadlines.Range(func(any, any) bool {
-		found = true
-		return false
-	})
-	return found
+	for range r.timedDeadlines.All() {
+		return true
+	}
+	return false
 }
 
 // nextTimedSweep is how long from at, the clock's monotonic reading, the
@@ -203,14 +179,12 @@ func (r *exchangeRouting) maybeSweepExpiredTimedDeadlines(now time.Time, at time
 // goroutine per in-flight timed interaction.
 func (r *exchangeRouting) sweepExpiredTimedDeadlines(now time.Time) int {
 	reclaimed := 0
-	r.timedDeadlines.Range(func(k, v any) bool {
-		deadline, ok := v.(time.Time)
-		if !ok || now.After(deadline) {
-			r.timedDeadlines.Delete(k)
+	for key, deadline := range r.timedDeadlines.All() {
+		if now.After(deadline) {
+			r.timedDeadlines.Delete(key)
 			reclaimed++
 		}
-		return true
-	})
+	}
 	return reclaimed
 }
 
@@ -219,16 +193,11 @@ func (r *exchangeRouting) sweepExpiredTimedDeadlines(now time.Time) int {
 // repeated on an exchange replaces its own entry.
 func (r *exchangeRouting) pendingTimedRequests(sessionID datatype.SessionID, exceptExchange datatype.ExchangeID, now time.Time) int {
 	n := 0
-	r.timedDeadlines.Range(func(k, v any) bool {
-		key, ok := k.(timedKey)
-		if !ok || key.sessionID != sessionID || key.exchangeID == exceptExchange {
-			return true
-		}
-		if deadline, ok := v.(time.Time); ok && !now.After(deadline) {
+	for key, deadline := range onSession(&r.timedDeadlines, sessionID) {
+		if key.ExchangeID != exceptExchange && !now.After(deadline) {
 			n++
 		}
-		return true
-	})
+	}
 	return n
 }
 
@@ -239,12 +208,9 @@ func (r *exchangeRouting) pendingTimedRequests(sessionID datatype.SessionID, exc
 // die with the session — so a peer that rotates sessions must not be
 // able to leave one entry behind per abandoned interaction.
 func (r *exchangeRouting) dropSessionTimedDeadlines(sessionID datatype.SessionID) {
-	r.timedDeadlines.Range(func(k, _ any) bool {
-		if key, ok := k.(timedKey); ok && key.sessionID == sessionID {
-			r.timedDeadlines.Delete(k)
-		}
-		return true
-	})
+	for key := range onSession(&r.timedDeadlines, sessionID) {
+		r.timedDeadlines.Delete(key)
+	}
 }
 
 // writeTxTTL bounds how long an abandoned chunked write keeps its
@@ -297,26 +263,21 @@ func (w *writeTx) idle(at time.Duration) time.Duration {
 // [maxChunkedWritesPerSession] open. at is the clock's monotonic reading
 // ([clock.MonotonicOf]).
 func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at time.Duration) *im.WriteTransaction {
-	r.writeTxs.Range(func(k, v any) bool {
-		if w, ok := v.(*writeTx); ok && w.idle(at) > writeTxTTL {
-			r.writeTxs.Delete(k)
+	for held, w := range r.writeTxs.All() {
+		if w.idle(at) > writeTxTTL {
+			r.writeTxs.Delete(held)
 			w.tx.Release()
 		}
-		return true
-	})
+	}
 	if !more {
-		if v, ok := r.writeTxs.LoadAndDelete(key); ok {
-			if w, isTx := v.(*writeTx); isTx {
-				return w.tx
-			}
+		if w, ok := r.writeTxs.LoadAndDelete(key); ok {
+			return w.tx
 		}
 		return im.NewWriteTransaction(&r.writeHolds)
 	}
-	if v, ok := r.writeTxs.Load(key); ok {
-		if w, isTx := v.(*writeTx); isTx {
-			w.lastChunk.Store(int64(at))
-			return w.tx
-		}
+	if w, ok := r.writeTxs.Load(key); ok {
+		w.lastChunk.Store(int64(at))
+		return w.tx
 	}
 	// Opening one: the count and the store are one step, so two chunks
 	// of the session cannot both take the last place.
@@ -325,14 +286,9 @@ func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at ti
 	if r.openWriteTxs(key.SessionID) >= maxChunkedWritesPerSession {
 		return nil
 	}
-	fresh := &writeTx{tx: im.NewWriteTransaction(&r.writeHolds)}
-	fresh.lastChunk.Store(int64(at))
-	v, _ := r.writeTxs.LoadOrStore(key, fresh)
-	if w, isTx := v.(*writeTx); isTx {
-		w.lastChunk.Store(int64(at))
-		return w.tx
-	}
-	return im.NewWriteTransaction(&r.writeHolds)
+	w, _ := r.writeTxs.LoadOrStore(key, &writeTx{tx: im.NewWriteTransaction(&r.writeHolds)})
+	w.lastChunk.Store(int64(at))
+	return w.tx
 }
 
 // latestTimedDeadline is the latest timed deadline of sessionID that has
@@ -340,31 +296,20 @@ func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at ti
 func (r *exchangeRouting) latestTimedDeadline(sessionID datatype.SessionID, now time.Time) (time.Time, bool) {
 	var latest time.Time
 	found := false
-	r.timedDeadlines.Range(func(k, v any) bool {
-		key, ok := k.(timedKey)
-		if !ok || key.sessionID != sessionID {
-			return true
+	for _, deadline := range onSession(&r.timedDeadlines, sessionID) {
+		if !now.After(deadline) && (!found || deadline.After(latest)) {
+			latest, found = deadline, true
 		}
-		if deadline, ok := v.(time.Time); ok && !now.After(deadline) {
-			if !found || deadline.After(latest) {
-				latest = deadline
-			}
-			found = true
-		}
-		return true
-	})
+	}
 	return latest, found
 }
 
 // openWriteTxs counts the chunked writes sessionID has open.
 func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 	n := 0
-	r.writeTxs.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
-			n++
-		}
-		return true
-	})
+	for range onSession(&r.writeTxs, sessionID) {
+		n++
+	}
 	return n
 }
 
@@ -376,16 +321,11 @@ func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 // handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
 // effbe2151), which the session's force-close ends.
 func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
-	r.writeTxs.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
-			if v, loaded := r.writeTxs.LoadAndDelete(k); loaded {
-				if w, isTx := v.(*writeTx); isTx {
-					w.tx.Release()
-				}
-			}
+	for key := range onSession(&r.writeTxs, sessionID) {
+		if w, held := r.writeTxs.LoadAndDelete(key); held {
+			w.tx.Release()
 		}
-		return true
-	})
+	}
 }
 
 // endWriteChunk follows a chunk's handling: a chunk with more to come
@@ -396,10 +336,8 @@ func (r *exchangeRouting) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransac
 	if !more {
 		return
 	}
-	if v, ok := r.writeTxs.Load(key); ok {
-		if w, isTx := v.(*writeTx); isTx && w.tx == tx {
-			return
-		}
+	if w, ok := r.writeTxs.Load(key); ok && w.tx == tx {
+		return
 	}
 	tx.Release()
 }

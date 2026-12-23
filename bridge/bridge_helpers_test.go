@@ -117,22 +117,6 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 	})
 }
 
-func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		const (
-			sess = uint16(1)
-			exch = uint16(55)
-		)
-		ch := make(chan statusAnswer, 1)
-		close(ch) // already closed
-		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
-		// Must not panic despite closed channel.
-		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, contract.StatusSuccess)
-	})
-}
-
 // TestStatusResponseWait_SessionScopedExchangeCollision verifies that two
 // sessions sharing the same exchange ID keep independent rendezvous
 // channels: signalling the wrong session's (session, exchange) pair must

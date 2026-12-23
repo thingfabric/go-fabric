@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"context"
-	"iter"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -51,17 +50,6 @@ type bdxRouting struct {
 	activity atomic.Uint64
 }
 
-// onSession yields the exchanges of sessionID.
-func (r *bdxRouting) onSession(sessionID datatype.SessionID) iter.Seq[*initiatedSecureExchange] {
-	return func(yield func(*initiatedSecureExchange) bool) {
-		for key, ex := range r.exchanges.All() {
-			if key.SessionID == sessionID && !yield(ex) {
-				return
-			}
-		}
-	}
-}
-
 // maxExchangesPerSession bounds the open exchanges of one secure session
 // that this node opened or answers as a BDX responder — the exchanges the
 // bridge keeps a table of ([Bridge.boundSessionExchanges]); past it the
@@ -82,7 +70,7 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 			open   int
 			oldest *initiatedSecureExchange
 		)
-		for ex := range b.bdx.onSession(sessionID) {
+		for _, ex := range onSession(&b.bdx.exchanges, sessionID) {
 			if ex.ended() {
 				continue
 			}
@@ -108,7 +96,7 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 // later Send return [ErrExchangeClosed], and a later session given the same
 // id finds none of them (review II, R2-P6-sec-0302).
 func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
-	for ex := range b.bdx.onSession(sessionID) {
+	for _, ex := range onSession(&b.bdx.exchanges, sessionID) {
 		ex.fail(errExchangeSessionGone)
 	}
 }

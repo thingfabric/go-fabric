@@ -302,7 +302,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 				b.unsecuredReplyAcknowledged(hk)
 			}
 		case outbound.AckOnExchange(hdr.SessionID, proto.ExchangeID, roleOf(!proto.Initiator), proto.AckCounter):
-			b.releaseReportCounter(hdr.SessionID, proto.AckCounter)
+			b.releaseReportCounter(hdr.SessionID, proto.ExchangeID, proto.AckCounter)
 		}
 	}
 
@@ -931,15 +931,9 @@ func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, ex
 // checkTimedGateLate is [Bridge.checkTimedGate] with how late an expired
 // window's action came, for the device side's command report.
 func (b *Bridge) checkTimedGateLate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (status contract.Status, gated bool, lateBy time.Duration) {
-	raw, window := b.routing.timedDeadlines.LoadAndDelete(timedKey{sessionID: sessionID, exchangeID: exchangeID})
-	if window {
-		deadline, isTime := raw.(time.Time)
-		if now := b.clk().Now(); !isTime || now.After(deadline) {
-			if isTime {
-				lateBy = now.Sub(deadline)
-			}
-			return contract.StatusTimeout, true, lateBy
-		}
+	deadline, window := b.routing.timedDeadlines.LoadAndDelete(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID})
+	if now := b.clk().Now(); window && now.After(deadline) {
+		return contract.StatusTimeout, true, now.Sub(deadline)
 	}
 	if timedFlag != window {
 		return contract.StatusTimedRequestMismatch, true, 0
@@ -952,12 +946,8 @@ func (b *Bridge) checkTimedGateLate(timedFlag bool, sessionID datatype.SessionID
 // exchange.hasActiveTimedInteraction()
 // (packages/protocol/src/protocol/MessageExchange.ts:1123-1125 at effbe2151).
 func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
-	raw, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID})
-	if !ok {
-		return false
-	}
-	deadline, isTime := raw.(time.Time)
-	return isTime && !b.clk().Now().After(deadline)
+	deadline, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID})
+	return ok && !b.clk().Now().After(deadline)
 }
 
 // NotifyEndpointNodeLabel sets the BridgedDeviceBasicInformation NodeLabel

@@ -237,7 +237,7 @@ func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T
 		t.Fatalf("New: %v", err)
 	}
 	const sessionID = 5
-	b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 1}, time.Now().Add(time.Minute))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: 1}, time.Now().Add(time.Minute))
 	if active, until := b.paseSessionActive(sessionID); !active || until.IsZero() {
 		t.Fatal("the session has no open timed window: the test checks nothing")
 	}

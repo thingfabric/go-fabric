@@ -209,11 +209,11 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b, nw := newStartedBridgeNet(t)
-			b.routing.timedDeadlines.Store(timedKey{sessionID: paseTestSessionID, exchangeID: 1}, time.Now().Add(-time.Millisecond))
+			b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: 1}, time.Now().Add(-time.Millisecond))
 			if reply := dispatchReply(t, b, nw, im.OpcodeInvokeRequest, encodeInvokeWith(t, true, true, onOff), 1); reply != nil {
 				t.Fatalf("the bridge sent a %d-byte reply, want none", len(reply))
 			}
-			if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: paseTestSessionID, exchangeID: 1}); ok {
+			if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: 1}); ok {
 				t.Fatal("the expired window was not consumed")
 			}
 		})

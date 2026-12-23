@@ -952,20 +952,16 @@ func (b *Bridge) endRefused(sub *subscription.Subscription, exchangeID datatype.
 	}
 }
 
-// releaseReportCounter takes the peer's acknowledgement of (sessionID,
-// counter): the last message of an ongoing report reached the peer, so
+// releaseReportCounter takes the peer's acknowledgement of message counter on
+// (sessionID, exchangeID): the last message of an ongoing report reached the
+// peer, so
 // its retransmissions cannot run out and the ACK pump has nothing to
 // settle; the update itself is settled by the peer's StatusResponse
 // ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline,
-// which supplies the session from the received message header.
-func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, counter datatype.MessageCounter) {
-	if counter == 0 {
-		return
-	}
-	for _, sub := range b.reports.exchanges.onSession(sessionID) {
-		if reportStateOf(sub).undelivered(counter) != nil {
-			return
-		}
+// which has the exchange from the received message.
+func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
+	if st := reportStateOf(b.reports.exchanges.on(sessionID, exchangeID)); st != nil && counter != 0 {
+		st.undelivered(counter)
 	}
 }
 

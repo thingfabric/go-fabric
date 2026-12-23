@@ -87,12 +87,10 @@ func TestTimedSweepIntervalIsMonotonic(t *testing.T) {
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
 	b := &Bridge{clock: c}
 	b.sweepTimedDeadlines()
-	b.routing.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: 1}, c.Now().Add(-2*time.Hour))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}, c.Now().Add(-2*time.Hour))
 	c.advance(timedSweepInterval+time.Second, -time.Hour)
 	b.sweepTimedDeadlines()
-	n := 0
-	b.routing.timedDeadlines.Range(func(any, any) bool { n++; return true })
-	if n != 0 {
+	if n := timedDeadlineCount(&b.routing); n != 0 {
 		t.Errorf("after a backward wall step and a sweep interval, %d elapsed deadlines remain", n)
 	}
 }

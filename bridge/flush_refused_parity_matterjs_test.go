@@ -27,7 +27,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
@@ -58,13 +57,8 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		}()
 		var exch datatype.ExchangeID
 		settle(t, "the flush report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					exch, found = ek.ExchangeID, true
-				}
-				return !found
-			})
+			key, found := r.dev.br.routing.reportWait(r.reportSID)
+			exch = key.ExchangeID
 			return found
 		})
 		return r, st, uint16(exch), flushed

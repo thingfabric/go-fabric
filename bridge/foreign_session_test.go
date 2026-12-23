@@ -1740,13 +1740,12 @@ func TestSubscriptionKeepsTheRequestsSubject(t *testing.T) {
 				}
 				return
 			}
-			r.b.reports.rangeTargets(func(_, v any) bool {
+			for target := range r.b.reports.targets() {
 				targets++
-				if target, ok := v.(subTarget); !ok || target.subject.NodeID != stackPeer || target.subject.LargeMessage {
+				if target.subject.NodeID != stackPeer || target.subject.LargeMessage {
 					t.Errorf("described anew after read %d: the reports go to %+v", at, target.subject)
 				}
-				return true
-			})
+			}
 		}
 	})
 }
@@ -1826,7 +1825,7 @@ func TestTimedInteractionOnEitherStack(t *testing.T) {
 				if tc.full {
 					for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
 						for i := range maxPendingTimedRequests {
-							r.b.routing.timedDeadlines.Store(timedKey{sessionID: id, exchangeID: datatype.ExchangeID(i)}, time.Now().Add(time.Hour))
+							r.b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: id, ExchangeID: datatype.ExchangeID(i)}, time.Now().Add(time.Hour))
 						}
 					}
 				}

@@ -631,7 +631,7 @@ func TestCheckTimedGate_UntimedRequestNoPriorProceeds(t *testing.T) {
 func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	b.routing.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: 7}, time.Now().Add(10*time.Second))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}, time.Now().Add(10*time.Second))
 	status, gated := b.checkTimedGate(false, 1, 7)
 	if !gated {
 		t.Fatal("untimed/with-prior: gated=false, want true")
@@ -639,7 +639,7 @@ func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 	if status != contract.StatusTimedRequestMismatch {
 		t.Errorf("status = %v, want StatusTimedRequestMismatch (0xC9)", status)
 	}
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 1, exchangeID: 7}); ok {
+	if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}); ok {
 		t.Error("untimed/with-prior: stale deadline still present after rejection")
 	}
 }
@@ -666,7 +666,7 @@ func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	b.routing.timedDeadlines.Store(timedKey{sessionID: 2, exchangeID: 11}, time.Now().Add(-1*time.Millisecond))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 2, ExchangeID: 11}, time.Now().Add(-1*time.Millisecond))
 	status, gated := b.checkTimedGate(true, 2, 11)
 	if !gated {
 		t.Fatal("expired: gated=false, want true")
@@ -674,7 +674,7 @@ func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 	if status != contract.StatusTimeout {
 		t.Errorf("status = %v, want StatusTimeout (0x94)", status)
 	}
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 2, exchangeID: 11}); ok {
+	if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: 2, ExchangeID: 11}); ok {
 		t.Error("expired: stale deadline still present after rejection")
 	}
 }
@@ -686,11 +686,11 @@ func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 func TestCheckTimedGate_ValidDeadlineProceeds(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
-	b.routing.timedDeadlines.Store(timedKey{sessionID: 3, exchangeID: 13}, time.Now().Add(10*time.Second))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 3, ExchangeID: 13}, time.Now().Add(10*time.Second))
 	if status, gated := b.checkTimedGate(true, 3, 13); gated {
 		t.Errorf("valid: gated=true, want false (status=%v)", status)
 	}
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: 3, exchangeID: 13}); ok {
+	if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: 3, ExchangeID: 13}); ok {
 		t.Error("valid: deadline still present after consumption")
 	}
 	// Re-check on the same exchange now reads as missing-prior.
@@ -713,7 +713,7 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 		exchangeID = uint16(42)
 	)
 	// Register a deadline for session A, exchange 42.
-	b.routing.timedDeadlines.Store(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sessionA), ExchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
 
 	// Attempt to consume from session B on the same exchange-ID:
 	// must hit the "no prior TimedRequest" path (TIMED_REQUEST_MISMATCH).
@@ -726,7 +726,7 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	}
 	// Session A's deadline must still be present — session B's miss must not
 	// have cleared it.
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: datatype.SessionID(sessionA), exchangeID: datatype.ExchangeID(exchangeID)}); !ok {
+	if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: datatype.SessionID(sessionA), ExchangeID: datatype.ExchangeID(exchangeID)}); !ok {
 		t.Error("session A's deadline was erroneously consumed by session B's check")
 	}
 	// Session A itself must succeed.
