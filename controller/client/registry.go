@@ -494,9 +494,12 @@ func (r *Registry) add(h *held) {
 	r.held.Set(h.node.ID(), h)
 	r.mu.Unlock()
 	h.node.enterIndex(&r.addresses)
-	// Counted once the address is found, for claimPeer.
 	r.mu.Lock()
-	r.joined++
+	r.joined++ // once the address is found, for claimPeer
+	if h.dropped {
+		// Dropped since the first lock, before it was in the index.
+		r.addresses.leave(h.node)
+	}
 	r.mu.Unlock()
 	r.manageExpiration()
 }
@@ -627,7 +630,9 @@ func (r *Registry) deletePeer(ctx context.Context, n *Node, addr PeerAddress) {
 // claimPeer enters the delete of addr's protocol peer, nil when the peer is
 // in use by another node than n, or is being deleted. A node's address is
 // its record's, read without mu: the table is asked again until no node
-// joined meanwhile.
+// joined meanwhile. One that is joining now, not in the index yet, is no joined
+// one; the creation it has an address by ([Registry.ForAddress]) is what
+// refuses the claim, as it stands until the node has joined.
 func (r *Registry) claimPeer(n *Node, addr PeerAddress) chan struct{} {
 	for {
 		r.mu.Lock()

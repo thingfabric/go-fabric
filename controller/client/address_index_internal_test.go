@@ -4,6 +4,8 @@
 package client
 
 import (
+	"errors"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -78,4 +80,30 @@ func TestGetByAddressWhileAddressesChange(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// TestNodeDroppedWhileItJoins: a node that is dropped between its entry in the
+// table and its entry in the index does not stay in the index.
+func TestNodeDroppedWhileItJoins(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r := h.registry(t, nil)
+	addr := PeerAddress{FabricIndex: 1, NodeID: 0x51}
+	joining, err := r.unavailable(t.Context(), "joining", &addr, errors.New("not loaded"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := joining.node
+	n.mu.Lock() // holds add before the index, which reads the address
+	added := make(chan struct{})
+	go func() { defer close(added); r.add(joining) }()
+	for r.Get("joining") == nil {
+		runtime.Gosched()
+	}
+	dropped := r.drop(n)
+	n.mu.Unlock()
+	<-added
+	if !dropped || r.Get("joining") != nil || r.GetByAddress(addr) != nil || len(r.addresses.members) != 0 {
+		t.Fatalf("dropped %v: by id %v, by address %v, %d in the index; want it gone", dropped, r.Get("joining"), r.GetByAddress(addr), len(r.addresses.members))
+	}
 }

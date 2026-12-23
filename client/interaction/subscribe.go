@@ -149,9 +149,10 @@ type SustainOptions struct {
 	ActiveChanged func(ctx context.Context, active bool)
 	// MaxEventNumberChanged is called with the new highest event number
 	// once a report raised it, after Updated returned and before the report
-	// counts as delivered (without an Updated none is delivered); an error is logged and the subscription
-	// continues. A host stores the number with it, and after a restart
-	// subscribes with EventFilters for the events above it. Mirrors matter.js maxEventNumberChanged
+	// counts as delivered (without an Updated none is delivered); an error
+	// is logged and the subscription continues. A host stores the number
+	// with it, and after a restart subscribes with EventFilters for the
+	// events above it. Mirrors matter.js maxEventNumberChanged
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:354-364
 	// at effbe2151).
 	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
