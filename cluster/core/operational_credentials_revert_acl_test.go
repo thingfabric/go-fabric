@@ -29,8 +29,8 @@ type aclRevertStore struct {
 	allocatedIndex    uint8
 }
 
-func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
-	idx, err := s.fakeStore.AddFabric(ctx, rec)
+func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
+	idx, err := s.fakeStore.AddFabric(ctx, rec, held...)
 	s.allocatedIndex = uint8(idx)
 	return idx, err
 }

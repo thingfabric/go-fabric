@@ -21,8 +21,8 @@ func TestNonvolatileEventStoreClear(t *testing.T) {
 		l := esStart(s, 0)
 		l.AppendRecord(esOccurrence())
 		l.DropBuffered()
-		last := l.AppendRecord(esOccurrence()).Number
-		if n := esStart(s, 0).AppendRecord(esOccurrence()).Number; n <= last {
+		last := appended(l, esOccurrence()).Number
+		if n := appended(esStart(s, 0), esOccurrence()).Number; n <= last {
 			t.Fatalf("after a restart %d, want > %d", n, last)
 		}
 	})

@@ -205,6 +205,7 @@ var (
 	_ contract.ClusterDataVersion = (*Groupcast)(nil)
 	_ contract.EventReceiver      = (*Groupcast)(nil)
 	_ contract.ChangeNotifier     = (*Groupcast)(nil)
+	_ contract.FabricScopedState  = (*Groupcast)(nil)
 )
 
 // NewGroupcast returns the Groupcast server and registers the group state as
@@ -879,9 +880,8 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 // and report every received group message as a GroupcastTesting event
 // meanwhile. The sender side of the event (messages this node sends) is
 // not reported. FabricUnderTest is one value for the node: any fabric's
-// command replaces or clears it, and removing the fabric under test does
-// not end the test before its timer, as matter.js (:404-430, :522-525)
-// (review II, R2-P6-fsm-1018).
+// command replaces or clears it, and removing the fabric under test ends the
+// test ([Groupcast.MatterDropFabric]).
 func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.FabricIndex, req groupcastTestingRequest) error {
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
@@ -899,14 +899,9 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 	// which its callback takes, and the generation keeps a late one out. The
 	// period starts before its timer, so that one that fires at once ends it.
 	g.mu.Lock()
-	stop := g.stopTesting
-	g.stopTesting = nil
-	g.testingGen++
-	gen := g.testingGen
+	gen, stop := g.supersedeTestingLocked()
 	g.mu.Unlock()
-	if stop != nil {
-		stop()
-	}
+	stop()
 	if req.TestOperation == groupcastTestingDisable {
 		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
@@ -915,16 +910,55 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 	// The period's end reports under the host values of the command that
 	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
 	armed := hostcall.Enter(ctx)
-	stop = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	timer := g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
 	g.mu.Lock()
 	if gen == g.testingGen {
-		g.stopTesting, stop = stop, nil
+		g.stopTesting, timer = timer, nil
 	}
 	g.mu.Unlock()
-	if stop != nil { // superseded meanwhile
-		stop()
+	if timer != nil { // superseded meanwhile
+		timer()
 	}
 	return nil
+}
+
+// supersedeTestingLocked ends the claim of the running test period on
+// FabricUnderTest: gen is the generation of whoever sets it next, stop stops
+// the period's timer. The caller holds mu and calls stop without it.
+func (g *Groupcast) supersedeTestingLocked() (gen uint64, stop func()) {
+	stop, g.stopTesting = g.stopTesting, nil
+	if stop == nil {
+		stop = func() {}
+	}
+	g.testingGen++
+	return g.testingGen, stop
+}
+
+// MatterDropFabric implements [contract.FabricScopedState]: the test period
+// of a fabric that is gone ends with it. matter.js leaves it to its timer
+// (BD-Matter-FabricEndsItsWork).
+func (g *Groupcast) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	g.mu.Lock()
+	if fabricIndex == datatype.NoFabric || g.fabricUnderTest != fabricIndex {
+		g.mu.Unlock()
+		return nil
+	}
+	gen, stop := g.supersedeTestingLocked()
+	g.mu.Unlock()
+	stop()
+	g.setFabricUnderTest(ctx, datatype.NoFabric, gen)
+	return nil
+}
+
+// MatterHeldFabrics implements [contract.FabricScopedState]: the fabric
+// under test. What else a fabric has of Groupcast is the group manager's.
+func (g *Groupcast) MatterHeldFabrics() []datatype.FabricIndex {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if g.fabricUnderTest == datatype.NoFabric {
+		return nil
+	}
+	return []datatype.FabricIndex{g.fabricUnderTest}
 }
 
 // setFabricUnderTest changes FabricUnderTest unless a later

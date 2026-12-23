@@ -177,6 +177,10 @@ type EventLog struct {
 	// OccurrenceManager.ts #occurrences.
 	occurrences []EventRecord
 	buf         bufferConfig
+	// gone marks the fabric indexes dropped and not admitted since
+	// ([EventLog.DropFabric], [EventLog.AdmitFabric]). It is as volatile as
+	// the records.
+	gone [256]bool
 
 	// persistCeiling / persistEpoch / persistFn implement the
 	// crash-safe monotonic EventNumber (Matter §7.14.1.1: event
@@ -223,8 +227,18 @@ func newEventLogWithBuffer(cfg bufferConfig) *EventLog {
 // and, when rec carried none, the current wall-clock epoch timestamp, and
 // returns the record as the log stamped it. The record joins the one
 // buffer; a full buffer is harvested ([EventLog.harvestLocked]).
-func (l *EventLog) AppendRecord(rec EventRecord) EventRecord {
+//
+// A fabric-sensitive record of a fabric the log dropped and nobody admitted
+// since ([EventLog.DropFabric], [EventLog.AdmitFabric]) is refused: ok is
+// false, nothing is recorded and no number is used. An emitter may still be
+// on its way with an event of a fabric that is gone, and the fabric index is
+// handed out again.
+func (l *EventLog) AppendRecord(rec EventRecord) (stamped EventRecord, ok bool) {
 	l.mu.Lock()
+	if l.refusesLocked(rec) { // before a ceiling is raised for it
+		l.mu.Unlock()
+		return rec, false
+	}
 	// Persist a fresh ceiling BEFORE handing the number out so a crash
 	// can never reuse it (see the persistCeiling field doc). The write
 	// happens at most once per epoch, not per event, and with mu released
@@ -238,6 +252,9 @@ func (l *EventLog) AppendRecord(rec EventRecord) EventRecord {
 		}
 	}
 	defer l.mu.Unlock()
+	if l.refusesLocked(rec) { // the fabric went while the ceiling was raised
+		return rec, false
+	}
 	l.next++
 	rec.Number = l.next
 	if rec.EpochMS == 0 {
@@ -251,7 +268,21 @@ func (l *EventLog) AppendRecord(rec EventRecord) EventRecord {
 	}
 	l.occurrences = append(l.occurrences, rec)
 	l.harvestLocked()
-	return rec
+	return rec, true
+}
+
+// refusesLocked reports whether rec is a fabric-sensitive record of a fabric
+// that is gone. The caller holds mu.
+func (l *EventLog) refusesLocked(rec EventRecord) bool {
+	return rec.HasFabric && l.gone[rec.Fabric] && eventScope(rec.Cluster, rec.EventID).Sensitive
+}
+
+// AdmitFabric takes records of fabricIndex again after [EventLog.DropFabric]:
+// a new fabric has the index. An index nobody dropped is admitted already.
+func (l *EventLog) AdmitFabric(fabricIndex datatype.FabricIndex) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.gone[fabricIndex] = false
 }
 
 // DropBuffered discards every buffered record and keeps the numbering, so
@@ -313,7 +344,8 @@ func (l *EventLog) raiseCeiling() bool {
 
 // DropFabric removes the records of fabric-sensitive events that belong to
 // fabricIndex — a fabric the node no longer has — and returns how many
-// went. A record of another event keeps its place, whatever its payload
+// went. From then on the log takes no such record of the index until
+// [EventLog.AdmitFabric] (BD-Matter-Event-GoneFabric). A record of another event keeps its place, whatever its payload
 // says (BasicInformation's Leave carries the index of the fabric it left).
 // Mirrors matter.js
 // packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:111-159 at
@@ -324,6 +356,7 @@ func (l *EventLog) raiseCeiling() bool {
 func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.gone[fabricIndex] = true
 	kept := l.occurrences[:0]
 	dropped := 0
 	for _, rec := range l.occurrences {

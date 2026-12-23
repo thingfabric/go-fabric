@@ -1024,7 +1024,8 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
-	// (FabricScopedDataHandler.ts:111-159 at effbe2151).
+	// (FabricScopedDataHandler.ts:111-159 at effbe2151), and one that a
+	// server still emits is not taken (BD-Matter-Event-GoneFabric).
 	if log := n.br.EventLog(); log != nil {
 		log.DropFabric(fabricIndex)
 	}
@@ -1228,6 +1229,12 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype
 	// so whatever is held for the index is the old one's (review II,
 	// R2-P5-port-13).
 	n.dropFabricState(ctx, fabricIndex)
+	// The bridge admits the index to the event log when the root reports the
+	// administrator's entry, before this hook; a root without that report is
+	// admitted here.
+	if log := n.br.EventLog(); log != nil {
+		log.AdmitFabric(fabricIndex)
+	}
 	n.fabricInstalled(ctx, fabricIndex, uint64(fabricID), uint64(nodeID), rootPublicKey)
 	n.setAnnounced(fabricIndex, true)
 	list := n.observerList()

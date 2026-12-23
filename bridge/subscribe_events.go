@@ -216,7 +216,13 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 	// race to a later one. The manager is read before emitMu is taken,
 	// so emitMu is never held while waiting for b.mu.
 	m := b.subscriptionManagerLocked()
-	rec = b.recordAndFanOut(m, rec)
+	rec, ok := b.recordAndFanOut(m, rec)
+	if !ok {
+		// The fabric went while the event was on its way.
+		b.logger.DebugContext(ctx, "matter.event.fabric_gone", slog.Int("fabric_index", int(rec.Fabric)),
+			slog.Int("endpoint", int(endpoint)), slog.Uint64("cluster", uint64(cluster)), slog.Uint64("event", uint64(event)))
+		return
+	}
 	if hook := b.onEvent.Load(); hook != nil {
 		(*hook)(b.hookContext(ctx), rec)
 	}
@@ -231,18 +237,18 @@ func nilPointer(data any) bool {
 
 // recordAndFanOut appends rec to the event log and tells the subscriptions
 // under emitMu, and returns the record as the log stamped it (its number
-// and timestamp).
-func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	var out im.EventRecord
-	b.reports.withEmitLock(func() { out = b.fanOutLocked(m, rec) })
-	return out
+// and timestamp); false, with nobody told, for one the log refused
+// ([im.EventLog.AppendRecord]).
+func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) (stamped im.EventRecord, ok bool) {
+	b.reports.withEmitLock(func() { stamped, ok = b.fanOutLocked(m, rec) })
+	return stamped, ok
 }
 
 // fanOutLocked is [Bridge.recordAndFanOut] under emitMu.
-func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	rec = b.eventLog.AppendRecord(rec)
-	if m == nil {
-		return rec
+func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) (stamped im.EventRecord, ok bool) {
+	rec, ok = b.eventLog.AppendRecord(rec)
+	if !ok || m == nil {
+		return rec, ok
 	}
 	m.OnEventFired(subscription.EventFiring{
 		Path: im.ConcreteEventPath{
@@ -252,7 +258,7 @@ func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.Ev
 		Number:   rec.Number,
 		Priority: rec.Priority,
 	})
-	return rec
+	return rec, true
 }
 
 // MatterEmitEvent is an alias of [Bridge.EmitEvent] satisfying

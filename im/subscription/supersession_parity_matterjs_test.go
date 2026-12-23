@@ -277,7 +277,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				owedAgainUncounted(sub, r)
 			}
 		}
-		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
+		number := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
 		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
@@ -318,7 +318,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				sub.RequeueAttributes(r.Paths)
 			}
 		}
-		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
+		number := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
 		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
