@@ -49,25 +49,25 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 643,
+      "line": 645,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 546,
+      "line": 536,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 807,
+      "line": 796,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 883,
+      "line": 872,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
     },
@@ -854,7 +854,7 @@
     {
       "file": "examples/reference-bridge/control.go",
       "tree": "connectedhomeip",
-      "line": 468,
+      "line": 474,
       "citation": "opstate_common.py:102",
       "resolved": "src/python_testing/support_modules/opstate_common.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -997,7 +997,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 253,
+      "line": 261,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1008,7 +1008,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 381,
+      "line": 371,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1019,7 +1019,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 767,
+      "line": 756,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1030,7 +1030,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 830,
+      "line": 819,
       "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1041,7 +1041,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1032,
+      "line": 1023,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1052,7 +1052,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1407,
+      "line": 1398,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1063,7 +1063,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1407,
+      "line": 1398,
       "citation": "webrtc-provider-manager.cpp:605-609",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1074,7 +1074,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1466,
+      "line": 1457,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1085,7 +1085,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1478,
+      "line": 1469,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1173,7 +1173,7 @@
     {
       "file": "node/config.go",
       "tree": "connectedhomeip",
-      "line": 501,
+      "line": 500,
       "citation": "Linux/NetworkCommissioningDriver.h:61",
       "resolved": "src/platform/Linux/NetworkCommissioningDriver.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

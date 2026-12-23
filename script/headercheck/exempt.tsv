@@ -25,7 +25,6 @@ controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/Web
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	f7233890ebaaee24	the message of error 105, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:337 at 0bd06f22)
 controller/commissioner/fabric.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	d89426dac209b421	operational node id is the specification's term; the sentence around it is the module's
 diagreport/code.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	bc325c6931476b22	part of a longer sentence about two Thread datasets
-docs/certifiability.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the arguments of a tool
 docs/guides/first-boot-without-network.md	connectedhomeip	examples/temperature-measurement-app/esp32/README.md	d59038b9939bfa4e	the arguments of a tool
 examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file
 groups/keys.go	connectedhomeip	src/python_testing/support_modules/gc_common.py	499831abede2ca95	common words of a length error: the key by its name in the specification, and its length

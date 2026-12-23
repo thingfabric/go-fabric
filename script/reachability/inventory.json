@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12943,
+  "entry_points": 12949,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30083,
+    "total_exported": 30089,
     "reachable": 22854,
-    "whitelisted": 7213,
+    "whitelisted": 7219,
     "unreachable": 16
   },
   "by_package": [
@@ -35978,6 +35978,41 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestFabricSyncBridgesAPairedNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fabric_sync_test.go",
+      "line": 163
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestFabricSyncCommandsNeedTheFlag",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fabric_sync_test.go",
+      "line": 378
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestFabricSyncCommissionsAnApprovedNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fabric_sync_test.go",
+      "line": 253
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestFabricSyncStoreIsInMemory",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fabric_sync_test.go",
+      "line": 359
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestFabricSyncTakesOverFromAnotherAdministrator",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fabric_sync_test.go",
+      "line": 332
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestFakeElectricalReadingsHandler",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_energy_reporting_test.go",
@@ -40608,7 +40643,7 @@
       "identifier": "TestCommittedSlicesMatchComposition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/composition_test.go",
-      "line": 137
+      "line": 138
     },
     {
       "package": "internal/chiptool",
@@ -40622,14 +40657,21 @@
       "identifier": "TestDrivePrompts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/prompts_test.go",
-      "line": 373
+      "line": 424
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/prompts_test.go",
+      "line": 293
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestDrivePromptsReadsOnWhileAnswering",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/prompts_test.go",
-      "line": 272
+      "line": 323
     },
     {
       "package": "internal/chiptool",
@@ -40671,7 +40713,7 @@
       "identifier": "TestMatterJSCertCasesCountOnlyRegisteredPorts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/matterjs_cert_cases_test.go",
-      "line": 317
+      "line": 304
     },
     {
       "package": "internal/chiptool",
@@ -40727,7 +40769,7 @@
       "identifier": "TestSliceProblems",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/composition_test.go",
-      "line": 316
+      "line": 317
     },
     {
       "package": "internal/chiptool",
