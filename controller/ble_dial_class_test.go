@@ -43,7 +43,7 @@ func (c dialCentral) Connect(ctx context.Context, _ ble.Peripheral) (ble.Connect
 // (NobleBleChannel.ts:148-151, :246-255) and keeps the caller's reason.
 func TestPairBLEDialFailureClass(t *testing.T) {
 	t.Parallel()
-	pair := func(t *testing.T, connect func(ctx context.Context, cancel context.CancelFunc) error, edit func(*controller.PairOptions)) (error, *diagreport.Report) {
+	pair := func(t *testing.T, connect func(ctx context.Context, cancel context.CancelFunc) error, edit func(*controller.PairOptions)) (*diagreport.Report, error) {
 		t.Helper()
 		site, dev, c := siteController(t, fabrictest.Topology{BLE: true, Configure: func(cfg *node.Config) {
 			cfg.Network.WiFi = &node.WiFi{Driver: &wifiDriver{}}
@@ -71,7 +71,7 @@ func TestPairBLEDialFailureClass(t *testing.T) {
 		if !ok || !found {
 			t.Fatalf("Pair: %v, without a report", err)
 		}
-		return err, r
+		return r, err
 	}
 	unreached := func(err error) bool {
 		var pe *commissioner.PeerCommunicationError
@@ -82,7 +82,7 @@ func TestPairBLEDialFailureClass(t *testing.T) {
 	t.Run("the radio refuses the connection", func(t *testing.T) {
 		t.Parallel()
 		refused := errors.New("bletest: adapter off")
-		err, r := pair(t, func(context.Context, context.CancelFunc) error { return refused }, nil)
+		r, err := pair(t, func(context.Context, context.CancelFunc) error { return refused }, nil)
 		if !unreached(err) || !errors.Is(err, refused) {
 			t.Fatalf("Pair: %v, want a PeerCommunicationError around the radio's error", err)
 		}
@@ -93,7 +93,7 @@ func TestPairBLEDialFailureClass(t *testing.T) {
 	})
 	t.Run("the caller cancels while it connects", func(t *testing.T) {
 		t.Parallel()
-		err, _ := pair(t, func(ctx context.Context, cancel context.CancelFunc) error {
+		_, err := pair(t, func(ctx context.Context, cancel context.CancelFunc) error {
 			cancel()
 			<-ctx.Done()
 			return ctx.Err()
