@@ -26,6 +26,15 @@ type StatusCodeError interface {
 	Error() string
 }
 
+// StatusOf is the status err answers with: the one it carries
+// ([StatusCodeError]), FAILURE for an error that carries none.
+func StatusOf(err error) contract.Status {
+	if sce, ok := errors.AsType[StatusCodeError](err); ok {
+		return sce.MatterStatusCode()
+	}
+	return contract.StatusFailure
+}
+
 // MatterClusterStatusError extends [StatusCodeError] with the
 // cluster-specific status (Matter §10.6.17) an error carries
 // beside its IM status. When the dispatcher finds it via errors.As and

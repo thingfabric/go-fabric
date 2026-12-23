@@ -124,10 +124,10 @@ func (t *imTrace) noteStatus(s contract.Status) {
 }
 
 // noteDecodeError records a request that did not decode: answered with
-// the status of decodeErr ([decodeErrorStatus]), an outcome meant for the
+// the status of decodeErr ([im.StatusOf]), an outcome meant for the
 // requester, so the error the arm returns fails no span.
 func (t *imTrace) noteDecodeError(decodeErr error) {
-	t.noteDecodeErrorStatus(decodeErrorStatus(decodeErr))
+	t.noteDecodeErrorStatus(im.StatusOf(decodeErr))
 }
 
 // noteDecodeErrorStatus is [imTrace.noteDecodeError] with the status a

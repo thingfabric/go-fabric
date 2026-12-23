@@ -1278,7 +1278,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // handling of a request throws. Found by the CHIP harness (TC-ACL-2.3 waited
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, op string, decodeErr error) error {
-	status := decodeErrorStatus(decodeErr)
+	status := im.StatusOf(decodeErr)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		return err
@@ -1289,15 +1289,6 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 	}
 	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
 	return decodeErr
-}
-
-// decodeErrorStatus is the status a request that does not decode is
-// answered with ([Bridge.replyDecodeError]).
-func decodeErrorStatus(decodeErr error) contract.Status {
-	if sce, ok := errors.AsType[im.StatusCodeError](decodeErr); ok {
-		return sce.MatterStatusCode()
-	}
-	return contract.StatusFailure
 }
 
 // refuseUnacknowledging applies the two receive rules of an exchange that

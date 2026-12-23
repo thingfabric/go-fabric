@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `im`: `StatusOf(err)`, the Interaction Model status an error answers with: the one it carries (`StatusCodeError`), FAILURE otherwise.
 - `cluster/levelcontrol`: the optional attributes OnOffTransitionTime and DefaultMoveRate, served when `HeldConfig` or `PortConfig` sets them, or a device's `levelcontroldef.Declare` in its `Initial`. A MoveToLevel without a TransitionTime takes the first and a Move without a Rate the second, as in matter.js; a host's `LevelSource` or `Ramp` gets the command with the value filled in. A light whose `Initial` set one of them was served by the generated server without any level logic.
 - Reference daemon: `--th-observe` logs the fields of the OperationalCredentials and GeneralCommissioning commands it receives and of its answers, for a certification case whose test harness reads them; test material, off by default. The endpoint of `--otbr` serves NetworkCommissioning with the Thread feature over the same border router and lists the Secondary Network Interface device type.
 - `icd`: `Counter.Reserve(n)` takes the next n values of the Check-In counter at once and leaves storing it to the caller.

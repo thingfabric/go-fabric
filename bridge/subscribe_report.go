@@ -1018,7 +1018,7 @@ func (b *Bridge) reportTarget(sub *subscription.Subscription) (target subTarget,
 // at effbe2151: an update is read as the remote actor of the exchange it opens on
 // the subscription's session.
 func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
-	s = b.describedSubject(target.sessionID, target.subject.FabricFiltered, target.src)
+	s = b.sessionSubjectOn(target.sessionID, target.subject.FabricFiltered, target.src)
 	switch subscriber := target.subject; {
 	case s.AuthMode != subscriber.AuthMode || !s.IsPeer():
 		return contract.Subject{}, false
