@@ -68,6 +68,10 @@ func (s *CommodityTariffServer) SetAttributes(ctx context.Context, patch specser
 // types are the Tariff's.
 func (t *Tariff) set(id datatype.AttributeID, v any) error {
 	switch id {
+	case ct.AttrTariffInfo:
+		if info, ok := v.(ct.TariffInformationStruct); ok {
+			t.TariffInfo = &info
+		}
 	case ct.AttrTariffUnit:
 		if n, ok := v.(uint8); ok {
 			u := ct.TariffUnitEnum(n)
@@ -77,6 +81,18 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 		if n, ok := v.(uint32); ok {
 			t.StartDate = &n
 		}
+	case ct.AttrDayEntries:
+		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
+	case ct.AttrDayPatterns:
+		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
+	case ct.AttrCalendarPeriods:
+		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
+	case ct.AttrIndividualDays:
+		t.IndividualDays, _ = listOf[ct.DayStruct](v)
+	case ct.AttrTariffComponents:
+		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
+	case ct.AttrTariffPeriods:
+		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
 	case ct.AttrDefaultRandomizationOffset:
 		if n, ok := v.(int16); ok {
 			t.DefaultRandomizationOffset = &n
@@ -86,22 +102,6 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 			r := ct.DayEntryRandomizationTypeEnum(n)
 			t.DefaultRandomizationType = &r
 		}
-	case ct.AttrTariffInfo:
-		if info, ok := v.(ct.TariffInformationStruct); ok {
-			t.TariffInfo = &info
-		}
-	case ct.AttrDayEntries:
-		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
-	case ct.AttrDayPatterns:
-		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
-	case ct.AttrTariffComponents:
-		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
-	case ct.AttrTariffPeriods:
-		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
-	case ct.AttrIndividualDays:
-		t.IndividualDays, _ = listOf[ct.DayStruct](v)
-	case ct.AttrCalendarPeriods:
-		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
 	default:
 		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", specserver.ErrNotHeld, id)
 	}

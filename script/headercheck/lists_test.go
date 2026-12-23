@@ -20,7 +20,7 @@ import (
 // headercheckListsRatchet is how many rows of lists.tsv are portions in a file
 // that has not the notice yet. It is exact: a file that gets the notice, or a
 // list written in an order of its own, lowers it in the same commit.
-const headercheckListsRatchet = 76
+const headercheckListsRatchet = 0
 
 func TestHeadercheckListsOnRatchet(t *testing.T) {
 	t.Parallel()

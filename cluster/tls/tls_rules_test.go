@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Copyright 2025 Matter Authors, Apache-2.0.
 
 // The rules of the TLS servers no chip case reaches, each against
 // connectedhomeip's TLSCertificateManagementCluster.cpp,

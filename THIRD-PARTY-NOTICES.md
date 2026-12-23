@@ -223,6 +223,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/controller/jcm/DeviceCommissioner.cpp` | 2025 Project CHIP Authors |
 |  | `src/controller/jcm/DeviceCommissioner.h` | 2025 Project CHIP Authors |
 | `diagreport/classify_commissionee.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
+| `examples/reference-bridge/bridge_sim.go` | `examples/bridge-app/linux/main.cpp` | 2021 Project CHIP Authors |
 | `examples/reference-bridge/camera.go` | `examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp` | 2025 Project CHIP Authors |
@@ -245,6 +246,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 Project CHIP Authors |
 |  | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp` | 2024 Project CHIP Authors |
 | `examples/reference-bridge/fleet_kitchen.go` | `examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h` | 2023 Project CHIP Authors |
+| `examples/reference-bridge/fleet_nim.go` | `examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h` | 2026 Project CHIP Authors |
 | `examples/reference-bridge/fleet_sensors.go` | `examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/jointfabric.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/media.go` | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.cpp` | 2021 Project CHIP Authors |
@@ -274,7 +276,8 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.h` | 2021 Project CHIP Authors |
 | `node/commissioner_reach.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/VendorIdVerificationClient.cpp` | 2025 Project CHIP Authors |
-| `script/clustergen/declare.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
+| `script/clustergen/declare.go` | `examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
 | `script/clustergen/hosts.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 Project CHIP Authors |
 | `script/clustergen/hosts_jointfabric.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `script/clustergen/ports_camera.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
@@ -340,6 +343,12 @@ their descriptions), the
 `credentials/development/cd-certs` at commit `043d5633` (Apache-2.0), as
 hex; the file names its source. They are test data only and reach no
 build of a consumer.
+
+The tests of this module name matter.js, connectedhomeip or matterjs-server, or a
+file of theirs, where a value, a case or a behaviour is from. Every such test
+carries the project's notice in its copyright line, as a precaution and whether or
+not it has a portion ([rule 3](./docs/reference/provenance.md#rules)). They are not
+listed one by one and reach no build of a consumer.
 
 Test vectors of connectedhomeip at commit `043d5633` also stand in these
 tests, each of which names the file; they reach no build of a consumer:

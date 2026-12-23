@@ -110,12 +110,12 @@ type fallback struct {
 // OptionsOverride reads as 0, as the lenient decoders before read them.
 var requestFallbacks = map[commandKey][]fallback{
 	{lvldef.ClusterID, lvldef.CmdMoveToLevel}:          {{1, true}, {2, false}, {3, false}},
-	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMove}:                 {{1, true}, {2, false}, {3, false}},
-	{lvldef.ClusterID, lvldef.CmdMoveWithOnOff}:        {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdStep}:                 {{2, true}, {3, false}, {4, false}},
-	{lvldef.ClusterID, lvldef.CmdStepWithOnOff}:        {{2, true}, {3, false}, {4, false}},
 	{lvldef.ClusterID, lvldef.CmdStop}:                 {{0, false}, {1, false}},
+	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
+	{lvldef.ClusterID, lvldef.CmdMoveWithOnOff}:        {{1, true}, {2, false}, {3, false}},
+	{lvldef.ClusterID, lvldef.CmdStepWithOnOff}:        {{2, true}, {3, false}, {4, false}},
 	{lvldef.ClusterID, lvldef.CmdStopWithOnOff}:        {{0, false}, {1, false}},
 }
 

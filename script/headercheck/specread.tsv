@@ -1270,6 +1270,7 @@ cluster/netinfra/threaddir.go	1fe98db1d06d9bbd
 cluster/netinfra/threaddir.go	2cfdf5fd6a4eba03
 cluster/netinfra/threaddir.go	348883f93e3b4382
 cluster/netinfra/threaddir.go	a1340e6c9c53fb50
+cluster/onoff/late_ticks_test.go	04f8f393de1cb645
 cluster/onoff/onoff_parity_matterjs_test.go	0a16769f093e592c
 cluster/onoff/onoff_parity_matterjs_test.go	952019db5b5209f8
 cluster/onoff/server.go	086a1146bbf4665b
@@ -4005,6 +4006,7 @@ script/generate_matter_schema.go	d78c1c420d0fce1a
 script/generate_matter_schema.go	ddc9ee4e55427500
 script/generate_matter_schema.go	ffbc96e97b84988e
 script/headercheck/fileheader/fileheader_test.go	57dcd056d4d68824
+script/headercheck/structure/members.go	76a2b4fceddb79bf
 script/levelgen/leveltable/leveltable.go	c137476680610a0e
 script/levelgen/leveltable/render.go	3461c5ba81b20ae9
 script/levelgen/leveltable/render.go	f2fd48dd34a4fda8

@@ -733,7 +733,73 @@ thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtur
 thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/dataset-active.hex.ts	1-9	portion	the statements of the lines
 script/clustergen/declare.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	82-119	portion	the statements of the lines
 cluster/spec/threadborderroutermanagement/server_gen.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	82-119	portion	the statements of the lines
-cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	211-352, 396-414	portion	the statements of the lines
-cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp	47-67	portion	the statements of the lines
 cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/electrical-grid-conditions/src/ElectricalGridConditionsEventTriggers.cpp	43-49	portion	the statements of the lines
 cluster/lock/credentials.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts	419-649, 1380-1483	portion	the statements of the lines
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	15-49	portion	a list in the order of the source
+dcl/helpers_test.go	matter.js	packages/protocol/test/dcl/DclClientTest.ts	386-442	portion	a list in the order of the source
+controller/dcl/helpers_test.go	matter.js	packages/protocol/test/dcl/DclClientTest.ts	386-453	portion	a list in the order of the source
+controller/camera/calls_whole_internal_test.go	matterjs-server	packages/ws-controller/test/CameraWireContractTest.ts	74-107	portion	a list in the order of the source
+controller/attestation/pqc_examples_test.go	matter.js	packages/general/test/crypto/MlDsaTest.ts	43-51	portion	a list in the order of the source
+controller/camera/fakes_internal_test.go	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	69-134	portion	a list in the order of the source
+controller/client/record_internal_test.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	1028-1235	portion	a list in the order of the source
+notes/parity/matter/generate-group-fixtures.ts	matter.js	packages/protocol/test/session/group-datagrams.ts	55-86	portion	a list in the order of the source
+internal/dclfetch/dclfetch_test.go	matter.js	packages/protocol/test/dcl/DclCertificateServiceTest.ts	40-90	portion	a list in the order of the source
+controller/dcl/helpers_test.go	matter.js	packages/protocol/src/dcl/DclClient.ts	408-420	portion	a list in the order of the source
+controller/dcl/helpers_test.go	matter.js	packages/protocol/test/dcl/DclCertificateServiceTest.ts	2018-2067	portion	a list in the order of the source
+wifi/wpasupplicant/bss_test.go	connectedhomeip	src/platform/tests/FuzzTizenWiFiManager.cpp	105-107	portion	a list in the order of the source
+cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	211-352, 217-413, 299-377, 396-414	portion	a list in the order of the source
+internal/chiptool/gocert_app_test.go	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	119-213	portion	a list in the order of the source
+examples/reference-bridge/camera_webrtc_test.go	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	83-91	portion	a list in the order of the source
+cluster/threadbr/diagnostics_test.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/diagnostics.json.ts	11-151	portion	a list in the order of the source
+internal/chipdm/chipxml_test.go	matter.js	support/codegen/src/chipdm/translate-aspects.ts	19-29	portion	a list in the order of the source
+cluster/energy/commodity_wire_internal_test.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp	418-494	portion	a list in the order of the source
+wifi/wpasupplicant/bss_test.go	connectedhomeip	src/platform/Linux/WpaSupplicantClient.cpp	285-349	portion	a list in the order of the source
+controller/camera/camera_internal_test.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	148-154	portion	a list in the order of the source
+thread/otbr/clock_logger_test.go	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	34-40	portion	a list in the order of the source
+controller/camera/camera_internal_test.go	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	92-115	portion	a list in the order of the source
+schema/devicetype_requirements_test.go	matter.js	packages/model/src/aspects/Conformance.ts	278-308	portion	a list in the order of the source
+examples/reference-bridge/fleet_kitchen.go	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	911-919	portion	a list in the order of the source
+controller/camera/camera_internal_test.go	matterjs-server	packages/ws-controller/src/camera/cameraCommands.ts	380-417	portion	a list in the order of the source
+cluster/jointfabric/jointfabric_wire_test.go	connectedhomeip	examples/jf-admin-app/jfa-common/include/JFADatastoreSync.h	67-90	portion	a list in the order of the source
+device/defaults_jointfabric_test.go	connectedhomeip	examples/jf-admin-app/jfa-common/include/JFADatastoreSync.h	67-90	portion	a list in the order of the source
+script/clustergen/declare.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h	64-73	portion	a list in the order of the source
+controller/camera/camera_internal_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	4035-4069	portion	a list in the order of the source
+controller/internal/updates/attempt_rules_test.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	5205-5245	portion	a list in the order of the source
+examples/reference-bridge/bridge_sim_test.go	matter.js	packages/testing/src/device/backchannel.ts	166-170	portion	a list in the order of the source
+script/aheadcheck/surface_test.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h	64-73	portion	a list in the order of the source
+device/camera_streams_declaration_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementClusterBackwardsCompatibility.cpp	37-63	portion	a list in the order of the source
+cluster/lock/doorlock_save_failure_test.go	matter.js	packages/node/test/behaviors/door-lock/DoorLockServerTest.ts	1150-1169	portion	a list in the order of the source
+examples/reference-bridge/control_test.go	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	180-213	portion	a list in the order of the source
+examples/reference-bridge/bridge_sim_test.go	matter.js	support/chip-testing/test/cert-framework/bridge-test-instance.test.ts	103-164	portion	a list in the order of the source
+cluster/energy/devicemanagement_test.go	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	40-77	portion	a list in the order of the source
+internal/chiptool/gocert_br_test.go	connectedhomeip	examples/bridge-app/linux/main.cpp	86-177	portion	a list in the order of the source
+cluster/energy/typed_coverage_test.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp	386-494	portion	a list in the order of the source
+cluster/jointfabric/datastore_refresh_push_test.go	connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	939-1026	portion	a list in the order of the source
+examples/reference-bridge/fleet_nim.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h	64-73	portion	a list in the order of the source
+bridge/subscription_record_shape_test.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts	76-129	portion	a list in the order of the source
+cluster/energy/energy_server_test.go	connectedhomeip	src/app/clusters/energy-preference-server/tests/TestEnergyPreferenceCluster.cpp	50-271	portion	a list in the order of the source
+device/camera_transport_declaration_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementClusterBackwardsCompatibility.cpp	44-63	portion	a list in the order of the source
+device/defaults_camera_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementClusterBackwardsCompatibility.cpp	44-63	portion	a list in the order of the source
+controller/serve_camera_test.go	matterjs-server	packages/ws-controller/test/MatterCameraDeviceIoTest.ts	633-638	portion	a list in the order of the source
+cluster/energy/origin_test.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.h	80-115	portion	a list in the order of the source
+cluster/jointfabric/jointfabric_wire_test.go	connectedhomeip	src/credentials/jcm/TrustVerification.h	84-93	portion	a list in the order of the source
+controller/camera/camera_internal_test.go	matterjs-server	packages/ws-controller/test/CameraWireContractTest.ts	174-228	portion	a list in the order of the source
+notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/test/behavior/state/validation/validation-test-utils.ts	121-155	portion	a list in the order of the source
+examples/reference-bridge/control_test.go	matter.js	packages/testing/src/device/backchannel.ts	53-79	portion	a list in the order of the source
+cluster/fan/port_test.go	connectedhomeip	src/app/clusters/fan-control-server/tests/TestFanControlCluster.cpp	154-191	portion	a list in the order of the source
+cluster/lock/doorlock_source_operations_test.go	matter.js	packages/node/test/behaviors/door-lock/DoorLockServerTest.ts	1165-1177	portion	a list in the order of the source
+controller/dcl/revocation_trust_test.go	matter.js	packages/protocol/test/dcl/DclCertificateServiceRevocationTest.ts	364-415	portion	a list in the order of the source
+cluster/energy/devicemanagement_test.go	connectedhomeip	examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp	87-97	portion	a list in the order of the source
+cluster/energy/typed_coverage_test.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.h	73-110	portion	a list in the order of the source
+cluster/lock/store_check_test.go	matter.js	packages/node/test/behaviors/door-lock/DoorLockServerTest.ts	1150-1159	portion	a list in the order of the source
+cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp	47-67, 109-130	portion	a list in the order of the source
+node/gate2_defects_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.h	206-228	portion	a list in the order of the source
+controller/camera/fakes_internal_test.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	149-173	portion	a list in the order of the source
+client/exchange/parity_matterjs_test.go	matter.js	packages/protocol/src/protocol/MRP.ts	33-92	portion	a list in the order of the source
+controller/camera/wire_names_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	56-89	portion	a list in the order of the source
+cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.h	209-228	portion	a list in the order of the source
+cluster/levelcontrol/levelcontrol_server_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.h	206-228	portion	a list in the order of the source
+device/defaults_selection_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.h	197-228	portion	a list in the order of the source
+bridge/write_notifier_version_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.cpp	960-1007	portion	a list in the order of the source
+examples/reference-bridge/bridge_sim.go	connectedhomeip	examples/bridge-app/linux/main.cpp	159-180, 682-707	portion	the statements of the lines
+notes/parity/matter/generate-group-fixtures.ts	matter.js	packages/protocol/src/codec/MessageCodec.ts	57-65	portion	a list in the order of the source

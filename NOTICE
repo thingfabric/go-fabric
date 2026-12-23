@@ -25,7 +25,8 @@ Project CHIP Authors; the DeviceEnergyManagement, EnergyEvse and
 DiagnosticLogs servers and the reference bridge's water heater, meter and EV charger,
 transcribed rule by rule, Copyright (c) 2023-2026 Project CHIP Authors; ported unit
 tests, and test vectors, the test attestation keys and certificates of
-secure/attestation among them; and parts of the other files
+secure/attestation among them; values and cases of its code in the tests that
+name it; and parts of the other files
 THIRD-PARTY-NOTICES.md lists, Copyright (c) 2020-2026 Project CHIP Authors, two of
 them Copyright (c) 2025 Matter Authors. THIRD-PARTY-NOTICES.md names each source with its
 year. Its NOTICE is reproduced in licenses/NOTICE-connectedhomeip.txt and

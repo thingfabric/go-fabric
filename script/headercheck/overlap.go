@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"fmt"
 	"hash/maphash"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -692,7 +693,16 @@ func checkNotices(w *bytes.Buffer, root string, heads [fileheader.SourceCount]ma
 			heads[i] = map[string]string{file: string(raw)}
 		}
 	}
-	now, gone := fileheader.CollectNotices(heads, chip.Files())
+	names, err := fileheader.Tracked(root)
+	if err != nil {
+		return nil, err
+	}
+	tree, err := fileheader.ReadTracked(root, names)
+	if err != nil {
+		return nil, err
+	}
+	files := append(chip.Files(), tree.CitedCHIP(slices.Collect(maps.Keys(heads[fileheader.CHIP])))...)
+	now, gone := fileheader.CollectNotices(heads, files)
 	var out []string
 	if gone != nil {
 		out = strings.Split(gone.Error(), "\n")

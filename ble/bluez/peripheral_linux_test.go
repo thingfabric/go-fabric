@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2016-2019 The OpenThread Authors (BSD-3-Clause), Copyright 2018 Nest Labs, Inc, Apache-2.0.
 
 //go:build linux
 

@@ -299,11 +299,12 @@ func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest
 func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return h.MoveToLevel(ctx, req)
 }
+
 func (*heldLevel) Move(context.Context, lvldef.MoveRequest) error          { return nil }
-func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
 func (*heldLevel) Step(context.Context, lvldef.StepRequest) error          { return nil }
-func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
 func (*heldLevel) Stop(context.Context, lvldef.StopRequest) error          { return nil }
+func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
+func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
 func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { return nil }
 
 var _ source = (*heldLevel)(nil)

@@ -156,11 +156,35 @@ type Config struct {
 	// Hardware moves the lock of a server without Source; nil does
 	// nothing (matter.js's default handleLockOperation).
 	Hardware LockOperationHandler
+	// The fields below are attributes, in the order of their ids.
+
 	// LockState is the LockState a server without Source starts with; nil
 	// is null.
 	LockState *lockdef.LockStateEnum
 	// LockType is the attribute; zero is DeadBolt.
 	LockType lockdef.LockTypeEnum
+	// DoorState is the DoorState a DPS lock starts with; nil is null.
+	DoorState *lockdef.DoorStateEnum
+	// The numbers belong to the features USR, PIN, RID, WDSCH, YDSCH and
+	// HDSCH.
+	NumberOfTotalUsersSupported              uint16
+	NumberOfPinUsersSupported                uint16
+	NumberOfRfidUsersSupported               uint16
+	NumberOfWeekDaySchedulesSupportedPerUser uint8
+	NumberOfYearDaySchedulesSupportedPerUser uint8
+	NumberOfHolidaySchedulesSupported        uint8
+	// The code lengths belong to PIN and RID.
+	MaxPinCodeLength  uint8
+	MinPinCodeLength  uint8
+	MaxRfidCodeLength uint8
+	MinRfidCodeLength uint8
+	// CredentialRulesSupport and NumberOfCredentialsSupportedPerUser belong
+	// to USR.
+	CredentialRulesSupport              lockdef.CredentialRulesBitmap
+	NumberOfCredentialsSupportedPerUser uint8
+	// AutoRelockTime is the attribute in seconds (optional); nil does not
+	// serve it.
+	AutoRelockTime *uint32
 	// OperatingMode is the mode the lock starts in; a mode
 	// SupportedOperatingModes does not support is switched to Normal
 	// (DoorLockServer.ts:129-133).
@@ -170,39 +194,15 @@ type Config struct {
 	// and passage not supported). The alwaysSet bits must be set and
 	// Normal supported (DoorLockServer.ts:117-128).
 	SupportedOperatingModes lockdef.OperatingModesBitmap
-
-	// The User feature.
-	NumberOfTotalUsersSupported         uint16
-	NumberOfCredentialsSupportedPerUser uint8
-	CredentialRulesSupport              lockdef.CredentialRulesBitmap
-	// ExpiringUserTimeout is the attribute in minutes ([USR], optional);
-	// nil does not serve it, and an ExpiringUser is then denied.
-	ExpiringUserTimeout *uint16
-
-	// The PIN and RFID credential features.
-	NumberOfPinUsersSupported  uint16
-	MaxPinCodeLength           uint8
-	MinPinCodeLength           uint8
-	NumberOfRfidUsersSupported uint16
-	MaxRfidCodeLength          uint8
-	MinRfidCodeLength          uint8
 	// WrongCodeEntryLimit and UserCodeTemporaryDisableTime (seconds) are
 	// the lockout attributes of PIN or RID, both 1 to 255.
 	WrongCodeEntryLimit          uint8
 	UserCodeTemporaryDisableTime uint8
 	// RequirePinForRemoteOperation is the attribute of COTA and PIN.
 	RequirePinForRemoteOperation bool
-
-	// The schedule features.
-	NumberOfWeekDaySchedulesSupportedPerUser uint8
-	NumberOfYearDaySchedulesSupportedPerUser uint8
-	NumberOfHolidaySchedulesSupported        uint8
-
-	// AutoRelockTime is the attribute in seconds (optional); nil does not
-	// serve it.
-	AutoRelockTime *uint32
-	// DoorState is the DoorState a DPS lock starts with; nil is null.
-	DoorState *lockdef.DoorStateEnum
+	// ExpiringUserTimeout is the attribute in minutes ([USR], optional);
+	// nil does not serve it, and an ExpiringUser is then denied.
+	ExpiringUserTimeout *uint16
 
 	// Initial holds the users, credentials and schedules a lock starts
 	// with when its AuthStore holds none for it, or without an AuthStore:

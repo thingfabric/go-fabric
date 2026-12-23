@@ -144,7 +144,7 @@ func TestNotices(t *testing.T) {
 		t.Errorf("a source file that is not there gives %v", err)
 	}
 	const want = "matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tc.ts\t2025 Project CHIP Authors\n" +
-		"connectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
+		"connectedhomeip\t*\t2025 Project CHIP Authors\nconnectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
 		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\tnone\n"
 	if _, rows, _ := strings.Cut(n.Text(), "\n"); rows != want {
 		t.Errorf("collected\n%s\nwant\n%s", rows, want)
@@ -194,8 +194,8 @@ func TestVerdict(t *testing.T) {
 		{"names a chip test", "a/x_test.go", "package a\n\n// The cases of src/app/tests/TestFoo." + "cpp.\n", sources(CHIP), false},
 		{"names a chip header", "a/x_test.go", "package a\n\n// src/app/TestEventTriggerDelegate.h.\n", Sources{}, false},
 		{"names tests of two", "a/x_test.go", "package a\n\n// CameraTest.ts\n\n// FooTest.ts\n", sources(MatterJS, MatterJSServer), false},
-		{"test not a port", "a/x_test.go", "package a\n\n// This is not a port: matter.js's case (GroupTest.ts) checks less.\n", Sources{}, false},
-		{"case not ported", "a/x_test.go", "package a\n\n// Not ported: \"writes\" (GroupTest.ts).\n", Sources{}, false},
+		{"test not a port", "script/citecheck/x_test.go", "package a\n\n// This is not a port: matter.js's case (GroupTest.ts) checks less.\n", Sources{}, false},
+		{"case not ported", "script/citecheck/x_test.go", "package a\n\n// Not ported: \"writes\" (GroupTest.ts).\n", Sources{}, false},
 		{"another case ported", "a/x_test.go", "package a\n\n// Not ported: \"writes\". The rest of GroupTest.ts is here.\n", sources(MatterJS), false},
 
 		{"a port of", "a/x.go", "package a\n\n// X is a port of matter.js SwitchServer.ts.\n", sources(MatterJS), false},

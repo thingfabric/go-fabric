@@ -20,6 +20,17 @@ its package comments describe the measurements in detail.
 3. **A file with a portion of another project says so.** Its copyright line
    names the project, the holder and the licence; `THIRD-PARTY-NOTICES.md`
    lists the works.
+   **A test carries the notice of a project it names.** A test file, or Go code
+   below a `testdata` directory, that names matter.js, matterjs-server or
+   connectedhomeip, or one of their files, as where a value, a case or a
+   behaviour is from has that project's notice, whether or not anybody found a
+   portion in it. This is a precaution: a test repeats the values of what it tests
+   against. The notice there says that the file names the source; that a portion
+   was read is a row of `compared.tsv`. The holder and the years are those of the
+   files it names, or the project's where it names none. `make headers` derives
+   it from the comments, without a row per file. The checks of the projects
+   themselves (`script/headercheck` and its neighbours) are left out: they name
+   the projects as what they read.
    A portion is about five statements, members or table rows in the source's
    order that neither a protocol nor a required behaviour fixes. In doubt it is
    a portion. A notice goes only when a read of the code against the source

@@ -231,6 +231,7 @@ func CollectNotices(heads [SourceCount]map[string]string, chip []string) (Notice
 			out[s][everyOther] = HeadNotices(heads[s][file])
 		}
 	}
+	out[CHIP][everyOther] = usualCHIP(heads[CHIP])
 	var gone []error
 	for _, f := range chip {
 		text, ok := heads[CHIP][f]
@@ -242,6 +243,26 @@ func CollectNotices(heads [SourceCount]map[string]string, chip []string) (Notice
 	}
 	return out, errors.Join(gone...)
 }
+
+// usualCHIP is the notice of connectedhomeip as a project: its authors, with
+// the years from the first to the last a file states.
+func usualCHIP(heads map[string]string) []Notice {
+	var all []Notice
+	for _, f := range slices.Sorted(maps.Keys(heads)) {
+		for _, n := range HeadNotices(heads[f]) {
+			if n.Holder == chipAuthors && n.Licence == "" {
+				all = append(all, n)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return []Notice{{Holder: chipAuthors}}
+	}
+	return mergeNotices(all)
+}
+
+// chipAuthors is the holder nearly every file of connectedhomeip states.
+const chipAuthors = "Project CHIP Authors"
 
 // CHIPSources is the read [CHIPFile]: the connectedhomeip files by the path
 // of the file with portions of them.
@@ -387,7 +408,7 @@ func (n Notices) ofCHIP(files []string) ([]Notice, error) {
 		out = append(out, list...)
 	}
 	if len(out) == 0 {
-		return []Notice{{Holder: "Project CHIP Authors"}}, nil
+		return []Notice{{Holder: chipAuthors}}, nil
 	}
 	return mergeNotices(out), nil
 }

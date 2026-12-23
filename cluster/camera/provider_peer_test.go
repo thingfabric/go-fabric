@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // The camera's signals to the requestor, after connectedhomeip's
 // webrtc-provider-manager.cpp at 043d5633 (SendOfferCommand webrtc-provider-manager.cpp:1208,

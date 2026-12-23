@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
 // Extracts the AllTests tree of matter.js conformanceTest.ts (pin 862ad75f) into the
 // flat case list of cluster/spec/testdata/conformance_matterjs.json:
 //   git -C ../matter.js show 862ad75f:packages/node/test/behavior/state/validation/conformanceTest.ts > /tmp/c.ts

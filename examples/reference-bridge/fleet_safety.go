@@ -212,21 +212,20 @@ func (l *demoLock) declaration() device.Declaration {
 	weekDay, yearDay, holiday := uint8(7), uint8(4), uint8(12)
 	wrongCodes, disable, relock := uint8(5), uint8(15), uint32(30)
 	return lockdef.Declare{
-		Features: lockdef.FeatureUser | lockdef.FeaturePinCredential | lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials |
-			lockdef.FeatureFaceCredentials | lockdef.FeatureCredentialOverTheAirAccess |
-			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules |
+		Features: lockdef.FeaturePinCredential | lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials |
+			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureFaceCredentials | lockdef.FeatureCredentialOverTheAirAccess |
+			lockdef.FeatureUser | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules |
 			lockdef.FeatureUnbolting,
 		StateSource: l,
 		AuthStore:   l.auth,
 		Initial: lockdef.Patch{
-			NumberOfTotalUsersSupported: &users, NumberOfPinUsersSupported: &pinUsers,
-			NumberOfRfidUsersSupported: &rfidUsers, MaxRfidCodeLength: &maxRFID, MinRfidCodeLength: &minRFID,
-			NumberOfCredentialsSupportedPerUser: &perUser, CredentialRulesSupport: &rules,
-			MaxPinCodeLength: &maxPIN, MinPinCodeLength: &minPIN,
+			NumberOfTotalUsersSupported: &users, NumberOfPinUsersSupported: &pinUsers, NumberOfRfidUsersSupported: &rfidUsers,
 			NumberOfWeekDaySchedulesSupportedPerUser: &weekDay, NumberOfYearDaySchedulesSupportedPerUser: &yearDay,
 			NumberOfHolidaySchedulesSupported: &holiday,
-			WrongCodeEntryLimit:               &wrongCodes, UserCodeTemporaryDisableTime: &disable,
-			AutoRelockTime: &relock,
+			MaxPinCodeLength:                  &maxPIN, MinPinCodeLength: &minPIN, MaxRfidCodeLength: &maxRFID, MinRfidCodeLength: &minRFID,
+			CredentialRulesSupport: &rules, NumberOfCredentialsSupportedPerUser: &perUser,
+			AutoRelockTime:      &relock,
+			WrongCodeEntryLimit: &wrongCodes, UserCodeTemporaryDisableTime: &disable,
 		},
 	}
 }

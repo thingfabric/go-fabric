@@ -38,8 +38,9 @@ const (
 	DefaultPBKDFIterations = 1000
 )
 
-// defaultSalt is the SPAKE2+ salt of a device.
-var defaultSalt = []byte("SPAKE2P Key Salt")
+// defaultSalt is the SPAKE2+ salt of a device: any 16 bytes do, the shortest
+// salt PASE takes.
+var defaultSalt = []byte("fabrictest: salt")
 
 // Topology is what [Site.AddDevice] builds: the endpoints the device
 // serves and any change to the node's configuration.

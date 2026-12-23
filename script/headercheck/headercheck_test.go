@@ -224,7 +224,7 @@ func TestCheckBase(t *testing.T) {
 }
 
 const notices = "# source\tfile, * for every other one\tcopyright notices of its header\n" +
-	"matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tpackages/x/src/H.ts\t2020 Somebody Else\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n" +
+	"matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tpackages/x/src/H.ts\t2020 Somebody Else\nconnectedhomeip\t*\tProject CHIP Authors\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n" +
 	"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\n"
 
 // fixture is a module and the clones of its three sources, each a git

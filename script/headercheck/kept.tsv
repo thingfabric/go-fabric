@@ -8,9 +8,7 @@ bdx/sink.go	matter.js	packages/protocol/src/bdx
 ble/esphome/internal/wire/frame.go	aioesphomeapi	aioesphomeapi/api.proto
 ble/esphome/internal/wire/noise.go	aioesphomeapi	aioesphomeapi/api.proto
 ble/esphome/internal/wire/proto.go	aioesphomeapi	aioesphomeapi/api.proto
-bridge/handshake_retransmit_parity_matterjs_test.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
 bridge/outbound_reliable.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts
-bridge/outbound_reliable_unsecured_bound_test.go	matter.js	packages/protocol/src/session/SessionIntervals.ts
 bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
 bridge/session_routes.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts
 bridge/subscribe_report.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
@@ -44,7 +42,6 @@ client/peer/hint.go	matter.js	packages/protocol/src/peer
 client/peer/reboot_armer.go	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts
 client/peer/semaphore.go	matter.js	packages/general/src/util/Semaphore.ts
 client/peer/store.go	matter.js	packages/protocol/src/peer
-clock/retry_test.go	matter.js	packages/general/src/net/RetrySchedule.ts
 cluster/camera/pushurl.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp
 cluster/core/ecosystem_information.go	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp
 cluster/light/attribute_scalers.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
@@ -102,7 +99,6 @@ controller/camera/node_reports.go	matterjs-server	packages/ws-controller/src/con
 controller/camera/offer.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/policy_sdp_levels.go	matterjs-server	packages/ws-controller/src/camera/codecLevels.ts
 controller/camera/provider_sessions.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts
-controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/cluster.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/config.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts
 controller/client/conformance.go	matter.js	packages/node/src
@@ -110,7 +106,6 @@ controller/client/doc.go	matter.js	packages/node/src
 controller/client/endpoint.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/entries.go	matter.js	packages/node/src
 controller/client/event_history.go	matter.js	packages/node/src
-controller/client/export_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/fabriclist.go	matter.js	packages/node/src
 controller/client/image_bounds.go	matter.js	packages/node/src
 controller/client/jobs.go	matter.js	packages/node/src/node/client/ClientStructure.ts
@@ -194,7 +189,6 @@ mdns/socket.go	matter.js	packages/general/src/net/dns-sd/MdnsSocket.ts
 mdns/socket_iface.go	matter.js	packages/nodejs/src/net/NodeJsNetwork.ts
 mdns/socket_iface_unix.go	matter.js	packages/protocol/src/mdns
 mdns/socket_iface_windows.go	matter.js	packages/protocol/src/mdns
-node/client_session_subscribe_test.go	matter.js	packages/protocol/src/session/SessionManager.ts
 node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
 node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts
 script/clustergen/clusters.go	matter.js	support/codegen
@@ -226,7 +220,6 @@ script/devicegen/main.go	matter.js	support/codegen/src/endpoints
 script/devicegen/names.go	matter.js	support/codegen/src/endpoints/EndpointFile.ts
 script/devicegen/servers.go	matter.js	support/codegen/src/endpoints
 script/devicegen/snapshot.go	matter.js	packages/model/src/logic/RequirementResolver.ts
-secure/operational/held_parity_matterjs_test.go	matter.js	packages/protocol/src/session/SessionManager.ts
 store/doorlock.go	matter.js	packages/node/src/behaviors/door-lock/LockAuth.ts
 thread/diagnostics.go	matter.js	packages/thread-br-client/src/diagnostic/DiagnosticResponse.ts
 thread/doc.go	matter.js	packages/protocol/src/thread

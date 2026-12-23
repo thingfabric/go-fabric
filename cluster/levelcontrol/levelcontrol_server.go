@@ -179,21 +179,21 @@ type source interface {
 
 	// MoveToLevel drives the device to req.Level without touching OnOff.
 	MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error
+	// Move starts a continuous move without touching OnOff.
+	Move(ctx context.Context, req lvldef.MoveRequest) error
+	// Step applies one step without touching OnOff.
+	Step(ctx context.Context, req lvldef.StepRequest) error
+	// Stop halts a running move or step without touching OnOff.
+	Stop(ctx context.Context, req lvldef.StopRequest) error
 	// MoveToLevelWithOnOff drives the device to req.Level and drives the
 	// endpoint's OnOff state with it.
 	MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error
-	// Move starts a continuous move without touching OnOff.
-	Move(ctx context.Context, req lvldef.MoveRequest) error
 	// MoveWithOnOff starts a continuous move and drives the endpoint's
 	// OnOff state with it.
 	MoveWithOnOff(ctx context.Context, req lvldef.MoveRequest) error
-	// Step applies one step without touching OnOff.
-	Step(ctx context.Context, req lvldef.StepRequest) error
 	// StepWithOnOff applies one step and drives the endpoint's OnOff
 	// state with it.
 	StepWithOnOff(ctx context.Context, req lvldef.StepRequest) error
-	// Stop halts a running move or step without touching OnOff.
-	Stop(ctx context.Context, req lvldef.StopRequest) error
 	// StopWithOnOff halts a running move or step and drives the
 	// endpoint's OnOff state with it.
 	StopWithOnOff(ctx context.Context, req lvldef.StopRequest) error
@@ -864,14 +864,14 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
-	switch cmdID {
-	case lvldef.CmdMoveToLevel, lvldef.CmdMoveToLevelWithOnOff:
+	switch cmdID &^ withOnOff {
+	case lvldef.CmdMoveToLevel:
 		return s.invokeMoveToLevel(ctx, cmdID, fields)
-	case lvldef.CmdMove, lvldef.CmdMoveWithOnOff:
+	case lvldef.CmdMove:
 		return s.invokeMove(ctx, cmdID, fields)
-	case lvldef.CmdStep, lvldef.CmdStepWithOnOff:
+	case lvldef.CmdStep:
 		return s.invokeStep(ctx, cmdID, fields)
-	case lvldef.CmdStop, lvldef.CmdStopWithOnOff:
+	case lvldef.CmdStop:
 		return s.invokeStop(ctx, cmdID, fields)
 	default:
 		return nil, im.UnsupportedCommandf("levelcontrol: unknown command 0x%02X", cmdID)
@@ -882,7 +882,9 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // which share a payload (level-control.element.ts:101, type "MoveToLevel").
 func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := moveToLevelRequestFrom(cmdID, name, fields)
+	req, err := requestFrom(cmdID, name, fields, func(r lvldef.MoveToLevelWithOnOffRequest) lvldef.MoveToLevelRequest {
+		return lvldef.MoveToLevelRequest(r)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -910,7 +912,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 // payload (level-control.element.ts:105, type "Move").
 func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := moveRequestFrom(cmdID, name, fields)
+	req, err := requestFrom(cmdID, name, fields, func(r lvldef.MoveWithOnOffRequest) lvldef.MoveRequest { return lvldef.MoveRequest(r) })
 	if err != nil {
 		return nil, err
 	}
@@ -945,7 +947,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 // payload (level-control.element.ts:109, type "Step").
 func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := stepRequestFrom(cmdID, name, fields)
+	req, err := requestFrom(cmdID, name, fields, func(r lvldef.StepWithOnOffRequest) lvldef.StepRequest { return lvldef.StepRequest(r) })
 	if err != nil {
 		return nil, err
 	}
@@ -981,7 +983,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 // payload (level-control.element.ts:113, type "Stop").
 func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
-	req, err := stopRequestFrom(cmdID, name, fields)
+	req, err := requestFrom(cmdID, name, fields, func(r lvldef.StopWithOnOffRequest) lvldef.StopRequest { return lvldef.StopRequest(r) })
 	if err != nil {
 		return nil, err
 	}
@@ -1060,6 +1062,10 @@ func (s *Server) sourceLevel(ctx context.Context) (uint8, bool) {
 	return level, known
 }
 
+// withOnOff is the bit that tells the id of a command with On/Off from that of
+// the plain one: MoveToLevel is 0x0 and MoveToLevelWithOnOff 0x4, and so on.
+const withOnOff = lvldef.CmdMoveToLevelWithOnOff &^ lvldef.CmdMoveToLevel
+
 // commandName renders a command id for error messages. Only the eight
 // ids this server dispatches reach it.
 func commandName(cmdID datatype.CommandID) string {
@@ -1105,50 +1111,21 @@ func checkStepMode(name string, mode lvldef.StepModeEnum) error {
 	return nil
 }
 
-// moveToLevelRequestFrom reads the request of MoveToLevel or
-// MoveToLevelWithOnOff: the command's generated request
+// requestFrom reads the request of a command or of its twin with On/Off: the
+// command's generated request
 // (cluster/spec/levelcontrol), by value or by pointer — what the bridge's
 // definition decoder hands over (bridge/fields_definition.go, with the
 // fallbacks of notes/parity/by_design.md
 // BD-Matter-LevelControl-LenientDecoders) and what an in-process caller
 // builds. The WithOnOff request is carried over to the plain one the engine
-// drives: both share a payload (level-control.element.ts:101).
-func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveToLevelRequest, error) {
-	if cmdID == lvldef.CmdMoveToLevelWithOnOff {
-		r, err := requestOf[lvldef.MoveToLevelWithOnOffRequest](name, fields)
-		return lvldef.MoveToLevelRequest(r), err
+// drives: the type of the twin is the plain one (level-control.element.ts:101-102,
+// MoveToLevelWithOnOff, and the three commands after it).
+func requestFrom[Plain, WithOnOff any](cmdID datatype.CommandID, name string, fields any, plain func(WithOnOff) Plain) (Plain, error) {
+	if cmdID&withOnOff == 0 {
+		return requestOf[Plain](name, fields)
 	}
-	return requestOf[lvldef.MoveToLevelRequest](name, fields)
-}
-
-// moveRequestFrom mirrors [moveToLevelRequestFrom] for Move /MoveWithOnOff
-// (level-control.element.ts:105).
-func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveRequest, error) {
-	if cmdID == lvldef.CmdMoveWithOnOff {
-		r, err := requestOf[lvldef.MoveWithOnOffRequest](name, fields)
-		return lvldef.MoveRequest(r), err
-	}
-	return requestOf[lvldef.MoveRequest](name, fields)
-}
-
-// stepRequestFrom mirrors [moveToLevelRequestFrom] for Step /StepWithOnOff
-// (level-control.element.ts:109).
-func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StepRequest, error) {
-	if cmdID == lvldef.CmdStepWithOnOff {
-		r, err := requestOf[lvldef.StepWithOnOffRequest](name, fields)
-		return lvldef.StepRequest(r), err
-	}
-	return requestOf[lvldef.StepRequest](name, fields)
-}
-
-// stopRequestFrom mirrors [moveToLevelRequestFrom] for Stop /StopWithOnOff
-// (level-control.element.ts:113).
-func stopRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StopRequest, error) {
-	if cmdID == lvldef.CmdStopWithOnOff {
-		r, err := requestOf[lvldef.StopWithOnOffRequest](name, fields)
-		return lvldef.StopRequest(r), err
-	}
-	return requestOf[lvldef.StopRequest](name, fields)
+	req, err := requestOf[WithOnOff](name, fields)
+	return plain(req), err
 }
 
 // requestOf is fields as the generated request T ([specserver.RequestOf]):
