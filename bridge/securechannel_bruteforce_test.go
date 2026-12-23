@@ -212,7 +212,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		for range paseMaxErrors {
@@ -305,7 +305,7 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		const firstExchange = uint16(11)

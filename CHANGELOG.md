@@ -14,7 +14,6 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
-- `bridge`: `PaseConfig.Rand`, a test's source of a pairing's ResponderRandom. Production leaves it nil, which is crypto/rand; a source that is not a cryptographic one takes the responder's freshness out of the pairing's context, and one that fails refuses the pairing.
 - `im`: `StatusOf(err)`, the Interaction Model status an error answers with: the one it carries (`StatusCodeError`), FAILURE otherwise.
 - `client/peer`: `Setting.Get`, the value of a setting and whether one is given.
 - `cluster/levelcontrol`: the optional attributes OnOffTransitionTime and DefaultMoveRate, served when `HeldConfig` or `PortConfig` sets them, or a device's `levelcontroldef.Declare` in its `Initial`. A MoveToLevel without a TransitionTime takes the first and a Move without a Rate the second, as in matter.js; a host's `LevelSource` or `Ramp` gets the command with the value filled in. A light whose `Initial` set one of them was served by the generated server without any level logic.

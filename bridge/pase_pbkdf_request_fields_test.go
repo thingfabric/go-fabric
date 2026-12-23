@@ -95,7 +95,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 	adapter := func() *PaseAdapter {
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		return a
 	}
 	// The control: the well-formed request is answered.

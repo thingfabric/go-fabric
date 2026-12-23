@@ -12,12 +12,15 @@ import (
 )
 
 // TestPaseResponderRandomIsRand: a pairing's ResponderRandom comes from
-// [PaseConfig].Rand, crypto/rand without one, and a source that fails refuses
+// crypto/rand, new for every pairing, and a source that fails refuses
 // the request.
 func TestPaseResponderRandomIsRand(t *testing.T) {
 	t.Parallel()
 	respond := func(source io.Reader) ([]byte, error) {
-		a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1, Rand: source})
+		a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1})
+		if source != nil {
+			a.rand = source
+		}
 		_, raw, err := replyParts(a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)))
 		if err != nil {
 			return nil, err

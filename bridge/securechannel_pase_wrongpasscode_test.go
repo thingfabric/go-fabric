@@ -53,7 +53,7 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	t.Helper()
 	salt := wrongPasscodeTestSalt()
 	a.setPBKDFParams(wrongPasscodeTestIterations, salt, 1)
-	a.cfg.Rand = fixedRandom{0x11}
+	a.rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -124,7 +124,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		// Pre-built, reusable wire payloads for the three handshake steps.

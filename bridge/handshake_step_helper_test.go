@@ -106,7 +106,7 @@ func (p *PerExchangePaseProvider) Active() int {
 	return len(p.entries)
 }
 
-// fixedRandom is a [PaseConfig].Rand that yields the same ResponderRandom every
+// fixedRandom is a [PaseAdapter] random source that yields the same ResponderRandom every
 // time.
 type fixedRandom [spake2.PBKDFRandomSize]byte
 

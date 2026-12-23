@@ -62,7 +62,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				var built atomic.Int32
 				a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &built)})
 				a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-				a.cfg.Rand = fixedRandom{0x11}
+				a.rand = fixedRandom{0x11}
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
 				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), request); err != nil {

@@ -138,7 +138,7 @@ func TestPASESpanOfAWrongPasscode(t *testing.T) {
 		b.AttachTracer(rec)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.cfg.Rand = fixedRandom{0x11}
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 		prover, err := spake2.NewProver(wrongPasscodeTestPasscode, wrongPasscodeTestSalt(), wrongPasscodeTestIterations, nil, nil, nil)
 		if err != nil {

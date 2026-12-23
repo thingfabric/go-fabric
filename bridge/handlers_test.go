@@ -133,7 +133,7 @@ func paseHandshakeToPake3(t *testing.T, a *PaseAdapter) []byte {
 	//    can build a response. Wire up a deterministic random source
 	//    so the captured response bytes are stable across reruns.
 	a.setPBKDFParams(uint32(iterations), salt, 1)
-	a.cfg.Rand = fixedRandom{0x11}
+	a.rand = fixedRandom{0x11}
 
 	// 2. Build a synthetic PBKDFParamRequest and run it through the
 	//    adapter. Use a fixed initiator-random so the test stays
@@ -434,7 +434,7 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(iterations, salt, datatype.SessionID(respSessID))
-	a.cfg.Rand = fixedRandom(fixed32)
+	a.rand = fixedRandom(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], datatype.SessionID(initSessID), false)
 	opcode, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -483,7 +483,7 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithParams(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(1000, []byte("salt-16-bytes!!!"), 5)
-	a.cfg.Rand = fixedRandom(fixed32)
+	a.rand = fixedRandom(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], 99, true)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -514,7 +514,7 @@ func TestPaseAdapter_PBKDFRandomSourceOverride(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(2000, []byte("another-16-byte!"), 9)
-	a.cfg.Rand = fixedRandom(known)
+	a.rand = fixedRandom(known)
 
 	payload := buildBridgeRequestPayload(initRand[:], 11, false)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -546,7 +546,8 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 		initRand[i] = byte(i + 0x40)
 	}
 
-	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2, Rand: fixedRandom(fixed32)})
+	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2})
+	a.rand = fixedRandom(fixed32)
 
 	// The host's slice changes after the adapter was made.
 	for i := range salt {
@@ -673,7 +674,7 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	// ProcessPake1 errors otherwise per Matter §4.14.1.2 (Pake1 must
 	// follow PBKDFParamRequest/Response).
 	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.cfg.Rand = fixedRandom{0x33}
+	a.rand = fixedRandom{0x33}
 	initRand := bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)

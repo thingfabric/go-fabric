@@ -50,7 +50,7 @@ func TestPaseAdapter_DecodesInitiatorMRPParams(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.cfg.Rand = fixedRandom{0x11}
+	a.rand = fixedRandom{0x11}
 
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	for i := range initRand {
@@ -80,7 +80,7 @@ func TestPaseAdapter_AbsentMRPParamsNil(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.cfg.Rand = fixedRandom{0x11}
+	a.rand = fixedRandom{0x11}
 
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	for i := range initRand {
