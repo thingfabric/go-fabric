@@ -193,17 +193,25 @@ type CommissionerControl struct {
 	rand io.Reader
 	now  func() time.Time
 
-	// mu guards approvedAt, closed, endpoint, request, step and wg.
+	// mu guards approvedAt, closed, endpoint, gen, request, step, stop and
+	// wg.
 	mu         sync.Mutex
 	endpoint   datatype.EndpointNumber
 	step       ccStep
 	request    CommissioningApprovalRequest
 	approvedAt time.Time
-	closed     bool
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
+	// gen counts the requests taken and dropped: work whose request is no
+	// longer the current one neither reports nor changes the state. stop
+	// cancels the current request's work.
+	gen    uint64
+	stop   context.CancelFunc
+	closed bool
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
 }
+
+var _ contract.FabricScopedState = (*CommissionerControl)(nil)
 
 var (
 	errNilApprover     = errors.New("core: an approver is required")
@@ -320,19 +328,22 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 		RequestID: req.RequestId, VendorID: req.VendorId, ProductID: req.ProductId,
 		ClientNodeID: clientNodeID, FabricIndex: fabricIndex, Label: req.Label,
 	}
+	actx, release := c.detach(ctx)
 	c.mu.Lock()
 	if c.closed || c.step != ccIdle {
 		c.mu.Unlock()
+		release()
 		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: a commissioning request is open already")
 	}
-	c.step, c.request = ccApproving, request
+	c.gen++
+	gen := c.gen
+	c.step, c.request, c.stop = ccApproving, request, release
 	c.wg.Add(1)
 	c.mu.Unlock()
 	c.log.InfoContext(ctx, "matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
 		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
 		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
-	actx, release := c.detach(ctx)
-	go c.approve(actx, release, request)
+	go c.approve(actx, release, gen, request)
 	return nil, nil
 }
 
@@ -350,8 +361,9 @@ func (c *CommissionerControl) detach(req context.Context) (context.Context, cont
 }
 
 // approve asks the Approver and reports its decision; ctx is
-// [CommissionerControl.detach]'s.
-func (c *CommissionerControl) approve(ctx context.Context, release context.CancelFunc, request CommissioningApprovalRequest) {
+// [CommissionerControl.detach]'s, gen the request's. A request dropped
+// meanwhile ([CommissionerControl.MatterDropFabric]) has no result.
+func (c *CommissionerControl) approve(ctx context.Context, release context.CancelFunc, gen uint64, request CommissioningApprovalRequest) {
 	defer c.wg.Done()
 	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
@@ -379,7 +391,7 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	// took: an Approver that returns at once on the cancel makes both
 	// ready, and a decision that raced Close is not reported either.
 	if c.ctx.Err() != nil {
-		c.reset()
+		c.reset(gen)
 		return
 	}
 	if status != contract.StatusTimeout {
@@ -391,6 +403,10 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 		}
 	}
 	c.mu.Lock()
+	if c.gen != gen {
+		c.mu.Unlock()
+		return
+	}
 	if status == contract.StatusSuccess {
 		c.step, c.approvedAt = ccWaitCommissionNode, c.now()
 	} else {
@@ -405,11 +421,47 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	}
 }
 
-// reset is chip's ResetDelegateState (CommissionerControlDelegate.cpp:47-70).
-func (c *CommissionerControl) reset() {
+// reset is chip's ResetDelegateState (CommissionerControlDelegate.cpp:47-70)
+// for the request gen; it leaves a later one alone.
+func (c *CommissionerControl) reset(gen uint64) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gen == gen {
+		c.resetLocked()
+	}
+}
+
+func (c *CommissionerControl) resetLocked() {
 	c.step, c.request, c.approvedAt = ccIdle, CommissioningApprovalRequest{}, time.Time{}
+}
+
+// MatterDropFabric implements [contract.FabricScopedState]: the open request
+// of a fabric that is gone is dropped, and an approval or a commissioning
+// that runs for it is cancelled. No CommissioningRequestResult follows: its
+// one reader is gone.
+func (c *CommissionerControl) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
+	c.mu.Lock()
+	if c.step == ccIdle || c.request.FabricIndex != fabricIndex {
+		c.mu.Unlock()
+		return nil
+	}
+	c.gen++
+	stop := c.stop
+	c.resetLocked()
 	c.mu.Unlock()
+	stop()
+	return nil
+}
+
+// MatterHeldFabrics implements [contract.FabricScopedState]: the fabric of
+// the open request.
+func (c *CommissionerControl) MatterHeldFabrics() []datatype.FabricIndex {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.step == ccIdle {
+		return nil
+	}
+	return []datatype.FabricIndex{c.request.FabricIndex}
 }
 
 // commissionNode is chip's HandleCommissionNode (CommissionerControlCluster.cpp:178-236).
@@ -430,24 +482,26 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
-	request, err := c.validateCommissionNode(clientNodeID, fabricIndex, req.RequestId)
+	request, gen, err := c.validateCommissionNode(clientNodeID, fabricIndex, req.RequestId)
 	if err != nil {
 		return nil, err
 	}
 	rc, resp, err := c.windowParams(request, time.Duration(req.ResponseTimeoutSeconds)*time.Second)
 	if err != nil {
-		c.reset()
+		c.reset(gen)
 		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: window parameters: %w", err)
 	}
+	cctx, release := c.detach(ctx)
 	c.mu.Lock()
-	if c.closed {
+	if c.closed || c.gen != gen {
 		c.mu.Unlock()
-		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: closed")
+		release()
+		return nil, spec.Errorf(contract.StatusFailure, "CommissionerControl: closed, or the request's fabric is gone")
 	}
+	c.stop = release
 	c.wg.Add(1)
 	c.mu.Unlock()
-	cctx, release := c.detach(ctx)
-	go c.commission(cctx, release, rc)
+	go c.commission(cctx, release, gen, rc)
 	return resp, nil
 }
 
@@ -457,24 +511,24 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 // id alone and marks the move to a ScopedNodeId as TODO(#35627)
 // (CommissionerControlDelegate.h:40). A request past ApprovalValidity is
 // dropped.
-func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeID, fabricIndex datatype.FabricIndex, requestID uint64) (CommissioningApprovalRequest, error) {
+func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeID, fabricIndex datatype.FabricIndex, requestID uint64) (request CommissioningApprovalRequest, gen uint64, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.step != ccWaitCommissionNode {
-		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: no approved request waits")
+		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: no approved request waits")
 	}
 	if c.request.ClientNodeID != clientNodeID || c.request.FabricIndex != fabricIndex {
-		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: CommissionNode from another client than the request")
+		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: CommissionNode from another client than the request")
 	}
 	if c.request.RequestID != requestID {
-		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: unknown request id 0x%016X", requestID)
+		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: unknown request id 0x%016X", requestID)
 	}
 	if c.cfg.ApprovalValidity > 0 && c.now().Sub(c.approvedAt) > c.cfg.ApprovalValidity {
-		c.step, c.request, c.approvedAt = ccIdle, CommissioningApprovalRequest{}, time.Time{}
-		return CommissioningApprovalRequest{}, spec.Errorf(contract.StatusFailure, "CommissionerControl: the approval of request 0x%016X expired", requestID)
+		c.resetLocked()
+		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: the approval of request 0x%016X expired", requestID)
 	}
 	c.step = ccStartCommissionNode
-	return c.request, nil
+	return c.request, c.gen, nil
 }
 
 // windowParams is chip's GetCommissioningWindowParams (CommissionerControlDelegate.cpp:154-175): the
@@ -526,10 +580,10 @@ func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uin
 // commission is chip's HandleCommissionNode (CommissionerControlDelegate.cpp:177-204), scheduled after the
 // response (CommissionerControlCluster.cpp:217-226): the host commissions the client's node; the
 // state is reset whatever the outcome.
-func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, rc ReverseCommissioning) {
+func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, gen uint64, rc ReverseCommissioning) {
 	defer c.wg.Done()
 	defer release()
-	defer c.reset()
+	defer c.reset(gen)
 	ctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {

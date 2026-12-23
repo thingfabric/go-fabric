@@ -223,7 +223,7 @@ func (f *fakeStore) GetFabric(_ context.Context, fabricIndex datatype.FabricInde
 	return r, nil
 }
 
-func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord, _ ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	idx := f.nextIdx

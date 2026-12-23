@@ -492,7 +492,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	if err != nil {
 		return err
 	}
-	connectAdminEntry, err := rootAdminEntryLink(cp)
+	connectAdminEntry, err := rootAdminEntryLink(cp, b.eventLog)
 	if err != nil {
 		return err
 	}

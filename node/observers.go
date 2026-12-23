@@ -183,11 +183,7 @@ type Observers struct {
 	// event and the node's event log recorded it ([Node.Events] holds it)
 	// and the subscriptions were told, with the record: its number,
 	// priority, path, time and payload. It runs on the emitter's
-	// goroutine, and a fabric's removal waits for the events of the
-	// fabric's ACL writes: an observer that removes a fabric in answer to an
-	// event ([Node.RemoveFabric]) hands the removal on to another goroutine
-	// — on the one that tells it the removal would wait for the observer
-	// itself — or is registered with [Node.ObserveAsync]. matter.js emits each event on its endpoint's behavior and
+	// goroutine. matter.js emits each event on its endpoint's behavior and
 	// broadcasts the occurrence node-wide through the
 	// ChangeNotificationService (packages/node/src/behavior/Events.ts:221,
 	// packages/node/src/node/integration/ChangeNotificationService.ts:97-113
