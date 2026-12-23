@@ -200,8 +200,8 @@ func TestClientConnectivityParity(t *testing.T) {
 		}
 	})
 
-	// ClientConnectivityTest.ts:609-633: closing the node's interaction
-	// closes every subscription it owns, not only the sustained one.
+	// ClientConnectivityTest.ts:693-719: the node's interaction ends its
+	// subscriptions with it, those a caller made too.
 	t.Run("closes a non-sustained subscription when the node is disabled", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

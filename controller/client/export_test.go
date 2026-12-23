@@ -142,8 +142,8 @@ func KnownVersions(n *Node, req interaction.ReadRequest) []im.DataVersionFilter 
 	return n.s.withKnownVersions(newScope(req.Attributes, req.NoFabricFilter), req.DataVersionFilters, false)
 }
 
-// CacheFabricFiltered is the fabric filter of the interactions the cache
-// takes data from — matter.js clientStructureOf(peer).cacheFabricFiltered.
+// CacheFabricFiltered is matter.js's
+// clientStructureOf(peer).cacheFabricFiltered.
 func CacheFabricFiltered(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -323,18 +323,28 @@ type NodeConfig struct {
 func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
 	n := unloadedNode(ctx, nodeSpec{
 		Config: Config{FlushInterval: c.FlushInterval, EventHistory: c.EventHistory, Logger: c.Logger, Clock: c.Clock, Rand: c.Rand},
-		ID:     c.ID, Peer: c.Peer, Interaction: c.Interaction, Store: c.Store,
-		AutoSubscribe: c.AutoSubscribe, DefaultSubscription: c.DefaultSubscription,
-		NewlyCommissioned: c.NewlyCommissioned, NoInitialRead: c.NoInitialRead,
-		maxImageBytes: c.MaxImageBytes,
+		ID:     c.ID, Store: c.Store, maxImageBytes: c.MaxImageBytes,
 	})
+	n.bind(c.Peer, c.Interaction)
+	n.newlyCommissioned, n.noInitialRead = c.NewlyCommissioned, c.NoInitialRead
 	if c.observe != nil {
 		c.observe(n)
 	}
 	if err := n.load(ctx); err != nil {
 		return nil, err
 	}
-	return n, nil
+	n.mu.Lock()
+	changed := c.AutoSubscribe && !n.settings.autoSubscribe || c.DefaultSubscription != nil
+	n.settings.autoSubscribe = n.settings.autoSubscribe || c.AutoSubscribe
+	if c.DefaultSubscription != nil {
+		n.settings.defaultSubscription = c.DefaultSubscription.clone()
+	}
+	var w *storeWrite
+	if changed {
+		w = n.saveSettingsLocked()
+	}
+	n.mu.Unlock()
+	return n, n.settingsSaved(ctx, w)
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

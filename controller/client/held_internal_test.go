@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,19 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// within fails the test when fn does not return: the bound names the
-// failure only.
-func within(t *testing.T, what string, fn func()) {
-	t.Helper()
-	done := make(chan struct{})
-	go func() { defer close(done); fn() }()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("%s does not return", what)
-	}
-}
 
 // hungErase makes st hang in its first EraseNode until release; hung is
 // closed once it does.
@@ -58,24 +46,22 @@ func TestRegistryOperationsWaitOnContext(t *testing.T) {
 	go func() { r.Erase(context.Background()); close(erased) }()
 	defer func() { release(); <-erased }()
 	<-hung // peer1, the first node
-	within(t, "a call beside the hung store", func() {
-		if _, err := r.ForDevice(t.Context(), device("BEEF", "[fd00::1]:5540"), ""); err != nil {
-			t.Errorf("ForDevice = %v", err)
-		}
-		other := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}
-		if _, err := r.ForAddress(t.Context(), other, ""); err != nil {
-			t.Errorf("ForAddress = %v", err)
-		}
-		if err := r.Commission(t.Context(), n, CommissionOptions{}); !errors.Is(err, ErrClosed) {
-			t.Errorf("Commission of the node being erased = %v", err)
-		}
-		if again, err := r.ForAddress(t.Context(), leaver, ""); err != nil || again == n {
-			t.Errorf("ForAddress of the node being erased = %v, %v", again, err)
-		}
-		if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
-			t.Errorf("Close = %v", err)
-		}
-	})
+	if _, err := r.ForDevice(t.Context(), device("BEEF", "[fd00::1]:5540"), ""); err != nil {
+		t.Errorf("ForDevice = %v", err)
+	}
+	other := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}
+	if _, err := r.ForAddress(t.Context(), other, ""); err != nil {
+		t.Errorf("ForAddress = %v", err)
+	}
+	if err := r.Commission(t.Context(), n, CommissionOptions{}); !errors.Is(err, ErrClosed) {
+		t.Errorf("Commission of the node being erased = %v", err)
+	}
+	if again, err := r.ForAddress(t.Context(), leaver, ""); err != nil || again == n {
+		t.Errorf("ForAddress of the node being erased = %v, %v", again, err)
+	}
+	if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Close = %v", err)
+	}
 }
 
 // TestObserversDuringEraseCanCallTheRegistry: the observers of a removal
@@ -113,7 +99,7 @@ func TestObserversDuringEraseCanCallTheRegistry(t *testing.T) {
 					t.Errorf("Forget = %v", err)
 				}
 			})
-			within(t, "the removal", func() { remove(h, r) })
+			remove(h, r)
 			if again == nil || again.ID() == "peer1" {
 				t.Fatalf("the device's node is %v", again)
 			}
@@ -242,20 +228,18 @@ func TestHungRecordWriteHoldsNobody(t *testing.T) {
 			})
 			go write(n)
 			<-in
-			within(t, "a call beside the hung write", func() {
-				if _, err := r.ForDevice(t.Context(), device("BEEF", "[fd00::1]:5540"), ""); err != nil {
-					t.Errorf("ForDevice = %v", err)
-				}
-				if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil {
-					t.Errorf("ForAddress = %v", err)
-				}
-				if got, err := r.ForDevice(shortly(t), device("CAFE"), ""); got != n || !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, ErrNotPersisted) {
-					t.Errorf("ForDevice of the node itself = %v, %v", got, err)
-				}
-				if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
-					t.Errorf("Close = %v", err)
-				}
-			})
+			if _, err := r.ForDevice(t.Context(), device("BEEF", "[fd00::1]:5540"), ""); err != nil {
+				t.Errorf("ForDevice = %v", err)
+			}
+			if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil {
+				t.Errorf("ForAddress = %v", err)
+			}
+			if got, err := r.ForDevice(shortly(t), device("CAFE"), ""); got != n || !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, ErrNotPersisted) {
+				t.Errorf("ForDevice of the node itself = %v, %v", got, err)
+			}
+			if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("Close = %v", err)
+			}
 			release()
 			if err := r.Close(t.Context()); err != nil {
 				t.Fatalf("the second Close = %v", err)
@@ -277,8 +261,11 @@ func TestCloseWaitsForAFabricOperation(t *testing.T) {
 		<-out
 		return Result{}, context.Canceled
 	})
-	ended := make(chan error, 1)
-	go func() { ended <- r.Decommission(context.Background(), n) }()
+	ended, returned := make(chan error, 1), make(chan struct{})
+	go func() {
+		defer close(returned)
+		ended <- r.Decommission(context.Background(), n)
+	}()
 	<-told
 	if err := r.Close(shortly(t)); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Close = %v, with the decommission under way", err)
@@ -287,13 +274,12 @@ func TestCloseWaitsForAFabricOperation(t *testing.T) {
 	if err := r.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case err := <-ended:
-		if !errors.Is(err, ErrClosed) {
-			t.Fatalf("Decommission = %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the decommission outlived Close")
+	if busy := n.persist.writes.queue.waitContext(shortly(t)); busy != nil {
+		t.Fatal("something is written after Close")
+	}
+	<-returned // Close saw the operation end; its caller returns after it
+	if err := <-ended; !errors.Is(err, ErrClosed) {
+		t.Fatalf("Decommission = %v", err)
 	}
 	h.expectUnfinished(t, h.restarted(t, r))
 }
@@ -321,11 +307,9 @@ func TestAddressOfADecommissionedNodeIsFree(t *testing.T) {
 				}
 				return nil
 			})
-			within(t, "the delete", func() {
-				if err := remove(r, n); err != nil {
-					t.Error(err)
-				}
-			})
+			if err := remove(r, n); err != nil {
+				t.Error(err)
+			}
 			if again == nil || again == n || r.Get(again.ID()) != again {
 				t.Fatalf("the address's node is %v", again)
 			}
@@ -349,5 +333,116 @@ func TestWhoDropsANodeClosesItsICDClient(t *testing.T) {
 	}
 	if !r.drop(n) || h.icdPeer(r) || n.icd.Registered() {
 		t.Fatal("the dropped node's client is open")
+	}
+}
+
+// hang makes st hang from the first write of op on, until release.
+func hang(st *faultStore, op string) (hung <-chan struct{}, release func()) {
+	in, out := make(chan struct{}), make(chan struct{})
+	var first atomic.Bool
+	st.on(func(got string) error {
+		if got == op && first.CompareAndSwap(false, true) {
+			close(in)
+		}
+		if first.Load() {
+			<-out
+		}
+		return nil
+	})
+	return in, sync.OnceFunc(func() { close(out) })
+}
+
+// TestWaitsForAHungStoreEnd: a call that puts a change back, and one without
+// a context, waits storeWait for a store that hangs, not for ever; what no
+// caller waits for returns at once.
+func TestWaitsForAHungStoreEnd(t *testing.T) {
+	t.Parallel()
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, c := range map[string]struct {
+		op string
+		do func(r *Registry, n *Node, hung <-chan struct{}) error
+	}{
+		"the decommission's note": {"save record", func(r *Registry, n *Node, hung <-chan struct{}) error {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+				return Result{}, errors.New("not reached")
+			})
+			go func() { <-hung; cancel() }()
+			return r.Decommission(ctx, n)
+		}},
+		"the default subscription": {"save settings", func(_ *Registry, n *Node, _ <-chan struct{}) error {
+			return n.SetDefaultSubscription(ended, &SubscribeOptions{KeepSubscriptions: true})
+		}},
+		"the fabric filter": {"save settings", func(_ *Registry, n *Node, _ <-chan struct{}) error {
+			_, err := n.adoptFabricFilter(ended, false)
+			return err
+		}},
+		"the onboarding code": {"save onboarding", func(_ *Registry, n *Node, _ <-chan struct{}) error {
+			return n.storeOnboarding(OnboardingCode{Code: newSecretCode("34970112332"), Source: OnboardingAttached})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newRegHarness(t)
+			r, n, st := h.leaving(t)
+			hung, release := hang(st, c.op)
+			defer release()
+			timers := h.clock.Pending()
+			done := make(chan error, 1)
+			go func() { done <- c.do(r, n, hung) }()
+			for h.clock.Pending() == timers { // until the call waits on the clock
+				runtime.Gosched()
+			}
+			h.clock.Advance(storeWait)
+			if err := <-done; err == nil {
+				t.Fatal("no error of a store that hangs")
+			}
+		})
+	}
+	t.Run("an event's number", func(t *testing.T) {
+		t.Parallel()
+		h := newRegHarness(t)
+		_, n, st := h.leaving(t)
+		_, release := hang(st, "save settings")
+		defer release()
+		DeliverEvent(n, EventData{Number: 7})
+	})
+}
+
+// TestErasedNodeHasNoRecord: what still follows an erased node changes
+// nothing, so its address stays free.
+func TestErasedNodeHasNoRecord(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	st.on(failing("erase"))
+	if err := r.Forget(t.Context(), n); err == nil {
+		t.Fatal("the delete did not fail")
+	}
+	if err := n.updateRecord(t.Context(), func(rec *Record) { rec.PeerAddress = &leaver }); err != nil {
+		t.Fatal(err)
+	}
+	if n.IsCommissioned() || r.GetByAddress(leaver) != nil {
+		t.Fatal("the erased node has an address")
+	}
+}
+
+// TestPeerOfAnotherNodeStays: the protocol peer stays with a node that has
+// the address, however it came to it.
+func TestPeerOfAnotherNodeStays(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	h.seed(t, "other", Record{}, settings{})
+	r, n, _ := h.leaving(t)
+	if err := r.Get("other").updateRecord(t.Context(), func(rec *Record) { rec.PeerAddress = &leaver }); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Forget(t.Context(), n); err != nil {
+		t.Fatal(err)
+	}
+	if h.set.Get(leaver) == nil {
+		t.Fatal("the peer went with the node that had its address before")
 	}
 }

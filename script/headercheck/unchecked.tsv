@@ -60,6 +60,7 @@ script/citecheck/summary.md	header	generated	a list its guard writes from the tr
 script/citecheck/testdata/sample.go.txt	header	own	a test fixture whose line numbers a test states; its comments are measured
 script/extract-levels-from-matter-js.ts	header	own	a script without a header line; its comments are measured
 script/headercheck/carried.tsv	header,overlap	own	a list of paths
+script/headercheck/kept.tsv	header,overlap	own	a list of paths
 script/headercheck/chip.tsv	header,overlap	own	a list of paths
 script/headercheck/compared.tsv	header,overlap	generated	a list of paths and lines
 script/headercheck/decided.tsv	header,overlap	own	a list of paths and hashes

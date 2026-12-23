@@ -88,7 +88,7 @@ func TestReferenceControllerWindow(t *testing.T) {
 	}
 
 	// The basic variant: the harness does not advertise BC.
-	if out, err := tl.runIn("", "window", "open", "0x4321", "--basic"); err == nil || !strings.Contains(err.Error(), "basic commissioning method") {
+	if out, err := tl.runIn("", "window", "open", "0x4321", "--basic"); err == nil || !strings.Contains(err.Error(), "Basic commissioning window") {
 		t.Fatalf("window open --basic: %v\n%s", err, out)
 	}
 	if _, err := tl.runIn("", "window", "close", "0x4321"); err == nil {

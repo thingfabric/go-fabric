@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 )
 
@@ -43,25 +41,8 @@ type nodeSpec struct {
 	// ID is the node's local id, the store key ("peer1"; the registry
 	// allocates them).
 	ID string
-	// Peer is the remote node: its address, sessions and connection
-	// process. Nil leaves the connection state to the subscription alone
-	// (NetworkClient.ts:223, a node without a peer).
-	Peer *peer.Peer
-	// Interaction is the interaction bound to Peer, nil while the node is
-	// not commissioned.
-	Interaction *interaction.Interaction
 	// Store persists the image; nil is a [MemoryStore] of this node's own.
 	Store Store
-	// AutoSubscribe, DefaultSubscription, NewlyCommissioned and
-	// NoInitialRead are the commissioning choices: only a test sets them
-	// at the build — the registry builds every node without them, and a
-	// commission applies its [CommissionOptions] to the built node.
-	// AutoSubscribe true and a DefaultSubscription replace the stored
-	// settings.
-	AutoSubscribe       bool
-	DefaultSubscription *SubscribeOptions
-	NewlyCommissioned   bool
-	NoInitialRead       bool
 
 	// owner is the registry that builds the node, nil only for a node a
 	// test builds on its own.
@@ -139,7 +120,7 @@ var (
 	// ErrLoadFailed: a stored node that failed to load — [Node.LoadError]
 	// and its Start; the registry keeps it so its id stays visible
 	// (Peers.ts:150-167 at effbe2151).
-	ErrLoadFailed = errors.New("client: node is unavailable because it failed to load")
+	ErrLoadFailed = errors.New("client: the node could not be loaded from the store")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node
 	// works on with the change, and a restart loads what was saved before.

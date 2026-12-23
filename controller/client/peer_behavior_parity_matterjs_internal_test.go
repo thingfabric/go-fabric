@@ -141,7 +141,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :274-285: "[HoldTime & US], D" without the Ultrasonic feature.
+	// PeerBehaviorTest.ts:288-299. The conformance is "[HoldTime & US], D" without the
+	// Ultrasonic feature.
 	t.Run("omits an attribute the peer reports whose conformance before a trailing deprecation excludes it", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clOccupancySensing, 5, occupancyPIRFeature, append(slices.Clone(occupancyMandatoryAttributes), occupancyUltrasonicDelay)...)
@@ -153,7 +154,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :287-301: RemainingTime is "LT", mandatory with the Lighting feature.
+	// PeerBehaviorTest.ts:301-315. RemainingTime is "LT", mandatory with the
+	// Lighting feature.
 	t.Run("keeps the conformance of a reported attribute that the peer's features make mandatory", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clLevelControl, 0, levelControlLightingFeature, 0x0, 0x1, 0xf, 0x11, 65528, 65529, 65531, 65532, 65533)
@@ -165,7 +167,7 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :328-337: OnMode is "X" in RVC Clean Mode.
+	// PeerBehaviorTest.ts:342-351: OnMode is "X" in RVC Clean Mode.
 	t.Run("omits a disallowed attribute the peer reports", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clRvcCleanMode, 0, 0, append(slices.Clone(rvcCleanModeMandatoryAttributes), rvcCleanModeOnMode)...)
@@ -177,8 +179,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :339-349: no revision reported — the model's; 1 for a cluster the
-	// model does not know.
+	// PeerBehaviorTest.ts:353-362: no revision reported — the model's; 1 for
+	// a cluster the model does not know.
 	t.Run("tolerates a peer that does not report a revision", func(t *testing.T) {
 		t.Parallel()
 		if r := discovered(unknownCluster, 0, 0, 2).Revision(); r != 1 {

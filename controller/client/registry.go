@@ -74,10 +74,10 @@ type RegistryConfig struct {
 
 // Errors of a [Registry].
 var (
-	// ErrFabricOperationInProgress: a commission, decommission or
-	// certificate update of the node is already running — matter.js
-	// FabricOperationInProgressError (packages/node/src/node/client/Peers.ts:88-92,
-	// :642-647 at effbe2151).
+	// ErrFabricOperationInProgress: the node has a fabric operation running,
+	// and takes one at a time — matter.js FabricOperationInProgressError
+	// (packages/node/src/node/client/Peers.ts:92, thrown at Peers.ts:642-647,
+	// effbe2151).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
 	// (CommissioningClient.ts:343-345); an unbound node's interactions
@@ -89,9 +89,9 @@ var (
 	// ErrNotLocated: a commission without an address
 	// (CommissioningClient.ts:220-223).
 	ErrNotLocated = errors.New("client: node has not been located")
-	// ErrForeignFabric: a peer address of a fabric we do not belong to
+	// ErrForeignFabric: a peer address of a fabric that is not ours
 	// (Peers.ts:446-448).
-	ErrForeignFabric = errors.New("client: peer address of a fabric we do not belong to")
+	ErrForeignFabric = errors.New("client: the peer address names a fabric that is not ours")
 )
 
 // idPrefix is the prefix of an allocated local id — matter.js
@@ -229,9 +229,9 @@ func (r *Registry) reserveID(id string) {
 	}
 }
 
-// allocateIDLocked is ClientNodeStores.allocateId (:77-81), past any id
-// a node already holds or is being created with (review II, R2-P1-ctl-01).
-// The caller holds mu.
+// allocateIDLocked is the counter's next id, past any a node already holds or
+// is being created with (review II, R2-P1-ctl-01); allocateId,
+// ClientNodeStores.ts:77-81 at effbe2151. The caller holds mu.
 func (r *Registry) allocateIDLocked() string {
 	for {
 		id := idPrefix + strconv.Itoa(r.nextID)
@@ -471,7 +471,8 @@ func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 	}
 }
 
-// unbindPeer stops following the peer of h's node (#unbindPeer, :746-763).
+// unbindPeer stops following the peer of h's node
+// (CommissioningClient.ts:871-888 at effbe2151).
 func (r *Registry) unbindPeer(h *held) {
 	r.mu.Lock()
 	stop := h.unfollow
@@ -598,19 +599,13 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 	return r.drop(n), nil
 }
 
-// deletePeer deletes the protocol peer of addr, which n had, unless a node
-// created for the address since ([Registry.ForAddress]) has taken it over.
+// deletePeer deletes the protocol peer of addr, which n had, unless another
+// node has the address now, or one is being created for it.
 func (r *Registry) deletePeer(ctx context.Context, n *Node, addr PeerAddress) {
-	r.mu.Lock()
-	taken := slices.ContainsFunc(r.creating, func(c *creation) bool { return c.addr != nil && *c.addr == addr }) ||
-		slices.ContainsFunc(r.held, func(h *held) bool { return h.node != n && h.addr != nil && *h.addr == addr })
-	if taken || r.peersGoing[addr] != nil {
-		r.mu.Unlock()
+	gone := r.claimPeer(n, addr)
+	if gone == nil {
 		return
 	}
-	gone := make(chan struct{})
-	r.peersGoing[addr] = gone
-	r.mu.Unlock()
 	if p := r.cfg.Peers.Get(addr); p != nil {
 		p.Delete(ctx)
 	}
@@ -618,6 +613,35 @@ func (r *Registry) deletePeer(ctx context.Context, n *Node, addr PeerAddress) {
 	delete(r.peersGoing, addr)
 	r.mu.Unlock()
 	close(gone)
+}
+
+// claimPeer enters the delete of addr's protocol peer, nil when the peer is
+// in use by another node than n, or is being deleted. A node's address is
+// its record's, read without mu: the table is asked again until no node
+// joined meanwhile.
+func (r *Registry) claimPeer(n *Node, addr PeerAddress) chan struct{} {
+	for {
+		r.mu.Lock()
+		joined := r.joined
+		r.mu.Unlock()
+		if slices.ContainsFunc(r.Nodes(), func(x *Node) bool { a, ok := x.PeerAddress(); return x != n && ok && a == addr }) {
+			return nil
+		}
+		r.mu.Lock()
+		if r.joined != joined {
+			r.mu.Unlock()
+			continue
+		}
+		creating := slices.ContainsFunc(r.creating, func(c *creation) bool { return c.addr != nil && *c.addr == addr })
+		if creating || r.peersGoing[addr] != nil {
+			r.mu.Unlock()
+			return nil
+		}
+		gone := make(chan struct{})
+		r.peersGoing[addr] = gone
+		r.mu.Unlock()
+		return gone
+	}
 }
 
 // holds reports n in the registry and the registry open.
@@ -648,7 +672,12 @@ func (r *Registry) Start(ctx context.Context) error {
 	}
 	if r.cfg.AutoStart {
 		for _, n := range r.Nodes() {
-			if !n.IsCommissioned() || n.Disabled() || n.DecommissionUnfinished() {
+			if !n.IsCommissioned() || n.Disabled() {
+				continue
+			}
+			if n.DecommissionUnfinished() {
+				r.log.WarnContext(ctx, "matter.controller.client.registry.not_started", slog.String("node", n.ID()),
+					slog.String("reason", "its decommission is unfinished: decommission it again, forget it or keep it commissioned"))
 				continue
 			}
 			if err := n.Start(ctx); err != nil {
@@ -872,7 +901,6 @@ func (r *Registry) ForAddress(ctx context.Context, addr PeerAddress, id string) 
 		a := addr
 		rec.PeerAddress = &a
 	})
-	h.addr = &addr
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	r.add(h)
 	return h.node, perr

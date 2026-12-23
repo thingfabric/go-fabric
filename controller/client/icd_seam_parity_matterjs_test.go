@@ -77,9 +77,9 @@ func (c *icdCommands) setRefuse(on bool) {
 	c.mu.Unlock()
 }
 
-// sleepingLITPeer is IcdClientTest.ts:318-336 sleepingLitPeer: a LIT peer
-// registered under a subject the subscription does not cover, asleep and
-// silenced, its command counts reset.
+// sleepingLITPeer is sleepingLitPeer (IcdClientTest.ts:318-334): a LIT peer
+// asleep and silenced, registered so that it does send Check-Ins, its command
+// counts reset.
 func sleepingLITPeer(t *testing.T) (*icdPair, *icdCommands) {
 	t.Helper()
 	p := registeredLITPair(t)
@@ -116,7 +116,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("keeps the pending key when the device refuses the refresh, and offers it again", func(t *testing.T) {
 		t.Parallel()
-		// :982-1018.
+		// IcdClientTest.ts:982-1018.
 		p, log := icdLogPair(t)
 		p.register(t, uncovered)
 		cmds := p.countICDCommands(t)
@@ -149,10 +149,10 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("decrypts Check-Ins under the pending key after a controller restart", func(t *testing.T) {
 		t.Parallel()
-		// :1020-1051: the refresh's response is lost (every datagram of the
-		// device dropped once its key changed), the controller restarts
-		// with the pending key stored, and a Check-In under the device's
-		// new key confirms it.
+		// IcdClientTest.ts:1020-1051: the refresh's response is lost (every
+		// datagram of the device dropped once its key changed), the
+		// controller restarts with the pending key stored, and a Check-In
+		// under the device's new key confirms it.
 		p := newICDPair(t, icdPairOptions{controller: fabrictest.ControllerOptions{
 			Registry: func(rc *client.RegistryConfig) { rc.AutoStart = true },
 		}})
@@ -178,8 +178,8 @@ func TestIcdClientSeamParity(t *testing.T) {
 		got := &checkIns{}
 		n.ICD().OnCheckIn(got.record)
 		for i := 0; got.n() == 0; i++ {
-			// The device's Check-In back-off skips a wake after its
-			// unanswered Check-Ins (:1043).
+			// Unanswered Check-Ins make the device pass over a wake
+			// (IcdClientTest.ts:1043).
 			if i == 4 {
 				t.Fatal("no Check-In under the pending key")
 			}
@@ -193,7 +193,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("keeps the registration when unregister() gives up on a peer that does not wake", func(t *testing.T) {
 		t.Parallel()
-		// :1529-1543.
+		// IcdClientTest.ts:1529-1543.
 		p, _ := sleepingLITPeer(t)
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		p.advance(t, 2*time.Hour)
@@ -212,7 +212,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("keeps the stored registration when closing abandons an unregister() parked on a sleeping peer", func(t *testing.T) {
 		t.Parallel()
-		// :1585-1599.
+		// IcdClientTest.ts:1585-1599.
 		p, _ := sleepingLITPeer(t)
 		reg, _ := p.icd().Registration()
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
@@ -227,7 +227,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("forget() ends an unregister() parked on a sleeping peer", func(t *testing.T) {
 		t.Parallel()
-		// :1636-1648.
+		// IcdClientTest.ts:1636-1648.
 		p, cmds := sleepingLITPeer(t)
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		p.settle(t)
@@ -250,7 +250,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("clears the registration when closing abandons an unregister() whose request went out", func(t *testing.T) {
 		t.Parallel()
-		// :1677-1694.
+		// IcdClientTest.ts:1677-1694.
 		p := newICDPair(t, icdPairOptions{})
 		p.register(t, client.ICDRegisterOptions{})
 		p.silence(true)
@@ -265,7 +265,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("forget() after unregister() cleared locally leaves its UnregisterClient running", func(t *testing.T) {
 		t.Parallel()
-		// :1803-1818.
+		// IcdClientTest.ts:1803-1818.
 		p := newICDPair(t, icdPairOptions{})
 		p.register(t, client.ICDRegisterOptions{})
 		p.silence(true)
@@ -283,7 +283,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("joins a second unregister() of a sleeping peer and sends one UnregisterClient", func(t *testing.T) {
 		t.Parallel()
-		// :1856-1870.
+		// IcdClientTest.ts:1856-1870.
 		p, cmds := sleepingLITPeer(t)
 		first := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		second := start(func() error { return p.icd().Unregister(parityCtx(t)) })
@@ -304,9 +304,9 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("stores the offset of an old-key Check-In that arrives while a refresh waits", func(t *testing.T) {
 		t.Parallel()
-		// :1872-1893: every datagram to the device is dropped while a key is
-		// pending, so the refresh waits; a second Check-In under the old key
-		// moves the stored offset to the fabric feed's.
+		// IcdClientTest.ts:1872-1893: every datagram to the device is dropped
+		// while a key is pending, so the refresh waits; a second Check-In
+		// under the old key moves the stored offset to the fabric feed's.
 		p, log := icdLogPair(t)
 		p.register(t, uncovered)
 		p.requestRefreshOnNextCheckIn(t)
@@ -334,7 +334,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("recreates the running subscription on the first registration-induced SIT→LIT flip", func(t *testing.T) {
 		t.Parallel()
-		// :2558-2594: a DSLS peer subscribed while SIT holds no
+		// IcdClientTest.ts:2558-2594: a DSLS peer subscribed while SIT holds no
 		// wakefulness; its runtime SIT→LIT flip auto-registers, and the
 		// running subscription is recreated under a new id, active.
 		p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true)})
