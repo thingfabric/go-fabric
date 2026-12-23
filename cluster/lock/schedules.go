@@ -4,6 +4,7 @@
 package lock
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -11,21 +12,20 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // LocalInstant is a time on the lock's clock in the units of the schedules:
-// EpochS for YearDay, whose LocalStartTime and LocalEndTime count local time
-// as if it were UTC, MinuteOfDay and DayOfWeek for WeekDay. Mirrors matter.js
-// LockSchedule.LocalInstant (LockSchedule.ts:86-95).
+// EpochS for the year day ones, whose start and end count local time as if it
+// were UTC, MinuteOfDay and DayOfWeek for the week day ones.
 type LocalInstant struct {
 	EpochS      int64
 	MinuteOfDay int
 	DayOfWeek   time.Weekday
 }
 
-// LocalInstantOf mirrors matter.js LockSchedule.localInstant
-// (LockSchedule.ts:97-112) for a time already in the lock's zone.
+// LocalInstantOf is t, a time in the lock's zone, as the schedules read it.
 func LocalInstantOf(t time.Time) LocalInstant {
 	year, month, day := t.Date()
 	hour, minute, second := t.Clock()
@@ -36,12 +36,10 @@ func LocalInstantOf(t time.Time) LocalInstant {
 	}
 }
 
-// lastMinuteOfDay is LAST_MINUTE_OF_DAY (LockSchedule.ts:84).
 const lastMinuteOfDay = 23*60 + 59
 
-// matchesWeekDay mirrors matter.js LockSchedule.ts:114-123: the start
-// minute is in, the end minute out, but an end of 23:59 runs to the end of
-// that minute.
+// matchesWeekDay reports whether w is open at now: from its start minute on,
+// before its end minute; an end of 23:59 includes that minute.
 func matchesWeekDay(w store.DoorLockWeekDaySchedule, now LocalInstant) bool {
 	if w.DaysMask&(1<<uint(now.DayOfWeek)) == 0 {
 		return false
@@ -51,365 +49,297 @@ func matchesWeekDay(w store.DoorLockWeekDaySchedule, now LocalInstant) bool {
 	return now.MinuteOfDay >= start && (now.MinuteOfDay < end || end == lastMinuteOfDay)
 }
 
-// matchesYearDay mirrors matter.js LockSchedule.ts:125-127.
+// matchesYearDay reports whether y is open at now, both its ends included.
 func matchesYearDay(y store.DoorLockYearDaySchedule, now LocalInstant) bool {
 	return now.EpochS >= int64(y.LocalStartTime) && now.EpochS <= int64(y.LocalEndTime)
 }
 
-// IsAccessGranted applies the schedules of userIndex among weekDay and
-// yearDay to now; only the two schedule-restricted user types can be refused.
-// Mirrors matter.js LockSchedule.isAccessGranted (LockSchedule.ts:129-167).
+// IsAccessGranted reports whether the schedules of userIndex let its user open
+// the lock at now. Only the types a schedule restricts can be refused: a week
+// day or a year day user without a schedule of its kind that is open now, a
+// schedule-restricted one unless it has schedules and one is open now of each
+// kind it has. matter.js decides the same table
+// (packages/node/src/behaviors/door-lock/LockSchedule.ts:135-167 at effbe2151).
 func IsAccessGranted(userType lockdef.UserTypeEnum, userIndex uint16, weekDay []store.DoorLockWeekDaySchedule,
 	yearDay []store.DoorLockYearDaySchedule, now LocalInstant,
 ) bool {
-	var weekly []store.DoorLockWeekDaySchedule
-	for _, w := range weekDay {
-		if w.UserIndex == userIndex {
-			weekly = append(weekly, w)
-		}
-	}
-	var yearly []store.DoorLockYearDaySchedule
-	for _, y := range yearDay {
-		if y.UserIndex == userIndex {
-			yearly = append(yearly, y)
-		}
-	}
-	anyWeekly := slices.ContainsFunc(weekly, func(w store.DoorLockWeekDaySchedule) bool { return matchesWeekDay(w, now) })
-	anyYearly := slices.ContainsFunc(yearly, func(y store.DoorLockYearDaySchedule) bool { return matchesYearDay(y, now) })
+	hasWeekDay, inWeekDay := standing(weekDays, weekDay, userIndex, func(w store.DoorLockWeekDaySchedule) bool { return matchesWeekDay(w, now) })
+	hasYearDay, inYearDay := standing(yearDays, yearDay, userIndex, func(y store.DoorLockYearDaySchedule) bool { return matchesYearDay(y, now) })
 	switch userType {
 	case lockdef.UserTypeWeekDayScheduleUser:
-		return anyWeekly
+		return inWeekDay
 	case lockdef.UserTypeYearDayScheduleUser:
-		return anyYearly
+		return inYearDay
 	case lockdef.UserTypeScheduleRestrictedUser:
-		switch {
-		case len(weekly) == 0 && len(yearly) == 0:
-			return false
-		case len(yearly) == 0:
-			return anyWeekly
-		case len(weekly) == 0:
-			return anyYearly
-		}
-		return anyWeekly && anyYearly
+		return (hasWeekDay || hasYearDay) && hasWeekDay == inWeekDay && hasYearDay == inYearDay
 	default:
 		return true
 	}
 }
 
-// requireValidUserLocked mirrors matter.js DoorLockServer.ts:1365-1373.
-func (s *DoorLockServer) requireValidUserLocked(userIndex uint16) error {
-	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
-	if userIndex < 1 || userIndex > maxUsers {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
+// standing reports whether the user has schedules among list, and whether one
+// of them is open.
+func standing[R any](kind *scheduleKind[R], list []R, userIndex uint16, open func(R) bool) (has, in bool) {
+	for _, r := range list {
+		if kind.slot(r).user == userIndex {
+			has, in = true, in || open(r)
+		}
 	}
-	if s.findUser(userIndex) == nil {
+	return has, in
+}
+
+// scheduleSlot is where a schedule stands: its index, and the user it is for,
+// 0 for one of the whole lock.
+type scheduleSlot struct {
+	user  uint16
+	index uint8
+}
+
+// scheduleKind is one of the three kinds of schedules: how its records R are
+// kept and counted. Its methods are the commands of every kind; what a kind
+// checks and answers beside them is its handlers'.
+type scheduleKind[R any] struct {
+	dataType lockdef.LockDataTypeEnum
+	// count is the attribute with the number of slots, of each user when
+	// perUser, else of the lock.
+	count   datatype.AttributeID
+	perUser bool
+	list    func(d *store.DoorLockAuth) *[]R
+	slot    func(r R) scheduleSlot
+}
+
+var (
+	weekDays = &scheduleKind[store.DoorLockWeekDaySchedule]{
+		dataType: lockdef.LockDataTypeWeekDaySchedule, count: lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser, perUser: true,
+		list: func(d *store.DoorLockAuth) *[]store.DoorLockWeekDaySchedule { return &d.WeekDaySchedules },
+		slot: func(w store.DoorLockWeekDaySchedule) scheduleSlot { return scheduleSlot{w.UserIndex, w.WeekDayIndex} },
+	}
+	yearDays = &scheduleKind[store.DoorLockYearDaySchedule]{
+		dataType: lockdef.LockDataTypeYearDaySchedule, count: lockdef.AttrNumberOfYearDaySchedulesSupportedPerUser, perUser: true,
+		list: func(d *store.DoorLockAuth) *[]store.DoorLockYearDaySchedule { return &d.YearDaySchedules },
+		slot: func(y store.DoorLockYearDaySchedule) scheduleSlot { return scheduleSlot{y.UserIndex, y.YearDayIndex} },
+	}
+	holidays = &scheduleKind[store.DoorLockHolidaySchedule]{
+		dataType: lockdef.LockDataTypeHolidaySchedule, count: lockdef.AttrNumberOfHolidaySchedulesSupported,
+		list: func(d *store.DoorLockAuth) *[]store.DoorLockHolidaySchedule { return &d.HolidaySchedules },
+		slot: func(h store.DoorLockHolidaySchedule) scheduleSlot { return scheduleSlot{index: h.HolidayIndex} },
+	}
+)
+
+// setLocked puts r into its slot, in the place of the one there; a replaced schedule
+// moves to the end of the list. ordered says that r ends after it starts. The
+// index is judged first, then the user, then the order.
+//
+// The user has to exist, not to be the accessing fabric's: an administrator of
+// another fabric with the command's privilege sets a user's schedules, as in
+// matter.js, where it clears them too
+// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1365-1373 and
+// DoorLockServer.ts:742-753 at effbe2151), and in connectedhomeip's set
+// handler (src/app/clusters/door-lock-server/CodegenIntegration.cpp:1059-1143
+// at 043d5633; R2-P6-acl-1566).
+func (k *scheduleKind[R]) setLocked(ctx context.Context, s *DoorLockServer, r R, ordered bool) error {
+	slot := k.slot(r)
+	if !k.hasIndexLocked(s, slot.index) {
+		return errScheduleIndex(slot.index)
+	}
+	if err := k.checkUserLocked(s, slot.user); err != nil {
+		return err
+	}
+	if !ordered {
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
+	}
+	list := k.list(&s.data)
+	*list = append(slices.DeleteFunc(*list, func(o R) bool { return k.slot(o) == slot }), r)
+	return k.changedLocked(ctx, s, lockdef.DataOperationTypeAdd, slot)
+}
+
+// clearLocked empties slot, or every slot of its user, or of the lock, for the index
+// [clearAllSchedules]. The user is judged before the index. Clearing an empty
+// slot is a change like any other.
+func (k *scheduleKind[R]) clearLocked(ctx context.Context, s *DoorLockServer, slot scheduleSlot) error {
+	if err := k.checkUserLocked(s, slot.user); err != nil {
+		return err
+	}
+	all := slot.index == clearAllSchedules
+	if !all && !k.hasIndexLocked(s, slot.index) {
+		return errScheduleIndex(slot.index)
+	}
+	list := k.list(&s.data)
+	*list = slices.DeleteFunc(*list, func(r R) bool {
+		at := k.slot(r)
+		return at == slot || all && at.user == slot.user
+	})
+	return k.changedLocked(ctx, s, lockdef.DataOperationTypeClear, slot)
+}
+
+// findLocked is the schedule in slot. The Get commands answer the status in their
+// response, INVALID_COMMAND for a slot there cannot be included.
+func (k *scheduleKind[R]) findLocked(s *DoorLockServer, slot scheduleSlot) (r R, status contract.Status) {
+	switch {
+	case !k.hasIndexLocked(s, slot.index), k.perUser && !s.hasUserIndexLocked(slot.user):
+		return r, contract.StatusInvalidCommand
+	case k.perUser && s.findUser(slot.user) == nil:
+		return r, contract.StatusNotFound
+	}
+	list := *k.list(&s.data)
+	i := slices.IndexFunc(list, func(o R) bool { return k.slot(o) == slot })
+	if i < 0 {
+		return r, contract.StatusNotFound
+	}
+	return list[i], contract.StatusSuccess
+}
+
+func (k *scheduleKind[R]) hasIndexLocked(s *DoorLockServer, index uint8) bool {
+	count, _ := s.uint8Attr(k.count)
+	return index >= 1 && index <= count
+}
+
+func errScheduleIndex(index uint8) error {
+	return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", index)
+}
+
+// checkUserLocked refuses a user index the lock does not have and a user that
+// is not there; a schedule of the whole lock has none.
+func (k *scheduleKind[R]) checkUserLocked(s *DoorLockServer, userIndex uint16) error {
+	switch {
+	case !k.perUser:
+		return nil
+	case !s.hasUserIndexLocked(userIndex):
+		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
+	case s.findUser(userIndex) == nil:
 		return spec.Errorf(contract.StatusFailure, "lock: user %d not found", userIndex)
 	}
 	return nil
 }
 
-// scheduleChangeLocked emits the LockUserChange of a schedule command; the
-// accessing fabric is read here, where matter.js reads #fabricIndex.
-func (s *DoorLockServer) scheduleChangeLocked(ctx context.Context, dataType lockdef.LockDataTypeEnum, op lockdef.DataOperationTypeEnum, userIndex *uint16, index uint8) error {
+func (s *DoorLockServer) hasUserIndexLocked(userIndex uint16) bool {
+	count, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
+	return userIndex >= 1 && userIndex <= count
+}
+
+// changedLocked marks the change of slot and reports it. A command of no fabric
+// is refused here, after its checks, and [DoorLockServer.commit] takes its
+// change back.
+func (k *scheduleKind[R]) changedLocked(ctx context.Context, s *DoorLockServer, op lockdef.DataOperationTypeEnum, slot scheduleSlot) error {
+	s.dirty = true
 	if _, err := requestFabric(ctx); err != nil {
 		return err
 	}
-	dataIndex := uint16(index)
-	s.emitLockUserChangeLocked(ctx, dataType, op, userIndex, &dataIndex)
+	var user *uint16
+	if k.perUser {
+		user = &slot.user
+	}
+	index := uint16(slot.index)
+	s.emitLockUserChangeLocked(ctx, k.dataType, op, user, &index)
 	return nil
 }
 
-// mutateSchedule runs a schedule command under op as one transaction.
-func (s *DoorLockServer) mutateSchedule(ctx context.Context, fn func() error) (any, error) {
+// changeSchedules runs a Set or Clear command: change, under op and mu, as one
+// transaction.
+func changeSchedules[Q any](ctx context.Context, s *DoorLockServer, fields any, change func(req Q) error) (any, error) {
+	req, err := requestAs[Q](fields)
+	if err != nil {
+		return nil, err
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
-	return nil, s.commit(ctx, fn)
+	return nil, s.commit(ctx, func() error { return change(req) })
 }
 
-// getLocked runs a Get…Schedule command under op and mu.
-func (s *DoorLockServer) getLocked(fn func() any) any {
+// readSchedules runs a Get command: read, under op and mu.
+func readSchedules[Q, A any](s *DoorLockServer, fields any, read func(req Q) A) (any, error) {
+	req, err := requestAs[Q](fields)
+	if err != nil {
+		return nil, err
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return fn()
+	return read(req), nil
 }
 
 // ── Week day schedules (WDSCH) ──────────────────────────────────────────
 
 func (s *DoorLockServer) handleSetWeekDaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.SetWeekDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.setWeekDayScheduleLocked(ctx, req) })
-}
-
-// setWeekDayScheduleLocked mirrors matter.js DoorLockServer.ts:653-692.
-// As there — and in connectedhomeip's set handler
-// (door-lock-server/CodegenIntegration.cpp:1059-1143 at 043d5633) — the
-// user is checked to exist, not to be the accessing fabric's: an
-// administrator of another fabric with the command's privilege sets a
-// user's schedules, and in matter.js clears them too (:742-753;
-// R2-P6-acl-1566; #requireValidUser, DoorLockServer.ts:1365-1373 at
-// effbe2151).
-func (s *DoorLockServer) setWeekDayScheduleLocked(ctx context.Context, req lockdef.SetWeekDayScheduleRequest) error {
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser)
-	if req.WeekDayIndex < 1 || req.WeekDayIndex > maxSchedules {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.WeekDayIndex)
-	}
-	if err := s.requireValidUserLocked(req.UserIndex); err != nil {
-		return err
-	}
-	if req.EndHour < req.StartHour {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: EndHour before StartHour")
-	}
-	if req.EndHour == req.StartHour && req.EndMinute <= req.StartMinute {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
-	}
-	s.data.WeekDaySchedules = append(slices.DeleteFunc(s.data.WeekDaySchedules, func(w store.DoorLockWeekDaySchedule) bool {
-		return w.WeekDayIndex == req.WeekDayIndex && w.UserIndex == req.UserIndex
-	}), store.DoorLockWeekDaySchedule{
-		WeekDayIndex: req.WeekDayIndex, UserIndex: req.UserIndex, DaysMask: uint8(req.DaysMask),
-		StartHour: req.StartHour, StartMinute: req.StartMinute, EndHour: req.EndHour, EndMinute: req.EndMinute,
+	return changeSchedules(ctx, s, fields, func(req lockdef.SetWeekDayScheduleRequest) error {
+		ordered := cmp.Or(cmp.Compare(req.StartHour, req.EndHour), cmp.Compare(req.StartMinute, req.EndMinute)) < 0
+		return weekDays.setLocked(ctx, s, store.DoorLockWeekDaySchedule{
+			WeekDayIndex: req.WeekDayIndex, UserIndex: req.UserIndex, DaysMask: uint8(req.DaysMask),
+			StartHour: req.StartHour, StartMinute: req.StartMinute, EndHour: req.EndHour, EndMinute: req.EndMinute,
+		}, ordered)
 	})
-	s.dirty = true
-	userIndex := req.UserIndex
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeWeekDaySchedule, lockdef.DataOperationTypeAdd, &userIndex, req.WeekDayIndex)
 }
 
 func (s *DoorLockServer) handleGetWeekDaySchedule(_ context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.GetWeekDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.getLocked(func() any { return s.getWeekDayScheduleLocked(req) }), nil
-}
-
-// getWeekDayScheduleLocked mirrors matter.js DoorLockServer.ts:694-732:
-// an index out of range is answered in the response, not as an error.
-func (s *DoorLockServer) getWeekDayScheduleLocked(req lockdef.GetWeekDayScheduleRequest) lockdef.GetWeekDayScheduleResponse {
-	resp := lockdef.GetWeekDayScheduleResponse{WeekDayIndex: req.WeekDayIndex, UserIndex: req.UserIndex}
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser)
-	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
-	if req.WeekDayIndex < 1 || req.WeekDayIndex > maxSchedules || req.UserIndex < 1 || req.UserIndex > maxUsers {
-		resp.Status = contract.StatusInvalidCommand
+	return readSchedules(s, fields, func(req lockdef.GetWeekDayScheduleRequest) lockdef.GetWeekDayScheduleResponse {
+		w, status := weekDays.findLocked(s, scheduleSlot{req.UserIndex, req.WeekDayIndex})
+		resp := lockdef.GetWeekDayScheduleResponse{Status: status, WeekDayIndex: req.WeekDayIndex, UserIndex: req.UserIndex}
+		if status == contract.StatusSuccess {
+			days := lockdef.DaysMaskBitmap(w.DaysMask)
+			resp.DaysMask, resp.StartHour, resp.StartMinute, resp.EndHour, resp.EndMinute = &days, &w.StartHour, &w.StartMinute, &w.EndHour, &w.EndMinute
+		}
 		return resp
-	}
-	if s.findUser(req.UserIndex) == nil {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	i := slices.IndexFunc(s.data.WeekDaySchedules, func(w store.DoorLockWeekDaySchedule) bool {
-		return w.WeekDayIndex == req.WeekDayIndex && w.UserIndex == req.UserIndex
 	})
-	if i < 0 {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	w := s.data.WeekDaySchedules[i]
-	days := lockdef.DaysMaskBitmap(w.DaysMask)
-	resp.Status = contract.StatusSuccess
-	resp.DaysMask, resp.StartHour, resp.StartMinute, resp.EndHour, resp.EndMinute = &days, &w.StartHour, &w.StartMinute, &w.EndHour, &w.EndMinute
-	return resp
 }
 
 func (s *DoorLockServer) handleClearWeekDaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.ClearWeekDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.clearWeekDayScheduleLocked(ctx, req) })
-}
-
-// clearWeekDayScheduleLocked mirrors matter.js DoorLockServer.ts:734-757.
-func (s *DoorLockServer) clearWeekDayScheduleLocked(ctx context.Context, req lockdef.ClearWeekDayScheduleRequest) error {
-	if err := s.requireValidUserLocked(req.UserIndex); err != nil {
-		return err
-	}
-	if req.WeekDayIndex != clearAllSchedules {
-		maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser)
-		if req.WeekDayIndex < 1 || req.WeekDayIndex > maxSchedules {
-			return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.WeekDayIndex)
-		}
-	}
-	s.data.WeekDaySchedules = slices.DeleteFunc(s.data.WeekDaySchedules, func(w store.DoorLockWeekDaySchedule) bool {
-		return w.UserIndex == req.UserIndex && (req.WeekDayIndex == clearAllSchedules || w.WeekDayIndex == req.WeekDayIndex)
+	return changeSchedules(ctx, s, fields, func(req lockdef.ClearWeekDayScheduleRequest) error {
+		return weekDays.clearLocked(ctx, s, scheduleSlot{req.UserIndex, req.WeekDayIndex})
 	})
-	s.dirty = true
-	userIndex := req.UserIndex
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeWeekDaySchedule, lockdef.DataOperationTypeClear, &userIndex, req.WeekDayIndex)
 }
 
 // ── Year day schedules (YDSCH) ──────────────────────────────────────────
 
 func (s *DoorLockServer) handleSetYearDaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.SetYearDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.setYearDayScheduleLocked(ctx, req) })
-}
-
-// setYearDayScheduleLocked mirrors matter.js DoorLockServer.ts:759-792.
-func (s *DoorLockServer) setYearDayScheduleLocked(ctx context.Context, req lockdef.SetYearDayScheduleRequest) error {
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfYearDaySchedulesSupportedPerUser)
-	if req.YearDayIndex < 1 || req.YearDayIndex > maxSchedules {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.YearDayIndex)
-	}
-	if err := s.requireValidUserLocked(req.UserIndex); err != nil {
-		return err
-	}
-	if req.LocalEndTime <= req.LocalStartTime {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
-	}
-	s.data.YearDaySchedules = append(slices.DeleteFunc(s.data.YearDaySchedules, func(y store.DoorLockYearDaySchedule) bool {
-		return y.YearDayIndex == req.YearDayIndex && y.UserIndex == req.UserIndex
-	}), store.DoorLockYearDaySchedule{
-		YearDayIndex: req.YearDayIndex, UserIndex: req.UserIndex, LocalStartTime: req.LocalStartTime, LocalEndTime: req.LocalEndTime,
+	return changeSchedules(ctx, s, fields, func(req lockdef.SetYearDayScheduleRequest) error {
+		return yearDays.setLocked(ctx, s, store.DoorLockYearDaySchedule{
+			YearDayIndex: req.YearDayIndex, UserIndex: req.UserIndex, LocalStartTime: req.LocalStartTime, LocalEndTime: req.LocalEndTime,
+		}, req.LocalStartTime < req.LocalEndTime)
 	})
-	s.dirty = true
-	userIndex := req.UserIndex
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeYearDaySchedule, lockdef.DataOperationTypeAdd, &userIndex, req.YearDayIndex)
 }
 
 func (s *DoorLockServer) handleGetYearDaySchedule(_ context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.GetYearDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.getLocked(func() any { return s.getYearDayScheduleLocked(req) }), nil
-}
-
-// getYearDayScheduleLocked mirrors matter.js DoorLockServer.ts:794-829.
-func (s *DoorLockServer) getYearDayScheduleLocked(req lockdef.GetYearDayScheduleRequest) lockdef.GetYearDayScheduleResponse {
-	resp := lockdef.GetYearDayScheduleResponse{YearDayIndex: req.YearDayIndex, UserIndex: req.UserIndex}
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfYearDaySchedulesSupportedPerUser)
-	maxUsers, _ := s.uint16Attr(lockdef.AttrNumberOfTotalUsersSupported)
-	if req.YearDayIndex < 1 || req.YearDayIndex > maxSchedules || req.UserIndex < 1 || req.UserIndex > maxUsers {
-		resp.Status = contract.StatusInvalidCommand
+	return readSchedules(s, fields, func(req lockdef.GetYearDayScheduleRequest) lockdef.GetYearDayScheduleResponse {
+		y, status := yearDays.findLocked(s, scheduleSlot{req.UserIndex, req.YearDayIndex})
+		resp := lockdef.GetYearDayScheduleResponse{Status: status, YearDayIndex: req.YearDayIndex, UserIndex: req.UserIndex}
+		if status == contract.StatusSuccess {
+			resp.LocalStartTime, resp.LocalEndTime = &y.LocalStartTime, &y.LocalEndTime
+		}
 		return resp
-	}
-	if s.findUser(req.UserIndex) == nil {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	i := slices.IndexFunc(s.data.YearDaySchedules, func(y store.DoorLockYearDaySchedule) bool {
-		return y.YearDayIndex == req.YearDayIndex && y.UserIndex == req.UserIndex
 	})
-	if i < 0 {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	y := s.data.YearDaySchedules[i]
-	resp.Status = contract.StatusSuccess
-	resp.LocalStartTime, resp.LocalEndTime = &y.LocalStartTime, &y.LocalEndTime
-	return resp
 }
 
 func (s *DoorLockServer) handleClearYearDaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.ClearYearDayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.clearYearDayScheduleLocked(ctx, req) })
-}
-
-// clearYearDayScheduleLocked mirrors matter.js DoorLockServer.ts:831-854.
-func (s *DoorLockServer) clearYearDayScheduleLocked(ctx context.Context, req lockdef.ClearYearDayScheduleRequest) error {
-	if err := s.requireValidUserLocked(req.UserIndex); err != nil {
-		return err
-	}
-	if req.YearDayIndex != clearAllSchedules {
-		maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfYearDaySchedulesSupportedPerUser)
-		if req.YearDayIndex < 1 || req.YearDayIndex > maxSchedules {
-			return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.YearDayIndex)
-		}
-	}
-	s.data.YearDaySchedules = slices.DeleteFunc(s.data.YearDaySchedules, func(y store.DoorLockYearDaySchedule) bool {
-		return y.UserIndex == req.UserIndex && (req.YearDayIndex == clearAllSchedules || y.YearDayIndex == req.YearDayIndex)
+	return changeSchedules(ctx, s, fields, func(req lockdef.ClearYearDayScheduleRequest) error {
+		return yearDays.clearLocked(ctx, s, scheduleSlot{req.UserIndex, req.YearDayIndex})
 	})
-	s.dirty = true
-	userIndex := req.UserIndex
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeYearDaySchedule, lockdef.DataOperationTypeClear, &userIndex, req.YearDayIndex)
 }
 
 // ── Holiday schedules (HDSCH) ───────────────────────────────────────────
 
 func (s *DoorLockServer) handleSetHolidaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.SetHolidayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.setHolidayScheduleLocked(ctx, req) })
-}
-
-// setHolidayScheduleLocked mirrors matter.js DoorLockServer.ts:856-885.
-func (s *DoorLockServer) setHolidayScheduleLocked(ctx context.Context, req lockdef.SetHolidayScheduleRequest) error {
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfHolidaySchedulesSupported)
-	if req.HolidayIndex < 1 || req.HolidayIndex > maxSchedules {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.HolidayIndex)
-	}
-	if req.LocalEndTime <= req.LocalStartTime {
-		return spec.Errorf(contract.StatusInvalidCommand, "lock: the end is not after the start")
-	}
-	s.data.HolidaySchedules = append(slices.DeleteFunc(s.data.HolidaySchedules, func(h store.DoorLockHolidaySchedule) bool {
-		return h.HolidayIndex == req.HolidayIndex
-	}), store.DoorLockHolidaySchedule{
-		HolidayIndex: req.HolidayIndex, LocalStartTime: req.LocalStartTime, LocalEndTime: req.LocalEndTime, OperatingMode: uint8(req.OperatingMode),
+	return changeSchedules(ctx, s, fields, func(req lockdef.SetHolidayScheduleRequest) error {
+		return holidays.setLocked(ctx, s, store.DoorLockHolidaySchedule{
+			HolidayIndex: req.HolidayIndex, LocalStartTime: req.LocalStartTime, LocalEndTime: req.LocalEndTime, OperatingMode: uint8(req.OperatingMode),
+		}, req.LocalStartTime < req.LocalEndTime)
 	})
-	s.dirty = true
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeHolidaySchedule, lockdef.DataOperationTypeAdd, nil, req.HolidayIndex)
 }
 
 func (s *DoorLockServer) handleGetHolidaySchedule(_ context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.GetHolidayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.getLocked(func() any { return s.getHolidayScheduleLocked(req) }), nil
-}
-
-// getHolidayScheduleLocked mirrors matter.js DoorLockServer.ts:887-910.
-func (s *DoorLockServer) getHolidayScheduleLocked(req lockdef.GetHolidayScheduleRequest) lockdef.GetHolidayScheduleResponse {
-	resp := lockdef.GetHolidayScheduleResponse{HolidayIndex: req.HolidayIndex}
-	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfHolidaySchedulesSupported)
-	if req.HolidayIndex < 1 || req.HolidayIndex > maxSchedules {
-		resp.Status = contract.StatusInvalidCommand
+	return readSchedules(s, fields, func(req lockdef.GetHolidayScheduleRequest) lockdef.GetHolidayScheduleResponse {
+		h, status := holidays.findLocked(s, scheduleSlot{index: req.HolidayIndex})
+		resp := lockdef.GetHolidayScheduleResponse{Status: status, HolidayIndex: req.HolidayIndex}
+		if status == contract.StatusSuccess {
+			start, end, mode := spec.ValueOf(h.LocalStartTime), spec.ValueOf(h.LocalEndTime), spec.ValueOf(lockdef.OperatingModeEnum(h.OperatingMode))
+			resp.LocalStartTime, resp.LocalEndTime, resp.OperatingMode = &start, &end, &mode
+		}
 		return resp
-	}
-	i := slices.IndexFunc(s.data.HolidaySchedules, func(h store.DoorLockHolidaySchedule) bool { return h.HolidayIndex == req.HolidayIndex })
-	if i < 0 {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	h := s.data.HolidaySchedules[i]
-	start, end := spec.ValueOf(h.LocalStartTime), spec.ValueOf(h.LocalEndTime)
-	mode := spec.ValueOf(lockdef.OperatingModeEnum(h.OperatingMode))
-	resp.Status = contract.StatusSuccess
-	resp.LocalStartTime, resp.LocalEndTime, resp.OperatingMode = &start, &end, &mode
-	return resp
+	})
 }
 
 func (s *DoorLockServer) handleClearHolidaySchedule(ctx context.Context, fields any) (any, error) {
-	req, err := requestAs[lockdef.ClearHolidayScheduleRequest](fields)
-	if err != nil {
-		return nil, err
-	}
-	return s.mutateSchedule(ctx, func() error { return s.clearHolidayScheduleLocked(ctx, req) })
-}
-
-// clearHolidayScheduleLocked mirrors matter.js DoorLockServer.ts:912-931.
-func (s *DoorLockServer) clearHolidayScheduleLocked(ctx context.Context, req lockdef.ClearHolidayScheduleRequest) error {
-	if req.HolidayIndex != clearAllSchedules {
-		maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfHolidaySchedulesSupported)
-		if req.HolidayIndex < 1 || req.HolidayIndex > maxSchedules {
-			return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid schedule index %d", req.HolidayIndex)
-		}
-	}
-	s.data.HolidaySchedules = slices.DeleteFunc(s.data.HolidaySchedules, func(h store.DoorLockHolidaySchedule) bool {
-		return req.HolidayIndex == clearAllSchedules || h.HolidayIndex == req.HolidayIndex
+	return changeSchedules(ctx, s, fields, func(req lockdef.ClearHolidayScheduleRequest) error {
+		return holidays.clearLocked(ctx, s, scheduleSlot{index: req.HolidayIndex})
 	})
-	s.dirty = true
-	return s.scheduleChangeLocked(ctx, lockdef.LockDataTypeHolidaySchedule, lockdef.DataOperationTypeClear, nil, req.HolidayIndex)
 }
