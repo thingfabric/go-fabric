@@ -46,6 +46,24 @@ func TestUpdateInfoKeepsItsOrigin(t *testing.T) {
 	}
 }
 
+// TestUpdateInfoOfAHostNamesItsLocalImage: an UpdateInfo a host put together
+// itself with the local Source reuses the stored local image, which needs no
+// checksum, and cannot be downloaded without one.
+func TestUpdateInfoOfAHostNamesItsLocalImage(t *testing.T) {
+	t.Parallel()
+	imgs := NewImages(ImagesConfig{Ledger: hostLedger(0), Logger: quietLog()})
+	info := UpdateInfo{VendorID: 0xfff1, ProductID: 0x8000, SoftwareVersion: 3, Source: dcl.SourceLocal}
+	if _, err := imgs.DownloadUpdate(t.Context(), info, false); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "no download URL") {
+		t.Errorf("without a stored image: %v, want no download URL", err)
+	}
+	if _, err := imgs.Store(t.Context(), createOtaImage(t, 0xfff1, 0x8000, 3), ModeLocal, nil); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := imgs.DownloadUpdate(t.Context(), info, false); err != nil || name != "fff1.8000.local.3" {
+		t.Errorf("DownloadUpdate = %q, %v; want the stored local image", name, err)
+	}
+}
+
 // TestLocalImageMaxApplicable: without a bound in the header and the options an
 // image applies below its version; version 0 is a bound like any other.
 func TestLocalImageMaxApplicable(t *testing.T) {

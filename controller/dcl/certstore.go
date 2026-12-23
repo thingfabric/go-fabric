@@ -850,8 +850,9 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 // and GitHub's) — update (DclCertificateService.ts:1062-1082); force fetches
 // those the store holds as well. One update runs
 // at a time; an offline or closed store does nothing. A failed update is
-// logged and returned; one that Close or the end of ctx cuts short keeps what
-// it fetched, and returns [ErrStoreClosed] or ctx's error.
+// logged and returned. One the end of ctx cuts short saves what it fetched and
+// returns ctx's error; one Close cuts short saves nothing and returns
+// [ErrStoreClosed].
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
 		return nil
@@ -901,6 +902,8 @@ func (u *certificateUpdate) fetch(ctx context.Context) error {
 	s := u.s
 	before := s.count()
 	if err := u.fetchSources(ctx); err != nil {
+		// A certificate replaced alone does not count: the next update
+		// fetches it again.
 		if ctx.Err() != nil && s.count() > before {
 			s.saveIndex(context.WithoutCancel(ctx))
 		}

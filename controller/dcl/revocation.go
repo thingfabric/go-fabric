@@ -73,8 +73,8 @@ const (
 // meant to sit above any such split.
 const maxCRLPointsPerIssuer = 64
 
-// serialSet is a set of certificate serial numbers, each by the content octets
-// of its DER INTEGER.
+// serialSet is a set of certificate serial numbers: a CRL's by the content
+// octets of their DER INTEGER, an installed entry's by their [serialValue].
 type serialSet map[string]struct{}
 
 func (s serialSet) add(serial []byte) { s[string(serial)] = struct{}{} }
