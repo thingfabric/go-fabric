@@ -645,7 +645,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 	case accessControlAttrAuxiliaryACL:
 		// A read without an IM request behind it is a local one and
 		// sees every entry whole.
-		return a.auxiliaryACLRead(context.Background(), false, 0, true)
+		return a.auxiliaryACLOfNode(context.Background())
 	}
 	return nil, false
 }
@@ -685,9 +685,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(ctx)
 	if attrID == accessControlAttrAuxiliaryACL {
-		subject := contract.SubjectOf(ctx)
-		fabricIndex, filtered, _ := subject.FabricView()
-		return a.auxiliaryACLRead(ctx, filtered, fabricIndex, false)
+		return a.auxiliaryACLFor(ctx, contract.SubjectOf(ctx))
 	}
 	if attrID != accessControlAttrACL && attrID != accessControlAttrExtension {
 		return a.readSettled(attrID) //nolint:contextcheck // MatterRead's body: the unfiltered cluster-interface read takes no ctx by the Matter cluster-server contract
