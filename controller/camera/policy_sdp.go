@@ -392,7 +392,7 @@ func videoCodecLimitsOf(sdp *sdpVideoConstraints, codec csdef.VideoCodecEnum) se
 
 // parseSdpVideoConstraints reads an offer for what the client can receive and
 // decode; none of it is a wish. matterjs-server catches an unparseable offer;
-// parseSDP reads every input, and an offer with no media line reads as absent
+// readSDP reads every text, and an offer with no media line reads as absent
 // for both kinds.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:251-359
@@ -403,10 +403,10 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 		unreadableCeilingCodecs: map[string]bool{},
 	}
 	var video, audio mediaSections
-	parsed := parseSDP(sdp)
-	for index, media := range parsed.media {
+	offer := readSDP(sdp)
+	for index, media := range offer.sections {
 		var sections *mediaSections
-		switch media.mediaType {
+		switch media.kind {
 		case "video":
 			sections = &video
 		case "audio":
@@ -416,14 +416,20 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 		}
 		// With a=bundle-only a port of 0 refuses nothing: the section uses the
 		// transport of its bundle (RFC 8843 §7.1.2).
-		if media.port == "0" && !media.bundleOnly {
+		if !media.unreadable && media.port == 0 && !media.bundleOnly {
 			sections.refused = true
 			continue
 		}
 		// See effectiveDirection.
-		direction := effectiveDirection(media.direction, parsed.direction)
-		if media.mediaType == "audio" && (direction == "sendonly" || direction == "sendrecv") {
+		direction := effectiveDirection(media.direction, offer.direction)
+		if media.kind == "audio" && (direction == "sendonly" || direction == "sendrecv") {
 			out.sendingAudioSections = append(out.sendingAudioSections, sendingAudioSection{index: index, direction: direction})
+		}
+		if media.unreadable {
+			// Nothing is sent for it. Whether it would send audio counts above:
+			// the camera may read the line.
+			sections.refused = true
+			continue
 		}
 		if direction == "sendonly" || direction == "inactive" {
 			if sections.notReceiving == "" {
@@ -433,7 +439,7 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 		}
 		sections.receiving = true
 		var codecsByPayload ordered.Map[string, string]
-		for _, entry := range media.rtp {
+		for _, entry := range media.codecs {
 			codecsByPayload.Set(entry.payload, strings.ToUpper(entry.codec))
 		}
 		for codec := range codecsByPayload.Values() {
@@ -441,8 +447,8 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 				sections.codecs = append(sections.codecs, codec)
 			}
 		}
-		if media.mediaType == "video" {
-			out.readVideoFmtp(media.fmtp, &codecsByPayload)
+		if media.kind == "video" {
+			out.readVideoFmtp(media.parameters, &codecsByPayload)
 		}
 	}
 	out.video = video.disposition()
@@ -453,7 +459,7 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 // readVideoFmtp folds the a=fmtp records of one receiving video section
 // into the per-codec limits. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sdpConstraints.ts:299-348 at 0bd06f2.
-func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload *ordered.Map[string, string]) {
+func (out *sdpVideoConstraints) readVideoFmtp(records []payloadParameters, codecsByPayload *ordered.Map[string, string]) {
 	for _, entry := range records {
 		codec, ok := codecsByPayload.Get(entry.payload)
 		// A payload type without an a=rtpmap line is a static one, and none of
@@ -462,7 +468,7 @@ func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload
 			continue
 		}
 		p := fmtpParametersOf(codec)
-		level := statedLevel(p, entry.config)
+		level := statedLevel(p, entry.parameters)
 		if level.unreadable {
 			out.unreadableCeilingCodecs[codec] = true
 			out.notices = append(out.notices, "The offer's "+codec+" parameter "+p.levelName+"="+level.value+
@@ -472,7 +478,7 @@ func (out *sdpVideoConstraints) readVideoFmtp(records []sdpFmtp, codecsByPayload
 		names := []string{p.maxFrameSize, p.maxSampleRate, p.maxFrameRate, maxBitRateParameter}
 		readings := make([]fmtpReading, len(names))
 		for i, name := range names {
-			readings[i] = fmtpNumber(entry.config, name)
+			readings[i] = fmtpNumber(entry.parameters, name)
 		}
 		if i := slices.IndexFunc(readings, func(r fmtpReading) bool { return r.unreadable }); i >= 0 {
 			// The level must not fill in for it.
@@ -513,14 +519,6 @@ func effectiveDirection(section, session string) string {
 		return "sendrecv"
 	}
 }
-
-// directionLine has sdp-transform's grammar for a direction, prefix match
-// included, since parseSDP reads by it: what was read must be what is
-// rewritten.
-//
-// Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:363-364
-// at 0bd06f2.
-var directionLine = regexp.MustCompile(`^a=(?:sendrecv|sendonly|recvonly|inactive)`)
 
 // talkbackRefused is the non-sending direction for each sending one.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:365-368
@@ -609,9 +607,12 @@ func withSectionDirections(sdp string, directions map[int]string) string {
 			if lines[i].text != "" {
 				last = i
 			}
-			if directionLine.MatchString(lines[i].text) {
-				lines[i].text = target
-				statedHere = true
+			// The lines readSDP takes the section's direction from.
+			if a, ok := readAttribute(lines[i].text); ok {
+				if _, ok := a.direction(); ok {
+					lines[i].text = target
+					statedHere = true
+				}
 			}
 		}
 		if statedHere {
@@ -669,15 +670,15 @@ func directionOf(send, receive bool) string {
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:437-467
 // at 0bd06f2.
 func answerWithinOfferedDirections(answer, offer string) (sdp string, corrected []int) {
-	offered := parseSDP(offer)
-	answered := parseSDP(answer)
+	offered := readSDP(offer)
+	answered := readSDP(answer)
 	narrowed := map[int]string{}
 	corrected = []int{}
-	for section, media := range answered.media {
-		if section >= len(offered.media) {
+	for section, media := range answered.sections {
+		if section >= len(offered.sections) {
 			continue
 		}
-		offeredDirection := effectiveDirection(offered.media[section].direction, offered.direction)
+		offeredDirection := effectiveDirection(offered.sections[section].direction, offered.direction)
 		statedDirection := effectiveDirection(media.direction, answered.direction)
 		allowed := directionOf(
 			sends(statedDirection) && receives(offeredDirection),
@@ -692,104 +693,4 @@ func answerWithinOfferedDirections(answer, offer string) (sdp string, corrected 
 		return answer, corrected
 	}
 	return withSectionDirections(answer, narrowed), corrected
-}
-
-// sdpRtp is one a=rtpmap record.
-type sdpRtp struct {
-	payload, codec string
-}
-
-// sdpFmtp is one a=fmtp record.
-type sdpFmtp struct {
-	payload, config string
-}
-
-// sdpMedia is one m-section as sdp-transform reads it.
-type sdpMedia struct {
-	// mediaType is "" when the m-line did not match the grammar.
-	mediaType  string
-	port       string
-	direction  string
-	bundleOnly bool
-	rtp        []sdpRtp
-	fmtp       []sdpFmtp
-}
-
-// sdpSession is an SDP text as sdp-transform reads it, the parts the
-// camera policies use.
-type sdpSession struct {
-	direction string
-	media     []sdpMedia
-}
-
-// The sdp-transform 3.0.0 grammar lines the policies read
-// (lib/grammar.js), anchored as it anchors them.
-var (
-	sdpValidLine  = regexp.MustCompile(`^([a-z])=`)
-	sdpMediaLine  = regexp.MustCompile(`^(\w*) (\d*) ([\w/]*)(?: (.*))?`)
-	sdpRtpmapLine = regexp.MustCompile(`^rtpmap:(\d*) ([\w\-.]*)(?:\s*/(\d*)(?:\s*/(\S*))?)?`)
-	// sdpFmtpLine is sdp-transform's ^fmtp:(\d*) ([\S| ]*), whose "|" the
-	// class \S already holds.
-	sdpFmtpLine   = regexp.MustCompile(`^fmtp:(\d*) ([\S ]*)`)
-	sdpDirection  = regexp.MustCompile(`^(sendrecv|recvonly|sendonly|inactive)`)
-	sdpBundleOnly = regexp.MustCompile(`^bundle-only`)
-)
-
-// parseSDP reads sdp the way sdp-transform's parse does
-// (lib/parser.js of sdp-transform 3.0.0, the parser matterjs-server's
-// sdpConstraints uses), for the attributes the camera policies read: every
-// line of the form <letter>=<content>, an m-line opening a section, and
-// a=rtpmap, a=fmtp, a direction and a=bundle-only going to the section (or,
-// before the first m-line, to the session). Payload types are kept as
-// written; sdp-transform turns a canonical decimal into a number, which
-// compares the same.
-func parseSDP(sdp string) sdpSession {
-	var session sdpSession
-	var current *sdpMedia
-	for _, l := range splitSDPLines(sdp) {
-		line := l.text
-		if !sdpValidLine.MatchString(line) {
-			continue
-		}
-		kind, content := line[0], line[2:]
-		switch kind {
-		case 'm':
-			session.media = append(session.media, sdpMedia{})
-			current = &session.media[len(session.media)-1]
-			if m := sdpMediaLine.FindStringSubmatch(content); m != nil {
-				current.mediaType, current.port = m[1], m[2]
-			}
-		case 'a':
-			parseSDPAttribute(content, &session, current)
-		}
-	}
-	return session
-}
-
-// parseSDPAttribute applies one a-line to the section, or to the session
-// before the first m-line.
-func parseSDPAttribute(content string, session *sdpSession, media *sdpMedia) {
-	switch {
-	case sdpRtpmapLine.MatchString(content):
-		if media != nil {
-			m := sdpRtpmapLine.FindStringSubmatch(content)
-			media.rtp = append(media.rtp, sdpRtp{payload: m[1], codec: m[2]})
-		}
-	case sdpFmtpLine.MatchString(content):
-		if media != nil {
-			m := sdpFmtpLine.FindStringSubmatch(content)
-			media.fmtp = append(media.fmtp, sdpFmtp{payload: m[1], config: m[2]})
-		}
-	case sdpDirection.MatchString(content):
-		d := sdpDirection.FindStringSubmatch(content)[1]
-		if media != nil {
-			media.direction = d
-		} else {
-			session.direction = d
-		}
-	case sdpBundleOnly.MatchString(content):
-		if media != nil {
-			media.bundleOnly = true
-		}
-	}
 }

@@ -1107,7 +1107,7 @@ controller/camera/node_reports_internal_test.go	10d7abed8c4b	own	-	-	whole	-
 controller/camera/offer_record_internal_test.go	fe7c46c0d475	own	-	-	whole	-
 controller/camera/policy_overlay.go	58d6699ad8fd	parallel structure	matterjs-server	packages/ws-controller/src/camera/overlayPolicy.ts	whole	-
 controller/camera/policy_overlay_parity_matterjsserver_test.go	2d92d553683d	ported test	matterjs-server	packages/ws-controller/test/OverlayPolicyTest.ts	passages	-
-controller/camera/policy_sdp.go	95823bc149d8	parallel structure	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	whole	-
+controller/camera/policy_sdp.go	7a1abf02e5be	parallel structure	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	whole	-
 controller/camera/policy_sdp_levels.go	c6f02fec12e6	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/codecLevels.ts	passages	a passage only, codecLevels.ts:18-132; the rest of the file is own
 controller/camera/policy_snapshot.go	dda547e4525f	parallel structure	matterjs-server	packages/ws-controller/src/camera/snapshotPolicy.ts	whole	-
 controller/camera/policy_stream.go	7f3a47282a84	parallel structure	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	whole	-
@@ -1120,6 +1120,8 @@ controller/camera/provider_sessions_parity_matterjsserver_test.go	dd0f4262a246	p
 controller/camera/registry.go	d2d502ec347f	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	whole	the names are what a registry is told and asked; one transition function decides every end, and its portions are in compared.tsv
 controller/camera/registry_after_close_internal_test.go	8f7e25e9488d	own	-	-	whole	-
 controller/camera/registry_next_internal_test.go	5f1d10e12f6a	own	-	-	whole	-
+controller/camera/sdp_reader.go	83f385a357cd	own	-	-	whole	-
+controller/camera/sdp_reader_internal_test.go	b6a049e96f15	own	-	-	whole	-
 controller/camera/service.go	0b806c0828fe	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	-
 controller/camera/service_parity_matterjsserver_test.go	183799343ec6	ported test	matterjs-server	packages/ws-controller/test/MatterControllerCameraStreamsTest.ts	passages	-
 controller/camera/session.go	d30d399b68b3	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
