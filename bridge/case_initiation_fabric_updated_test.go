@@ -40,9 +40,9 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 			result <- err
 		}()
 		initiating := func() int {
-			dev.br.resumption.mu.Lock()
-			defer dev.br.resumption.mu.Unlock()
-			return len(dev.br.resumption.initiating)
+			dev.br.initiations.mu.Lock()
+			defer dev.br.initiations.mu.Unlock()
+			return len(dev.br.initiations.running)
 		}
 		settle(t, "the initiation to begin", func() bool { return initiating() > 0 })
 		// The abort cancels synchronously (abortFabricInitiations); the yields

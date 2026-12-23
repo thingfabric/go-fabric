@@ -597,7 +597,7 @@ type Bridge struct {
 	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
 	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
 	// CASE provider's eviction observers; caseProviderGen counts the
-	// attaches (see registryCloseStop). Both guarded by mu.
+	// attaches (see registryClose). Both guarded by mu.
 	caseEvictStop   func()
 	caseProviderGen uint64
 	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
@@ -812,13 +812,9 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
-	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
-	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
-	// nil when none is registered. registryGen counts the attaches, so an
-	// attach that lost a race to a later one removes its own observer
-	// instead of storing it. Both guarded by mu.
-	registryCloseStop func()
-	registryGen       uint64
+	// registryClose is the bridge's [Bridge.SessionClosed] observer on the
+	// attached registry ([SessionRegistry.OnSessionClose]). Guarded by mu.
+	registryClose registryObserver
 
 	// routes is the session route table ([sessionRoutes]): the reply
 	// route of every secure session and of every connection, a state
@@ -839,6 +835,10 @@ type Bridge struct {
 	// of former subscriptions after a restart (docs/adr/0008). See
 	// subscription_persistence.go and subscription_reestablish.go.
 	resumption resumptionState
+
+	// initiations holds what this node opens CASE sessions with, and the ones
+	// under way (case_initiator.go).
+	initiations caseInitiations
 
 	// bdx routes the BDX exchanges peers open to the attached responder
 	// (bdx_responder.go).

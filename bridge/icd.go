@@ -190,9 +190,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 // the attached operational resolver (AttachOperationalResolver); nil
 // without a resolver or an answer.
 func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (*net.UDPAddr, error) {
-	b.resumption.mu.Lock()
-	r := b.resumption.resolver
-	b.resumption.mu.Unlock()
+	_, r := b.initiations.ports()
 	if r == nil {
 		return nil, nil
 	}

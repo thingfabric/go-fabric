@@ -126,6 +126,14 @@ type ReannounceTriggerSetter interface {
 	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
 }
 
+// registryObserver is an observer on an attached registry. stop removes it, nil
+// when none is registered; gen counts the attaches, so an attach that lost a race
+// to a later one removes its own observer instead of storing it.
+type registryObserver struct {
+	stop func()
+	gen  uint64
+}
+
 // AttachSessionRegistry wires the operational session manager into the
 // bridge's Secure-Channel path, a port [Bridge.Start] requires
 // ([ErrSessionRegistryMissing]). Beyond storing the registry for the
@@ -156,10 +164,10 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if isNilPort(reg) {
 		reg = nil
 	}
-	prevStop := b.registryCloseStop
-	b.registryCloseStop = nil
-	b.registryGen++
-	gen := b.registryGen
+	prevStop := b.registryClose.stop
+	b.registryClose.stop = nil
+	b.registryClose.gen++
+	gen := b.registryClose.gen
 	b.sessionRegistry = reg
 	b.mu.Unlock()
 	if prevStop != nil {
@@ -175,9 +183,9 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	}
 	stop := reg.OnSessionClose(b.SessionClosed)
 	b.mu.Lock()
-	current := b.registryGen == gen
+	current := b.registryClose.gen == gen
 	if current {
-		b.registryCloseStop = stop
+		b.registryClose.stop = stop
 	}
 	b.mu.Unlock()
 	if !current {
@@ -203,8 +211,8 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 // [Bridge.Stop] calls it once the sessions are torn down.
 func (b *Bridge) releaseRegistryCloseObserver() {
 	b.mu.Lock()
-	stop := b.registryCloseStop
-	b.registryCloseStop = nil
+	stop := b.registryClose.stop
+	b.registryClose.stop = nil
 	b.mu.Unlock()
 	if stop != nil {
 		stop()
