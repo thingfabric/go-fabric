@@ -28,7 +28,7 @@ type runningCommand struct {
 // part of the command ([InCommand]); one made with any other context is the
 // host's own, whatever else runs. server is a pointer.
 func ForCommand(ctx context.Context, server any) (handed context.Context, end func()) {
-	outer, _ := ctx.Value(commandKey{}).(*runningCommand)
+	outer := runningIn(ctx)
 	c := &runningCommand{server: server, outer: outer}
 	return context.WithValue(ctx, commandKey{}, c), func() { c.ended.Store(true) }
 }
@@ -37,11 +37,7 @@ func ForCommand(ctx context.Context, server any) (handed context.Context, end fu
 // still runs. A host method asks with the context it was called with, before
 // [Enter], which masks it.
 func InCommand(ctx context.Context, server any) bool {
-	if ctx == nil {
-		return false
-	}
-	c, _ := ctx.Value(commandKey{}).(*runningCommand)
-	for ; c != nil; c = c.outer {
+	for c := runningIn(ctx); c != nil; c = c.outer {
 		if c.server == server && !c.ended.Load() {
 			return true
 		}
@@ -49,10 +45,32 @@ func InCommand(ctx context.Context, server any) bool {
 	return false
 }
 
+// EnterSet is [Enter] for a call that hands a host's set on to the server
+// that takes it: every request value is masked, but the server still learns
+// whether the host set with a command's context ([InCommand]). The server
+// enters the call itself, which masks that too.
+func EnterSet(ctx context.Context) context.Context {
+	c := runningIn(ctx)
+	if c == nil {
+		return Enter(ctx)
+	}
+	return context.WithValue(Enter(ctx), commandKey{}, c)
+}
+
+// runningIn is the innermost command ctx was handed out for; nil
+// for none.
+func runningIn(ctx context.Context) *runningCommand {
+	if ctx == nil {
+		return nil
+	}
+	c, _ := ctx.Value(commandKey{}).(*runningCommand)
+	return c
+}
+
 // PastCommand is ctx for those told of a change: what they do in answer is
 // their own and no part of the command.
 func PastCommand(ctx context.Context) context.Context {
-	if ctx == nil || ctx.Value(commandKey{}) == nil {
+	if runningIn(ctx) == nil {
 		return ctx
 	}
 	return context.WithValue(ctx, commandKey{}, (*runningCommand)(nil))

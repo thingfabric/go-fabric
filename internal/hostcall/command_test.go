@@ -28,6 +28,8 @@ func TestInCommand(t *testing.T) {
 		"handed out":           {ctx, true, false},
 		"from inside another":  {nested, true, true},
 		"entered":              {hostcall.Enter(nested), false, false},
+		"a set handed on":      {hostcall.EnterSet(nested), true, true},
+		"handed on, entered":   {hostcall.Enter(hostcall.EnterSet(nested)), false, false},
 		"told of a change":     {hostcall.PastCommand(nested), false, false},
 		"cancellation dropped": {context.WithoutCancel(ctx), true, false},
 	} {

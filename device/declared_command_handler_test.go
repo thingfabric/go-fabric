@@ -6,11 +6,14 @@ package device_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -86,5 +89,56 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	}
 	if got := accepted(t, d); !slices.Contains(got, opdef.CmdPause) {
 		t.Errorf("kit server's AcceptedCommandList %v, want Pause in it", got)
+	}
+}
+
+// movingPort is an opPort whose Pause moves the device to Paused with the
+// context it got, and reports a countdown of its own with another.
+type movingPort struct {
+	opPort
+	washer *device.Device
+}
+
+func (p *movingPort) Pause(ctx context.Context) (opdef.ErrorStateStruct, error) {
+	paused, left := opdef.OperationalStatePaused, spec.ValueOf(uint32(30))
+	srv, _ := device.ServerOf[opdef.Server](p.washer)
+	if err := srv.Set(ctx, opdef.Patch{OperationalState: &paused}); err != nil {
+		return opdef.ErrorStateStruct{}, err
+	}
+	return opdef.ErrorStateStruct{}, srv.Set(context.Background(), opdef.Patch{CountdownTime: &left})
+}
+
+// TestACommandsChangeThroughTheTypedServer: the context a command's port
+// gets makes the device's Set the command's through the device's typed
+// server too; a Set with another context is the host's while the command
+// runs.
+func TestACommandsChangeThroughTheTypedServer(t *testing.T) {
+	t.Parallel()
+	port := &movingPort{}
+	states := make([]opdef.OperationalStateStruct, 0, 4)
+	for _, id := range []opdef.OperationalStateEnum{0, 1, 2, 3} {
+		states = append(states, opdef.OperationalStateStruct{OperationalStateId: id})
+	}
+	running, left := opdef.OperationalStateRunning, spec.ValueOf(uint32(60))
+	d, err := device.New(t.Context(), device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, opdef.Declare{
+		Commands: opdef.Commands{Pause: true, Resume: true}, CommandHandler: port,
+		Initial: opdef.Patch{OperationalStateList: &states, OperationalState: &running, CountdownTime: &left},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	port.washer = d
+	srv := d.Server(opdef.ClusterID)
+	got := map[datatype.AttributeID]contract.Origin{}
+	defer srv.(contract.AttributeChangeNotifier).OnAttributeChange(func(_ context.Context, c contract.Change) {
+		for _, id := range c.Attributes {
+			got[id] = c.Origin
+		}
+	})()
+	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), opdef.CmdPause, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[datatype.AttributeID]contract.Origin{opdef.AttrOperationalState: contract.OriginCommand, opdef.AttrCountdownTime: contract.OriginHostSet}; !maps.Equal(got, want) {
+		t.Errorf("origins %v, want %v", got, want)
 	}
 }

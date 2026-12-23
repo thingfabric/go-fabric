@@ -33,13 +33,13 @@ type device struct {
 	follow map[opstate.Command]opstate.State
 }
 
-func (d *device) HandleOperationalCommand(_ context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+func (d *device) HandleOperationalCommand(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
 	d.mu.Lock()
 	d.cmds = append(d.cmds, cmd)
 	reply, err, srv, next := d.reply, d.err, d.srv, d.follow[cmd]
 	d.mu.Unlock()
 	if err == nil && reply.ID == opstate.ErrorNoError && srv != nil && next != 0 {
-		_ = srv.SetOperationalState(context.Background(), next)
+		_ = srv.SetOperationalState(ctx, next)
 	}
 	return reply, err
 }

@@ -14,7 +14,6 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -48,7 +47,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	if err != nil {
 		return err
 	}
-	return s.move(hostcall.Enter(ctx), func(next *opState) error {
+	return s.move(ctx, func(next *opState) error {
 		if set.phases != nil {
 			cur := next.currentPhase
 			if set.current != nil {

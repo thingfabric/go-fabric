@@ -39,7 +39,7 @@ var (
 //
 // ctx is the host's, entered as [Server.SetSupportedAreas] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	values := patch.AttributeValues()
 	var (
 		areas    []sa.AreaStruct

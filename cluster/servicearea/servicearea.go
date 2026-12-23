@@ -462,17 +462,6 @@ func (s *Server) reportEndTime(ctx context.Context) {
 	s.ReportFrom(ctx, origin, sa.AttrEstimatedEndTime)
 }
 
-// enter enters a host's call (internal/hostcall.Enter) and says whose change
-// it makes: a command's when ctx is the one that command handed the device
-// and the command still runs, the host's otherwise.
-func (s *Server) enter(ctx context.Context) (context.Context, contract.Origin) {
-	origin := contract.OriginHostSet
-	if hostcall.InCommand(ctx, s) {
-		origin = contract.OriginCommand
-	}
-	return hostcall.Enter(ctx), origin
-}
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
@@ -678,7 +667,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if err := s.checkAreas(areas); err != nil {
 		s.mu.Unlock()
@@ -710,7 +699,7 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
@@ -744,7 +733,7 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if err := s.checkSelected(ids); err != nil {
 		s.mu.Unlock()
@@ -766,7 +755,7 @@ func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrCurrentArea) {
 		return fmt.Errorf("%w: CurrentArea is not served", ErrConfig)
 	}
@@ -799,7 +788,7 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 // abortable. A report the throttle defers goes out under it as
 // well.
 func (s *Server) SetEstimatedEndTime(ctx context.Context, t *uint32) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	return s.setEstimatedEndTime(ctx, origin, nil, t)
 }
 
@@ -835,7 +824,7 @@ func (s *Server) setEstimatedEndTime(ctx context.Context, origin contract.Origin
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) error {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
@@ -862,7 +851,7 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if len(s.areas) == 0 {
 		s.mu.Unlock()
@@ -919,7 +908,7 @@ func (s *Server) report(ctx context.Context, origin contract.Origin, changed []d
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
-	ctx, origin := s.enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	idx := slices.IndexFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == mapID })
 	if idx < 0 {

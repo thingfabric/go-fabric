@@ -11,9 +11,9 @@ import (
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Every host change of the state goes through [Server.move]: it changes a
@@ -34,9 +34,11 @@ func (s *Server) held() opState {
 	return s.st
 }
 
-// move applies change to the state under ctx, an entered one, and reports
-// what it changed. change runs with mu held; its error refuses all of it.
+// move enters ctx, the host's, applies change to the state and reports what
+// it changed: as a command's when that command handed the host ctx, as the
+// host's otherwise (internal/changetx.EnterHost). change runs with mu held; its error refuses all of it.
 func (s *Server) move(ctx context.Context, change func(next *opState) error) error {
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	prev := s.st
 	next := prev
@@ -45,19 +47,22 @@ func (s *Server) move(ctx context.Context, change func(next *opState) error) err
 		return err
 	}
 	s.st = next
+	if !equalPtr(prev.countdown, next.countdown) {
+		s.countOrigin = origin
+	}
 	s.mu.Unlock()
-	return s.report(ctx, prev, next)
+	return s.report(ctx, origin, prev, next)
 }
 
 // report tells what differs between prev and next as one commit: the
-// DataVersion advances once and the listeners hear one change, a command's
-// while its handler runs and the host's otherwise. CountdownTime goes to the
-// change listeners at once and on the wire through its throttle. The
+// DataVersion advances once and the listeners hear one change of origin.
+// CountdownTime goes to the change listeners at once and on the wire through
+// its throttle. The
 // OperationalError event follows when the error changed to one, as matter.js
 // reacts to operationalError$Changed. A server outside the topology has no
 // event log to record in: the state stands and the event is dropped, as
 // alarmbase's SetState drops its Notify.
-func (s *Server) report(ctx context.Context, prev, next opState) error {
+func (s *Server) report(ctx context.Context, origin contract.Origin, prev, next opState) error {
 	var changed []datatype.AttributeID
 	if (prev.phases == nil) != (next.phases == nil) || !slices.Equal(prev.phases, next.phases) {
 		changed = append(changed, opdef.AttrPhaseList)
@@ -74,11 +79,11 @@ func (s *Server) report(ctx context.Context, prev, next opState) error {
 	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	if len(changed) > 0 {
 		tx.Before(s, s.bump)
-		tx.NotifyFrom(ctx, s.origin(), changed...)
+		tx.NotifyFrom(ctx, origin, changed...)
 	}
 	if !equalPtr(prev.countdown, next.countdown) {
 		tx.Before(s, s.bump)
-		tx.ChangedFrom(ctx, s.origin(), opdef.AttrCountdownTime)
+		tx.ChangedFrom(ctx, origin, opdef.AttrCountdownTime)
 		tx.After(func() { s.quiet.Changed(ctx, prev.countdown == nil, next.countdown == nil) })
 	}
 	tx.Close()
@@ -182,7 +187,7 @@ func (o *opState) setCountdown(served bool, seconds *uint32) error {
 // OperationalStateServer #assertOperationalState. ctx is the host's,
 // entered: the call is not abortable, and the listeners see it.
 func (s *Server) SetOperationalState(ctx context.Context, st State) error {
-	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setState(s.states, st) })
+	return s.move(ctx, func(next *opState) error { return next.setState(s.states, st) })
 }
 
 // SetOperationalError sets OperationalError. A new error moves
@@ -191,7 +196,7 @@ func (s *Server) SetOperationalState(ctx context.Context, st State) error {
 // dropped while the server is not in the topology. ctx is the host's,
 // entered as [Server.SetOperationalState] enters it.
 func (s *Server) SetOperationalError(ctx context.Context, e ErrorState) error {
-	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setError(s.v, e) })
+	return s.move(ctx, func(next *opState) error { return next.setError(s.v, e) })
 }
 
 // SetPhaseList replaces PhaseList (nil is null) and CurrentPhase together,
@@ -202,7 +207,7 @@ func (s *Server) SetOperationalError(ctx context.Context, e ErrorState) error {
 // [OvenCavityPhases] only ([ErrPhaseNotAllowed]). ctx is the host's, entered
 // as [Server.SetOperationalState] enters it.
 func (s *Server) SetPhaseList(ctx context.Context, phases []string, current *uint8) error {
-	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setPhases(s.v, phases, current) })
+	return s.move(ctx, func(next *opState) error { return next.setPhases(s.v, phases, current) })
 }
 
 // SetCurrentPhase moves CurrentPhase within the current PhaseList
@@ -210,7 +215,7 @@ func (s *Server) SetPhaseList(ctx context.Context, phases []string, current *uin
 // into it otherwise. ctx is the host's, entered as
 // [Server.SetOperationalState] enters it.
 func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
-	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setPhase(current) })
+	return s.move(ctx, func(next *opState) error { return next.setPhase(current) })
 }
 
 // SetCountdownTime sets CountdownTime (nil is null). The value is read
@@ -225,5 +230,5 @@ func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
 // gap. ctx is the host's, entered as [Server.SetOperationalState] enters
 // it; a report the throttle defers goes out under it as well.
 func (s *Server) SetCountdownTime(ctx context.Context, seconds *uint32) error {
-	return s.move(hostcall.Enter(ctx), func(next *opState) error { return next.setCountdown(s.countOn, seconds) })
+	return s.move(ctx, func(next *opState) error { return next.setCountdown(s.countOn, seconds) })
 }

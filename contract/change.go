@@ -27,12 +27,11 @@ const (
 	// [ChangeNotifier].
 	OriginUnknown Origin = iota
 	// OriginHostSet: the host set the state (the server's SetAttributes,
-	// a typed server's Set) outside a command. A Set while the server runs
-	// a command — the host's own handler included — is reported as
-	// [OriginCommand], as matter.js commits a handler's state write with
-	// the command's transaction (BD-Matter-CommandOrigin-PerServerFlag). The
-	// ServiceArea server tells the two apart: a Set is the command's when it
-	// is made with the context the command handed the device.
+	// a typed server's Set). A Set is a command's instead ([OriginCommand])
+	// when it is made with the context a command of OperationalState,
+	// RvcOperationalState, ServiceArea or ClosureDimension handed the host
+	// and the command still runs; any other context makes it the host's,
+	// whatever command runs meanwhile.
 	OriginHostSet
 	// OriginControllerWrite: a controller wrote the attribute.
 	OriginControllerWrite
