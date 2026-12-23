@@ -6,7 +6,7 @@
 // AccessControl-on-root TopologyDispatcher scaffolding as subscribe_acl_test.go
 // (newACLTestBridge / aclStoreFake) so the event path exercises the exact
 // MinReadPrivilege / CheckACL wiring production uses, plus a real
-// core.AccessControlEntryChangedEvent payload for the fabric-index extraction.
+// acldef.AccessControlEntryChangedEvent payload for the fabric-index extraction.
 
 package bridge
 
@@ -14,9 +14,9 @@ import (
 	"context"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 
-	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -34,7 +34,7 @@ func acEntryChangedReport(recordFabric uint8) im.EventReport {
 		},
 		Number:   3,
 		Priority: im.EventPriority(1),
-		Data:     im.AttributeValue{Value: core.AccessControlEntryChangedEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
+		Data:     im.AttributeValue{Value: acldef.AccessControlEntryChangedEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
 		Fabric:   datatype.FabricIndex(recordFabric), HasFabric: true,
 	}
 }

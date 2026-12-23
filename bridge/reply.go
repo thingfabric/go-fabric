@@ -10,8 +10,6 @@ import (
 	"log/slog"
 	"net"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
-	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -859,37 +857,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			enc.PutNull(tlv.ContextTag(4))
 		}
 		_ = enc.EndContainer()
-	case mattercore.AccessControlEntryChangedEvent:
-		// AccessControl §9.10.9.1. Field tags per matter.js
-		// access-control.element.ts:62-74:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlEntryStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			encodeACLEntryFields(enc, lv)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
 	case mattercore.AuxiliaryAccessUpdatedEvent:
 		// AccessControl AuxiliaryAccessUpdated (0x0003): [0] AdminNodeId
 		// node-id nullable, [0xFE] FabricIndex.
@@ -903,40 +870,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		_ = enc.EndContainer()
 	case mattercore.GroupcastTestingEvent:
 		encodeGroupcastTestingEvent(enc, tag, x)
-	case mattercore.AccessControlExtensionChangedEvent:
-		// AccessControl §9.10.9.2. Same field tags as
-		// AccessControlEntryChanged above, per matter.js
-		// access-control.element.ts:84-98, but LatestValue is an
-		// AccessControlExtensionStruct ([1] Data octstr, [254]
-		// FabricIndex) instead of AccessControlEntryStruct:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlExtensionStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			enc.PutOctets(tlv.ContextTag(1), lv.Data)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
 	default:
 		return false
 	}
@@ -978,44 +911,6 @@ func debugReplyError(logger *slog.Logger, stage string, src net.Addr, err error)
 		slog.String("stage", stage),
 		slog.String("src", srcString(src)),
 		slog.Any("err", err))
-}
-
-// encodeACLEntryFields writes fields 1-4 of an AccessControlEntryStruct:
-// a null Subjects or Targets, and a target's null field, as TLV null.
-func encodeACLEntryFields(enc *tlv.Encoder, e acldef.AccessControlEntryStruct) {
-	enc.PutUint(tlv.ContextTag(1), uint64(e.Privilege))
-	enc.PutUint(tlv.ContextTag(2), uint64(e.AuthMode))
-	if e.Subjects.Null {
-		enc.PutNull(tlv.ContextTag(3))
-	} else {
-		enc.StartArray(tlv.ContextTag(3))
-		for _, s := range e.Subjects.Value {
-			enc.PutUint(tlv.AnonymousTag(), s)
-		}
-		_ = enc.EndContainer()
-	}
-	if e.Targets.Null {
-		enc.PutNull(tlv.ContextTag(4))
-		return
-	}
-	enc.StartArray(tlv.ContextTag(4))
-	for _, t := range e.Targets.Value {
-		enc.StartStruct(tlv.AnonymousTag())
-		putNullableUint(enc, tlv.ContextTag(0), t.Cluster)
-		putNullableUint(enc, tlv.ContextTag(1), t.Endpoint)
-		putNullableUint(enc, tlv.ContextTag(2), t.DeviceType)
-		_ = enc.EndContainer()
-	}
-	_ = enc.EndContainer()
-}
-
-// putNullableUint writes v at tag at its smallest width, or TLV null.
-func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag tlv.Tag, v spec.Nullable[T]) {
-	if v.Null {
-		enc.PutNull(tag)
-		return
-	}
-	enc.PutUint(tag, uint64(v.Value))
 }
 
 // encodeGroupcastTestingEvent writes the Groupcast GroupcastTesting event

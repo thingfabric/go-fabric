@@ -166,7 +166,6 @@ func ptr[T any](v T) *T { return &v }
 // with small integers, so that a fixed-width encoding and the smallest
 // width give different bytes.
 func writerCaseSamples() []any {
-	entry, ext := aclSamples()
 	return []any{
 		reportchunk.List{{0x04, 0x05}},
 		reportchunk.Member{0x04, 0x05},
@@ -175,10 +174,8 @@ func writerCaseSamples() []any {
 		[]mattercore.GroupcastMembershipStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: ptr[uint16](3), HasAuxiliaryACL: true, McastAddrPolicy: 1, FabricIndex: 1}},
 		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
-		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
 		mattercore.GroupcastTestingEvent{SourceIPAddress: make([]byte, 16), GroupID: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
 	}
 }
 
@@ -326,8 +323,8 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	for _, v := range []any{
 		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
-		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
+		acldef.AccessControlEntryChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(entry), FabricIndex: 1},
+		acldef.AccessControlExtensionChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(ext), FabricIndex: 1},
 	} {
 		b, err := AttributeValueTLV(v)
 		if err != nil {
