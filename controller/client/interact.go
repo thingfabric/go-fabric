@@ -154,10 +154,6 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		return n.s.withKnownVersions(sc, filters, false)
 	}
 	callerFilters := slices.Clone(req.DataVersionFilters)
-	var callerRefresh func(SubscribeRequest) SubscribeRequest
-	if req.Sustain {
-		callerRefresh = req.RefreshRequest
-	}
 	// sentMu guards sent and sentIn, the scope and the cache epoch the next
 	// report is applied by, which a re-subscription's RefreshRequest
 	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at effbe2151).
@@ -185,10 +181,10 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		}
 		return nil
 	}
-	r.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
+	refresh := func(x SubscribeRequest) SubscribeRequest {
 		x.DataVersionFilters = slices.Clone(callerFilters)
-		if callerRefresh != nil {
-			x = callerRefresh(x)
+		if req.Sustain.RefreshRequest != nil {
+			x = req.Sustain.RefreshRequest(x)
 		}
 		sc := newScope(x.Attributes, x.NoFabricFilter)
 		// The event filters stay the request's: the sustained
@@ -206,6 +202,11 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sent, sentIn = sc, in
 		sentMu.Unlock()
 		return x
+	}
+	if req.Sustain != nil {
+		sustain := *req.Sustain
+		sustain.RefreshRequest = refresh
+		r.Sustain = &sustain
 	}
 	ia, err := n.interaction()
 	if err != nil {

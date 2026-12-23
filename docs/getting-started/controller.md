@@ -687,7 +687,8 @@ doc comment names the fields a host sets.
   `Updated` sees it. `Updated` runs on the goroutine that reads the report,
   inside the report's exchange, so keep it short. The reference controller
   hands each report to a channel. `Sustain` re-establishes a subscription
-  that was lost. `Subscription.Close` ends it, and so do the node's
+  that was lost (`&client.SustainOptions{}`; its fields set the retries and
+  hooks). `Subscription.Close` ends it, and so do the node's
   `Close` and `Disable`; `Done` is closed then. A subscription given up
   while the peer primes it is answered `INVALID_SUBSCRIPTION`, so the
   device keeps none for it.

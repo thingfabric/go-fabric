@@ -51,21 +51,22 @@ func TestSustainedSubscription(t *testing.T) {
 		bootstraps := 0
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Sustain:    true,
-			BootstrapRead: func(context.Context) error {
-				mu.Lock()
-				defer mu.Unlock()
-				bootstraps++
-				if bootstraps == 1 {
-					return errors.New("bootstrap failed")
-				}
-				return nil
-			},
-			ActiveChanged: func(_ context.Context, a bool) {
-				mu.Lock()
-				states = append(states, a)
-				mu.Unlock()
-				active <- a
+			Sustain: &interaction.SustainOptions{
+				BootstrapRead: func(context.Context) error {
+					mu.Lock()
+					defer mu.Unlock()
+					bootstraps++
+					if bootstraps == 1 {
+						return errors.New("bootstrap failed")
+					}
+					return nil
+				},
+				ActiveChanged: func(_ context.Context, a bool) {
+					mu.Lock()
+					states = append(states, a)
+					mu.Unlock()
+					active <- a
+				},
 			},
 			Closed: func(_ context.Context) { closed <- struct{}{} },
 		})
@@ -130,7 +131,7 @@ func TestSustainedCloseWhileRetrying(t *testing.T) {
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0 }})
-		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true})
+		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,17 +160,18 @@ func TestSustainedRefreshRequest(t *testing.T) {
 		refreshes := 0
 		active := make(chan bool, 8)
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(_ context.Context, a bool) { active <- a },
-			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-				mu.Lock()
-				refreshes++
-				v := datatype.DataVersion(refreshes)
-				mu.Unlock()
-				r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: v}}
-				r.EventFilters = []im.EventMinimumNumber{{EventMin: datatype.EventNumber(v) + 100}}
-				r.Closed, r.ActiveChanged = nil, nil
-				return r
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
+				ActiveChanged: func(_ context.Context, a bool) { active <- a },
+				RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+					mu.Lock()
+					refreshes++
+					v := datatype.DataVersion(refreshes)
+					mu.Unlock()
+					r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: v}}
+					r.EventFilters = []im.EventMinimumNumber{{EventMin: datatype.EventNumber(v) + 100}}
+					r.Closed = nil
+					return r
+				},
 			},
 		})
 		if err != nil {
@@ -231,11 +233,12 @@ func TestSustainedRefreshAfterBootstrap(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0 }})
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			BootstrapRead: func(context.Context) error { return nil },
-			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-				r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 9}}
-				return r
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
+				BootstrapRead: func(context.Context) error { return nil },
+				RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+					r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 9}}
+					return r
+				},
 			},
 		})
 		if err != nil {

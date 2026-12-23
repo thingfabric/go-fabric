@@ -496,7 +496,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		_ = replaced.Updated(context.Background(), &interaction.Report{})
 		replaced.KeepaliveReceived(context.Background())
 		replaced.Closed(context.Background())
-		replaced.ActiveChanged(context.Background(), true)
+		replaced.Sustain.ActiveChanged(context.Background(), true)
 		if statuses, alive := fp.hooksSeen(); alive != 0 || len(statuses) != 0 {
 			t.Fatalf("the replaced subscription's callbacks acted: alive %d, statuses %v", alive, statuses)
 		}
@@ -703,7 +703,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 	})
 
 	basicInformationRequest := func() client.SubscribeRequest {
-		return client.SubscribeRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: true, IncludeKnownVersions: true}
+		return client.SubscribeRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: &client.SustainOptions{}, IncludeKnownVersions: true}
 	}
 	basicInformationFilters := func(n *client.Node) []im.DataVersionFilter {
 		return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(0, basicinfo.ClusterID)}})

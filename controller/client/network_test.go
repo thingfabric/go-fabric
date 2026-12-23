@@ -469,7 +469,7 @@ func TestSustainedHostSubscriptionKeepsEventFilters(t *testing.T) {
 		done := make(chan result, 1)
 		go func() {
 			s, err := sn.node.Subscribe(ctx, interaction.SubscribeRequest{
-				Events: []im.ConcreteEventPath{{}}, EventFilters: []im.EventMinimumNumber{{EventMin: 0}}, Sustain: true,
+				Events: []im.ConcreteEventPath{{}}, EventFilters: []im.EventMinimumNumber{{EventMin: 0}}, Sustain: &interaction.SustainOptions{},
 			})
 			done <- result{s, err}
 		}()

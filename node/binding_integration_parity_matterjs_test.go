@@ -441,7 +441,13 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 			Attributes: []im.ConcreteAttributePath{{
 				Endpoint: s.lightEp, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 			}},
-			Sustain: true,
+			Sustain: &interaction.SustainOptions{
+				ActiveChanged: func(_ context.Context, active bool) {
+					s.mu.Lock()
+					s.statuses = append(s.statuses, active)
+					s.mu.Unlock()
+				},
+			},
 			// The bounds the bound client node asks by default: floor 0,
 			// ceiling one minute (PhysicalDeviceProperties.ts:13, :24,
 			// :117-129); the Go interaction applies none of its own.
@@ -459,11 +465,6 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 					}
 				}
 				return nil
-			},
-			ActiveChanged: func(_ context.Context, active bool) {
-				s.mu.Lock()
-				s.statuses = append(s.statuses, active)
-				s.mu.Unlock()
 			},
 		})
 		return err

@@ -28,10 +28,11 @@ func TestSustainedRetriesPerSubscription(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0 }})
 		active := make(chan bool, 8)
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes:    []im.ConcreteAttributePath{onOff},
-			Sustain:       true,
-			Retries:       clock.RetrySchedule{InitialInterval: 2 * time.Second, BackoffFactor: 3},
-			ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			Attributes: []im.ConcreteAttributePath{onOff},
+			Sustain: &interaction.SustainOptions{
+				Retries:       clock.RetrySchedule{InitialInterval: 2 * time.Second, BackoffFactor: 3},
+				ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -74,8 +75,9 @@ func TestSustainedRetriesMergeOverTheDefault(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0.5 }})
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Sustain:    true,
-			Retries:    clock.RetrySchedule{InitialInterval: 2 * time.Second},
+			Sustain: &interaction.SustainOptions{
+				Retries: clock.RetrySchedule{InitialInterval: 2 * time.Second},
+			},
 		})
 		if err != nil {
 			t.Fatal(err)

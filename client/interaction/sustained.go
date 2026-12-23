@@ -22,7 +22,7 @@ import (
 )
 
 // defaultSustainRetries is the schedule a sustained subscription whose
-// [SubscribeRequest].Retries is the zero value retries on, and the one a
+// [SustainOptions].Retries is the zero value retries on, and the one a
 // set Retries is merged over field by field: 15 s, doubling,
 // at most an hour, a quarter of jitter, no timeout.
 //
@@ -36,18 +36,18 @@ var defaultSustainRetries = clock.RetrySchedule{
 	JitterFactor:    0.25,
 }
 
-// NoMaximumInterval is the MaximumInterval of a [SubscribeRequest].Retries
+// NoMaximumInterval is the MaximumInterval of a [SustainOptions].Retries
 // that leaves the schedule without a maximum interval, where a zero field
 // takes the default schedule's hour. Any negative MaximumInterval means the same.
 const NoMaximumInterval time.Duration = -1
 
-// NoJitter is the JitterFactor of a [SubscribeRequest].Retries that leaves
+// NoJitter is the JitterFactor of a [SustainOptions].Retries that leaves
 // the schedule without jitter, where a zero field takes the default
 // schedule's quarter. Any negative JitterFactor means the same.
 const NoJitter float64 = -1
 
-// sustainRetries is the schedule req's sustained subscription retries on:
-// its Retries merged field by field over defaultSustainRetries, a zero
+// sustainRetries is the schedule a sustained subscription retries on: the
+// Retries asked for, merged field by field over defaultSustainRetries, a zero
 // field taking the default's, without a timeout or count: a sustained
 // subscription is retried until it is closed — matter.js
 // "RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule,
@@ -56,8 +56,8 @@ const NoJitter float64 = -1
 // at effbe2151. matter.js sets that configuration per ClientInteraction
 // (ClientInteraction.ts:178, :1176), this module per request (review II,
 // R3-api-3580, owner decision 566).
-func sustainRetries(req SubscribeRequest) clock.RetrySchedule {
-	s := req.Retries.WithDefaults(defaultSustainRetries)
+func sustainRetries(asked clock.RetrySchedule) clock.RetrySchedule {
+	s := asked.WithDefaults(defaultSustainRetries)
 	s.Timeout, s.MaximumCount = 0, 0
 	return s
 }
@@ -73,6 +73,9 @@ type lossRetries struct {
 // sustainedState is what a sustained subscription keeps beside its
 // Subscription.
 type sustainedState struct {
+	// opts are the request's Sustain; the Subscription's own request is
+	// without it, as every attempt's is.
+	opts     SustainOptions
 	finished chan struct{}
 
 	// mu guards failureLogged, hasEvent, maxEvent, inner, active, trusted
@@ -84,9 +87,7 @@ type sustainedState struct {
 	// maxEvent is the highest event number delivered, valid once hasEvent.
 	maxEvent datatype.EventNumber
 	hasEvent bool
-	// changed is the request's MaxEventNumberChanged; log and failureLogged
-	// carry #logLocalFailure's warn-once rule.
-	changed       func(context.Context, datatype.EventNumber) error
+	// log and failureLogged carry #logLocalFailure's warn-once rule.
 	log           *slog.Logger
 	failureLogged bool
 	// hold releases the wakefulness the established subscription holds
@@ -146,10 +147,10 @@ func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(
 	}
 	number := st.maxEvent
 	st.mu.Unlock()
-	if !raised || st.changed == nil {
+	if !raised || st.opts.MaxEventNumberChanged == nil {
 		return nil
 	}
-	if err := st.changed(ctx, number); err != nil {
+	if err := st.opts.MaxEventNumberChanged(ctx, number); err != nil {
 		st.logLocalFailure("telling the highest event number", err)
 	}
 	return nil
@@ -234,8 +235,10 @@ func (s *Subscription) Active() bool {
 // and its loop ([Interaction.runSustained]) establishes the underlying one,
 // with a connection that does not time out (ClientInteraction.ts:1161-1163).
 func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration) (*Subscription, error) {
+	opts := *req.Sustain
+	req.Sustain = nil
 	outer := c.subs.newSubscription(peer, req, c.log)
-	outer.sustained = &sustainedState{finished: make(chan struct{}), trusted: true, changed: req.MaxEventNumberChanged, log: c.log}
+	outer.sustained = &sustainedState{opts: opts, finished: make(chan struct{}), trusted: true, log: c.log}
 	err := c.register(outer, c.subs.addActive)
 	go c.runSustained(outer, floor, ceiling)
 	if err != nil {
@@ -259,8 +262,8 @@ func (s *Subscription) setActive(active bool) {
 	// made after a mode flip, through which the subscription stayed active;
 	// the end of one only when it was active. Mirrors matter.js
 	// SustainedSubscription.ts:403-447 (#setLive) at effbe2151 (W4-ctlim-10).
-	if (active || changed) && s.request.ActiveChanged != nil {
-		s.request.ActiveChanged(s.reg.BaseContext(), active)
+	if (active || changed) && st.opts.ActiveChanged != nil {
+		st.opts.ActiveChanged(s.reg.BaseContext(), active)
 	}
 }
 
@@ -284,7 +287,7 @@ const SITRetryInterval = 15 * time.Second
 // an abort ends the loop and the underlying subscription is closed
 // (SustainedSubscription.ts:320-336).
 //
-// With a wakefulness provider ([SubscribeRequest].Wakefulness) the ICD
+// With a wakefulness provider ([SustainOptions].Wakefulness) the ICD
 // branches apply, the wakefulness asked live on every iteration: a peer
 // that requires awaiting is not probed but parked until it wakes
 // (SustainedSubscription.ts:162-184), after a failed attempt until a fresh
@@ -293,7 +296,7 @@ const SITRetryInterval = 15 * time.Second
 // connection to it is the priority one (SustainedSubscription.ts:142-149); the
 // subscription holds the wakefulness while it is established
 // (SustainedSubscription.ts:224-230); and an operating-mode flip — or, without
-// a wakefulness, the peer's registration ([SubscribeRequest].PeerFed) — tears
+// a wakefulness, the peer's registration ([SustainOptions].PeerFed) — tears
 // the subscription down deliberately and recreates it at once on the priority
 // connection, without an inactive dip (SustainedSubscription.ts:287-316,
 // SustainedSubscription.ts:459-508).
@@ -313,7 +316,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 		outer.setActive(false)
 		close(st.finished)
 	}()
-	bootstrap := outer.request.BootstrapRead
+	bootstrap := st.opts.BootstrapRead
 	updated := st.delivering(outer.request.Updated)
 	// needRefresh is false only for the very first attempt
 	// (SustainedSubscription.ts:127, :205-208).
@@ -341,7 +344,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 	// failed attempts of an outage do not count against the subscription
 	// that ends it. Ahead of matter.js; the rule is this module's (review
 	// II, R2-P6-fsm-2110).
-	losses := &lossRetries{RetryIntervals: sustainRetries(outer.request).Intervals(c.rand)}
+	losses := &lossRetries{RetryIntervals: sustainRetries(st.opts.Retries).Intervals(c.rand)}
 	for {
 		req, closed, deliberate := innerRequest(outer, updated)
 		// The attempt's network: a mode-flip recreate's goes out on the
@@ -359,7 +362,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 			return
 		}
 
-		schedule := sustainRetries(outer.request).Intervals(c.rand)
+		schedule := sustainRetries(st.opts.Retries).Intervals(c.rand)
 		var held *icd.PeerWakefulness
 		for {
 			inner, err := c.sustainAttempt(ctx, st, outer.peer, &req, floor, ceiling, &bootstrap, &needRefresh)
@@ -453,14 +456,14 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 // peer registered or flipped SIT⇄LIT later is honoured
 // (SustainedSubscription.ts:160-162); nil for a peer that is no ICD.
 func (s *Subscription) wakefulness() *icd.PeerWakefulness {
-	if s.request.Wakefulness == nil {
+	if s.sustained.opts.Wakefulness == nil {
 		return nil
 	}
-	return s.request.Wakefulness()
+	return s.sustained.opts.Wakefulness()
 }
 
 // innerRequest is one attempt's request (SustainedSubscription.ts:141-158):
-// the outer request without the sustained fields, its closed callback
+// the outer request with the delivery updated, its closed callback
 // clearing the inner subscription and closing the returned channel, unless
 // the returned flag marks a teardown of our own (:305-308).
 func innerRequest(outer *Subscription, updated func(context.Context, *Report) error) (SubscribeRequest, <-chan struct{}, *atomic.Bool) {
@@ -470,8 +473,6 @@ func innerRequest(outer *Subscription, updated func(context.Context, *Report) er
 	deliberate := new(atomic.Bool)
 	req := outer.request
 	req.Updated = updated
-	req.Sustain, req.BootstrapRead, req.ActiveChanged = false, nil, nil
-	req.Wakefulness, req.PeerFed = nil, nil
 	req.Closed = func(context.Context) {
 		if deliberate.Load() {
 			return
@@ -586,7 +587,7 @@ func tearDownForRecreate(outer *Subscription) {
 // came first. Mirrors SustainedSubscription.ts:459-508.
 func (c *Interaction) awaitClosedOrModeFlip(ctx context.Context, outer *Subscription, w *icd.PeerWakefulness, closed <-chan struct{}) bool {
 	if w == nil {
-		fed := outer.request.PeerFed
+		fed := outer.sustained.opts.PeerFed
 		if fed == nil {
 			select {
 			case <-closed:
@@ -665,7 +666,7 @@ func (c *Interaction) nextWake(ctx context.Context, w *icd.PeerWakefulness) bool
 // at effbe2151).
 func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, peer exchange.PeerAddress, req *SubscribeRequest, floor, ceiling time.Duration, bootstrap *func(ctx context.Context) error, needRefresh *bool) (*Subscription, error) {
 	if *needRefresh {
-		*req = st.requestNewEvents(refreshed(*req))
+		*req = st.requestNewEvents(st.refreshed(*req))
 	}
 	*needRefresh = true
 	if *bootstrap != nil {
@@ -673,7 +674,7 @@ func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, pe
 			return nil, err
 		}
 		*bootstrap = nil
-		*req = st.requestNewEvents(refreshed(*req))
+		*req = st.requestNewEvents(st.refreshed(*req))
 	}
 	opts := req.exchangeOptions()
 	opts.ConnectionTimeout = -1
@@ -692,15 +693,16 @@ func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddre
 	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, opts, c.subs.addPeer)
 }
 
-// refreshed is the request its RefreshRequest hook rewrites, with the
-// attempt's own callbacks kept; without a hook the request as it is.
-func refreshed(req SubscribeRequest) SubscribeRequest {
-	if req.RefreshRequest == nil {
+// refreshed is the attempt's request as [SustainOptions].RefreshRequest
+// rewrites it, the interval bounds and the attempt's own callbacks kept;
+// without the hook the request as it is.
+func (st *sustainedState) refreshed(req SubscribeRequest) SubscribeRequest {
+	if st.opts.RefreshRequest == nil {
 		return req
 	}
-	out := req.RefreshRequest(req)
-	out.Sustain, out.BootstrapRead, out.ActiveChanged = false, nil, nil
-	out.Updated, out.KeepaliveReceived, out.Closed, out.RefreshRequest = req.Updated, req.KeepaliveReceived, req.Closed, req.RefreshRequest
+	out := st.opts.RefreshRequest(req)
+	out.Sustain = nil
+	out.Updated, out.KeepaliveReceived, out.Closed = req.Updated, req.KeepaliveReceived, req.Closed
 	out.MinIntervalFloor, out.MaxIntervalCeiling = req.MinIntervalFloor, req.MaxIntervalCeiling
 	return out
 }

@@ -128,7 +128,9 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint3
 	t.Helper()
 	cp := newClientPair(t, clientPairOptions{})
 	req.Attributes = []im.ConcreteAttributePath{rootPath()}
-	req.Sustain = true
+	if req.Sustain == nil {
+		req.Sustain = &client.SustainOptions{}
+	}
 	var mu sync.Mutex
 	got := map[uint32]uint32{}
 	activations := 0
@@ -138,7 +140,7 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint3
 		mu.Unlock()
 		return nil
 	}
-	req.ActiveChanged = func(_ context.Context, active bool) {
+	req.Sustain.ActiveChanged = func(_ context.Context, active bool) {
 		if active {
 			mu.Lock()
 			activations++
@@ -299,7 +301,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		var mu sync.Mutex
 		var sent []interaction.SubscribeRequest
 		client.ObserveRequests(cp.node, func(r interaction.SubscribeRequest) {
-			if !r.Sustain {
+			if r.Sustain == nil {
 				mu.Lock()
 				sent = append(sent, r)
 				mu.Unlock()
@@ -356,11 +358,13 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		var refreshed [][]im.DataVersionFilter
-		clusters := resubscribedClusters(t, interaction.SubscribeRequest{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-			mu.Lock()
-			refreshed = append(refreshed, r.DataVersionFilters)
-			mu.Unlock()
-			return r
+		clusters := resubscribedClusters(t, interaction.SubscribeRequest{Sustain: &interaction.SustainOptions{
+			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+				mu.Lock()
+				refreshed = append(refreshed, r.DataVersionFilters)
+				mu.Unlock()
+				return r
+			},
 		}})
 		mu.Lock()
 		defer mu.Unlock()
@@ -391,11 +395,12 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		req := interaction.SubscribeRequest{
 			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
-			Sustain:        true,
-			BootstrapRead:  func(context.Context) error { return nil },
-			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-				r.NoFabricFilter = false
-				return r
+			Sustain: &interaction.SustainOptions{
+				BootstrapRead: func(context.Context) error { return nil },
+				RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+					r.NoFabricFilter = false
+					return r
+				},
 			},
 			Updated: func(_ context.Context, r *interaction.Report) error {
 				for _, a := range r.Attributes {

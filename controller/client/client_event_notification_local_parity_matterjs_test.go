@@ -103,7 +103,7 @@ func TestClientEventNotificationLocalParity(t *testing.T) {
 		var s *interaction.Subscription
 		if err := sp.site.Run(parityCtx(t), func(ctx context.Context) (err error) {
 			s, err = sp.node.Subscribe(ctx, client.SubscribeRequest{
-				Events: sp.urgentSwitchEvents(), EventFilters: []im.EventMinimumNumber{{EventMin: before + 1}}, Sustain: true, Updated: numbers.updated,
+				Events: sp.urgentSwitchEvents(), EventFilters: []im.EventMinimumNumber{{EventMin: before + 1}}, Sustain: &client.SustainOptions{}, Updated: numbers.updated,
 			})
 			return err
 		}); err != nil {

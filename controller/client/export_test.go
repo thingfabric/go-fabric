@@ -36,11 +36,14 @@ type testRequests struct {
 }
 
 func (q *testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
-	refresh := r.RefreshRequest
-	r.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
-		x = refresh(x)
-		q.see(x)
-		return x
+	if r.Sustain != nil {
+		sustain, refresh := *r.Sustain, r.Sustain.RefreshRequest
+		sustain.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
+			x = refresh(x)
+			q.see(x)
+			return x
+		}
+		r.Sustain = &sustain
 	}
 	q.see(r)
 	q.mu.Lock()
