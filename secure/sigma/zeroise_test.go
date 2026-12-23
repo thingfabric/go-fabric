@@ -173,6 +173,39 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 	wantOverwritten(t, *seen, 2, "sigma3.salt", "sigma3.s3k")
 }
 
+// panickingVerifier is a host's verifier that panics.
+type panickingVerifier struct{}
+
+func (panickingVerifier) Verify(_, _ []byte) (PeerIdentity, error) { panic("verifier") }
+
+// TestInitiatorOverwritesSharedSecretAfterAPanic: a host's verifier that panics
+// ends the Sigma2's step as a refused Sigma2 does, without the shared secret
+// and S2K.
+func TestInitiatorOverwritesSharedSecretAfterAPanic(t *testing.T) {
+	f := newPeerFixture(t)
+	responder := f.responder(0x2222, nil)
+	initiator := f.initiator(t, 0x1111, nil)
+	initiator.verifier = panickingVerifier{}
+	s1, err := initiator.GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := holdSecrets(t)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic is swallowed")
+			}
+		}()
+		_, _ = initiator.ProcessSigma2Bytes(sigma2.Marshal())
+	}()
+	wantOverwritten(t, *seen, 1, "sharedSecret", "sigma2.salt", "sigma2.s2k")
+}
+
 // TestInitiatorOverwritesSharedSecretAfterFailedSigma2: a Sigma2 that does
 // not authenticate leaves the initiator without the shared secret and S2K.
 func TestInitiatorOverwritesSharedSecretAfterFailedSigma2(t *testing.T) {
