@@ -388,7 +388,9 @@ source.
 
 `RGBToXY` and `XYToRGB` of `cluster/spec/colorcontrol/colorconversion.go` hold
 the formulas and matrices matter.js takes from this project's
-`cie_rgb_converter.js` and names as their source.
+`cie_rgb_converter.js` and names as their source. That file says that its
+formulas are those of the Philips Hue developer documentation, whose
+Objective-C example it transferred to JavaScript.
 
 - Source: <https://github.com/usolved/cie-rgb-converter>
 - Copyright: Copyright (c) 2017 www.usolved.net

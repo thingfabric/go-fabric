@@ -3,11 +3,14 @@
 
 package thread
 
-// TLVType is a MeshCoP TLV type identifier (Thread 1.4 spec §8.10 plus the
-// types of Agners' reference parser).
+// TLVType is a MeshCoP TLV type identifier (Thread 1.4 spec §8.10). The numbers
+// are those of OpenThread include/openthread/dataset.h:274-318 at bc967cb5ef3f,
+// the commit connectedhomeip has in third_party at 043d5633; TLVWakeupChannel
+// is not there and has matter.js's number.
 //
-// Mirrors matter.js packages/protocol/src/thread/meshcopTlvTypes.ts:14-58
-// (MeshCopTlvType), in its order.
+// The types that have a name are those of matter.js
+// packages/protocol/src/thread/meshcopTlvTypes.ts:14-58 (MeshCopTlvType) at
+// effbe2151.
 type TLVType uint8
 
 // The MeshCoP TLV types; [TLVType.Name] gives each its matter.js name.
