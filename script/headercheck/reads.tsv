@@ -731,17 +731,18 @@ cluster/levelcontrol/typed.go	397b4e5525e8	mirrors behaviour	matter.js	packages/
 cluster/levelcontrol/write_verdict_test.go	b2cb62b0f5f6	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
 cluster/light/attribute_scalers.go	e41528b5e255	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_bounds_internal_test.go	1c296b6b6459	own	-	-	whole	-
-cluster/light/colorcontrol_commands.go	db45ff1169ca	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids
+cluster/light/colorcontrol_commands.go	265a51c46bb3	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the domain divides it so: one handler per command of the cluster, in the order of the command ids
 cluster/light/colorcontrol_features_parity_matterjs_test.go	b634042383c2	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_fields.go	cdcb0f536764	mirrors behaviour	matter.js	packages/model/src/standard/elements/color-control.element.ts	whole	-
-cluster/light/colorcontrol_modes.go	a423b301f15a	parallel structure	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
+cluster/light/colorcontrol_modes.go	0241fb2ca67b	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	the cluster divides it so: ColorMode, EnhancedColorMode and the hue between them; the conversion, one reader and one writer per mode, is own
 cluster/light/colorcontrol_modes_parity_matterjs_test.go	71fc8eab2a01	ported test	matter.js	packages/node/test/behaviors/color-control/ColorControlServerTest.ts	passages	-
+cluster/light/colorcontrol_modes_test.go	9e808b68fe52	own	-	-	whole	-
 cluster/light/colorcontrol_parity_matterjs_test.go	02807f9c1438	mirrors behaviour	matter.js	packages/model/src/standard/elements/color-control.element.ts	passages	-
 cluster/light/colorcontrol_primaries_parity_matterjs_test.go	e317dfe6e824	ported test	matter.js	packages/node/test/behaviors/color-control/ColorControlServerTest.ts	passages	-
-cluster/light/colorcontrol_scenes.go	f9e189bf8bc5	parallel structure	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
+cluster/light/colorcontrol_scenes.go	ef95fbbaffbe	parallel structure	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
 cluster/light/colorcontrol_scenes_parity_matterjs_test.go	33d5cb5eba8f	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	passages	-
 cluster/light/colorcontrol_server.go	c58d201482a8	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	whole	-
-cluster/light/colorcontrol_set.go	f90287a76d59	mirrors behaviour	matter.js	packages/node/src/behavior/Transitions.ts	whole	-
+cluster/light/colorcontrol_set.go	9a48b8318ba7	mirrors behaviour	matter.js	packages/node/src/behavior/Transitions.ts	whole	-
 cluster/light/colorcontrol_transitions.go	16ad496c1cef	mirrors behaviour	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	passages	a passage only, ColorControlServer.ts:549-579,892-897,1209-1215,1332-1341,1656-1711,1817-1884; the rest of the file is own
 cluster/light/colorcontrol_transitions_parity_matterjs_test.go	3ecf9c4640dc	ported test	matter.js	packages/node/test/behaviors/color-control/ColorControlServerTest.ts	passages	-
 cluster/light/colorcontrol_typed.go	88e5436a5678	own	-	-	whole	-

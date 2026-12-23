@@ -21,13 +21,13 @@ import (
 // enhanced hue and saturation, x and y, or the colour temperature cropped
 // to the physical range as every colour temperature the server stores
 // is); on a mode change the other modes' fields are first converted as a
-// command's mode switch converts them (switchColorMode). Every attribute
+// command's mode switch converts them (showIn). Every attribute
 // that changed is reported through the change notifier, the "Q" ones by
 // their quieter rules, and a Read returns the new colour at once. The
 // writers are not called. A colour equal to the current one is no change,
 // and so is the device confirming the colour a writer is being given —
 // compared in the device's own colour mode, the in-flight colour
-// converted into it as switchColorMode converts, within one attribute
+// converted into it as showIn converts, within one attribute
 // unit (the quantisation of the conversions, issue #79): a device that
 // takes hue and saturation echoes an x/y write as hue and saturation. A
 // colour of a mode the server has no feature for is logged and ignored.
@@ -92,7 +92,7 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 // attribute's range. The caller holds mu.
 func (s *ColorControlServer) deviceColor(st colorState, c ccdef.Color) colorState {
 	mode := colorModeOf(c.Mode)
-	s.switchColorMode(&st, st.mode, mode)
+	s.showIn(&st, mode)
 	st.mode, st.enhancedMode = mode, c.Mode
 	switch c.Mode {
 	case ColorModeHueSaturation:
@@ -111,11 +111,11 @@ func (s *ColorControlServer) deviceColor(st colorState, c ccdef.Color) colorStat
 
 // confirms reports whether the device's colour c is the in-flight colour
 // st seen in c's colour mode: st converted into that mode
-// (switchColorMode), the mode's own fields compared within one attribute
+// (showIn), the mode's own fields compared within one attribute
 // unit, hue around the wrap. The caller holds mu.
 func (s *ColorControlServer) confirms(st colorState, c ccdef.Color) bool {
 	mode := colorModeOf(c.Mode)
-	s.switchColorMode(&st, st.mode, mode)
+	s.showIn(&st, mode)
 	near := func(a, b uint16) bool { return a == b || a+1 == b || b+1 == a }
 	switch c.Mode {
 	case ColorModeHueSaturation:
