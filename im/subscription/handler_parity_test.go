@@ -437,7 +437,7 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 }
 
 // ---- Case 12 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:549-566
+// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 // (KeepSubscriptions=false → ClosePeer before admitting new subscription)
 //
 // When a SubscribeRequest arrives with KeepSubscriptions=false the InteractionServer
@@ -445,7 +445,7 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 // before admitting the new one. After ClosePeer the quota must be freed so the
 // new subscribe succeeds.
 func TestHandlerParity_KeepSubscriptionsFalse_ClosePeerFreesQuota(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:612-629
+	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 	// (keepSubscriptions=false path: existing subs cleared before new admission)
 	t.Parallel()
 	cfg := subscription.Config{MaxSubscriptionsPerFabric: 1}

@@ -230,7 +230,7 @@ func (h *handshakeState) onC2(data []byte) {
 // of a failed one has to have ended. All of them run under ctx, whose end is
 // returned without another attempt, as is an error marked with [NotRetried].
 // Mirrors matter.js NobleBleCentralInterface #openChannel
-// (NobleBleChannel.ts:111-479 at effbe2151).
+// (NobleBleChannel.ts:107-489 at effbe2151).
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
 	if opts.Clock == nil {
 		opts.Clock = clock.System{}

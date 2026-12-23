@@ -410,7 +410,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 
 // TestClosePeerLost_ForceClosesWithoutCloseSession verifies the peer-loss
 // sweep: every session of the lost peer registered before the cutoff is closed
-// without a CloseSession on the wire (matter.js NodeSession.ts:414-417
+// without a CloseSession on the wire (matter.js NodeSession.ts:412-415
 // handlePeerLoss → initiateForceClose), the onSessionClose hook still
 // fires per session, a session established after the loss was observed
 // survives (SessionManager.ts:688-690), and the reannounce trigger stays
