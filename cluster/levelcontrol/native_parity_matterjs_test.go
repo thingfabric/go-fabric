@@ -772,12 +772,14 @@ func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 }
 
 // failingOnOff refuses to switch off.
-type failingOnOff struct{ on bool }
+type failingOnOff struct {
+	on, both bool // both refuses On as well
+}
 
 func (f *failingOnOff) OnOff() bool { return f.on }
 
 func (f *failingOnOff) SetOnOff(_ context.Context, on bool) error {
-	if !on {
+	if !on || f.both {
 		return errors.New("refused")
 	}
 	f.on = on
@@ -864,4 +866,89 @@ func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	if d.OnOff() {
 		t.Error("OnOff still true after the ramp's duration on a device that never reported its level")
 	}
+}
+
+// TestNativeSourceSwitchRefused: a host that refuses the On of a "with On/Off"
+// command is not ramped, and the refusal is the command's; so is a
+// [lvldef.NativeSwitcher]'s, on and off.
+func TestNativeSourceSwitchRefused(t *testing.T) {
+	t.Parallel()
+	up, down := lvldef.MoveToLevelWithOnOffRequest{Level: 200}, lvldef.MoveToLevelWithOnOffRequest{}
+	_, dev := nativeServer(10, false, true, levelcontrol.NativeConfig{})
+	src := levelcontrol.NewNativeSource(dev, &failingOnOff{both: true}, levelcontrol.NativeConfig{Lighting: true})
+	if err := src.MoveToLevelWithOnOff(t.Context(), up); err == nil {
+		t.Error("the refused On was taken")
+	}
+	wantLog(t, dev)
+	for name, tc := range map[string]struct {
+		on  bool
+		req lvldef.MoveToLevelWithOnOffRequest
+	}{"SwitchOn": {false, up}, "SwitchOff": {true, down}} {
+		src := levelcontrol.NewNativeSource(refusingSwitcher{dev}, &failingOnOff{on: tc.on}, levelcontrol.NativeConfig{Lighting: true})
+		if err := src.MoveToLevelWithOnOff(t.Context(), tc.req); !errors.Is(err, errSwitch) {
+			t.Errorf("%s: %v, want the device's refusal", name, err)
+		}
+		wantLog(t, dev)
+	}
+}
+
+var errSwitch = errors.New("no switch")
+
+type refusingSwitcher struct{ *rampDevice }
+
+func (refusingSwitcher) SwitchOn(context.Context, uint8, time.Duration) error { return errSwitch }
+func (refusingSwitcher) SwitchOff(context.Context, time.Duration) error       { return errSwitch }
+
+// wrappedSource is a host's own LevelSource around the module's.
+type wrappedSource struct{ lvldef.LevelSource }
+
+// TestNativeSourceBehindAHostsSource: a host may put the source behind a
+// LevelSource of its own; every command and attribute reaches the device as
+// without it.
+func TestNativeSourceBehindAHostsSource(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
+		drive := func(wrap bool) (log []string, options, onLevel any) {
+			_, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
+			var src lvldef.LevelSource = d.src
+			if wrap {
+				src = wrappedSource{d.src}
+			}
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+			for _, w := range []struct {
+				id datatype.AttributeID
+				v  any
+			}{{lvldef.AttrOptions, uint8(1)}, {lvldef.AttrOnLevel, uint8(60)}} {
+				if _, err := srv.MatterWrite(ctx, w.id, w.v); err != nil {
+					t.Errorf("wrapped %v: write 0x%04X: %v", wrap, uint32(w.id), err)
+				}
+			}
+			for _, c := range []struct {
+				cmd datatype.CommandID
+				req any
+			}{
+				{lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 40}},
+				{lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.ValueOf(uint8(50))}},
+				{lvldef.CmdStop, lvldef.StopRequest{}},
+				{lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 5}},
+				{lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1}},
+				{lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 5}},
+				{lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.ValueOf(uint8(5))}},
+				{lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}},
+			} {
+				if err := invoke(t, srv, c.cmd, c.req); err != nil {
+					t.Errorf("wrapped %v: command 0x%02X: %v", wrap, uint32(c.cmd), err)
+				}
+			}
+			options, _ = srv.MatterRead(ctx, lvldef.AttrOptions)
+			onLevel, _ = srv.MatterRead(ctx, lvldef.AttrOnLevel)
+			return d.take(), options, onLevel
+		}
+		log, options, onLevel := drive(false)
+		wrapped, wOptions, wOnLevel := drive(true)
+		if len(log) < 8 || !slices.Equal(log, wrapped) || options != wOptions || onLevel != wOnLevel || options != uint8(1) || onLevel != uint8(60) {
+			t.Errorf("alone %q, Options %v, OnLevel %v; behind a host's source %q, %v, %v", log, options, onLevel, wrapped, wOptions, wOnLevel)
+		}
+	})
 }

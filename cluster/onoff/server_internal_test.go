@@ -47,13 +47,16 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.op.Lock()
-	s.timedOn.running, s.delayedOff.running = true, true
-	s.timedOnTick(context.Background())
-	s.delayedOffTick(context.Background())
-	running := s.timedOn.running || s.delayedOff.running
-	st := s.load()
-	s.op.Unlock()
+	var running bool
+	var st state
+	_ = s.queued(false, func() error {
+		s.timedOn.running, s.delayedOff.running = true, true
+		s.timedOnTick(context.Background())
+		s.delayedOffTick(context.Background())
+		running = s.timedOn.running || s.delayedOff.running
+		st = s.load()
+		return nil
+	})
 	if running {
 		t.Error("a tick at 0xFFFF left its timer running")
 	}

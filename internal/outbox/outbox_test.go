@@ -102,23 +102,29 @@ func TestAwaitWaitsForTheOwnCalls(t *testing.T) {
 	})
 }
 
+// TestAPanickingCallLeavesTheRest: the calls behind a panicking one run all the
+// same — another goroutine may have left them to this delivery —, and the first
+// panic reaches the delivering goroutine at the end.
 func TestAPanickingCallLeavesTheRest(t *testing.T) {
 	t.Parallel()
 	var q outbox.Queue
 	var j journal
-	q.Add(func() { panic("listener") })
+	q.Add(func() { panic("first") })
 	q.Add(j.add("b"))
+	q.Add(func() { panic("second") })
+	q.Add(j.add("c"))
 	func() {
 		defer func() {
-			if recover() == nil {
-				t.Error("the panic did not reach the caller")
+			if p := recover(); p != "first" {
+				t.Errorf("the caller recovered %v, want the first panic", p)
 			}
 		}()
 		q.Deliver(false)
 	}()
-	j.is(t)
+	j.is(t, "b", "c")
+	q.Add(j.add("d"))
 	q.Deliver(true)
-	j.is(t, "b")
+	j.is(t, "b", "c", "d")
 }
 
 // TestCloseDropsWhatHasNotBegun: Close returns under the owner's lock; no

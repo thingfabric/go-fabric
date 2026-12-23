@@ -5,6 +5,8 @@ package specserver_test
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -172,4 +175,91 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	if d := srv.MatterDataVersion() - v0; d != 2 {
 		t.Errorf("version +%d after both, want +2", d)
 	}
+}
+
+// heldLock is a lock that knows whether it is held.
+type heldLock struct {
+	sync.Mutex
+	held bool
+}
+
+func (l *heldLock) Lock()   { l.Mutex.Lock(); l.held = true }
+func (l *heldLock) Unlock() { l.held = false; l.Mutex.Unlock() }
+
+// TestStoresHandTheirTellingOver holds the module's seams [changetx.Set] and
+// [changetx.Write]: the change is stored and versioned when its telling is
+// handed over, in the hold of the caller's lock; nothing is told until the
+// telling runs. A Set made while a write's veto runs is handed over with the
+// write, before it, and alone when the veto refuses.
+func TestStoresHandTheirTellingOver(t *testing.T) {
+	t.Parallel()
+	set := changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(func())) error)               //nolint:forcetypeassert // its documented type
+	write := changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error)) //nolint:forcetypeassert // its documented type
+	srv, err := specserver.New(hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition), Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var told []contract.Change
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	lock, version := &heldLock{}, srv.MatterDataVersion()
+	var later []func()
+	add := func(tell func()) {
+		if !lock.held || srv.MatterDataVersion() != version+1 {
+			t.Errorf("handed over with the lock held %v, version +%d; want both done", lock.held, srv.MatterDataVersion()-version)
+		}
+		later = append(later, tell)
+	}
+	expect := func(what string, want ...contract.Change) {
+		t.Helper()
+		if len(told) != 0 {
+			t.Errorf("%s: told %+v before the telling ran", what, told)
+		}
+		for _, tell := range later {
+			tell()
+		}
+		if !reflect.DeepEqual(told, want) {
+			t.Errorf("%s: told %+v, want %+v", what, told, want)
+		}
+		later, told, version = nil, nil, srv.MatterDataVersion()
+	}
+	condition := func(v uint8) {
+		lock.Lock()
+		defer lock.Unlock()
+		if err := set(srv, ctx, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: v}, add); err != nil {
+			t.Error(err)
+		}
+	}
+	host := contract.Change{Attributes: []datatype.AttributeID{hepa.AttrCondition}, Origin: contract.OriginHostSet}
+	controller := contract.Change{Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}, Origin: contract.OriginControllerWrite}
+	to := changetx.Telling{Lock: lock, Add: add}
+
+	condition(20)
+	expect("a Set", host)
+	condition(20)
+	expect("the same Set")
+	if changed, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(9), to); err != nil || len(changed) != 1 {
+		t.Errorf("a write: %v, %v", changed, err)
+	}
+	expect("a write", controller)
+
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(21); return nil })
+	if changed, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(10), to); err != nil || len(changed) != 2 {
+		t.Errorf("a write with a Set in its veto: %v, %v", changed, err)
+	}
+	expect("a write with a Set in its veto", host, controller)
+
+	refused := errors.New("no")
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(22); return refused })
+	if _, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(11), to); !errors.Is(err, refused) {
+		t.Errorf("a refused write: %v", err)
+	}
+	expect("a refused write with a Set in its veto", host)
+
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(23); panic("veto") })
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = write(srv, ctx, hepa.AttrLastChangedTime, uint32(12), to)
+	}()
+	expect("a panicking veto's Set", host)
 }

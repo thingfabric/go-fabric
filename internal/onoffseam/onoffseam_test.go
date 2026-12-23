@@ -33,3 +33,13 @@ func TestTakeHoldsForOneSwitch(t *testing.T) {
 		t.Error("the call is found a second time")
 	}
 }
+
+// TestAuthorOfASwitch: a switch names who made it; a host call under its
+// context does not.
+func TestAuthorOfASwitch(t *testing.T) {
+	t.Parallel()
+	ctx := onoffseam.WithAuthor(t.Context(), "level")
+	if onoffseam.AuthorOf(ctx) != "level" || onoffseam.AuthorOf(t.Context()) != nil || onoffseam.AuthorOf(hostcall.Enter(ctx)) != nil {
+		t.Error("the author is the switch's alone")
+	}
+}

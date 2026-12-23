@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,8 +21,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -163,7 +166,10 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // timer tick, a scene apply — runs in one queue (op), as matter.js runs the
 // timer callbacks with `lock: true` (OnOffServer.ts:234, :262), and stores
 // its changes at once when it succeeds, as a matter.js command's transaction
-// commits. The stored state has its own lock (mu), held only while a state is
+// commits. The listeners are told once the queue is released, in the order the
+// changes were stored, a host's [Server.Set] among them (told, internal/outbox):
+// a listener may send the server a command. While another goroutine tells, a
+// Set leaves its change to that one and returns. The stored state has its own lock (mu), held only while a state is
 // read or stored and never across a host port: the host's [Server.Set] takes
 // only mu, so a [Sink] that confirms through it — synchronously or from
 // another goroutine — never waits on the command that called it (issue #63).
@@ -199,6 +205,14 @@ type Server struct {
 	// store under it goes through a specserver.Tx committed after it is
 	// released.
 	mu sync.Mutex
+
+	// told are the changes stored and not told yet, in the order of the
+	// stores: each is added under mu, and delivered under no lock
+	// ([Server.store], [Server.queued]).
+	told outbox.Queue
+	// followers hear each change of OnOff as it is stored
+	// ([onoffseam.Follow]), under mu.
+	followers []func(onoffseam.Switched) (tell func(ctx context.Context))
 
 	// scenes is the ScenesManagement port, nil without one. It has its
 	// own lock so [Server.SetScenes] never waits for a command (a host
@@ -264,19 +278,19 @@ func New(cfg Config) (*Server, error) {
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
 		s.startUp, s.base = true, s.OnOff()
-		s.applyStartUp(func(on bool) {
-			_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, on) // no request: construction
-		})
+		mode, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
+		_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, startUpOnOff(mode, s.base)) // no request: construction
 	}
 	return s, nil
 }
 
 // RestoreAttributes implements [specserver.Restorer]: the values a store
-// kept across a restart, set as [Server.SetAttributes] sets them, and then
+// kept across a restart, set as [Server.SetAttributes] sets them, with
 // StartUpOnOff applied again where New applied it — to the restored OnOff,
 // or, when the patch carries none, to the OnOff New applied it to — so the
 // server starts as New would have started it with the kept values as its
-// Initial (OnOffServer.ts:34-51).
+// Initial (OnOffServer.ts:34-51). It is one change, told as what the server
+// starts with.
 //
 // ctx is the restoring caller's, entered as a host call
 // (internal/hostcall.Enter); the change listeners see the entered context.
@@ -286,42 +300,43 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 		return s.SetAttributes(ctx, patch)
 	}
 	values := maps.Clone(patch.AttributeValues())
-	// Stored under s.mu, told after it (specserver.Server's lock rule): a
-	// listener that sets the server again does not wait for s.mu. The
-	// restore and the start-up's set stay two changes, told in order.
-	restore, startUp := s.srv.Begin(ctx), s.srv.Begin(ctx)
-	defer startUp.Commit()
-	defer restore.Commit()
+	defer s.told.Deliver(false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := values[onoffdef.AttrOnOff]; !ok {
 		values[onoffdef.AttrOnOff] = s.base
 	}
-	if err := restore.SetAttributes(contract.OriginHostSet, specbase.Values(values)); err != nil {
+	// In their stored form; the store refuses what the check refuses.
+	restored, err := s.CheckSet(onoffdef.AttrOnOff, values[onoffdef.AttrOnOff], nil)
+	if err != nil {
 		return err
 	}
-	s.base = s.OnOff()
-	s.applyStartUp(func(on bool) {
-		_ = startUp.SetAttributes(contract.OriginHostSet, specbase.Values{onoffdef.AttrOnOff: on})
-	})
+	mode, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
+	if kept, ok := values[onoffdef.AttrStartUpOnOff]; ok {
+		if mode, err = s.CheckSet(onoffdef.AttrStartUpOnOff, kept, nil); err != nil {
+			return err
+		}
+	}
+	base, _ := restored.(bool)
+	values[onoffdef.AttrOnOff] = startUpOnOff(mode, base)
+	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginHostSet}, values); err != nil {
+		return err
+	}
+	s.base = base
 	return nil
 }
 
-// applyStartUp is OnOffServer.ts:40-50: a non-null StartUpOnOff sets
-// OnOff — Toggle inverts it, On / Off set it, through set.
-func (s *Server) applyStartUp(set func(on bool)) {
-	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
-	mode, ok := v.(uint8)
-	if !ok { // null
-		return
-	}
-	current := s.OnOff()
-	target := mode == uint8(onoffdef.StartUpOnOffOn)
-	if mode == uint8(onoffdef.StartUpOnOffToggle) {
-		target = !current
-	}
-	if target != current {
-		set(target)
+// startUpOnOff is OnOffServer.ts:40-50: the OnOff a server that had onOff
+// starts with under mode, the stored StartUpOnOff — Toggle inverts it, On and
+// Off set it, null leaves it.
+func startUpOnOff(mode any, onOff bool) bool {
+	switch m, set := mode.(uint8); {
+	case !set:
+		return onOff
+	case m == uint8(onoffdef.StartUpOnOffToggle):
+		return !onOff
+	default:
+		return m == uint8(onoffdef.StartUpOnOffOn)
 	}
 }
 
@@ -339,6 +354,11 @@ type state struct {
 	// device is asked in the Sink's place, nil for the Sink itself
 	// (internal/onoffseam).
 	device *onoffseam.Device
+	// by is who switches ([onoffseam.WithAuthor]), nil for a command.
+	by any
+	// closed: the server was closed from inside this operation
+	// ([Server.MatterClose]).
+	closed bool
 }
 
 // load reads the stored state; the caller holds s.op (the timers' running
@@ -364,21 +384,83 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 	return u
 }
 
-// commit stores st and starts or stops the timers to match it; a timer
-// it starts runs under ctx's values ([timerContext]). The caller holds
-// s.op, commit takes s.mu for the store.
+// queued runs fn in the queue (s.op) and, once the queue is released, tells
+// what is stored and not told yet, in the order of the stores: an observer may
+// call the server back from the change, also with a command. With await it
+// returns when what fn stored is told, also by another goroutine.
+func (s *Server) queued(await bool, fn func() error) error {
+	defer func() { s.told.Deliver(await) }() // after op's release
+	s.op.Lock()
+	defer s.op.Unlock()
+	return fn()
+}
+
+// storeLocked stores values, checked, as one change of sw's origin and author,
+// and puts its telling under ctx in the outbox: what the followers of OnOff
+// make of it, then the change listeners. The data version advances with the
+// store. The caller holds s.mu.
+func (s *Server) storeLocked(ctx context.Context, sw onoffseam.Switched, values map[datatype.AttributeID]any) error {
+	ctx = hostcall.Enter(ctx)
+	was := s.OnOff()
+	var tells []func()
+	if err := storeIn(s.srv, ctx, sw.Origin, values, func(tell func()) { tells = append(tells, tell) }); err != nil {
+		return err
+	}
+	if sw.On = s.OnOff(); sw.On != was {
+		for _, stored := range slices.Backward(s.followers) {
+			if tell := stored(sw); tell != nil {
+				tells = slices.Insert(tells, 0, func() { tell(ctx) })
+			}
+		}
+	}
+	for _, tell := range tells {
+		s.told.Add(tell)
+	}
+	return nil
+}
+
+func init() {
+	onoffseam.Follow = func(srv any, stored func(onoffseam.Switched) (tell func(ctx context.Context))) bool {
+		// A type that embeds the server has the method as well.
+		own, ok := srv.(interface{ module() *Server })
+		if !ok {
+			return false
+		}
+		s := own.module()
+		s.mu.Lock()
+		s.followers = append(s.followers, stored)
+		s.mu.Unlock()
+		return true
+	}
+}
+
+func (s *Server) module() *Server { return s }
+
+// storeIn and writeIn are a Set and a controller's write whose telling is
+// handed over ([changetx.Set], [changetx.Write]).
+//
+//nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
+var (
+	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
+	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
+)
+
+// commit stores st and starts or stops the timers to match it; a
+// timer it starts runs under ctx's values ([timerContext]). A server closed
+// from inside the operation starts none. The caller holds s.op ([Server.queued]),
+// commit takes s.mu for the store.
 func (s *Server) commit(ctx context.Context, st state) {
 	s.store(ctx, st)
+	if st.closed {
+		return
+	}
 	s.setTimer(ctx, &s.timedOn, st.timedOnRunning, s.timedOnTick)
 	s.setTimer(ctx, &s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
 }
 
-// store is commit's attribute half, stored under s.mu; its listeners see
-// ctx, told once s.mu is released (specserver.Server's lock rule), so a
-// listener that sets the server again does not wait for s.mu.
+// store is commit's attribute half, stored under s.mu and told under ctx when
+// the outbox is delivered.
 func (s *Server) store(ctx context.Context, st state) {
-	tx := s.srv.Begin(ctx)
-	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// matter.js clears a pending scene apply whenever OnOff changes
@@ -395,7 +477,7 @@ func (s *Server) store(ctx context.Context, st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
+	_ = s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginCommand, By: st.by}, values) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -406,14 +488,19 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		if s.runningIn(ctx) != nil {
 			return nil, ErrInCommand
 		}
-		s.op.Lock()
-		defer s.op.Unlock()
-		st := s.load()
-		if err := fn(ctx, &st, fields); err != nil {
-			return nil, err
-		}
-		s.commit(ctx, st)
-		return nil, nil
+		// A peer's answer does not precede its change. Another server's
+		// switch does not wait: it may hold what the telling goroutine's
+		// listener waits for.
+		by := onoffseam.AuthorOf(ctx)
+		return nil, s.queued(by == nil && contract.SubjectOf(ctx).IsPeer(), func() error {
+			st := s.load()
+			st.by = by
+			if err := fn(ctx, &st, fields); err != nil {
+				return err
+			}
+			s.commit(ctx, st)
+			return nil
+		})
 	}
 }
 
@@ -430,7 +517,7 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 // context that names it, so what it sends this server is refused instead of
 // waiting for it ([ErrInCommand]).
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
-	ctx, end := s.within(ctx, nil)
+	ctx, end := s.within(ctx, st, true)
 	defer end()
 	switch {
 	case st.device != nil:
@@ -552,13 +639,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 		return nil
 	}
 	wasOn := st.onOff
-	if sc := s.scenesPort(); sc != nil {
-		if fabric := accessingFabric(ctx); fabric != 0 {
-			recall, end := s.within(ctx, st)
-			sc.RecallGlobalScene(recall, datatype.FabricIndex(fabric))
-			end()
-		}
-	}
+	s.recallGlobalScene(ctx, st)
 	st.globalSceneControl = true
 	if st.onTime == 0 {
 		st.offWaitTime = 0
@@ -570,6 +651,18 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 		defer func() { st.device = nil }()
 	}
 	return s.on(ctx, st)
+}
+
+// recallGlobalScene recalls the accessing fabric's global scene, if there is
+// one to recall, inside the command whose state st is.
+func (s *Server) recallGlobalScene(ctx context.Context, st *state) {
+	sc, fabric := s.scenesPort(), accessingFabric(ctx)
+	if sc == nil || fabric == 0 {
+		return
+	}
+	ctx, end := s.within(ctx, st, false)
+	defer end()
+	sc.RecallGlobalScene(ctx, datatype.FabricIndex(fabric))
 }
 
 // accessingFabric is the fabric of the session a command arrived on, 0 for
@@ -599,6 +692,15 @@ func (s *Server) scenesPort() Scenes {
 // levelcontroldef.NativeRamp's in its place. It would wait for that command,
 // which waits for the call. The server knows it by the call's context; under
 // another one it does wait, and neither returns.
+//
+// What another goroutine sends under the call's context while the call runs is
+// refused as well, though it would only have waited: the server cannot tell
+// whether the call waits for it. Once the call returned, its context is any
+// other.
+//
+// A write veto ([Server.SetBeforeWrite]) runs in the server's queue too, and
+// its context names nothing: a command it sends this server waits for the
+// write, and neither returns.
 var ErrInCommand = errors.New("onoff: sent from inside the host's call of a running OnOff command, which it would wait for")
 
 // inCommandKey marks a context as inside a command this server is running
@@ -609,21 +711,37 @@ type inCommandKey struct{}
 // (internal/hostcall.RequestKey): a host call's entry masks it.
 func (inCommandKey) ModuleRequestKey() {}
 
-// inCommand is one stretch of a command of srv. st is its state while the
-// recall of OnWithRecallGlobalScene runs, whose scene values change that state
-// instead of waiting for the lock the command holds; nil while the host's call
-// does, which changes nothing of the command's. over is set when the stretch
-// ended: a context the host kept says nothing any more.
+// inCommand is one stretch of a command of srv, whose state st is: the recall
+// of OnWithRecallGlobalScene, whose scene values change that state instead of
+// waiting for the lock the command holds, or, with host set, the host's call,
+// which changes nothing of the command's. closing is set by a
+// [Server.MatterClose] from inside it, over when it ended: a context the host
+// kept says nothing any more.
 type inCommand struct {
-	srv  *Server
-	st   *state
-	over atomic.Bool
+	srv     *Server
+	st      *state
+	host    bool
+	closing atomic.Bool
+	over    atomic.Bool
 }
 
-// within is ctx inside the running command, until end.
-func (s *Server) within(ctx context.Context, st *state) (inside context.Context, end func()) {
-	in := &inCommand{srv: s, st: st}
-	return context.WithValue(ctx, inCommandKey{}, in), func() { in.over.Store(true) }
+// close leaves a close to the end of the stretch, and reports whether it can:
+// not when the stretch ended meanwhile, whose end may have looked before.
+func (in *inCommand) close() bool {
+	in.closing.Store(true)
+	return !in.over.Load()
+}
+
+// within is ctx inside the running command, until end, which the command runs.
+func (s *Server) within(ctx context.Context, st *state, host bool) (inside context.Context, end func()) {
+	in := &inCommand{srv: s, st: st, host: host}
+	return context.WithValue(ctx, inCommandKey{}, in), func() {
+		in.over.Store(true)
+		if in.closing.Load() {
+			st.closed = true
+			s.quiesceLocked(ctx)
+		}
+	}
 }
 
 // runningIn returns the command of this server ctx is inside of, nil for none.
@@ -660,20 +778,20 @@ func timerContext(ctx context.Context) context.Context {
 // fails is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	if in := s.runningIn(ctx); in != nil {
-		if in.st == nil {
+		if in.host {
 			return ErrInCommand
 		}
 		_, err := s.applySceneValues(ctx, in.st, values, transitionMs)
 		return err
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
-	st := s.load()
-	changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
-	if changed {
-		s.commit(ctx, st)
-	}
-	return err
+	return s.queued(false, func() error {
+		st := s.load()
+		changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
+		if changed {
+			s.commit(ctx, st)
+		}
+		return err
+	})
 }
 
 // applySceneValues is #applySceneValues on st; it reports whether st
@@ -731,26 +849,25 @@ func (s *Server) clearSceneApply() {
 // turns the server on or off, under the values of the call that armed it
 // (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
-	s.op.Lock()
-	defer s.op.Unlock()
-	s.mu.Lock()
-	if !s.sceneApply.pending || s.sceneApply.gen != gen {
+	_ = s.queued(false, func() error { // a refusal has no caller to reach
+		s.mu.Lock()
+		if !s.sceneApply.pending || s.sceneApply.gen != gen {
+			s.mu.Unlock()
+			return nil
+		}
+		turn := s.off
+		if s.sceneApply.onOff {
+			turn = s.on
+		}
+		s.clearSceneApply()
 		s.mu.Unlock()
-		return
-	}
-	on := s.sceneApply.onOff
-	s.clearSceneApply()
-	s.mu.Unlock()
-	st := s.load()
-	var err error
-	if on {
-		err = s.on(ctx, &st)
-	} else {
-		err = s.off(ctx, &st)
-	}
-	if err == nil {
+		st := s.load()
+		if err := turn(ctx, &st); err != nil {
+			return err
+		}
 		s.commit(ctx, st)
-	}
+		return nil
+	})
 }
 
 // SetScenes sets the ScenesManagement port ([Config].Scenes); nil removes
@@ -865,16 +982,17 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if s.runningIn(ctx) != nil {
 		return nil, ErrInCommand
 	}
-	s.op.Lock()
-	defer s.op.Unlock()
-	changed, err := s.srv.MatterWrite(ctx, attrID, value)
-	if err != nil {
-		return nil, err
-	}
-	if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
-		s.stopHeldTimer(ctx)
-	}
-	return changed, nil
+	var changed []datatype.AttributeID
+	err := s.queued(contract.SubjectOf(ctx).IsPeer(), func() (err error) {
+		if changed, err = writeIn(s.srv, ctx, attrID, value, changetx.Telling{Lock: &s.mu, Add: s.told.Add}); err != nil {
+			return err
+		}
+		if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
+			s.stopHeldTimer(ctx)
+		}
+		return nil
+	})
+	return changed, err
 }
 
 // stopHeldTimer is OnOffServer.ts:72-85; the caller holds s.op.
@@ -923,7 +1041,7 @@ func (s *Server) Switch(ctx context.Context, on bool) error {
 	}
 	// Inside a command of this server — the recall of
 	// OnWithRecallGlobalScene — the switch is that command's.
-	if in := s.runningIn(ctx); in != nil && in.st != nil {
+	if in := s.runningIn(ctx); in != nil && !in.host {
 		return run(ctx, in.st, nil)
 	}
 	_, err := s.command(run)(ctx, nil)
@@ -964,15 +1082,29 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its
 // own.
+//
+// From inside the host's call of a running command, under the call's context,
+// it does not wait for that command: the timers stop when the call returned,
+// and the command starts none. A change stored before the close may be told
+// after it, by a goroutine that is telling.
 func (s *Server) MatterClose(ctx context.Context) error {
+	if in := s.runningIn(ctx); in != nil && in.close() {
+		return nil
+	}
 	s.op.Lock()
 	defer s.op.Unlock()
+	s.quiesceLocked(ctx)
+	return nil
+}
+
+// quiesceLocked stops the timers and drops a pending scene apply; the caller
+// holds s.op.
+func (s *Server) quiesceLocked(ctx context.Context) {
 	s.setTimer(ctx, &s.timedOn, false, nil)
 	s.setTimer(ctx, &s.delayedOff, false, nil)
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
-	return nil
 }
 
 // MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
@@ -1027,12 +1159,11 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 	values := patch.AttributeValues()
 	// Stored under s.mu, told after it (specserver.Server's lock rule): a
 	// listener that sets the server again does not wait for s.mu.
-	tx := s.srv.Begin(ctx)
-	defer tx.Commit()
+	defer s.told.Deliver(false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := tx.SetAttributes(origin, specbase.Values(values)); err != nil {
+	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: origin}, values); err != nil {
 		return err
 	}
 	if s.OnOff() != before {
@@ -1051,25 +1182,22 @@ func (s *Server) OnOff() bool {
 // ticker is a periodic timer built on timerClock.AfterFunc: one pending
 // run at a time, re-armed after each tick while running. gen tells a
 // stale run (one that was already due when the timer stopped) to do
-// nothing. ctx is the context its ticks run under: the values of the
-// operation that started it ([timerContext]).
+// nothing.
 type ticker struct {
 	running bool
 	gen     uint64
 	stop    func() bool
-	ctx     context.Context
 }
 
 // setTimer starts or stops t; a start of a running timer and a stop of a
 // stopped one change nothing. A start runs t's ticks under ctx's values
 // ([timerContext]). The caller holds s.op, not s.mu.
-func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(context.Context)) {
+func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ctx context.Context)) {
 	switch {
 	case run && !t.running:
 		t.running = true
 		t.gen++
-		t.ctx = timerContext(ctx)
-		s.arm(t, t.gen, tick)
+		s.arm(timerContext(ctx), t, t.gen, tick)
 	case !run && t.running:
 		t.running = false
 		t.gen++
@@ -1077,20 +1205,22 @@ func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(co
 			t.stop()
 			t.stop = nil
 		}
-		t.ctx = nil
 	}
 }
 
-func (s *Server) arm(t *ticker, gen uint64, tick func(context.Context)) {
+// arm runs t's next tick under ctx, the values of the operation that started
+// the timer.
+func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context)) {
 	t.stop = s.clock.AfterFunc(tickPeriod, func() {
-		s.op.Lock()
-		defer s.op.Unlock()
-		if !t.running || t.gen != gen {
-			return
-		}
-		tick(t.ctx)
-		if t.running && t.gen == gen {
-			s.arm(t, gen, tick)
-		}
+		_ = s.queued(false, func() error { // fn returns no error
+			if !t.running || t.gen != gen {
+				return nil
+			}
+			tick(ctx)
+			if t.running && t.gen == gen {
+				s.arm(ctx, t, gen, tick)
+			}
+			return nil
+		})
 	})
 }
