@@ -17,7 +17,7 @@ import (
 
 // SubscriptionsConfig configures [NewSubscriptions].
 type SubscriptionsConfig struct {
-	// Clock paces the liveness timer; nil is the system clock.
+	// Clock paces the subscriptions' timeouts; nil is the system clock.
 	Clock clock.Clock
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
@@ -56,8 +56,9 @@ type SubscriptionsConfig struct {
 //
 // It has the behaviour of matter.js's ClientSubscriptions
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
-// at effbe2151): one timer for all, armed for the earliest deadline, and
-// tables that are walked in the order the subscriptions were added.
+// at effbe2151): tables that are walked in the order the subscriptions were
+// added. There one timer is armed for the earliest deadline of all; here each
+// peer subscription has its own.
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
@@ -72,7 +73,6 @@ type Subscriptions struct {
 	// peers are the peer subscriptions by peer and subscription id. A peer
 	// without one is not in it.
 	peers    ordered.Map[exchange.PeerAddress, *ordered.Map[uint32, *Subscription]]
-	timer    clock.Timer
 	blocked  bool
 	inFlight int
 	drained  chan struct{}
@@ -140,8 +140,10 @@ func (r *Subscriptions) blockLocked() {
 	}
 	r.blocked = true
 	r.readingCancel()
-	if r.timer != nil {
-		r.timer.Stop()
+	for forPeer := range r.peers.Values() {
+		for s := range forPeer.Values() {
+			s.unwatchLocked()
+		}
 	}
 }
 
@@ -184,14 +186,13 @@ func (r *Subscriptions) addActive(s *Subscription) {
 	r.mu.Unlock()
 }
 
-// addPeer registers a peer subscription by (peer, id) and looks at the
-// deadlines again.
+// addPeer registers a peer subscription by (peer, id) and starts its timeout.
 //
 // A subscription the peer granted an id another one of ours still holds
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140
-// at effbe2151) and so leaves the displaced one outside the liveness timer,
+// at effbe2151) and so leaves the displaced one without a timeout,
 // where neither a report nor a timeout reaches it; connectedhomeip arms a
 // liveness timer per subscription, so one that loses its id to a newer one
 // still ends (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at
@@ -206,6 +207,7 @@ func (r *Subscriptions) addPeer(s *Subscription) {
 	}
 	displaced, _ := forPeer.Get(id)
 	forPeer.Set(id, s)
+	r.watchLocked(s)
 	r.mu.Unlock()
 	if displaced != nil && displaced != s {
 		displaced.log.Info("matter.controller.interaction.subscription_displaced",
@@ -213,7 +215,6 @@ func (r *Subscriptions) addPeer(s *Subscription) {
 			slog.Uint64("node_id", uint64(s.peer.NodeID)))
 		displaced.Close()
 	}
-	r.resetTimer()
 }
 
 // getPeer returns the peer subscription with id, nil for none.
@@ -242,17 +243,12 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
 	subs := slices.Collect(r.forPeerLocked(addr).Values())
 	r.mu.Unlock()
-	if len(subs) == 0 {
-		return
-	}
 	for _, s := range subs {
 		s.Close()
 	}
-	r.resetTimer()
 }
 
-// remove unregisters a subscription. With the last peer subscription the
-// liveness timer goes.
+// remove unregisters a subscription and ends its timeout.
 func (r *Subscriptions) remove(s *Subscription) {
 	id := s.ID()
 	r.mu.Lock()
@@ -265,10 +261,7 @@ func (r *Subscriptions) remove(s *Subscription) {
 		}
 	}
 	r.active.Delete(s)
-	if r.peers.Len() == 0 && r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
+	s.unwatchLocked()
 }
 
 // Active returns the user-facing subscriptions, in the order they were
@@ -287,12 +280,6 @@ func (r *Subscriptions) Close(ctx context.Context) error {
 	if err := r.BlockNewActivity(ctx); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
-	r.mu.Unlock()
 	active := r.Active()
 	for _, s := range active {
 		s.Close()
@@ -307,56 +294,52 @@ func (r *Subscriptions) Close(ctx context.Context) error {
 	return nil
 }
 
-// resetTimer looks at the deadline of every peer subscription and arms the
-// timer for the earliest. One that is reading a report has none meanwhile;
-// one without a deadline — new, or a report has just ended — gets its
-// timeout from now on; one past its deadline times out. The expired ones are
-// closed after the scan and without the registry's lock, in the order they
-// were added: a closing subscription leaves the registry and runs the
-// host's callback.
-func (r *Subscriptions) resetTimer() {
-	r.mu.Lock()
+// watchLocked starts the time a peer subscription may be silent from now on;
+// none once the registry blocks new activity. r.mu is held.
+func (r *Subscriptions) watchLocked(s *Subscription) {
+	s.unwatchLocked()
 	if r.blocked {
-		if r.timer != nil {
-			r.timer.Stop()
-		}
-		r.mu.Unlock()
 		return
 	}
-	now := r.clock.Now()
-	var next time.Time
-	var expired []*Subscription
-	for forPeer := range r.peers.Values() {
-		for s := range forPeer.Values() {
-			s.mu.Lock()
-			if s.isReading {
-				s.mu.Unlock()
-				continue
-			}
-			if s.timeoutAt.IsZero() {
-				s.timeoutAt = now.Add(s.timeout())
-			} else if !s.timeoutAt.After(now) {
-				s.mu.Unlock()
-				expired = append(expired, s)
-				continue
-			}
-			at := s.timeoutAt
-			s.mu.Unlock()
-			if next.IsZero() || at.Before(next) {
-				next = at
-			}
+	watch := s.watch
+	s.silence = r.clock.AfterFunc(s.timeout(), func() {
+		r.mu.Lock()
+		current := s.watch == watch
+		r.mu.Unlock()
+		if current {
+			s.timedOut()
 		}
+	})
+}
+
+// unwatchLocked ends the subscription's timeout, also one whose timer has
+// fired and waits for the registry's mu, which is held.
+func (s *Subscription) unwatchLocked() {
+	s.watch++
+	if s.silence != nil {
+		s.silence.Stop()
+		s.silence = nil
 	}
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
-	if !next.IsZero() {
-		r.timer = r.clock.AfterFunc(next.Sub(now), r.resetTimer)
-	}
-	r.mu.Unlock()
-	for _, s := range expired {
-		s.timedOut()
+}
+
+// startReading suspends the subscription's timeout while a report of it is
+// read.
+func (r *Subscriptions) startReading(s *Subscription) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s.reading = true
+	s.unwatchLocked()
+}
+
+// endReading starts the timeout anew once the report has ended, whatever became
+// of it; a subscription that has left the registry meanwhile has none.
+func (r *Subscriptions) endReading(s *Subscription) {
+	id := s.ID()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s.reading = false
+	if held, _ := r.forPeerLocked(s.peer).Get(id); held == s {
+		r.watchLocked(s)
 	}
 }
 
@@ -364,7 +347,10 @@ func (r *Subscriptions) resetTimer() {
 // subscription the peer granted, a sustained one establishes another
 // whenever its underlying one is lost ([SubscribeRequest.Sustain]).
 type Subscription struct {
-	reg     *Subscriptions
+	reg *Subscriptions
+	// by is the interaction that established the subscription and holds it
+	// until it closes ([Interaction.register]); nil without one.
+	by      *Interaction
 	peer    exchange.PeerAddress
 	request SubscribeRequest
 	log     *slog.Logger
@@ -373,16 +359,20 @@ type Subscription struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
-	// closed takes the subscription out of the registry.
-	closed func()
+
+	// The registry's mu guards the three: whether a report is being read, and
+	// the timer that ends the subscription when the peer falls silent, nil
+	// while none runs. watch counts the timers, so that one that has fired
+	// and waited for the lock knows whether it is the current one.
+	reading bool
+	silence clock.Timer
+	watch   uint64
 
 	// mu guards the fields from id to reportsStarted.
 	mu                  sync.Mutex
 	id                  uint32
 	maxInterval         uint16
 	maxPeerResponseTime time.Duration
-	isReading           bool
-	timeoutAt           time.Time
 	isClosed            bool
 	// compactPriming: the first report of the subscribe request is expected
 	// to be small ([primesCompactly]), so replacing the subscription costs
@@ -509,8 +499,9 @@ func (s *Subscription) Close() {
 	s.isClosed = true
 	s.mu.Unlock()
 	s.cancel()
-	if s.closed != nil {
-		s.closed()
+	s.reg.remove(s)
+	if s.by != nil {
+		s.by.forget(s)
 	}
 	finish := func() {
 		if s.request.Closed != nil {
@@ -531,7 +522,5 @@ func (s *Subscription) Close() {
 // newSubscription builds a subscription of the registry.
 func (r *Subscriptions) newSubscription(peer exchange.PeerAddress, req SubscribeRequest, log *slog.Logger) *Subscription {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Subscription{reg: r, peer: peer, request: req, log: log, ctx: ctx, cancel: cancel, done: make(chan struct{}), id: NoSubscription}
-	s.closed = func() { r.remove(s) }
-	return s
+	return &Subscription{reg: r, peer: peer, request: req, log: log, ctx: ctx, cancel: cancel, done: make(chan struct{}), id: NoSubscription}
 }

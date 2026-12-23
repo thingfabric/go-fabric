@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -75,4 +76,39 @@ func TestSubscriptionsTimeoutsInRegistrationOrder(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestSubscriptionTimesOutAfterItsOwnSilence: a report of one subscription
+// starts its timeout anew and leaves that of another as it is.
+func TestSubscriptionTimesOutAfterItsOwnSilence(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := newScripted(t)
+		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
+		reg.Register(s.mgr)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
+		reporting := subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 5)
+		silent := subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 6)
+		timeout := 30*time.Second + 2*c.MaximumPeerResponseTime(interaction.SubscriptionProcessingTime, false)
+
+		s.clock.Advance(timeout / 2)
+		s.push(t, 0x7201, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
+		s.ackPushed(t, expectStatus(t, s, contract.StatusSuccess))
+		synctest.Wait()
+		s.clock.Advance(timeout - timeout/2)
+		synctest.Wait()
+		if isClosed(reporting) || !isClosed(silent) {
+			t.Fatalf("after the silent one's timeout: reporting closed %v, silent closed %v", isClosed(reporting), isClosed(silent))
+		}
+		s.clock.Advance(timeout/2 - time.Millisecond)
+		synctest.Wait()
+		if isClosed(reporting) {
+			t.Fatal("the reporting subscription timed out before its own silence lasted")
+		}
+		s.clock.Advance(time.Millisecond)
+		synctest.Wait()
+		if !isClosed(reporting) {
+			t.Fatal("the reporting subscription outlived its timeout")
+		}
+	})
 }

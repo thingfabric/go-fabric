@@ -110,17 +110,18 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 			}
 		}
 		peer, _ := r.prov.PeerAddress()
-		inner := r.c.subs.newSubscription(peer, req, r.c.log)
-		inner.id, inner.maxInterval = uint32(n), 60
-		gate := r.closeGate
-		inner.closed = func() {
+		gate, closed := r.closeGate, req.Closed
+		req.Closed = func(ctx context.Context) {
 			if n == 1 && gate != nil {
 				<-gate
 			}
 			r.mu.Lock()
 			r.closes++
 			r.mu.Unlock()
+			closed(ctx)
 		}
+		inner := r.c.subs.newSubscription(peer, req, r.c.log)
+		inner.id, inner.maxInterval = uint32(n), 60
 		r.mu.Lock()
 		r.last = inner
 		r.mu.Unlock()
