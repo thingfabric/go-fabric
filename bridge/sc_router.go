@@ -407,8 +407,10 @@ func (r *scRouter) freeClaimLocked() *handshakeTrace {
 	return t
 }
 
-// resumeWait is a resumed session's wait for the initiator's Success on the
-// exchange its Sigma2_Resume went out on. The router's mu guards timer and
+// resumeWait is the wait of a resumed session, which the host installed
+// establishing ([CaseAdapter.completesEstablishment]), for the initiator's
+// Success on the exchange its Sigma2_Resume went out on. Every wait has a
+// deadline ([Bridge.awaitResume]), so none stays. The router's mu guards timer and
 // acked.
 type resumeWait struct {
 	// adapter is the one whose step installed session.
@@ -492,14 +494,11 @@ func (r *scRouter) resumeAcked(key HandshakeKey) *resumeWait {
 }
 
 // awaitsSuccess reports whether a resumed session of the handshake key waits
-// for the initiator's Success. One a host installed established has nothing to
-// wait for ([CaseAdapter.completesEstablishment]), and its wait, which no
-// deadline ends, holds nothing.
+// for the initiator's Success.
 func (r *scRouter) awaitsSuccess(key HandshakeKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	w := r.resumes[key]
-	return w != nil && w.adapter.completesEstablishment()
+	return r.resumes[key] != nil
 }
 
 // armResume (re)starts the deadline of the wait w of the handshake key: once d

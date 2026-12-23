@@ -100,8 +100,10 @@ type PaseConfig struct {
 	// (packages/protocol/src/session/SessionManager.ts:627-644 at effbe2151).
 	OnUnfinished func(sessionID datatype.SessionID)
 
-	// Rand is where a pairing's ResponderRandom comes from, nil for
-	// crypto/rand.
+	// Rand is a test's source of a pairing's ResponderRandom. In production it
+	// is nil, which is crypto/rand: a source that is not a cryptographic one
+	// takes the responder's freshness out of the context the pairing is bound
+	// to. One that fails refuses the pairing.
 	Rand io.Reader
 }
 
@@ -520,13 +522,15 @@ type CaseConfig struct {
 	// (completeEstablishmentOf), :225-226 and :366-367 (the record saved
 	// after it).
 	OnCompletion func(sessionID datatype.SessionID, completed bool) bool
-	// OnUnfinished is called once with the id the responder announces when
+	// OnUnfinished is called with the id the responder announces when
 	// the handshake ends without a session under it: a Sigma1 or Sigma3 that
 	// failed on an adapter a [PerExchangeCaseProvider] manages, the bridge
 	// ending a handshake no Sigma3 completed, or the provider dropping the
 	// adapter. The host gives the staked id back (operational
 	// Manager.ReleaseStake). A failed adapter leaves its provider at once, so
 	// the id is never announced again.
+	// An id may be named twice, when the handshake ends while a Sigma1 is
+	// judged: a host releases only its own stake of it.
 	OnUnfinished func(sessionID datatype.SessionID)
 }
 

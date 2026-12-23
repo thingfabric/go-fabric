@@ -18,7 +18,7 @@ import (
 // pairings itself: the bridge runs one at a time
 // ([Bridge.AttachPaseHandlerProvider]).
 //
-// The factory makes the adapter. Of two messages of one pairing that ask at
+// The factory makes a fresh adapter on every call. Of two messages of one pairing that ask at
 // once, the adapter of one may go unused; it is ended as at the pairing's end.
 type PerExchangePaseProvider struct {
 	clock   clockvar.Var // see SetClock
@@ -111,7 +111,7 @@ func (p *PerExchangePaseProvider) held(key HandshakeKey) (a *PaseAdapter, era ui
 func (p *PerExchangePaseProvider) enter(key HandshakeKey, a *PaseAdapter, era uint64) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, taken := p.entries[key]; taken || p.era != era {
+	if _, taken := p.entries[key]; taken || p.closed || p.era != era {
 		return false
 	}
 	e := &paseEntry{adapter: a}

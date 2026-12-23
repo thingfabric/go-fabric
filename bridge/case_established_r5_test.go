@@ -128,6 +128,7 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnCompletion(func(_ datatype.SessionID, completed bool) bool { return completed })
 
 		hdr2, proto2 := r.request(mrp.SCOpcodeSigma1, 0x7002)
 		var step2 stepResult

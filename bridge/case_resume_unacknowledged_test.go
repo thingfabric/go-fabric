@@ -135,6 +135,36 @@ func TestR2P6Sec3320KeepsAcknowledged(t *testing.T) {
 	})
 }
 
+// TestResumeOfAHostWithoutCompletionLeavesNoWait: a host that installs its
+// sessions established ([CaseConfig].OnCompletion nil) has nothing to wait for:
+// the resumption leaves nothing in the router once its Sigma2_Resume was
+// acknowledged, nor once it was given up.
+func TestResumeOfAHostWithoutCompletionLeavesNoWait(t *testing.T) {
+	t.Parallel()
+	for name, acknowledged := range map[string]bool{"acknowledged": true, "given up": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, true)
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				if acknowledged {
+					report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+					if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+						t.Fatal(err)
+					}
+				}
+				rr.giveUp()
+				if n := rr.r.b.sc.resumeWaits(); n != 0 {
+					t.Errorf("%d resumed sessions wait for a Success, want none", n)
+				}
+			})
+		})
+	}
+}
+
 // TestR2P6Sec3320Ends: review II, R2-P6-sec-3320 — the other ends of a
 // Sigma2_Resume the initiator did not acknowledge: its time on the
 // unsecured session running out, its send failing, and its handshake ended

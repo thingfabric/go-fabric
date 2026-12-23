@@ -511,7 +511,7 @@ func (b *Bridge) dispatchSecureChannel(src peerRoute, requestHdr *message.Header
 		if !overRecord {
 			b.holdHandshake(src, key, false)
 		}
-		return b.handleSigma1(src, requestHdr, proto, payload, key, h, overRecord)
+		return b.handleSigma1(inbound{src: src, hdr: requestHdr, proto: proto}, payload, h, overRecord)
 	case mrp.SCOpcodeSigma3:
 		return b.dispatchSigma3(src, requestHdr, proto, payload)
 	case mrp.SCOpcodeSigma2Resume:
@@ -608,7 +608,8 @@ func (b *Bridge) dispatchSigma3(src peerRoute, requestHdr *message.Header, proto
 	// success report it sent stays tracked (review II, N3-fixrrdev-1,
 	// N4-rwsub-3). Nor does a Sigma3 that fails: an unacknowledged Sigma2
 	// goes on being retransmitted (F-db021da0-7, owner decision 173).
-	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
+	m := b.handshakeRequestOf(inbound{src: src, hdr: requestHdr, proto: proto})
+	key := m.key
 	if ok := b.handshakeCompleted(key); ok {
 		return b.dropHandshakeNotBegun(src, proto)
 	}
@@ -618,7 +619,6 @@ func (b *Bridge) dispatchSigma3(src peerRoute, requestHdr *message.Header, proto
 	}
 	str := b.caseTraceOf(key)
 	str.event(contract.SpanEventSigma3)
-	m := b.handshakeRequestOf(inbound{src: src, hdr: requestHdr, proto: proto})
 	str.beginStep()
 	res, err := caseStepperOf(ch).step(caseAwaitSigma3, payload)
 	// A Sigma3 that fails drops nothing: an unacknowledged Sigma2
@@ -778,11 +778,8 @@ const maxUnsecuredWindows = 256
 // yet — a Sigma2_Resume — ends with its handshake, so the session is
 // closed ([Bridge.closeUnacknowledgedResume]).
 func (b *Bridge) abandonHandshakeReplies(key HandshakeKey) {
-	ended, byEntry := b.endAwaitedResume(key)
+	b.endAwaitedResume(key)
 	for _, id := range b.dropHandshakeReplies(key) {
-		if byEntry && id == ended {
-			continue
-		}
 		b.closeUnacknowledgedResume(id)
 	}
 }
@@ -1082,30 +1079,33 @@ func (b *Bridge) caseFailed(m handshakeRequest, stage caseStage, res stepResult,
 }
 
 // answerResume sends the Sigma2_Resume of the step res, which installed a
-// session: that waits for the initiator's Success from before the send
-// ([Bridge.awaitResume]).
-//
-// The retransmit entry names the session only for a
-// host that installs it established: its give-up, expiry or abandonment
-// closes that session by id ([Bridge.closeUnacknowledgedResume]). A
-// session a host installed establishing is closed by entry on every
+// session. One installed establishing waits for the initiator's Success from
+// before the send ([Bridge.awaitResume]), and is closed by entry on every
 // path — the give-up and the abandonment end its wait
 // ([Bridge.endAwaitedResume]), a failed send here, silence its
 // deadline — never by an id another session may hold by then
 // (F-b25ed960-38). matter.js closes the session object, never an id
 // (packages/protocol/src/session/case/CaseServer.ts:186-199, :201-220 at
 // effbe2151).
+//
+// One a host installed established has nothing to wait for
+// ([CaseAdapter.completesEstablishment]). The retransmit entry names it: its
+// give-up, expiry or abandonment closes the session by id
+// ([Bridge.closeUnacknowledgedResume]), as a failed send does here.
 func (b *Bridge) answerResume(m handshakeRequest, stage caseStage, res stepResult) error {
-	tracked := res.session
-	if res.adapter.completesEstablishment() {
-		tracked = 0
+	if !res.adapter.completesEstablishment() {
+		_, err := b.answerStep(m, stage.String(), res, res.session)
+		if err != nil {
+			b.closeUnacknowledgedResume(res.session)
+		}
+		return err
 	}
 	w := b.awaitResume(m.key, res.adapter, res.session, connectionOf(m.src) != nil)
-	_, err := b.answerStep(m, stage.String(), res, tracked)
-	if err != nil && b.sc.endResume(m.key, w) && !w.fail() {
+	_, err := b.answerStep(m, stage.String(), res, 0)
+	if err != nil && b.sc.endResume(m.key, w) {
 		// matter.js closes the session when the Sigma2_Resume cannot
 		// be sent (CaseServer.ts:216-219 at effbe2151).
-		b.closeUnacknowledgedResume(w.session)
+		w.fail()
 	}
 	return err
 }
@@ -1246,11 +1246,12 @@ func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *ha
 // included; over the record of another handshake the span joins the record
 // the Sigma1 makes once it began a handshake ([Bridge.sigma1BeganHandshake]).
 // A Sigma1 that began nothing fails the span.
-func (b *Bridge) handleSigma1(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, key HandshakeKey, hash [32]byte, overRecord bool) error {
+func (b *Bridge) handleSigma1(rx inbound, payload []byte, hash [32]byte, overRecord bool) error {
+	m := b.handshakeRequestOf(rx)
+	src, key := m.src, m.key
 	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
 	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
 	ch := b.resolveCaseHandler(key)
-	m := b.handshakeRequestOf(inbound{src: src, hdr: requestHdr, proto: proto})
 	tr.beginStep()
 	res, err := caseStepperOf(ch).step(caseAwaitSigma1, payload)
 	if res.fabric != 0 {
@@ -1275,7 +1276,7 @@ func (b *Bridge) handleSigma1(src peerRoute, requestHdr *message.Header, proto m
 	case !begun && overRecord:
 		tr.end(stepErr)
 		b.sigma1BeganNothingOverRecord(key, hash)
-		return b.dropHandshakeNotBegun(src, proto)
+		return b.dropHandshakeNotBegun(src, m.proto)
 	case !begun:
 		tr.end(stepErr)
 		b.forgetSigma1Replied(key)

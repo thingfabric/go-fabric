@@ -52,8 +52,8 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 	}
 }
 
-// awaitResume starts the wait of the session a's resume installed for the
-// initiator's Success, before the Sigma2_Resume goes out: a Success that
+// awaitResume starts the wait of the session a's resume installed establishing
+// for the initiator's Success, before the Sigma2_Resume goes out: a Success that
 // overtakes the send's return finds it. A wait it replaces, which the Sigma1's
 // dispatch did not end, fails: no session is left waiting without its deadline.
 //
@@ -90,13 +90,8 @@ func (b *Bridge) resumeAcknowledged(key HandshakeKey) {
 	}
 }
 
-// armResume gives the wait w of key the deadline d. Only a session a
-// host installed establishing waits ([CaseAdapter.completesEstablishment]):
-// one installed established has nothing to wait for.
+// armResume gives the wait w of key the deadline d.
 func (b *Bridge) armResume(key HandshakeKey, w *resumeWait, d time.Duration) {
-	if !w.adapter.completesEstablishment() {
-		return
-	}
 	b.sc.armResume(key, w, b.clk(), d, func() {
 		b.logger.Info("matter.rx.sc.resume_success_timeout",
 			slog.Int("session_id", int(w.session)))
@@ -106,37 +101,26 @@ func (b *Bridge) armResume(key HandshakeKey, w *resumeWait, d time.Duration) {
 }
 
 // endAwaitedResume ends the wait of a resumed session on the exchange key
-// names without its Success: the handshake failed, and a session a host
-// installed establishing is closed ([resumeWait.fail]). Nothing waits on
-// key: nothing happens. It returns the session it ended and whether that
-// was closed (by entry); one installed established is left to the callers
-// that close by id, as before.
-func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID datatype.SessionID, byEntry bool) {
+// names without its Success: the handshake failed, and the session is closed
+// ([resumeWait.fail]). Nothing waits on key: nothing happens. It returns the
+// session it closed, 0 for none.
+func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
 	w := b.sc.takeResume(key)
 	if w == nil {
-		return 0, false
+		return 0
 	}
-	byEntry = w.fail()
+	w.fail()
 	// The wait was what held the resumption's record.
 	b.endSigma1RecordIfOver(key)
-	return w.session, byEntry
+	return w.session
 }
 
 // fail closes the resumed session, whose handshake failed
 // before it was established: through its adapter's host hook, which closes the
 // installed session itself and not whatever holds its id by then (decision
 // 159) — a force close, no CloseSession (matter.js CaseServer.ts:216-219 at
-// effbe2151); for a host without the hook nothing here: it installed the
-// session established, and the callers close it by id where they did
-// before ([Bridge.closeUnacknowledgedResume]). It
-// reports whether the session was closed by entry.
-func (w *resumeWait) fail() bool {
-	if !w.adapter.completesEstablishment() {
-		return false
-	}
-	w.adapter.completeEstablishment(w.session, false)
-	return true
-}
+// effbe2151).
+func (w *resumeWait) fail() { w.adapter.completeEstablishment(w.session, false) }
 
 // closeUnacknowledgedResume closes the secure session a resumption installed
 // whose Sigma2_Resume the initiator did not acknowledge: its

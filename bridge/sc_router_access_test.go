@@ -100,3 +100,10 @@ func (r *scRouter) resumeWaitOf(key HandshakeKey) *resumeWait {
 	defer r.mu.Unlock()
 	return r.resumes[key]
 }
+
+// resumeWaits is the number of resumed sessions that wait.
+func (r *scRouter) resumeWaits() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.resumes)
+}
