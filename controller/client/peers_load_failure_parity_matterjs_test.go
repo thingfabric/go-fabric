@@ -118,7 +118,7 @@ func TestPeersLoadFailureByAddressParity(t *testing.T) {
 	if got := sr.reg.GetByAddress(address2); got != healthy {
 		t.Fatalf("by address2: %v, want the healthy node", got)
 	}
-	if got, err := sr.reg.ForAddress(address2, ""); err != nil || got != healthy {
+	if got, err := sr.reg.ForAddress(t.Context(), address2, ""); err != nil || got != healthy {
 		t.Fatalf("ForAddress(address2): %v, %v; want the healthy node", got, err)
 	}
 	// Peers.commissioned lists the healthy node alone, as the first case

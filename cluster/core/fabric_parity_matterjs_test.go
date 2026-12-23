@@ -81,8 +81,8 @@ func TestFabricSetLabel(t *testing.T) {
 		}
 	})
 
-	// FabricTest.ts:140-144 at effbe2151 (#4995): 11 × "日" is 33 bytes in
-	// UTF-8 but 11 characters. This module counted the label's bytes
+	// FabricTest.ts:140-144 at effbe2151 (#4995): 11 × "日" is 11 characters
+	// and three times as many bytes in UTF-8. This module counted the label's bytes
 	// already (BD-chip-FabricLabelBytes).
 	t.Run("rejects a label of fewer than 32 characters that exceeds 32 bytes", func(t *testing.T) {
 		t.Parallel()

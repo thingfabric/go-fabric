@@ -77,11 +77,11 @@ func TestParityMatterJS_OTAProviderConstants(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderResponseFields: every field of the three
-// answers goes out as OP builds it — NotAvailable alone (:175-177), Busy
-// with DelayedActionTime (:233-236), UpdateAvailable with ImageUri,
+// answers goes out as matter.js builds it — NotAvailable alone (OtaSoftwareUpdateProviderServer.ts:176-178), Busy
+// with DelayedActionTime (OtaSoftwareUpdateProviderServer.ts:190-195), UpdateAvailable with ImageUri,
 // SoftwareVersion, SoftwareVersionString, UpdateToken, UserConsentNeeded
-// only when true and MetadataForRequestor when set (:393-401),
-// ApplyUpdateResponse with both mandatory fields (:456-459) — and decodes
+// only when true and MetadataForRequestor when set (OtaSoftwareUpdateProviderServer.ts:313-321),
+// ApplyUpdateResponse with both mandatory fields (OtaSoftwareUpdateProviderServer.ts:366-369) — and decodes
 // with the generated codecs the requestor uses.
 func TestParityMatterJS_OTAProviderResponseFields(t *testing.T) {
 	t.Parallel()
@@ -137,7 +137,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	removed := func(f *otaFixture) { f.removeConsent(2, false) }
 	staleAfterRemoval := func(f *otaFixture) {
 		f.removeConsent(2, false)
-		// A new query of the node finds the attempt stale and ends it.
+		// The node's next query ends the attempt, which is stale by now.
 		f.clock.Advance(16 * time.Minute)
 		if r := f.query(t, 8, provdef.QueryImageRequest{VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1}); r.Status != provdef.StatusDownloadProtocolNotSupported {
 			t.Fatalf("the query that ends the stale attempt: %+v", r)
@@ -208,7 +208,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	})
 
 	// The C-24 regression of F-b25ed960-57: the removal of the consent of
-	// an applying update no longer stops it (:1951).
+	// an applying update no longer stops it (OtaTest.ts:1962).
 	t.Run("lets an applying update apply again once its consent is removed, which hasConsent() no longer reports", func(t *testing.T) {
 		t.Parallel()
 		f := newOTAFixture(t, nil)
@@ -251,7 +251,7 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 	}
 
 	// The attempt of an apply with a delay is not stale while the device
-	// waits it out (:2028, OtaUpdateAttempts.ts:107-110).
+	// waits it out (OtaTest.ts:2039, OtaUpdateAttempts.ts:107-110).
 	t.Run("does not count an update as stalled while the device waits out its apply delay", func(t *testing.T) {
 		t.Parallel()
 		f := newOTAFixture(t, func(c *OTAProviderConfig) { c.ApplyDelay = time.Hour })
@@ -296,8 +296,8 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 		name            string
 		transfer, query time.Duration
 		download, stale bool
-		// attemptEnded ends the attempt outside the manager before the
-		// query, so only its transfer is left.
+		// attemptEnded ends the attempt outside the manager, so that the
+		// query meets a transfer without one.
 		attemptEnded      bool
 		querySession      uint16
 		admitted, ended   bool
@@ -451,11 +451,11 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 		})
 	}
 
-	// :4564: an offer whose consent the requestor obtains is its own
+	// OtaTest.ts:4816: an offer whose consent the requestor obtains is its own
 	// consent — the offer allows the apply (OtaUpdateAttempts.ts:81).
 	t.Run("lets a requestor that obtains consent itself apply the newest image it was offered without a consent", func(t *testing.T) {
 		t.Parallel()
-		f := newOTAFixture(t, otaDelegatesConsent) // delegateConsent: true (:4567)
+		f := newOTAFixture(t, otaDelegatesConsent) // delegateConsent: true (OtaTest.ts:4819)
 		r := f.query(t, 7, canConsentQuery())
 		if r.UserConsentNeeded == nil || !*r.UserConsentNeeded {
 			t.Fatalf("response %+v, want UserConsentNeeded", r)

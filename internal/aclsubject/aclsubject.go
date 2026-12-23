@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 // Package aclsubject is the match of one access-control subject against a
 // requester: a node id, or a CASE Authenticated Tag (CAT) written as a
@@ -33,6 +33,17 @@ func Covers(subject uint64, node datatype.NodeID, cats []uint32) bool {
 		return slices.ContainsFunc(cats, func(held uint32) bool { return CoversCAT(tag, held) })
 	}
 	return node != 0 && subject == uint64(node)
+}
+
+// SameCATs reports whether a and b hold the same tags, as sets: order and
+// repetition say nothing. Mirrors matter.js
+// packages/protocol/src/session/SessionManager.ts:1246-1250 at effbe2151
+// (hasEqualCats).
+func SameCATs(a, b []uint32) bool {
+	in := func(tags []uint32) func(uint32) bool {
+		return func(tag uint32) bool { return !slices.Contains(tags, tag) }
+	}
+	return !slices.ContainsFunc(a, in(b)) && !slices.ContainsFunc(b, in(a))
 }
 
 // CoversCAT reports whether the tag of a subject covers the tag held: the

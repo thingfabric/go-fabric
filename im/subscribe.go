@@ -38,9 +38,9 @@ const (
 	tagInteractionModelRevision uint8 = 0xFF
 
 	// MatterInteractionModelRevision is the IM revision the bridge
-	// advertises. Mirrors matter.js HEAD packages/model/src/common/
-	// Specification.ts INTERACTION_MODEL_REVISION (12 at the Matter
-	// 1.6.1 pin; capped below 13 because revision 13's only delta,
+	// advertises (Matter §10.2.2.2). Mirrors matter.js
+	// packages/model/src/common/Specification.ts:127 at effbe2151
+	// (INTERACTION_MODEL_REVISION; capped below 13 because revision 13's only delta,
 	// WildcardFilterConfigurationVersion, is provisional). The wire
 	// fixtures in im/testdata read the same constant from matter.js.
 	MatterInteractionModelRevision uint8 = 12
@@ -150,9 +150,9 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			// KeepSubscriptions, both intervals and IsFabricFiltered are
 			// mandatory: matter.js
-			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts
-			// :21-27, :39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
-			// :822. Review 2026-11 W2-wire-04.
+			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:21-27,
+			// TlvSubscribeRequest.ts:39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
+			// ReadHandler.cpp:822. Review 2026-11 W2-wire-04.
 			switch {
 			case !hasKeep:
 				err = missingField(tagSubReqKeepSubscriptions, "KeepSubscriptions")

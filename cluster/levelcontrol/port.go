@@ -14,7 +14,7 @@ import (
 // The host port speaks the generated requests ([lvldef.LevelSource]); the
 // server's engine drives the same requests through source, whose four
 // WithOnOff methods take the plain request their payload shares
-// (element :101-113). portSource carries a host's port over; the module's
+// (element level-control.element.ts:101-113). portSource carries a host's port over; the module's
 // [NativeSource] implements both and is driven directly.
 
 // sourceOf returns the source the server drives for src: the module's own

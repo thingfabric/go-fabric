@@ -107,7 +107,7 @@ func TestWireNamesParityMatterjsServer(t *testing.T) {
 
 	t.Run("the decimal spelling is accepted back for a codec", func(t *testing.T) {
 		t.Parallel()
-		if got, ok := camera.ImageCodecByName("7"); !ok || got != 7 { // :72
+		if got, ok := camera.ImageCodecByName("7"); !ok || got != 7 { // matterjs-server packages/ws-controller/src/camera/wireNames.ts:72 at 0bd06f2
 			t.Errorf("ImageCodecByName(7) = %d, %v", got, ok)
 		}
 		if got, ok := camera.ImageCodecByName(camera.ImageCodecName(200)); !ok || got != 200 {

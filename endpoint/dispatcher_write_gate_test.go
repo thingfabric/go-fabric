@@ -293,7 +293,7 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 // own element to its own list, as connectedhomeip hands every mapped
 // endpoint a fresh reader over the request's value
 // (src/app/WriteHandler.cpp:557 `chip::TLV::TLVReader tmpDataReader(dataReader);`,
-// :561 WriteClusterData at 043d5633; owner decision 63). A list chunked
+// WriteHandler.cpp:561 WriteClusterData at 043d5633; owner decision 63). A list chunked
 // into a REPLACE and ADDs ends equal on every member.
 func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	t.Parallel()

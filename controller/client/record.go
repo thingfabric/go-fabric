@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net"
@@ -55,7 +56,8 @@ const (
 	recLongIdleTimeOperatingMode uint32 = 22 // :1234-1235
 	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
 	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
-	recordFields                        = 25
+	recLeaving                   uint32 = 25 // this module's: Record.leaving
+	recordFields                        = 26
 )
 
 // Record is a node's commissioning record: who the node is on our fabric,
@@ -150,6 +152,22 @@ type Record struct {
 	// LongIdleTimeOperatingMode is the announced ICD mode, nil when
 	// unknown (:1231-1235).
 	LongIdleTimeOperatingMode *bool
+	// leaving is stored before a decommission tells the device to remove
+	// our fabric, and when the device reports that it left: a removal
+	// began, its end is unknown ([Node.DecommissionUnfinished]).
+	leaving bool
+}
+
+// decommissioned clears what the record holds of the commissioning — not
+// the addresses (CommissioningClient.ts:475-479 at effbe2151).
+func (r *Record) decommissioned() {
+	r.PeerAddress = nil
+	r.CommissionedAt = time.Time{}
+	r.FabricIndexOnPeer = 0
+	r.AttestedVendorID, r.AttestedProductID = nil, nil
+	r.ReportedSessionParameters = nil
+	r.TCPUnsupported = false
+	r.leaving = false
 }
 
 // AdvertisedIntervals are the session intervals a node announces in DNS-SD
@@ -289,6 +307,7 @@ func (r Record) encode() (entryFields, error) {
 	str(recDeviceName, r.DeviceName)
 	add(r.ReportedSessionParameters != nil, recReportedSessionParameters, func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
 	add(r.TCPUnsupported, recTCPUnsupported, func(e *tlv.Encoder) { e.PutBool(anon, true) })
+	add(r.leaving, recLeaving, func(e *tlv.Encoder) { e.PutBool(anon, true) })
 	str(recRotatingIdentifier, r.RotatingIdentifier)
 	add(r.PairingHint != nil, recPairingHint, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
 	str(recPairingInstructions, r.PairingInstructions)
@@ -428,8 +447,8 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		if err == nil {
 			r.AttestedVendorID, r.AttestedProductID = &vid, &pid
 		}
-	case recTCPUnsupported:
-		r.TCPUnsupported, err = spec.DecodeBool(n)
+	case recTCPUnsupported, recLeaving:
+		err = r.decodeFlag(id, n)
 	case recPairingHint:
 		r.PairingHint, err = decodePtr(n, spec.DecodeUint[uint32](32))
 	case recAdvertisedIntervals:
@@ -445,6 +464,17 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		r.TCPSupport = &SupportedTransports{TCPClient: v&(1<<1) != 0, TCPServer: v&(1<<2) != 0}
 	case recLongIdleTimeOperatingMode:
 		r.LongIdleTimeOperatingMode, err = decodePtr(n, spec.DecodeBool)
+	}
+	return err
+}
+
+// decodeFlag reads a field that is stored only while it is true.
+func (r *Record) decodeFlag(id uint32, n spec.Node) error {
+	v, err := spec.DecodeBool(n)
+	if id == recLeaving {
+		r.leaving = v
+	} else {
+		r.TCPUnsupported = v
 	}
 	return err
 }
@@ -770,9 +800,11 @@ func (n *Node) commissionedAddress() (PeerAddress, bool) {
 
 // updateRecord changes the record under the lock and saves it; the
 // address-change lines of CommissioningClient.#operationalAddressesChanged
-// (CommissioningClient.ts:725-760) are logged at Info. A failed save is
-// returned as [ErrNotPersisted]; the change stays in effect.
-func (n *Node) updateRecord(f func(r *Record)) error {
+// (CommissioningClient.ts:725-760) are logged at Info. The change stays in
+// effect also when its save fails, or its end was not seen within ctx:
+// then the error is [ErrNotPersisted]. The write itself goes on when ctx
+// ends.
+func (n *Node) updateRecord(ctx context.Context, f func(r *Record)) error {
 	n.mu.Lock()
 	before := n.record.Addresses
 	f(&n.record)
@@ -781,7 +813,7 @@ func (n *Node) updateRecord(f func(r *Record)) error {
 	if n.record.PeerAddress != nil {
 		addr = peerAddressString(*n.record.PeerAddress)
 	}
-	err := n.saveRecordLocked()
+	w := n.saveRecordLocked()
 	n.mu.Unlock()
 	switch {
 	case after == nil && before != nil:
@@ -792,23 +824,25 @@ func (n *Node) updateRecord(f func(r *Record)) error {
 		n.log.Info("matter.controller.client.operational_address_changed", slog.String("peer", addr),
 			slog.String("from", addressList(before)), slog.String("to", addressList(after)))
 	}
-	return err
+	if err := w.wait(ctx); err != nil {
+		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
+	}
+	return nil
 }
 
-// saveRecordLocked persists the record; a store error is returned as
-// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
-func (n *Node) saveRecordLocked() error {
+// saveRecordLocked adds the write of the record. The caller holds n.mu (or
+// owns n exclusively).
+func (n *Node) saveRecordLocked() *storeWrite {
 	if n.erased {
 		return nil
 	}
 	values, err := n.record.encode()
-	if err == nil {
-		err = n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
-	}
 	if err != nil {
-		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
+		return notStored(err)
 	}
-	return nil
+	return n.persist.writes.add(func(io context.Context) error {
+		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
+	})
 }
 
 // warnUnsaved logs a failed save of a change no caller waits for: a

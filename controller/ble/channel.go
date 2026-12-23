@@ -48,6 +48,31 @@ const ATTMTUSettleTimeout = 2 * time.Second
 // unsubscribeC2 (:575-590), which runs the unsubscribe under it (:581).
 const DisconnectTimeout = 5 * time.Second
 
+// dialAttempts is how often [Dial] tries to open a channel
+// (NobleBleChannel.ts:152-160 at effbe2151).
+const dialAttempts = 3
+
+// disconnectSettleTimeout is what a failed attempt's link gets to end, beyond
+// [DisconnectTimeout], before the next attempt is given up
+// (NobleBleChannel.ts:211 at effbe2151).
+const disconnectSettleTimeout = time.Minute
+
+// notRetriedError is an error [NotRetried] marked.
+type notRetriedError struct{ err error }
+
+func (e *notRetriedError) Error() string { return e.err.Error() }
+func (e *notRetriedError) Unwrap() error { return e.err }
+
+// NotRetried marks err, a failure of [Central.Connect] or of a [Connection],
+// as one [Dial] returns at once instead of trying again. The error reads and
+// unwraps as err; nil stays nil.
+func NotRetried(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &notRetriedError{err: err}
+}
+
 // DialOptions configure [Dial]; the zero value is the system clock, no
 // log, the default session parameters and the segment size the ATT_MTU
 // gives.
@@ -199,6 +224,13 @@ func (h *handshakeState) onC2(data []byte) {
 // written on C1, C2 subscribed, the handshake response awaited for
 // btp.ConnRspTimeout, then the central's BTP session on C1 and C2. A lost
 // GATT connection closes the session and the channel.
+//
+// It makes up to three attempts, connection and handshake together, and
+// returns the last one's error. They follow each other at once; only the link
+// of a failed one has to have ended. All of them run under ctx, whose end is
+// returned without another attempt, as is an error marked with [NotRetried].
+// Mirrors matter.js NobleBleCentralInterface #openChannel
+// (NobleBleChannel.ts:107-489 at effbe2151).
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
 	if opts.Clock == nil {
 		opts.Clock = clock.System{}
@@ -206,9 +238,60 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("ble: connect %s: %w", p.Address, err)
+		}
+		c, conn, err := open(ctx, central, p, opts)
+		if err == nil {
+			return c, nil
+		}
+		if conn != nil {
+			_ = conn.Disconnect()
+		}
+		if ended := ctx.Err(); ended != nil && !errors.Is(err, ended) {
+			return nil, fmt.Errorf("ble: connect %s: %w: %w", p.Address, ended, err)
+		}
+		var final *notRetriedError
+		if ctx.Err() != nil || errors.As(err, &final) {
+			return nil, err
+		}
+		if attempt == dialAttempts {
+			return nil, fmt.Errorf("ble: %s: no channel in %d attempts: %w", p.Address, dialAttempts, err)
+		}
+		opts.Logger.InfoContext(ctx, "matter.ble.dial_again", slog.String("address", p.Address), slog.Int("attempt", attempt), slog.Any("err", err))
+		if conn != nil {
+			if err := awaitDisconnected(ctx, conn, opts.Clock, p.Address, err); err != nil {
+				return nil, err
+			}
+		}
+	}
+}
+
+// awaitDisconnected waits for the link of a failed attempt to end, which cause
+// ended: a peripheral still connected takes no new connection. A link that
+// stays past [DisconnectTimeout] and disconnectSettleTimeout ends the dial
+// (NobleBleChannel.ts:415, :463-467, :211-217 at effbe2151).
+func awaitDisconnected(ctx context.Context, conn Connection, clk clock.Clock, address string, cause error) error {
+	expired := make(chan struct{})
+	t := clk.AfterFunc(DisconnectTimeout+disconnectSettleTimeout, func() { close(expired) })
+	defer t.Stop()
+	select {
+	case <-conn.Disconnected():
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("ble: connect %s: %w", address, ctx.Err())
+	case <-expired:
+		return fmt.Errorf("ble: %s: the failed connection did not end: %w", address, cause)
+	}
+}
+
+// open is one attempt of [Dial]. A failure after the connection opened returns
+// that connection, for Dial to drop.
+func open(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, Connection, error) {
 	conn, err := central.Connect(ctx, p)
 	if err != nil {
-		return nil, fmt.Errorf("ble: connect %s: %w", p.Address, err)
+		return nil, nil, fmt.Errorf("ble: connect %s: %w", p.Address, err)
 	}
 	// A peripheral that accepted the connection has answered: a race
 	// attempt dialling it keeps its place through the BTP handshake
@@ -216,14 +299,12 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	discovery.AttemptAnswered(ctx)
 	segment, err := segmentSizeFor(ctx, conn, opts.Clock, opts.Logger, p.Address)
 	if err != nil {
-		_ = conn.Disconnect()
-		return nil, err
+		return nil, conn, err
 	}
 	h := newHandshakeState(opts.Logger, p.Address)
 	resp, err := handshake(ctx, conn, h, segment, opts.Clock)
 	if err != nil {
-		_ = conn.Disconnect()
-		return nil, err
+		return nil, conn, err
 	}
 	c := &Channel{
 		peripheral: p, conn: conn, log: opts.Logger, clock: opts.Clock, c2: h,
@@ -240,19 +321,18 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	session, err := c.adoptSession(resp, segment)
 	if err != nil {
 		c.life.end()
-		_ = conn.Disconnect()
-		return nil, err
+		return nil, conn, err
 	}
 	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters, Tracer: opts.Tracer})
 	if err != nil {
 		c.life.end()
 		_ = session.Close()
 		close(c.watched)
-		return nil, err
+		return nil, nil, NotRetried(err)
 	}
 	h.attach(session)
 	go c.watch()
-	return c, nil
+	return c, nil, nil
 }
 
 // segmentSizeFor sizes the BTP segment for the whole session, from the
@@ -574,9 +654,9 @@ func (c *Channel) endLost() {
 // Serve) — so a message over BLE is held to the size of one over UDP
 // (TM R5 5a.5). connectedhomeip reassembles a BTP message in one
 // packet buffer and refuses a larger one, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
-// (src/ble/BtpEngine.cpp:305, :312-314, :329-331 at 043d5633); matter.js
+// (src/ble/BtpEngine.cpp:305, BtpEngine.cpp:312-314, BtpEngine.cpp:329-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
-// (packages/protocol/src/ble/BtpSessionHandler.ts:337, :346-354 at
+// (packages/protocol/src/ble/BtpSessionHandler.ts:337, BtpSessionHandler.ts:346-354 at
 // effbe2151) and states a BLE channel's payload bound as 1232 bytes
 // (packages/protocol/src/ble/Ble.ts:37, BleConsts.ts:82,
 // packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151).

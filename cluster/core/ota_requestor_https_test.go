@@ -146,11 +146,11 @@ func (h *otaHarness) noDownloadLeft(t *testing.T) {
 	}
 }
 
-// TestOTARequestorHTTPS_Download: with HTTPS announced (:861, :1416), an
-// https:// offer moves to Downloading (:1142-1146), the GET's body becomes
-// the download location (:1090), validated (:1153) and applied — with and
+// TestOTARequestorHTTPS_Download: with HTTPS announced (OtaSoftwareUpdateRequestorServer.ts:861, OtaSoftwareUpdateRequestorServer.ts:1416), an
+// https:// offer moves to Downloading (OtaSoftwareUpdateRequestorServer.ts:1142-1146), the GET's body becomes
+// the download location (OtaSoftwareUpdateRequestorServer.ts:1090), validated (OtaSoftwareUpdateRequestorServer.ts:1153) and applied — with and
 // without Content-Length, the progress from it or from the approximation
-// (:1039-1042, #updateProgress :1108-1114).
+// (OtaSoftwareUpdateRequestorServer.ts:1039-1042, #updateProgress OtaSoftwareUpdateRequestorServer.ts:1108-1114).
 func TestOTARequestorHTTPS_Download(t *testing.T) {
 	t.Parallel()
 	for _, contentLength := range []bool{true, false} {
@@ -255,9 +255,9 @@ func TestOTARequestorHTTPS_Redirect(t *testing.T) {
 }
 
 // TestOTARequestorHTTPS_StatusNotOK: a status outside 2xx is an
-// OtaDownloadError carrying it (:1034-1035) — DownloadError with the status
-// as platform code and no bytes (#emitDownloadErrorEvent, :936-938), Idle
-// with Failure (:939).
+// OtaDownloadError carrying it (OtaSoftwareUpdateRequestorServer.ts:1034-1035) — DownloadError with the status
+// as platform code and no bytes (#emitDownloadErrorEvent, OtaSoftwareUpdateRequestorServer.ts:936-938), Idle
+// with Failure (OtaSoftwareUpdateRequestorServer.ts:939).
 func TestOTARequestorHTTPS_StatusNotOK(t *testing.T) {
 	t.Parallel()
 	s := newOtaHTTPSServer(t, http.NotFound)
@@ -268,7 +268,7 @@ func TestOTARequestorHTTPS_StatusNotOK(t *testing.T) {
 
 // TestOTARequestorHTTPS_TruncatedBody: a body that ends before its
 // Content-Length fails while streaming — an OtaDownloadError with the
-// status and the bytes received (:1093-1105) — and leaves no file.
+// status and the bytes received (OtaSoftwareUpdateRequestorServer.ts:1093-1105) — and leaves no file.
 func TestOTARequestorHTTPS_TruncatedBody(t *testing.T) {
 	t.Parallel()
 	var img []byte
@@ -323,7 +323,7 @@ func TestOTARequestorHTTPS_Stall(t *testing.T) {
 	t.Parallel()
 	const timeout = 45 * time.Second
 	// The answer states 100 bytes and sends 99: progress reads 98 % only
-	// once all 99 arrived (:1110).
+	// once all 99 arrived (OtaSoftwareUpdateRequestorServer.ts:1110).
 	const part = 99
 	for _, began := range []bool{true, false} {
 		t.Run("began="+strconv.FormatBool(began), func(t *testing.T) {
@@ -444,9 +444,9 @@ func TestOTARequestorHTTPS_SlowButSteady(t *testing.T) {
 }
 
 // TestOTARequestorHTTPS_Refused: an http:// URI is refused whatever is
-// announced (:1149-1150), an https:// URI while HTTPS is not announced
-// (:1139-1140): no request, no DownloadError (neither is an
-// OtaDownloadError, :936), Idle with Failure (:939).
+// announced (OtaSoftwareUpdateRequestorServer.ts:1149-1150), an https:// URI while HTTPS is not announced
+// (transferProtocolsSupported, OtaSoftwareUpdateRequestorServer.ts:1139-1140): no request, no DownloadError (neither is an
+// OtaDownloadError, OtaSoftwareUpdateRequestorServer.ts:936), Idle with Failure (OtaSoftwareUpdateRequestorServer.ts:939).
 func TestOTARequestorHTTPS_Refused(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -478,7 +478,7 @@ func TestOTARequestorHTTPS_Refused(t *testing.T) {
 }
 
 // TestOTARequestorHTTPS_FetchRejected: a GET that gets no response is no
-// OtaDownloadError — fetch rejects, MatterError.accept rethrows (:934) to
+// OtaDownloadError — fetch rejects, MatterError.accept rethrows (OtaSoftwareUpdateRequestorServer.ts:934) to
 // #queryForUpdate, which treats the provider as without update and returns
 // to Idle, for reason Failure where matter.js reports Success
 // (BD-Spec-OTARequestor-QueryFailureReason); no DownloadError.
@@ -501,8 +501,8 @@ func TestOTARequestorHTTPS_FetchRejected(t *testing.T) {
 }
 
 // TestOTARequestorHTTPS_BDXOfferStillWorks: HTTPS announced or not, a
-// bdx:// offer downloads over BDX (:1121-1137); the default announces BDX
-// alone (:1416).
+// bdx:// offer downloads over BDX (OtaSoftwareUpdateRequestorServer.ts:1121-1137); the default announces BDX
+// alone (OtaSoftwareUpdateRequestorServer.ts:1416).
 func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 	t.Parallel()
 	for name, protocols := range map[string][]provdef.DownloadProtocolEnum{
@@ -527,7 +527,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 		})
 	}
 
-	// BDX not announced: a bdx:// offer is refused (:1122-1128). The
+	// BDX not announced: a bdx:// offer is refused (OtaSoftwareUpdateRequestorServer.ts:1122-1128). The
 	// config refuses such a list, so the branch is reached by setting the
 	// requestor's own copy.
 	s := newOtaHTTPSServer(t, http.NotFound)
@@ -542,7 +542,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 
 // TestOTARequestorHTTPS_Config: a protocol the requestor cannot download
 // over is refused, as is a list without BDX synchronous, which matter.js's
-// query always carries by default (:1411-1416); the list is the
+// query always carries by default (OtaSoftwareUpdateRequestorServer.ts:1411-1416); the list is the
 // requestor's own copy.
 func TestOTARequestorHTTPS_Config(t *testing.T) {
 	t.Parallel()

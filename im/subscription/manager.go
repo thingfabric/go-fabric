@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"slices"
 	"sync"
@@ -133,7 +134,7 @@ type Manager struct {
 	icdIdleMax atomic.Uint32
 
 	// mu guards byID, sender, eventSource,
-	// nextID, onClosed, onTerminated and perFabric.
+	// nextID and perFabric.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
 	perFabric map[datatype.FabricIndex]int
@@ -141,13 +142,9 @@ type Manager struct {
 	// admissions counts the subscriptions admitted, the source of
 	// [Subscription.admitted].
 	admissions uint64
-	onClosed   func(subID uint32)
 	// onSessionChanged observes a change of one session's subscription
 	// set: a subscription added to it or closed on it.
 	onSessionChanged func(sessionID datatype.SessionID)
-	// onTerminated observes the subset of closes that end a subscription
-	// for good — see [Manager.SetOnSubscriptionTerminated].
-	onTerminated func(subID uint32, fabricIndex datatype.FabricIndex)
 
 	// ticker is the engine's, nil before it runs ([Manager.wake]).
 	ticker atomic.Pointer[restticker.Ticker]
@@ -182,50 +179,6 @@ func (m *Manager) eventSourceOf() EventSource {
 	return m.eventSource
 }
 
-// SetOnSubscriptionClosed registers a callback fired once per
-// subscription the manager terminates, whichever close path got there.
-// The transport side keeps its own per-subscription routing state that
-// only a fresh SubscribeRequest recreates, so without this hook a
-// cleanly closed subscription leaks that state for the daemon's
-// lifetime. Pass nil to detach.
-func (m *Manager) SetOnSubscriptionClosed(fn func(subID uint32)) {
-	m.mu.Lock()
-	m.onClosed = fn
-	m.mu.Unlock()
-}
-
-// SetOnSubscriptionTerminated registers a callback fired once per
-// subscription that is closed *for good*: the peer replaced it
-// (KeepSubscriptions=false, [Manager.ClosePeer], a same-session
-// re-subscribe), the peer rejected or stopped acknowledging its reports
-// ([Manager.Close]), its endpoint or fabric went away
-// ([Manager.CloseFabric]).
-//
-// A subscription that ends because its session closed
-// ([Manager.CloseSession], [Manager.CloseFabricExcept]) or that the
-// transport released without the peer having said anything
-// ([Manager.Release]) is closed but NOT terminated, and this hook stays
-// silent. That is the line matter.js draws between
-// `ServerSubscription.isTerminated` and a plain close
-// (packages/node/src/node/server/ServerSubscription.ts:handlePeerCancel,
-// #sendUpdate, #sendUpdateMessage), and the one
-// SubscriptionsServer.#subscriptionCancelled
-// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts)
-// keys persistence on: a terminated subscription is forgotten, a closed
-// one is re-established after a restart.
-//
-// The second argument is the subscription's accessing fabric
-// ([Subscription.FabricIndex]). The host starts that fabric's
-// "reconnect" broadcast with it, as matter.js's subscriptionsChanged
-// observer does when the subscription isTerminated
-// (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
-// effbe2151). Pass nil to detach.
-func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex datatype.FabricIndex)) {
-	m.mu.Lock()
-	m.onTerminated = fn
-	m.mu.Unlock()
-}
-
 // SetOnSessionSubscriptionsChanged registers a callback fired after a
 // session's set of subscriptions changed — a subscription added on it, or
 // one closed on it by any close path — with the session's id, outside the
@@ -240,24 +193,50 @@ func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.Se
 	m.mu.Unlock()
 }
 
-// finishClose runs the per-subscription teardown for every victim a
-// close path removed from the tables. Callers must have released m.mu:
-// the observer reaches back into the transport layer. terminated says
-// whether the close ends the subscription for good (see
-// [Manager.SetOnSubscriptionTerminated]).
+// State is what the side that sends a subscription's reports keeps with it: its
+// route, what a report under way owes. The manager carries it from the admission
+// ([SubscribeArgs.State], [Manager.Restore]) to the end, so there is no
+// subscription without its state and no state that outlives its subscription.
+type State interface {
+	// Ended is called once, after sub left the manager and closed, whichever
+	// close path got there, outside the manager's lock.
+	//
+	// terminated says that sub ended for good: the peer replaced it
+	// (KeepSubscriptions=false, [Manager.ClosePeer], a same-session
+	// re-subscribe), the peer rejected or stopped acknowledging its reports
+	// ([Manager.Close]), its fabric went away ([Manager.CloseFabric]) or it made
+	// room at the fabric's quota ([SubscribeArgs.EvictAtQuota]). A subscription
+	// that ends because its session closed ([Manager.CloseSession],
+	// [Manager.CloseFabricExcept]), or that the transport released without the
+	// peer having said anything ([Manager.Release]), is not terminated.
+	//
+	// matter.js tells a subscription's end twice, once per subscription, and both
+	// listeners ask isTerminated
+	// (packages/node/src/node/server/ServerSubscription.ts:221-223 at effbe2151;
+	// ServerSubscription.ts:853-873 is #cancel). First the subscription leaves its
+	// session (ServerSubscription.ts:869), which the session manager hands on
+	// unless the session is closing
+	// (packages/protocol/src/session/SessionManager.ts:316-325), and the fabric of
+	// a terminated one is announced again
+	// (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179). Then it is
+	// cancelled (ServerSubscription.ts:872), and the record of a terminated one is
+	// forgotten (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:159,
+	// SubscriptionsServer.ts:168-187). Here both follow from the one call.
+	Ended(sub *Subscription, terminated bool)
+}
+
+// finishClose ends every victim a close path removed from the tables. Callers
+// must have released m.mu: the state reaches back into the transport layer.
+// terminated says whether the close ends the subscription for good
+// ([State.Ended]).
 func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 	m.mu.RLock()
-	hook := m.onClosed
-	termHook := m.onTerminated
 	changed := m.onSessionChanged
 	m.mu.RUnlock()
 	for _, sub := range victims {
 		sub.close()
-		if hook != nil {
-			hook(sub.ID)
-		}
-		if terminated && termHook != nil {
-			termHook(sub.ID, sub.FabricIndex)
+		if sub.State != nil {
+			sub.State.Ended(sub, terminated)
 		}
 		if changed != nil {
 			changed(sub.sessionID)
@@ -299,7 +278,7 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js Sample uses a random
 		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
-		// ReadClient (`src/app/ReadClient.cpp:676`) reads the id from
+		// ReadClient (`src/app/ReadClient.cpp:687-694`) reads the id from
 		// the first priming report, stores it, and matches every
 		// follow-up. A uniform low value `1` across every Subscribe
 		// looks like a placeholder / uninitialised state; randomising
@@ -443,6 +422,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 		KeepSubscriptions:  req.KeepSubscriptions,
 		AttributePaths:     append([]im.ConcreteAttributePath(nil), req.AttributePaths...),
 		EventPaths:         append([]im.ConcreteEventPath(nil), req.EventPaths...),
+		State:              req.State,
 		// Stamp lastReport=now at admission so the very first engine tick
 		// after Subscribe() does not see [Subscription.lastReport.IsZero]
 		// and fire an immediate keep-alive. The bridge follows up with
@@ -532,7 +512,7 @@ func (m *Manager) Get(id uint32) (*Subscription, error) {
 }
 
 // Close terminates a single subscription: the peer rejected it, or stopped
-// acknowledging its reports. Fires [Manager.SetOnSubscriptionTerminated].
+// acknowledging its reports ([State.Ended], terminated).
 func (m *Manager) Close(id uint32) error {
 	return m.closeOne(id, true)
 }
@@ -762,12 +742,12 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 		if !match(sub) || sub.IsClosed() || sub.isPriming() {
 			continue
 		}
-		failed := sub.failedUpdateCount()
+		failed := sub.failedRequeueCount()
 		claimed, waited := m.claimReport(ctx, sub)
 		if !claimed {
 			continue
 		}
-		if waited && sub.failedUpdateCount() != failed {
+		if waited && sub.failedRequeueCount() != failed {
 			// The report the flush waited for failed: nothing more is
 			// sent, as matter.js returns from a closed subscription's
 			// failed update without a further report
@@ -831,7 +811,7 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 
 // CloseFabricExcept closes every subscription on fabricIndex except those
 // bound to exceptSessionID. They are closed with their sessions, not
-// terminated (see [Manager.SetOnSubscriptionTerminated]). UpdateNOC tears down the rotated fabric's other
+// terminated (see [State.Ended]). UpdateNOC tears down the rotated fabric's other
 // CASE sessions but must preserve the invoking session (and the subscriptions
 // it carries) so its NOCResponse reaches the wire and it can re-CASE. Mirrors
 // chip ExchangeContext::AbortAllOtherCommunicationOnFabric
@@ -1007,6 +987,8 @@ type SubscribeArgs struct {
 	KeepSubscriptions  bool
 	AttributePaths     []im.ConcreteAttributePath
 	EventPaths         []im.ConcreteEventPath
+	// State becomes the subscription's ([Subscription.State]); nil for none.
+	State State
 	// Priming admits the subscription in its priming state: the engine
 	// sends it nothing — no change report, no keep-alive — until the
 	// caller has sent the priming report and the SubscribeResponse and
@@ -1137,6 +1119,10 @@ func pathMatches(subscribed, concrete im.ConcreteAttributePath) bool {
 	}
 	return true
 }
+
+// All yields the subscriptions the manager holds at the call, in no order. One
+// that ends meanwhile is yielded still ([Subscription.IsClosed]).
+func (m *Manager) All() iter.Seq[*Subscription] { return slices.Values(m.snapshot()) }
 
 // snapshot returns a defensive copy of the live subscription list
 // for the engine tick.

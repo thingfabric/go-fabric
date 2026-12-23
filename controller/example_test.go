@@ -41,8 +41,7 @@ func Example() {
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 
-	noSubscribe := false
-	n, err := c.Pair(ctx, "MT:-24J0AFN00KA0648G00", controller.PairOptions{AutoSubscribe: &noSubscribe})
+	n, err := c.Pair(ctx, "MT:-24J0AFN00KA0648G00", controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 	if err != nil {
 		fmt.Println(err)
 		return

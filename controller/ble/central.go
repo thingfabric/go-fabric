@@ -31,7 +31,11 @@ type Central interface {
 	// StopScanning stops the scan.
 	StopScanning(ctx context.Context) error
 	// Connect opens a GATT connection to the peripheral and resolves the
-	// Matter service's C1, C2 and C3 characteristics.
+	// Matter service's C1, C2 and C3 characteristics. [Dial] calls it again
+	// after a failure, unless the error is marked with [NotRetried]: for the
+	// central's own time-outs, a peripheral without C1 and C2, and one that
+	// is connected or being connected already (NobleBleChannel.ts:166-179,
+	// NobleBleChannel.ts:203-232, NobleBleChannel.ts:437-440 at effbe2151).
 	Connect(ctx context.Context, p Peripheral) (Connection, error)
 }
 
@@ -83,5 +87,6 @@ type Connection interface {
 	// Disconnect drops the GATT connection.
 	Disconnect() error
 	// Disconnected is closed when the connection is gone, from either side.
+	// After a failed attempt [Dial] waits for it before it connects again.
 	Disconnected() <-chan struct{}
 }

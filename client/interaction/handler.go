@@ -241,8 +241,8 @@ func (r *Subscriptions) announceReport(session *exchange.Session) {
 
 // beginReading tracks an in-flight report read or served request; it
 // fails once the registry is blocked, the check and the tracking under one lock
-// (beginReading, :97-123, with the isBlocked check of
-// ClientSubscriptionHandler.ts:35-46).
+// (ClientSubscriptionHandler.ts:35-46 at effbe2151: the isBlocked check, then
+// beginReading).
 func (r *Subscriptions) beginReading() (done func(), ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

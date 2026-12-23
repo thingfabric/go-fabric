@@ -23,7 +23,7 @@ import (
 // The rules of ThreadBorderRouterManagementCluster.cpp at 043d5633 chip's
 // unit cases do not reach, one test per cited line.
 
-// :244, :274: a dataset chip's Init refuses (a TLV past the end) is
+// ThreadBorderRouterManagementCluster.cpp:244, ThreadBorderRouterManagementCluster.cpp:274: a dataset chip's Init refuses (a TLV past the end) is
 // INVALID_COMMAND.
 func TestManagementRefusesAnUnframedDataset(t *testing.T) {
 	t.Parallel()
@@ -45,7 +45,7 @@ func TestManagementRefusesAnUnframedDataset(t *testing.T) {
 	}
 }
 
-// :247: a second activation while one waits is BUSY; once the first
+// ThreadBorderRouterManagementCluster.cpp:247: a second activation while one waits is BUSY; once the first
 // completes the next is accepted.
 func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	t.Parallel()
@@ -67,7 +67,7 @@ func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	}
 }
 
-// :38-57: a failed activation writes no breadcrumb and answers FAILURE for
+// ThreadBorderRouterManagementCluster.cpp:38-57: a failed activation writes no breadcrumb and answers FAILURE for
 // an error that is none of chip's three rejections, whatever it carries.
 func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 	t.Parallel()
@@ -132,7 +132,7 @@ func TestManagementFinishesAnActivationWhoseExchangeEnded(t *testing.T) {
 	}
 }
 
-// :225-229: a border router that fails to read the dataset fails the
+// ThreadBorderRouterManagementCluster.cpp:225-229: a border router that fails to read the dataset fails the
 // request, whatever status its error carries.
 func TestManagementGetDatasetFailure(t *testing.T) {
 	t.Parallel()
@@ -144,8 +144,10 @@ func TestManagementGetDatasetFailure(t *testing.T) {
 	}
 }
 
-// :114-117, :38-57: without PanChange SetPendingDatasetRequest is not
-// accepted; the border router's refusal answers with its status.
+// Without PanChange SetPendingDatasetRequest is not accepted
+// (mSupportsSetPendingDataset, ThreadBorderRouterManagementCluster.cpp:114-117). The
+// border router's refusal answers with its status (StatusForDriverError,
+// ThreadBorderRouterManagementCluster.cpp:38-57).
 func TestManagementSetPendingDataset(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)

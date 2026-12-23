@@ -30,7 +30,7 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 		}
 		return wireNode(t, hex.EncodeToString(b))
 	}
-	// :98-102: "éé" then IS1 and "a" is six bytes before its IS1.
+	// TlvStringTest.ts:98-102: "éé" then IS1 and "a" is six bytes before its IS1.
 	t.Run("enforces maxLength in UTF-8 bytes on the string before Information Separator 1 truncation", func(t *testing.T) {
 		t.Parallel()
 		_, err := spec.DecodeStringIn(0, 4)(wireNode(t, "0c06c3a9c3a91f61"))
@@ -39,7 +39,7 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 			t.Errorf("err %v does not name the 6 bytes", err)
 		}
 	})
-	// :132-137: 21 × "日" is 63 bytes, 22 × 66.
+	// TlvStringTest.ts:132-137: 21 × "日" is 63 bytes, 22 × 66.
 	t.Run("counts maxLength in UTF-8 bytes", func(t *testing.T) {
 		t.Parallel()
 		dec := spec.DecodeStringIn(0, 64)
@@ -49,7 +49,7 @@ func TestTlvStringBoundsInBytesParityMatterJS(t *testing.T) {
 		_, err := dec(str(t, strings.Repeat("日", 22)))
 		wantStatus(t, "66 bytes", err, contract.StatusConstraintError)
 	})
-	// :139-144: "éé" is four bytes, "éa" three.
+	// TlvStringTest.ts:139-144: "éé" is four bytes, "éa" three.
 	t.Run("counts minLength in UTF-8 bytes", func(t *testing.T) {
 		t.Parallel()
 		dec := spec.DecodeStringIn(4, 65_536)

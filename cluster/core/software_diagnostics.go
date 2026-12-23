@@ -17,7 +17,7 @@ import (
 // reads as 0, as connectedhomeip encodes a provider's
 // CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE
 // (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp
-// EncodeValue :98-109, at the harness pin
+// EncodeValue SoftwareDiagnosticsCluster.cpp:98-109, at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O

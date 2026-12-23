@@ -39,7 +39,7 @@ func baseRig(t *testing.T, base func() context.Context) (*scripted, *surfaceDisp
 	reg.Register(s.mgr)
 	t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
 	d := &surfaceDispatcher{fakeDispatcher: &fakeDispatcher{sizes: map[uint32]int{20: 10}}, seen: make(chan string, 4)}
-	serve(t, s, reg, interaction.ServerConfig{Dispatcher: d, Qualities: plainQualities{}})
+	serve(t, s, reg, interaction.ServerConfig{Dispatcher: d})
 	return s, d
 }
 

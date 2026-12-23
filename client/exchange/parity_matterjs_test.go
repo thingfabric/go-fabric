@@ -187,9 +187,9 @@ func TestParityStatusReport(t *testing.T) {
 // exchange's first message reaches — ExchangeManager.ts:440-531 with the
 // requiresSecureSession of the handlers matter.js installs: the Secure
 // Channel handler takes any session (SecureChannelProtocol.ts:34, undefined)
-// and dispatches Sigma1 to the CaseServer (:132-134) and a
+// and dispatches Sigma1 to the CASE server (SecureChannelProtocol.ts:132-134) and a
 // PBKDFParamRequest without a PASE server to an InvalidParam answer
-// (:121-129); the IM handlers require a secure session
+// (SecureChannelProtocol.ts:121-129); the IM handlers require a secure session
 // (ClientSubscriptionHandler.ts:25, true). The matter.js cases run on an
 // unsecured session a peer opened; on one this node opened the Secure
 // Channel opens nothing — ahead of matter.js (review II, R2-P6-sec-1801,
@@ -211,8 +211,8 @@ func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 		want     string
 	}{
 		{"Sigma1 unsecured (SecureChannelProtocol.ts:132-134)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "installed"},
-		{"PBKDFParamRequest unsecured (:121-129)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
-		{"StatusReport unsecured (:69-77, :138-139, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
+		{"PBKDFParamRequest unsecured (SecureChannelProtocol.ts:121-129)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
+		{"StatusReport unsecured (SecureChannelProtocol.ts:69-77, SecureChannelProtocol.ts:138-139, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
 		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"ReportData secure (ClientSubscriptionHandler.ts:25)", secure, im.InteractionModelProtocolID, im.OpcodeReportData, "installed"},
 		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:442-460)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},

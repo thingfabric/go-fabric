@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -279,7 +281,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// effbe2151 (*process, a generator) and its consumer,
 	// InteractionMessenger.ts:484-811 (sendDataReport, which pulls the next
 	// report at :569).
-	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
+	reports := im.NewReadReports(readCtx, dispatcher, readSubject, req)
 	attributeReports := 0
 	attributes := func() (im.AttributeReport, bool) {
 		rep, ok := reports.Next()
@@ -673,11 +675,11 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// (InteractionMessenger.ts:439-474 at effbe2151).
 	if !resp.Status.IsSuccess() {
 		b.endWriteInteraction(txKey)
-		b.reportWrittenAttributes(outcome.Results)
+		b.reportWrittenAttributes(ctx, outcome.Results)
 		return b.replyStatusUnlessSuppressed(ctx, req.SuppressResponse, src, requestHdr, proto, "write_ended", resp.Status)
 	}
 	b.endWriteChunk(txKey, tx, req.MoreChunkedMessages)
-	b.reportWrittenAttributes(outcome.Results)
+	b.reportWrittenAttributes(ctx, outcome.Results)
 	// Honor SuppressResponse=true per Matter §10.7.6.1: when the
 	// initiator opts out of the WriteResponse the server MUST
 	// elide it. matter.js InteractionServer.ts and chip
@@ -857,7 +859,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	b.observeCommissioningInvoke(invokeSubject, req, resp)
 	b.signalInvoke(trace, invokeSubject, requestHdr.SessionID, req, resp, targets)
 	for i := range resp.Responses {
-		rewriteInvokeResponseCommand(&resp.Responses[i])
+		wire.ResponseCommandOf(&resp.Responses[i])
 	}
 	// Every command of the request was answered with nothing — a handler
 	// returned [im.NoResponse], which leaves its command out: no
@@ -1058,15 +1060,15 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 // effbe2151, onChange with the change list; a name noted only when its
 // value differs, :1692-1700) and advances no version for an equal value
 // (:1672-1673), and the dispatcher left the version as it was.
-func (b *Bridge) reportWrittenAttributes(results []im.WriteResult) {
+//
+// ctx is the write's: the reports link to it ([Bridge.mark]).
+func (b *Bridge) reportWrittenAttributes(ctx context.Context, results []im.WriteResult) {
 	mgr := b.subscriptionManagerLocked()
 	if mgr == nil {
 		return
 	}
 	rec := recordOf(results)
-	for _, p := range slices.Concat(rec.changed, rec.unjudged) {
-		mgr.OnAttributeChanged(p)
-	}
+	b.mark(ctx, mgr, slices.Concat(rec.changed, rec.unjudged))
 }
 
 // invokedCluster names one cluster instance an invoke ran against.
@@ -1164,6 +1166,18 @@ type invokeCommit struct {
 	// for its throttle ([Bridge.quieterChanged]); the commit advances the
 	// version for it without marking it dirty.
 	advance bool
+	// quiet are the quieter paths a source reported changed meanwhile
+	// ([invokeCommitTable.holdQuiet]).
+	quiet []*quietPath
+}
+
+// invokeEnd is what a command's end takes from its commit: the attributes
+// reported changed, whether an advance without a mark is owed, and the quieter
+// paths to look at.
+type invokeEnd struct {
+	changed []datatype.AttributeID
+	advance bool
+	quiet   []*quietPath
 }
 
 // begin opens (or joins) the commit of key for one command.
@@ -1198,24 +1212,22 @@ func (t *invokeCommitTable) hold(endpoint datatype.EndpointNumber, cluster datat
 	return true
 }
 
-// end ends one command's part in the commit of key and returns the
-// attributes held so far and whether an advance without a report is owed
-// ([invokeCommitTable.advanceAtEnd]); the commit closes with its last
-// command.
-func (t *invokeCommitTable) end(key invokedCluster) (held []datatype.AttributeID, advance bool) {
+// end ends one command's part in the commit of key and returns what it holds so
+// far; the commit closes with its last command.
+func (t *invokeCommitTable) end(key invokedCluster) (e invokeEnd) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[key]
 	if !ok {
-		return nil, false
+		return invokeEnd{}
 	}
-	held, advance = c.held, c.advance
-	c.held, c.advance = nil, false
+	e = invokeEnd{changed: c.held, advance: c.advance, quiet: c.quiet}
+	c.held, c.advance, c.quiet = nil, false, nil
 	c.running--
 	if c.running <= 0 {
 		delete(t.open, key)
 	}
-	return held, advance
+	return e
 }
 
 // reportInvokeChanges marks dirty every attribute whose value a command
@@ -1249,26 +1261,20 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	// cluster (review II, R2-P2-rr-dev-04).
 	ended := make(map[invokedCluster]bool, len(before))
 	defer func() {
-		type endedCommit struct {
-			held    []datatype.AttributeID
-			advance bool
-		}
-		left := make(map[invokedCluster]endedCommit)
+		left := make(map[invokedCluster]invokeEnd)
 		for key := range before {
 			if !ended[key] {
 				ended[key] = true
-				var e endedCommit
-				e.held, e.advance = b.wiring.endInvoke(key)
-				left[key] = e
+				left[key] = b.wiring.endInvoke(key)
 			}
 		}
 		for key, e := range left {
-			reportCommandChange(topo, mgr, key, e.held, e.advance)
+			b.reportCommandChange(ctx, topo, mgr, key, e)
 		}
 	}()
 	for key, old := range before {
 		now := readCluster(ctx, d, key)
-		changed, advance := b.wiring.endInvoke(key)
+		e := b.wiring.endInvoke(key)
 		ended[key] = true
 		selfReported := selfReportedAttributes(topo, key)
 		for attr, v := range now {
@@ -1278,38 +1284,43 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 			if prev, ok := old[attr]; ok && prev.equal(v) {
 				continue
 			}
-			if !slices.Contains(changed, attr) {
-				changed = append(changed, attr)
+			if !slices.Contains(e.changed, attr) {
+				e.changed = append(e.changed, attr)
 			}
 		}
-		reportCommandChange(topo, mgr, key, changed, advance)
+		b.reportCommandChange(ctx, topo, mgr, key, e)
 	}
 }
 
-// reportCommandChange advances key's DataVersion once and marks changed
-// dirty; advance owes the advance with nothing to mark — a quieter
-// attribute whose report waits for its throttle — and nothing changed
-// without it moves nothing. A nil mgr advances without marking. matter.js advances the version at the commit
+// reportCommandChange settles what a command's end took from its commit: key's
+// DataVersion advances once, then the changed attributes are marked dirty and the
+// quieter ones looked at, whose throttle decides the mark. An advance may be owed
+// with nothing to mark — a quieter attribute whose server's report waits for its
+// throttle — and nothing changed moves nothing. A nil mgr advances without
+// marking. matter.js advances the version at the commit
 // that changed a value, a quieter one's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151).
-func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []datatype.AttributeID, advance bool) {
-	if len(changed) == 0 && !advance {
-		return
-	}
-	if topo != nil {
-		if ep := topo.FindByID(key.endpoint); ep != nil {
-			ep.BumpDataVersionOf(key.cluster)
+// effbe2151), and announces a change after its commit moved version and value
+// (:1424-1535). ctx is the command's, which the reports link to ([Bridge.mark]).
+func (b *Bridge) reportCommandChange(ctx context.Context, topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, e invokeEnd) {
+	advanced := make(map[datatype.ClusterID]struct{}, 1)
+	if len(e.changed) > 0 || e.advance {
+		if topo != nil {
+			if ep := topo.FindByID(key.endpoint); ep != nil {
+				ep.BumpDataVersionOf(key.cluster)
+			}
 		}
+		advanced[key.cluster] = struct{}{}
 	}
-	if mgr == nil {
-		return
+	if mgr != nil && len(e.changed) > 0 {
+		paths := make([]im.ConcreteAttributePath, len(e.changed))
+		for i, attr := range e.changed {
+			paths[i] = attributeOf(key.endpoint, key.cluster, attr)
+		}
+		b.mark(ctx, mgr, paths)
 	}
-	for _, attr := range changed {
-		mgr.OnAttributeChanged(im.ConcreteAttributePath{
-			Endpoint: key.endpoint, Cluster: key.cluster, Attribute: attr,
-			HasEndpoint: true, HasCluster: true, HasAttribute: true,
-		})
+	for _, qp := range e.quiet {
+		qp.check(ctx, advanced)
 	}
 }
 

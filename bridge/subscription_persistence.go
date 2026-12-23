@@ -106,11 +106,9 @@ type resumptionState struct {
 	// block is non-nil while ReestablishFormerSubscriptions runs.
 	block *peerBlockList
 
-	// initiated routes Secure-Channel replies on exchanges this node
-	// opened as CASE initiator: [HandshakeKey] (this node's ephemeral
-	// node id and the exchange id) → *initiatedExchange; the OTA link's
-	// secure exchanges share it under a secureExchangeKey.
-	initiated sync.Map
+	// handshakes routes the Secure Channel replies on the exchanges this node
+	// opened as CASE initiator, by its ephemeral node id and the exchange id.
+	handshakes table[HandshakeKey, *initiatedExchange]
 
 	// initiating are the CASE initiations this node runs ([Bridge.connectPeer]),
 	// each with its fabric, so a fabric update aborts the ones on its
@@ -332,12 +330,12 @@ func (b *Bridge) persistNext(ctx context.Context, m *subscription.Manager) bool 
 // A subscription of a PASE session, or one whose fabric or subject is
 // unknown, is not recorded.
 func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, subID uint32) {
-	raw, ok := b.reports.loadTarget(subID)
-	if !ok {
+	sub, err := m.Get(subID)
+	if err != nil {
 		return
 	}
-	target, ok := raw.(subTarget)
-	if !ok || target.subject.IsPASE() || target.subject.Fabric == 0 || target.subject.Fabric == endpoint.FabricIndexUnresolvable || target.subject.NodeID == 0 {
+	target, live := reportStateOf(sub).live()
+	if !live || target.subject.IsPASE() || target.subject.Fabric == 0 || target.subject.Fabric == endpoint.FabricIndexUnresolvable || target.subject.NodeID == 0 {
 		return
 	}
 	st, enabled := b.resumption.persistence()
@@ -347,8 +345,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 	// Checked under the lock the terminated hook also takes: a
 	// subscription terminated before this point is gone from the manager
 	// and is not written; one terminated after it is deleted again.
-	sub, err := m.Get(subID)
-	if err != nil {
+	if _, err := m.Get(subID); err != nil {
 		return
 	}
 	rec := sub.PeerSubscription(target.subject.FabricFiltered)

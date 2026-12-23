@@ -50,7 +50,7 @@ type ZonesConfig struct {
 	TwoDCartesianMax zmdef.TwoDCartesianVertexStruct
 	// Sensitivity is the value the host persisted, 1 to SensitivityMax
 	// (the model's constraint, zone-management.element.ts:58-59 at
-	// effbe2151); 0 starts at chip's 1 (ZoneManagementCluster.h:139).
+	// effbe2151); 0 starts at chip's 1 (ZoneManagementCluster.h:113).
 	Sensitivity uint8
 	// Zones and Triggers are the ones the host persisted, chip's LoadZones
 	// and LoadTriggers (ZoneManagementCluster.cpp:122-181). A zone ID used

@@ -317,10 +317,10 @@ const testparityPlannedRatchet = 2
 // cases ported on the update manager and the controller, one left:
 // 189 ported, 793 missing.
 // LevelControl's OnOffTransitionTime completes LevelControlServerTest.ts:
-// 190 ported, 791 missing.
+// 191 ported, 790 missing (with the wave's own).
 const (
-	testparityPortedRatchet  = 190
-	testparityMissingRatchet = 791
+	testparityPortedRatchet  = 191
+	testparityMissingRatchet = 790
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -466,7 +466,7 @@ const (
 // 881.
 // SwitchServerTest.ts's two resetState cases on the switch state lock
 // (by-design, BD-Matter-Switch-LockAsMutexAndOutbox): 883.
-const testparityLeftRatchet = 883
+const testparityLeftRatchet = 875
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

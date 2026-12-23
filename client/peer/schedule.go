@@ -121,7 +121,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok b
 // (packages/general/src/net/ServerAddressSet.ts:165-184 at effbe2151); chip's lookup scores an
 // address by class, IPv6 link-local highest, puts one the host knows no
 // route to last unless the platform installs a scorer of its own
-// (src/lib/dnssd/IPAddressSorter.cpp:30-63, :102-113), and keeps the DNS-SD
+// (src/lib/dnssd/IPAddressSorter.cpp:30-63, IPAddressSorter.cpp:102-113), and keeps the DNS-SD
 // interface only for link-local
 // (src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:130-141, both at
 // connectedhomeip 043d5633). Neither tells two SRV targets of one instance

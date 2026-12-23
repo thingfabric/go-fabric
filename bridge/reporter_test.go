@@ -8,43 +8,12 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
-
-// TestReporterTargetsRoundTrip locks in the Store / Load /
-// Delete cycle [Bridge.captureSubTarget] / [Bridge.reportSubscription]
-// / [Bridge.noteSubscriptionSendError] rely on to route ongoing
-// reports back to the subscribing peer.
-func TestReporterTargetsRoundTrip(t *testing.T) {
-	var r reporter
-	const subID = uint32(99)
-	want := subTarget{sessionID: 3, exchangeID: 5, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
-
-	if _, ok := r.loadTarget(subID); ok {
-		t.Fatal("unexpected hit on empty table")
-	}
-
-	r.storeTarget(subID, want)
-	raw, ok := r.loadTarget(subID)
-	if !ok {
-		t.Fatal("Load: not found after Store")
-	}
-	got, ok := raw.(subTarget)
-	if !ok {
-		t.Fatalf("value type = %T, want subTarget", raw)
-	}
-	if got.sessionID != want.sessionID || got.exchangeID != want.exchangeID || got.subject.Fabric != want.subject.Fabric {
-		t.Errorf("got = %+v, want %+v", got, want)
-	}
-
-	r.targetMap().Delete(subID)
-	if _, ok := r.loadTarget(subID); ok {
-		t.Error("entry still present after Delete")
-	}
-}
 
 // TestReporterUnderWriterPressure: the event hook the Bridge calls after
 // an event's fan-out runs with the reporter's leaf locks free, and
@@ -66,14 +35,14 @@ func TestReporterUnderWriterPressure(t *testing.T) {
 		for range 3 {
 			b.EmitEvent(context.Background(), 1, 0x0045, 0, nil, contract.EventPriorityInfo)
 		}
-		b.reports.storeTarget(subID, subTarget{sessionID: 3, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
-		b.noteSubscriptionSendError(subID, "report", errors.New("send"))
-		b.resetFailedUpdates(subID)
+		sub := b.plantTarget(subID, subTarget{sessionID: 3, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
+		b.noteSubscriptionSendError(sub, "report", errors.New("send"))
+		b.noteUpdateDelivered(sub, nil, time.Time{})
 		for range sendErrorRetryLimit + 1 {
-			b.noteSubscriptionSendError(subID, "report", errors.New("send"))
+			b.noteSubscriptionSendError(sub, "report", errors.New("send"))
 		}
 	})
-	if _, live := b.reports.loadTarget(subID); live {
+	if _, live := b.plantedTarget(subID); live {
 		t.Error("the routing target outlived the send-error cap")
 	}
 	if !b.reports.locksFree() {

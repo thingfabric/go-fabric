@@ -58,10 +58,10 @@ func TestCullUncommissioned(t *testing.T) {
 	if h.clock.armed() != 1 {
 		t.Fatal("the timer is not armed")
 	}
-	stale.updateRecord(func(rec *Record) { rec.Addresses[0].TTL = time.Second })
+	stale.updateRecord(context.Background(), func(rec *Record) { rec.Addresses[0].TTL = time.Second })
 	fresh, _ := r.ForDevice(t.Context(), device("FRESH", "[fd00::2]:5540"), "")
 	// The node's own lifespan is two minutes; its address lives longer.
-	fresh.updateRecord(func(rec *Record) { rec.TTL = 2 * time.Minute })
+	fresh.updateRecord(context.Background(), func(rec *Record) { rec.TTL = 2 * time.Minute })
 	h.tick()
 	if r.Get("peer1") != nil || r.Get("peer2") == nil {
 		t.Fatalf("after the first tick %v", ids(r.Nodes()))
@@ -104,7 +104,7 @@ func TestCullCommissioned(t *testing.T) {
 	h.seed(t, "peer3", busy, settings{})
 	h.seed(t, "peer4", Record{DiscoveredAt: now}, settings{}) // never located: no addresses
 	r := h.registry(t, nil)
-	op, err := r.registerOperation(r.Get("peer3"), opCommission)
+	h3, op, err := r.registerOperation(t.Context(), r.Get("peer3"), opCommission)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,11 +123,7 @@ func TestCullCommissioned(t *testing.T) {
 	if r.Get("peer4").Record().Addresses != nil {
 		t.Fatal("a node never located gained addresses")
 	}
-	p3 := r.Get("peer3")
-	r.mu.Lock()
-	delete(r.ops, p3)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(h3, op)
 	h.tick()
 	if len(r.Get("peer3").Record().Addresses) != 2 {
 		t.Fatal("the released node was not culled")
@@ -168,7 +164,7 @@ func TestForDevice(t *testing.T) {
 	if anon, _ := r.ForDevice(t.Context(), device("", "[fd00::2]:5540"), ""); anon == first {
 		t.Fatal("an anonymous device matched")
 	}
-	op, err := r.registerOperation(first, opDecommission)
+	held, op, err := r.registerOperation(t.Context(), first, opDecommission)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,22 +178,16 @@ func TestForDevice(t *testing.T) {
 		t.Fatal("ForDevice did not wait for the decommission")
 	case <-time.After(50 * time.Millisecond):
 	}
-	r.mu.Lock()
-	delete(r.ops, first)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(held, op)
 	if n := <-got; n != first {
 		t.Fatal("the kept node was not returned")
 	}
 	// A commission does not hold ForDevice back.
-	op, _ = r.registerOperation(first, opCommission)
+	held, op, _ = r.registerOperation(t.Context(), first, opCommission)
 	if n, _ := r.ForDevice(t.Context(), device("CAFE"), ""); n != first {
 		t.Fatal("a commission held ForDevice")
 	}
-	r.mu.Lock()
-	delete(r.ops, first)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(held, op)
 	_ = r.Close(t.Context())
 	if _, err := r.ForDevice(t.Context(), device("NEW"), ""); err == nil {
 		t.Fatal("ForDevice after Close")

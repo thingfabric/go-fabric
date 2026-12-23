@@ -13,8 +13,8 @@
 //
 // The start-up, write and restart cases (#4901) run DetectingServer,
 // whose detected hour format is 24Hr and detected calendar Gregorian
-// (:20-29), with its state set on the root (rootWith :31-33), and write as
-// a controller (writeAttribute :46-55). The Go server has no detection of
+// (TimeFormatLocalizationServerTest.ts:20-29), with its state set on the root (rootWith TimeFormatLocalizationServerTest.ts:31-33), and write as
+// a controller (writeAttribute TimeFormatLocalizationServerTest.ts:46-55). The Go server has no detection of
 // its own: the host passes the detected values as HourFormat and
 // ActiveCalendarType, so DetectingServer's start is a Go start with 24Hr
 // and Gregorian. A write is a MatterWrite on the built server; a restart
@@ -59,7 +59,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		return srv
 	}
 
-	// :74-78. DetectingServer.with() is the server without CalendarFormat
+	// TimeFormatLocalizationServerTest.ts:74-78. DetectingServer.with() is the server without CalendarFormat
 	// over the detected 24Hr; the Go form is NoFeatures with the host's
 	// detected HourFormat. matter.js asserts the hour format; the Go case
 	// adds the FeatureMap and the calendar attributes the server leaves out.
@@ -82,7 +82,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :80-85.
+	// TimeFormatLocalizationServerTest.ts:80-85.
 	t.Run("accepts valid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
@@ -94,7 +94,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :87-97.
+	// TimeFormatLocalizationServerTest.ts:87-97.
 	t.Run("rejects invalid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
@@ -151,7 +151,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// :99-105.
+	// TimeFormatLocalizationServerTest.ts:99-105.
 	t.Run("defaults to the detected hour format and calendar, listing the calendar as the only supported type", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
@@ -164,7 +164,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		checkSupported(t, srv, tfldef.CalendarTypeGregorian)
 	})
 
-	// :107-112.
+	// TimeFormatLocalizationServerTest.ts:107-112.
 	t.Run("treats an explicitly undefined SupportedCalendarTypes as unset", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting()
@@ -176,7 +176,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		checkSupported(t, srv, tfldef.CalendarTypeGregorian)
 	})
 
-	// :117-123. matter.js's detected Gregorian is not in the list, so it
+	// TimeFormatLocalizationServerTest.ts:117-123. matter.js's detected Gregorian is not in the list, so it
 	// takes the list's first; the Go server, with no detected value,
 	// takes the first of the list for an unset ActiveCalendarType.
 	t.Run("starts with a supported calendar when the detected calendar is not in the configured list", func(t *testing.T) {
@@ -190,7 +190,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		checkSupported(t, srv, tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeChinese)
 	})
 
-	// :160-168. matter.js asserts no reset warning; the Go constructor
+	// TimeFormatLocalizationServerTest.ts:160-168. matter.js asserts no reset warning; the Go constructor
 	// takes no logger and warns about nothing, so the case is the start
 	// itself: an unset calendar is no error and no replacement.
 	t.Run("logs nothing about a reset on a first start without an ActiveCalendarType", func(t *testing.T) {
@@ -202,7 +202,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :139-144.
+	// TimeFormatLocalizationServerTest.ts:139-144.
 	t.Run("builds SupportedCalendarTypes from a configured ActiveCalendarType", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting()
@@ -214,7 +214,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		checkSupported(t, srv, tfldef.CalendarTypeBuddhist)
 	})
 
-	// :170-176.
+	// TimeFormatLocalizationServerTest.ts:170-176.
 	t.Run("prefers the detected calendar when it is in the configured list", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
@@ -223,7 +223,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :178-188.
+	// TimeFormatLocalizationServerTest.ts:178-188.
 	t.Run("rejects a controller write of a calendar outside the supported list with CONSTRAINT_ERROR", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
@@ -235,7 +235,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :190-200.
+	// TimeFormatLocalizationServerTest.ts:190-200.
 	t.Run("accepts a controller write of a calendar in the supported list", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
@@ -247,7 +247,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :202-208.
+	// TimeFormatLocalizationServerTest.ts:202-208.
 	t.Run("stores HourFormat UseActiveLocale as written", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
@@ -259,7 +259,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :210-218.
+	// TimeFormatLocalizationServerTest.ts:210-218.
 	t.Run("rejects ActiveCalendarType UseActiveLocale while it is not a supported calendar", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
@@ -268,7 +268,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :220-239.
+	// TimeFormatLocalizationServerTest.ts:220-239.
 	t.Run("keeps written HourFormat and ActiveCalendarType across a restart", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting(tfldef.CalendarTypeGregorian, tfldef.CalendarTypeBuddhist)
@@ -298,7 +298,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :295-316. The overridden detected formats arrive as the host's
+	// TimeFormatLocalizationServerTest.ts:295-316. The overridden detected formats arrive as the host's
 	// configuration.
 	t.Run("uses the overridden detected formats of a derived type", func(t *testing.T) {
 		t.Parallel()
@@ -351,7 +351,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	})
 
 	// Go's own (decision 359): without the feature matter.js does not look
-	// at calendar state (:21-23); a calendar configured beside NoFeatures is
+	// at calendar state (TimeFormatLocalizationServerTest.ts:21-23); a calendar configured beside NoFeatures is
 	// refused, and HourFormat stays required.
 	t.Run("refuses a calendar configured beside NoFeatures", func(t *testing.T) {
 		t.Parallel()
@@ -368,7 +368,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 
 	// Go's own (BD-Matter-Localization-ConfiguredStartValueRefused): a
 	// configured calendar the configured list lacks is refused, where
-	// matter.js replaces it (:146-158).
+	// matter.js replaces it (TimeFormatLocalizationServerTest.ts:146-158).
 	t.Run("refuses a configured ActiveCalendarType that is not in the configured list", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian)

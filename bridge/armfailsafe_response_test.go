@@ -3,12 +3,14 @@
 
 package bridge
 
-// White-box test for rewriteInvokeResponseCommand — ADR-0013 Decision #4.
+// White-box test for wire.ResponseCommandOf — ADR-0013 Decision #4.
 // Lives in package bridge (not bridge_test) to access the unexported
-// rewriteInvokeResponseCommand helper.
+// wire.ResponseCommandOf helper.
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/wire"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -28,7 +30,7 @@ import (
 // and surfaced CHIP_ERROR_SCHEMA_MISMATCH (0x8E) even when the payload was
 // structurally valid.
 //
-// The fix lives in rewriteInvokeResponseCommand (bridge/fields_reader.go),
+// The fix lives in wire.ResponseCommandOf (cluster/wire/appcodec.go),
 // which is called for every InvokeResponseEntry before the response is
 // serialised. This test drives that function directly with all three
 // GeneralCommissioning response types and verifies that Path.Command is
@@ -80,7 +82,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 			}
 
 			// Apply the rewrite — this is the ADR-0013 D#4 fix.
-			rewriteInvokeResponseCommand(&ent)
+			wire.ResponseCommandOf(&ent)
 
 			// ADR-0013 D#4 invariant: Path.Command must be the response
 			// command ID, not the request command ID.
@@ -93,7 +95,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 }
 
 // TestRewriteInvokeResponseCommand_StatusEntryUnchanged verifies that
-// rewriteInvokeResponseCommand is a no-op for IsStatus==true entries.
+// wire.ResponseCommandOf is a no-op for IsStatus==true entries.
 // Status entries already carry the correct command ID per spec; mutating
 // them would break chip-tool's error-path parsing.
 func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
@@ -110,7 +112,7 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 		Status:   im.StatusIB{Status: contract.StatusUnsupportedCommand},
 	}
 
-	rewriteInvokeResponseCommand(&ent)
+	wire.ResponseCommandOf(&ent)
 
 	if ent.Path.Command != requestCmdID {
 		t.Errorf("status entry: Path.Command = 0x%02X, want 0x%02X (must be unchanged for IsStatus entries)",
@@ -119,7 +121,7 @@ func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 }
 
 // TestRewriteInvokeResponseCommand_NilResponseUnchanged verifies that
-// rewriteInvokeResponseCommand is a no-op when Response is nil (no
+// wire.ResponseCommandOf is a no-op when Response is nil (no
 // payload, status-only success path).
 func TestRewriteInvokeResponseCommand_NilResponseUnchanged(t *testing.T) {
 	t.Parallel()
@@ -136,7 +138,7 @@ func TestRewriteInvokeResponseCommand_NilResponseUnchanged(t *testing.T) {
 		IsStatus:    false,
 	}
 
-	rewriteInvokeResponseCommand(&ent)
+	wire.ResponseCommandOf(&ent)
 
 	if ent.Path.Command != requestCmdID {
 		t.Errorf("nil-response entry: Path.Command = 0x%02X, want 0x%02X (must be unchanged when Response is nil)",

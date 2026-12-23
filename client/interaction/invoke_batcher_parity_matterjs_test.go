@@ -106,9 +106,9 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("commands without options share a batch (characterization)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInvokeTest.ts:734-751, and "executes commands via the
-			// batcher" (:168-195): two commands of one tick go as one
-			// InvokeRequest, each numbered by its CommandRef, and each caller
+			// ClientInvokeTest.ts:736-753, and "executes commands via the
+			// batcher" (ClientInvokeTest.ts:168-195): two commands of one tick go in one
+			// message, each numbered by its CommandRef, and each caller
 			// gets its own answer.
 			s, c := batchingPair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
@@ -130,7 +130,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("requires MockTime.resolve for batched commands (non-root endpoints)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :197-231: a batched command waits for the batch timer.
+			// ClientInvokeTest.ts:197-231: a batched command waits for the batch timer.
 			s, c := batchingPair(t, 10)
 			done := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
 			queued(t, c, 1)
@@ -150,7 +150,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("bypasses batching when maxPathsPerInvoke is 1", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :233-247: the command goes at once, no timer.
+			// ClientInvokeTest.ts:233-247: the command goes at once, no timer.
 			s, c := batchingPair(t, 1)
 			done := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
 			ciRefLess(t, s, s.next(t))
@@ -163,8 +163,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("batches different commands together while splitting duplicates", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :382-415 and "splits duplicate command paths into separate
-			// batches" (:973-1003): on, toggle, on — the second on goes into a
+			// ClientInvokeTest.ts:382-415 and "splits duplicate command paths into
+			// separate batches" (ClientInvokeTest.ts:975-1005): on, toggle, on — the second on goes into a
 			// batch of its own, after the first.
 			s, c := batchingPair(t, 10)
 			chs := make([]<-chan invokeResult, 0, 3)
@@ -187,7 +187,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("correctly splits different-path commands when maxPathsPerInvoke is 2", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :935-971 with a limit the batcher can use: three commands of one
+			// ClientInvokeTest.ts:937-973 with a limit the batcher can use: three commands of one
 			// batch go as a part of two (numbered) and a part of one
 			// (ref-less), each request with only its own commands.
 			s, c := batchingPair(t, 2)
@@ -215,7 +215,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("rejects pending commands when batcher is closed", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :314-345: Close rejects the queued commands with the close
+			// ClientInvokeTest.ts:314-345: Close rejects the queued commands with the close
 			// reason, nothing is sent.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
@@ -238,8 +238,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("bypasses batching for timed invoke requests", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :347-380 and "timed command goes out alone after a TimedRequest"
-			// (:578-594).
+			// ClientInvokeTest.ts:347-380 and "timed command goes out alone after a
+			// TimedRequest" (ClientInvokeTest.ts:580-596).
 			s, c := batchingPair(t, 10)
 			plain := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
 			queued(t, c, 1)
@@ -306,17 +306,19 @@ func TestInvokeBatcherParity(t *testing.T) {
 	})
 	t.Run("per-request options never join a batch", func(t *testing.T) {
 		t.Parallel()
-		// :543-576 (sendDirect), "command with suppressResponse goes out
-		// alone" (:596-610), "command with its own MRP delay keeps it"
-		// (:698-713), "direct invoke keeps its expected processing time"
-		// (:867-882) and "does not batch L commands" of
+		// ClientInvokeTest.ts:544-578 (sendDirect), "command with
+		// suppressResponse goes out alone" (ClientInvokeTest.ts:598-612),
+		// "command with its own MRP delay keeps it"
+		// (ClientInvokeTest.ts:700-715), "direct invoke keeps its expected
+		// processing time" (ClientInvokeTest.ts:869-884) and "does not batch L commands" of
 		// InvokeLargeMessageTest.ts: a command that sets an option the
 		// batch request does not rebuild goes at once and on its own
 		// (isBatchable, ClientInteraction.ts:204-235), and the option
 		// reaches its InvokeRequest. The interactionModelRevision row is
-		// matter.js's fallback − 1 (:549-552): one below this module's
-		// default; the delayReportData row is :557. The beforeDispatch row
-		// (:554) is a register left: a server-only field (Invoke.ts:53-57).
+		// matter.js's fallback − 1 (ClientInvokeTest.ts:548-551): one below
+		// this module's default; the delayReportData row is
+		// ClientInvokeTest.ts:557. The beforeDispatch row
+		// (ClientInvokeTest.ts:554) is a register left: a server-only field (Invoke.ts:53-57).
 		delay := 3 * time.Second
 		large := true
 		rows := []struct {
@@ -393,9 +395,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("command without an endpoint never joins a batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :632-650 by meaning: a Go invoke names a concrete path, and the
+			// ClientInvokeTest.ts:634-652 by meaning: a Go invoke names a concrete path, and the
 			// one isBatchable keeps out with it is endpoint 0, the root
-			// endpoint (ClientInteraction.ts:205, :208).
+			// endpoint (ClientInteraction.ts:205,
+			// ClientInteraction.ts:208).
 			s, c := batchingPair(t, 10)
 			done := ciInvoke(context.Background(), c, ciPath(0, ciToggle), batched())
 			ciRefLess(t, s, s.next(t))
@@ -405,7 +408,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("abort and network do not keep a command out of the batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :652-670: a cancelable context and a network join the batch of
+			// ClientInvokeTest.ts:654-672: a cancelable context and a network join the batch of
 			// that network's lane.
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
@@ -426,7 +429,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("command with options goes out alone and ahead of the batch invoked before it", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :753-771.
+			// ClientInvokeTest.ts:755-773.
 			s, c := batchingPair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
 			queued(t, c, 1)
@@ -448,8 +451,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("commands for different networks go into separate batches", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :773-788, and "batches for different networks do not wait on
-			// each other" (:790-806): the lane of one network flushes at its
+			// ClientInvokeTest.ts:775-790, and "batches for different networks do
+			// not wait on each other" (ClientInvokeTest.ts:792-808): the lane of one network flushes at its
 			// own deadline.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
@@ -492,7 +495,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("stops the batch exchange of a command whose acting context aborts", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :884-933: the batch of one abandoned command stops its exchange.
+			// ClientInvokeTest.ts:886-935: the batch of one abandoned command stops its exchange.
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -562,7 +565,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("command queued while the interaction closes is rejected with the close reason", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInvokeTest.ts:832-865: the connect the batcher awaits
+			// ClientInvokeTest.ts:834-867: the connect the batcher awaits
 			// before it queues the command is held, the interaction closes
 			// meanwhile and the connect is released — the command is
 			// rejected with the close reason and no invoke exchange opens.
@@ -588,7 +591,7 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("only a non-default interaction model revision keeps a command out of the batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :612-630: two commands naming the default revision share a
+			// ClientInvokeTest.ts:614-632: two commands naming the default revision share a
 			// batch, the one naming default − 1 goes on its own — isBatchable
 			// blocks a revision only when it is set and not the default
 			// (ClientInteraction.ts:215-217). matter.js's default is
@@ -624,9 +627,9 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("command with an address override keeps it", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :715-732: a command with an address override goes on its own
+			// ClientInvokeTest.ts:717-734: a command with an address override goes on its own
 			// (ClientInteraction.ts:229) and its exchange carries the
-			// override (:1279, ClientRequest.ts:34-40); the batched command
+			// override (ClientInteraction.ts:1279, ClientRequest.ts:34-40); the batched command
 			// goes to the session's address. matter.js overrides with the
 			// peer's own address; another port here makes the override
 			// observable on the datagram.
@@ -654,10 +657,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("command without a network and one naming the default network share a batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :811-830: an interaction constructed with network "unlimited"
+			// ClientInvokeTest.ts:813-832: an interaction constructed with network "unlimited"
 			// puts a command without one in the lane of that network
 			// (`request.network ?? this.#network`, ClientInteraction.ts:775),
-			// and its exchange takes the network (:1250).
+			// and its exchange takes the network (ClientInteraction.ts:1275).
 			s := newScriptedWith(t, &sessionparams.Parameters{MaxPathsPerInvoke: 10})
 			p, networks := interaction.RecordNetworks(interaction.SessionProvider(s.mgr, s.session))
 			c := interaction.Bind(p, interaction.Config{Clock: s.clock, Network: "unlimited"})
@@ -687,7 +690,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 	t.Run("aborts an in-flight batch on close instead of awaiting its response", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteractionInvokeTest.ts:416-434.
+			// ClientInteractionInvokeTest.ts:456-474.
 			s, c := batchingPair(t, 10)
 			done := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
 			queued(t, c, 1)
@@ -703,7 +706,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 	t.Run("rejects commands queued behind an in-flight batch with the close reason", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :609-631: the second batch (the duplicate path) is rejected with
+			// ClientInteractionInvokeTest.ts:649-671: the second batch (the duplicate path) is rejected with
 			// the close reason without being sent.
 			s, c := batchingPair(t, 10)
 			first := ciInvoke(context.Background(), c, ciPath(1, ciToggle), batched())
@@ -725,7 +728,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 	t.Run("throws when invoked with an already-aborted signal, before sending anything", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :557-582 on the batched path (ClientInteraction.ts:759-761).
+			// ClientInteractionInvokeTest.ts:597-622 on the batched path (ClientInteraction.ts:759-761).
 			s, c := batchingPair(t, 10)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -741,9 +744,9 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 }
 
 // TestInvokeNetworkParity covers ClientInvokeTest.ts's network propagation
-// cases (:417-541 at effbe2151): the network of an invoke reaches the
+// cases (ClientInvokeTest.ts:417-541 at effbe2151): the network of an invoke reaches the
 // exchange on the direct, the batched and the split path. matter.js spies
-// NetworkProfiles.select (:421-436); the provider here records the network
+// NetworkProfiles.select (ClientInvokeTest.ts:421-436); the provider here records the network
 // of every exchange it initiates (interaction.RecordNetworks), the
 // options a peer provider hands NetworkProfiles.Select
 // (provider.go peerProvider.InitiateExchange). matter.js's "unlimited"
@@ -779,7 +782,7 @@ func TestInvokeNetworkParity(t *testing.T) {
 	t.Run("direct invoke (#invokeSingle) propagates network to exchange", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :438-466: two concurrent invokes with batching off go on two
+			// ClientInvokeTest.ts:438-466: two concurrent invokes with batching off go on two
 			// exchanges, each on the request's network.
 			s, c, networks := pair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), unlimited(interaction.InvokeOptions{NoBatch: true}))
@@ -796,8 +799,9 @@ func TestInvokeNetworkParity(t *testing.T) {
 	t.Run("batched invoke (#invokeWithBatching) propagates network to exchange", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :468-492: on and toggle share one batch exchange, on the
-			// network of their lane (ClientInteraction.ts:775, :968-972).
+			// ClientInvokeTest.ts:468-492: on and toggle share one batch exchange, on the
+			// network of their lane (ClientInteraction.ts:775,
+			// ClientInteraction.ts:968-972).
 			s, c, networks := pair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), unlimited(batched()))
 			queued(t, c, 1)
@@ -814,7 +818,7 @@ func TestInvokeNetworkParity(t *testing.T) {
 	t.Run("split invoke (#invokeWithSplitting) propagates network to each exchange", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// :494-540: two commands of one request against MaxPathsPerInvoke
+			// ClientInvokeTest.ts:494-540: two commands of one request against MaxPathsPerInvoke
 			// 1 go on two exchanges (ClientInteraction.ts:678-710), each on
 			// the request's network.
 			s, c, networks := pair(t, 1)

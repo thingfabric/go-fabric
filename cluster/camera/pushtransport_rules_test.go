@@ -417,7 +417,7 @@ func TestPushAttachTLS(t *testing.T) {
 // beside the other list. Mirrors connectedhomeip
 // src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h:430-457
 // at 043d5633 (TransportOptionsStorage copies the request's lists stream by
-// stream) and :495-506, :539-550 (a list with no stream is cleared, not set
+// stream) and push-av-stream-transport-storage.h:495-506, push-av-stream-transport-storage.h:539-550 (a list with no stream is cleared, not set
 // empty).
 func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)

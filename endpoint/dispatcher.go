@@ -1326,7 +1326,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 		// for it: the read failed, the attribute exists (decision A34).
 		// chip encodes a failed ReadAttribute of an attribute its metadata
 		// holds as that path's status (src/app/reporting/Engine.cpp:181,
-		// :498 at 043d5633), a non-IM error as Status::Failure
+		// Engine.cpp:498 at 043d5633), a non-IM error as Status::Failure
 		// (src/protocols/interaction_model/StatusCode.cpp:62); matter.js
 		// answers a read that throws with Status.Failure
 		// (packages/protocol/src/interaction/InteractionMessenger.ts:439-472
@@ -1774,8 +1774,8 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 //
 // An attribute that is not writable needs View only as well: both
 // references answer UNSUPPORTED_WRITE between the View pass and the
-// write-privilege pass (AttributeWriteResponse.ts:222, :238-241, :243-248 at
-// effbe2151; chip src/app/WriteHandler.cpp:776, :789-790, :793-794 at
+// write-privilege pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
+// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794 at
 // 043d5633 — a read-only attribute has no write privilege there at all), so
 // a subject that may view the cluster learns that the attribute is
 // read-only whatever else it may do. Before, such a subject was answered

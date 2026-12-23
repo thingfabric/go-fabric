@@ -257,15 +257,15 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // Close reports — is still running when Close returns, and returns into
 // a server that is closed. The countdown's goroutine is never inside the
 // host's code, so a handler that is slow, or that waits for a lock the
-// closing goroutine holds, cannot hold Close.
+// closing goroutine holds, does not delay it.
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/identify/IdentifyServer.ts:134-138 at
 // effbe2151 ([Symbol.asyncDispose] → #emitStop, :118-123), which stops
 // the identify timer when the behavior — and with it the endpoint — is
 // destroyed and emits stopIdentifying iff a startIdentifying was emitted
-// without a stop (awaitsStop, lock-free so closing does not wait for an
-// unfinished transaction, :187-191), without touching identifyTime
+// without a stop (awaitsStop, IdentifyServer.ts:187-191, read without the lock
+// an unfinished transaction may hold), without touching identifyTime
 // (F-db021da0-9; IdentifyServerTest.ts "stops identifying at close when
 // the start has not finished its commit").
 func (i *Identify) Close() {
@@ -408,7 +408,7 @@ var (
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
 // countdown reaching zero reports IdentifyTime, the one edge of the
-// countdown matter.js reports — only the countdown's own steps are quiet,
+// countdown matter.js reports — its steps are quiet
 // unless they reach 0 or start from 0, and every other change of
 // IdentifyTime reports at once (IdentifyServer.ts:46-57 at effbe2151). A
 // controller's write and the Identify and TriggerEffect commands are
@@ -696,8 +696,8 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 }
 
 // triggerEffect is the TriggerEffect command. While the server identifies
-// (IdentifyTime above 0) the effect acts on the countdown as the CHIP SDK
-// does: FinishEffect sets IdentifyTime to 1, so the countdown ends at its
+// (IdentifyTime above 0) an effect works on the countdown, as in the CHIP
+// SDK. FinishEffect sets IdentifyTime to 1, so the countdown ends at its
 // next step, and StopEffect sets it to 0 — neither reaches the host as an
 // effect; FinishEffect calls the host not at all, StopEffect tells it to
 // stop (MatterIdentify with 0). Any other effect tells the host to stop,
@@ -824,8 +824,8 @@ const identifyFieldIdentifyTime uint8 = 0
 // The bridge decodes a real Identify into the generated IdentifyRequest
 // (a missing or out-of-range IdentifyTime is answered INVALID_COMMAND /
 // CONSTRAINT_ERROR there, as matter.js's request schema answers it); the
-// tag-keyed map of the generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
+// tag-keyed map of the generic salvage path (cluster/wire
+// DecodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
 // uint32 / uint16 are what a host that decoded the payload itself hands
 // over. nil is 0, the spec's "clear identify"; a value out of range or of
 // another type is refused with the status below, for the attribute write

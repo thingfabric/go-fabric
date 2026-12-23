@@ -32,8 +32,8 @@ import (
 // with the Thread feature over a Thread Border Router's
 // [tbrmdef.BorderRouter], the one cluster/threadbr's management server
 // manages. Both clusters then reflect one network, as the border router's
-// device type demands of an endpoint that also supports the secondary
-// network interface device type (matter.js
+// device type demands of an endpoint that is a secondary network
+// interface too (matter.js
 // packages/node/src/devices/thread-border-router.ts:34-39 at effbe2151;
 // ADR 0027 decision 3). MaxNetworks is 1.
 //
@@ -41,7 +41,7 @@ import (
 // which the Wi-Fi server shares; here are the one staged network with its
 // backup and the border router
 // (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp of
-// connectedhomeip at 043d5633, GTD below). ScanNetworks has no radio scan to
+// connectedhomeip at 043d5633). ScanNetworks has no radio scan to
 // run: it answers the border router's own network from its active dataset
 // (ADR 0027 owner decision 3).
 type ThreadNetworkCommissioning struct {
@@ -50,9 +50,9 @@ type ThreadNetworkCommissioning struct {
 	br            tbrmdef.BorderRouter
 	threadVersion uint16
 
-	// staging is mStagingNetwork (GTD :38-44): the network the commands
+	// staging is mStagingNetwork (GenericNetworkCommissioningThreadDriver.cpp:38-44): the network the commands
 	// edit, attached by ConnectNetwork. backup is the fail-safe's copy
-	// (FailSafeNetworkConfig, BackupConfiguration GTD :301-315), nil for
+	// (FailSafeNetworkConfig, BackupConfiguration GenericNetworkCommissioningThreadDriver.cpp:301-315), nil for
 	// none.
 	staging []byte
 	backup  []byte
@@ -81,14 +81,14 @@ var threadNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection
 
 // threadCapabilities is SupportedThreadFeatures of a border router: a
 // border-router-capable full Thread device that can route
-// (GetSupportedThreadFeatures, GTD :387-398, with
+// (GetSupportedThreadFeatures, GenericNetworkCommissioningThreadDriver.cpp:387-398, with
 // CHIP_DEVICE_CONFIG_THREAD_BORDER_ROUTER and _FTD set).
 const threadCapabilities = netcommdef.ThreadCapabilitiesIsBorderRouterCapable |
 	netcommdef.ThreadCapabilitiesIsRouterCapable | netcommdef.ThreadCapabilitiesIsFullThreadDevice
 
 // NewThreadNetworkCommissioning returns the Thread NetworkCommissioning
 // server: the staged network is the border router's active dataset (Init
-// reads the provision, GTD :46-50), the last networking status, network
+// reads the provision, GenericNetworkCommissioningThreadDriver.cpp:46-50), the last networking status, network
 // id and connect error null. A failed read of the Thread version or the
 // active dataset is the error, unless the border router does not serve
 // it ([errors.ErrUnsupported]).
@@ -169,7 +169,7 @@ func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []da
 }
 
 // probe reads the border router's interface and, as
-// ThreadNetworkIterator::Next's connected (GTD :359-385), whether the
+// ThreadNetworkIterator::Next's connected (GenericNetworkCommissioningThreadDriver.cpp:359-385), whether the
 // staged network is connected: the border router is attached and its
 // active dataset names the same Extended PAN ID. A border router that
 // does not answer is neither enabled nor connected. It runs without the
@@ -206,7 +206,7 @@ func extPANIDOf(ds []byte) ([]byte, bool) {
 }
 
 // networksLocked implements netcommBackend: the staged network with its
-// Extended PAN ID as the network id (GTD :354-385).
+// Extended PAN ID as the network id (GenericNetworkCommissioningThreadDriver.cpp:354-385).
 func (n *ThreadNetworkCommissioning) networksLocked() spec.List[netcommdef.NetworkInfoStruct] {
 	out := spec.List[netcommdef.NetworkInfoStruct]{}
 	if xp, ok := extPANIDOf(n.staging); ok {
@@ -229,7 +229,7 @@ func (n *ThreadNetworkCommissioning) readOwnLocked(attrID datatype.AttributeID) 
 // errThreadInterfaceEnabled refuses an InterfaceEnabled write: the
 // border router's Thread interface is switched by the border router's
 // own management, not through this cluster — chip's driver switches its
-// in-process stack (SetEnabled, GTD :252-266), and the module wraps no
+// in-process stack (SetEnabled, GenericNetworkCommissioningThreadDriver.cpp:252-266), and the module wraps no
 // mutating border-router operation outside the fail-safe-guarded dataset
 // path (ADR 0027 decision 4).
 var errThreadInterfaceEnabled = errors.New("core: the border router's Thread interface is not switched through NetworkCommissioning")
@@ -250,7 +250,7 @@ func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datat
 	return nil, nil
 }
 
-// backupLocked is BackupConfiguration (GTD :301-315): the staged network
+// backupLocked is BackupConfiguration (GenericNetworkCommissioningThreadDriver.cpp:301-315): the staged network
 // as it was when the fail-safe's first change came, once.
 func (n *ThreadNetworkCommissioning) backupLocked() {
 	if n.backup == nil {
@@ -258,7 +258,7 @@ func (n *ThreadNetworkCommissioning) backupLocked() {
 	}
 }
 
-// matchLocked is MatchesNetworkId (GTD :284-299): NetworkIDNotFound for
+// matchLocked is MatchesNetworkId (GenericNetworkCommissioningThreadDriver.cpp:284-299): NetworkIDNotFound for
 // an uncommissioned staged network or another Extended PAN ID.
 func (n *ThreadNetworkCommissioning) matchLocked(id []byte) netcommdef.NetworkCommissioningStatusEnum {
 	xp, ok := extPANIDOf(n.staging)
@@ -323,7 +323,7 @@ func (n *ThreadNetworkCommissioning) add(ctx context.Context, cmdID datatype.Com
 	return resp, true, err
 }
 
-// addOrUpdate stages a dataset (GTD :156-176): one that does not frame or
+// addOrUpdate stages a dataset (GenericNetworkCommissioningThreadDriver.cpp:156-176): one that does not frame or
 // is not commissioned is OutOfRange; a staged network of another Extended
 // PAN ID is BoundsExceeded, as there is room for one; otherwise the staged
 // network is backed up and replaced.
@@ -348,7 +348,7 @@ func (n *ThreadNetworkCommissioning) addOrUpdate(ctx context.Context, req netcom
 	})
 }
 
-// removeLocked implements netcommBackend (GTD :178-191).
+// removeLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:178-191).
 func (n *ThreadNetworkCommissioning) removeLocked(id []byte) (int, netcommdef.NetworkCommissioningStatusEnum) {
 	status := n.matchLocked(id)
 	if statusOK(status) {
@@ -358,7 +358,7 @@ func (n *ThreadNetworkCommissioning) removeLocked(id []byte) (int, netcommdef.Ne
 	return 0, status
 }
 
-// reorderLocked implements netcommBackend (GTD :193-203): the one network
+// reorderLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:193-203): the one network
 // has the index 0, and stays.
 func (n *ThreadNetworkCommissioning) reorderLocked(id []byte, index int) netcommdef.NetworkCommissioningStatusEnum {
 	status := n.matchLocked(id)
@@ -368,7 +368,7 @@ func (n *ThreadNetworkCommissioning) reorderLocked(id []byte, index int) netcomm
 	return status
 }
 
-// connectLocked implements netcommBackend (GTD :205-250): the network is
+// connectLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:205-250): the network is
 // backed up and the border router attaches it. A failed attach is
 // UnknownError with the error value 0 (owner decision 673); the staged
 // network and its backup stay until the fail-safe ends.
@@ -415,15 +415,15 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
-// (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995; GTD
-// :101-110).
+// (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995;
+// GenericNetworkCommissioningThreadDriver.cpp:101-110).
 func (n *ThreadNetworkCommissioning) OnCommissioningComplete(_ context.Context, _ datatype.FabricIndex) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.backup = nil
 }
 
-// revertLocked implements netcommBackend (GTD :112-154): the staged network
+// revertLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:112-154): the staged network
 // is the backup again and the border router attaches it — an empty one
 // clears the active dataset, as chip attaches an empty one. Without a backup
 // nothing changed, and only the link is read again. The backup goes either
@@ -434,7 +434,7 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(_ context.Context, 
 // restored network as not connected: connectedhomeip ignores the result of
 // the revert and drops the backup too
 // (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1006
-// at 043d5633, GTD :150-153).
+// at 043d5633, GenericNetworkCommissioningThreadDriver.cpp:150-153).
 func (n *ThreadNetworkCommissioning) revertLocked(bool) (settle func(ctx context.Context) (moved func() []datatype.AttributeID)) {
 	backup := n.backup
 	n.backup = nil

@@ -94,16 +94,6 @@ type SceneEntry struct {
 	Values         []SceneClusterValues `json:"values"`
 }
 
-// SceneInfoStruct is one entry of FabricSceneInfo (§1.4.7.2).
-type SceneInfoStruct struct {
-	SceneCount        uint8
-	CurrentScene      uint8
-	CurrentGroup      datatype.GroupID
-	SceneValid        bool
-	RemainingCapacity uint8
-	FabricIndex       datatype.FabricIndex
-}
-
 // ScenesState is an endpoint's scene table and scene info: the server is
 // rebuilt per dispatch, the state outlives it. A state built over a store
 // ([ScenesStateConfig].Load and Save) loads the table from it and stores every
@@ -178,8 +168,8 @@ func (st *ScenesState) update(ctx context.Context, f func()) {
 
 // infos is the FabricSceneInfo entry of every fabric that has a scene or a
 // current one. Caller holds mu.
-func (st *ScenesState) infos() map[datatype.FabricIndex]SceneInfoStruct {
-	out := make(map[datatype.FabricIndex]SceneInfoStruct, len(st.current))
+func (st *ScenesState) infos() map[datatype.FabricIndex]scenesdef.SceneInfoStruct {
+	out := make(map[datatype.FabricIndex]scenesdef.SceneInfoStruct, len(st.current))
 	for _, fabric := range st.fabrics() {
 		out[fabric] = st.infoOf(fabric)
 	}
@@ -439,13 +429,13 @@ func (st *ScenesState) countFor(fabric datatype.FabricIndex) int {
 }
 
 // infoOf is the fabric's FabricSceneInfo entry. Caller holds mu.
-func (st *ScenesState) infoOf(fabric datatype.FabricIndex) SceneInfoStruct {
+func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoStruct {
 	cur, ok := st.current[fabric]
 	if !ok {
 		cur = sceneRef{group: scenesUndefinedGroup, scene: scenesUndefinedSceneID}
 	}
 	count := st.countFor(fabric)
-	return SceneInfoStruct{
+	return scenesdef.SceneInfoStruct{
 		SceneCount:        uint8(min(count, 255)), //nolint:gosec // bounded
 		CurrentScene:      cur.scene,
 		CurrentGroup:      cur.group,
@@ -460,11 +450,11 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) SceneInfoStruct {
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
 // at effbe2151 (#remainingCapacityForFabric, #4963), which AddScene
-// (:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (:479) read
+// (ScenesManagementServer.ts:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (ScenesManagementServer.ts:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
-// asserts. A change by one fabric moves the others' capacity
-// (:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
+// asserts. When one fabric adds or removes, the others' capacity moves
+// (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
 // reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)
@@ -905,7 +895,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
 		// at 043d5633 (the FabricSceneInfo encoder returns the scene
 		// table's GetRemainingCapacity error) and
-		// src/app/storage/FabricTableImpl.ipp:578-581, :596-597 (a storage
+		// src/app/storage/FabricTableImpl.ipp:578-581, FabricTableImpl.ipp:596-597 (a storage
 		// error is returned; only NOT_FOUND reads as an empty fabric).
 		// matter.js models no unloaded table.
 		if !st.isLoaded() {
@@ -939,7 +929,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		}
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		out := []SceneInfoStruct{}
+		out := []scenesdef.SceneInfoStruct{}
 		for _, f := range fabrics {
 			if filtered && f != fabric {
 				continue
@@ -1065,7 +1055,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// which a group message, answered by no response, cannot tell apart —
 	// either way nothing changes.
 	if contract.SubjectOf(ctx).IsGroup() && slices.Contains(cmd.groups, 0) {
-		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: GroupID cannot be 0 in a group message")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: a group message with GroupID 0")
 	}
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would

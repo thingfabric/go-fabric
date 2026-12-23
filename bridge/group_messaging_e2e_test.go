@@ -568,11 +568,12 @@ func TestGroupMessageArrivesOverRealMulticast(t *testing.T) {
 // bridge would.
 type lockingMember struct {
 	*fakeMulticastMember
-	b *Bridge
+	b      *Bridge
+	socket func() *groupSocket
 }
 
 func (m lockingMember) LeaveGroup(ip net.IP) error {
-	m.b.groups.probeLock() // taking the lock is the test
+	m.b.groups.probeLock(m.socket()) // taking the lock is the test
 	return m.fakeMulticastMember.LeaveGroup(ip)
 }
 
@@ -585,7 +586,9 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		gh := newGroupsHarness(t, 1)
 		fake := &fakeMulticastMember{joined: map[string]bool{}}
-		gh.bridge.startGroupNetworking(lockingMember{fake, gh.bridge})
+		var socket *groupSocket
+		gh.bridge.startGroupNetworking(lockingMember{fake, gh.bridge, func() *groupSocket { return socket }})
+		socket = gh.bridge.groups.started()
 		gh.bridge.AttachGroupMessaging(gh.groups)
 		gh.provisionGroup(t, 0x01A1, bytes.Repeat([]byte{0xA1}, 16), 0x0101, "", gh.lampIDs()...)
 		if got := fake.addresses(); len(got) != 1 {

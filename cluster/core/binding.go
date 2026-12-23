@@ -155,7 +155,7 @@ const (
 // Binding::Table::kMaxBindingEntries, CHIP_CONFIG_MAX_BINDING_ENTRIES_PER_FABRIC
 // (4) times CHIP_CONFIG_MAX_FABRICS (16)
 // (src/app/clusters/bindings/binding-table.h:135-136,
-// src/lib/core/CHIPConfig.h:1149 and :799 at 043d5633). connectedhomeip's
+// src/lib/core/CHIPConfig.h:1149 and CHIPConfig.h:799 at 043d5633). connectedhomeip's
 // table is the node's; this bound is each endpoint's server's. The
 // definition gives the list no maximum (constraint "desc", matter.js
 // packages/model/src/standard/elements/binding.element.ts:23 at effbe2151).
@@ -457,8 +457,7 @@ func (w bindingWriter) apply(before, list []bindingdef.TargetStruct) ([]bindingd
 // decode is a written value as the server's entries, each of the writer's
 // fabric, checked against the definition.
 func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
-	// The generated decoder hands the list as spec.List (decodeAttrBinding);
-	// the bridge's write path delivers it that way.
+	// The generated decoder hands the list as spec.List (decodeAttrBinding).
 	if l, ok := value.(spec.List[bindingdef.TargetStruct]); ok {
 		value = []bindingdef.TargetStruct(l)
 	}

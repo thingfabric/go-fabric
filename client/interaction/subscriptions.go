@@ -21,10 +21,10 @@ type SubscriptionsConfig struct {
 	Clock clock.Clock
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
-	// ReportStarted is called when a report the peer pushes starts
-	// arriving on one of its subscriptions, with the session it arrived
-	// over; a priming report does not call it, and a panic in it is
-	// logged and contained. ctx is the handler base
+	// ReportStarted is called with the first message of a report on an
+	// established subscription, before the rest of its chunks, and gets the
+	// session of that message. The report that answers a SubscribeRequest is
+	// none of these. A panic in it is logged and contained. ctx is the handler base
 	// (BaseContext without its cancellation), as for the callbacks of a
 	// [SubscribeRequest].
 	ReportStarted func(ctx context.Context, s *exchange.Session)

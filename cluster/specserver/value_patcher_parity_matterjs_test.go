@@ -185,8 +185,8 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 	})
 
 	t.Run("applies a fallback in the units the datatype encodes", func(t *testing.T) {
-		// The schema states 26°C; state carries the wire units of the
-		// temperature datatype.
+		// 26 °C is the default; a temperature is held in hundredths of a
+		// degree.
 		if got := patchPreset(t, tstatdef.FeatureCooling); got.CoolingSetpoint == nil || *got.CoolingSetpoint != 2600 {
 			t.Fatalf("CoolingSetpoint %v; want 2600", got.CoolingSetpoint)
 		}

@@ -116,14 +116,14 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 			}
 		})
 		var subID uint32
-		b.reports.targetMap().Range(func(k, _ any) bool {
+		b.reports.rangeTargets(func(k, _ any) bool {
 			subID, _ = k.(uint32)
 			return false
 		})
 		if subID == 0 {
 			t.Fatal("no subscription was routed")
 		}
-		sub := &subscription.Subscription{ID: subID}
+		sub := b.subscriptionByID(subID)
 
 		for range 2 {
 			pass("an attribute report", func() { b.reportSubscription(context.Background(), sub, surfacePaths()) })

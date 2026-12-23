@@ -131,8 +131,8 @@ const (
 )
 
 // TestCommissionerControlCASEOnly: both commands over PASE, a group or a
-// session without a subject are UNSUPPORTED_ACCESS (CCC:141-148,
-// :196-201; TC_CCTRL_2_2.py steps 7-8).
+// session without a subject are UNSUPPORTED_ACCESS (CommissionerControlCluster.cpp:141-148,
+// CommissionerControlCluster.cpp:196-201; TC_CCTRL_2_2.py steps 7-8).
 func TestCommissionerControlCASEOnly(t *testing.T) {
 	t.Parallel()
 	h := newCCHarness(t, nil)
@@ -157,7 +157,7 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 			t.Errorf("%s CommissionNode: %v", name, err)
 		}
 	}
-	// ResponseTimeoutSeconds is checked before the session (CCC:189-201).
+	// ResponseTimeoutSeconds is checked before the session (CommissionerControlCluster.cpp:189-201).
 	for _, timeout := range []uint16{29, 121} {
 		if _, err := h.commission(contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
 			s := contract.SubjectOf(caseCtx(clientNode))
@@ -178,13 +178,13 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 // TestCommissionerControlApproved: the request is answered SUCCESS at
 // once, the approver asked with the request, the client's node id and the
 // fabric; its approval is a SUCCESS event on the server's endpoint
-// (CCD:79-83). CommissionNode then refuses an unknown request id, another
+// (CommissionerControlDelegate.cpp:79-83). CommissionNode then refuses an unknown request id, another
 // client and another fabric with FAILURE and keeps the request
-// (CCD:139-145, TC_CCTRL_2_2.py step 14), and with the right id answers
+// (CommissionerControlDelegate.cpp:139-145, TC_CCTRL_2_2.py step 14), and with the right id answers
 // the window: a 97-byte verifier of the passcode the commissioner gets,
 // 1000 iterations, a 32-byte salt, a 12-bit discriminator, 300 s
-// (CCD:154-175); the commissioner runs after it and the state resets
-// (CCD:200-201), so a new request is taken.
+// (CommissionerControlDelegate.cpp:154-175); the commissioner runs after it and the state resets
+// (CommissionerControlDelegate.cpp:200-201), so a new request is taken.
 func TestCommissionerControlApproved(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -201,7 +201,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 			asked.ProductID != 0x8001 || asked.Label == nil || *asked.Label != "Test Ecosystem" {
 			t.Fatalf("approver asked %+v", asked)
 		}
-		// Open: another request is refused (CCD:77).
+		// Open: another request is refused (CommissionerControlDelegate.cpp:77).
 		if err := h.request(caseCtx(clientNode+1), goodRequest+1); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("a second request while one is open: %v", err)
 		}

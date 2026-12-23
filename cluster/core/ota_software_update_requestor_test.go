@@ -450,8 +450,8 @@ func fabricCtx(f uint8) context.Context {
 
 // --- tests -------------------------------------------------------------------
 
-// TestOTARequestor_Initialize: an Unknown state starts Idle (:175-178);
-// the endpoint lists OtaRequestor (:181) at the snapshot's revision;
+// TestOTARequestor_Initialize: an Unknown state starts Idle (OtaSoftwareUpdateRequestorServer.ts:184-187);
+// the endpoint lists OtaRequestor (OtaSoftwareUpdateRequestorServer.ts:190) at the snapshot's revision;
 // UpdatePossible is the model default, true.
 func TestOTARequestor_Initialize(t *testing.T) {
 	t.Parallel()
@@ -476,7 +476,7 @@ func TestOTARequestor_Initialize(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_OnlineAddsDefaultsAndSchedules: #online (:220-238) adds
+// TestOTARequestor_OnlineAddsDefaultsAndSchedules: #online (OtaSoftwareUpdateRequestorServer.ts:229-247) adds
 // the default providers when none is active and schedules the first query
 // 2-12 minutes out.
 func TestOTARequestor_OnlineAddsDefaultsAndSchedules(t *testing.T) {
@@ -498,9 +498,9 @@ func TestOTARequestor_OnlineAddsDefaultsAndSchedules(t *testing.T) {
 }
 
 // TestOTARequestor_PreviousUpdateApplied: #handlePreviousUpdateOnStart
-// (:255-313) with the new version running: VersionApplied, Applying → Idle
+// (OtaSoftwareUpdateRequestorServer.ts:264-322) with the new version running: VersionApplied, Applying → Idle
 // (Success), NotifyUpdateApplied; the next query at the regular interval
-// (:232-237).
+// (#scheduleUpdateQuery, OtaSoftwareUpdateRequestorServer.ts:241-246).
 func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -534,7 +534,7 @@ func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 
 // TestOTARequestor_PreviousUpdateFailed: a node still on another version
 // reports Applying → Idle (Failure) and asks the same provider again 2-12
-// minutes later, "like a busy provider" (:258-277).
+// minutes later, "like a busy provider" (OtaSoftwareUpdateRequestorServer.ts:267-286).
 func TestOTARequestor_PreviousUpdateFailed(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -558,7 +558,7 @@ func TestOTARequestor_PreviousUpdateFailed(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_EnableDisable: #enableOrDisableUpdates (:316-336).
+// TestOTARequestor_EnableDisable: #enableOrDisableUpdates (OtaSoftwareUpdateRequestorServer.ts:325-345).
 func TestOTARequestor_EnableDisable(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 7 } })
@@ -576,7 +576,7 @@ func TestOTARequestor_EnableDisable(t *testing.T) {
 	if h.state() != otadef.UpdateStateIdle || len(h.clock.pending()) != 0 {
 		t.Fatalf("DelayedOnQuery not reset: %d", h.state())
 	}
-	// No query while updates are not possible (:504-506).
+	// No query while updates are not possible (OtaSoftwareUpdateRequestorServer.ts:513-515).
 	d := time.Second
 	if h.r.scheduleUpdateQuery(&d, reasonNewQuery, nil) {
 		t.Fatal("scheduled while UpdatePossible is false")
@@ -584,8 +584,8 @@ func TestOTARequestor_EnableDisable(t *testing.T) {
 }
 
 // TestOTARequestor_DefaultProvidersWrite: the fabric-scoped write, one
-// entry per fabric (#assertDefaultOtaProviders :339-349), persisted, and
-// #handleUpdatedDefaultOtaProviders (:352-368).
+// entry per fabric (#assertDefaultOtaProviders OtaSoftwareUpdateRequestorServer.ts:348-358), persisted, and
+// #handleUpdatedDefaultOtaProviders (OtaSoftwareUpdateRequestorServer.ts:361-377).
 func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 1 } })
@@ -672,7 +672,7 @@ func TestOTARequestor_DecodeDefaultProvidersWrite(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_Announce: announceOtaProvider (:376-420).
+// TestOTARequestor_Announce: announceOtaProvider (OtaSoftwareUpdateRequestorServer.ts:385-429).
 func TestOTARequestor_Announce(t *testing.T) {
 	t.Parallel()
 	quick := 250 * time.Millisecond
@@ -703,7 +703,7 @@ func TestOTARequestor_Announce(t *testing.T) {
 	if _, err := h.r.MatterInvoke(fabricCtx(1), 0x05, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
 		t.Fatal(err)
 	}
-	// Without a configured delay the wait is 1-600 s (:410).
+	// Without a configured delay the wait is 1-600 s (OtaSoftwareUpdateRequestorServer.ts:419).
 	h2 := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 599 } })
 	if _, err := h2.r.MatterInvoke(fabricCtx(1), otadef.CmdAnnounceOtaProvider, req); err != nil {
 		t.Fatal(err)
@@ -713,7 +713,7 @@ func TestOTARequestor_Announce(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_ChooseProvider: #chooseUpdateProvider (:525-550), the
+// TestOTARequestor_ChooseProvider: #chooseUpdateProvider (OtaSoftwareUpdateRequestorServer.ts:534-559), the
 // oldest previousQueryTimestamp first, a never-queried one before all.
 func TestOTARequestor_ChooseProvider(t *testing.T) {
 	t.Parallel()
@@ -737,10 +737,10 @@ func TestOTARequestor_ChooseProvider(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_FullUpdate: the whole query (:584-957) — QueryImage with
+// TestOTARequestor_FullUpdate: the whole query (OtaSoftwareUpdateRequestorServer.ts:593-966) — QueryImage with
 // the node's identity and BDX only, Querying → Downloading (target) →
 // Applying (target), the BDX download in 1024-byte receiver-driven blocks,
-// ApplyUpdateRequest, the apply after the query (:1258-1285) and Idle.
+// ApplyUpdateRequest, the apply after the query (applyPreparedUpdate, OtaSoftwareUpdateRequestorServer.ts:1302-1329) and Idle.
 func TestOTARequestor_FullUpdate(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -776,7 +776,7 @@ func TestOTARequestor_FullUpdate(t *testing.T) {
 
 // TestOTARequestor_NotAvailableAndBusy: Busy is asked again after
 // max(delay, minimumQueryInterval) in DelayedOnQuery, three times at most;
-// NotAvailable marks the provider (:669-690).
+// NotAvailable marks the provider (OtaSoftwareUpdateRequestorServer.ts:678-699).
 func TestOTARequestor_NotAvailableAndBusy(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -816,7 +816,7 @@ func TestOTARequestor_NotAvailableAndBusy(t *testing.T) {
 }
 
 // TestOTARequestor_DownloadProtocolNotSupported removes the provider from
-// the active and the default list (:691-698, #removeOtaProvider :445-460).
+// the active and the default list (OtaSoftwareUpdateRequestorServer.ts:700-707, #removeOtaProvider OtaSoftwareUpdateRequestorServer.ts:454-469).
 func TestOTARequestor_DownloadProtocolNotSupported(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -836,9 +836,9 @@ func TestOTARequestor_DownloadProtocolNotSupported(t *testing.T) {
 }
 
 // TestOTARequestor_InvalidAnswers: missing mandatory fields and a BDX URI
-// naming another node are Failure (:701-726); a version not newer is
-// ignored (:728-736); a provider that cannot be reached counts as no update
-// (:632-637).
+// naming another node are Failure (OtaSoftwareUpdateRequestorServer.ts:710-735); a version not newer is
+// ignored (OtaSoftwareUpdateRequestorServer.ts:737-745); a provider that cannot be reached counts as no update
+// (OtaSoftwareUpdateRequestorServer.ts:641-646).
 func TestOTARequestor_InvalidAnswers(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
@@ -885,10 +885,10 @@ func TestOTARequestor_InvalidAnswers(t *testing.T) {
 }
 
 // TestOTARequestor_Consent: RequestorCanConsent only with canConsent and
-// local config enabled (:855); a consent answer goes through
-// DelayedOnUserConsent (:880-899); a provider wanting consent from a
-// requestor that cannot give it is ignored (:738-745), and with local
-// config disabled it is a Failure (:747-751).
+// local config enabled (OtaSoftwareUpdateRequestorServer.ts:864); a consent answer goes through
+// DelayedOnUserConsent (OtaSoftwareUpdateRequestorServer.ts:889-908); a provider wanting consent from a
+// requestor that cannot give it is ignored (OtaSoftwareUpdateRequestorServer.ts:747-754), and with local
+// config disabled it is a Failure (OtaSoftwareUpdateRequestorServer.ts:756-760).
 func TestOTARequestor_Consent(t *testing.T) {
 	t.Parallel()
 	consentAnswer := func(h *otaHarness) {
@@ -939,10 +939,10 @@ func TestOTARequestor_Consent(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_DownloadFailure: three BDX attempts (:965-1004), then a
+// TestOTARequestor_DownloadFailure: three BDX attempts (OtaSoftwareUpdateRequestorServer.ts:974-1028), then a
 // DownloadError whose platform code is the protocol status of the peer's
-// StatusReport (:1011-1018 at effbe2151) and no bytes counted, Idle
-// (Failure), the partial file deleted (:931-936).
+// StatusReport (OtaSoftwareUpdateRequestorServer.ts:1011-1018 at effbe2151) and no bytes counted, Idle
+// (Failure), the partial file deleted (OtaSoftwareUpdateRequestorServer.ts:940-945).
 func TestOTARequestor_DownloadFailure(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -970,8 +970,8 @@ func TestOTARequestor_DownloadFailure(t *testing.T) {
 }
 
 // TestOTARequestor_InvalidImage: an image whose version is not the offered
-// one fails validateUpdateFile (:1141-1145) — DownloadError with the file's
-// size and UpdateState Unknown's value as code (:1148-1156).
+// one fails validateUpdateFile (OtaSoftwareUpdateRequestorServer.ts:1185-1189) — DownloadError with the file's
+// size and UpdateState Unknown's value as code (OtaSoftwareUpdateRequestorServer.ts:1192-1200).
 func TestOTARequestor_InvalidImage(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -993,8 +993,8 @@ func TestOTARequestor_InvalidImage(t *testing.T) {
 
 // TestOTARequestor_ApplyActions: AwaitNextAction waits
 // min(max(delay, minimumApplyDelay), 24 h) in DelayedOnApply and asks again
-// (:801-814); Proceed with a delay waits min(delay, 24 h) (:822-834);
-// Discontinue deletes the file (:792-800).
+// (OtaSoftwareUpdateRequestorServer.ts:810-823); Proceed with a delay waits min(delay, 24 h) (OtaSoftwareUpdateRequestorServer.ts:831-843);
+// Discontinue deletes the file (OtaSoftwareUpdateRequestorServer.ts:801-809).
 func TestOTARequestor_ApplyActions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -1041,8 +1041,8 @@ func TestOTARequestor_ApplyActions(t *testing.T) {
 	})
 }
 
-// TestOTARequestor_ApplyFailure: a failing applyUpdate forgets the update
-// and returns to Idle with Failure (:1273-1281).
+// TestOTARequestor_ApplyFailure: after a failing applyUpdate the state is
+// Idle, reason Failure, and the update forgotten (OtaSoftwareUpdateRequestorServer.ts:1317-1325).
 func TestOTARequestor_ApplyFailure(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1053,7 +1053,7 @@ func TestOTARequestor_ApplyFailure(t *testing.T) {
 	if l := tr[len(tr)-1]; l.PreviousState != otadef.UpdateStateApplying || l.Reason != otadef.ChangeReasonFailure || h.r.inProgress != nil {
 		t.Fatalf("last %+v, in progress %+v", l, h.r.inProgress)
 	}
-	// Without an applier the default throws (:1293-1295).
+	// Without an applier the default throws (OtaSoftwareUpdateRequestorServer.ts:1337-1339).
 	h2 := newOtaHarness(t, func(c *OTARequestorConfig) { c.Applier = nil })
 	h2.addActive(t)
 	h2.r.performUpdateQuery(context.Background())
@@ -1064,7 +1064,7 @@ func TestOTARequestor_ApplyFailure(t *testing.T) {
 
 // TestOTARequestor_FileAlreadyDownloaded: a file left in the download
 // location is never applied without the provider's Proceed. matter.js
-// applies a valid newer file without asking a provider (:600-618 at
+// applies a valid newer file without asking a provider (OtaSoftwareUpdateRequestorServer.ts:600-618 at
 // effbe2151); this requestor drops it and asks again
 // (BD-Matter-OTARequestor-NoApplyWithoutProceed): with an update available
 // it is downloaded anew and applied after Proceed, and with none the file
@@ -1108,8 +1108,8 @@ func TestOTARequestor_FileAlreadyDownloaded(t *testing.T) {
 }
 
 // TestOTARequestor_QueryTimerFires: the scheduled timer runs the query, and
-// a timer that fired stays set (:365, the absence test of
-// #handleUpdatedDefaultOtaProviders); no query while Applying (:586-589).
+// a timer that fired stays set (OtaSoftwareUpdateRequestorServer.ts:374, the absence test of
+// #handleUpdatedDefaultOtaProviders); no query while Applying (OtaSoftwareUpdateRequestorServer.ts:595-598).
 func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1131,14 +1131,14 @@ func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	if len(h.provider.queries) != 1 {
 		t.Fatal("query while Applying")
 	}
-	// A schedule without delay outside Idle is refused (:508-513).
+	// A schedule without delay outside Idle is refused (OtaSoftwareUpdateRequestorServer.ts:517-522).
 	h.r.mu.Lock()
 	h.r.timer = nil
 	h.r.mu.Unlock()
 	if h.r.scheduleUpdateQuery(nil, reasonNewQuery, nil) {
 		t.Fatal("scheduled outside Idle")
 	}
-	// Commissioned: 30 s (:251-253).
+	// Commissioned: 30 s (OtaSoftwareUpdateRequestorServer.ts:260-262).
 	h.r.mu.Lock()
 	h.r.state = otadef.UpdateStateIdle
 	h.r.mu.Unlock()
@@ -1148,7 +1148,7 @@ func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_UpdateStateRules: #updateState (:1164-1204) carries the
+// TestOTARequestor_UpdateStateRules: #updateState (OtaSoftwareUpdateRequestorServer.ts:1208-1248) carries the
 // target only into Downloading, Applying and RollingBack, emits nothing
 // without a change, and resets the progress.
 func TestOTARequestor_UpdateStateRules(t *testing.T) {
@@ -1175,7 +1175,7 @@ func TestOTARequestor_UpdateStateRules(t *testing.T) {
 	h.r.updateState(context.Background(), otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, nil)
 }
 
-// TestOTARequestor_UpdateProgress: #updateProgress (:1064-1070).
+// TestOTARequestor_UpdateProgress: #updateProgress (OtaSoftwareUpdateRequestorServer.ts:1108-1114).
 func TestOTARequestor_UpdateProgress(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1191,7 +1191,7 @@ func TestOTARequestor_UpdateProgress(t *testing.T) {
 }
 
 // TestOTARequestor_Persistence: the active providers and the update in
-// progress are kept (:1354, :1362) and restored by Start.
+// progress are kept (OtaSoftwareUpdateRequestorServer.ts:1398, OtaSoftwareUpdateRequestorServer.ts:1406) and restored by Start.
 func TestOTARequestor_Persistence(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

@@ -19,32 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// buildInitialReport assembles the initial ReportData for a Subscribe-Initial
-// whole: the drained form of [Bridge.newPrimingSource] and
-// [Bridge.primingEvents]. Returns the assembled report with
-// HasSubscription=false plus the count of matched attribute/event paths —
-// taken BEFORE DataVersionFilter suppression, so a caller can reject a
-// zero-matching Subscribe (ServerSubscription.ts:727-731 at effbe2151) without
-// misfiring on an all-cached re-subscribe. The Subscribe and the
-// re-establishment stream the same reports chunk by chunk instead
-// (review II, decision 44).
-func (b *Bridge) buildInitialReport(
-	subCtx context.Context,
-	dispatcher im.Dispatcher,
-	req im.SubscribeRequest,
-) (report im.ReportData, matchedPaths int) {
-	src := b.newPrimingSource(subCtx, dispatcher, req)
-	for rep, ok := src.next(); ok; rep, ok = src.next() {
-		report.Reports = append(report.Reports, rep)
-	}
-	matched := src.matched
-	if len(req.EventRequests) > 0 {
-		matched += b.primingEventPaths(subCtx, dispatcher, req)
-		report.EventReports = b.primingEvents(subCtx, dispatcher, req, false)
-	}
-	return report, matched
-}
-
 // primingSource generates the attribute reports of a priming report one
 // at a time, for the subject subCtx carries: each requested path in
 // request order, expanded by an [im.AttributeExpansion]; each result the
@@ -138,7 +112,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 		b: b,
 		// A wildcard path's WildcardPathFlags skip their paths as in a
 		// read (AttributeReadResponse.ts:149-197).
-		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
+		exp:     im.NewAttributeExpansion(subCtx, dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
 		allow:   allow,
 		denial:  func(rr im.ReadResult) contract.Status { return readDenialStatus(subCtx, dispatcher, rr) },
 		filters: primingDataVersionFilters(subCtx, req.DataVersionFilters),
@@ -387,12 +361,11 @@ func (b *Bridge) primingMatches(subCtx context.Context, dispatcher im.Dispatcher
 func (b *Bridge) registerSubscription(
 	src net.Addr,
 	requestHdr *message.Header,
-	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
 	subject contract.Subject,
 	initialReport *im.ReportData,
-) (uint32, error) {
-	return b.registerSubscriptionAt(src, requestHdr, proto, req, subject, initialReport, false)
+) (*subscription.Subscription, error) {
+	return b.registerSubscriptionAt(src, requestHdr, req, subject, initialReport, false)
 }
 
 // registerSubscriptionAt is [Bridge.registerSubscription]; evictAtQuota
@@ -401,133 +374,113 @@ func (b *Bridge) registerSubscription(
 func (b *Bridge) registerSubscriptionAt(
 	src net.Addr,
 	requestHdr *message.Header,
-	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
 	subject contract.Subject,
 	initialReport *im.ReportData,
 	evictAtQuota bool,
-) (uint32, error) {
+) (*subscription.Subscription, error) {
 	// Subscribe in the manager so quota + cadence bookkeeping is
 	// centralised there. The report pump is the bridge's report sender,
 	// installed by AttachSubscriptionManager; the manager's engine tick
-	// drives delivery through the per-subscription subTarget.
-	var subID uint32
-	if m := b.subscriptionManagerLocked(); m != nil {
-		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
-		if r, foreign := src.(*foreignRoute); foreign && !b.keeps(r) {
-			// Its session ended; the subscriptions under the id by now are
-			// another session's, and this request replaces none of them.
-			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
-		}
-		fabricIndex := d.Fabric
-		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
-		localNodeID := d.localNodeID()
-		undo := func() {}
-		if !req.KeepSubscriptions && fabricIndex != 0 {
-			undo = b.markPeerCancel(m, func(i subscription.Info) bool { return i.SessionID == requestHdr.SessionID })
-		}
-		sub, err := m.Subscribe(subscription.SubscribeArgs{
-			FabricIndex:        fabricIndex,
-			PeerNodeID:         peerNodeID,
-			SessionID:          requestHdr.SessionID,
-			MinIntervalFloor:   req.MinIntervalFloor,
-			MaxIntervalCeiling: req.MaxIntervalCeiling,
-			KeepSubscriptions:  req.KeepSubscriptions,
-			// A path naming this node is kept as one naming no node: a
-			// change notification names none, and the subscription
-			// reports this node's changes for it as its priming report
-			// did (review II, R2-P2-alloc-07). A path naming another
-			// node is left out: it selects nothing in the priming
-			// report and matches no change (R2-P2-dr-req-06).
-			AttributePaths: pathsForThisNode(req.AttributeRequests, localNodeID),
-			// EventPaths wiring was missing — without this every
-			// cluster-emitted event (GenericSwitch press, BDBI
-			// ReachableChanged, OperationalCredentials NOCsChanged,
-			// …) queued via [Manager.OnEventFired] failed to match
-			// any active subscription and was silently dropped.
-			// matter.js
-			// packages/protocol/src/action/server/EventReadResponse.ts
-			// always passes both path arrays. A path naming another
-			// node is left out and the node of one naming this node
-			// cleared, as for the attribute paths (review II,
-			// R2-P4-imread-07).
-			EventPaths: im.EventPathsForNode(req.EventRequests, localNodeID),
-			// Nothing is reported on it until the priming report and the
-			// SubscribeResponse have gone out (EndPriming below).
-			Priming: true,
-			// Replace any stale subscription that arrived on the same
-			// CASE session earlier (parallel-reconnect race). Two
-			// SubscribeRequests on the same session can only arise when
-			// the peer's first attempt is racing a reconnect; keeping
-			// the older entry drains quota and causes duplicate reports.
-			// Applied only for CASE sessions (fabricIndex != 0): on a
-			// PASE session a KeepSubscriptions=false request replaces
-			// nothing, as matter.js tears nothing down without a fabric
-			// (InteractionServer.ts:657 at effbe2151); the header's
-			// source node id has no say (R2-P1-req2-02).
-			//
-			// Gated on !req.KeepSubscriptions: a peer that sets
-			// KeepSubscriptions=true is explicitly asking for its existing
-			// subscriptions on this session to survive — chip and any
-			// client built on matter.js's InteractionClient (default
-			// keepSubscriptions=true) routinely hold two subscriptions
-			// with different path sets on one CASE session. Without this
-			// gate every second SubscribeRequest on a session silently
-			// tore down the first one regardless of the flag, contradicting
-			// the KeepSubscriptions=false teardown matter.js performs at
-			// packages/node/src/node/server/InteractionServer.ts:657 at effbe2151
-			// (`if (fabric !== undefined && !keepSubscriptions)`).
-			ReplaceSessionDuplicate: !req.KeepSubscriptions && fabricIndex != 0,
-			EvictAtQuota:            evictAtQuota,
-		})
-		undo()
-		if err != nil {
-			// At the quota without eviction the caller decides what
-			// follows — the eviction that admits the request, or the
-			// refusal it logs itself ([Bridge.handleSubscribeRequest]) —
-			// so that first attempt is no refusal of its own.
-			log := b.logger.Warn
-			if !evictAtQuota && errors.Is(err, subscription.ErrFabricQuotaExceeded) {
-				log = b.logger.Debug
-			}
-			log("matter.rx.im.subscribe.manager",
-				slog.String("src", srcString(src)),
-				slog.Any("err", err))
-			return 0, err
-		}
-		subID = sub.ID
-		initialReport.HasSubscription = true
-		initialReport.SubscriptionID = subID
-		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, subject)
-		// A newer session that superseded the request's while the route
-		// was captured has the subscription already ([Bridge.SessionSuperseded]).
-		b.followMovedSession(m, subID)
-		b.releaseTargetOfClosed(m, subID)
-		if b.foreignGone(src, sub) {
-			// Its session ended while the request was admitted: the end
-			// closed what it found, which this was not yet part of.
-			_ = m.Release(subID)
-			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
-		}
+	// drives delivery through the subscription's reportState.
+	m := b.subscriptionManagerLocked()
+	if m == nil {
+		return nil, nil //nolint:nilnil // without a manager nothing is admitted and nothing refused
 	}
-	return subID, nil
-}
-
-// releaseTargetOfClosed releases the routing of subID when the
-// subscription is no longer in m and reports whether it did. Called right
-// after the routing target was stored: the manager drops a subscription
-// from its tables before it runs the close hook (releaseSubscriptionRouting),
-// so a close that ran before the store is seen here and one after it finds
-// the target — the pattern of [Bridge.primingAbort]. Without it a close
-// landing between the admission and the store (the session closed by
-// another goroutine) left the target for the process lifetime (review II,
-// R2-P2-sess-07).
-func (b *Bridge) releaseTargetOfClosed(m *subscription.Manager, subID uint32) bool {
-	if _, err := m.Get(subID); err == nil {
-		return false
+	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
+	if r, foreign := src.(*foreignRoute); foreign && !b.keeps(r) {
+		// Its session ended; the subscriptions under the id by now are
+		// another session's, and this request replaces none of them.
+		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
 	}
-	b.releaseSubscriptionRouting(subID)
-	return true
+	fabricIndex := d.Fabric
+	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
+	localNodeID := d.localNodeID()
+	undo := func() {}
+	if !req.KeepSubscriptions && fabricIndex != 0 {
+		undo = b.markPeerCancel(m, func(i subscription.Info) bool { return i.SessionID == requestHdr.SessionID })
+	}
+	sub, err := m.Subscribe(subscription.SubscribeArgs{
+		FabricIndex:        fabricIndex,
+		PeerNodeID:         peerNodeID,
+		SessionID:          requestHdr.SessionID,
+		MinIntervalFloor:   req.MinIntervalFloor,
+		MaxIntervalCeiling: req.MaxIntervalCeiling,
+		KeepSubscriptions:  req.KeepSubscriptions,
+		// A path naming this node is kept as one naming no node: a
+		// change notification names none, and the subscription
+		// reports this node's changes for it as its priming report
+		// did (review II, R2-P2-alloc-07). A path naming another
+		// node is left out: it selects nothing in the priming
+		// report and matches no change (R2-P2-dr-req-06).
+		AttributePaths: pathsForThisNode(req.AttributeRequests, localNodeID),
+		// EventPaths wiring was missing — without this every
+		// cluster-emitted event (GenericSwitch press, BDBI
+		// ReachableChanged, OperationalCredentials NOCsChanged,
+		// …) queued via [Manager.OnEventFired] failed to match
+		// any active subscription and was silently dropped.
+		// matter.js
+		// packages/protocol/src/action/server/EventReadResponse.ts
+		// always passes both path arrays. A path naming another
+		// node is left out and the node of one naming this node
+		// cleared, as for the attribute paths (review II,
+		// R2-P4-imread-07).
+		EventPaths: im.EventPathsForNode(req.EventRequests, localNodeID),
+		// Nothing is reported on it until the priming report and the
+		// SubscribeResponse have gone out (EndPriming below).
+		Priming: true,
+		// Replace any stale subscription that arrived on the same
+		// CASE session earlier (parallel-reconnect race). Two
+		// SubscribeRequests on the same session can only arise when
+		// the peer's first attempt is racing a reconnect; keeping
+		// the older entry drains quota and causes duplicate reports.
+		// Applied only for CASE sessions (fabricIndex != 0): on a
+		// PASE session a KeepSubscriptions=false request replaces
+		// nothing, as matter.js tears nothing down without a fabric
+		// (InteractionServer.ts:657 at effbe2151); the header's
+		// source node id has no say (R2-P1-req2-02).
+		//
+		// Gated on !req.KeepSubscriptions: a peer that sets
+		// KeepSubscriptions=true is explicitly asking for its existing
+		// subscriptions on this session to survive — chip and any
+		// client built on matter.js's InteractionClient (default
+		// keepSubscriptions=true) routinely hold two subscriptions
+		// with different path sets on one CASE session. Without this
+		// gate every second SubscribeRequest on a session silently
+		// tore down the first one regardless of the flag, contradicting
+		// the KeepSubscriptions=false teardown matter.js performs at
+		// packages/node/src/node/server/InteractionServer.ts:657 at effbe2151
+		// (`if (fabric !== undefined && !keepSubscriptions)`).
+		ReplaceSessionDuplicate: !req.KeepSubscriptions && fabricIndex != 0,
+		EvictAtQuota:            evictAtQuota,
+		// The reports' side is there from the admission on: a session
+		// that supersedes the request's, or a close, finds it.
+		State: b.newReportState(m, subscribeTarget(reportRoute(src), requestHdr, subject)),
+	})
+	undo()
+	if err != nil {
+		// At the quota without eviction the caller decides what
+		// follows — the eviction that admits the request, or the
+		// refusal it logs itself ([Bridge.handleSubscribeRequest]) —
+		// so that first attempt is no refusal of its own.
+		log := b.logger.Warn
+		if !evictAtQuota && errors.Is(err, subscription.ErrFabricQuotaExceeded) {
+			log = b.logger.Debug
+		}
+		log("matter.rx.im.subscribe.manager",
+			slog.String("src", srcString(src)),
+			slog.Any("err", err))
+		return nil, err
+	}
+	initialReport.HasSubscription = true
+	initialReport.SubscriptionID = sub.ID
+	if b.foreignGone(src, sub) {
+		// Its session ended while the request was admitted: the end
+		// closed what it found, which this was not yet part of.
+		_ = m.Release(sub.ID)
+		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
+	}
+	return sub, nil
 }
 
 // teardownForSubscribe runs the KeepSubscriptions=false teardown of a
@@ -651,37 +604,10 @@ func subscribeRejectStatus(err error) contract.Status {
 	}
 }
 
-// streamInitialReportChunks encodes initialReport into per-datagram chunks
-// and sends them one at a time, blocking for a peer IM:StatusResponse
-// between each chunk (Matter §10.2.3).
-//
-// Subscribe-Initial chunk-streaming pattern mirrors matter.js
-// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`:
-// send one ReportData chunk, block on the peer's IM:StatusResponse for
-// this exchange, then send the next.
-//
-// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
-// → `OnMessageReceived`) emits exactly one StatusResponse per
-// inbound ReportData and stays in the per-chunk read state until
-// that response is on the wire.
-func (b *Bridge) streamInitialReportChunks(
-	ctx context.Context,
-	abort <-chan struct{},
-	src net.Addr,
-	requestHdr *message.Header,
-	proto message.ProtocolHeader,
-	subID uint32,
-	initialReport im.ReportData,
-) error {
-	limits := b.chunkLimitsFor(src, requestHdr.SessionID)
-	chunker := newReportChunker(b.logger, initialReport, limits.budget, limits.hardCap,
-		sliceAttributeReports(initialReport.Reports), func() []im.EventReport { return initialReport.EventReports })
-	return b.streamPrimingChunks(ctx, abort, src, requestHdr, proto, subID, chunker)
-}
-
-// streamPrimingChunks is [Bridge.streamInitialReportChunks] over a
-// chunker: chunk N+1 is generated only once the peer answered chunk N
-// (review II, decision 44).
+// streamPrimingChunks sends a priming report chunk by chunk: chunk N+1 is
+// generated only once the peer's StatusResponse answered chunk N (Matter
+// §10.2.3; review II, decision 44), as matter.js's
+// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)` sends it.
 func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchronisation loop mirrors matter.js sendDataReportMessage; splitting would obscure the atomic arm→send→wait sequence
 	ctx context.Context,
 	abort <-chan struct{},

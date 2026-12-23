@@ -150,10 +150,6 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 		t.Errorf("im.MatterInteractionModelRevision = %d, matter.js %s snapshot = %d",
 			im.MatterInteractionModelRevision, want.Revision, want.InteractionModelRevision)
 	}
-	if im.InteractionModelRevision != want.InteractionModelRevision {
-		t.Errorf("im.InteractionModelRevision = %d, matter.js %s snapshot = %d",
-			im.InteractionModelRevision, want.Revision, want.InteractionModelRevision)
-	}
 	cfg := validBasicInfoConfig()
 	cfg.DataModelRevision = 0 // the default under test
 	b, err := core.NewBasicInformation(cfg)

@@ -72,16 +72,16 @@ func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeI
 // the host set commits ([Tx.MarkChanged]). ctx is the entered host call's.
 func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
 	if len(attrIDs) == 0 {
-		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)
+		return fmt.Errorf("%w: %s: no attribute named whose change is meant", ErrNotReportable, s.def.Name)
 	}
 	for _, id := range attrIDs {
 		if !s.Serves(id) {
-			return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, id)
+			return fmt.Errorf("%w: %s does not serve attribute 0x%04X and reports no change of it", ErrNotServed, s.def.Name, id)
 		}
 		a := s.def.Attribute(id)
 		switch {
 		case a.Quality.ChangesOmitted:
-			return fmt.Errorf("%w: %s cannot report %s; the specification omits change reporting for it", ErrNotReportable, s.def.Name, a.Name)
+			return fmt.Errorf("%w: %s never reports a change of %s, its quality rules that out", ErrNotReportable, s.def.Name, a.Name)
 		case a.Quality.Quieter:
 			return fmt.Errorf("%w: %s cannot report %s directly; report it with MarkQuietChanged so its throttle applies", ErrNotReportable, s.def.Name, a.Name)
 		}

@@ -124,11 +124,11 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 	if cand.Transport == discovery.TransportBLE {
 		bd, err := bsc.Device(dev.InstanceID)
 		if err != nil {
-			return nil, false, err
+			return nil, false, notReached(actx, err)
 		}
 		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: opts.rec.logger(c.log), Tracer: c.trace.Tracer()})
 		if err != nil {
-			return nil, false, err
+			return nil, false, notReached(actx, err)
 		}
 		opts.rec.observeBLE(ch.Exchanges())
 		// Under unbounded, not actx: the channel outlives the
@@ -157,6 +157,30 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		return nodeID, true
 	}
 	return n, true, reg.Commission(unbounded, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, passcode), CommissionTimeout: remaining()})
+}
+
+// notReached is what an attempt reports when the channel to a BLE candidate did
+// not open: a [commissioner.PeerCommunicationError], as when PASE over the open
+// channel gets no answer. That goes for a peripheral out of reach, a radio that
+// refuses, a connection or a BTP handshake that fails. When ctx, the attempt's,
+// has ended, err stays as it is: the caller's cancel, the race decided for
+// another candidate, or [PairOptions].CommissionTimeout, which is named on the
+// way out.
+//
+// In matter.js opening the channel is a part of the attempt
+// (packages/protocol/src/peer/ControllerCommissioner.ts:459-466 at effbe2151),
+// and all of these are a BleError by the third try
+// (packages/nodejs-ble/src/NobleBleChannel.ts:152-160 at effbe2151;
+// packages/protocol/src/common/BleScanner.ts:148-151 at effbe2151). Here the
+// first failure ends the attempt.
+func notReached(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	return &commissioner.PeerCommunicationError{
+		Message: "Could not connect to device",
+		Cause:   &commissioner.PairRetransmissionLimitReachedError{Message: "the device's BLE channel did not open", Cause: err},
+	}
 }
 
 // forDevice is [client.Registry.ForDevice] for a Pair: the node of the

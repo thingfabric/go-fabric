@@ -63,7 +63,7 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: contract.StatusSuccess}},
 			gone:   {{Path: gone, Status: contract.StatusUnsupportedEndpoint}},
 		}
-		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
+		report, matched := b.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
 		})
 		if matched != 1 || len(report.Reports) != 2 {
@@ -81,6 +81,14 @@ type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
+
+func (pathDispatcher) DiagnosticsCluster(c datatype.ClusterID) bool {
+	return caps.DiagnosticsCluster(c)
+}
+
+func (pathDispatcher) AttributeFixed(c datatype.ClusterID, a datatype.AttributeID) bool {
+	return caps.AttributeFixed(c, a)
+}
 
 func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) contract.Status {
 	return caps.CheckACL(ctx, s, e, c, p)
@@ -170,7 +178,7 @@ func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 		onOff, onTime := at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnOff), at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime)
 		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoffdef.ClusterID, onoffdef.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, im.SubscribeRequest{
+		report, matched := h.bridge.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
 		})
 		if matched != 2 || len(report.Reports) != 4 {

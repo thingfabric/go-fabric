@@ -27,10 +27,10 @@ type GroupSubject struct {
 //
 // Its members are matter.js's RemoteActorSession
 // (packages/protocol/src/action/server/AccessControl.ts:162-201 at
-// effbe2151: the fabric :173, the subject :179, fabricFiltered :184, timed
-// :189, largeMessage :200) and connectedhomeip's SubjectDescriptor
-// (src/access/SubjectDescriptor.h:30-49 at 043d5633: fabricIndex :33,
-// authMode :36, subject :41, cats :44); a group's subject is matter.js's
+// effbe2151: the fabric AccessControl.ts:173, the subject AccessControl.ts:179, fabricFiltered AccessControl.ts:184, timed
+// AccessControl.ts:189, largeMessage AccessControl.ts:200) and connectedhomeip's SubjectDescriptor
+// (src/access/SubjectDescriptor.h:30-49 at 043d5633: fabricIndex SubjectDescriptor.h:33,
+// authMode SubjectDescriptor.h:36, subject SubjectDescriptor.h:41, cats SubjectDescriptor.h:44); a group's subject is matter.js's
 // Subject.Group (Subject.ts:40-45).
 //
 // The zero value is no subject ([datatype.AuthModeNone]) and fails closed at every

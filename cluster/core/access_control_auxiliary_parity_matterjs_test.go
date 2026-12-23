@@ -73,7 +73,7 @@ import (
 const (
 	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:37).
 	auxGroup datatype.GroupID = 0x0101
-	// auxViewSubject is the CASE subject of the cases' View entry (:150).
+	// auxViewSubject is the CASE subject of the cases' View entry (AccessControlAuxiliaryTest.ts:150).
 	auxViewSubject datatype.NodeID = 0x1234
 	// auxOnOff is the cluster an access check of a group asks for.
 	auxOnOff datatype.ClusterID = 0x0006
@@ -123,7 +123,7 @@ func (s *auxSource) emit(entries ...contract.ACLEntry) {
 	}
 }
 
-// auxEntry is the test's auxEntry (:36-45): Operate for the groups on the
+// auxEntry is the test's auxEntry (AccessControlAuxiliaryTest.ts:36-45): Operate for the groups on the
 // endpoints.
 func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, groups ...uint64) contract.ACLEntry {
 	if len(groups) == 0 {
@@ -350,7 +350,7 @@ func isAuxEntry(e acldef.AccessControlEntryStruct, fabric datatype.FabricIndex) 
 		e.Targets.Value[0].Cluster.Null && e.Targets.Value[0].DeviceType.Null
 }
 
-// viewEntry is the cases' View entry for the CASE subject 0x1234 (:146-152).
+// viewEntry is the cases' View entry for the CASE subject 0x1234 (AccessControlAuxiliaryTest.ts:146-152).
 func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
 	return acldef.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(auxViewSubject)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: fabric}
 }

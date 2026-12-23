@@ -222,7 +222,7 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 func (r TimedRequest) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), uint64(r.TimeoutMs))
-	enc.PutUint(tlv.ContextTag(tagTimedReqInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 	_ = enc.EndContainer()
 }
 

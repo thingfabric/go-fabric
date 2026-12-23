@@ -23,19 +23,19 @@ func TestParityConstants(t *testing.T) {
 		got, want int64
 		line      string
 	}{
-		{"#rootCertId", int64(ca.RootCertID), 0, ":52"},
-		{"#nextCertificateId", int64(ca.FirstCertificateID), 1, ":56"},
-		{"notBefore years", ca.NotBeforeYears, -1, ":233, :263, :304"},
-		{"notAfter years", ca.NotAfterYears, 10, ":234, :264, :305"},
+		{"#rootCertId", int64(ca.RootCertID), 0, "CertificateAuthority.ts:52"},
+		{"#nextCertificateId", int64(ca.FirstCertificateID), 1, "CertificateAuthority.ts:56"},
+		{"notBefore years", ca.NotBeforeYears, -1, "CertificateAuthority.ts:233, :263, :304"},
+		{"notAfter years", ca.NotAfterYears, 10, "CertificateAuthority.ts:234, :264, :305"},
 	}
 	for _, r := range rows {
 		if r.got != r.want {
-			t.Errorf("%s (CertificateAuthority.ts%s) = %d, want %d", r.name, r.line, r.got, r.want)
+			t.Errorf("%s (%s) = %d, want %d", r.name, r.line, r.got, r.want)
 		}
 	}
 }
 
-// TestParityCertificateFields: the extensions of the RCAC (:237-245), the
+// TestParityCertificateFields: the extensions of the RCAC (CertificateAuthority.ts:237-245), the
 // ICAC (:267-275) and the NOC (:308-316) as mattercert decodes them.
 func TestParityCertificateFields(t *testing.T) {
 	t.Parallel()

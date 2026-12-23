@@ -385,17 +385,16 @@ func (rec *reachRecorder) subscriptionLocked(e pairsignal.Event) {
 			s.pending, s.count = e.Cause, e.Count
 		}
 	case pairsignal.SubscriptionClosed:
-		if e.Cause == "terminated" {
-			rec.terminatedLocked(e.SubscriptionID)
-			return
-		}
 		rec.subscriptionEndedLocked(e)
 	default:
 	}
 }
 
 // subscriptionEndedLocked ends a subscription: its reason the reporter's,
-// else the fabric's teardown, else its session's close; then, when it
+// else the fabric's teardown, else its session's close — or, for one closed
+// for good, this device's eviction at the fabric's subscription limit: the
+// subscriber's replacement and every reporter's reason arrive before the close
+// ([pairsignal.SubscriptionEnding]). Then, when it
 // was the fabric's last and the controller went quiet, the offline check
 // is armed.
 func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
@@ -414,6 +413,9 @@ func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
 				reason = diagreport.EndNOCUpdated
 			}
 		}
+		if reason == diagreport.EndSessionClosed && e.Cause == "terminated" {
+			reason = diagreport.EndSubscriptionLimit
+		}
 	}
 	s.s.Ended, s.s.EndReason, s.s.Failures = e.At, reason, s.count
 	f.ended = append(f.ended, s.s)
@@ -425,29 +427,6 @@ func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
 	// when it does not, the offline report says so.
 	if reason == diagreport.EndReportUnacknowledged || reason == diagreport.EndSessionClosed || reason == diagreport.EndNOCUpdated {
 		rec.armOfflineLocked(s.fabric, f, time.Duration(s.s.MaxIntervalS)*time.Second, e.At)
-	}
-}
-
-// terminatedLocked corrects the end of a subscription its session's
-// close was provisionally blamed for: the manager reports a subscription
-// closed for good right after its close, so its session did not close
-// it. A subscriber's replacement and every reporter's reason arrive
-// before the close (pairsignal.SubscriptionEnding) and are kept; what
-// is left is this device's eviction at the fabric's subscription limit.
-func (rec *reachRecorder) terminatedLocked(id uint32) {
-	for idx, f := range rec.fabrics {
-		ev := f.events.lastOf(diagreport.ReachSubscriptionEnded, id)
-		if ev == nil || ev.Reason != diagreport.EndSessionClosed {
-			continue
-		}
-		ev.Reason = diagreport.EndSubscriptionLimit
-		for i := range f.ended {
-			if f.ended[i].ID == id {
-				f.ended[i].EndReason = diagreport.EndSubscriptionLimit
-			}
-		}
-		rec.cancelOfflineLocked(rec.fabrics[idx])
-		return
 	}
 }
 

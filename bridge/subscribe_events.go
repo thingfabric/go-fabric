@@ -70,7 +70,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	if sub == nil || len(events) == 0 {
 		return
 	}
-	target, ok := b.subscriptionTargetOf(sub)
+	st := reportStateOf(sub)
+	target, ok := b.reportTarget(sub)
 	if !ok {
 		return
 	}
@@ -120,9 +121,9 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 
 	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
 	// and so does the subscription's close (R2-P6-fsm-0513).
-	abort, endAbort := b.reportAbort(ctx, sub.ID)
+	abort, endAbort := st.abort(ctx)
 	defer endAbort()
-	target.abort = abort
+	send := reportSend{subTarget: target, abort: abort}
 
 	// Same bridge-initiated exchange as the attribute path: the
 	// commissioner closed its Subscribe exchange when the
@@ -132,7 +133,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:900).
-	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
 	if !sent {
 		return
 	}
@@ -282,7 +283,7 @@ func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispat
 	// A wildcard path's WildcardPathFlags skip their paths in the
 	// subscription's reports as in a read (AttributeReadResponse.ts:149-197).
 	subject := contract.SubjectOf(ctx)
-	results := im.ApplyWildcardPathFlags(im.WithElementQualities(ctx, specElementQualities{}), dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
+	results := im.ApplyWildcardPathFlags(ctx, dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
 	allow := readResultAuthorizer(ctx, dispatcher)
 	if allow == nil {
 		return results

@@ -50,7 +50,8 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 2, 0xC2, 0x20)
-			b.rememberReportExchange(sub.ID, 0x20, 5)
+			b.plantTarget(sub.ID, subTarget{sessionID: 0x20})
+			b.plantReport(sub.ID, 0x20, 5, 1)
 			b.closeSubscriptionByExchange(0x20, 5, contract.StatusFailure)
 			b.reannounces.Wait()
 			if d, _ := adv.events(); !slices.Equal(d, op(op2)) {
@@ -67,10 +68,10 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
-			b.reports.targetMap().Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
-			b.reports.sendErrorCountMap().Store(sub.ID, sendErrorRetryLimit)
-			b.reports.counterOwnerMap().Store(reportCounterKey(0x10, 77), &owedReport{subID: sub.ID})
-			b.noteReportUndelivered(0x10, 77)
+			b.plantTarget(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
+			b.setFailedUpdates(sub.ID, sendErrorRetryLimit)
+			b.plantReport(sub.ID, 0x10, 5, 77)
+			b.noteReportUndelivered(0x10, 5, 77)
 			b.reannounces.Wait()
 			if d, _ := adv.events(); !slices.Equal(d, op(op1)) {
 				t.Errorf("disconnected events %v, want %v", d, op(op1))
@@ -86,6 +87,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
+			b.plantTarget(sub.ID, subTarget{sessionID: 0x10})
 			if err := m.Release(sub.ID); err != nil {
 				t.Fatalf("Release: %v", err)
 			}
@@ -103,7 +105,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			b, adv, _, _ := startedEventBridge(t, nw)
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
-			subscribeOn(t, m, 2, 0xC2, 0x20)
+			b.plantTarget(subscribeOn(t, m, 2, 0xC2, 0x20).ID, subTarget{sessionID: 0x20})
 			b.WithdrawFabric(t.Context(), 2, [8]byte{0x02}, 0x22)
 			m.CloseFabric(2)
 			b.reannounces.Wait()

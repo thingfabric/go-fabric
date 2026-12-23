@@ -178,9 +178,8 @@ var errBridgedBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "c
 
 // BridgedConfig carries the bridged device's description. Reachable +
 // UniqueID are mandatory; the rest, NodeLabel included, are optional —
-// matter.js: "All attributes are optional except for the "reachable"
-// attribute" (BridgedDeviceBasicInformationServer.ts:20 at effbe2151, a
-// comment). The unique id is "Rev >= v4, O", mandatory at the cluster's
+// matter.js names Reachable alone as mandatory
+// (BridgedDeviceBasicInformationServer.ts:20 at effbe2151, a comment). The unique id is "Rev >= v4, O", mandatory at the cluster's
 // revision 6 (bridged-device-basic-information.element.ts:20, :43), the
 // node label's conformance "O" (:30). An empty NodeLabel is served as the empty string;
 // a controller may write its own.
@@ -238,7 +237,7 @@ type BridgedConfig struct {
 // ErrConfigurationVersionNotEnabled is the refusal of
 // [BridgedDeviceBasicInformation.IncreaseConfigurationVersion] on a server
 // whose ConfigurationVersion is not enabled ([BridgedConfig.ConfigurationVersion]).
-var ErrConfigurationVersionNotEnabled = errors.New("core: ConfigurationVersion is not enabled on this bridged device")
+var ErrConfigurationVersionNotEnabled = errors.New("core: this bridged device serves no ConfigurationVersion")
 
 // NewBridgedDeviceBasicInformation constructs the cluster from cfg.
 // UniqueID is mandatory, and a VendorID above 0xFFF4 is refused

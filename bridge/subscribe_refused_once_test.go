@@ -30,7 +30,8 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		const exch datatype.ExchangeID = 0x4242
-		b.rememberReportExchange(sub.ID, paseTestSessionID, exch)
+		b.plantTarget(sub.ID, subTarget{sessionID: paseTestSessionID})
+		b.plantReport(sub.ID, paseTestSessionID, exch, 1)
 		wait := b.armStatusResponseWait(paseTestSessionID, exch, true)
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {

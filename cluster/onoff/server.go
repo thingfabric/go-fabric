@@ -747,7 +747,7 @@ func (s *Server) timedOnTick(ctx context.Context) {
 		st.offWaitTime = 0
 		if err := s.off(ctx, &st); err != nil {
 			// The sink refused: the timer has stopped (matter.js stops it
-			// before off(), OnOffServer.ts:250), the state stays as it was.
+			// before off(), OnOffServer.ts:249), the state stays as it was.
 			s.setTimer(ctx, &s.timedOn, false, nil)
 			return
 		}

@@ -444,7 +444,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// AdministratorCommissioningServer.ts:137-161 at effbe2151 + chip
 		// AdministratorCommissioningLogic.cpp:113-121 at 043d5633.
 		//
-		// A window the node opened itself counts as open although
+		// The node's own window is an open one here, although
 		// WindowStatus reads WindowNotOpen for it (matter.js
 		// revokeCommissioning consults DeviceCommissioner.windowStatus,
 		// AdministratorCommissioningServer.ts:139-141 at effbe2151): a controller that reports it through
@@ -486,7 +486,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 func (a *AdministratorCommissioning) openWindow(ctx context.Context, c WindowController, params OpenWindowParams) error {
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
-		return fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
+		return fmt.Errorf("%w: the session is on no fabric, so it opens no commissioning window", errAdmCommPakeParameter)
 	}
 	if err := assertNoCommissioningInProgress(ctx, c, a.isFailSafeArmed); err != nil {
 		return err

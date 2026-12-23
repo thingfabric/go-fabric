@@ -75,7 +75,7 @@ func TestDoorLockServerOperatingModeParity(t *testing.T) {
 
 	t.Run("refuses SupportedOperatingModes without Normal", func(t *testing.T) {
 		// matter.js's node fails to start with the ImplementationError of
-		// initialize (:1126-1128) as the cause; the Go server is refused at
+		// initialize (DoorLockServer.ts:126-128) as the cause; the Go server is refused at
 		// construction, before any node.
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.SupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef.OperatingModesNormal

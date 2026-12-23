@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12726,
+  "entry_points": 12694,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,9 +343,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29927,
-    "reachable": 22848,
-    "whitelisted": 7061,
+    "total_exported": 29878,
+    "reachable": 22829,
+    "whitelisted": 7031,
     "unreachable": 18
   },
   "by_package": [
@@ -436,7 +436,7 @@
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 320,
+      "line": 319,
       "kind": "method"
     },
     {
@@ -15465,38 +15465,10 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestOTARequestorConfigDefaults",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_defaults_test.go",
-      "line": 20
-    },
-    {
-      "package": "cluster/core",
       "identifier": "TestOTARequestorDropRefusedSaveStaysOwed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_r4_test.go",
       "line": 35
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTARequestorFabricDroppedAfterAnUpdate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 90
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTARequestorFabricDroppedBeforeTheApply",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 165
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTARequestorFabricDroppedDuringAQueryStaysDropped",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 23
     },
     {
       "package": "cluster/core",
@@ -15584,13 +15556,6 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestOTARequestorHoldsWhatADropTakes",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 199
-    },
-    {
-      "package": "cluster/core",
       "identifier": "TestOTARequestorLaterSaveSettlesAnOwedDrop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_r4_test.go",
@@ -15612,24 +15577,10 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestOTARequestorRefusedSaveDoesNotApply",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 112
-    },
-    {
-      "package": "cluster/core",
       "identifier": "TestOTARequestorRefusedSaveThenDropStoresTheDrop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_c5b_test.go",
       "line": 19
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTARequestorRestartedTwiceReportsOnce",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_requestor_dropped_fabric_test.go",
-      "line": 148
     },
     {
       "package": "cluster/core",
@@ -15643,28 +15594,28 @@
       "identifier": "TestOTARequestor_Announce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 676
+      "line": 671
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_AnnouncementDuringQuery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1329
+      "line": 1324
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_ApplyActions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 998
+      "line": 993
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_ApplyFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1046
+      "line": 1041
     },
     {
       "package": "cluster/core",
@@ -15748,63 +15699,63 @@
       "identifier": "TestOTARequestor_BusyReportsDelayedOnQuery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1247
+      "line": 1242
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_ChooseProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 718
+      "line": 713
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_Consent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 892
+      "line": 887
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_DecodeDefaultProvidersWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 643
+      "line": 638
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_DefaultProvidersWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 589
+      "line": 584
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_DefaultProvidersWriteReportsAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1364
+      "line": 1359
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_DownloadFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 946
+      "line": 941
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_DownloadProtocolNotSupported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 820
+      "line": 815
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_EnableDisable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 562
+      "line": 557
     },
     {
       "package": "cluster/core",
@@ -15832,35 +15783,35 @@
       "identifier": "TestOTARequestor_FileAlreadyDownloaded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1072
+      "line": 1067
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_FullUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 744
+      "line": 739
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_Initialize",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 456
+      "line": 451
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_InvalidAnswers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 842
+      "line": 837
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_InvalidImage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 975
+      "line": 970
     },
     {
       "package": "cluster/core",
@@ -15874,35 +15825,35 @@
       "identifier": "TestOTARequestor_NotAvailableAndBusy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 780
+      "line": 775
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_OnlineAddsDefaultsAndSchedules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 482
+      "line": 477
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_Persistence",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1195
+      "line": 1190
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_PreviousUpdateApplied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 504
+      "line": 499
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_PreviousUpdateFailed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 538
+      "line": 533
     },
     {
       "package": "cluster/core",
@@ -15916,14 +15867,14 @@
       "identifier": "TestOTARequestor_QueryTimerFires",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1113
+      "line": 1108
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_ReadsAndGlobals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1218
+      "line": 1213
     },
     {
       "package": "cluster/core",
@@ -15937,14 +15888,14 @@
       "identifier": "TestOTARequestor_UpdateProgress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1179
+      "line": 1174
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_UpdateStateRules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1154
+      "line": 1149
     },
     {
       "package": "cluster/core",
@@ -15958,7 +15909,7 @@
       "identifier": "TestOTAUpdateApplied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1390
+      "line": 1385
     },
     {
       "package": "cluster/core",
@@ -15969,59 +15920,17 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsAdmitQueryRows",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 55
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsAdmitQueryUnknownSessionIsBusy",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 251
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsApplyTable",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 128
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsBeginEndsOldestOfFabric",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 223
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsBeginEndsTheAskersOwnFirst",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 282
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsPlainEndIsNotTaken",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/ota_attempts_rules_test.go",
-      "line": 190
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestOTAUpdateAttemptsRemovedConsent",
+      "identifier": "TestOTAUpdateAttemptsDisallowApply",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_attempts_test.go",
-      "line": 17
+      "line": 18
     },
     {
       "package": "cluster/core",
       "identifier": "TestOtaRequestorBdxBlockSizeByChannel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1305
+      "line": 1300
     },
     {
       "package": "cluster/core",
@@ -16238,7 +16147,7 @@
       "identifier": "TestQueryReportsAnIdleProgressOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1416
+      "line": 1411
     },
     {
       "package": "cluster/core",
@@ -23963,10 +23872,10 @@
     },
     {
       "package": "controller",
-      "identifier": "TestOTAHandoffsCloseWaitsForNodeDeleted",
+      "identifier": "TestOTAHandoffReleasedOnlyWhenItsNodeDeletedReturned",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/ota_handoff_internal_test.go",
-      "line": 16
+      "line": 20
     },
     {
       "package": "controller",
@@ -29622,147 +29531,98 @@
       "identifier": "TestConsentsCloseWaitsForASave",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 565
+      "line": 564
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsExpiredRetentionNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 240
+      "line": 239
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsFailedKeepsItsRetention",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 206
+      "line": 205
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsGivenBeforeStartWin",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 375
+      "line": 374
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsLoadFailureSavesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 358
+      "line": 357
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsNodeRemovedDropsTheStoredConsent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 277
+      "line": 276
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsNotSavedAfterClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 549
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsOfAStoreThatCannotBeWritten",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 819
+      "line": 548
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsOlderSnapshotNeverOverwritesANewer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 526
+      "line": 525
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsReachedVersionNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 313
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsReadLate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 706
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsRemovedAfterAFailedLoadNotRestored",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 640
+      "line": 312
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsRemovedBeforeStartNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 486
+      "line": 485
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsRemovedNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 259
+      "line": 258
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsSaveFailureRetriedByTheNextOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 437
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsSaveFailureRetriedWithoutActivity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 734
+      "line": 436
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsSavedOncePerChangeOffTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 330
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsStoreThatStaysBroken",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 771
+      "line": 329
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsSurviveARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 181
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsUnreadableStoreOverwritten",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 797
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestConsentsWithNoneStoredWriteNothing",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/consents_test.go",
-      "line": 855
+      "line": 180
     },
     {
       "package": "controller/internal/updates",
@@ -29822,13 +29682,6 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerApplyUnderATokenOfAnEndedAttemptProceeds",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 182
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerAttemptsUnderTheManagerLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
@@ -29885,13 +29738,6 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerCloseEndsAttemptsEntryKeepsFollowing",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 89
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerConsentDuringAnUpdateParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_failed_update_parity_matterjs_test.go",
@@ -29920,13 +29766,6 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerConsentReplacedKeepsTheOldOffersApplyRight",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 150
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerConsentRequiredOverrideParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
@@ -29948,24 +29787,10 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerDropFabricForgetsItsPeers",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 257
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerErrNoNodeIsNotApplicable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
       "line": 1523
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestManagerFailUpdateCancelsOnlyAnApplyingAttempt",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 125
     },
     {
       "package": "controller/internal/updates",
@@ -30074,13 +29899,6 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerNodeDeletedEndsAttemptsWithoutReset",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 104
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerNodeGoneParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_forced_update_parity_matterjs_test.go",
@@ -30179,13 +29997,6 @@
     },
     {
       "package": "controller/internal/updates",
-      "identifier": "TestManagerSavesConsentsBeforeKnownUpdates",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 227
-    },
-    {
-      "package": "controller/internal/updates",
       "identifier": "TestManagerScriptedDiscontinueParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
@@ -30253,13 +30064,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attested_identity_test.go",
       "line": 20
-    },
-    {
-      "package": "controller/internal/updates",
-      "identifier": "TestOTAAdmissionStandaloneAndManagerAgree",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 36
     },
     {
       "package": "controller/internal/updates",
@@ -31989,13 +31793,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_coverage_test.go",
       "line": 383
-    },
-    {
-      "package": "device",
-      "identifier": "TestLevelControlOptionalAttributesFromInitial",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "device/level_optional_attributes_test.go",
-      "line": 27
     },
     {
       "package": "device",
@@ -34942,7 +34739,7 @@
       "identifier": "TestCeilingLightRampsThroughTheEngine",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/lighting_test.go",
-      "line": 28
+      "line": 27
     },
     {
       "package": "examples/reference-bridge",
@@ -40133,13 +39930,6 @@
     },
     {
       "package": "internal/diagrecord",
-      "identifier": "TestOTABookUnknownRequestorCause",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "internal/diagrecord/ota_test.go",
-      "line": 220
-    },
-    {
-      "package": "internal/diagrecord",
       "identifier": "TestOTAImageURIKeepsNoCredential",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/ota_test.go",
@@ -44063,7 +43853,7 @@
       "identifier": "TestCertificatesCSRParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 280
+      "line": 281
     },
     {
       "package": "secure/mattercert",
@@ -44133,7 +43923,7 @@
       "identifier": "TestCertificatesRootFabricIDParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 452
+      "line": 450
     },
     {
       "package": "secure/mattercert",
@@ -44147,7 +43937,7 @@
       "identifier": "TestCertificatesTLVOrderParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_der_parity_matterjs_test.go",
-      "line": 224
+      "line": 225
     },
     {
       "package": "secure/mattercert",

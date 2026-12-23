@@ -23,11 +23,10 @@ import (
 // (WiFiDiagnostics, Action StepCounters) and return to zero on ResetCounts.
 // The three events are raised by the app pipe (WiFiDiagnostics, Action
 // Disconnection | AssociationFailure | ConnectionStatus) and by CHIP's
-// Wi-Fi TestEventTrigger codes (src/app/clusters/
-// wifi-network-diagnostics-server/WiFiDiagnosticsTestEventTriggerHandler.h
-// :44-56 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9), with
+// Wi-Fi TestEventTrigger codes
+// (src/app/clusters/wifi-network-diagnostics-server/WiFiDiagnosticsTestEventTriggerHandler.h:44-56 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9), with
 // the values CHIP's all-clusters app raises
-// (all-clusters-common/src/wifi-diagnostics-stub.cpp :37-74).
+// (all-clusters-common/src/wifi-diagnostics-stub.cpp:37-74).
 //
 // A real Wi-Fi host reads the values from the kernel instead — nl80211, or
 // `iw dev <if> link` and `iw dev <if> station dump` — behind its own

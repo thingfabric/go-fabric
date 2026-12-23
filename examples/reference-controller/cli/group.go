@@ -350,11 +350,11 @@ func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 }
 
 // legacyJoin provisions a node without Groupcast the way chip's
-// TestGroupMessaging.yaml does at 043d5633 (src/app/tests/suites/
-// TestGroupMessaging.yaml:84-211, the IsLegacyGroupsRevision steps): after
-// the KeySetWrite (TrustFirst, :84-102) the GroupKeyMap entry group →
-// key set (:122-132), Groups AddGroup on each endpoint (:134-168), and an
-// ACL entry for the group (:188-211). The ACL entry here is narrower than
+// TestGroupMessaging.yaml does at 043d5633 (src/app/tests/suites/TestGroupMessaging.yaml:84-211, the IsLegacyGroupsRevision steps): after
+// the KeySetWrite (TrustFirst, TestGroupMessaging.yaml:84-102) the GroupKeyMap entry group →
+// key set (TestGroupMessaging.yaml:122-132), Groups AddGroup on each endpoint
+// (TestGroupMessaging.yaml:134-168), and an ACL entry for the group
+// (TestGroupMessaging.yaml:188-211). The ACL entry here is narrower than
 // the YAML's "any group can manage": AuthMode Group granting the group
 // Operate on the member endpoints. Its subject is the bare group id — the
 // wire form chip stores (src/app/server/AclStorage.cpp:162-171 converts

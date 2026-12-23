@@ -24,9 +24,8 @@ func TestEngineIdlesWithoutSubscriptions(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		reports := 0
 		m := NewManager(Config{Clock: clk, TickInterval: time.Second}, nil)
-		m.SetReportSender(func(context.Context, *Subscription, Report) ReportOutcome {
+		m.SetReportSender(func(context.Context, *Subscription, Report) {
 			reports++
-			return Sent
 		})
 		armed := func(step string, want int) {
 			t.Helper()
@@ -73,9 +72,8 @@ func TestEngineRestsUntilSomethingIsDue(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var at []time.Duration
 		m := NewManager(Config{Clock: clk, TickInterval: 250 * time.Millisecond}, nil)
-		m.SetReportSender(func(context.Context, *Subscription, Report) ReportOutcome {
+		m.SetReportSender(func(context.Context, *Subscription, Report) {
 			at = append(at, clk.Monotonic())
-			return Sent
 		})
 		path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 6}
 		if _, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, SessionID: 1, MinIntervalFloor: 1, MaxIntervalCeiling: 5, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {

@@ -42,7 +42,7 @@ func TestUnmarshalStatusResponseTLV_Malformed(t *testing.T) {
 	noStatus := func() []byte {
 		enc := tlv.NewEncoder()
 		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutUint(tlv.ContextTag(tagStatusResponseInteractionModelRevision), uint64(InteractionModelRevision))
+		enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 		_ = enc.EndContainer()
 		b, _ := enc.Bytes()
 		return b

@@ -62,6 +62,14 @@ func (DispatcherCapabilities) CurrentDataVersion(context.Context, datatype.Endpo
 	return 0, false
 }
 
+// DiagnosticsCluster marks no cluster.
+func (DispatcherCapabilities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
+
+// AttributeFixed marks no attribute.
+func (DispatcherCapabilities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool {
+	return false
+}
+
 const (
 	privilegeView    = datatype.PrivilegeView
 	privilegeOperate = datatype.PrivilegeOperate

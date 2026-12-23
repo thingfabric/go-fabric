@@ -13,7 +13,7 @@ package operational
 // (SessionManager.ts:733-734). The controller's port is
 // client/exchange:TestSessionManagerPeerLossByRegistrationOrder.
 //
-// :1208, "keeps the sessions created at or after a deprecated timestamp
+// SessionManagerTest.ts:1208, "keeps the sessions created at or after a deprecated timestamp
 // given to peer shutdown", is not ported: the module does not offer
 // matter.js's deprecated asOf form
 // (packages/protocol/src/peer/PeerLossContext.ts:42-48 at effbe2151;
