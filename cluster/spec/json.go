@@ -343,7 +343,7 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 			// A fabric-scoped struct's FabricIndex (254) is the server's to
 			// set on a write; connectedhomeip's EncodeForWrite leaves it out
 			// (zzz_generated/app-common/clusters/AccessControl/Structs.ipp:106-109,
-			// :133-136 at 043d5633).
+			// :134-137 at 043d5633).
 			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
 				return Node{}, jsonErr(path, "no %s; its key is %q", f.Name, camel(f.Name))
 			}

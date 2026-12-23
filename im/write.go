@@ -337,9 +337,9 @@ type WriteOutcome struct {
 // DataVersion mismatch check: mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
 // effbe2151 (the DataVersion check before the value is written), and chip
-// src/app/WriteHandler.cpp:817-825 at 043d5633 (CheckWriteAllowed). When the caller
-// supplies a DataVersion in an AttributeDataIB (0 included) and d implements
-// [DataVersionReader], the cluster's current version is queried; a mismatch
+// src/app/WriteHandler.cpp:765 at 043d5633 (CheckWriteAllowed; the comparison
+// is at :817-825). When the caller supplies a DataVersion in an
+// AttributeDataIB (0 included) and d implements [DataVersionReader], the cluster's current version is queried; a mismatch
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
 // ACL gate: mirrors matter.js's access passes of a write,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the

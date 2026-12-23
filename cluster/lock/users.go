@@ -286,8 +286,9 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 	if s.findUser(userIndex) == nil {
 		// matter.js clears a user that does not exist without an error and
 		// without an event (DoorLockServer.ts:403-407 at effbe2151);
-		// connectedhomeip answers SUCCESS too, and reports LockUserChange
-		// (CodegenIntegration.cpp:626-635, :2170-2187 at 043d5633).
+		// connectedhomeip answers SUCCESS too (CodegenIntegration.cpp:627-637
+		// at 043d5633), and tells its subscribers of the removal
+		// (sendRemoteLockUserChange, CodegenIntegration.cpp:2173-2187).
 		return nil
 	}
 	s.clearCredentialsForUserLocked(userIndex)

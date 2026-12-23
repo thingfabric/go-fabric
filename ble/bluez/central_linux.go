@@ -34,7 +34,8 @@ const (
 	// the "BLE interview timeout" of one minute (NobleBleChannel.ts:220).
 	interviewTimeout = time.Minute
 	// disconnectTimeout bounds StopNotify and Disconnect, which wait on a
-	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleChannel.ts:38).
+	// peripheral that may have vanished. matter.js has the same bound,
+	// BLE_DISCONNECT_TIMEOUT (NobleBleChannel.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 

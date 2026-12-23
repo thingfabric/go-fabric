@@ -2130,7 +2130,7 @@ script/archcheck/doc.go	f190bc884d26	own	-	-	whole	-
 script/archcheck/reexports_test.go	25d5d5b29397	own	-	-	whole	-
 script/assertcheck/testdata/fixture/fixture.go	7a7c556721ae	own	-	-	whole	-
 script/ble-virtual-test.sh	31fd52da2f59	own	-	-	whole	-
-script/ble-virtual/peripheral.mjs	73c7dca3cda6	mirrors behaviour	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	passages	a passage only, the Wi-Fi server class; the rest of the file is own
+script/ble-virtual/peripheral.mjs	ba25da27a4e1	mirrors behaviour	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	passages	a passage only, the Wi-Fi server class; the rest of the file is own
 script/chiptool-setup.sh	3e2e1293e467	own	-	-	whole	-
 script/citecheck/check.go	c6f3038461eb	own	-	-	whole	-
 script/citecheck/chipcheck.go	30953b55b7c3	own	-	-	whole	-
@@ -2187,7 +2187,7 @@ script/levelgen/leveltable/render.go	e0315cf87f22	own	-	-	whole	-
 script/levelgen/main.go	9d985c60ec42	own	-	-	whole	-
 script/levelgen/main_test.go	ed9e01c065d2	own	-	-	whole	-
 script/loggercheck/testdata/fixture/fixture.go	b3de431ff8c7	own	-	-	whole	-
-script/matterjs-pin-distance.sh	0e0c38dfbe8e	own	-	-	whole	-
+script/matterjs-pin-distance.sh	787552678d4c	own	-	-	whole	-
 script/mutate/freespace_other.go	e68e052d4a08	own	-	-	whole	-
 script/mutate/freespace_statfs.go	657cc43a7a35	own	-	-	whole	-
 script/mutate/main.go	377601f30b98	own	-	-	whole	-
@@ -2198,7 +2198,7 @@ script/mutate/watchdog.go	ea1dd0543b9d	own	-	-	whole	-
 script/mutate/watchdog_other.go	4f83bd2978bf	own	-	-	whole	-
 script/mutate/watchdog_unix.go	a8d79d507bac	own	-	-	whole	-
 script/nested-release-check.sh	e1700e79cbb2	own	-	-	whole	-
-script/otbr-virtual-test.sh	c41dc9bfe548	own	-	-	whole	-
+script/otbr-virtual-test.sh	4b13b56d8ab1	own	-	-	whole	-
 script/profilegen/main.go	331244a6790e	own	-	-	whole	-
 script/profilegen/main_test.go	9a89cccf9ae0	own	-	-	whole	-
 script/quiescecheck/testdata/gaps/embedded/embedded.go	7afefaa58734	own	-	-	whole	-

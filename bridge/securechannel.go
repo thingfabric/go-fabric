@@ -820,7 +820,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // guard ([Bridge.handshakeReplyUnacknowledged]) is reached over UDP only in
 // a residue — two waiting messages on one handshake, or two dispatches of
 // it that overlap — and never over TCP, where nothing is tracked
-// (bridge/reply.go:247-248, :274). It is kept as the stated second line (owner
+// (bridge/reply.go:247-248 and bridge/reply.go:274). It is kept as the stated second line (owner
 // decision 282): matter.js keeps the same guard although its receive rules
 // shield it the same way (packages/protocol/src/session/case/CaseServer.ts:84-88,
 // packages/protocol/src/session/pase/PaseServer.ts:215-218 at effbe2151),

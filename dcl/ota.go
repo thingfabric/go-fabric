@@ -346,7 +346,7 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 }
 
 // Download writes the image of the ledger record u to w — the network half
-// of matter.js's downloadUpdate (DclOtaUpdateService.ts:688-714), with an
+// (:688-714) of matter.js's downloadUpdate (DclOtaUpdateService.ts:636), with an
 // https OTA URL only (matter.js admits http too, :700-705), the GET
 // bounded by [DefaultDownloadTimeout] and sent through the download
 // client of o.Client: the host's [Client].HTTPClient, else the guarded
