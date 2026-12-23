@@ -577,6 +577,31 @@ func TestOtbrDecodeJSON(t *testing.T) {
 	}
 }
 
+// TestNodeErrorNamesTheField: a /node answer that lacks a field, or has it in
+// another shape, is refused with the field's name and place.
+func TestNodeErrorNamesTheField(t *testing.T) {
+	t.Parallel()
+	leader := map[string]any{"partitionId": 7, "weighting": 64, "dataVersion": 300, "stableDataVersion": 2, "leaderRouterId": 3}
+	for want, tc := range map[string]struct {
+		field string
+		value any
+	}{
+		"/node: field state is missing or not a string":                                 {"state", 5},
+		"/node: field rloc16 is missing or not an RLOC16":                               {"rloc16", nil},
+		"/node: field leaderData is missing or not an object":                           {"leaderData", "x"},
+		"/node.leaderData: field dataVersion is missing or not an integer in its range": {"leaderData", leader},
+		"/node.leaderData: field partitionId is missing or not an integer in its range": {"leaderData", map[string]any{}},
+		"/node.extAddress: expected 8 bytes, got 3":                                     {"extAddress", "001122"},
+		"/node.extPanId: not hex":                                                       {"extPanId", "zz"},
+		"/node: field numOfRouter is missing or not an integer in its range":            {"numOfRouter", 256},
+	} {
+		_, err := newStub().on("GET", "/node", 200, camelWith(t, tc.field, tc.value)).client(t).Node(t.Context())
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s = %v: error %v, want %q", tc.field, tc.value, err, want)
+		}
+	}
+}
+
 // TestClientTimeoutRunsOnItsClock: a request the border router does not answer
 // waits while Config.Clock stands, and ends once it passed the timeout.
 func TestClientTimeoutRunsOnItsClock(t *testing.T) {
