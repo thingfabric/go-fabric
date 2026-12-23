@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/fabric/FabricAuthority.ts (matter.js) — pin lifts are followed function by function.
+
 package commissioner
 
 import (
@@ -76,8 +78,7 @@ func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric))
 // fabricAdded. A store that holds a fabric already is an error and keeps
 // its record: the store holds one fabric, and replacing it would drop the
 // key, NOC and IPK every node commissioned before trusts. Replacing a
-// fabric is erasing the controller's state first (review II,
-// R2-P6-api-1859, owner decision 191).
+// fabric is erasing the controller's state first.
 func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*Fabric, error) {
 	f, err := a.create(ctx, cfg)
 	if err != nil {

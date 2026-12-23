@@ -81,9 +81,8 @@ type shape struct {
 }
 
 // newCluster is the structure of cluster id over its cache — #clusterFor
-// (ClientStructure.ts:1150-1168) — named as D3 of the brief: the
-// definition's name, schema's, or "Cluster$<hex>" (PeerBehavior.ts:399-401,
-// :426-427).
+// (ClientStructure.ts:1150-1168) — named: the definition's name, schema's,
+// or "Cluster$<hex>" (PeerBehavior.ts:399-401, :426-427).
 func newCluster(mu *sync.RWMutex, id datatype.ClusterID, c *cache) *Cluster {
 	cl := &Cluster{mu: mu, id: id, cache: c, def: spec.Lookup(id)}
 	switch name, ok := schema.ClusterName(id); {
@@ -359,7 +358,7 @@ func (c *Cluster) Extra() (attrs []datatype.AttributeID, cmds []datatype.Command
 }
 
 // Version is the cluster's DataVersion; ok false is an unknown version
-// (DatasourceCache.ts:47-48).
+// (DatasourceCache.ts:87-88).
 func (c *Cluster) Version() (version datatype.DataVersion, ok bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

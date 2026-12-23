@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// TestRunValueOfAnAbandonedFn (review #155): when Run gives up on fn,
-// runValue returns the zero value with Run's error and shares nothing
-// with the fn that runs on — under -race, an fn that produces its result
-// after Run returned is no data race; and a finished fn's result arrives.
+// TestRunValueOfAnAbandonedFn: when Run gives up on fn, runValue returns
+// the zero value with Run's error and shares nothing with the fn that
+// runs on — under -race, an fn that produces its result after Run
+// returned is no data race; and a finished fn's result arrives.
 func TestRunValueOfAnAbandonedFn(t *testing.T) {
 	t.Parallel()
 	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler), Wait: 50 * time.Millisecond})

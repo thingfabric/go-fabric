@@ -58,12 +58,11 @@ type refresh struct {
 // way or waiting answers BUSY (JointFabricDatastore.cpp:546-1711).
 //
 // A store that refuses a step's save ends the refresh with its error
-// (ErrStore, R2-P6-err-1120); a wipe of the datastore while the refresh
-// runs ends it before its next step commits (R2-P6-conc-1107); a node
-// that lists more entries in one list than a command lets that list hold
-// ends it with ErrNoMemory before anything of the list is changed
-// (R2-P6-bound-1113), as does one that lists more than maxEndpointsPerNode
-// endpoints (R2-C2-bound-1102).
+// (ErrStore); a wipe of the datastore while the refresh runs ends it
+// before its next step commits; a node that lists more entries in one list
+// than a command lets that list hold ends it with ErrNoMemory before
+// anything of the list is changed, as does one that lists more than
+// maxEndpointsPerNode endpoints.
 func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rf, rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
@@ -228,7 +227,7 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 // are not Committed (JointFabricDatastore.cpp:667-857). An add whose key set the node still lacks
 // waits for the key set step (refresh.groups): the node refuses such a group
 // for good, and the next refresh would drop the membership. connectedhomeip
-// sends it here, before the key set (:768-845, :1181-).
+// sends it here, before the key set (:768-845, :1181-1370).
 func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
 	for _, ep := range endpoints {
 		groups, err := d.sync.FetchEndpointGroupList(ctx, rf.node, ep)
@@ -284,8 +283,7 @@ func (d *Datastore) owedKeySetLocked(e *groupEntry) *uint16 {
 // memberships (JointFabricDatastore.cpp:681-744). A fetched list longer than MaxGroups, the most
 // one list holds through AddGroupIDToEndpointForNode, is ErrNoMemory before
 // anything changes; the table's total is not bounded, as connectedhomeip's
-// merge appends without one (R2-P6-bound-1113, the module's per-list
-// bound).
+// merge appends without one (the module's per-list bound).
 func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, groups []dsdef.DatastoreGroupInformationEntryStruct) error {
 	if len(groups) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d groups", ErrNoMemory, nodeID, ep, len(groups))
@@ -387,7 +385,7 @@ func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints 
 // AddBindingToEndpointForNode, is ErrNoMemory before anything changes — the
 // refresh then writes no truncated list to the node; the table's total is
 // not bounded, as connectedhomeip's merge appends without one
-// (R2-P6-bound-1113, the module's per-list bound).
+// (the module's per-list bound).
 func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, bindings []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	if len(bindings) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d bindings", ErrNoMemory, nodeID, ep, len(bindings))
@@ -419,9 +417,9 @@ func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.Endp
 // list, and returns the entries to send on their own. The node answers one
 // status for the list, and the cause is an entry new to it: a status that
 // would drop the entry is recorded when the write held one new entry; with
-// several, each records FAILURE and is sent alone
-// to get its own. A removal, which the write left out, never records a
-// status that would drop it (JointFabricDatastore.cpp:487-544).
+// several, each records FAILURE and is sent alone to get its own. A removal,
+// which the write left out, never records a status that would drop it
+// (JointFabricDatastore.cpp:487-544).
 func markWriteFailed[E any, P synced[E]](entries []E, node datatype.NodeID, inWrite func(*E) bool, code contract.Status) (alone []E) {
 	isNew := func(e *E) bool {
 		return P(e).node() == node && inWrite(e) && P(e).status().State != stateCommitted
@@ -475,8 +473,7 @@ func (d *Datastore) writeRefused(ctx context.Context, rf *refresh, attr datatype
 // refreshKeySets reconciles the node's key set entries with the key sets it
 // lists: a removal of one it does not have is done, any other is sent; then
 // the key sets it lacks are written (JointFabricDatastore.cpp:1071-1364), and the memberships that
-// waited for them. Other nodes' entries are
-// their own refreshes'.
+// waited for them. Other nodes' entries are their own refreshes'.
 func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 	ids, err := d.sync.FetchGroupKeySetList(ctx, rf.node)
 	if err != nil {
@@ -489,9 +486,9 @@ func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 		// replaced by what the node reports (a KeySetRead answers its keys
 		// null), a key set the datastore does not hold is not adopted, and
 		// the node's say-so enrols it as no recipient of a key set
-		// (NodeKeySetList is written by the commands alone). Owner decision
-		// 129, R2-P6-sec-1106; connectedhomeip updates the held entry with
-		// the node's and appends an unknown one (JointFabricDatastore.cpp:1138-1155).
+		// (NodeKeySetList is written by the commands alone). connectedhomeip updates
+		// the held entry with the node's and appends an unknown one
+		// (JointFabricDatastore.cpp:1138-1155).
 		if _, err := d.sync.FetchGroupKeySet(ctx, rf.node, id); err != nil {
 			return fmt.Errorf("%w: FetchGroupKeySet %d: %w", ErrSync, id, err)
 		}
@@ -658,7 +655,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 // NodeACLList would be lost with it: the refresh ends with
 // RESOURCE_EXHAUSTED before the write. A tombstoned value that does not fit
 // is meant to go, and the write takes it. A fetched list longer than
-// MaxACLs is ErrNoMemory before anything changes (R2-P6-bound-1113).
+// MaxACLs is ErrNoMemory before anything changes.
 func (d *Datastore) mergeACLsLocked(node datatype.NodeID, acls []dsdef.DatastoreACLEntryStruct) error {
 	if len(acls) > MaxACLs {
 		return fmt.Errorf("%w: node %d lists %d ACL entries", ErrNoMemory, node, len(acls))

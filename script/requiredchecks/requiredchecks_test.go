@@ -7,8 +7,7 @@
 //
 // A job that is not a required check can be red on a pull request that
 // merges anyway. That happened twice with a job written to be a guard:
-// ble/bluez on 2026-11-01 (review 2026-11, W6-test-01) and
-// wifi/wpasupplicant on 2026-11-12 (review II, R2-P0-test-D01). Each time
+// ble/bluez on 2026-11-01 and wifi/wpasupplicant on 2026-11-12. Each time
 // the job was added to a workflow and nothing asked whether the branch
 // protection should name it.
 //
@@ -23,10 +22,10 @@
 //	    --jq '.required_status_checks.contexts[]' > script/requiredchecks/required.txt
 //
 // Last refreshed 2026-11-13: 20 contexts (wifi/wpasupplicant added that
-// day, owner decision 12 of review II), strict, and no ruleset
-// (`gh api repos/thingfabric/go-fabric/rulesets` answers []). Refresh it in the
-// commit that follows a change of the protection; a context is never added
-// to the file by hand ahead of the protection.
+// day), strict, and no ruleset (`gh api repos/thingfabric/go-fabric/rulesets`
+// answers []). Refresh it in the commit that follows a change of the
+// protection; a context is never added to the file by hand ahead of the
+// protection.
 //
 // [notRequired] and [offPullRequest] in this file are the other list: every
 // job of a workflow a pull request starts that is deliberately not a
@@ -124,7 +123,7 @@ var notRequired = []decision{
 		"chiptool.yml", "Go-TH certification cases (${{ matrix.group }})${{ github.event.inputs.update_fixtures == 'true' && ' (fixture update)' || '' }}", advisory,
 		"a matrix job cannot serve as a required check: \"A matrix job cannot be a required check (its check names are " +
 			"the expanded ones); the gate below holds it\" (the comment over the gocert job in chiptool.yml). The required gate " +
-			"job needs it and fails unless it passed or, with the family groups, was not due (review II, phase 5a).",
+			"job needs it and fails unless it passed or, with the family groups, was not due.",
 	},
 	{
 		"chiptool.yml", "nested modules against the versions they require", advisory,
@@ -139,13 +138,13 @@ var notRequired = []decision{
 	{
 		"ci.yml", "test (windows)", pending,
 		"new with #732: it enters the branch protection after its first green run, as test (linux/386) did " +
-			"(decision 106; the comment over the job in ci.yml).",
+			"(the comment over the job in ci.yml).",
 	},
 	{
 		"pages.yml", "build", sharesName,
 		"no entry of its own in the branch protection: the job (mkdocs build --strict, path-filtered to the " +
 			"documentation) shares the name `build` with ci.yml's job. What GitHub does with two check " +
-			"runs of one required name is unverified (review II, phase 0, W6 §4.1).",
+			"runs of one required name is unverified.",
 	},
 	{
 		"dependabot-auto-merge.yml", "auto-merge", unrecorded,

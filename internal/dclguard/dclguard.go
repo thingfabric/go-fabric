@@ -4,9 +4,9 @@
 // Package dclguard holds what the ledger client in package dcl and the
 // commissioner's downloads in controller/dcl share about the destination
 // guard of a ledger-named download and the bound on an answer: plain
-// values both import, so neither reads them through a seam (review II,
-// decision 577: the CRL download and the GitHub fallback stayed with the
-// commissioner, the guard with dcl).
+// values both import, so neither reads them through a seam (the CRL
+// download and the GitHub fallback stayed with the commissioner, the
+// guard with dcl).
 //
 // The guarded client itself stays in dcl and reaches controller/dcl
 // through internal/dclseam: it needs the ledger client's unexported state.

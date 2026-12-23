@@ -208,8 +208,7 @@ func (c *commissionee) fetchCommissionerInfo(ctx context.Context) error {
 // Without a trust anchor lookup it fails closed ([jcm.ErrNoTrustAnchor]).
 // connectedhomeip answers the lookup with the commissioner's own root
 // (JCMCommissionee.cpp:71-81 at 043d5633), which checks nothing about the
-// vendor; here a host has to choose that, with [jcm.SelfAnchored] (review II,
-// R2-P6-sec-1850, owner decision 190).
+// vendor; here a host has to choose that, with [jcm.SelfAnchored].
 func (c *commissionee) performVendorIDVerification(ctx context.Context) (jcm.Result, error) {
 	if err := c.fetchCommissionerInfo(ctx); err != nil {
 		return jcm.VendorIDVerificationFailed, err

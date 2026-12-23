@@ -49,7 +49,7 @@ var errServiceType = errors.New("discovery: browse: empty service type")
 // and MdnsService narrows it to Matter's types
 // (packages/protocol/src/mdns/MdnsService.ts:27, :107-111). Browse widens
 // the same cache for one type by an ingress filter, as the commissionable
-// scanner does (CommissionableMdnsScanner.ts:100-105).
+// scanner does (CommissionableMdnsScanner.ts:99-104).
 func (n *Names) Browse(ctx context.Context, serviceType string) ([]Instance, error) {
 	st := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(serviceType)), ".")
 	if st == "" {
@@ -110,7 +110,7 @@ func (b *browse) start() {
 // was withdrawn or evicted from the cache — with the SRV targets only it
 // asked for, so what a browse holds stays within what the cache holds
 // ([maxCachedRecords]) however many instances a sender names over the
-// browse (review II, R2-P6-bound-2151).
+// browse.
 func (b *browse) follow() {
 	named := make(map[string]bool)
 	for _, r := range b.ptr.records.values() {

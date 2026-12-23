@@ -31,7 +31,7 @@ import (
 // A real Wi-Fi host reads the values from the kernel instead — nl80211, or
 // `iw dev <if> link` and `iw dev <if> station dump` — behind its own
 // node.WiFiReporter; NetworkCommissioning stays Ethernet-only either
-// way (concept v2 §B.4).
+// way.
 
 // CHIP's Wi-Fi diagnostics test event triggers
 // (WiFiDiagnosticsTestEventTriggerHandler.h :44-56); the handler clears the
@@ -42,14 +42,16 @@ const (
 	triggerWiFiConnectionStatus   = mattercore.TriggerWiFiConnectionStatus
 )
 
-// The event values CHIP's all-clusters app raises (wifi-diagnostics-stub.cpp):
-// reason 3, "deauthenticated because sending STA is leaving" (:42);
-// AuthenticationFailed with 802.11 status 4 (:55-57); NotConnected (:71).
+// What the simulated station reports when a command names no value. The
+// station lost its access point: it associated and failed for want of room
+// there (IEEE 802.11 status 17), it is not connected, and it was
+// disassociated for inactivity (IEEE 802.11 reason 4). A certification case
+// takes any value of the type (TC_DGWIFI_2_2.py).
 const (
-	wifiStubReasonCode  uint16 = 3
-	wifiStubAssocCause         = wifidiagdef.AssociationFailureCauseAuthenticationFailed
-	wifiStubAssocStatus uint16 = 4
 	wifiStubConnStatus         = wifidiagdef.ConnectionStatusNotConnected
+	wifiStubAssocStatus uint16 = 17
+	wifiStubAssocCause         = wifidiagdef.AssociationFailureCauseAssociationFailed
+	wifiStubReasonCode  uint16 = 4
 )
 
 // demoWiFiBSSID is a locally administered unicast address (bit 1 of the
@@ -101,65 +103,67 @@ func (w *demoWiFi) attach(srv *node.WiFiNetworkDiagnosticsServer) {
 	w.mu.Unlock()
 }
 
-func (w *demoWiFi) count32(p *uint32) (uint32, bool) {
+func (w *demoWiFi) count32(p *uint32) (uint32, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return *p, true
+	return *p, nil
 }
 
 // BSSID implements node.WiFiReporter.
-func (*demoWiFi) BSSID(_ context.Context) ([]byte, bool) { return demoWiFiBSSID, true }
+func (*demoWiFi) BSSID(_ context.Context) ([]byte, error) { return demoWiFiBSSID, nil }
 
 // SecurityType implements node.WiFiReporter: WPA2.
-func (*demoWiFi) SecurityType(_ context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
-	return wifidiagdef.SecurityTypeWpa2, true
+func (*demoWiFi) SecurityType(_ context.Context) (wifidiagdef.SecurityTypeEnum, error) {
+	return wifidiagdef.SecurityTypeWpa2, nil
 }
 
 // WiFiVersion implements node.WiFiReporter: 802.11ax.
-func (*demoWiFi) WiFiVersion(_ context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
-	return wifidiagdef.WiFiVersionAx, true
+func (*demoWiFi) WiFiVersion(_ context.Context) (wifidiagdef.WiFiVersionEnum, error) {
+	return wifidiagdef.WiFiVersionAx, nil
 }
 
 // ChannelNumber implements node.WiFiReporter: channel 36 (5 GHz).
-func (*demoWiFi) ChannelNumber(_ context.Context) (uint16, bool) { return 36, true }
+func (*demoWiFi) ChannelNumber(_ context.Context) (uint16, error) { return 36, nil }
 
 // RSSI implements node.WiFiReporter.
-func (*demoWiFi) RSSI(_ context.Context) (int8, bool) { return -52, true }
+func (*demoWiFi) RSSI(_ context.Context) (int8, error) { return -52, nil }
 
 // CurrentMaxRate implements node.WiFiReporter: 2x2 HE80, in bit/s.
-func (*demoWiFi) CurrentMaxRate(_ context.Context) (uint64, bool) { return 1_201_000_000, true }
+func (*demoWiFi) CurrentMaxRate(_ context.Context) (uint64, error) { return 1_201_000_000, nil }
 
 // BeaconLostCount implements node.WiFiReporter.
-func (w *demoWiFi) BeaconLostCount(_ context.Context) (uint32, bool) { return w.count32(&w.beaconLost) }
+func (w *demoWiFi) BeaconLostCount(_ context.Context) (uint32, error) {
+	return w.count32(&w.beaconLost)
+}
 
 // BeaconRxCount implements node.WiFiReporter.
-func (w *demoWiFi) BeaconRxCount(_ context.Context) (uint32, bool) { return w.count32(&w.beaconRx) }
+func (w *demoWiFi) BeaconRxCount(_ context.Context) (uint32, error) { return w.count32(&w.beaconRx) }
 
 // PacketMulticastRxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketMulticastRxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketMulticastRxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.multicastRx)
 }
 
 // PacketMulticastTxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketMulticastTxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketMulticastTxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.multicastTx)
 }
 
 // PacketUnicastRxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketUnicastRxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketUnicastRxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.unicastRx)
 }
 
 // PacketUnicastTxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketUnicastTxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketUnicastTxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.unicastTx)
 }
 
 // OverrunCount implements node.WiFiReporter.
-func (w *demoWiFi) OverrunCount(_ context.Context) (uint64, bool) {
+func (w *demoWiFi) OverrunCount(_ context.Context) (uint64, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.overrun, true
+	return w.overrun, nil
 }
 
 // ResetCounts implements node.WiFiReporter: every counter to zero.
@@ -201,7 +205,7 @@ func (w *demoWiFi) server() (*node.WiFiNetworkDiagnosticsServer, error) {
 // pipeCommand applies the app pipe's WiFiDiagnostics command: Action
 // Disconnection (ReasonCode), AssociationFailure (AssociationFailureCause,
 // Status), ConnectionStatus (ConnectionStatus) — each defaulting to the
-// value CHIP's all-clusters app raises — or StepCounters.
+// daemon's own value — or StepCounters.
 func (w *demoWiFi) pipeCommand(ctx context.Context, cmd pipeCommand) error {
 	srv, err := w.server()
 	if err != nil {
@@ -237,7 +241,7 @@ func (w *demoWiFi) pipeCommand(ctx context.Context, cmd pipeCommand) error {
 }
 
 // testEventTrigger raises the event of one of CHIP's Wi-Fi triggers with
-// the all-clusters app's values; false for any other trigger, or without
+// the daemon's own values; false for any other trigger, or without
 // --wifi, as CHIP's handler declines a trigger it does not know
 // (WiFiDiagnosticsTestEventTriggerHandler.h :67-75).
 func (w *demoWiFi) testEventTrigger(ctx context.Context, trigger uint64) (bool, error) {

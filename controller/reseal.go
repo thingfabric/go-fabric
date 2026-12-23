@@ -21,10 +21,10 @@ import (
 // Each store's seal canary is opened under old first (the key check) and
 // written under next after its values; then one store.Scrub of the file
 // removes the values sealed under old, with each store's mark of an owed
-// scrub until it finished (decision 195). Two separate calls would leave,
-// between them, a database whose one store opens only under next and the
-// other only under old, which no New can open; one transaction leaves
-// either the old state or the new.
+// scrub until it finished. Two separate calls would leave, between them, a
+// database whose one store opens only under next and the other only under
+// old, which no New can open; one transaction leaves either the old state
+// or the new.
 //
 // A wrong old key, a value that does not open under it and a secret in
 // clear (New under old seals it first) are [ErrUnseal], and leave the

@@ -14,12 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// TestInboundSetpointReconcileRefusalIsErrSetpoints holds the ErrSetpoints
-// path of review finding #9: a host setpoint the reconcile cannot fit is
-// an error wrapping ErrSetpoints, and the setpoints stay. From a state the
-// constructor and the writes accept the reconcile always fits (MaxHeat is
-// at most MaxCool minus the deadband, violation's rule), so the test
-// widens the deadband behind the server's back to reach the refusal.
+// TestInboundSetpointReconcileRefusalIsErrSetpoints: a host setpoint the
+// reconcile cannot fit is an error wrapping ErrSetpoints, and the
+// setpoints stay. From a state the constructor and the writes accept the
+// reconcile always fits (MaxHeat is at most MaxCool minus the deadband,
+// violation's rule), so the test widens the deadband behind the server's
+// back to reach the refusal.
 func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(NewThermostat(DefaultThermostatConfig()))
@@ -43,7 +43,7 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	}
 }
 
-// TestSetpointHoldOutsideTheEnumIsRefused holds review finding #9 for
+// TestSetpointHoldOutsideTheEnumIsRefused, for
 // SetTemperatureSetpointHold: a value outside TemperatureSetpointHoldEnum
 // is specserver.ErrInvalidValue (where the attribute is served) and
 // changes nothing.

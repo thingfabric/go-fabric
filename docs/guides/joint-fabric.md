@@ -11,7 +11,7 @@ consents.
 matter.js has no Joint Fabric logic at its pin `db021da0`:
 `JointFabricDatastoreServer.ts:14` and `JointFabricAdministratorServer.ts:14`
 are empty subclasses, and its commissioning flow has no JCM step. The
-module follows connectedhomeip at `6170af84`, ahead of matter.js. The
+module follows connectedhomeip at `043d5633`, ahead of matter.js. The
 register rows are `BD-chip-JointFabricDatastore-RulesInServer`,
 `BD-chip-JointFabricAdministrator-RulesInServer` and
 `BD-chip-JCM-Commissioner`.

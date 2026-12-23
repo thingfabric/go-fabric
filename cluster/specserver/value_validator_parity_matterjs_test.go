@@ -18,7 +18,7 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/state/validation/ValueValidatorTest.ts at
-// 862ad75f. matter.js validates a value against a session: a local one (the
+// effbe2151. matter.js validates a value against a session: a local one (the
 // device's own state, [specserver.Elements.CheckValue] / CheckSet here), a wire
 // one (a controller's write, [specserver.Elements.ValidateWrite]) and a client
 // peer one, which the Go client path does not validate at all. A refusal
@@ -94,7 +94,7 @@ func wantConstraint(t *testing.T, err error, words ...string) {
 func TestValueValidatorParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// "bitmap reserved bits" (state/validation/ValueValidatorTest.ts:105-141).
+	// "bitmap reserved bits" (state/validation/ValueValidatorTest.ts:101-141).
 	reserved := mustInstance(t, reservedBitmapCluster, 0)
 	t.Run("accepts defined multi-bit field values", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:116-118
 		t.Parallel()
@@ -152,7 +152,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		accepts(t, lt, 3<<5)
 	})
 	// The gated bit itself, which the cases above take for granted
-	// (state/validation/ValueValidatorTest.ts:267-275).
+	// (state/validation/ValueValidatorTest.ts:261-275).
 	refuses(t, 0, 1<<0)
 	accepts(t, lt, 1<<0)
 
@@ -250,7 +250,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "client peer leniency" (state/validation/ValueValidatorTest.ts:472-726): the server-side halves; the Go
+	// "client peer leniency" (state/validation/ValueValidatorTest.ts:472-727): the server-side halves; the Go
 	// client path validates nothing, so every forwarding case has no
 	// subject.
 	t.Run("still rejects a structurally invalid bitmap field even alongside reserved bits on a peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:607-615

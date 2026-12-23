@@ -19,10 +19,9 @@ validation:
   links:
     anchors: warn
 
-# history/ holds the finished planning records; a concept still in docs/
-# is a German working paper not yet shown executed. Neither is published.
+# A concept in docs/ is a German working paper not yet shown executed. It is
+# not published.
 exclude_docs: |
-  history/
   concept-v*.md
   requirements.txt
 

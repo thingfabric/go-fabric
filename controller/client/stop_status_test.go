@@ -13,11 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestStopAnnouncesTheSubscriptionEnded (review II, R2-P6-fsm-2350): a
-// node taken offline by Stop, Disable or Close while its default
-// subscription was reported subscribed announces it not subscribed, once.
-// Before, the subscription's own ActiveChanged(false) found another owner
-// and the hook never got false.
+// TestStopAnnouncesTheSubscriptionEnded: a node taken offline by Stop,
+// Disable or Close while its default subscription was reported subscribed
+// announces it not subscribed, once. Before, the subscription's own
+// ActiveChanged(false) found another owner and the hook never got false.
 func TestStopAnnouncesTheSubscriptionEnded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -68,8 +68,8 @@ func TestWriteTransactionTTLIsIdleTime(t *testing.T) {
 }
 
 // TestChunkedWriteCapIsPerSession: the bound on open chunked writes counts
-// one session's writes only (R2-P6-test-0802) — a session at
-// [maxChunkedWritesPerSession] does not take another session's places.
+// one session's writes only — a session at [maxChunkedWritesPerSession]
+// does not take another session's places.
 func TestChunkedWriteCapIsPerSession(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting
@@ -88,8 +88,7 @@ func TestChunkedWriteCapIsPerSession(t *testing.T) {
 }
 
 // TestSessionCloseEndsOnlyItsChunkedWrites: dropping a session's chunked
-// writes leaves another session's open writes in the table
-// (R2-P6-test-0802).
+// writes leaves another session's open writes in the table.
 func TestSessionCloseEndsOnlyItsChunkedWrites(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting
@@ -118,8 +117,7 @@ func TestSessionCloseEndsOnlyItsChunkedWrites(t *testing.T) {
 }
 
 // TestWriteTransactionKeptAtExactlyItsTTL: a chunked write idle for exactly
-// writeTxTTL keeps its transaction; one idle a moment longer loses it
-// (R2-P6-bound-0813).
+// writeTxTTL keeps its transaction; one idle a moment longer loses it.
 func TestWriteTransactionKeptAtExactlyItsTTL(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting

@@ -55,7 +55,7 @@ func (s *CommodityTariffServer) SetAttributes(ctx context.Context, patch specser
 		return nil
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	if null == len(values) {
@@ -68,6 +68,10 @@ func (s *CommodityTariffServer) SetAttributes(ctx context.Context, patch specser
 // types are the Tariff's.
 func (t *Tariff) set(id datatype.AttributeID, v any) error {
 	switch id {
+	case ct.AttrTariffInfo:
+		if info, ok := v.(ct.TariffInformationStruct); ok {
+			t.TariffInfo = &info
+		}
 	case ct.AttrTariffUnit:
 		if n, ok := v.(uint8); ok {
 			u := ct.TariffUnitEnum(n)
@@ -77,6 +81,18 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 		if n, ok := v.(uint32); ok {
 			t.StartDate = &n
 		}
+	case ct.AttrDayEntries:
+		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
+	case ct.AttrDayPatterns:
+		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
+	case ct.AttrCalendarPeriods:
+		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
+	case ct.AttrIndividualDays:
+		t.IndividualDays, _ = listOf[ct.DayStruct](v)
+	case ct.AttrTariffComponents:
+		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
+	case ct.AttrTariffPeriods:
+		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
 	case ct.AttrDefaultRandomizationOffset:
 		if n, ok := v.(int16); ok {
 			t.DefaultRandomizationOffset = &n
@@ -86,22 +102,6 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 			r := ct.DayEntryRandomizationTypeEnum(n)
 			t.DefaultRandomizationType = &r
 		}
-	case ct.AttrTariffInfo:
-		if info, ok := v.(ct.TariffInformationStruct); ok {
-			t.TariffInfo = &info
-		}
-	case ct.AttrDayEntries:
-		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
-	case ct.AttrDayPatterns:
-		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
-	case ct.AttrTariffComponents:
-		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
-	case ct.AttrTariffPeriods:
-		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
-	case ct.AttrIndividualDays:
-		t.IndividualDays, _ = listOf[ct.DayStruct](v)
-	case ct.AttrCalendarPeriods:
-		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
 	default:
 		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", specserver.ErrNotHeld, id)
 	}
@@ -120,10 +120,10 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 
 // syncTick is one time sync: [CommodityTariffServer.SyncTime], then the
 // next one — unless the server was quiesced meanwhile, which a tick
-// already waiting on the lock sees before it stores anything (review II,
-// R2-P6-conc-1621). Every tick runs under ctx, the context the sync was
-// armed under, entered (hostcall.Enter, concept v15 A15): the arming
-// call's host values, none of its request's.
+// already waiting on the lock sees before it stores anything. Every tick
+// runs under ctx, the context the sync was armed under, entered
+// (hostcall.Enter): the arming call's host values, none of its
+// request's.
 func (s *CommodityTariffServer) syncTick(ctx context.Context) {
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after mu: see mu
@@ -163,9 +163,9 @@ func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 // one [CommodityTariffServer.SyncTime] at once — a delayed tariff whose
 // StartDate passed while it was out activates, the current day and day
 // entry are derived for now — and arms the sync again, as EvseServer
-// re-arms its deadline (review II, R2-P6-fsm-1607).
+// re-arms its deadline.
 func (s *CommodityTariffServer) SetEndpoint(endpoint datatype.EndpointNumber) {
-	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts (appinfra round 3)
+	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts
 	ctx := context.Background()      // no request: the bridge's reassembly carries no context
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after mu: see mu

@@ -37,7 +37,7 @@ func TestPasePairingPBKDFIterationsFromTheResponder(t *testing.T) {
 	t.Run("calls onPbkdfParamResponse once the responder answers the PBKDFParamRequest", func(t *testing.T) {
 		t.Parallel()
 		// Iterations 1000; the test stops after Pake1 (a Pake2 that does
-		// not decode), as matter.js's does (PasePairingTest.ts:141-143).
+		// not decode), as matter.js's does (PasePairingTest.ts:143-145).
 		calls, err := pasePairingCallbacks(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 			switch opcode {
 			case mrp.SCOpcodePBKDFParamRequest:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package valve_test
 
@@ -18,7 +18,7 @@ import (
 // DefaultOpenDuration — a value or null — succeeds without reaching the
 // host and without moving the DataVersion, as connectedhomeip answers it
 // kWriteSuccessNoOp (ValveConfigurationAndControlCluster.cpp:165-166 at
-// 043d5633; W3-club2-05); a changed value still reaches the host.
+// 043d5633); a changed value still reaches the host.
 func TestDefaultOpenDurationUnchangedIsNoOp(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

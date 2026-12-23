@@ -82,17 +82,17 @@ type Node struct {
 	// moved, and an observer may call the node.
 	states outbox.Queue
 	// props are the physical properties, nil until computed after a change;
-	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:100-133).
+	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:99-133).
 	props  *Properties
 	frozen bool
-	// closing: Close began; events are dropped (ClientEventEmitter.ts:47-53).
+	// closing: Close began; events are dropped.
 	closing bool
 	// erased: Erase forgot the node, its store included. The record and
 	// the settings are saved no longer: a peer's descriptor save runs its
 	// observers on the peer's worker goroutine from a snapshot taken
 	// before the registry unbound the node, and its record write would
 	// land after the erase and bring the node back into the store (the
-	// TestRegistryDecommission flake, brief CG §3).
+	// TestRegistryDecommission flake).
 	erased bool
 	// newlyCommissioned makes the next start read the node first
 	// (NetworkClient.ts:570-576).
@@ -217,9 +217,8 @@ func (n *Node) load(ctx context.Context) error {
 // exchange ended, so it writes and delivers on the caller's goroutine —
 // when the node's job queue is idle. With a subscription report's job
 // pending, its writes and hooks take their place behind it, so every apply
-// of the node writes and delivers in the order it changed the image
-// (review II, R2-P2-dr-ctl-02); it does not wait for them, since a hook
-// that runs on the queue may read.
+// of the node writes and delivers in the order it changed the image; it does
+// not wait for them, since a hook that runs on the queue may read.
 func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
 	n.applyWith(ctx, sc, r, emitEvents, false, in)
 }
@@ -229,8 +228,8 @@ func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool
 // the store writes and the hooks run on the node's ordered job queue, so
 // the report's final StatusResponse waits for neither. Mirrors matter.js
 // ClientStructure.ts:417-439 (the deferred persist/emit queue, bounded at
-// :57, :469-471) and InteractionMessenger.ts:1020-1045 (the status sent
-// once the consumer took the chunk) (W4-ctlim-04).
+// :57, :483-485) and InteractionMessenger.ts:1038-1075 (the status sent
+// once the consumer took the chunk).
 func (n *Node) applyDeferred(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
 	n.applyWith(ctx, sc, r, emitEvents, true, in)
 }
@@ -257,7 +256,7 @@ func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, d
 	}
 	// The job takes its place in the queue under the lock, so two applies
 	// that run concurrently write and deliver in the order they changed
-	// the image (review II, R2-P2-store-09, R2-P2-dr-ctl-02).
+	// the image.
 	if !deferred {
 		claimed := n.jobs.claim(job)
 		n.mu.Unlock()
@@ -375,8 +374,8 @@ func (n *Node) pathLimits() (l peer.PathLimits) {
 // node, the caller's floor and ceiling (left, the node's default)
 // adjusted to its physical properties —
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:64-164), as ClientNodeInteraction.subscribe
-// applies it (ClientNodeInteraction.ts:129-133).
+// (PhysicalDeviceProperties.ts:64-177), as ClientNodeInteraction.subscribe
+// applies it (ClientNodeInteraction.ts:137-141).
 func (n *Node) IntervalBounds(floor, ceiling peer.Setting[time.Duration]) (minFloor, maxCeiling time.Duration) {
 	return intervalBounds(n.Properties(), floor, ceiling, n.rand, n.log)
 }
@@ -575,11 +574,11 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 
 // Stop takes the node offline: the default subscription closes and, when
 // it was reported subscribed, [Node.OnSubscriptionStatusChanged] gets
-// false, the peer's signals are released, the
-// properties freeze, the store is flushed (ClientCacheBuffer.ts:94-101)
-// and the connection state is recomputed. It waits, within ctx, for the
-// subscription to end and for the node's queued report jobs — their store
-// writes and hooks (the observers) — to drain, so a hook must not call it.
+// false, the peer's signals are released, the properties freeze, the store is
+// flushed (ClientCacheBuffer.ts:98-108) and the connection state is recomputed.
+// It waits, within ctx, for the subscription to end and for the node's queued
+// report jobs — their store writes and hooks (the observers) — to drain, so a
+// hook must not call it.
 //
 // Whatever ctx does, the node is offline when Stop returns and the store's
 // flush timer is stopped: a stopped node arms none, so nothing of it
@@ -624,10 +623,10 @@ func (n *Node) Stop(ctx context.Context) error {
 	// #endDefaultSubscription when the behaviour is disposed still reported
 	// active (NetworkClient.ts:469-471, :243-251). Here Stop clears the default
 	// first, so the subscription's own ActiveChanged(false) says nothing and
-	// Stop announces it itself (review II, R2-P6-fsm-2350).
+	// Stop announces it itself.
 	told := n.tellStatuses()
 	// The flush timer stops before anything is waited for: no path out of
-	// Stop leaves it armed (review II, R2-P0-rv-C03).
+	// Stop leaves it armed.
 	n.persist.halt()
 	err := until(ctx, told)
 	if sub != nil {
@@ -751,11 +750,11 @@ func (n *Node) AutoSubscribe() bool {
 // way the node is disabling: a Start that runs then — the registry's
 // AutoStart, a host's Start on another goroutine, a hook — is refused with
 // [ErrDisabled] instead of bringing back online a node that ends up persisted
-// as disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
-// finds the node not yet disabled and returns without starting it, so the
-// node ends disabled. A Stop that fails returns its error and leaves the node
-// enabled as before. A mark that could not be saved leaves the node disabled
-// and returns [ErrNotPersisted].
+// as disabled. An [Node.Enable] in that window finds the node not yet
+// disabled and returns without starting it, so the node ends disabled. A Stop
+// that fails returns its error and leaves the node enabled as before. A mark
+// that could not be saved leaves the node disabled and returns
+// [ErrNotPersisted].
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
@@ -824,8 +823,7 @@ func (n *Node) Disabled() bool {
 // Erase stops the node and forgets its image, its store included —
 // ClientNode.erase (ClientNode.ts:265-267, :304-309 at effbe2151). A store
 // that fails to erase the node's rows is returned: the image is gone, the
-// rows stay,
-// and an Erase again retries them (review II).
+// rows stay, and an Erase again retries them.
 func (n *Node) Erase(ctx context.Context) error {
 	if err := n.Stop(ctx); err != nil {
 		return err
@@ -883,7 +881,7 @@ func (n *Node) ID() string { return n.cfg.ID }
 
 // bind sets the node's peer and interaction — a [Registry] binds a node
 // it created unbound once the node is commissioned
-// (CommissioningClient.ts:637-641, #bindPeer :810-839).
+// (CommissioningClient.ts:762-766, #bindPeer :810-839).
 func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 	n.mu.Lock()
 	defer n.mu.Unlock()

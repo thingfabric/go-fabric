@@ -38,15 +38,14 @@ func (opPort) Resume(context.Context) (opdef.ErrorStateStruct, error) {
 	return opdef.ErrorStateStruct{}, nil
 }
 
-// TestDeclaredCommandNeedsAHandler (review II, phase 5b): a declaration
-// that selects an optional command (Declare.Commands) for a cluster the
-// generated default server serves, and gives it no Handle field, is
-// refused by New with ErrConfiguration naming the command — the generated
-// server would leave it out of AcceptedCommandList, so the declaration
-// would have no effect. With its Handle field the command is accepted; a
-// kit server, which carries the command out through its port, is not
-// held to it. Before, New built the device and the command was silently
-// unlisted.
+// TestDeclaredCommandNeedsAHandler: a declaration that selects an
+// optional command (Declare.Commands) for a cluster the generated default
+// server serves, and gives it no Handle field, is refused by New with
+// ErrConfiguration naming the command — the generated server would leave
+// it out of AcceptedCommandList, so the declaration would have no effect.
+// With its Handle field the command is accepted; a kit server, which
+// carries the command out through its port, is not held to it. Before,
+// New built the device and the command was silently unlisted.
 func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	t.Parallel()
 	stopped := opdef.OperationalStateStopped

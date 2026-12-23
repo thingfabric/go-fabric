@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -23,8 +23,7 @@ import (
 
 // TestParityMatterJS_LocalizationConfiguration: SupportedLocales defaults
 // to [ActiveLocale] (matter.js LocalizationConfigurationServer.ts:17-21
-// at effbe2151);
-// a written ActiveLocale outside it is CONSTRAINT_ERROR ("in
+// at effbe2151); a written ActiveLocale outside it is CONSTRAINT_ERROR ("in
 // supportedLocales"; chip LocalizationConfigurationCluster.cpp:125-128).
 func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	t.Parallel()
@@ -119,7 +118,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 		t.Errorf("HourFormat 12Hr: %v", err)
 	}
 	// 24Hr after 12Hr: 12Hr is the enum's zero, so only a non-zero value
-	// shows the sink reads the stored form (review II, R4-test-4158).
+	// shows the sink reads the stored form.
 	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV24Hr)); err != nil {
 		t.Errorf("HourFormat 24Hr: %v", err)
 	}
@@ -177,7 +176,7 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 		t.Errorf("Fahrenheit: %v", err)
 	}
 	// Celsius after Fahrenheit: Celsius is the enum's zero, written over a
-	// non-zero value (review II, R4-test-4158).
+	// non-zero value.
 	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitCelsius)); err != nil {
 		t.Errorf("Celsius: %v", err)
 	}

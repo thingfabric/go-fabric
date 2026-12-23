@@ -39,8 +39,7 @@ var (
 	// camera signals are the controller's, and a Service's Close and its
 	// reconciliation act on every requestor session of the fabric that
 	// its own registry does not name — a second Service's among them.
-	// The refusal also matches [ErrInvalidArgument] with errors.Is
-	// (review II, R2-C2-api-2201).
+	// The refusal also matches [ErrInvalidArgument] with errors.Is.
 	ErrServiceInUse = errors.New("camera: a camera Service over this controller is not closed")
 )
 
@@ -167,7 +166,7 @@ func (o Owner) String() string {
 // it, its key ("" for none), as [Service.StopByKey] takes it. A key is
 // its owner's: the zero Owner is no name, so it holds no key — a start
 // stating a Key without an Owner is refused, and StopByKey of the zero
-// Owner finds nothing (review C #161).
+// Owner finds nothing.
 type SessionRef struct {
 	Owner Owner
 	Key   string
@@ -228,7 +227,7 @@ type Service struct {
 	// ending counts the ends of overflowed sessions and the raw provider
 	// commands in flight; Close waits for them. Added to under mu while
 	// not closed only. closeDone is closed when the Close that set closed
-	// returns; a second Close waits for it (review II, R2-P2-stop-07).
+	// returns; a second Close waits for it.
 	ending    sync.WaitGroup
 	closeDone chan struct{}
 	// closeErr is the teardown's failed ends, written by the Close that
@@ -242,9 +241,8 @@ type Service struct {
 // without a requestor ([ErrNoRequestor]), without outgoing TCP
 // ([ErrTCPRequired]), and a controller a Service that is not closed runs
 // over ([ErrServiceInUse], which also matches [ErrInvalidArgument]): the
-// second's Close would end the first's sessions (review II,
-// R2-C2-api-2201). A Service's claim on its controller ends when its
-// Close has finished the teardown.
+// second's Close would end the first's sessions. A Service's claim on its
+// controller ends when its Close has finished the teardown.
 func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service, error) {
 	return newService(ctx, ctrl, cfg, nil)
 }
@@ -295,11 +293,12 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	return s, nil
 }
 
-// streamEvicted tells the observer of an eviction, and sessionVanished
-// takes a session a report dropped out of the requestor's table. Mirrors
-// matterjs-server
-// packages/ws-controller/src/controller/MatterController.ts:557-593 at
-// 0bd06f2.
+// streamEvicted tells the observer of an eviction, and sessionVanished takes a
+// session a report dropped out of the requestor's table. Mirrors
+// matterjs-server at 0bd06f2:
+// packages/ws-controller/src/server/WebSocketControllerHandler.ts:743 for the
+// first, packages/ws-controller/src/controller/MatterController.ts:581-585 for
+// the second.
 func (s *Service) streamEvicted(e StreamEvicted) {
 	if s.cfg.Observer.StreamEvicted != nil {
 		s.cfg.Observer.StreamEvicted(context.WithoutCancel(s.life), e)
@@ -315,17 +314,13 @@ func (s *Service) sessionVanished(life *lifecycle) {
 // [Service.StartStream] opened and every other session of the
 // controller's requestor on this fabric — those a host opened through
 // [Provider.ProvideOffer] or [Provider.SolicitOffer] — each with an EndSession (UserHangup) within one
-// cleanup budget, announced as [EndReleased] (review II, R2-P6-fsm-2202).
-// A raw provider command in flight is
-// waited for; an offer of one answered once Close began ends its session
-// instead of keeping it (review II, R2-P2-stop-03). The wait for those
-// commands is bounded by ctx: a Close whose ctx ends first returns ctx's
-// error and leaves the service closing — the rest of the teardown runs
-// once the commands returned — and a later Close waits for it again. A
-// second Close returns once the teardown finished, or with ctx's error
-// when ctx ends first. The EndSessions that failed, and the cleanup
-// budget's end when sessions were still ending, are returned joined, by
-// this Close and every later one (review #151).
+// cleanup budget, announced as [EndReleased]. A raw provider command in flight is waited for; an offer
+// of one answered once Close began ends its session instead of keeping it. The wait for those commands
+// is bounded by ctx: a Close whose ctx ends first returns ctx's error and leaves the service closing —
+// the rest of the teardown runs once the commands returned — and a later Close waits for it again. A
+// second Close returns once the teardown finished, or with ctx's error when ctx ends first. The
+// EndSessions that failed, and the cleanup budget's end when sessions were still ending, are returned
+// joined, by this Close and every later one.
 func (s *Service) Close(ctx context.Context) error {
 	s.mu.Lock()
 	if s.closed {
@@ -344,8 +339,7 @@ func (s *Service) Close(ctx context.Context) error {
 	s.mu.Unlock()
 	// From here on no session is added to the requestor (ps.close) and no
 	// start registers (closeStarts), so the entries the registry does not
-	// name are the raw route's, every one of them (R2-P6-fsm-2202,
-	// R2-P6-conc-2201).
+	// name are the raw route's, every one of them.
 	s.ps.close()
 	s.m.sessions.closeStarts()
 	raw := s.untrackedSessions()
@@ -433,9 +427,8 @@ func targetOf(node *client.Node, endpoint datatype.EndpointNumber) (target, erro
 }
 
 // Capabilities reads what the camera endpoint states and holds; after
-// Close it is [ErrClosed] (review II, R2-P6-api-2207). Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:969-1034
-// at 0bd06f2.
+// Close it is [ErrClosed]. Mirrors matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:969-1034 at 0bd06f2.
 func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber) (*Capabilities, error) {
 	if s.isClosed() {
 		return nil, ErrClosed
@@ -449,8 +442,8 @@ func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint 
 
 // ReleaseStream deallocates one stream, passing the camera's answer on;
 // a stream the camera still references is [ErrStreamInUse] (an
-// [*InUseError]). After Close it is [ErrClosed] and sends nothing (review
-// II, R2-P6-api-2207). Mirrors matterjs-server
+// [*InUseError]). After Close it is [ErrClosed] and sends nothing.
+// Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2702-2736 at
 // 0bd06f2.
 func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, kind StreamKind, id uint16) error {
@@ -474,9 +467,8 @@ func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint
 // camera answered NOT_FOUND. requestedBy is the owner asking ("" for
 // none: the zero Owner); the end is announced to the session's owner naming it. After
 // Close, which ended the service's sessions, it is [ErrClosed] and sends
-// nothing (review II, R2-P1-cam-b-04). Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at
-// 0bd06f2.
+// nothing. Mirrors matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at 0bd06f2.
 func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, id uint16, requestedBy Owner) (bool, error) {
 	if s.isClosed() {
 		return false, ErrClosed
@@ -493,8 +485,7 @@ func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint d
 // and this answers once it gave up. false when the key names no session
 // of the owner, or the camera held none; false, without a search, for the
 // zero Owner, which holds no key ([SessionRef]). After Close, which ended the
-// service's sessions, it is [ErrClosed] and sends nothing (review II,
-// R2-P6-api-2207). Mirrors matterjs-server
+// service's sessions, it is [ErrClosed] and sends nothing. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230 at
 // 0bd06f2.
 func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, ref SessionRef) (bool, error) {
@@ -522,7 +513,7 @@ func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint dat
 // is this module's, and a session started without an owner is no one's
 // to release — it ends by its id or Close. The EndSessions that
 // failed, and the cleanup budget's end when sessions were still ending,
-// are returned joined (review #151).
+// are returned joined.
 func (s *Service) Release(ctx context.Context, owner Owner) error {
 	if owner.IsZero() {
 		return nil
@@ -534,8 +525,7 @@ func (s *Service) Release(ctx context.Context, owner Owner) error {
 // the signals before it, and to the observer. The registry can deliver an
 // end late, after the camera handed the id to a newer session: the end
 // acts on the session it names (e.life) and leaves a newer session under
-// the id — its Signals, its recorded offer — alone (review II,
-// R2-P1-cam-b-02).
+// the id — its Signals, its recorded offer — alone.
 func (s *Service) sessionEnded(e cameraSessionEnded) {
 	k := e.sessionKey
 	s.ps.sessionEndedOf(k, e.life)
@@ -606,12 +596,11 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 // controller sends it, announced as EndSignalOverflow. An EndSession that
 // fails ends the session here all the same and hands it to the leftover
 // sweep, as a start that gives a session up does: a session whose signals
-// were dropped is never left open (review II, R2-P1-cam-b-06). The end acts
-// on the session that overflowed, by identity: once the camera ended it and
-// handed its id to a newer session, it does nothing, and the leftover sweep
-// is pointed at the id only while the id still names it (review II,
-// R2-P1-dr-rest-05). After Close it does nothing: Close's own stop ends the
-// session.
+// were dropped is never left open. The end acts on the session that
+// overflowed, by identity: once the camera ended it and handed its id to a
+// newer session, it does nothing, and the leftover sweep is pointed at the
+// id only while the id still names it. After Close it does nothing: Close's
+// own stop ends the session.
 func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 	s.mu.Lock()
 	if s.closed {
@@ -700,9 +689,8 @@ func (w serviceWatch) reported(t target, present map[uint16]bool, restarted bool
 }
 
 // reconcile passes a CurrentSessions report on, to the registry and to the raw
-// route's entries (providerSessions.reconcileUntracked; review II,
-// R2-P6-store-2203). restarted picks the cause of what ends by it:
-// camera_restarted or camera_dropped.
+// route's entries (providerSessions.reconcileUntracked). restarted picks the
+// cause of what ends by it: camera_restarted or camera_dropped.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2283-2296
 // at 0bd06f2.
@@ -716,9 +704,13 @@ func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 }
 
 // reportCompleted is a report batch of the node applied: each provider
-// endpoint whose CurrentSessions differs from the last batch's is a
-// change (the first seen is the baseline, as matter.js's first value is
-// no change event), then the watch reports and sweeps.
+// endpoint whose CurrentSessions differs from the last batch's is a change,
+// then the watch reports and sweeps. The first value seen of an endpoint is
+// this module's baseline and no change; matterjs-server forwards every update of
+// a peer once it is reporting
+// (packages/ws-controller/src/controller/PeerChangeBus.ts:57-63,
+// PeerChangeBus.ts:113-122, PeerChangeBus.ts:172-174 at 0bd06f2).
+// BD-matterjs-server-Camera-SessionWatch.
 func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 	for _, ep := range s.image.providerEndpoints(nodeID) {
 		k := target{nodeID, ep}
@@ -758,9 +750,9 @@ func validateStreamID(kind StreamKind, id uint16) error {
 	return nil
 }
 
-// usagesAllowed are the stream usages a session may ask for: Internal is
+// usageAllowed reports whether a session may ask for the usage: Internal is
 // device-only. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:519-523 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts:441-445 at 0bd06f2.
 func usageAllowed(u csdef.StreamUsageEnum) bool {
 	return u == csdef.StreamUsageRecording || u == csdef.StreamUsageAnalysis || u == csdef.StreamUsageLiveView
 }

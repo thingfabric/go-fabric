@@ -23,10 +23,13 @@ import (
 // DEFAULT_PORT; aioesphomeapi/log_reader.py).
 const DefaultPort = "6053"
 
-// The reconnect backoff.
+// The reconnect backoff. The first attempt waits long enough for a proxy that
+// restarts to be on the network again; the longest wait is what a proxy that
+// was away for hours takes to be found, and short enough to come within one
+// commissioning attempt.
 const (
-	initialBackoff = time.Second
-	maxBackoff     = time.Minute
+	initialBackoff = 2 * time.Second
+	maxBackoff     = 32 * time.Second
 )
 
 // Proxy names one ESPHome Bluetooth proxy.
@@ -154,7 +157,7 @@ func (p *proxy) dial(ctx context.Context) (*apiConn, error) {
 func dialFirst(ctx context.Context, addrs []string, psk []byte, o *Options) (*apiConn, string, error) {
 	if len(addrs) == 0 {
 		// errors.Join of nothing is nil: without this a caller took a nil
-		// connection for an answer (R2-P6-err-2006).
+		// connection for an answer.
 		return nil, "", errNoAddress
 	}
 	var errs []error
@@ -252,8 +255,7 @@ func (p *proxy) wakeUp() {
 // doubles after every loss and every failed dial up to maxBackoff; only a
 // connection that held for SilenceTimeout starts it afresh, so a proxy
 // that answers the hello and drops the connection is not redialled — a
-// Noise handshake and a browse each time — every second
-// (R2-P6-fsm-2008).
+// Noise handshake and a browse each time — at the shortest wait.
 func (p *proxy) run(first *apiConn) {
 	defer p.c.wg.Done()
 	backoff := initialBackoff
@@ -585,7 +587,7 @@ func (p *proxy) hasSlotFor(addr uint64) bool {
 // holds a connection for — open or still connecting — is refused: the
 // address is reserved under p.mu as the connection is inserted, so the
 // first stays up and no second CONNECT is sent, as the BlueZ central
-// refuses it (ble/bluez Connect; review II, R4-conc-4352, decision 659).
+// refuses it (ble/bluez Connect).
 func (p *proxy) connect(ctx context.Context, addr uint64, addrType uint32) (*connection, error) {
 	p.mu.Lock()
 	switch {

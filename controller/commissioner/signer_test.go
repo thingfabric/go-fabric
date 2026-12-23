@@ -50,9 +50,8 @@ func (s *opSigner) KeyRef() string { return "kms:op" }
 // the signer's key, the identity has no PrivateKey, the record holds the
 // NOC, the public key and the KeyRef; it loads again with the signer;
 // without it the record is ErrFabricMismatch; another signer is refused
-// (ca.ErrConfig, the record kept: decision 191, Fable read F3); a stored
-// private key leaves the record when a signer over the same key takes
-// over.
+// (ca.ErrConfig, the record kept); a stored private key leaves the
+// record when a signer over the same key takes over.
 func TestOperationalSignerRecord(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}
@@ -135,11 +134,11 @@ func TestCommissionWithOperationalSigner(t *testing.T) {
 	}
 }
 
-// TestSignerFabricStoredNOCIsChecked holds R2-C2-store-1801: with an
-// OperationalSigner the stored NOC is held to the record as on the key
-// path — it verifies under the CA, names the record's node and fabric —
-// not only compared with the signer's key. Each damage is refused with
-// ErrFabricMismatch and ca.ErrConfig, the record left as it is.
+// TestSignerFabricStoredNOCIsChecked: with an OperationalSigner the
+// stored NOC is held to the record as on the key path — it verifies
+// under the CA, names the record's node and fabric — not only compared
+// with the signer's key. Each damage is refused with ErrFabricMismatch
+// and ca.ErrConfig, the record left as it is.
 func TestSignerFabricStoredNOCIsChecked(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

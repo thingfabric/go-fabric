@@ -32,11 +32,10 @@ func (s anImage) Open(_ context.Context, file string) (bdx.Blob, error) {
 	return bytes.NewReader(make([]byte, 64)), nil
 }
 
-// TestFabricRemovalReachesTheOTAProvider (review II, R2-P6-bound-1206,
-// owner decision 167): the node's removal fan-out reaches the OTA
-// provider's MatterDropFabric — the provider is among the fabric-scoped
-// servers the node walks, and a fabric's consent it held is gone after
-// the removal.
+// TestFabricRemovalReachesTheOTAProvider: the node's removal fan-out
+// reaches the OTA provider's MatterDropFabric — the provider is among
+// the fabric-scoped servers the node walks, and a fabric's consent it
+// held is gone after the removal.
 func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

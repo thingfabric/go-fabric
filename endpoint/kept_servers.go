@@ -109,7 +109,7 @@ func (e *Endpoint) TakeRetiredServers() []contract.ClusterServer {
 
 // sameSource reports whether a and b are the same materialisation source.
 // It never panics: a source whose dynamic value is not comparable is never
-// the same as another (R2-C2-api-0651 is the same trap).
+// the same as another.
 func sameSource(a, b any) bool {
 	if a == nil || b == nil {
 		return false

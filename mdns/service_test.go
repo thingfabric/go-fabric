@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Apache-2.0.
 
 package mdns_test
 
@@ -303,7 +303,7 @@ func TestBuildOperationalService_TXTContainsSIISAISAT(t *testing.T) {
 		}
 	}
 	if got := keys["SAT"]; got != "4000" {
-		t.Errorf("SAT default = %q, want \"4000\" (matter.js SessionIntervals.ts:29)", got)
+		t.Errorf("SAT default = %q, want \"4000\" (matter.js SessionIntervals.ts:48)", got)
 	}
 }
 
@@ -589,7 +589,7 @@ func hasTXTKey(svc mdns.Service, key string) bool {
 }
 
 // TestBuildOperationalService_SII_SAI_Floor pins Bug O: the
-// operational `_matter._tcp` TXT record MUST never emit `SII=0` or
+// operational `_matter._tcp` TXT record must never emit `SII=0` or
 // `SAI=0` on the wire. Matter §4.3.1.6 treats those as the MRP
 // retransmission tuning hints; Apple Home reads them post-
 // CommissioningComplete to size its CASE retry budget — a zero
@@ -682,8 +682,7 @@ func TestBuildCommissionableService_RotatingID_Empty_NoRI(t *testing.T) {
 
 // TestBuildCommissionableService_ICD_Emitted verifies that a non-nil ICD
 // pointer emits the `ICD` TXT key.
-// Mirrors matter.js MdnsAdvertisement.ts:218 at
-// effbe2151.
+// Mirrors matter.js MdnsAdvertisement.ts:218 at effbe2151.
 func TestBuildCommissionableService_ICD_Emitted(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()

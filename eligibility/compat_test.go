@@ -11,7 +11,7 @@ import (
 )
 
 // TestCompatDeviceTypesFromSchema: the device types Compat names are the
-// schema snapshot's (W5-api-13), not hand-kept ids.
+// schema snapshot's, not hand-kept ids.
 func TestCompatDeviceTypesFromSchema(t *testing.T) {
 	t.Parallel()
 	for name, id := range map[string]uint16{"WaterValve": uint16(deviceTypeWaterValve), "WaterLeakDetector": uint16(deviceTypeWaterLeakDetector)} {

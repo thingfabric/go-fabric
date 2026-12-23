@@ -5,10 +5,20 @@
 # itself: one wildcard read, then CHIP's own derivation helpers
 # (matter/testing/pics.py generate_device_element_pics_from_device_wildcard,
 # derive_base_pics_facts_from_device_wildcard) — the functions TC_pics_checker
-# (TC-IDM-10.4) holds a PICS file against. Every server-side element code of
-# every spec cluster is written explicitly, 1 when the endpoint has it and 0
-# when it does not, so a slice overrides whatever CHIP's ci-pics-values says
-# for its all-clusters app.
+# (TC-IDM-10.4) holds a PICS file against.
+#
+# It writes two files per endpoint:
+#   <out_dir>/reported/ep<N>.txt  the slice that is committed: the codes of what
+#                                 the endpoint has, nothing else. A code that is
+#                                 not in it is 0, as every reader takes it.
+#   <out_dir>/ep<N>.txt           the same completed for this run: every
+#                                 server-side element code of every spec
+#                                 cluster, 0 where the endpoint has none. A case
+#                                 runs on top of CHIP's ci-pics-values, whose 1
+#                                 for its all-clusters app only an explicit 0
+#                                 takes back. The list is CHIP's data model's,
+#                                 read here inside the image, and stays with
+#                                 the run: it is not committed.
 #
 # An event is also mandatory where a device type the endpoint lists requires
 # it (OperationCompletion on a LaundryWasher's OperationalState): CHIP's spec
@@ -18,7 +28,6 @@
 #
 # Run inside the CHIP harness image against a commissioned DUT:
 #   python3 gen_pics.py --string-arg out_dir:/path --string-arg device_events:/path.json
-# Writes <out_dir>/ep<N>.txt for every endpoint.
 import json
 import math
 import os
@@ -42,7 +51,8 @@ class GenPICS(BasicCompositionTests):
 
     def test_generate(self):
         out_dir = self.user_params.get("out_dir")
-        os.makedirs(out_dir, exist_ok=True)
+        reported_dir = os.path.join(out_dir, "reported")
+        os.makedirs(reported_dir, exist_ok=True)
         wildcard = AsyncReadTransaction.ReadResponse(attributes=self.endpoints, events=[], tlvAttributes=self.endpoints_tlv)
         present, _ = generate_device_element_pics_from_device_wildcard(wildcard, self.xml_clusters)
         facts, _ = derive_base_pics_facts_from_device_wildcard(wildcard, self.xml_clusters)
@@ -87,9 +97,12 @@ class GenPICS(BasicCompositionTests):
                     codes[event_pics_str(p, eid)] = eid in mandatory
             for code in BASE_PICS_CODES_DERIVED:
                 codes[code] = ep == 0 and code in base
-            with open(os.path.join(out_dir, f"ep{ep}.txt"), "w") as f:
+            with open(os.path.join(reported_dir, f"ep{ep}.txt"), "w") as f:
                 f.write(f"# Endpoint {ep}: generated from the device by internal/chiptool/testdata/gen_pics.py.\n")
-                f.write("# Server-side element codes and the derivable MCORE codes only; do not edit.\n")
+                f.write("# What the endpoint has, server side; a code that is not here is 0. Do not edit.\n")
+                for code in sorted(c for c in codes if codes[c]):
+                    f.write(f"{code}=1\n")
+            with open(os.path.join(out_dir, f"ep{ep}.txt"), "w") as f:
                 for code in sorted(codes):
                     f.write(f"{code}={int(codes[code])}\n")
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device_test
 
@@ -17,11 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
-// TestRegistryUnreachable (R2-P5-apidev-03): every accessor hands out a
-// copy — writing every field of what it returns leaves the next accessor
-// call and the devices built afterwards as they were — and New copies a
-// Type it is given, so a later change to the host's value changes nothing
-// in the device.
+// TestRegistryUnreachable: every accessor hands out a copy — writing
+// every field of what it returns leaves the next accessor call and the
+// devices built afterwards as they were — and New copies a Type it is
+// given, so a later change to the host's value changes nothing in the
+// device.
 func TestRegistryUnreachable(t *testing.T) {
 	t.Parallel()
 	opts := func(key string) device.Options { return device.Options{StableKey: endpoint.StringKey(key), Name: key} }
@@ -73,9 +73,9 @@ func TestRegistryUnreachable(t *testing.T) {
 	}
 }
 
-// TestFromSpecBuildsParts (R2-P5-apidev-11): Spec.Parts are built and added
-// as parts; a composite takes its components from them and is refused, with
-// the constructor's ErrComposition, when one is missing.
+// TestFromSpecBuildsParts: Spec.Parts are built and added as parts; a
+// composite takes its components from them and is refused, with the
+// constructor's ErrComposition, when one is missing.
 func TestFromSpecBuildsParts(t *testing.T) {
 	t.Parallel()
 	opts := func(key string) device.Options { return device.Options{StableKey: endpoint.StringKey(key), Name: key} }
@@ -110,9 +110,9 @@ func TestFromSpecBuildsParts(t *testing.T) {
 	}
 }
 
-// TestRequiredInitial (R2-P5-apidev-10): a type whose kit server lists an
-// attribute without a value names it and the declaration that states it;
-// a type whose defaults answer everything lists nothing.
+// TestRequiredInitial: a type whose kit server lists an attribute without
+// a value names it and the declaration that states it; a type whose
+// defaults answer everything lists nothing.
 func TestRequiredInitial(t *testing.T) {
 	t.Parallel()
 	req, err := device.AirQualitySensorType().RequiredInitial()
@@ -121,7 +121,7 @@ func TestRequiredInitial(t *testing.T) {
 		t.Fatalf("AirQualitySensor RequiredInitial = %+v, %v", req, err)
 	}
 	// OperationalError has a model default matter.js builds from the
-	// struct's child default: not required (decision 17).
+	// struct's child default: not required.
 	if req, err := device.DishwasherType().RequiredInitial(); err != nil || len(req) != 1 || req[0].Attribute != 0x0004 {
 		t.Errorf("Dishwasher RequiredInitial = %+v, %v; want OperationalState alone", req, err)
 	}
@@ -133,7 +133,7 @@ func TestRequiredInitial(t *testing.T) {
 		t.Errorf("DimmableLight RequiredInitial = %+v, %v; want none", req, err)
 	}
 	// A type whose bare defaults do not build is not measured: an error,
-	// not the empty list "nothing required" is (review II, phase 5b).
+	// not the empty list "nothing required" is.
 	if _, bareErr := device.New(context.Background(), device.GenericSwitchType(), device.Options{StableKey: endpoint.StringKey("sw-bare"), Name: "sw"}); bareErr == nil {
 		t.Fatal("a bare GenericSwitch builds; pick a type whose defaults do not")
 	}

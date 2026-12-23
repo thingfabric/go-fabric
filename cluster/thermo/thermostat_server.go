@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — pin lifts are followed function by function.
+
 // Package thermo provides the Matter Thermostat cluster server (0x0201).
 // The server supports HEAT-only, COOL-only, and HEAT+COOL (with optional
 // AUTO) configurations, enforcing conformance rules on feature-gated
@@ -366,9 +368,8 @@ type ThermostatServer struct {
 	// presetsBehind, guarded by persist, marks a pair memory holds that
 	// the PresetStore refused: a direct setpoint change ended the active
 	// preset in memory, or a reverted commit restored the presets in memory,
-	// and its save failed (decision 570). The next save of the pair
-	// clears it; a direct change that ends nothing saves the pair again
-	// while it is set (R3-store-3253).
+	// and its save failed. The next save of the pair clears it; a direct
+	// change that ends nothing saves the pair again while it is set.
 	presetsBehind bool
 	features      tdef.Feature
 	// suggestTime is the time TSUGGEST reads ([ThermostatConfig.SuggestionTime]).
@@ -751,10 +752,9 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 // non-null value (:986-988), the attribute written unless
 // LocalTemperatureNotExposed (:990-993; the guard :991), a null
 // measurement setting the attribute null (:992) and leaving the internal
-// value (:997). The internal value that
-// handler keeps beside the attribute (:996-1000) feeds matter.js's
-// automatic mode handling, which this server does not implement, so the
-// server keeps none apart from the attribute.
+// value (:997). The internal value that handler keeps beside the attribute
+// (:996-1000) feeds matter.js's automatic mode handling, which this server does
+// not implement, so the server keeps none apart from the attribute.
 //
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
@@ -962,13 +962,13 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 			// LTNE the attribute stays null whatever the host reports.
 			// Mirrors matter.js
 			// packages/node/src/behaviors/thermostat/ThermostatServer.ts:990-993
-			// at effbe2151 (W3-clua1-03).
+			// at effbe2151.
 			return nil, true
 		}
 		return *s.localTemp, true
 	case tdef.AttrLocalTemperatureCalibration:
-		// The stored form of an int8 attribute, as the veto hears it
-		// (R2-P6-api-1505); the field is int16 for the sums it takes part in.
+		// The stored form of an int8 attribute, as the veto hears it; the field
+		// is int16 for the sums it takes part in.
 		return int8(s.localTempCalib), true //nolint:gosec // an int8 per the definition and every setter
 	case tdef.AttrMinSetpointDeadBand:
 		return int8(s.setpoints.deadband / 10), true //nolint:gosec // an int8 configured, served with AUTO only
@@ -1132,9 +1132,8 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 		s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, changed...)
 		return len(changed) > 0, nil
 	case tdef.AttrControlSequenceOfOperation:
-		// The server SHALL ignore a write silently and the value SHALL
-		// stay, for compatibility with existing thermostats (Application
-		// Cluster §4.3.11.21): matter.js ThermostatServer.ts
+		// A write is accepted and changes nothing, which Application Cluster
+		// §4.3.11.21 asks for the sake of older thermostats: matter.js ThermostatServer.ts
 		// #ensureControlSequenceOfOperationNotWritable accepts the write
 		// and reverts it (TC-TSTAT-2.2 step 12). The definition checked the
 		// enum.
@@ -1505,7 +1504,7 @@ func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 //
 // The new setpoints are computed first; with a [Sink] what moves goes to
 // it in one call before anything is stored; in matter.js the
-// assignments pass occupied*Setpoint$Changing (ThermostatServer.ts:1068-1075), where a host
+// assignments pass occupied*Setpoint$Changing (ThermostatServer.ts:1068-1077), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
 func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields any) error {
 	req, err := setpointRaiseLowerRequest(fields)
@@ -1594,7 +1593,7 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 // inbound setter stored meanwhile. When a setpoint the Sink was told, or
 // one the re-run moves, ends at another value than the Sink was told, the
 // server logs matter.thermostat.sink_companions_moved; should the re-run
-// not reconcile, next is stored (R4-conc-4251).
+// not reconcile, next is stored.
 func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next setpointState, set []datatype.AttributeID, what string) error {
 	moves := setpointDiff(cur, next)
 	if len(moves) == 0 {
@@ -1719,7 +1718,7 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(ctx context.Context, attrID 
 // ([specserver.RequestOf]) — what the bridge's definition decoder hands over
 // and what an in-process caller builds. Any other payload, a nil pointer
 // included, is INVALID_COMMAND: both fields are conformance M
-// (thermostat-cluster.element.ts:322-325), so no payload is not a no-op.
+// (thermostat-cluster.element.ts:343-344), so no payload is not a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil

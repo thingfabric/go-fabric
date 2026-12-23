@@ -215,7 +215,7 @@ func TestSealDeterministicForFixedInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Round-trip verifies internal consistency: if Seal is correct,
-	// Open MUST recover the input. This is what we lock in CI; the
+	// Open must recover the input. This is what we lock in CI; the
 	// chip-tool conformance corpus in M8 will provide the
 	// independent golden-vector cross-check.
 	out, err := c.Open(nil, n13(), sealed, aad)

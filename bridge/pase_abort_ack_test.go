@@ -81,8 +81,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 // TestSecureStatusReportDoesNotAbortPASE: a failure StatusReport on a
 // secure session names no handshake, so it does not end the PASE handshake
 // in flight even when its exchange id and source node id are the
-// handshake's (R2-P6-test-0821); the same report on the unsecured session
-// does.
+// handshake's; the same report on the unsecured session does.
 func TestSecureStatusReportDoesNotAbortPASE(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

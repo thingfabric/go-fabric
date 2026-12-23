@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package operational_test
 
@@ -1061,7 +1061,7 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 			if err != nil {
 				// 20 sessions are far below the table's capacity: an open
 				// that fails here leaves the race below nothing to race
-				// on (review II, R2-P5-tassert-05).
+				// on.
 				t.Errorf("OpenFromSigma(%d): %v", idx, err)
 				return
 			}

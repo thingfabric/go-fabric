@@ -76,7 +76,7 @@ func (w *window) receive(seq uint8) error {
 // flight. One that repeats the last is refused too, as connectedhomeip does
 // (src/ble/BtpEngine.cpp:142-162 and src/ble/BtpEngine.cpp:169 at 043d5633);
 // matter.js accepts it (packages/protocol/src/ble/BtpSessionHandler.ts:310-327
-// at effbe2151; review II, R2-P3-ble-03).
+// at effbe2151).
 func (w *window) acknowledge(ack uint8) error {
 	if n := int(ack - w.acked); n == 0 || n > w.inFlight() {
 		return protocolError(fmt.Sprintf("ack of %d, %d packets up to %d are in flight", ack, w.inFlight(), w.sent))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package spec
 
@@ -55,6 +55,9 @@ import (
 //     a string an octet string with "hex:", a number with "u:", "s:", "f:"
 //     or "d:", otherwise a character string; a whole number is unsigned
 //     when not negative, signed otherwise; any other number a double.
+//     chip-tool does so within 32 bits only (jsoncpp's isUInt and isInt,
+//     CustomArgument.h:95-108) and writes a larger whole number as a double;
+//     here it stays exact (BD-chip-ControllerCLI-JSON).
 //
 // Decoding writes the same forms: integers as numbers, octet strings as
 // "hex:…", structs as objects keyed by the camelCase field name (a field
@@ -339,8 +342,9 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 		key, val, ok := memberOf(m, f)
 		if !ok {
 			// A fabric-scoped struct's FabricIndex (254) is the server's to
-			// set on a write; chip-tool's encoder leaves it out then
-			// (CustomArgument.h:292-294 — kIsFabricScoped).
+			// set on a write; connectedhomeip's EncodeForWrite leaves it out
+			// (zzz_generated/app-common/clusters/AccessControl/Structs.ipp:106-109,
+			// :134-137 at 043d5633).
 			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
 				return Node{}, jsonErr(path, "no %s; its key is %q", f.Name, camel(f.Name))
 			}
@@ -386,8 +390,8 @@ func memberOf(m map[string]any, f *Field) (key string, value any, ok bool) {
 // name one context tag, and a tag named twice is encoded twice: chip-tool
 // parses the key with std::stoul(id, nullptr, 0) and has no repeated-tag
 // check (connectedhomeip examples/chip-tool/commands/clusters/
-// CustomArgument.h:134-138 at 043d5633; review II, R2-P6-wire-1365). The
-// device answers the struct as it decodes one ([DecodeFields]).
+// CustomArgument.h:134-138 at 043d5633). The device answers the struct as
+// it decodes one ([DecodeFields]).
 //
 //nolint:cyclop // one case per JSON shape
 func encodeAny(tag tlv.Tag, v any, path string) (Node, error) {

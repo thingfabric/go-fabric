@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -242,8 +242,8 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 
 // TestClosureControlStopKeepsTheTarget pins that a stop changes MainState
 // only and keeps OverallTargetState, as connectedhomeip's HandleStop does
-// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05); a
-// position on the way keeps it too, the target's own position clears it.
+// (ClosureControlCluster.cpp:536-556 at 043d5633); a position on the way
+// keeps it too, the target's own position clears it.
 func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
@@ -362,9 +362,9 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 
 // TestClosureControlErrorListHonoursTheSpecConstraint pins the
 // "max 10[all]" constraint on CurrentErrorList: a longer list is refused
-// (review finding #15: not cut down in silence) and the list served
-// stays within the constraint, since a controller reading a
-// constraint-violating list may reject the whole report.
+// (not cut down in silence) and the list served stays within the
+// constraint, since a controller reading a constraint-violating list may
+// reject the whole report.
 func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	t.Parallel()
 	s := mustServer(closure.NewControl(closure.ControlConfig{}))
@@ -495,9 +495,9 @@ func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 	}
 }
 
-// TestClosureControlHostSettersReturnTheirRefusal holds review finding
-// #15: an input a ClosureControl host setter cannot serve is its error,
-// and changes nothing.
+// TestClosureControlHostSettersReturnTheirRefusal: an input a
+// ClosureControl host setter cannot serve is its error, and changes
+// nothing.
 func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 	t.Parallel()
 	s := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS})) // Positioning alone: no VT, PD, CL, PT, MO

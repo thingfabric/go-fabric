@@ -75,7 +75,7 @@ type stack struct {
 	images *softwareupdate.Images
 	// restore undoes what a command changed on a node for its run; close
 	// runs it, so every return of the command — an error after the
-	// change included — undoes it (R2-C2-err-2651).
+	// change included — undoes it.
 	restore []func()
 }
 

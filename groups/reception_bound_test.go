@@ -13,14 +13,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReceptionStateIsBoundedPerKey holds decision 133 (N4-bdnotes-2): an
-// operational key holds the reception state of at most
-// maxGroupSendersPerKey source node ids. A sender beyond it that the table
-// does not hold yet is refused — its message dropped, no state created —
-// and nobody is evicted, so every held sender keeps its replay protection
-// whole; the first refusal of a key is logged at warn, once; another key's
-// senders are not counted against this one, and the places come back with
-// the key's teardown.
+// TestReceptionStateIsBoundedPerKey: an operational key holds the
+// reception state of at most maxGroupSendersPerKey source node ids. A
+// sender beyond it that the table does not hold yet is refused — its
+// message dropped, no state created — and nobody is evicted, so every held
+// sender keeps its replay protection whole; the first refusal of a key is
+// logged at warn, once; another key's senders are not counted against this
+// one, and the places come back with the key's teardown.
 func TestReceptionStateIsBoundedPerKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

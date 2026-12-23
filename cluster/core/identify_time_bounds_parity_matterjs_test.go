@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -22,8 +22,7 @@ import (
 // attribute as it was, where it used to be masked into another valid
 // value; a value of another type is INVALID_ACTION — matter.js
 // packages/types/src/tlv/TlvNumber.ts:145-156 and
-// packages/types/src/common/ValidationError.ts:35-38 at effbe2151
-// (W3-clucore-04).
+// packages/types/src/common/ValidationError.ts:35-38 at effbe2151.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -52,10 +51,10 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_IdentifyCommandTimeBounds pins R2-P1-core-08: the
-// Identify command refuses the IdentifyTime values the attribute write
-// refuses, with the same status, and leaves a running identify alone,
-// where it used to coerce them to 0 and answer success.
+// TestParityMatterJS_IdentifyCommandTimeBounds: the Identify command
+// refuses the IdentifyTime values the attribute write refuses, with the
+// same status, and leaves a running identify alone, where it used to
+// coerce them to 0 and answer success.
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -86,7 +85,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 // TestParityMatterJS_IdentifyCountdownZeroReported: the countdown reaching
 // zero is reported once and advances the DataVersion, the per-second ticks
 // are not — matter.js IdentifyServer.ts:46-57 at effbe2151 (a countdown
-// step is quiet unless it reaches 0; W3-clucore-05).
+// step is quiet unless it reaches 0).
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))

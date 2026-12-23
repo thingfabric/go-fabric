@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package schema_test
 
@@ -97,7 +97,7 @@ func TestAttributeChangesOmitted(t *testing.T) {
 // to the effective quality of parity/schema.json: AttributeChangesOmitted
 // answers true for exactly the attributes whose effective quality states
 // changesOmitted, an inherited attribute without a quality string of its
-// own included (R2-P6-par-2702).
+// own included.
 func TestAttributeChangesOmittedMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	var snap struct {

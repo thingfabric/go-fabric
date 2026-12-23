@@ -25,8 +25,7 @@ import (
 // its peer path (Config.Client nil) is reached by fabric removal and by
 // UpdateNOC as the configured one is — its peers of a removed fabric leave
 // with their records, an updated fabric's records go — and Stop closes it;
-// none is built after (docs/adr/0032; R2-P2-fabric-02 for the configured
-// stack).
+// none is built after (docs/adr/0032).
 func TestPeerClientFollowsTheFabricHooks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -68,8 +67,8 @@ func TestPeerClientFollowsTheFabricHooks(t *testing.T) {
 // TestFabricUpdateEndsAHandshakeInFlight: UpdateNOC ends a client-stack
 // connection process to a peer of the fabric — a handshake that started
 // under the old NOC does not complete after the sweep; a caller still
-// waiting connects again in a new process, under the new identity
-// (review II, Fable P-3). A connection process takes an address hint once
+// waiting connects again in a new process, under the new identity. A
+// connection process takes an address hint once
 // (peer.Peer.HintAddresses), so a hint taken again shows the new process.
 func TestFabricUpdateEndsAHandshakeInFlight(t *testing.T) {
 	t.Parallel()
@@ -137,8 +136,8 @@ func clientSessionTo(t *testing.T, n *Node, id uint16, addr exchange.PeerAddress
 // TestClientSessionCommandGetsItsResponse: an UpdateNOC or a RemoveFabric
 // invoked on a client-stack session sweeps the fabric's client sessions —
 // and its own after its response (im.DeferAfterResponse), as the bridge
-// closes its invoking session; another session of the fabric goes at once
-// (review II, Fable R2-1).
+// closes its invoking session; another session of the fabric goes at
+// once.
 func TestClientSessionCommandGetsItsResponse(t *testing.T) {
 	t.Parallel()
 	addr := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}

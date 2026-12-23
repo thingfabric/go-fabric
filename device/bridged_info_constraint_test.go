@@ -12,11 +12,10 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 )
 
-// TestBridgedInfoBeyondItsConstraintIsRefused (R2-P6-wire-2502, decision
-// 201): a declared BridgedDeviceBasicInformation value beyond the
-// definition's constraint is refused by New with ErrConfiguration, naming
-// the attribute — never served over-long; a value at the maximum is
-// served.
+// TestBridgedInfoBeyondItsConstraintIsRefused: a declared
+// BridgedDeviceBasicInformation value beyond the definition's constraint
+// is refused by New with ErrConfiguration, naming the attribute — never
+// served over-long; a value at the maximum is served.
 func TestBridgedInfoBeyondItsConstraintIsRefused(t *testing.T) {
 	t.Parallel()
 	s := func(n int) *string { v := strings.Repeat("x", n); return &v }

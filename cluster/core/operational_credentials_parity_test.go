@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 // Parity tests for OperationalCredentials fabric-management behaviour
 // against matter.js FabricManager HEAD.
@@ -109,8 +109,8 @@ func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 // persistence round-trip at the in-memory fakeStore level).
 //
 // Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:111
-// (case "add a new fabric and persist") and :121
-// (case "restore a fabric from storage").
+// (case "add a new fabric and persist") and :121 (case "restore a fabric from
+// storage").
 //
 // Note: SQLite-level durability (true persist + re-open) is verified by
 // TestParityChip_Persistence_RoundTrip in the store package tests. Here we
@@ -326,8 +326,8 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 // TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex
 // verifies that RemoveFabric on a non-existent index returns NodeOperationalCertStatusInvalidFabricIndex.
 //
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts removeFabric
-// error path (InvalidFabricIndex status code).
+// Mirrors matter.js OperationalCredentialsServer.ts:410-420 (removeFabric:
+// InvalidFabricIndex for an index that has no fabric).
 func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

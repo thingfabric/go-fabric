@@ -49,15 +49,14 @@ func (g *slowGATT) RegisterService(ctx context.Context, c3 []byte) (contract.GAT
 	return g.Radio.RegisterService(ctx, c3)
 }
 
-// TestStartBLERegistersWithoutTheLock (review II, phase 5b): StartBLE calls the
-// host's RegisterService without the BLE side's lock held. A StopBLE while
-// a registration runs ends it instead of waiting for it; a service the
-// platform registers after StopBLE is unregistered, so the next StartBLE
-// registers it again; a host whose RegisterService calls back into the
-// bridge's BLE surface does not deadlock. Before, the registration ran
-// under the lock: StopBLE and Stop waited for it, and a call back from it
-// never returned — each case below then hangs until the test binary's
-// timeout, the regression's signal.
+// TestStartBLERegistersWithoutTheLock: StartBLE calls the host's
+// RegisterService without the BLE side's lock held. A StopBLE while a
+// registration runs ends it instead of waiting for it; a service the platform
+// registers after StopBLE is unregistered, so the next StartBLE registers it
+// again; a host whose RegisterService calls back into the bridge's BLE surface
+// does not deadlock. Before, the registration ran under the lock: StopBLE and
+// Stop waited for it, and a call back from it never returned — each case below
+// then hangs until the test binary's timeout, the regression's signal.
 func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	t.Run("StopBLE ends the registration", func(t *testing.T) {

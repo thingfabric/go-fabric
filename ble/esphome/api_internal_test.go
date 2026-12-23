@@ -27,10 +27,10 @@ func stalledConn(t *testing.T, clk clock.Clock, writeTimeout time.Duration) *api
 	return a
 }
 
-// TestStalledPeerEndsTheConnection (R2-P6-err-2010): a peer that stops
-// reading does not hold the connection. A write past writeTimeout fails
-// and closes it, and the keep-alive's silence check runs on while a ping
-// is stuck in the write.
+// TestStalledPeerEndsTheConnection: a peer that stops reading does not
+// hold the connection. A write past writeTimeout fails and closes it,
+// and the keep-alive's silence check runs on while a ping is stuck in
+// the write.
 func TestStalledPeerEndsTheConnection(t *testing.T) {
 	t.Run("write deadline", func(t *testing.T) {
 		a := stalledConn(t, clock.System{}, 50*time.Millisecond)

@@ -14,9 +14,9 @@ import (
 // multicast, by unicast, or held as a truncated query — only when its
 // source is on the link of the interface it arrived on: an IPv6
 // link-local address, or an address inside a prefix of that interface
-// (RFC 6762 §11; review II, R2-P1-net-02). An off-link source gets
-// nothing, not even the unicast answer its QU bit asks for once the
-// records were multicast on the link.
+// (RFC 6762 §11). An off-link source gets nothing, not even the unicast
+// answer its QU bit asks for once the records were multicast on the
+// link.
 func TestResponder_AnswersOnlyOnLinkSources(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

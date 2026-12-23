@@ -22,9 +22,9 @@
 // The central's sequence is matter.js's (packages/nodejs-ble/src/NobleBleClient.ts,
 // NobleBleChannel.ts at effbe2151): scan for the Matter service with
 // duplicates reported, connect, find the Matter service and its C1, C2 and
-// C3 characteristics, take the ATT_MTU, subscribe C2, write C1. matter.js
-// speaks to the radio through noble, so the D-Bus mapping has no matter.js
-// line; it cites the BlueZ API documents
+// C3 characteristics, take the ATT_MTU, write the handshake request to C1,
+// subscribe C2. matter.js speaks to the radio through noble, so the D-Bus
+// mapping has no matter.js line; it cites the BlueZ API documents
 // (https://github.com/bluez/bluez/tree/master/doc) by file and section:
 //
 //   - org.bluez.Adapter.rst — SetDiscoveryFilter (Transport,
@@ -57,7 +57,7 @@ import (
 
 // The adapter, the sentinels and the error type are declared here, without
 // a build tag, so code that names them builds on every platform; only the
-// constructors' bodies are Linux's (review #158).
+// constructors' bodies are Linux's.
 
 // DefaultAdapter is the adapter NewCentral and NewPeripheral use for an
 // empty name.

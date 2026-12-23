@@ -84,14 +84,14 @@ type ServerConfig struct {
 // not serve, answered InvalidAction, the status matter.js gives a message
 // type it does not know (InteractionMessenger.ts:429-433).
 //
-// The controller role composes the
-// endpoints (a camera controller's WebRtcTransportRequestor, an OTA
-// provider), builds the server over its registry with [NewServer] and
-// installs it in place of the registry's report-only handler with
-// [Server.Register]; a camera then reaches the requestor over the
-// session the controller opened, as chip's camera-app attaches to the
-// live session its peer used last (OperationalSessionSetup.cpp:75-96
-// at 043d5633). It is safe for concurrent use.
+// The controller role composes the endpoints (a camera controller's
+// WebRtcTransportRequestor, an OTA provider), builds the server over its
+// registry with [NewServer] and installs it in place of the registry's
+// report-only handler with [Server.Register]; a camera then reaches the
+// requestor over the session the controller opened, as chip's camera-app
+// attaches to the live session its peer used last
+// (OperationalSessionSetup.cpp:75-96 at 043d5633). It is safe for concurrent
+// use.
 type Server struct {
 	cfg     ServerConfig
 	reports *Subscriptions
@@ -167,7 +167,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	// anything newly incoming (InteractionServer.ts:241-244 at effbe2151),
 	// and an exchange it serves is tracked as node activity (:257-260), so
 	// the request is closed unanswered here and counted with the report
-	// reads BlockNewActivity waits for (review II, R2-P1-net-04).
+	// reads BlockNewActivity waits for.
 	done, ok := r.beginReading()
 	if !ok {
 		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_blocked", slog.Int("opcode", int(first.Opcode)))
@@ -176,8 +176,8 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	}
 	defer done()
 	// A request on a session without a subject ([requestSubject]) is refused
-	// before it is decoded or dispatched, as the access check would refuse it
-	// (review II, R2-P6-acl-2108).
+	// before it is decoded or dispatched, as the access check would refuse
+	// it.
 	if !requestSubject(x).IsPeer() {
 		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, &messenger{x: x, maxReport: r.maxReport}, contract.StatusUnsupportedAccess)
@@ -196,7 +196,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // (:472-474, :331-336; the flag read from a request whose other fields do
 // not decode, :347-356, :167-176); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
-// (bridge.replyDecodeError); review II, R2-P6-par-0701.
+// (bridge.replyDecodeError);
 //
 // With a tracer the served Read, Write or Invoke is a server span
 // ([served]); a TimedRequest's is the span of the Write or Invoke it
@@ -215,14 +215,14 @@ func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchan
 	defer tr.abandon()
 	status := s.serve(ctx, x, first, false, &tr)
 	if status != contract.StatusSuccess {
-		s.sendStatus(tr.ctx, x, status, &tr) //nolint:contextcheck // ctx with the request span's values over it (concept v16 T2)
+		s.sendStatus(tr.ctx, x, status, &tr) //nolint:contextcheck // ctx with the request span's values over it
 	}
 	tr.end(status)
 }
 
 // served is the span of one request the server serves — matter.im.read,
-// .write or .invoke, a server span (concept v16 §E) — begun once the
-// request's opcode is known, and the context the request runs under.
+// .write or .invoke, a server span — begun once the request's opcode is
+// known, and the context the request runs under.
 type served struct {
 	ctx context.Context
 	sp  tracing.Span
@@ -262,8 +262,7 @@ func (t *served) sendFailed(err error) {
 
 // end ends the span with the status the request was answered with: a
 // failure when the answer could not be sent or the status is one by
-// which the node could not serve; any other status is the requester's
-// (concept v16 §E, the server rule).
+// which the node could not serve; any other status is the requester's.
 func (t *served) end(status contract.Status) {
 	if t.ended || !t.sp.Active() {
 		return
@@ -359,8 +358,7 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 // path that names another node is answered as the device side answers it:
 // nothing for a wildcard, whose nodeId matter.js compares and leaves
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 at
-// effbe2151), and UnsupportedNode for a concrete path (:205-208 there; review
-// II, R2-P3-ctl-dev-03).
+// effbe2151), and UnsupportedNode for a concrete path (:205-208 there).
 func requestSubject(x *exchange.Exchange) contract.Subject {
 	sess := x.Session()
 	return aclrule.SubjectOfSession(aclrule.Session{
@@ -376,8 +374,7 @@ func requestSubject(x *exchange.Exchange) contract.Subject {
 }
 
 // requestContext is the context a served request runs under: with the role's
-// facts of the session
-// ([ServerConfig].RequestContext).
+// facts of the session ([ServerConfig].RequestContext).
 func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
 	if s.cfg.RequestContext != nil {
 		ctx = s.cfg.RequestContext(ctx, x.Session())
@@ -392,8 +389,8 @@ func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // payload size, every chunk but the last answered by the peer's
 // StatusResponse before the next is generated — the reports pulled from
 // [im.NewReadReports] through the chunker the device side uses
-// ([reportchunk.Chunker]; review II, decision 44, R2-P5-write-08). The
-// served endpoints log no events, so an event request reports none.
+// ([reportchunk.Chunker]). The served endpoints log no events, so an event
+// request reports none.
 func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequest, tr *served) contract.Status {
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return status
@@ -459,8 +456,8 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // A chunked write (MoreChunkedMessages) is refused whole with FAILURE
 // before any of it is applied: this server answers one WriteRequest per
 // exchange and would apply the first chunk alone — an ACL replace would
-// leave the list at its first chunk (review II, decision 242). A node's
-// chunked writes are its bridge's ([ServerConfig].Serve).
+// leave the list at its first chunk. A node's chunked writes are its
+// bridge's ([ServerConfig].Serve).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch

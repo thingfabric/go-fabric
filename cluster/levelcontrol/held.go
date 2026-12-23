@@ -47,7 +47,7 @@ type HeldConfig struct {
 	// two optional attributes start with; nil leaves the attribute out. The
 	// first, in tenths of a second, is the TransitionTime of a MoveToLevel that
 	// gives none, the second the Rate of a Move that gives none
-	// (LevelControlServer.ts:340, :395 at effbe2151); a controller may write
+	// (LevelControlServer.ts:395, :340 at effbe2151); a controller may write
 	// both, and neither is kept over a restart.
 	OnOffTransitionTime *uint16
 	DefaultMoveRate     *spec.Nullable[uint8]
@@ -109,7 +109,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 		// Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:209-246
 		// at effbe2151 (initializeLighting): not after a software update,
-		// not under an Aggregator (W3-clua2-02).
+		// not under an Aggregator.
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
 			s.startUpRule = true
 			s.applyStartUpLevel()
@@ -299,11 +299,12 @@ func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest
 func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return h.MoveToLevel(ctx, req)
 }
+
 func (*heldLevel) Move(context.Context, lvldef.MoveRequest) error          { return nil }
-func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
 func (*heldLevel) Step(context.Context, lvldef.StepRequest) error          { return nil }
-func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
 func (*heldLevel) Stop(context.Context, lvldef.StopRequest) error          { return nil }
+func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
+func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
 func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { return nil }
 
 var _ source = (*heldLevel)(nil)

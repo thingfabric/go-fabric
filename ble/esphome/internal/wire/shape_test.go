@@ -29,12 +29,12 @@ func cat(bs ...[]byte) []byte {
 	return out
 }
 
-// TestWrongWireTypeIsSkipped (R2-P6-wire-2054): a field that arrives in
-// another wire type than its message gives it is skipped, as protobuf
-// skips an unknown field: the message decodes as if the field were absent
-// — no zero value over a decoded one, no empty entry in a repeated field.
-// One case per message and per nested message; each field's type is the
-// one the message's Marshal writes.
+// TestWrongWireTypeIsSkipped: a field that arrives in another wire type
+// than its message gives it is skipped, as protobuf skips an unknown
+// field: the message decodes as if the field were absent — no zero value
+// over a decoded one, no empty entry in a repeated field. One case per
+// message and per nested message; each field's type is the one the
+// message's Marshal writes.
 func TestWrongWireTypeIsSkipped(t *testing.T) {
 	type fieldType struct {
 		num    int
@@ -237,9 +237,9 @@ func TestWrongWireTypeIsSkipped(t *testing.T) {
 	}
 }
 
-// TestDecodersGoThroughTheirShape is the guard of R2-P6-wire-2054's class:
-// in proto.go, fields is called by decode alone, so every decoder states
-// the wire type of each field it takes.
+// TestDecodersGoThroughTheirShape is a guard: in proto.go, fields is
+// called by decode alone, so every decoder states the wire type of each
+// field it takes.
 func TestDecodersGoThroughTheirShape(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "proto.go", nil, 0)
 	if err != nil {

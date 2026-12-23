@@ -25,8 +25,7 @@ func unicastTo(w *fakeWire, ip net.IP) int {
 // TestUnicastAnswersToOneSourceAreBounded: per service a source gets one
 // unicast answer to its QU queries within a second, the rate RFC 6762 §6 has
 // for multicast. So the responder cannot be used to reflect queries at a
-// spoofed source. After the second it answers by unicast again (review II,
-// R2-P3-lan-dev-06).
+// spoofed source. After the second it answers by unicast again.
 func TestUnicastAnswersToOneSourceAreBounded(t *testing.T) {
 	t.Parallel()
 	r, w, clk := newServerFixture()

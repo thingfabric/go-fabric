@@ -221,9 +221,10 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 
 	t.Run("resends a keep-alive at once on its new session when it failed on the session it left", func(t *testing.T) {
 		t.Parallel()
-		// Not a matter.js row: the keep-alive half of :569-577
-		// (#keepAliveOwed ||= !onlyWithData) — a keep-alive that failed on
-		// the session the subscription left goes out again, empty.
+		// Not a matter.js row: the keep-alive half of
+		// ServerSubscription.ts:569-577 (#keepAliveOwed ||= !onlyWithData) — a
+		// keep-alive that failed on the session the subscription left goes out
+		// again, empty.
 		m, rs, _ := newSupersessionManager(t)
 		sub := subscribeOn(t, m, 1, false)
 		rs.onRep = func(sub *Subscription, r Report, index int) {
@@ -236,6 +237,73 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		got := rs.reports()
 		if len(got) != 2 || !got[0].report.KeepAlive || !got[1].report.KeepAlive || got[1].session != 2 {
 			t.Fatalf("reports = %+v; want the keep-alive and its resend on session 2", got)
+		}
+	})
+
+	t.Run("sends a keep-alive that failed on the session it left at once although a deferral holds the data", func(t *testing.T) {
+		t.Parallel()
+		// Not a matter.js row, and not its behaviour: it holds the two together
+		// (BD-Matter-DelayReportData-OwedKeepAlive).
+		for name, tc := range map[string]struct {
+			changed bool
+			delay   time.Duration
+			held    func(sendInterval time.Duration) time.Duration
+		}{
+			"with data":                   {true, 5 * time.Second, func(time.Duration) time.Duration { return 5 * time.Second }},
+			"empty":                       {false, 5 * time.Second, nil},
+			"longer than the interval":    {true, time.Hour, func(d time.Duration) time.Duration { return d - deferSendSlack }},
+			"empty, longer than interval": {false, time.Hour, nil},
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				m, rs, clk := newSupersessionManager(t)
+				sub := subscribeOn(t, m, 1, false)
+				heard := []time.Time{clk.Now()} // when the peer got a report
+				rs.onRep = func(sub *Subscription, r Report, index int) {
+					if index > 0 {
+						heard = append(heard, clk.Now())
+						return
+					}
+					sub.DeferReports(clk.Now(), tc.delay)
+					m.MoveSession(1, 2)
+					owedAgainUncounted(sub, r)
+				}
+				clk.Advance(sub.SendInterval())
+				if tc.changed {
+					m.OnAttributeChanged(supersessionPath)
+				}
+				m.tick(ctx, clk.Now()).Wait()
+				got := rs.reports()
+				if len(got) != 2 || got[1].session != 2 || !got[1].report.KeepAlive || len(got[1].report.Paths) != 0 {
+					t.Fatalf("reports = %+v; want the failed one and at once an empty keep-alive on session 2", got)
+				}
+				if tc.changed {
+					held := tc.held(sub.SendInterval())
+					clk.Advance(held - time.Millisecond)
+					m.tick(ctx, clk.Now()).Wait()
+					if got := rs.reports(); len(got) != 2 {
+						t.Fatalf("%d reports before the deferral ended, want 2", len(got))
+					}
+					clk.Advance(time.Millisecond)
+					m.tick(ctx, clk.Now()).Wait()
+					if got := rs.reports(); len(got) != 3 || !slices.Equal(got[2].report.Paths, []im.ConcreteAttributePath{supersessionPath}) {
+						t.Fatalf("reports = %+v; want the data once the deferral ended", got)
+					}
+				}
+				clk.Advance(sub.SendInterval())
+				m.tick(ctx, clk.Now()).Wait()
+				// The peer ends the subscription after MaxInterval, 60 s here,
+				// and one round trip.
+				limit := time.Duration(sub.MaxIntervalCeiling) * time.Second
+				for i := 1; i < len(heard); i++ {
+					if gap := heard[i].Sub(heard[i-1]); gap > limit {
+						t.Errorf("the peer heard nothing for %v, its limit is %v", gap, limit)
+					}
+				}
+				if len(heard) < 3 {
+					t.Errorf("the peer got %d reports, want the keep-alive and the next", len(heard)-1)
+				}
+			})
 		}
 	})
 

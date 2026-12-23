@@ -52,7 +52,7 @@ var (
 	// Matter §6.5 cert schema (missing mandatory fields, wrong types).
 	ErrMalformed = errors.New("mattercert: malformed certificate")
 	// ErrNonOperationalNodeID is returned, alongside [ErrMalformed], when a
-	// NOC's matter-node-id lies outside the operational node ID range
+	// NOC names no operational node: the range is
 	// 0x0000_0000_0000_0001 .. 0xFFFF_FFEF_FFFF_FFFF. AddNOC and UpdateNOC
 	// answer it with NOCResponse InvalidNodeOpId instead of InvalidNOC.
 	// Mirrors matter.js
@@ -89,11 +89,11 @@ type Certificate struct {
 
 // IsRoot reports whether the cert's Subject identifies a Root CA.
 // Root CAs carry a matter-rcac-id and never a matter-node-id; per
-// Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a
-// root (chip-tool and Apple Home both ship roots with a fabric-id
-// pre-bound). The earlier `!HasFabricID` clause rejected every
-// real-world commissioner's trust root and aborted AddNOC with
-// "cert is not a root CA".
+// Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a root. Apple's
+// root in matter.js's fixtures has one
+// (packages/protocol/test/certificate/TestCertificates.ts:48-56 at effbe2151);
+// the earlier `!HasFabricID` clause rejected such a root and aborted AddNOC
+// with "cert is not a root CA".
 func (c *Certificate) IsRoot() bool {
 	return c.Subject.Has(DNRCACID) && !c.Subject.Has(DNNodeID)
 }
@@ -136,9 +136,9 @@ func (c *Certificate) PublicKeyECDSA() (*ecdsa.PublicKey, error) {
 
 // Decode parses raw TLV bytes into a [Certificate]. The supplied
 // buffer is retained on Certificate.Raw for downstream signature
-// verification — callers MUST NOT mutate it after Decode returns.
+// verification — callers must not mutate it after Decode returns.
 func Decode(raw []byte) (*Certificate, error) {
-	// Mirrors matter.js packages/protocol/src/certificate/kinds/OperationalBase.ts:19-28
+	// Mirrors matter.js packages/protocol/src/certificate/kinds/OperationalBase.ts:25-31
 	// (assertTlvSize, called first by Noc/Rcac/Icac/Vvsc.fromTlv): §6.1.3
 	// caps a Matter-TLV operational certificate at 400 bytes.
 	if len(raw) > MaxOperationalCertTLVBytes {
@@ -230,10 +230,10 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 	case tagExtensions:
 		// The extensions are a TLV list, as the encoder writes them
 		// (encode.go); a structure, an array or a scalar is malformed,
-		// not descended into as if it were one (R2-P6-wire-0103). Mirrors
-		// matter.js: a TlvTaggedListPreservingOrder (operational.ts:37,
-		// :150 at effbe2151) is of type List (TlvObject.ts:392-393) and
-		// refuses another type (:205-207).
+		// not descended into as if it were one. Mirrors matter.js: a
+		// TlvTaggedListPreservingOrder (operational.ts:37, :150 at effbe2151)
+		// is of type List (TlvObject.ts:392-393) and refuses another type
+		// (:205-207).
 		if el.Type != tlv.TypeList {
 			return fmt.Errorf("%w: extensions are not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
 		}
@@ -302,12 +302,12 @@ func assignAlgorithm(cert *Certificate, el tlv.Element, tag uint8) error {
 
 // uintField is an unsigned-integer member's value: an element of another
 // TLV type, or a value wider than the member's bits, is refused — not
-// masked to the width or read as 0 (R2-P6-wire-0103). The encoding's own
-// width is free; only the value is bounded. Mirrors matter.js's number
-// schemas, which refuse another type (packages/types/src/tlv/TlvNumber.ts:124-131
-// at effbe2151) and validate the bounds (:151-155) of the certificate's
-// integer members (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151;
-// the DN's Matter ids :58-64).
+// masked to the width or read as 0. The encoding's own width is free; only the value is
+// bounded. Mirrors matter.js's number schemas, which refuse another type
+// (packages/types/src/tlv/TlvNumber.ts:124-131 at effbe2151) and validate the bounds
+// (:151-155) of the certificate's integer members
+// (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151; the DN's Matter
+// ids :58-64).
 func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 	switch el.Type {
 	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
@@ -321,9 +321,8 @@ func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 }
 
 // octetsField is an octet-string member's value; an element of another
-// TLV type is refused rather than read as empty (R2-P6-wire-0103), as
-// matter.js refuses it (packages/types/src/tlv/TlvString.ts:67 at
-// effbe2151).
+// TLV type is refused rather than read as empty, as matter.js refuses
+// it (packages/types/src/tlv/TlvString.ts:67 at effbe2151).
 func octetsField(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s: TLV type 0x%02X, want an octet string", ErrMalformed, name, uint8(el.Type))

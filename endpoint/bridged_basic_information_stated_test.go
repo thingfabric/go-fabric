@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint_test
 
@@ -16,12 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestBridgedBasicInformationServesWhatTheHostStated (review II,
-// R2-P5-apidev-02, F-db021da0-28, decision 143): the device's address is
-// never served as its SerialNumber; what the host states in
-// Spec.BridgedBasicInformation is served, and nothing the module derives
-// (W2-D5a); an empty
-// NodeLabel it states included.
+// TestBridgedBasicInformationServesWhatTheHostStated (F-db021da0-28):
+// the device's address is never served as its SerialNumber; what the
+// host states in Spec.BridgedBasicInformation is served, and nothing the
+// module derives; an empty NodeLabel it states included.
 func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 	t.Parallel()
 	str := func(s string) *string { return &s }

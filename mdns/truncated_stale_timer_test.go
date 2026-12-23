@@ -16,7 +16,7 @@ import (
 // takes the same key (multicast queries carry Id 0) and whose first wait
 // has the same per-query generation. The new query stays held, waiting
 // for the known answers of its continuation (RFC 6762 §7.2), and is not
-// answered from its first part (opus review F5).
+// answered from its first part.
 func TestStaleTruncatedTimerAnswersNoLaterQuery(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newBoundFixture()

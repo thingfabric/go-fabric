@@ -138,15 +138,14 @@ func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool 
 // QueryUpdates checks every node, or only, for updates over the ledgers
 // and — with includeStored — the stored images, and returns the nodes it
 // found one for — queryUpdates (SoftwareUpdateManager.ts:810-870 at
-// effbe2151). A check the manager ran (it
-// was not suppressed) ends with an [softwareupdate.UpdateCheckFinished] event. A product
-// whose check failed is logged and passed over and the others are still
-// checked: the nodes returned are those of the products that succeeded,
-// and the error joins the failures, one [*softwareupdate.ProductCheckError] per product
-// naming its nodes (errors.Join, [softwareupdate.ProductCheckErrors]; the event's Err is
-// the same error). It is nil only when every product's check succeeded, so a
-// caller that treats any error as fatal discards the updates found
-// besides (review II, R2-P6-err-1912).
+// effbe2151). A check the manager ran (it was not suppressed) ends with an
+// [softwareupdate.UpdateCheckFinished] event. A product whose check failed is
+// logged and passed over and the others are still checked: the nodes returned
+// are those of the products that succeeded, and the error joins the failures,
+// one [*softwareupdate.ProductCheckError] per product naming its nodes
+// (errors.Join, [softwareupdate.ProductCheckErrors]; the event's Err is the
+// same error). It is nil only when every product's check succeeded, so a caller
+// that treats any error as fatal discards the updates found besides.
 func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]OTAPeerUpdate, error) {
 	out, err := s.m.QueryUpdates(ctx, only, includeStored)
 	return out, closed(err)
@@ -192,8 +191,7 @@ func (s *SoftwareUpdates) AvailableUpdates() []OTAAvailableUpdate { return s.m.A
 // A product whose check failed is logged and passed over, the others are
 // still checked and the purge still runs; the error joins the failures of
 // those products (errors.Join), as [SoftwareUpdates.QueryUpdates] returns them,
-// and is nil only when every product's check succeeded (review II,
-// R2-P6-err-1912).
+// and is nil only when every product's check succeeded.
 func (s *SoftwareUpdates) CheckForUpdates(ctx context.Context) error {
 	return closed(s.m.CheckForUpdates(ctx))
 }

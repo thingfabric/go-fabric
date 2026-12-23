@@ -18,8 +18,9 @@ import (
 
 // --- the robot vacuum's areas ----------------------------------------------
 
-// The vacuum's map and areas: two areas of matter.js's RVC test node, on
-// one map (support/chip-testing/src/RvcTestInstance.ts serviceArea:
+// The vacuum's map and areas: two of the four areas of matter.js's RVC test
+// node, here on one map, there each on its own
+// (support/chip-testing/src/RvcTestInstance.ts:306-374 at effbe2151, serviceArea:
 // Kitchen 7 and Living Room 1234567, floor 0, with their Common Area
 // namespace tags — packages/node/src/tags/CommonAreaNamespaceTag.ts:112
 // Kitchen 0x2F, :122 LivingRoom 0x34).

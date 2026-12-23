@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to support/chip-testing/src/cluster/IcdTestEventServer.ts (matter.js) — pin lifts are followed function by function.
+
 package main
 
 import (
@@ -49,7 +51,7 @@ const (
 )
 
 // icdConfig is the node's ICD configuration of the flags
-// (IcdTestInstance.ts:171-190): LIT with DynamicSitLit — registration
+// (IcdTestInstance.ts:52-57, :156-175): LIT with DynamicSitLit — registration
 // driven, SIT until a client registers —, the LIT threshold of 5 s,
 // two clients per fabric, no Check-In back-off beyond the idle duration,
 // and the app's User Active Mode Trigger hint and instruction.
@@ -132,8 +134,8 @@ func attachICD(d *demoICD, n *node.Node) {
 
 // arm replaces the running window's timer (IcdTestEventServer.ts:89-98,
 // :109-118, #armActiveWindow, #onIdleEntered). A window's end acts only
-// while its arming is the latest (latestTimer, R2-C2-conc-2603): an end
-// that fired before a newer window or stop replaced it does nothing.
+// while its arming is the latest (latestTimer): an end that fired
+// before a newer window or stop replaced it does nothing.
 func (d *demoICD) arm(after time.Duration, fn func(gen uint64)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

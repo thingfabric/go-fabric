@@ -16,4 +16,4 @@ package core
 // AccessControl server declares no MNGD feature and serves none of these
 // elements.
 //
-// By-design entry: see notes/parity/by_design.md §ARL (C-P2-3).
+// By-design entry: see notes/parity/by_design.md §ARL.

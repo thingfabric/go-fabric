@@ -17,7 +17,7 @@ import (
 // cluster's reportable attributes (Fabrics, CommissionedFabrics) fires once,
 // and the DataVersion moves. A host's revoke (RemoveFabric with no command
 // behind it) and a surface that deleted the row itself (NotifyFabricRemoved)
-// reach no invoke path that would report for them (review II, R4-par-4052).
+// reach no invoke path that would report for them.
 func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 	surfaces := map[string]func(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, idx uint8){
 		"RemoveFabric": func(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, idx uint8) {

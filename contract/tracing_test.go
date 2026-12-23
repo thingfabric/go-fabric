@@ -17,7 +17,7 @@ import (
 
 // TestTracingSetsAreComplete: every Span…, SpanEvent… and Trace…
 // constant of tracing.go is listed once in its set function, and every
-// attribute key carries the "matter." prefix (concept v16 §D).
+// attribute key carries the "matter." prefix.
 func TestTracingSetsAreComplete(t *testing.T) {
 	t.Parallel()
 	f, err := parser.ParseFile(token.NewFileSet(), "tracing.go", nil, parser.SkipObjectResolution)

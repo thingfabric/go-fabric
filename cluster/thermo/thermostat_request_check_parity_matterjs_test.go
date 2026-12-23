@@ -38,8 +38,8 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 			InitialCoolingSetpoint:  2600,
 		}))
 		// The request passes the endpoint dispatcher's gate first, as an
-		// interaction-layer invoke does (decision 339, endpoint
-		// requestHeld): the server's FeatureMap and attributes.
+		// interaction-layer invoke does: the server's FeatureMap and
+		// attributes.
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
 		fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 		features, _ := fm.(uint32)

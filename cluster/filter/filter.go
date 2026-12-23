@@ -342,9 +342,9 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
-// resetCondition carries out ResetCondition: the host resets the
-// resource, then Condition shows full availability and ChangeIndication
-// Ok. Full availability is 100 % for a condition that degrades downwards
+// resetCondition carries out ResetCondition: the host is asked
+// first, then Condition goes to its best value and ChangeIndication to
+// Ok. The best value is 100 % for a condition that degrades downwards
 // and 0 % for one whose value rises as it wears
 // (DegradationDirectionEnum Up). The command answers with a status only.
 func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
@@ -362,9 +362,9 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 	// A served LastChangedTime takes the time of the reset. Mirrors
 	// connectedhomeip
 	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:372-382
-	// at 043d5633 (W3-club2-03), in the attribute's epoch-s, seconds since
-	// the Matter epoch 2000-01-01 (chip stores its real-time clock's Unix
-	// seconds there). A clock before the epoch or past the range leaves it.
+	// at 043d5633, in the attribute's epoch-s, seconds since the Matter epoch
+	// 2000-01-01 (chip stores its real-time clock's Unix seconds there). A clock before
+	// the epoch or past the range leaves it.
 	if s.Serves(hepa.AttrLastChangedTime) {
 		if t, ok := s.matterNow(); ok {
 			st.LastChangedTime = &t
@@ -409,10 +409,10 @@ func (s *Server) RequiresMatterTime() bool { return false }
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Server wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

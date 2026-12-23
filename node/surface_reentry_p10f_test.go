@@ -29,8 +29,7 @@ func testWait(t *testing.T) context.Context {
 	return ctx
 }
 
-// TestSurfaceObserverReentersAggregator (review II, P10-conc-6505, the
-// out-of-delta deadlock, decisions 755 and 768): an inline OnSurfaceChanged
+// TestSurfaceObserverReentersAggregator: an inline OnSurfaceChanged
 // observer that calls back into the Aggregator — an Add, and a Replace
 // that changes another endpoint's surface — from the reassembly that
 // announced the change returns: the observers run after the reassembly's
@@ -90,10 +89,10 @@ func TestSurfaceObserverReentersAggregator(t *testing.T) {
 	}
 }
 
-// TestSurfaceObserverHoldsNoNodeLock (decision 768): while an
-// OnSurfaceChanged observer runs, another goroutine's Replace reassembles
-// and returns; its change is delivered by the running deliverer once the
-// first observer returned — after the call that caused it returned.
+// TestSurfaceObserverHoldsNoNodeLock: while an OnSurfaceChanged observer
+// runs, another goroutine's Replace reassembles and returns; its change
+// is delivered by the running deliverer once the first observer returned
+// — after the call that caused it returned.
 func TestSurfaceObserverHoldsNoNodeLock(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "nolock.db"))
 	var p surface.Policies

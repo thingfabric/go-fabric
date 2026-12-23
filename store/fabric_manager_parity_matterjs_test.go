@@ -4,7 +4,7 @@
 package store_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at
-// 862ad75f: the next fabric index the fabric table allocates.
+// effbe2151: the next fabric index the fabric table allocates.
 //
 // matter.js FabricManager.allocateFabricIndex hands out the index and
 // advances its counter; the Go fabric table allocates inside AddFabric with
@@ -57,7 +57,7 @@ func (f *fabricManagerTable) remove(idx datatype.FabricIndex) {
 	}
 }
 
-// fill adds fabrics 1..254 (FabricManagerTest.ts:254-256).
+// fill adds fabrics 1..254 (FabricManagerTest.ts:389-391).
 func (f *fabricManagerTable) fill() {
 	f.t.Helper()
 	for range 254 {

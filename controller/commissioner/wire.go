@@ -10,7 +10,7 @@ package commissioner
 // is decoded at any length and judged downstream — the generated decoder
 // requires exactly 64 at decode, which is the divergence these two avoid
 // (decodeSignedElements) — and the CSR's TlvCertSigningRequest, which is
-// not a cluster payload (review II, R2-P6-doc-1857).
+// not a cluster payload.
 
 import (
 	"fmt"
@@ -96,8 +96,7 @@ type signedElements struct {
 // elements or signature refused) and :100-109 (the signature judged by
 // EcdsaSignature in the verification) for the CSR.
 // The generated opcredsdef.AttestationResponse and CsrResponse decode
-// the signature at exactly 64 and so are not used here (review II,
-// R2-P6-doc-1857 (b), owner decision 216).
+// the signature at exactly 64 and so are not used here.
 func decodeSignedElements(n spec.Node, what string) (signedElements, error) {
 	var s signedElements
 	err := spec.DecodeFields(n, what,

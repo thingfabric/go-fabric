@@ -14,11 +14,10 @@ import (
 	"testing"
 )
 
-// The path-scoped part of long-on-base (owner, 2026-12-15): a release
-// pull request may take `long` from an older first-parent ancestor's
-// passed run when the base commit changes no path the group exercises
-// from it. The list is long-exercised-paths.txt; the workflow reads it at
-// the base commit.
+// The path-scoped part of long-on-base: a release pull request may take
+// `long` from an older first-parent ancestor's passed run when the base
+// commit changes no path the group exercises from it. The list is
+// long-exercised-paths.txt; the workflow reads it at the base commit.
 
 const longPathsFile = "long-exercised-paths.txt"
 

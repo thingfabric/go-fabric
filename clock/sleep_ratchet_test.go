@@ -17,10 +17,10 @@ import (
 
 // sleepRatchet is the number of time.Sleep calls in the module's test files
 // that do not import testing/synctest, and afterRatchet the number of
-// time.After calls in the same files (phase 35, issue #395). A test that
-// waits on the wall clock waits for a machine's speed: on a loaded runner the
-// window it guesses is too short, on an idle one it only costs time. The
-// three replacements are the site's quiet protocol (Site.Settle, Step, Run,
+// time.After calls in the same files (issue #395). A test that waits on the
+// wall clock waits for a machine's speed: on a loaded runner the window it
+// guesses is too short, on an idle one it only costs time. The three
+// replacements are the site's quiet protocol (Site.Settle, Step, Run,
 // Eventually), a clocktest.Fake the subject takes through its clock seam,
 // and a synctest bubble, whose clock is virtual and advances only when every
 // goroutine of the bubble is durably blocked.
@@ -42,9 +42,9 @@ const (
 // nestedRatchets holds, per nested module (a directory under the root
 // with its own go.mod, which [TestSleepRatchet]'s walk skips), the same
 // two exact counts: one pair per module, so a change in one module's
-// tests does not move the root's number or another module's
-// (R2-P6-test-3109, W6-test-15 rest). A new nested module fails
-// [TestNestedModuleSleepRatchets] until it has its row.
+// tests does not move the root's number or another module's. A new
+// nested module fails [TestNestedModuleSleepRatchets] until it has its
+// row.
 var nestedRatchets = map[string]struct{ sleep, after int }{
 	"ble/bluez":               {sleep: 11, after: 17},
 	"ble/esphome":             {sleep: 11, after: 12},

@@ -14,9 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestICDReportDrivenLITFlipKeepsSubscriptionLive guards F-b25ed960-C6
-// end to end: a report-driven SIT→LIT flip of
-// a registered peer leaves the peer awake at the mode edge and the default
+// TestICDReportDrivenLITFlipKeepsSubscriptionLive, end to end: a report-driven SIT→LIT
+// flip of a registered peer leaves the peer awake at the mode edge and the default
 // sustained subscription live, with no SubscriptionStatusChanged(false),
 // as matter.js's IcdClient sets requiresAwait and notes the peer active
 // with no await between

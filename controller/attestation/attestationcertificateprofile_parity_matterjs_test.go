@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package attestation
 
@@ -8,9 +8,9 @@ package attestation
 // certificate profile on connectedhomeip's commissioner DUT vectors and on
 // edited certificates, the encoding the parser keeps, and the validator's
 // DacFormatInvalid / PaiFormatInvalid. The "VendorID and ProductID in the
-// distinguished name" group belongs to matter.js #4880 (pin lift wave P1)
-// and the acceptProfileViolation cases to the callers matter.js gives the
-// option; parseAttCert's flag is exercised by TestProfileAcceptViolation.
+// distinguished name" group belongs to matter.js #4880 and the
+// acceptProfileViolation cases to the callers matter.js gives the option;
+// parseAttCert's flag is exercised by TestProfileAcceptViolation.
 
 import (
 	"context"

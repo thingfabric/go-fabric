@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestGencomm_FailSafeOfARemovedFabricExpires is R2-P3-admin-06: a
-// fail-safe armed by a fabric does not stay armed for that fabric's index
-// once the fabric is removed — it expires with its rollback, as its
-// timeout does; another fabric's removal leaves it alone.
+// TestGencomm_FailSafeOfARemovedFabricExpires: a fail-safe armed by a
+// fabric does not stay armed for that fabric's index once the fabric is
+// removed — it expires with its rollback, as its timeout does; another
+// fabric's removal leaves it alone.
 func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)

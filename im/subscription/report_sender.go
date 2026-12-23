@@ -37,9 +37,8 @@ type Report struct {
 
 // ReportSender sends one [Report] of sub — the subscription's ongoing
 // reports, its keep-alive and the flush before its fabric or session
-// leaves. The single report hook (review II,
-// R2-P6-api-0508, owner decision 138): one hook for one action, so a manager
-// is either wired for every report or for none, never half.
+// leaves. The single report hook: one hook for one action, so a manager is
+// either wired for every report or for none, never half.
 //
 // Every report it is handed counts as the subscription's report, one that is left
 // with nothing for the subscriber too: it goes out empty. A sender whose sending

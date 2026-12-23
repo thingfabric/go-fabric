@@ -79,7 +79,7 @@ func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, 
 // TestNodeServesTheTLSServers: node.Config.TLS mounts TlsCertificateManagement
 // and TlsClientManagement on endpoint 0, and a camera's
 // PushAvStreamTransport, declared without TLS lookups, validates its
-// TLSEndpointID against them (brief 26-A3, owner decision 2026-10-28).
+// TLSEndpointID against them.
 func TestNodeServesTheTLSServers(t *testing.T) {
 	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
 		padef.Declare{PushTransportPort: pushPort{}}, cameraRequired())

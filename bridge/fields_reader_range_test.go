@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -103,8 +103,8 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 
 // viaFieldsReader decodes the fields after the struct opener through
 // commandFieldsReader, the public path of a command: the definition's
-// decode refuses an over-wide field (R2-P6-test-0811 — the hand readers'
-// own width checks went with the readers).
+// decode refuses an over-wide field (the hand readers' own width checks
+// went with the readers).
 func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
 		path := im.WildcardCommandPath{Cluster: cluster, Command: command}

@@ -450,8 +450,7 @@ func atomFromJSON(raw json.RawMessage) (string, error) {
 // same. A further "or" is left as a word, which this parser lexes as a name;
 // white space separating the terms (Conformance.ts:600-615), the text would
 // parse as an otherwise list nobody wrote. It is an error instead
-// (R2-P6-test-2851, a module rule — the guard fails closed where matter.js
-// rewrites nothing and parses on).
+// (the guard fails closed where matter.js rewrites nothing and parses on).
 func ParseConformance(text string) (*Conf, error) {
 	p := &confParser{}
 	if err := p.lex(strings.Replace(text, " or ", " | ", 1)); err != nil {

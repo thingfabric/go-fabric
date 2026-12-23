@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -41,7 +41,7 @@ func (s *reloadFailStore) ListGroupKeySets(ctx context.Context, fabricIndex data
 
 // A change the store took answers success when the reload of the
 // operational group state fails; the state is marked stale and reloaded by
-// the server's next command (review II, R2-P6-err-1701, R2-P6-err-1014).
+// the server's next command.
 func TestGKMStoredChangeSucceedsAndTheStaleGroupStateIsReloaded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -82,7 +82,7 @@ func TestGKMStoredChangeSucceedsAndTheStaleGroupStateIsReloaded(t *testing.T) {
 
 // KeySetWrite refuses a null EpochKey1 / EpochKey2 whose start time is
 // not null — a start time of 0 included — with InvalidCommand, as matter.js
-// does; the generated request carries the null (review II, R2-P6-par-1013).
+// does; the generated request carries the null.
 func TestGKMKeySetWriteNullKeyWithAStartTimeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 	base := func() gkmdef.KeySetWriteRequest {
@@ -150,7 +150,7 @@ func (s *gatedListStore) ListGroupKeySets(ctx context.Context, fabricIndex datat
 }
 
 // Two KeySetWrites of new ids one below the cap: the budget check and the
-// store are one step, so only one is taken (review II, R2-P6-bound-1015).
+// store are one step, so only one is taken.
 func TestGKMConcurrentKeySetWritesKeepTheBudget(t *testing.T) {
 	t.Parallel()
 	st := &gatedListStore{fakeStore: newFakeStore(), entered: make(chan struct{})}
@@ -183,8 +183,8 @@ func TestGKMConcurrentKeySetWritesKeepTheBudget(t *testing.T) {
 
 // A GroupKeyMap write that only reorders the held bindings is a change: it
 // is stored and advances the DataVersion; the held list written again in
-// its order is not (owner decision 148, F-38 server half). Over memstore
-// and over the in-memory fake, which keeps the written order.
+// its order is not. Over memstore and over the in-memory fake, which keeps
+// the written order.
 func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 	t.Parallel()
 	for name, st := range map[string]core.GroupStoreFacade{"memstore": memstore.New(), "fake": newFakeStore()} {
@@ -230,7 +230,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 // answers success and fails closed: the removed key set no longer
 // authenticates group messages before any reload succeeded; the reload
 // that succeeds re-announces the memberships; a stale fabric that is
-// removed is unmarked (review II, R2-P6-err-1701 R-1).
+// removed is unmarked.
 func TestGKMFailedReloadAfterARemovalFailsClosed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -313,8 +313,7 @@ func (s *countingReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex 
 // A stale group state is reloaded on the clock, not only by the next
 // GroupKeyManagement command: after 1 s, then with the wait doubled per
 // failed retry; the reload that succeeds unmarks the fabric and the group
-// state serves the stored keys; MatterClose disarms the retry (review
-// II, R2-P6-err-1701 R2-1).
+// state serves the stored keys; MatterClose disarms the retry.
 func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -437,7 +436,7 @@ func newGatedGKM(t *testing.T, clk *clocktest.Fake) (*core.GroupKeyManagement, *
 }
 
 // MatterClose while a retry's reload runs: the failing reload arms no
-// next retry (review II, R2-P6-err-1701 R3-a).
+// next retry.
 func TestGKMRetryRunningAtQuiesceArmsNoNext(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -468,7 +467,7 @@ func TestGKMRetryRunningAtQuiesceArmsNoNext(t *testing.T) {
 
 // A reload that succeeds whose re-announcement of the memberships fails
 // keeps the fabric marked and the retry owed; the retry that announces
-// unmarks it (review II, R2-P6-err-1701 R3-2).
+// unmarks it.
 func TestGKMFailedReannounceKeepsTheFabricStale(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -497,7 +496,7 @@ const staleRetryWindow = 3 * time.Second
 
 // A sole stale fabric whose reload succeeds and whose re-announcement keeps
 // failing is retried with the backoff going on — after 1 s, 2 s, 4 s —
-// not every second (review II, R2-P6-err-1701 R4-1).
+// not every second.
 func TestGKMFailedReannounceKeepsTheBackoff(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))

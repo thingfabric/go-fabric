@@ -27,8 +27,7 @@ func newUnsecuredRigOn(t *testing.T, clk clock.Clock) *unsecuredRig {
 
 // TestResumedHandshakeIsRecordedCompletedAtItsSigma1: a CASE handshake a
 // provider's adapter completes by resumption is recorded as completed at
-// its Sigma1, and the resumption installs one session (review II,
-// R2-P4-fr-sec-02).
+// its Sigma1, and the resumption installs one session.
 func TestResumedHandshakeIsRecordedCompletedAtItsSigma1(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -66,7 +65,7 @@ func TestResumedHandshakeIsRecordedCompletedAtItsSigma1(t *testing.T) {
 // TestHandshakeErrorEndsItsRecord: a Sigma3 the handler fails with an error
 // — here the session's pickup — ends the handshake as a failure report
 // does: the record goes, and once the failure report is acknowledged so
-// does the unsecured window (review II, R2-P4-fr-sec-02).
+// does the unsecured window.
 func TestHandshakeErrorEndsItsRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

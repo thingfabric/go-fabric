@@ -29,8 +29,8 @@ func (s *keptStub) MatterDescribe() contract.ClusterDescription {
 // The newer one's source decides the kept instance; the older one is
 // handed the instance it built, unkept, and never takes the slot back, so
 // no materialisation alternates the kept server. The replaced instance is
-// retired once and taken by the bridge to be closed (review C-M, Opus 1;
-// SoilMeasurement's last reading is kept the same way).
+// retired once and taken by the bridge to be closed (SoilMeasurement's
+// last reading is kept the same way).
 func TestKeepStatefulTheNewestAssemblyDecides(t *testing.T) {
 	t.Parallel()
 	state := newEndpointState(nil)

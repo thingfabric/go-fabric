@@ -210,11 +210,11 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 	}
 }
 
-// TestCommitAndRollbackErasePriorColumns is R2-P2-dr-noc-06: after
-// CommitFabric and after RollbackFabric of an update, no prior value is
-// left in the row — not the replaced NOC, ICAC or operational private key,
-// not the node id, vendor id or VID data. A leftover is unobservable
-// through the port, so the columns are read.
+// TestCommitAndRollbackErasePriorColumns: after CommitFabric and after
+// RollbackFabric of an update, no prior value is left in the row — not the
+// replaced NOC, ICAC or operational private key, not the node id, vendor
+// id or VID data. A leftover is unobservable through the port, so the
+// columns are read.
 func TestCommitAndRollbackErasePriorColumns(t *testing.T) {
 	t.Parallel()
 	for _, end := range []string{"commit", "rollback"} {

@@ -17,7 +17,7 @@ const SchemaID = "go-fabric.diagreport/v1"
 // Kind is the operation a report records. Each kind brings its own body
 // on [Report] and its own [Classifier]; the frame — head, environment,
 // steps, messages, log capture, diagnosis, variants, retention — is the
-// same for every kind. Concept v14 §H plans further kinds (reachability,
+// same for every kind. Further kinds are planned (reachability,
 // composition, command, ota, camera, startup); a kind is added as a
 // constant, a body field and a classifier, which breaks no reader.
 type Kind string
@@ -77,8 +77,8 @@ const (
 	// Full is the report as recorded: no secret, but every identifier.
 	// It stays with the host or goes to an assistant the user trusts.
 	Full Variant = "full"
-	// Public is the report with every identifier replaced (§D.3 of
-	// concept v14): fit for a public issue.
+	// Public is the report with every identifier replaced: fit for a public
+	// issue.
 	Public Variant = "public"
 )
 
@@ -136,14 +136,14 @@ type Report struct {
 	// Diagnosis is [Classify] of the report.
 	Diagnosis Diagnosis `json:"diagnosis"`
 	// Findings are the results of active probes the operation ran
-	// (concept v14 §I.4: multicast loopback, the own DNS-SD record, port
-	// binding, clock, DCL), each with its own code and steps beside the
-	// Diagnosis. A [KindReachability] report carries its probes here.
+	// (multicast loopback, the own DNS-SD record, port binding, clock,
+	// DCL), each with its own code and steps beside the Diagnosis. A
+	// [KindReachability] report carries its probes here.
 	Findings []Finding `json:"findings,omitempty"`
 	// Fabrics are the fabrics the report concerns, each mapped to its
-	// ecosystem by vendor id (concept v14 §I.5), so a step can name the
-	// ecosystem. What an ecosystem decides internally is not visible to
-	// the module; a report says so rather than guess (see [Fabric]).
+	// ecosystem by vendor id, so a step can name the ecosystem. What an
+	// ecosystem decides internally is not visible to the module; a report
+	// says so rather than guess (see [Fabric]).
 	Fabrics []Fabric `json:"fabrics,omitempty"`
 	// Sections are what the host added ([SectionSource]): its own view of
 	// the operation, structured and redacted by the host; the public

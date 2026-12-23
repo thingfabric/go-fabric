@@ -50,9 +50,9 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 }
 
 // TestAmbientContextConfigValues: the sanitised limits (newHoldTimeLimits,
-// AmbientContextSensingCluster.cpp:463-469), a
-// persisted HoldTime outside them falls back to their default (AmbientContextSensingCluster.cpp:74-85),
-// the configured limit and supported list are served.
+// AmbientContextSensingCluster.cpp:463-469), a persisted HoldTime outside them
+// falls back to their default (AmbientContextSensingCluster.cpp:74-85), the
+// configured limit and supported list are served.
 func TestAmbientContextConfigValues(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(0, 5, 900), HoldTime: ptr[uint16](500),
@@ -81,9 +81,10 @@ func TestAmbientContextConfigValues(t *testing.T) {
 // SendDetectStartEvent, AmbientContextSensingCluster.cpp:578-584), the same one again does not, its expiry emits
 // DetectEnded with the start as posix-ms and systime-ms (SendDetectEndEvent,
 // AmbientContextSensingCluster.cpp:604-611, and SendDetectEndEvent,
-// AmbientContextSensingCluster.cpp:827);
-// an object count emits DetectStarted with the counting tag, the reached
-// flag and the count (AmbientContextSensingCluster.cpp:586-602) and DetectEnded when it expires (AmbientContextSensingCluster.cpp:832-839).
+// AmbientContextSensingCluster.cpp:827); an object count emits DetectStarted
+// with the counting tag, the reached flag and the count
+// (AmbientContextSensingCluster.cpp:586-602) and DetectEnded when it expires
+// (AmbientContextSensingCluster.cpp:832-839).
 func TestAmbientContextEvents(t *testing.T) {
 	clk := newFake()
 	start := clk.Now()

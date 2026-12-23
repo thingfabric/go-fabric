@@ -11,7 +11,7 @@ import (
 
 // TestInterfaceNameCutToTheConstraint: NetworkInterfaces serves an OS
 // interface name cut to the field's "max 32" in bytes, never inside a
-// rune (R2-P5-apispec-11, S-3).
+// rune.
 func TestInterfaceNameCutToTheConstraint(t *testing.T) {
 	t.Parallel()
 	if maxInterfaceName != 32 {

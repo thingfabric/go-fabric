@@ -177,8 +177,7 @@ func (s SettingStore) load(ctx context.Context, key store.SecretSetting, into an
 		return false, err
 	}
 	if err := json.Unmarshal([]byte(v), into); err != nil {
-		// A record that does not parse is refused, never replaced (Fable
-		// read F4).
+		// A record that does not parse is refused, never replaced.
 		return false, fmt.Errorf("%w: setting %q: %w", ErrConfig, key, err)
 	}
 	return true, nil
@@ -217,7 +216,7 @@ func (s SettingStore) Load(ctx context.Context) (Stored, bool, error) {
 	case anyICAC:
 		// Some ICAC fields without the id or the key pair: not a CA
 		// without an ICAC, whose next save would drop the fields still
-		// there (review II, R2-P6-store-1851).
+		// there.
 		return Stored{}, false, fmt.Errorf("%w: the stored ICAC is incomplete: icacCertId or icacKeyPair is missing", ErrConfig)
 	}
 	return st, true, nil

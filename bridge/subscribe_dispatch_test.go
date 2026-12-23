@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -100,7 +100,7 @@ func TestPrimingReport_SortOrder(t *testing.T) {
 // listed on every bridged endpoint, standing in for a Switch (0x003B)
 // InitialPress (0x01) — must report matched > 0 even when the event log
 // has no matching entries yet. An event no server lists is no existent
-// path (review II, R2-P4-nw-05).
+// path.
 //
 // This reproduces a GenericSwitch momentary button: the commissioner
 // places the Subscribe BEFORE the physical press, so the event log is
@@ -135,7 +135,7 @@ func TestPrimingReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 				{HasEvent: true, Event: 0x03},
 			},
 		}
-		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
+		// A PASE subscriber: the PASE auth mode, not fabric 0, grants.
 		report, matched := b.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, req)
 		if matched == 0 {
 			t.Fatal("primingReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
@@ -306,10 +306,10 @@ func TestChunkReportData_BudgetSplit(t *testing.T) {
 	}
 }
 
-// TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers
-// (review II, R2-P6-fsm-0805): a second SubscribeRequest on the same CASE
-// session with KeepSubscriptions=false ends the first, established one —
-// the manager no longer holds it.
+// TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers:
+// a second SubscribeRequest on the same CASE session with
+// KeepSubscriptions=false ends the first, established one — the manager
+// no longer holds it.
 func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

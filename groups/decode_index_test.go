@@ -11,7 +11,7 @@ import (
 // TestCandidatesAreLookedUpBySession: the candidates of a group session
 // id come from an index the fabric's load builds, so a datagram whose
 // session id no key carries costs a walk of the fabrics, not a rebuild
-// of every fabric's key sets (review II, R2-C2-bound-0301).
+// of every fabric's key sets.
 func TestCandidatesAreLookedUpBySession(t *testing.T) {
 	m, carried := newBenchManager(t, 20, maxBenchKeySets, false)
 	if err := m.ensureAllLoaded(context.Background(), loadForDatagram); err != nil {

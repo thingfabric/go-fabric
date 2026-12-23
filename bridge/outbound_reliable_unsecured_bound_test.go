@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -26,7 +26,7 @@ import (
 // session intervals the field holds: unclamped, a reply on its exchange
 // would wait 0xFFFFFFFF ms — 49.7 days, before the backoff — for its first
 // retransmission; the bridge adopts them clamped to an hour
-// (handshakePeerTimingOf, owner decision 45). Neither reference clamps what a peer states (matter.js
+// (handshakePeerTimingOf). Neither reference clamps what a peer states (matter.js
 // packages/protocol/src/session/SessionIntervals.ts:51-57 at effbe2151, whose
 // bound of an hour is the advertisement's alone; chip src/protocols/secure_channel/PairingSession.cpp:175-189 at
 // 043d5633).
@@ -140,22 +140,17 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // handshake ends — it times out, its responder is reaped, it moves on —
 // and the StatusReport that ends the handshake stays. A handshake that
 // fails on a message drops nothing: an unacknowledged reply goes on being
-// retransmitted and no report is sent (F-db021da0-7, owner decision 173). connectedhomeip drops an exchange's
-// retransmission entry when the exchange is aborted
-// (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 043d5633,
-// `DoClose(true)` → `ClearRetransTable(this)`), and releasing a pairing
-// session aborts its exchange only while that still waits on a response,
-// leaving the close to the exchange layer in every other case
-// (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the
-// StatusReport's case. matter.js sends the report as a reliable message and
-// waits for its acknowledgement
+// retransmitted and no report is sent. connectedhomeip drops an exchange's retransmission entry when the
+// exchange is aborted (src/messaging/ExchangeContext.cpp:241-246 and :277-287 at 043d5633, `DoClose(true)` →
+// `ClearRetransTable(this)`), and releasing a pairing session aborts its exchange only while that still waits
+// on a response, leaving the close to the exchange layer in every other case
+// (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the StatusReport's case. matter.js
+// sends the report as a reliable message and waits for its acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
-// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and
-// :844-852 at effbe2151). Before review II an entry stayed until its retries
-// were spent — with the intervals of parkedPeer, for months
-// (R2-P0-bound-A06); then the failure report went out without the R flag
-// and the success report after Sigma3 was dropped right after it was
-// tracked (R2-P0-rv-A04, F-db021da0-5).
+// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and :844-852 at effbe2151). Earlier an
+// entry stayed until its retries were spent — with the intervals of parkedPeer, for months; then the failure
+// report went out without the R flag and the success report after Sigma3 was dropped right after it was
+// tracked.
 func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 	t.Parallel()
 	reply := func(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
@@ -183,7 +178,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			}
 			// Pake1 did not acknowledge the PBKDFParamResponse: no failure
 			// report, and the response goes on being retransmitted
-			// (F-db021da0-7, decision 173; the acknowledged case is
+			// (the acknowledged case is
 			// TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged).
 			r.wantUnreportedRetransmitting(t, scKey(0x5001), mrp.SCOpcodePBKDFParamResponse)
 		})
@@ -201,7 +196,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 				t.Fatal("handleCase accepted a refused Sigma3")
 			}
 			// Sigma3 did not acknowledge Sigma2: no failure report, and Sigma2
-			// goes on being retransmitted (F-db021da0-7, decision 173).
+			// goes on being retransmitted.
 			r.wantUnreportedRetransmitting(t, scKey(0x5002), mrp.SCOpcodeSigma2)
 		})
 	})
@@ -239,8 +234,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma3: %v", err)
 			}
-			// Sigma3 did not acknowledge Sigma2: unreported, Sigma2 retransmitted
-			// (F-db021da0-7, decision 173).
+			// Sigma3 did not acknowledge Sigma2: unreported, Sigma2 retransmitted.
 			r.wantUnreportedRetransmitting(t, scKey(0x5008), mrp.SCOpcodeSigma2)
 		})
 	})
@@ -381,14 +375,13 @@ func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)}, nil
 }
 
-// TestUnsecuredRetransmitTableEvictsItsOldestEntry is the table's rule
-// (review II, owner decision 23): the unsecured session holds at most
-// unsecuredEntryLimit messages awaiting an acknowledgement, a message that
-// arrives at a full table is sent and tracked all the same, and the entry
-// tracked first loses its place — its retransmissions, nothing else.
-// Entries of secure sessions are neither counted nor evicted: their peers
-// are authenticated. The rule is this module's own; the bound it replaces
-// refused the new reply (R2-P0-rv-A01).
+// TestUnsecuredRetransmitTableEvictsItsOldestEntry is the table's rule:
+// the unsecured session holds at most unsecuredEntryLimit messages
+// awaiting an acknowledgement, a message that arrives at a full table is
+// sent and tracked all the same, and the entry tracked first loses its
+// place — its retransmissions, nothing else. Entries of secure sessions
+// are neither counted nor evicted: their peers are authenticated. The rule
+// is this module's own; the bound it replaces refused the new reply.
 func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -467,8 +460,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 // TestInitiatedHandshakeIsTrackedAtAFullTable: a message of a handshake
 // this node opens shares the unsecured session's table, and at a full table
 // it is tracked like a reply — the oldest entry goes. Under the bound this
-// replaces it was sent with the R flag and not tracked, without an error
-// (review II, R2-P0-rv-A05).
+// replaces it was sent with the R flag and not tracked, without an error.
 func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -499,8 +491,8 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 // acknowledged: what the handshake sent before is dropped first, the report
 // stays. matter.js CaseClient sends it through the same `sendError` as the
 // responder (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :222-249 at effbe2151). Before review II the handshake's end dropped
-// every entry of the exchange, the report it had just tracked included.
+// and :222-249 at effbe2151). Earlier the handshake's end dropped every entry of
+// the exchange, the report it had just tracked included.
 func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

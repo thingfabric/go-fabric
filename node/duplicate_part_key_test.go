@@ -14,18 +14,16 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestAddOrReplaceRefusesAKeyAnotherEndpointServes (decision 580): an
-// Add or a Replace of a device whose part key — or whose own key — another
-// endpoint, of any partition, serves as a part is refused up front with
-// [node.ErrDuplicateKey], as an Add of a served key is, and changes
-// nothing. Before, the set took the device and the reassembly failed on
-// the two Specs sharing the key — that one and every later one, until the
-// device went (G5d probe). The served part stays at its number, and a
-// later, unrelated Add reassembles. A key no endpoint serves may still be
-// taken (decisions 575, 581): TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes.
-// In a Batch the refusal is judged against the batch's end state and
-// arrives from Partition.Batch (decision 582): a Forget of a key nobody
-// holds leaves the owner serving, so the take is still refused; a Forget
+// TestAddOrReplaceRefusesAKeyAnotherEndpointServes: an Add or a Replace of a device
+// whose part key — or whose own key — another endpoint, of any partition, serves as a
+// part is refused up front with [node.ErrDuplicateKey], as an Add of a served key is,
+// and changes nothing. Before, the set took the device and the reassembly failed on
+// the two Specs sharing the key — that one and every later one, until the device went
+// (G5d probe). The served part stays at its number, and a later, unrelated Add
+// reassembles. A key no endpoint serves may still be taken:
+// TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes. In a Batch the refusal is
+// judged against the batch's end state and arrives from Partition.Batch: a Forget of
+// a key nobody holds leaves the owner serving, so the take is still refused; a Forget
 // of the owner in either order lets it through,
 // TestBatchIsJudgedAgainstItsEndState.
 func TestAddOrReplaceRefusesAKeyAnotherEndpointServes(t *testing.T) {

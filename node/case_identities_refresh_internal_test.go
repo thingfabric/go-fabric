@@ -33,10 +33,10 @@ func refreshParkedOnLock() bool {
 	return false
 }
 
-// TestRefreshIPKOverlapInstallsTheNewerKeySet (review II, R3-conc-3750):
-// two refreshes of one fabric's key set 0 overlap — the first read the key
-// set before a KeySetWrite, the second after it. Whichever installs first,
-// the identity ends on the newer key set; the older read never shadows it.
+// TestRefreshIPKOverlapInstallsTheNewerKeySet: two refreshes of one
+// fabric's key set 0 overlap — the first read the key set before a
+// KeySetWrite, the second after it. Whichever installs first, the identity
+// ends on the newer key set; the older read never shadows it.
 func TestRefreshIPKOverlapInstallsTheNewerKeySet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

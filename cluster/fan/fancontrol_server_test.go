@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022-2026 Project CHIP Authors, Apache-2.0.
 
 package fan_test
 
@@ -557,7 +557,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 
 // TestWriteAdvancesTheDataVersionOnlyOnAChange: a write that leaves every
 // attribute as it was — a setting written over itself, a null
-// PercentSetting or SpeedSetting, which SHALL leave the value —
+// PercentSetting or SpeedSetting, which shall leave the value —
 // leaves the DataVersion; a write that changed the fan advances it once,
 // as Step does. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and

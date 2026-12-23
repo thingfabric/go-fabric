@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 The go-fabric Authors.
-"""One Python certification case over BLE-Wi-Fi commissioning (milestone 7).
+"""One Python certification case over BLE-Wi-Fi commissioning.
 
 Run by internal/chiptool/blecases_test.go in a privileged container of the
 harness image, once per case. It sets up connectedhomeip's own test

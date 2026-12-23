@@ -60,15 +60,14 @@ type OTAProvider struct {
 	// requestor's BDX scope and has not yet checked whether it ended
 	// meanwhile (settleScope). Only that attempt withdraws the scope, so
 	// a superseded query does not withdraw the scope a newer query of the
-	// same requestor enabled (review II, R2-C2-conc-1202).
+	// same requestor enabled.
 	scopeMu    sync.Mutex
 	scopeOwner map[OTAPeer]*OTAUpdateAttempt
 	// scoped holds every requestor whose BDX scope this provider enabled
 	// and has not withdrawn since, whatever ended its attempt — an
 	// eviction by the per-fabric share, a newer query, an attempt that
 	// ended after settleScope: the fabric's drop withdraws them all
-	// (withdrawScopes; owner decision 167, review II, R3-conc-3103).
-	// Guarded by scopeMu.
+	// (withdrawScopes). Guarded by scopeMu.
 	scoped map[OTAPeer]struct{}
 
 	// diagSink is the ota recorder's sink (internal/coreseam
@@ -283,8 +282,8 @@ var (
 	ErrNoNodeID      = errors.New("core: OTA provider with BDX needs the node id lookup")
 )
 
-// The provider's update attempts are fabric-scoped state (owner decision
-// 167), held by its manager.
+// The provider's update attempts are fabric-scoped state, held by its
+// manager.
 var _ contract.FabricScopedState = (*OTAProvider)(nil)
 
 // errOTAManagerHooks refuses a Manager beside the delegation only the
@@ -416,7 +415,7 @@ func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequ
 	}
 	if q.cancel {
 		// After the answer's signal: the status ends the attempt's record,
-		// which then holds the reason (wave E review M2).
+		// which then holds the reason.
 		p.reportStatus(ctx, attempt, OTAUpdateCancelled)
 	}
 	return resp, err
@@ -431,8 +430,8 @@ type queryNote struct {
 }
 
 // signalQuery hands the answer of a query to the ota recorder with the
-// reason it was given (fact note notes/reads/2026-12-14-fact-ota-camera-report.md
-// §A.1: the wire carries NotAvailable and Busy for several reasons).
+// reason it was given (the wire carries NotAvailable and Busy for several
+// reasons).
 func (p *OTAProvider) signalQuery(peer OTAPeer, req provdef.QueryImageRequest, resp provdef.QueryImageResponse, why string, took time.Duration) {
 	sink := p.diagSink.Load()
 	if sink == nil {
@@ -527,8 +526,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 	}
 	// The attempt may have ended since OfferUpdate — its fabric removed,
 	// or a newer query of the requestor — while the host's observer and
-	// the transfer options ran: an ended attempt is offered nothing
-	// (review II, R2-C2-conc-1202).
+	// the transfer options ran: an ended attempt is offered nothing.
 	if attempt.Ended() {
 		why.why = "attempt-ended"
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
@@ -623,9 +621,9 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 	p.scopeMu.Lock()
 	if attempt.Ended() {
 		// Ended since OfferUpdate: nothing is enabled for it, and the
-		// query answers NotAvailable (R2-C2-conc-1202). Checked under
-		// scopeMu, so a newer query's scope enabled before this point is
-		// not withdrawn by this attempt's settleScope.
+		// query answers NotAvailable. Checked under scopeMu, so a newer query's
+		// scope enabled before this point is not withdrawn by this attempt's
+		// settleScope.
 		p.scopeMu.Unlock()
 		return "", false
 	}
@@ -644,9 +642,8 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 	p.scopeMu.Unlock()
 	defer p.settleScope(peer, attempt)
 	// The transfer's statuses are reported under the host values of the
-	// query that enabled its scope, none of its request's (hostcall.Enter,
-	// concept v15 A15) —
-	// the attempt's operation, not the BDX exchange's whose context the
+	// query that enabled its scope, none of its request's (hostcall.Enter)
+	// — the attempt's operation, not the BDX exchange's whose context the
 	// session's observers are handed.
 	armed := hostcall.Enter(ctx)
 	off := responder.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
@@ -688,10 +685,9 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 // before the scope existed, so its withdrawal missed it — and no newer
 // query of the requestor enabled the scope since, the scope is withdrawn,
 // or a later fabric on the index with the same node id could fetch from
-// it (owner decision 167; review II, R2-C2-conc-1202). A scope this
-// leaves enabled — the attempt ends later, for any reason — stays in
-// scoped, and the fabric's drop withdraws it (withdrawScopes;
-// R3-conc-3103).
+// it. A scope this leaves enabled — the attempt ends later, for any
+// reason — stays in scoped, and the fabric's drop withdraws it
+// (withdrawScopes).
 func (p *OTAProvider) settleScope(peer OTAPeer, attempt *OTAUpdateAttempt) {
 	p.scopeMu.Lock()
 	defer p.scopeMu.Unlock()
@@ -718,7 +714,7 @@ func (p *OTAProvider) disableScopeLocked(peer OTAPeer, force bool) {
 
 // withdrawScopes withdraws the BDX scope of every requestor of
 // fabricIndex this provider enabled and has not withdrawn since, a
-// running transfer closed (owner decision 167; R3-conc-3103).
+// running transfer closed.
 func (p *OTAProvider) withdrawScopes(fabricIndex datatype.FabricIndex) {
 	if p.cfg.BDX == nil {
 		return
@@ -752,7 +748,7 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		// ApplyUpdateRequest sent after it.
 		force := attempt == nil || attempt.Status() != OTAUpdateWaitForApply
 		// Under scopeMu, so a query's enable of the scope does not fall
-		// between the withdrawal and scoped's update (R3-conc-3103).
+		// between the withdrawal and scoped's update.
 		p.scopeMu.Lock()
 		p.disableScopeLocked(peer, force)
 		p.scopeMu.Unlock()
@@ -846,11 +842,10 @@ func (p *OTAProvider) observe(ctx context.Context, peer OTAPeer, status OTAUpdat
 // when it holds fabric-scoped state ([NewOTAStandaloneManager] does),
 // forgets the removed fabric's update attempts and withdraws its
 // requestors' transfer scope, so a later fabric that receives the index
-// inherits none of it (review II, R2-P6-bound-1206, owner decision 167).
-// matter.js ends nothing at a fabric's removal. The provider then
-// withdraws the scope of every requestor of the fabric it enabled and has
-// not withdrawn since, whatever manager runs and whatever ended the
-// requestor's attempt (R3-conc-3103).
+// inherits none of it. matter.js ends nothing at a fabric's removal. The
+// provider then withdraws the scope of every requestor of the fabric it
+// enabled and has not withdrawn since, whatever manager runs and whatever
+// ended the requestor's attempt.
 func (p *OTAProvider) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var err error
 	if fs, ok := p.mgr.(contract.FabricScopedState); ok {

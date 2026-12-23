@@ -189,7 +189,7 @@ type CommandInvocation struct {
 	// absentFieldsRejected records that the CommandDataIB carried no
 	// CommandFields and the reader refused them read as {} (DecodeStatus
 	// is its status): a client decoding a response discards the entry
-	// ([readInvokeResponseIB], decision 535).
+	// ([readInvokeResponseIB]).
 	absentFieldsRejected bool
 }
 
@@ -205,7 +205,7 @@ type CommandInvocation struct {
 // out-of-band cluster registry.
 //
 // Implementations that don't recognise the (cluster, command)
-// pair MUST drain the container via the decoder's skip helper and
+// pair must drain the container via the decoder's skip helper and
 // return (nil, nil); the IM layer treats that as "fields skipped"
 // and propagates path-only Invoke to the cluster server.
 //
@@ -340,10 +340,10 @@ func readCommandData(dec *tlv.Decoder, fieldsReader CommandFieldsReader) ([]Comm
 // members are taken by tag in any order, and the CommandFields are decoded
 // once the structure has ended, against the final path: the fields reader
 // picks its decoder by the path, so CommandFields ahead of the
-// CommandPath used to be decoded against the zero path (review #107; the
-// attribute side is R2-P6-wire-0505, [readAttributeData]). matter.js takes
-// the fields by id (packages/types/src/tlv/TlvObject.ts:215-233 at
-// effbe2151) and keeps CommandFields as raw TLV
+// CommandPath used to be decoded against the zero path (the attribute side:
+// [readAttributeData]). matter.js takes the fields by id
+// (packages/types/src/tlv/TlvObject.ts:215-233 at effbe2151) and keeps
+// CommandFields as raw TLV
 // (packages/types/src/protocol/types/TlvCommandData.ts:18 TlvAny at effbe2151),
 // decoded later with the command's schema. The CommandFields member is
 // replayed from a copy of the decoder taken before it.
@@ -430,7 +430,7 @@ func finishCommandFields(inv *CommandInvocation, hasFields bool, fieldsAt tlv.De
 	// Absent fields are not a payload that failed to decode
 	// (R2-C2-wire-0551 is about the latter); the reject stays
 	// the DecodeStatus a server answers with, and a client
-	// discards the response (decision 535).
+	// discards the response.
 	inv.absentFieldsRejected = inv.fieldsReject != nil
 	inv.fieldsReject = nil
 	return nil
@@ -502,16 +502,14 @@ var emptyFields = []byte{0x15, 0x18}
 // reader's status (INVALID_COMMAND for a missing field), a command without
 // fields hands its reader's value on (nil for one the reader decodes by
 // definition). Absent and empty CommandFields thus take one decode path
-// (notes/parity/by_design.md, decision 334). matter.js reads an absent
-// request as {} in its model check (packages/node/src/node/integration/ProtocolService.ts:617-618
-// at effbe2151) and answers an explicit {} that lacks a mandatory field
-// INVALID_COMMAND (packages/types/src/tlv/TlvObject.ts:253-261,
+// (notes/parity/by_design.md). matter.js reads an absent request as {} in its model check
+// (packages/node/src/node/integration/ProtocolService.ts:617-618 at effbe2151) and answers an
+// explicit {} that lacks a mandatory field INVALID_COMMAND
+// (packages/types/src/tlv/TlvObject.ts:253-261,
 // packages/types/src/common/ValidationError.ts:45-47,
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535); its
-// TLV check of an absent payload of a command it does not model-validate
-// fails with a TypeError, answered FAILURE (:510-521, :549-551,
-// TlvObject.ts:256),
-// which this module does not mirror.
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535); its TLV check of an
+// absent payload of a command it does not model-validate fails with a TypeError, answered FAILURE
+// (:510-521, :549-551, TlvObject.ts:256), which this module does not mirror.
 func readAbsentFields(fieldsReader CommandFieldsReader, inv *CommandInvocation) error {
 	dec := tlv.NewDecoder(emptyFields)
 	el, err := dec.Next()
@@ -570,8 +568,7 @@ func readCommandPathFields(dec *tlv.Decoder) (CommandPath, error) {
 		if err := contextMember(el); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrInvalidPath, err)
 		}
-		// Type- and range-checked, never masked (review 2026-11
-		// W2-wire-03): matter.js
+		// Type- and range-checked, never masked: matter.js
 		// packages/types/src/protocol/types/TlvCommandPath.ts:16-18 (bounded
 		// TlvEndpointNumber / TlvClusterId / TlvCommandId); chip
 		// src/app/MessageDef/CommandPathIB.cpp:119-132 GetConcreteCommandPath.
@@ -631,8 +628,7 @@ type InvokeResponseEntry struct {
 //     new StatusResponseError(..., Status.InvalidAction)`);
 //   - a wildcard-endpoint path is illegal in a batch (matter.js "Wildcard path
 //     must not be used with multiple invokes");
-//   - every concrete path in a batch MUST carry a CommandRef ("The CommandRef
-//     field must be specified for all commands in a batch invoke");
+//   - every concrete path in a batch carries a CommandRef;
 //   - duplicate concrete (endpoint, cluster, command) paths are rejected
 //     ("Duplicate concrete command path on batch invoke");
 //   - duplicate CommandRefs are rejected ("Duplicate commandRef on batch
@@ -816,8 +812,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 			for _, res := range wild.InvokeAuthorized(ctx, subject, wp, inv.Fields, g.wildcardTarget) {
 				if res.Status == contract.StatusSuccess && isNoResponse(res.Response) {
 					// Answered with nothing at this endpoint ([NoResponse]),
-					// as a concrete command below (Fable's read of sub
-					// round 1, C-1).
+					// as a concrete command below.
 					continue
 				}
 				ir.Responses = append(ir.Responses, resultEntry(inv, res))

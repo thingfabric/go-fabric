@@ -138,8 +138,7 @@ dev, err := device.NewElectricalSensor(ctx, device.Options{
   measurement applies to the endpoint itself, is the smallest choice that
   conforms.
 - ElectricalPowerMeasurement needs AC or DC, and the host states its
-  `Accuracy` (an entry for ActivePower and one for every other measurement
-  type it serves) and its `NumberOfMeasurementTypes`.
+  `Accuracy` (ActivePower first, then whatever else it measures) and its `NumberOfMeasurementTypes`.
   matter.js has no defaults for either.
 - PowerSource's `EndpointList` names the device's own endpoint. The kit
   fills it, together with Status, Description and BatChargeLevel. The host
@@ -400,8 +399,7 @@ A controller shows this as a battery level and a power reading on one
 accessory. The bridge carries the CSA test vendor and go-fabric's test
 attestation chain, so a controller may warn that it is uncertified. The
 proof that this works is the daemon pull request's tests together with a
-real pairing against a unit on the LAN. That pairing is the owner's manual
-step, and this page does not claim it.
+real pairing against a unit on the LAN. That pairing is a manual step, and this page does not claim it.
 
 *Source: the daemon pull request
 [SukramJ/go-zendure2mqtt#64](https://github.com/SukramJ/go-zendure2mqtt/pull/64);

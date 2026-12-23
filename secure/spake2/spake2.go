@@ -49,7 +49,7 @@ var (
 	ErrInvalidPoint = errors.New("spake2: peer point is invalid")
 	// ErrConfirmationFailed is returned when a peer's confirmation
 	// tag does not match the locally-derived expectation. The caller
-	// MUST treat this as a fatal session-establishment error and
+	// must treat this as a fatal session-establishment error and
 	// reset the exchange — it is the canonical "wrong passcode" or
 	// "tampered transcript" signal.
 	ErrConfirmationFailed = errors.New("spake2: peer confirmation tag mismatch")
@@ -376,7 +376,7 @@ func (v *Verifier) ProcessPake1(pA []byte) (*Pake2Output, error) {
 	}
 	// A context built by hand rather than by NewVerifierContext or
 	// NewVerifierFromValue is held to their shape here: W0 a scalar of at
-	// most 32 bytes, L present (R2-P6-api-0115).
+	// most 32 bytes, L present.
 	if v.ctx == nil || v.ctx.W0 == nil || v.ctx.W0.Sign() < 0 || v.ctx.W0.BitLen() > 8*ScalarSize || v.ctx.L == nil {
 		return nil, fmt.Errorf("%w: the verifier context has no 32-byte w0 or no L", ErrInvalidPasscode)
 	}
@@ -608,7 +608,7 @@ func (p *Prover) GeneratePake1() ([]byte, error) {
 	p.xMarshal = nistec.NewP256Point().Add(xG, w0M).Bytes()
 	p.state = proverStatePake1Generated
 	// X is the caller's copy: cB and the keys are checked and derived
-	// against the prover's own (review II, R2-P7-sec-06).
+	// against the prover's own.
 	return append([]byte(nil), p.xMarshal...), nil
 }
 

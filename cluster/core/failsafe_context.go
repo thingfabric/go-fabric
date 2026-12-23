@@ -39,8 +39,8 @@ type FailSafeContext interface {
 	// context, which rolls back what an earlier fail-safe left pending. It
 	// returns the fabrics that rollback removed and those whose pending row
 	// it could not roll back; an arm from the session of one arms nothing
-	// and fails (review II, R2-P2-dr-noc-04, R2-P2-rr-dev-01). It runs as a
-	// fail-safe's rollback does: another arm waits for it.
+	// and fails. It runs as a fail-safe's rollback does: another arm waits
+	// for it.
 	FailSafeStarting(ctx context.Context) (removedFabrics []datatype.FabricIndex)
 	// FailSafeCommit is CommissioningComplete's durable commit: it runs
 	// complete with everything the commit must not interleave with held
@@ -127,7 +127,7 @@ func (c *FailSafeControl) FailSafeArmed() bool {
 // FailsafeContext.ts:255-264 at effbe2151). OperationalCredentials calls it. It does
 // nothing while no fail-safe is armed: a fail-safe that expired before the
 // re-stamp has already reported its expiry, and its rollback removes the
-// AddNOC's pending row all the same (review II, R2-P6-fsm-1024).
+// AddNOC's pending row all the same.
 func (c *FailSafeControl) SetCurrentFabric(idx datatype.FabricIndex) {
 	c.g.setCurrentFabric(idx)
 }
@@ -199,7 +199,7 @@ func (c *FailSafeControl) RestoreTermsAcceptance(ctx context.Context) error {
 // deadline expires the fail-safe and no arm is taken. The node calls it
 // at its stop, before its store goes. It is the control's, not the
 // server's — a host that reaches the server through the node's root
-// cannot stop the watcher of a fail-safe the facade armed (Fable W6 H3).
+// cannot stop the watcher of a fail-safe the facade armed.
 func (c *FailSafeControl) Close(ctx context.Context) error {
 	return c.g.close(ctx)
 }

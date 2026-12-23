@@ -90,8 +90,8 @@ func BenchmarkPrimingReportWildcard(b *testing.B) {
 		AttributeRequests: []im.ConcreteAttributePath{{}}, // no Has* flag set = wildcard on every level
 	}
 	// A PASE subscriber: the commissioning channel's implicit Administer
-	// reads every attribute; fabric 0 without PASE is denied since review
-	// 2026-11 W2-sec-03, and the benchmark measures assembly, not the ACL.
+	// reads every attribute; fabric 0 without PASE is denied, and the
+	// benchmark measures assembly, not the ACL.
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	// One warm-up outside the timed region: the first call populates the
 	// per-endpoint DataVersion trackers the dispatcher lazily creates, and

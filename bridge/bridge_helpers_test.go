@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -484,9 +484,8 @@ func TestReplyStatus_WithSrc_DoesNotPanic(t *testing.T) {
 
 // TestHandlerContext_AfterStop_IsCancelled: a handler dispatched after
 // Stop — an item the ordered pool still drains — runs under the
-// cancelled serve context, not under one that never ends (review II,
-// W2-conc-09). Before, Stop reset the handler context and such a handler
-// got context.Background.
+// cancelled serve context, not under one that never ends. Before, Stop
+// reset the handler context and such a handler got context.Background.
 func TestHandlerContext_AfterStop_IsCancelled(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -602,7 +601,7 @@ func (n *noopCluster) MatterDescribe() contract.ClusterDescription {
 // mustAttachRoot attaches servers as the root's cluster servers and fails
 // the test when the bridge refuses them: a fixture whose server lost a
 // capability would otherwise leave the root empty and the test checking
-// nothing (review of PR A, L6).
+// nothing.
 func mustAttachRoot(tb testing.TB, b *Bridge, servers []contract.ClusterServer) {
 	tb.Helper()
 	if err := b.AttachRootClusters(servers); err != nil {

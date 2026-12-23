@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 // A port of connectedhomeip src/app/tests/TestReadInteraction.cpp at 043d5633 —
 // selected TEST_F cases from the Read-side interaction model.
@@ -23,8 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestReadParity_GenerateAttributePathList mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1007
+// TestReadParity_GenerateAttributePathList mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1007
 // (TestReadClientGenerateAttributePathList).
 //
 // Invariant: a ReadRequest with two attribute paths (one with ListIndex)
@@ -89,8 +89,8 @@ func TestReadParity_GenerateInvalidAttributePathList(t *testing.T) {
 	_ = out.HasListIndex && !out.HasAttribute
 }
 
-// TestReadParity_InvalidAttributePathRoundtrip mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2255
+// TestReadParity_InvalidAttributePathRoundtrip mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2255
 // (TestReadInvalidAttributePathRoundtrip).
 //
 // chip sends a ReadRequest targeting a cluster that does not exist on the
@@ -121,8 +121,8 @@ func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 	}
 }
 
-// TestReadParity_ReadWildcard mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1990 (TestReadWildcard).
+// TestReadParity_ReadWildcard mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1990 (TestReadWildcard).
 //
 // A fully-wildcard path expands to all matching attributes. In our Go
 // dispatcher we use the fakeDispatcher which returns a single result per
@@ -148,8 +148,8 @@ func TestReadParity_ReadWildcard(t *testing.T) {
 	}
 }
 
-// TestReadParity_DataVersionFilterHit mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1433
+// TestReadParity_DataVersionFilterHit mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1433
 // (TestReadRoundtripWithDataVersionFilter).
 //
 // When a DataVersionFilter matches and the bridge's DataVersion equals
@@ -179,8 +179,8 @@ func TestReadParity_DataVersionFilterHit(t *testing.T) {
 	}
 }
 
-// TestReadParity_DataVersionFilterMiss mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1487
+// TestReadParity_DataVersionFilterMiss mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1487
 // (TestReadRoundtripWithNoMatchPathDataVersionFilter).
 //
 // When the DataVersionFilter does not match (different cluster), the
@@ -212,9 +212,8 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 	}
 }
 
-// TestReadParity_ProcessSubscribeRequest mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2298
-// (TestProcessSubscribeRequest).
+// TestReadParity_ProcessSubscribeRequest mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2298 (TestProcessSubscribeRequest).
 //
 // A SubscribeRequest with keepSubscriptions=true, minInterval=2,
 // maxInterval=3, and one attribute path round-trips correctly.
@@ -266,8 +265,8 @@ func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 	}
 }
 
-// TestReadParity_ChunkingSessionNotRequired mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
+// TestReadParity_ChunkingSessionNotRequired mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
 //
 // In chip, oversized responses are chunked into multiple ReportData
 // messages. In our Go bridge the chunking boundary is enforced by the
@@ -286,20 +285,18 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // Matter Core Spec §10.2.3 requires the server to wait for a
 // StatusResponse(Success) from the client after each non-final ReportData
 // chunk (i.e. every ReportData with MoreChunkedMessages=true). chip's
-// ReadHandler.cpp:EncodeAttributeReportIBs loop explicitly waits for the
-// per-chunk ack before sending the next chunk. Without this wait the bridge
-// floods the controller's IM receive queue; Apple Home drops chunks when its
-// MRP layer sees a datagram before it has processed the previous one.
+// ReadHandler::SendReportData expects a response to every report of a
+// subscription and, for a read, to every chunk that has more to follow, and
+// then waits in AwaitingReportResponse (ReadHandler.cpp:333-344). Without this
+// wait the bridge floods the controller's IM receive queue.
 //
-// The invariant this test pins: when MoreChunkedMessages=true, the
-// SuppressResponse field of that chunk MUST be false (because the sender
-// requires the per-chunk StatusResponse). When MoreChunkedMessages=false (final
-// chunk), SuppressResponse MUST be true (the sender does not wait for one more
-// ack after the last chunk — the exchange closes).
+// The invariant this test pins: a chunk that announces more chunks always asks
+// for a response, its SuppressResponse is false. The final chunk's is true: the
+// sender does not wait for one more ack after it — the exchange closes.
 //
 // Note: end-to-end enforcement requires the secure-session layer. This test
 // covers only the structural encoding rule; the session-layer wait is tested
-// in the integration suite via chip-tool test brief §T7.
+// in the integration suite via chip-tool.
 func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
 	// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp:2047
 	// (TestReadChunking) + Matter Core Spec §10.2.3 per-chunk ack requirement.

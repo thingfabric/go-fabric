@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge_test
 
@@ -179,10 +179,9 @@ func (h *levelRecorder) requirements(msg string, level slog.Level, ep int64) []s
 // assertion raises (a bare test root leaves Groupcast so at the pin) are
 // logged at debug, each a root-asserted violation the verdict holds, and
 // none of them as a warning — matter.js DeviceTypeConformanceService.ts:
-// 433-442 at effbe2151.
-// lightSource is an OnOffLight source serving no cluster of its own: the
-// assembler refuses a Spec with no Source, Measurement or PowerSource
-// (R2-C2-err-0453, decision 528).
+// 433-442 at effbe2151. lightSource is an OnOffLight source serving no cluster
+// of its own: the assembler refuses a Spec with no Source, Measurement or
+// PowerSource.
 type lightSource struct{}
 
 func (lightSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0100 }

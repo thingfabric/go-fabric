@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package switchserver
 
@@ -147,8 +147,8 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	if s.CurrentPosition() != 1 {
 		t.Fatalf("CurrentPosition after InitialPress = %d, want 1", s.CurrentPosition())
 	}
-	// No MSL: dropped, and said so (B6, #150); the release still moves
-	// CurrentPosition back.
+	// No MSL: dropped, and said so; the release still moves CurrentPosition
+	// back.
 	if err := s.FireLongPress(context.Background(), 1); !errors.Is(err, ErrEventNotServed) {
 		t.Errorf("FireLongPress without MSL = %v, want ErrEventNotServed", err)
 	}

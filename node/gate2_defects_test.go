@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package node_test
 
@@ -25,12 +25,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The gate-2 consumer's defects 1–3 (notes/briefs/reports/G2-consumer/
-// NOTES.md on docs/gate2-consumer; brief BY-1), over fabrictest: a change
-// of CurrentLevel reaches the host's OnChanged whoever made it and a
-// subscriber's report, and a controller's write of a thermostat setpoint
-// reaches OnChanged from the write. The matter.js Datasource queues a
-// change notification on the commit of each state write
+// Three defects a consumer met, over fabrictest: a change of CurrentLevel reaches the host's OnChanged whoever made
+// it and a subscriber's report, and a controller's write of a thermostat setpoint reaches OnChanged from the write.
+// The matter.js Datasource queues a change notification on the commit of each state write
 // (packages/node/src/behavior/state/managed/Datasource.ts:1473-1476); the quieter ("Q") throttle stands in front of
 // the wire only (packages/node/src/behavior/Events.ts:269-297,
 // internal/ServerBehaviorBacking.ts:251-259).
@@ -249,8 +246,7 @@ func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNum
 // waitFor waits until cond holds, the site moving its clock deadline by
 // deadline while it is quiet (Site.Eventually) — past the quieter's
 // interval too. The condition only reads: a clock it advanced itself
-// would move beside the site's, under a host still working (brief CG
-// §0.3).
+// would move beside the site's, under a host still working.
 func waitFor(t *testing.T, site *fabrictest.Site, what string, cond func() bool) {
 	t.Helper()
 	if err := site.Eventually(parityCtx(t), what, cond); err != nil {

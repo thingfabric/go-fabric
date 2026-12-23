@@ -180,25 +180,25 @@ type attributeHolder interface {
 }
 
 // nonVolatile is the node's one persister of the nonvolatile attributes
-// the module holds (owner decision 38, PR D #51): every attribute whose
-// generated definition carries the N quality, writable or not — the
-// camera's allocated streams as much as a StartUpOnOff —, not
-// fabric-scoped and not kept elsewhere (keptElsewhere), of a server the
-// module built and holds the state of — the root's own servers (not one
-// the host mounts there, Config.RootServers), and on a bridged endpoint
-// a server its device built itself and no host port takes the attribute's
-// writes of (device.Device.HoldsAttribute). Every change of such an
-// attribute is stored, whatever made it: a controller's write before the
-// server takes it ([endpoint.WritePersister]), a command, a companion the
-// server moves or the host's Set after the server committed it, from the
-// server's own change notification (specserver.Changes), as the value the
-// server then holds. The stored value is restored before the bridge
-// serves the endpoint, over the declaration's Initial, once per server,
-// through the server's [specserver.Restorer] where it has one and its
-// setter otherwise. matter.js persists every member with the nonvolatile
-// quality and every writable or fabric-scoped attribute
-// (RootSupervisor.ts:166-169 at effbe2151, persistentKeys), each changed
-// one whoever changed it (Datasource.ts:1662-1667, #computeStoredChanges).
+// the module holds: every attribute whose generated definition carries the
+// N quality, writable or not — the camera's allocated streams as much as a
+// StartUpOnOff —, not fabric-scoped and not kept elsewhere
+// (keptElsewhere), of a server the module built and holds the state of —
+// the root's own servers (not one the host mounts there,
+// Config.RootServers), and on a bridged endpoint a server its device built
+// itself and no host port takes the attribute's writes of
+// (device.Device.HoldsAttribute). Every change of such an attribute is
+// stored, whatever made it: a controller's write before the server takes
+// it ([endpoint.WritePersister]), a command, a companion the server moves
+// or the host's Set after the server committed it, from the server's own
+// change notification (specserver.Changes), as the value the server then
+// holds. The stored value is restored before the bridge serves the
+// endpoint, over the declaration's Initial, once per server, through the
+// server's [specserver.Restorer] where it has one and its setter
+// otherwise. matter.js persists every member with the nonvolatile quality
+// and every writable or fabric-scoped attribute (RootSupervisor.ts:166-169
+// at effbe2151, persistentKeys), each changed one whoever changed it
+// (Datasource.ts:1662-1667, #computeStoredChanges).
 type nonVolatile struct {
 	n *Node
 	// mu guards the maps and stopped; it is never held across a store
@@ -262,7 +262,7 @@ type nvForm interface {
 // attributeForm is an attribute under a key of the persister's own: its TLV in
 // hex. The value is the server's that restore met last in the slot: one
 // released since — of a Device the host replaced or forgot, answering on the
-// topology a write was resolved on — stores nothing (R2-P2-rr-ctl-01).
+// topology a write was resolved on — stores nothing.
 type attributeForm struct{ attribute datatype.AttributeID }
 
 func (attributeForm) holds(k *nvKey, srv contract.ClusterServer) bool { return k.srv == srv }
@@ -277,8 +277,8 @@ func (attributeForm) encode(value any) (string, error) {
 }
 
 // storesHeld: a write of the held value changes nothing, which matter.js
-// neither notes nor stores (Datasource.ts:1662-1668, :1692-1697 at effbe2151;
-// F-db021da0-47); a restart serves the same value from the declaration.
+// neither notes nor stores (Datasource.ts:1662-1668, :1692-1697 at
+// effbe2151); a restart serves the same value from the declaration.
 func (attributeForm) storesHeld() bool { return false }
 
 // labelForm is a bridged endpoint's UserLabel list in the JSON
@@ -354,7 +354,7 @@ func (v *nonVolatile) keeps(ep *endpoint.Endpoint, srv contract.ClusterServer, a
 // the persister keeps a server by its value (a map key, a Contains),
 // which a host server that is a value that cannot be compared cannot be —
 // such a server keeps its state in memory only, as one without a setter
-// does, rather than panic on the assembly (review II, R4-api-4753).
+// does, rather than panic on the assembly.
 func comparableServer(srv contract.ClusterServer) bool {
 	return comparableValue(srv)
 }
@@ -418,11 +418,10 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	k.srv = srv
 	prev, had, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
 	// A value the store holds already is not written again: the write
-	// changes nothing stored (review II, R2-P5-write-04). Nor is an
-	// attribute's value the server holds under a key never stored
-	// ([nvForm]). An owed key is not skipped: the server holds a change the
-	// store refused, which a restart would not serve (review II,
-	// R2-C2-store-2402).
+	// changes nothing stored. Nor is an attribute's value the server holds
+	// under a key never stored ([nvForm]). An owed key is not skipped: the
+	// server holds a change the store refused, which a restart would not
+	// serve.
 	wrote := !had || prev != stored
 	if err == nil && !had && !k.owed && !k.form.storesHeld() {
 		if held, ok := v.heldForm(k); ok && held == stored {
@@ -551,8 +550,8 @@ func (v *nonVolatile) set(ctx context.Context, k *nvKey, value string) bool {
 // every other nonvolatile value's change: a host's change and a controller's
 // write of the list are stored one after the other, each as the list the
 // server holds then, so the older list is never stored last; a refused store
-// owes the key (review II, R2-P6-store-2416). A server the node let go of
-// meanwhile (a forgotten or replaced endpoint) stores nothing.
+// owes the key. A server the node let go of meanwhile (a forgotten or
+// replaced endpoint) stores nothing.
 func (v *nonVolatile) labelChanged(ctx context.Context, id nvID, srv contract.ClusterServer) {
 	k := v.keyState(id)
 	k.store.Lock()
@@ -650,7 +649,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	// Subscribed before the values are set, so a companion the restore
 	// moves is stored as well — once every value is set: a value set on
 	// the way, a companion moved before its own stored value is restored,
-	// is never stored over that value (R2-P2-rr-ctl-04).
+	// is never stored over that value.
 	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.attributesChanged(ctx, keys, c) })
 	v.mu.Lock()
 	stopped := v.stopped

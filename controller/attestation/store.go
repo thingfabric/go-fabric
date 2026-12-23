@@ -34,7 +34,7 @@ type PAA struct {
 // at effbe2151): getCertificate / getCertificateAsDer by subject key
 // identifier with test certificates considered, acceptsTestCertificates,
 // lookupCdSigner, isRevoked. A lookup takes the validation's context: a
-// Commission that is canceled ends the lookups it started (E7).
+// Commission that is canceled ends the lookups it started.
 type PAAStore interface {
 	// PAA returns the root whose subject key identifier is skid; false
 	// when the store has none or the lookup ended with ctx.

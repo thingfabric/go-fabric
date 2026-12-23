@@ -6,10 +6,9 @@ package dcl
 // The ledger-named hosts get bounded requests: a revocation lookup opens
 // a bounded number of CRL downloads at once, a download does not follow
 // a redirect from https to http, and every GitHub request carries a
-// deadline (review II, R2-P3-net-05, R2-P3-net-06, R2-P3-net-07). A
-// download of a URL a ledger record names connects to public addresses
-// only unless the host supplies its client or admits private ones
-// (Client.AllowPrivateDestinations).
+// deadline. A download of a URL a ledger record names connects to public
+// addresses only unless the host supplies its client or admits private
+// ones (Client.AllowPrivateDestinations).
 
 import (
 	"context"
@@ -44,7 +43,7 @@ import (
 // in cancelRequest before it returns), but the host's handler learns of
 // the close only when its connection's background read does, after the
 // next download may have arrived — a count at the host's handlers saw
-// five (review II, R2-P5-sup-17).
+// five.
 func TestRevocationLookupBoundsItsConcurrentDownloads(t *testing.T) {
 	t.Parallel()
 	const points = 64

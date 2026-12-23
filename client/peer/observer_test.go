@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -76,7 +76,7 @@ func TestObserve(t *testing.T) {
 }
 
 // TestObserveEstablishmentUnresponsive: every observer learns of an
-// unresponsive establishment, in registration order (Peer.ts:197-204,
+// unresponsive establishment, in registration order (Peer.ts:197-205,
 // InitialContactSchedule.ts:171-176).
 func TestObserveEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()
@@ -103,11 +103,11 @@ func TestObserveEstablishmentUnresponsive(t *testing.T) {
 	})
 }
 
-// TestEventsReachEveryObserverOnce: the three events review #167 found
-// delivered over two paths — a session added, a descriptor saved, an
-// unresponsive establishment — reach each of two observers of the peer
-// (the module's and a host's beside it) exactly once per occurrence, and
-// a panicking observer keeps neither from them (E20).
+// TestEventsReachEveryObserverOnce: the three events once delivered over
+// two paths — a session added, a descriptor saved, an unresponsive
+// establishment — reach each of two observers of the peer (the module's
+// and a host's beside it) exactly once per occurrence, and a panicking
+// observer keeps neither from them.
 func TestEventsReachEveryObserverOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -154,8 +154,8 @@ func TestEventsReachEveryObserverOnce(t *testing.T) {
 // same address hands a peer from another goroutine while the call that
 // created the peer still runs the set's peer-added observers is taken at
 // once — the Adopt does not wait — and announced once they returned, so
-// the session observer they register sees it exactly once (review W2, L2;
-// PeerSet.ts:121-124 and :131-133 at effbe2151 order the two by
+// the session observer they register sees it exactly once
+// (PeerSet.ts:121-124 and :131-133 at effbe2151 order the two by
 // construction). Before, the session was announced to no observer, and
 // the controller's reboot armer and diagnostic trace missed it.
 func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {

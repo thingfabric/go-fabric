@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -65,8 +65,7 @@ func (c *colourServer) MatterDescribe() contract.ClusterDescription {
 // A change a controller's write made keeps the dispatcher's advance, and
 // a change while a command runs against the cluster advances at the
 // command's end, whether or not its report went out inside the command,
-// and its report after the command advances nothing (review II,
-// R2-P4-fr-im-02).
+// and its report after the command advances nothing.
 func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 	t.Parallel()
 

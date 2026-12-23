@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts (matter.js) — pin lifts are followed function by function.
+
 package core
 
 import (
@@ -61,8 +63,8 @@ func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr
 // constraint's when it is a number, else the type's, less the one a
 // nullable number gives up for its null; a bound named by another attribute
 // ("minLevel to maxLevel") bounds nothing here, as in matter.js's schemas
-// (packages/types/src/tlv/TlvOfModel.ts:336-338, a bound that is no number
-// is none).
+// (packages/types/src/common/ModelBounds.ts:89-108, a bound that is no
+// number is none).
 func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
 	out := sceneAttr{id: a.ID, nullable: a.Quality.Nullable}
 	switch {
@@ -159,7 +161,9 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 // clusters the endpoint does not have are skipped, a repeated cluster
 // keeps its last set, an attribute that is not scene-able there or a pair
 // that does not carry exactly one value of the attribute's type rejects the
-// whole command (false → INVALID_COMMAND).
+// whole command (false → INVALID_COMMAND). A value that decodes to null is
+// stored as null here; matter.js rejects the command for it too
+// (ScenesManagementServer.ts:622-625 at effbe2151).
 func (s *ScenesManagement) decodeExtensionFieldSets(sets []scenesdef.ExtensionFieldSetStruct) ([]SceneClusterValues, bool) {
 	siblings := s.sceneSiblings()
 	var out []SceneClusterValues
@@ -199,10 +203,14 @@ func setSceneValue(in []SceneAttributeValue, v SceneAttributeValue) []SceneAttri
 	return append(in, v)
 }
 
-// decodeSceneValue applies matter.js's out-of-range rules: a boolean other
-// than 0/1 is null when nullable and FALSE otherwise; a number above the
-// bound is null when nullable and the closest valid value (the bound)
-// otherwise.
+// decodeSceneValue reads a pair's value: a boolean other than 0/1 is null when
+// nullable and FALSE otherwise; a number above the bound is the bound when the
+// attribute is not nullable. An out-of-range value of a nullable attribute is
+// stored as null, as connectedhomeip does
+// (src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:105-110);
+// matter.js's decoder returns null too (ScenesManagementServer.ts:699-704) and
+// its caller then refuses the command (ScenesManagementServer.ts:622-625).
+// BD-chip-Scenes-OutOfRangeIsNull.
 func decodeSceneValue(def sceneAttr, raw uint64) SceneAttributeValue {
 	v := SceneAttributeValue{AttributeID: def.id}
 	switch {

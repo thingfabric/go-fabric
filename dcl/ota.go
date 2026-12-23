@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/dcl/DclOtaUpdateService.ts (matter.js) — pin lifts are followed function by function.
+
 package dcl
 
 import (
@@ -45,8 +47,8 @@ func (e *OTAError) Unwrap() error { return e.Err }
 
 // DefaultMaxImageSize bounds an image download when
 // [OTAVersions.MaxImageSize] sets none: 256 MiB. The number is this
-// module's (owner decision, review II, R2-P0-bound-C01) — a judgement, not
-// a measured image size; matter.js has no bound (see [OTAVersions.Download]).
+// module's — a judgement, not a measured image size; matter.js has no bound
+// (see [OTAVersions.Download]).
 const DefaultMaxImageSize = 256 << 20
 
 // ErrOTAImageTooLarge is the cause of the [OTAError] of a download the
@@ -123,7 +125,7 @@ type ledger struct {
 }
 
 // CheckForUpdate returns the ledger's applicable update of vid/pid over
-// current — checkForUpdate (DclOtaUpdateService.ts:292-386) without the
+// current — checkForUpdate (DclOtaUpdateService.ts:299-383) without the
 // stored images: the production ledger, then the test-net ledger, the
 // highest version of the two. A ledger that fails is logged and the other
 // one's answer stands; when neither found an update, [ErrNotFound] says
@@ -198,9 +200,9 @@ func (o *OTAVersions) answers(lookup func(ledger) (SoftwareVersion, error)) iter
 // about 2·10⁶ versions within its body bound, and each costs one sequential
 // version lookup (and a compliance lookup when applicable) while the
 // update checks of every other product wait; past this number only the
-// highest are looked up and the cut is logged (review II,
-// R2-C2-bound-1902). The value 64 is this module's judgement, not a
-// measured figure, the same as maxCRLPointsPerIssuer's.
+// highest are looked up and the cut is logged. The value 64 is this
+// module's judgement, not a measured figure, the same as
+// maxCRLPointsPerIssuer's.
 const maxOTAVersionsPerCheck = 64
 
 // lookupAttrs are the attributes of a lookup's log lines.
@@ -222,10 +224,9 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 }
 
 // newest is matter.js's lookup without one (DclOtaUpdateService.ts:234-287
-// at effbe2151): the
-// listed versions above current, highest first, until one is applicable —
-// at most maxOTAVersionsPerCheck of them. Nothing applicable, or the
-// ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
+// at effbe2151): the listed versions above current, highest first, until one is
+// applicable — at most maxOTAVersionsPerCheck of them. Nothing applicable, or
+// the ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
 // so is a list whose version checks failed — other than with NOT_FOUND —
 // without one being applicable.
 func (o *OTAVersions) newest(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, current uint32) (SoftwareVersion, error) {
@@ -301,7 +302,7 @@ func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.
 			slog.Bool("url", v.OTAURL != ""), slog.Uint64("min", uint64(v.MinApplicableSoftwareVersion)), slog.Uint64("max", uint64(v.MaxApplicableSoftwareVersion)))
 		return v, false, nil
 	}
-	// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:747-752:
+	// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:770-772:
 	// the compliance record's specification version, the version record's
 	// when it has none.
 	if spec := o.specificationVersionOf(ctx, c, vid, pid, version); spec != 0 {
@@ -314,7 +315,7 @@ func (o *OTAVersions) checkVersion(ctx context.Context, c *Client, vid datatype.
 // place for the specification version. 0 is unknown, also after an error: an
 // update can be offered without it.
 //
-// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:771-781
+// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:792-802
 // (#specificationVersionOf) with DclClient.fetchComplianceInfo
 // (packages/protocol/src/dcl/DclClient.ts:229-257): the record must answer
 // that vid, pid, version and certification type in schema version 0 or 1.
@@ -345,8 +346,9 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 	return current >= v.MinApplicableSoftwareVersion && current <= v.MaxApplicableSoftwareVersion
 }
 
-// Download writes the image of the ledger record u to w —
-// the network half of matter.js's (DclOtaUpdateService.ts:688-714): an https OTA URL only, the GET
+// Download writes the image of the ledger record u to w — the network half
+// of matter.js's downloadUpdate (DclOtaUpdateService.ts:636, :688-714), with an
+// https OTA URL only (matter.js admits http too, :700-705), the GET
 // bounded by [DefaultDownloadTimeout] and sent through the download
 // client of o.Client: the host's [Client].HTTPClient, else the guarded
 // client, which connects to public addresses only
@@ -357,7 +359,7 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 // image ([VerifyImage]) before it serves it. When the record states the image's size
 // (OTAFileSize), at most that many bytes are copied: a longer answer is an
 // OTAError, not an image held in full. matter.js streams the answer to
-// storage without a bound (DclOtaUpdateService.ts:703, :592) and checks
+// storage without a bound (DclOtaUpdateService.ts:711-724, :592) and checks
 // the size on verification (:429, OtaImageReader.file with otaFileSize);
 // the bound keeps that verdict without
 // buffering what an OTA host sends past the announced size.
@@ -372,8 +374,8 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 // download's is (maxCRLSize): matter.js at effbe2151 has none —
 // packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 fetches with a
 // timeout only, :724 hands the body to store, :592 writes the stream to
-// storage — where this module's callers hold the image in memory
-// (controller/softwareupdate, Images.DownloadUpdate and UpdateInfoFromURL).
+// storage — where a caller of this module may hold the image in memory
+// (controller/softwareupdate, Images.DownloadUpdate without a BlobStreamer).
 func (o *OTAVersions) Download(ctx context.Context, u SoftwareVersion, w io.Writer) error {
 	return o.download(ctx, u, w, false)
 }
@@ -437,7 +439,7 @@ func (o *OTAVersions) download(ctx context.Context, u SoftwareVersion, w io.Writ
 	// One byte past the limit tells an answer of exactly the limit from a
 	// longer one. A limit of math.MaxInt64 has no byte past it an int64
 	// can count, and one more would wrap the reader's limit negative — a
-	// copy of nothing (review II, R2-P0-rv-C04).
+	// copy of nothing.
 	limit := bound
 	if u.OTAFileSize != 0 {
 		// At most bound, checked above; said again against the type's own

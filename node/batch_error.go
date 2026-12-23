@@ -124,10 +124,10 @@ type BatchCallError struct {
 	// (an Add stays in the set, a Forget's device out of it, and the
 	// Forget can be made again), or a Replace held to the end of fn by
 	// a declaration the specification level withholds, which took the
-	// replaced endpoint off the wire as at the call (decision 728).
-	// False: the set is as it was without the call — refused at its
-	// judgement or undone; a declaration the level withholds is still
-	// recorded as withheld for [Node.Surface].
+	// replaced endpoint off the wire as at the call. False: the set is as
+	// it was without the call — refused at its judgement or undone; a
+	// declaration the level withholds is still recorded as withheld for
+	// [Node.Surface].
 	Applied bool
 	// Err is what failed, the call's errors joined.
 	Err error

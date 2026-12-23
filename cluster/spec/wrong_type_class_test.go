@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec_test
 
@@ -12,11 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestWrongTypeIsAClass (gate round 4): a decoder's refusal of a value of
-// another TLV type is errors.Is ErrWrongType — the class a write path
-// routes to an interaction-level FAILURE — and no other refusal is: not a
-// constraint, not invalid UTF-8, not a missing mandatory field. A TLV list
-// where an array belongs is of another type (matter.js TlvArray.ts:73-74).
+// TestWrongTypeIsAClass: a decoder's refusal of a value of another TLV
+// type is errors.Is ErrWrongType — the class a write path routes to an
+// interaction-level FAILURE — and no other refusal is: not a constraint,
+// not invalid UTF-8, not a missing mandatory field. A TLV list where an
+// array belongs is of another type (matter.js TlvArray.ts:73-74).
 func TestWrongTypeIsAClass(t *testing.T) {
 	t.Parallel()
 	node := func(el tlv.Element) spec.Node { return spec.Node{El: el} }

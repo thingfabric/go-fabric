@@ -97,8 +97,8 @@ const ExternalTimeUnit = 100 * time.Millisecond
 
 // reportFloor is the remaining time, in tenths, a command must exceed to
 // be reported, and the change it must exceed (matter.js
-// #updateRemainingTime and start: under one second it SHALL NOT be
-// reported, Application Cluster §1.6.6.3).
+// #updateRemainingTime and start: a change of less than a second is not
+// told, Application Cluster §1.6.6.3).
 const reportFloor = 10
 
 // Property is one transitionable attribute and its bounds (matter.js
@@ -178,8 +178,8 @@ type Transition struct {
 	// TargetFrom computes Target from the property's current value, read
 	// inside [Engine.Start] under the engine's lock, and replaces Target
 	// when set — the twin of RateFrom for a command whose target is a step
-	// from the current value (decision 164). Optional; a property whose
-	// value is unknown keeps Target, and NoTarget ignores it.
+	// from the current value. Optional; a property whose value is unknown
+	// keeps Target, and NoTarget ignores it.
 	TargetFrom func(current float64) float64
 	// NoTarget leaves Target unset: a bounded property then moves to the
 	// bound in the direction of Rate, a cyclic one moves until stopped.
@@ -758,7 +758,7 @@ func (e *Engine) tick(gen uint64) {
 
 // step advances every transition to now, applies what changed and ends the
 // transitions that reached their targets (matter.js step, determineUpdates
-// and settleReachedTargets, Transitions.ts:653-853 at effbe2151). The caller
+// and settleReachedTargets, Transitions.ts:657-854 at effbe2151). The caller
 // holds op.
 func (e *Engine) step(now time.Time) {
 	var reached []datatype.AttributeID
@@ -788,12 +788,11 @@ func (e *Engine) step(now time.Time) {
 			// (Transitions.ts:856-868, #remove :447-460 at effbe2151);
 			// here each settles and RemainingTime 0 is reported where
 			// something was, so no subscriber keeps a RemainingTime above
-			// 0 for a transition that no longer runs (R2-P6-err-1415,
-			// ahead of matter.js; the rule is the one connectedhomeip
-			// quotes and implements, "When it changes to 0."
-			// (LevelControlCluster.cpp:688-691, :706 at 043d5633)). No hook
-			// runs, as in matter.js, and no retry: the transitions stay
-			// ended.
+			// 0 for a transition that no longer runs (ahead of matter.js;
+			// connectedhomeip too reports a RemainingTime that falls to 0, in
+			// either reporting mode (LevelControlCluster.cpp:694-697, :706 at
+			// 043d5633)). No hook runs, as in matter.js, and no retry: the
+			// transitions stay ended.
 			e.abort()
 			return
 		}

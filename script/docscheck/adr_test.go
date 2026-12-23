@@ -14,11 +14,10 @@ import (
 
 // An ADR is the record of a decision and is not rewritten; a later
 // reversal is a dated note in its status line naming what superseded it
-// (ADRs 0001, 0008, 0016, 0026). The review of phase 6b found decisions
-// reversed without that note and an index that showed them as current,
-// left out three ADRs and gave one the wrong status (review II,
-// R2-P6-doc-3011, -3076 … -3086). The two tests below hold the index and
-// the back-references.
+// (ADRs 0001, 0008, 0016, 0026). Decisions were once reversed without
+// that note, beside an index that showed them as current, left out three
+// ADRs and gave one the wrong status. The two tests below hold the index
+// and the back-references.
 
 // adrFile is an ADR's file name: four digits, a dash, a slug.
 var adrFile = regexp.MustCompile(`^(\d{4})-.+\.md$`)

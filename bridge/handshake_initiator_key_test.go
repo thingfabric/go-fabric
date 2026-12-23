@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -23,7 +23,7 @@ import (
 // (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :400 at
 // effbe2151). A message from another source node id that names the same
 // exchange id meets another handshake, and the first initiator's next message
-// still completes its own (review II, R2-P3-lan-dev-01).
+// still completes its own.
 
 func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) {
 	t.Parallel()

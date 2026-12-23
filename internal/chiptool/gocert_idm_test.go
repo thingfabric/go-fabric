@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -985,11 +985,10 @@ var reClientWriteChunks = regexp.MustCompile(`msg=matter\.controller\.interactio
 // proves the chunking on its TH's log (expectChunkedWrite,
 // tc-idm-3.1-support.ts:119, :158-162); mirrored, the TH is the Go controller
 // and the step's evidence is its own count of WriteRequest messages, at
-// least two (owner decision C-21; the leg's rule for log-proved steps,
-// gocert_test.go). The TS's n/a over a TCP session
-// (chunkedWriteNotApplicable, tc-idm-3.1-support.ts:77-92) is not
-// mirrored: the Go TH's sessions are UDP, and a write that went as one
-// message fails the step.
+// least two (the leg's rule for log-proved steps, gocert_test.go). The TS's
+// n/a over a TCP session (chunkedWriteNotApplicable,
+// tc-idm-3.1-support.ts:77-92) is not mirrored: the Go TH's sessions are UDP,
+// and a write that went as one message fails the step.
 func idm31WriteLongList(th *goTH, n *client.Node) error {
 	p := unitTestingPath(unitTestingAttrListLongOctetString)
 	entries := [][]byte{unitTestingLongOctetStringEntry, unitTestingLongOctetStringEntry, unitTestingLongOctetStringEntry}

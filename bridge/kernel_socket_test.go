@@ -10,16 +10,16 @@ import (
 	"time"
 )
 
-// The kernel-socket tests (#654, decision 6). A test whose socket is the
-// subject — a TCP connection, the port the bridge binds, real multicast —
-// stays on kernel sockets, where no bubble holds its reads and its clock
-// is the machine's. Three rules keep such a test from failing for the
+// The kernel-socket tests (#654). A test whose socket is the subject — a
+// TCP connection, the port the bridge binds, real multicast — stays on
+// kernel sockets, where no bubble holds its reads and its clock is the
+// machine's. Three rules keep such a test from failing for the
 // environment's sake:
 //
 //   - It reads only what its expected peer sent: a datagram from another
-//     source is cross-talk on a reused loopback port (stage 0 proved it,
-//     group_messaging_e2e_test.go:435 at c934f50a5), skipped and logged,
-//     never a failure ([readFromPeer]).
+//     source is cross-talk on a reused loopback port
+//     (group_messaging_e2e_test.go:435 at c934f50a5), skipped and
+//     logged, never a failure ([readFromPeer]).
 //   - It waits on an event — a channel the code under test sends on or
 //     closes ([recvWall]) — wherever one exists, and checks a state the
 //     code under test reaches synchronously right after the call that

@@ -34,10 +34,9 @@ const (
 // InteractionMessenger.ts:368-372, :397-401, :415-419 at effbe2151 —
 // ReadRequest / SubscribeRequest / TimedRequest each throw a
 // StatusResponseError(InvalidAction, "<op> is not supported in
-// group sessions"), and the status is sent only
-// `if (!isGroupSession)` (:472-474). Without this guard, a malicious
-// group sender could enumerate the bridge's attribute tree via a
-// single multicast Read.
+// group sessions"), and the status is sent only `if (!isGroupSession)`
+// (:472-474). Without this guard, a malicious group sender could enumerate the
+// bridge's attribute tree via a single multicast Read.
 //
 // Secure-session guard. The Interaction Model runs on secure sessions
 // only: an IM message on the unsecured session (unicast session type,

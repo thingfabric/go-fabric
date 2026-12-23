@@ -13,8 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestWrappersForwardTheLifecycle (decision A35): the three servers start
-// and close the specserver.Server they wrap.
+// TestWrappersForwardTheLifecycle: the three servers start and close the
+// specserver.Server they wrap.
 func TestWrappersForwardTheLifecycle(t *testing.T) {
 	t.Parallel()
 	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow}})

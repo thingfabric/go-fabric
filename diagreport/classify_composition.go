@@ -12,8 +12,8 @@ import (
 const (
 	// unusedGrace is how long after a change's delivery the absence of a
 	// request for a new endpoint is read as "unused" at all: a wildcard
-	// subscriber needs no request (fact note §A.4), so the verdict is a
-	// likely one either way.
+	// subscriber needs no request, so the verdict is a likely one either
+	// way.
 	unusedGrace = 2 * time.Minute
 	// flapTransitions within flapWindow of one endpoint are flapping (the
 	// module's own threshold: three round trips in ten minutes).
@@ -23,10 +23,9 @@ const (
 
 // compositionClassifier reads [KindComposition] reports: the newest
 // change's identity faults and delivery, the use of what it added and
-// removed, then the record's names and Reachable transitions
-// (notes/reads/2026-12-14-fact-composition-command-report.md §A.5, §E).
-// A delivered change whose added endpoints every delivered fabric uses
-// is [CodeCompositionInUse]; a record without a fault is the zero
+// removed, then the record's names and Reachable transitions. A
+// delivered change whose added endpoints every delivered fabric uses is
+// [CodeCompositionInUse]; a record without a fault is the zero
 // diagnosis with its evidence.
 type compositionClassifier struct{}
 
@@ -83,7 +82,7 @@ func classifyComposition(r *Report, b *Composition, note func(string, ...any)) C
 // after the last assigned (packages/node/src/storage/server/ServerEndpointStores.ts:117-123,
 // :96-102 at effbe2151), and persists a UniqueID once set
 // (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:93-95);
-// either fault is the host's (fact note §A.2, §A.5).
+// either fault is the host's.
 func compIdentity(c *CompChange, note func(string, ...any)) Code {
 	var code Code
 	for _, id := range c.Identity {
@@ -190,7 +189,7 @@ func usedBy(b *Composition, c *CompChange, fabric uint8) bool {
 // the application's (src/app/clusters/bridged-device-basic-information-server/BridgedDeviceBasicInformationCluster.cpp:264-274
 // at 043d5633), and matter.js's stored values overlay the application's
 // defaults (packages/node/src/behavior/state/managed/Datasource.ts:746-749
-// at effbe2151; fact note §A.5).
+// at effbe2151).
 func compNames(b *Composition, note func(string, ...any)) Code {
 	var code Code
 	for i := range b.Events {

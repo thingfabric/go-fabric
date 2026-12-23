@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package endpoint
 
@@ -95,7 +95,7 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 // → UnsupportedWrite, WriteHandler.cpp:793 the write privilege, WriteHandler.cpp:800-801 timed, WriteHandler.cpp:807-811 the
 // fabric-scoped list, WriteHandler.cpp:817-825 the DataVersion. So a subject that may view
 // the cluster learns UNSUPPORTED_WRITE whatever else is wrong with its
-// write, in every cluster — review II, W3-clugen-05.
+// write, in every cluster.
 func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 	t.Parallel()
 	attributes := []struct {

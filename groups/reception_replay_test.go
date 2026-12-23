@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package groups
 
@@ -8,9 +8,8 @@ package groups
 // (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at effbe2151:
 // a Map per operational key, one entry set per source node id, removed by
 // forgetReceptionState :97-99 alone), bounded per key without eviction
-// (decision 133, maxGroupSendersPerKey). These cases pin what that buys,
-// which a bounded table with eviction cannot give (review II,
-// R2-P0-rv-B01, owner decision 22): a recorded datagram stays a duplicate
+// (maxGroupSendersPerKey). These cases pin what that buys, which a bounded
+// table with eviction cannot give: a recorded datagram stays a duplicate
 // for as long as its key is held, however many other senders were seen
 // since, and only a message that authenticates under a mapped key adds an
 // entry. matter.js has no test of either to port.
@@ -39,13 +38,13 @@ func receptionEntries(m *Manager, key []byte) int {
 	return len(r.windows)
 }
 
-// TestRecordedGroupMessageStaysADuplicate is the scenario of R2-P0-rv-B01:
-// a party without the group key holds one recorded datagram of each of n
-// senders and presents them again, round-robin and oldest first. With the
-// table bounded at 15 senders and the least recently accepted one evicted,
-// every such replay of 16 or more senders came back as a new message. With
-// the bound that evicts nobody, a sender beyond it is refused from its
-// first message on, and no replay is ever taken for a new one.
+// TestRecordedGroupMessageStaysADuplicate: a party without the group key
+// holds one recorded datagram of each of n senders and presents them
+// again, round-robin and oldest first. With the table bounded at 15
+// senders and the least recently accepted one evicted, every such replay
+// of 16 or more senders came back as a new message. With the bound that
+// evicts nobody, a sender beyond it is refused from its first message on,
+// and no replay is ever taken for a new one.
 func TestRecordedGroupMessageStaysADuplicate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

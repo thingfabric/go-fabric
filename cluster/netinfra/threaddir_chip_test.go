@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 package netinfra_test
 
@@ -18,13 +18,13 @@ import (
 )
 
 // A port of connectedhomeip src/app/clusters/thread-network-directory-server/tests/
-// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), case by
+// TestThreadNetworkDirectoryCluster.cpp at 043d5633 (:124-557, without TestPreferredExtendedPanIdWriteNotifiesChange), case by
 // case by meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
 // default) is a MemoryThreadNetworkStore, a network the chip case adds
 // "directly to storage" is saved to the store and taken in with
 // ReloadNetworks — this server serves its table, chip reads the storage
 // on every read (ThreadNetworkDirectoryCluster.cpp:153-183). The
-// migration case (TestThreadNetworkDirectoryCluster.cpp:514 at 6170af84) tests chip's
+// migration case (TestThreadNetworkDirectoryCluster.cpp:564 at 043d5633) tests chip's
 // SafeAttributePersistenceProvider migration, a storage format this module never had, and is left out.
 
 // tlvSuffix is chip's kDataset1 behind its Extended PAN ID
@@ -192,7 +192,7 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	}
 	// Beyond chip: an empty Network Name, which ThreadNetworks cannot
 	// serve ("1 to 16"), and the one-byte Channel chip's getter refuses
-	// (ThreadOperationalDataset.cpp:206).
+	// (GetChannel, ThreadOperationalDataset.cpp:218-222).
 	unnamed := slices.Concat(dataset1[:len(dataset1)-len(tlvSuffix)], tlvSuffix[:28], []byte{0x03, 0x00}, tlvSuffix[45:])
 	if st := add(unnamed); st != contract.StatusConstraintError {
 		t.Errorf("empty Network Name: %v, want CONSTRAINT_ERROR", st)

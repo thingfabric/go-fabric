@@ -10,21 +10,20 @@
 // matter.js drives a ClientNode of a MockSite pair; the port drives the
 // registry's [client.Registry.UpdateOperationalCertificate] of a
 // fabrictest pair, the device the module's node. matter.js injects its
-// faults by replacing
-// ClientInteraction.prototype.invoke and read (OperationalCertificateUpdateTest.ts:304-355,
-// :461-513),
+// faults by replacing ClientInteraction.prototype.invoke and read
+// (OperationalCertificateUpdateTest.ts:304-355, :461-513),
 // Peer.prototype.connect (:741-749),
 // SessionManager.prototype.deleteResumptionRecord (:1567-1570),
-// ClientSubscriptions.prototype.closeForPeer (:1571-1576);
-// the port replaces the same calls through the update's seam (commissioner.PatchNOCUpdate). Where matter.js patches a
-// command handler of the device (patchDeviceCommand, :243) the port
-// answers or rewrites the command at that seam: the controller sees the
-// same answer, and a handler that never calls the original changes
-// nothing on the device in either. countCommissioningComplete counts the
+// ClientSubscriptions.prototype.closeForPeer (:1571-1576); the port replaces
+// the same calls through the update's seam (commissioner.PatchNOCUpdate). Where
+// matter.js patches a command handler of the device (patchDeviceCommand, :243)
+// the port answers or rewrites the command at that seam: the controller sees
+// the same answer, and a handler that never calls the original changes nothing
+// on the device in either. countCommissioningComplete counts the
 // CommissioningComplete commands that reach the device. A device's
-// setStateOf(GeneralCommissioningServer, {breadcrumb}) is the node's
-// Breadcrumb write, expireFailsafe a disarm of the device's own
-// GeneralCommissioning server.
+// setStateOf(GeneralCommissioningServer, {breadcrumb}) is the node's Breadcrumb
+// write, expireFailsafe a disarm of the device's own GeneralCommissioning
+// server.
 //
 // The facade's stored fabric index is asserted against the node's
 // record; the ports that first store a stale index (STALE_FABRIC_INDEX)

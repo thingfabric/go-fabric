@@ -492,9 +492,8 @@ func (g *GeneralCommissioning) expireFailSafeIf(ctx context.Context, cause strin
 
 // failSafeEndSignalLocked is the record of the armed window's end for
 // cause, to run once mu is free. The cause is taken here, at the entry:
-// both references' ends share one path that no longer knows it
-// (notes/reads/2026-12-14-fact-pairing-report-node.md §1.4). Caller holds
-// mu, before the window goes.
+// both references' ends share one path that no longer knows it. Caller
+// holds mu, before the window goes.
 func (g *GeneralCommissioning) failSafeEndSignalLocked(cause string) func() {
 	p := g.pairSink.Load()
 	if p == nil {

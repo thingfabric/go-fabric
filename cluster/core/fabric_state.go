@@ -28,8 +28,7 @@ func fabricsOf[T any](entries []T, fabric func(T) datatype.FabricIndex) []dataty
 // fabric-scoped write is checked against before it is stored, so a write
 // of a fabric removed while it was on its way stores nothing under the
 // removed index — AccessControl's store, Binding's [BindingConfig.Fabrics]
-// and ICD Management's [ICDManagementStore] (review II, R2-P6-store-1010,
-// decision 158). store.Port satisfies it.
+// and ICD Management's [ICDManagementStore]. store.Port satisfies it.
 type FabricSource interface {
 	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // TestAppPipeIsNotWorldWritable: the app pipe takes test commands, so the
-// world has no access to it (W5-ex-14).
+// world has no access to it.
 func TestAppPipeIsNotWorldWritable(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "app.fifo")
@@ -32,7 +32,7 @@ func TestAppPipeIsNotWorldWritable(t *testing.T) {
 // TestAppPipeExistingIsMadePrivate: a pipe already at the path — left
 // world-writable by an earlier build, or planted — is not taken as it is:
 // the daemon's own pipe is set to fifoMode, a symbolic link is refused, and
-// another user's pipe is refused (review II, R2-P1-misc-06).
+// another user's pipe is refused.
 func TestAppPipeExistingIsMadePrivate(t *testing.T) {
 	t.Parallel()
 	t.Run("the daemon's own world-writable pipe", func(t *testing.T) {
@@ -88,10 +88,10 @@ func TestAppPipeExistingIsMadePrivate(t *testing.T) {
 	})
 }
 
-// TestAppPipeReaderChecksWhatItOpened holds R2-P6-sec-2614: the reader
-// opens the path once, without following a symbolic link, and reads from
-// the descriptor it checked — a pipe swapped for a link or a regular file
-// after makeFIFO is refused, and a regular file at the path keeps its mode.
+// TestAppPipeReaderChecksWhatItOpened: the reader opens the path once,
+// without following a symbolic link, and reads from the descriptor it
+// checked — a pipe swapped for a link or a regular file after makeFIFO is
+// refused, and a regular file at the path keeps its mode.
 func TestAppPipeReaderChecksWhatItOpened(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

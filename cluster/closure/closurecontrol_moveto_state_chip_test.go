@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -20,7 +20,7 @@ import (
 // INVALID_IN_STATE without calling the mover or changing the state, as
 // connectedhomeip's HandleMoveTo does
 // (src/app/clusters/closure-control-server/ClosureControlCluster.cpp:604-610
-// at 043d5633; W3-club1-01). matter.js has no ClosureControl logic
+// at 043d5633). matter.js has no ClosureControl logic
 // (ClosureControlServer.ts:17, the empty subclass).
 func TestClosureControlMoveToMainStateChip(t *testing.T) {
 	t.Parallel()

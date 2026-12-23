@@ -6,8 +6,8 @@ follows `matter.js` as its reference implementation, and it depends on a
 small set of Go modules. Of matter.js's files the tree holds eleven test
 fixtures, in `thread/otbr/otbrtest/fixtures.go`, and no other. The parts
 derived from matter.js, from connectedhomeip, from matterjs-server, from
-zigbee-herdsman-converters and from cie-rgb-converter are listed under their
-headings below; the Go files
+zigbee-herdsman-converters, from cie-rgb-converter and from grandcat/zeroconf are
+listed under their headings below; the Go files
 that mirror or port one of them cite the upstream file and function in a
 file-top or inline comment, so the provenance stays auditable.
 
@@ -19,7 +19,8 @@ Full license texts referenced below live under [`licenses/`](./licenses/):
 [`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt),
 [`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
 [`LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt),
-[`LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt)
+[`LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt),
+[`LICENSE-grandcat-zeroconf.txt`](./licenses/LICENSE-grandcat-zeroconf.txt)
 and [`LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt),
 alongside the reproduced upstream
 [`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
@@ -111,8 +112,11 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/credentials/jcm/TrustVerification.h` | 2025 Project CHIP Authors |
 | `client/jcm/vendorid.go` | `src/credentials/jcm/VendorIdVerificationClient.cpp` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/VendorIdVerificationClient.h` | 2025 Project CHIP Authors |
+| `cluster/alarm/smokecoalarm_server.go` | `examples/smoke-co-alarm-app/silabs/src/SmokeCoAlarmManager.cpp` | 2023 Project CHIP Authors |
+| `cluster/alarm/test_event_triggers.go` | `src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h` | 2023 Project CHIP Authors |
 | `cluster/alarmbase/alarmbase.go` | `src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/alarm-base-server/Delegate.h` | 2026 Project CHIP Authors |
+| `cluster/appliance/microwave.go` | `src/app/clusters/microwave-oven-control-server/MicrowaveOvenControlCluster.cpp` | 2023-2026 Project CHIP Authors |
 | `cluster/boolcfg/boolcfg.go` | `src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp` | 2023-2025 Project CHIP Authors |
 |  | `src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.h` | 2025 Project CHIP Authors |
 | `cluster/camera/avsettings.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementConstants.h` | 2025 Project CHIP Authors |
@@ -130,6 +134,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h` | 2025 Project CHIP Authors |
 | `cluster/camera/pushurl.go` | `src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp` | 2025 Project CHIP Authors |
 | `cluster/camera/zone.go` | `src/app/clusters/zone-management-server/ZoneManagementCluster.cpp` | 2025-2026 Project CHIP Authors |
+| `cluster/closure/closurecontrol_server.go` | `src/app/clusters/closure-control-server/ClosureControlCluster.cpp` | 2025-2026 Project CHIP Authors |
 | `cluster/closure/closuredimension_server.go` | `src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp` | 2024 Project CHIP Authors |
 | `cluster/core/commissioner_control.go` | `examples/fabric-sync/bridge/CommissionerControlDelegate.cpp` | 2024-2026 Project CHIP Authors |
 |  | `examples/fabric-sync/bridge/CommissionerControlDelegate.h` | 2024-2026 Project CHIP Authors |
@@ -147,9 +152,11 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/core/network_commissioning_wifi.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 Project CHIP Authors |
 | `cluster/core/operational_credentials.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
 | `cluster/core/operational_credentials_keystore.go` | `src/crypto/PersistentStorageOperationalKeystore.cpp` | 2022 Project CHIP Authors |
+| `cluster/core/test_event_triggers.go` | `src/app/icd/server/ICDManager.cpp` | 2023 Project CHIP Authors |
 | `cluster/core/time_synchronization_client.go` | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
 | `cluster/core/time_synchronization_features.go` | `src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp` | 2023 Project CHIP Authors |
 |  | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 Project CHIP Authors |
+| `cluster/core/wifi_network_diagnostics.go` | `src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp` | Project CHIP Authors |
 | `cluster/energy/commoditymetering.go` | `src/app/clusters/commodity-metering-server/CommodityMeteringCluster.cpp` | 2026 Project CHIP Authors |
 | `cluster/energy/commodityprice.go` | `src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/commodity-price-server/CommodityPriceCluster.h` | 2026 Project CHIP Authors |
@@ -163,6 +170,11 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp` | 2024 Project CHIP Authors |
 |  | `src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp` | 2023 Project CHIP Authors |
 | `cluster/energy/gridconditions.go` | `src/app/clusters/electrical-grid-conditions-server/electrical-grid-conditions-server.cpp` | 2025 Project CHIP Authors |
+| `cluster/energy/test_event_triggers.go` | `src/app/clusters/commodity-tariff-server/CommodityTariffTestEventTriggerHandler.h` | 2025 Project CHIP Authors |
+|  | `src/app/clusters/device-energy-management-server/DeviceEnergyManagementTestEventTriggerHandler.h` | 2024 Project CHIP Authors |
+|  | `src/app/clusters/energy-evse-server/EnergyEvseTestEventTriggerHandler.h` | 2023 Project CHIP Authors |
+|  | `src/app/clusters/water-heater-management-server/WaterHeaterManagementTestEventTriggerHandler.h` | 2024 Project CHIP Authors |
+| `cluster/energy/waterheater.go` | `src/app/clusters/water-heater-management-server/WaterHeaterManagementCluster.cpp` | 2024 Project CHIP Authors |
 | `cluster/fan/fancontrol_server.go` | `src/app/clusters/fan-control-server/FanControlCluster.cpp` | 2022-2026 Project CHIP Authors |
 | `cluster/filter/filter.go` | `src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp` | 2023-2025 Project CHIP Authors |
 | `cluster/jointfabric/administrator.go` | `examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp` | 2025 Project CHIP Authors |
@@ -170,12 +182,14 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/commissionee.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h` | 2025 Project CHIP Authors |
+| `cluster/jointfabric/datastore.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_entries.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_ops.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_refresh.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/jcm_attempt.go` | `src/app/clusters/joint-fabric-administrator-server/JCMAttemptOwner.h` | 2025 Project CHIP Authors |
 | `cluster/modebase/modebase_server.go` | `examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp` | 2023-2026 Project CHIP Authors |
+| `cluster/netinfra/threaddir.go` | `src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp` | 2024 Project CHIP Authors |
 | `cluster/netinfra/wifimgmt.go` | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` | 2024-2026 Project CHIP Authors |
 |  | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h` | 2024-2026 Project CHIP Authors |
 | `cluster/sensing/ambient.go` | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp` | 2026 Project CHIP Authors |
@@ -183,12 +197,22 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/sensing/occupancy.go` | `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
+|  | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavstreammanagement/server_gen.go` | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 Project CHIP Authors |
+| `cluster/spec/deviceenergymanagement/server_gen.go` | `examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h` | 2024 Project CHIP Authors |
+| `cluster/spec/jointfabricadministrator/server_gen.go` | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
+|  | `src/credentials/jcm/VendorIdVerificationClient.h` | 2025 Project CHIP Authors |
+| `cluster/spec/jointfabricdatastore/server_gen.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
+| `cluster/spec/json.go` | `examples/chip-tool/commands/clusters/CustomArgument.h` | 2022 Project CHIP Authors |
+| `cluster/spec/microwaveovencontrol/server_gen.go` | `src/app/clusters/microwave-oven-control-server/AppDelegate.h` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/spec/pushavstreamtransport/server_gen.go` | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 Project CHIP Authors |
+| `cluster/spec/threadborderroutermanagement/server_gen.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/spec/webrtctransportprovider/server_gen.go` | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
 | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/thermostat-server/Setpoints.h` | 2026 Project CHIP Authors |
 | `cluster/thermo/temperaturecontrol.go` | `src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp` | 2023-2026 Project CHIP Authors |
+| `cluster/threadbr/diagnostics.go` | `src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp` | 2024-2026 Project CHIP Authors |
 | `cluster/threadbr/management.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` | 2026 Project CHIP Authors |
 | `cluster/tls/certificates.go` | `examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp` | 2025 Matter Authors |
 |  | `src/app/clusters/tls-certificate-management-server/CertificateTableImpl.cpp` | 2025 Project CHIP Authors |
@@ -200,9 +224,18 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/controller/jcm/AutoCommissioner.h` | 2025 Project CHIP Authors |
 |  | `src/controller/jcm/DeviceCommissioner.cpp` | 2025 Project CHIP Authors |
 |  | `src/controller/jcm/DeviceCommissioner.h` | 2025 Project CHIP Authors |
+| `diagreport/classify_commissionee.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
+| `examples/reference-bridge/bridge_sim.go` | `examples/bridge-app/linux/main.cpp` | 2021 Project CHIP Authors |
 | `examples/reference-bridge/camera.go` | `examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp` | 2025 Project CHIP Authors |
+|  | `examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp` | 2025 Project CHIP Authors |
+| `examples/reference-bridge/camera_webrtc.go` | `examples/camera-app/linux/include/webrtc-transport.h` | 2025 Project CHIP Authors |
+|  | `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp` | 2025 Project CHIP Authors |
+| `examples/reference-bridge/control.go` | `examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/impl/SimulatedRoboticVacuumCleaner.cpp` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h` | 2023 Project CHIP Authors |
+| `examples/reference-bridge/fleet_acs.go` | `examples/all-devices-app/all-devices-common/device/types/ambient-context-sensor/impl/LoggingAmbientContextSensor.cpp` | 2026 Project CHIP Authors |
+| `examples/reference-bridge/fleet_closure.go` | `examples/closure-app/linux/ClosureManager.cpp` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/fleet_energy.go` | `examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp` | 2024 Project CHIP Authors |
 |  | `examples/water-heater-app/water-heater-common/src/WaterHeaterManufacturer.cpp` | 2024 Project CHIP Authors |
 | `examples/reference-bridge/fleet_energy_market.go` | `examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp` | 2025 Project CHIP Authors |
@@ -215,7 +248,9 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 Project CHIP Authors |
 |  | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp` | 2024 Project CHIP Authors |
 | `examples/reference-bridge/fleet_kitchen.go` | `examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h` | 2023 Project CHIP Authors |
+| `examples/reference-bridge/fleet_nim.go` | `examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h` | 2026 Project CHIP Authors |
 | `examples/reference-bridge/fleet_sensors.go` | `examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp` | 2025 Project CHIP Authors |
+| `examples/reference-bridge/jointfabric.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/media.go` | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.cpp` | 2021 Project CHIP Authors |
 |  | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.h` | 2021 Project CHIP Authors |
 |  | `examples/tv-app/tv-common/clusters/application-launcher/ApplicationLauncherManager.cpp` | 2021 Project CHIP Authors |
@@ -237,22 +272,37 @@ matter.js leaves a behaviour open. Derived from it:
 | `internal/aclrule/aclrule.go` | `src/access/AccessControl.cpp` | 2021 Project CHIP Authors |
 | `internal/aclsubject/aclsubject.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |
 |  | `src/lib/core/NodeId.h` | 2021 Project CHIP Authors |
+| `internal/dclfetch/dclfetch.go` | `src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp` | 2021-2022 Project CHIP Authors |
 | `mdns/rotating_id.go` | `src/include/platform/CHIPDeviceConfig.h` | 2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc |
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.cpp` | 2021 Project CHIP Authors |
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.h` | 2021 Project CHIP Authors |
+| `node/commissioner_reach.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
+|  | `src/credentials/jcm/VendorIdVerificationClient.cpp` | 2025 Project CHIP Authors |
+| `script/clustergen/declare.go` | `examples/all-devices-app/all-devices-common/device/types/network-infrastructure-manager/impl/SimulatedNetworkInfrastructureManager.h` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
+| `script/clustergen/hosts.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 Project CHIP Authors |
+| `script/clustergen/hosts_jointfabric.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `script/clustergen/ports_camera.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
+| `script/clustergen/ports_device.go` | `examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h` | 2024 Project CHIP Authors |
+|  | `src/app/clusters/microwave-oven-control-server/AppDelegate.h` | 2026 Project CHIP Authors |
+|  | `src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h` | 2026 Project CHIP Authors |
 | `script/clustergen/ports_jointfabric.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
 |  | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/VendorIdVerificationClient.h` | 2025 Project CHIP Authors |
+| `secure/attestation/testpaa.go` | `src/credentials/attestation_verifier/TestPAAStore.cpp` | 2023 Project CHIP Authors |
+|  | `src/credentials/tests/CHIPAttCert_test_vectors.cpp` | 2021-2023 Project CHIP Authors |
 | `secure/mattercert/decode.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
 | `secure/mattercert/verify.go` | `src/credentials/CHIPCert.cpp` | 2020-2022 Project CHIP Authors; 2019 Google LLC; 2013-2017 Nest Labs, Inc |
+| `secure/sigma/sigma.go` | `src/protocols/secure_channel/CASESession.cpp` | 2021-2022 Project CHIP Authors |
 | `thread/otbr/borderrouter.go` | `src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp` | 2024 Project CHIP Authors |
 | `thread/view.go` | `src/lib/support/ThreadOperationalDataset.cpp` | 2021 Project CHIP Authors |
 |  | `src/lib/support/ThreadOperationalDataset.h` | 2021 Project CHIP Authors |
+| `tlv/decode.go` | `src/lib/core/TLVReader.cpp` | 2020-2023 Project CHIP Authors; 2013-2017 Nest Labs, Inc |
+| `transport/btp/session.go` | `src/ble/BleError.h` | 2020 Project CHIP Authors; 2015-2017 Nest Labs, Inc |
 | `transport/tcp/listener.go` | `src/transport/raw/TCPConfig.h` | 2023 Project CHIP Authors |
 | `wifi/wpasupplicant/bss.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
 | `wifi/wpasupplicant/driver.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
@@ -295,6 +345,12 @@ their descriptions), the
 `credentials/development/cd-certs` at commit `043d5633` (Apache-2.0), as
 hex; the file names its source. They are test data only and reach no
 build of a consumer.
+
+The tests of this module name matter.js, connectedhomeip or matterjs-server, or a
+file of theirs, where a value, a case or a behaviour is from. Every such test
+carries the project's notice in its copyright line, as a precaution and whether or
+not it has a portion ([rule 3](./docs/reference/provenance.md#rules)). They are not
+listed one by one and reach no build of a consumer.
 
 Test vectors of connectedhomeip at commit `043d5633` also stand in these
 tests, each of which names the file; they reach no build of a consumer:
@@ -396,6 +452,18 @@ Objective-C example it transferred to JavaScript.
 - Copyright: Copyright (c) 2017 www.usolved.net
 - License: MIT, its `LICENSE.txt` at `79a9eb81abfd` reproduced in
   [`licenses/LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt).
+
+### grandcat/zeroconf — MIT
+
+`bindMcast4`, `bindMcast6` and `listMulticastInterfaces` of `mdns/socket.go` hold
+the wildcard bind, the group join and the interface list of this project's
+`connection.go`. The module does not depend on it.
+
+- Source: <https://github.com/grandcat/zeroconf>, commit `e4f60f8`
+- Copyright: Copyright (c) 2016 Stefan Smarzly, Copyright (c) 2014 Oleksandr
+  Lobunets
+- License: MIT, reproduced in
+  [`licenses/LICENSE-grandcat-zeroconf.txt`](./licenses/LICENSE-grandcat-zeroconf.txt).
 
 ---
 

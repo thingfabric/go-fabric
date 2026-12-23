@@ -3,15 +3,14 @@
 
 package node_test
 
-// The node wirings of the phase-18 system set (brief BO, BN's register
-// candidates): the GeneralDiagnostics feature selection and
-// MaxPathsPerInvoke in node.Config with the DataModelTest check at Start
-// (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest
-// :186-204 at effbe2151), MaxPathsPerInvoke enforced as advertised
-// (InteractionServer.ts:198, :1022), CapabilityMinima in node.Config
-// (CapabilityMinimaTest.ts:25-43, the host's values are kept), and the grouped
-// ConfigurationVersion on the Aggregator, persisted once
-// (BasicInformationServer.ts:132-138, BridgedDeviceBasicInformationServer.ts:72-90).
+// The node wirings of the phase-18 system set: the GeneralDiagnostics feature
+// selection and MaxPathsPerInvoke in node.Config with the DataModelTest check at
+// Start (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest :186-204 at
+// effbe2151), MaxPathsPerInvoke enforced as advertised (InteractionServer.ts:198,
+// :1022), CapabilityMinima in node.Config (CapabilityMinimaTest.ts:25-43, the host's
+// values are kept), and the grouped ConfigurationVersion on the Aggregator,
+// persisted once (BasicInformationServer.ts:132-138,
+// BridgedDeviceBasicInformationServer.ts:72-90).
 
 import (
 	"context"

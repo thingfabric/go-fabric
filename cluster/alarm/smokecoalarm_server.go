@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 // Package alarm contains the Matter SmokeCoAlarm cluster server (0x005C),
 // the one mandatory application cluster of the SmokeCoAlarm device type
@@ -128,17 +128,17 @@ type Server struct {
 	inst     *specserver.Elements
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
-	// host handler ([Server.Handle]) ahead of the server's own logic
-	// (decision 154); events and veto are the server's.
+	// host handler ([Server.Handle]) ahead of the server's own logic; events
+	// and veto are the server's.
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
 
 	// refresh serialises Refresh and guards last: held across reading the
 	// source, swapping the baseline and handing the events over, so two
-	// overlapping calls cannot swap in the older state last
-	// (R2-P6-conc-1503). A one-slot channel, so that a waiter is durably
-	// blocked for a testing/synctest bubble.
+	// overlapping calls cannot swap in the older state last. A one-slot
+	// channel, so that a waiter is durably blocked for a testing/synctest
+	// bubble.
 	refresh chan struct{}
 	// last is the state the previous Refresh saw; events are the
 	// differences between it and the next one. Its zero value is the state
@@ -148,8 +148,8 @@ type Server struct {
 	last sdef.State
 
 	// admitted holds, per enum attribute, the last defined value the host
-	// reported, served in place of an undefined one (R2-C2-wire-1553);
-	// before any, the first value of the enum the instance admits.
+	// reported, served in place of an undefined one; before any, the first
+	// value of the enum the instance admits.
 	admitted map[datatype.AttributeID]*atomic.Uint32
 	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
 	log *slog.Logger
@@ -395,7 +395,7 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.version.Cur
 // MatterRead resolves an attribute. Every attribute is non-nullable, so
 // a value is always returned; an attribute this configuration does not
 // serve reads as unsupported. A host enum value outside its enum is
-// logged and the last defined one served instead (R2-C2-wire-1553).
+// logged and the last defined one served instead.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
@@ -447,7 +447,7 @@ func (s *Server) logger() *slog.Logger {
 
 // admit is the host's enum value v of attrID when the instance admits it,
 // remembered as the last admitted one; the last admitted one otherwise,
-// with a warning (R2-C2-wire-1553).
+// with a warning.
 func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 	last := s.admitted[attrID]
 	if _, err := s.inst.CheckValue(attrID, uint64(v), nil); err == nil {
@@ -563,22 +563,22 @@ func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data a
 // is the matter.js initial state, so an alarm that is already sounding
 // when the bridge starts is reported once. Overlapping calls run one
 // after the other, each from its own read of the source, so the baseline
-// never falls back to an older state (R2-P6-conc-1503); the source's
-// SmokeCOState must not call Refresh itself.
+// never falls back to an older state; the source's SmokeCOState must not
+// call Refresh itself.
 //
 // Each rule is the specification's, as matter.js carries it in
 // smoke-co-alarm-cluster.resource.ts (at effbe2151): SmokeAlarm / CoAlarm /
 // LowBattery when the attribute becomes Warning or Critical (:124, :133,
-// :142-143); the Interconnect events stand for a smoke or CO alarm an
-// interconnected sensor passed on (:174-176, :184-186), which connectedhomeip maps
+// :142-143); the Interconnect events belong to the two
+// Interconnect attributes (:174-176, :184-186), which connectedhomeip maps
 // onto the Interconnect attribute's change to Warning or Critical
 // (SmokeCoAlarmCluster.cpp:189-194, :212-216 at 043d5633), as here;
-// HardwareFault when
-// HardwareFaultAlert becomes true (smoke-co-alarm-cluster.resource.ts:151-153); EndOfService when
+// HardwareFault when HardwareFaultAlert becomes true
+// (smoke-co-alarm-cluster.resource.ts:151-153); EndOfService when
 // EndOfServiceAlert is set to Expired (:156-157); SelfTestComplete when
 // TestInProgress changes to false (:160-162); AlarmMuted / MuteEnded on the
-// DeviceMuted flips (:165-166, :169-170); AllClear when ExpressedState returns to
-// Normal (:194-195). Priorities are the element's, read from the definition.
+// DeviceMuted flips (:165-166, :169-170); AllClear when ExpressedState returns
+// to Normal (:194-195). Priorities are the element's, read from the definition.
 //
 // Without an emitter the baseline still advances: a change nobody could
 // be told about is not replayed later as if it had just happened.
@@ -636,5 +636,5 @@ func (s *Server) transitions(was, now sdef.State) []transition {
 	}
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ sdef.Host = (*Server)(nil)

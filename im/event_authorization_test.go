@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -138,10 +138,9 @@ func TestAuthorizeEventReports_PlainEventReturnedToAuthorized(t *testing.T) {
 // TestAuthorizeEventReports_PASEBypass verifies that a PASE session before
 // AddNOC passes the ACL gate — the plain event is disclosed — but reads no
 // fabric-sensitive record of another fabric: its accessing fabric is 0
-// (matter.js EventReadResponse.ts:79, :344-352; review II, R2-P4-imread-01).
-// Fabric 0 alone is no grant (review 2026-11 W2-sec-03; matter.js
-// FabricAccessControl.ts:189-191 keys the implicit grant on the PASE auth
-// mode).
+// (matter.js EventReadResponse.ts:79, :344-352). Fabric 0 alone is no grant
+// (matter.js FabricAccessControl.ts:189-191 keys the implicit grant on the
+// PASE auth mode).
 func TestAuthorizeEventReports_PASEBypass(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
@@ -161,8 +160,7 @@ func TestAuthorizeEventReports_PASEBypass(t *testing.T) {
 
 // TestAuthorizeEventReports_NilCheckerDenies verifies that a nil ACLChecker
 // grants a session that is not PASE no event, as a dispatcher without an
-// ACLChecker denies its reads (review II, R2-P6-sec-0560, owner decision
-// 136; Fable's read of sub round 1, B-1).
+// ACLChecker denies its reads.
 func TestAuthorizeEventReports_NilCheckerDenies(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{Checker: nil, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
@@ -200,8 +198,8 @@ func TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed(t *testin
 // and the plain event are disclosed although the ACL grants nothing on
 // fabric 2. The AccessControl event of fabric 1 is not: the fabric-sensitive
 // filter compares with the adopted fabric (matter.js EventReadResponse.ts:79,
-// :344-352 at effbe2151; review II, R2-P4-imread-01). The CASE negative control (same
-// fabric, no PASE marker) is denied.
+// :344-352 at effbe2151). The CASE negative control (same fabric, no PASE marker) is
+// denied.
 func TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	t.Parallel()
 	in := []EventReport{acEventReport(1), acEventReport(2), plainEventReport()}

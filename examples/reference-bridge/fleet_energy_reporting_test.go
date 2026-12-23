@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -243,10 +243,10 @@ func (m *mountedReadings) exported() int64 {
 // electrical-sensor" cases (support/chip-testing/test/cert-framework/
 // all-devices-test-instance.test.ts:319-423 at effbe2151) by meaning, through
 // the daemon's TestEventTrigger dispatch on a started fleet. The daemon's
-// meter declares ImportedEnergy and CumulativeEnergy only (decision 303),
-// so the periodic and the exported measurements matter.js's cases read are
-// checked on the handler's totals where it keeps one and left out where it
-// keeps none (the periodic energy).
+// meter declares ImportedEnergy and CumulativeEnergy only, so the periodic
+// and the exported measurements matter.js's cases read are checked on the
+// handler's totals where it keeps one and left out where it keeps none (the
+// periodic energy).
 func TestFakeElectricalReadingsHandler(t *testing.T) { //nolint:gocognit,cyclop // five ported cases
 	t.Run("reads a fake 1 kW load every 2 s until the stop trigger", func(t *testing.T) {
 		m := newMountedReadings(t)
@@ -357,9 +357,9 @@ func TestFakeElectricalReadingsHandler(t *testing.T) { //nolint:gocognit,cyclop 
 	})
 }
 
-// TestElectricalAccuracyCoversServedTypes holds R2-P6-par-2601: after the
-// fake readings ran, every ElectricalPowerMeasurement reading that is not
-// null on either endpoint has an Accuracy entry of its type, and
+// TestElectricalAccuracyCoversServedTypes: after the fake readings ran,
+// every ElectricalPowerMeasurement reading that is not null on either
+// endpoint has an Accuracy entry of its type, and
 // NumberOfMeasurementTypes is the list's length (the rule of
 // cluster/measurement's elPwrAccuracy, R2-P6-par-1466). A reading the
 // fake readings start setting later fails here until it gets its entry.

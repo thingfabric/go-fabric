@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -358,7 +358,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		}
 	}
 	if optional == 0 {
-		// The fixture this test removes must exist (review II, phase 5a, G2).
+		// The fixture this test removes must exist.
 		t.Fatal("OnOffLight has no buildable optional cluster")
 	}
 	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: optional})}}

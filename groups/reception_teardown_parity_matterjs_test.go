@@ -9,7 +9,7 @@ package groups
 // (packages/protocol/src/groups/MessagingState.ts:80-90) and forgets it when
 // the last key set deriving that key goes
 // (packages/protocol/src/groups/FabricGroups.ts:190-225,
-// #forgetUnreferencedReceptionState). Review 2026-11 W2-sec-05.
+// #forgetUnreferencedReceptionState).
 
 import (
 	"context"

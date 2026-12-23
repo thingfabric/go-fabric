@@ -11,7 +11,7 @@ import (
 
 // TestSessionSeamOpenAtInstallsUnderTheChosenID: the fixture install puts
 // the session under the id it names, responder and initiator alike, and
-// refuses a nil manager (decision 160).
+// refuses a nil manager.
 func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 	t.Parallel()
 	m := NewManager()
@@ -35,7 +35,7 @@ func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 
 // TestManagerCloseEntryClosesOnlyThatEntry: the close of an entry takes
 // it while it holds its id, and leaves alone a session or a stake that
-// holds that id by then (decision 159, Fable Q1 record).
+// holds that id by then.
 func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

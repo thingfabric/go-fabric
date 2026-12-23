@@ -121,7 +121,7 @@ func skipContainer(dec *tlv.Decoder) error {
 }
 
 // octetsOf is the value of el, an octet string and nothing else: a text, a
-// number or a container is no empty value (R2-P6-wire-0102). The slice is el's.
+// number or a container is no empty value. The slice is el's.
 func octetsOf(el tlv.Element) ([]byte, error) {
 	switch el.Type {
 	case tlv.TypeOctetStr1, tlv.TypeOctetStr2, tlv.TypeOctetStr4, tlv.TypeOctetStr8:

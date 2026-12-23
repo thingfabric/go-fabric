@@ -3,10 +3,10 @@
 
 // Package valueenc runs one value encoder in isolation: on an encoder of
 // its own, under a recover, and judged by what it wrote. It is the
-// containment of #625 (owner decisions 695–701): an attribute value, an
-// event payload or a command response written by an encoder this module
-// does not control — a host's EncodeTLV behind contract/ — costs at most
-// its own path, never the message around it.
+// containment of #625: an attribute value, an event payload or a command
+// response written by an encoder this module does not control — a host's
+// EncodeTLV behind contract/ — costs at most its own path, never the
+// message around it.
 //
 // The scratch encoder is the checkpoint of connectedhomeip's report
 // engine, which takes one before each attribute, rolls the partial
@@ -91,7 +91,7 @@ func NewPanicError(r any) *PanicError {
 }
 
 // runtimeErrorMessage is re.Error(), or a fixed message when that panics:
-// a host type can implement [runtime.Error] (P10F-err-6404).
+// a host type can implement [runtime.Error].
 func runtimeErrorMessage(re runtime.Error) (msg string) {
 	defer func() {
 		if recover() != nil {

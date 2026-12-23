@@ -31,11 +31,11 @@ type (
 	}
 )
 
-// TestWrittenFabricScopedListCarriesTheAccessingFabric (R2-P6-acl-0402,
-// RW-i2): the value a server receives for a written fabric-scoped list carries
-// the accessing fabric in every entry, whatever FabricIndex the request wrote
-// — the dispatcher assigns it, in one place, for every server. The request's
-// own value is not changed.
+// TestWrittenFabricScopedListCarriesTheAccessingFabric (R2-P6-acl-0402): the
+// value a server receives for a written fabric-scoped list carries the
+// accessing fabric in every entry, whatever FabricIndex the request wrote —
+// the dispatcher assigns it, in one place, for every server. The request's own
+// value is not changed.
 func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
@@ -121,8 +121,8 @@ func TestStampAccessingFabricOnAGeneratedList(t *testing.T) {
 	}
 }
 
-// TestFabricScopedWriteWithoutAnAccessingFabricIsRefused (RW-i3): a write
-// of an attribute a server declares fabric-scoped, from a request with no
+// TestFabricScopedWriteWithoutAnAccessingFabricIsRefused: a write of an
+// attribute a server declares fabric-scoped, from a request with no
 // accessing fabric, is refused UNSUPPORTED_ACCESS on a concrete path and
 // skipped on a wildcard one — replace and append alike — and the server
 // is not called. im's gate covers the snapshot's attributes; this is the

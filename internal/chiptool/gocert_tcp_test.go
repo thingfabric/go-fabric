@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -414,7 +414,7 @@ func caseSC85() goCertCase {
 	)
 }
 
-// The bounds of readEverything (TC-SC-8.6.test.ts:30-31).
+// The bounds readEverything checks: TC-SC-8.6.test.ts:30-31.
 const (
 	tcpMinAttributes = 100
 	tcpMinClusters   = 10

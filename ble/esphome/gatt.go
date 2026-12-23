@@ -18,19 +18,22 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
 )
 
-// The bounds of the GATT operations. aioesphomeapi waits DEFAULT_BLE_TIMEOUT
-// for a connect, the services, a read and a write (client.py:224), ten
-// seconds for a notify registration (client.py:1732); the teardown is bounded
-// as matter.js bounds it on noble, BLE_DISCONNECT_TIMEOUT
+// The bounds of the GATT operations. The teardown is bounded as matter.js
+// bounds it on noble, BLE_DISCONNECT_TIMEOUT
 // (packages/nodejs-ble/src/NobleBleChannel.ts:38).
 const (
-	bleTimeout        = 30 * time.Second
-	notifyTimeout     = 10 * time.Second
+	// bleTimeout is the attribute protocol's own transaction timeout
+	// (Bluetooth Core, Vol 3, Part F, §3.3.3): a read or a write without an
+	// answer by then has none coming, and the link is of no more use. It
+	// bounds the connect, the services and the notify registration too,
+	// which the proxy answers itself and sooner.
+	bleTimeout = 30 * time.Second
+	// disconnectTimeout is how long a disconnect may go unanswered.
 	disconnectTimeout = 5 * time.Second
 )
 
-// The bounds of what a proxy makes a connection hold, this module's own
-// (R2-P6-bound-2002, R2-P6-bound-2004).
+// The bounds of what a proxy makes a connection hold, this module's
+// own.
 const (
 	// maxGATTAttributes bounds the services, characteristics and
 	// descriptors one services read collects. A commissionee's database
@@ -91,8 +94,7 @@ type connection struct {
 	clk     clock.Clock
 
 	// Set once by connect, read-only after; c2 is read under mu by the
-	// API reader as well, which is live before connect returns
-	// (R2-P6-conc-2007).
+	// API reader as well, which is live before connect returns.
 	mtu                int
 	c1, c2, cccd, c3   uint32
 	c2Props            uint32
@@ -227,8 +229,8 @@ func (k *connection) do(ctx context.Context, o *op, m wire.Message, d time.Durat
 		// The request is in flight and the API carries no request id: its
 		// late reply would be taken for the next operation's on the same
 		// (type, handle). A cancelled operation therefore ends the
-		// connection as an overrun does (W4-ctlint-05); aioesphomeapi
-		// matches replies by address and handle alone (client.py:1215-1244).
+		// connection as an overrun does; aioesphomeapi matches replies by
+		// address and handle alone (client.py:1215-1244).
 		unpend()
 		k.log.Info("ble.esphome.gatt_cancelled", slog.String("proxy", k.p.name), slog.String("address", k.address), slog.String("op", o.name))
 		k.endLocally()
@@ -295,7 +297,7 @@ func (k *connection) ATTMTU() int { return k.mtu }
 // WriteC1 implements ble.Connection: BluetoothGATTWriteRequest with
 // response=true (api.proto:2030-2040), answered by BluetoothGATTWriteResponse
 // or BluetoothGATTErrorResponse (client.py:1673-1728). A peripheral that is
-// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:772-783).
+// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:780-788).
 //
 // So does a write the proxy answers with BluetoothGATTErrorResponse: the
 // error wraps btp.ErrDisconnected and the [*GATTError]. Mirrors matter.js
@@ -336,7 +338,7 @@ func (k *connection) SubscribeC2(ctx context.Context, on func(data []byte)) erro
 	k.on = on
 	k.mu.Unlock()
 	if _, err := k.do(ctx, &op{name: "notify", want: wire.TypeBluetoothGATTNotifyResponse, handle: k.c2},
-		&wire.AddressHandle{MessageType: wire.TypeBluetoothGATTNotifyRequest, Address: k.addr, Handle: k.c2, Flag: true}, notifyTimeout); err != nil {
+		&wire.AddressHandle{MessageType: wire.TypeBluetoothGATTNotifyRequest, Address: k.addr, Handle: k.c2, Flag: true}, bleTimeout); err != nil {
 		k.stopDelivery()
 		return err
 	}
@@ -456,9 +458,8 @@ func (k *connection) onNotify(handle uint32, data []byte) {
 	if !k.delivering {
 		k.delivering = true
 		// Counted in the central's run loops, so Close waits for a
-		// handler in flight (R2-P6-conc-2011). onNotify runs on the
-		// reader of a connection a run loop holds, so the count is not
-		// zero here.
+		// handler in flight. onNotify runs on the reader of a connection a run
+		// loop holds, so the count is not zero here.
 		k.p.c.wg.Go(k.deliver)
 	}
 	k.mu.Unlock()

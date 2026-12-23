@@ -11,7 +11,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 )
 
-// TestImmediateMoveReportsTheCommandsValue (R2-C2-fsm-1401): an immediate
+// TestImmediateMoveReportsTheCommandsValue: an immediate
 // MoveToColorTemperature that replaces a running transition puts its own
 // value on the wire at the command's instant, not the stopped
 // transition's last step followed by the command's value a second later.

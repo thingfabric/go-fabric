@@ -22,11 +22,11 @@ const sealKeySize = 32
 // openSealKey is --seal-key: nil without it (the database is protected by
 // its file alone), else the sealer controller.Config.Sealer and the tool's
 // own settings store seal the database's secrets with — the wiring
-// docs/security.md ("Sealing at rest") recommends (R2-P6-sec-2604).
-// "file:<path>" names a file holding the 32-byte key as 64 hex digits; a
-// missing file is created with a new random key, readable by its owner
-// only. The key must stay outside the database, and every later run needs
-// the same file: a database sealed under it does not open without it.
+// docs/security.md ("Sealing at rest") recommends. "file:<path>" names a
+// file holding the 32-byte key as 64 hex digits; a missing file is created
+// with a new random key, readable by its owner only. The key must stay
+// outside the database, and every later run needs the same file: a
+// database sealed under it does not open without it.
 func openSealKey(arg string) (store.Sealer, error) {
 	if arg == "" {
 		return nil, nil

@@ -12,8 +12,7 @@ import (
 
 // The client side of Invoke: the encoder and decoder of every invoke this
 // node initiates — the OTA Software Update Requestor's commands to its
-// provider (ADR 0019) and every controller invoke of client/interaction
-// (review II, R2-P6-doc-0563).
+// provider (ADR 0019) and every controller invoke of client/interaction.
 // The tags are the server side's; the shape is matter.js's TlvInvokeRequest
 // / TlvInvokeResponse (packages/types/src/protocol/messages/).
 
@@ -33,8 +32,7 @@ func MarshalInvokeRequestTLV(enc *tlv.Encoder, req InvokeRequest, fieldsWriter C
 // TlvField with a decode fallback only), then req's InteractionModelRevision — this module's
 // [MatterInteractionModelRevision] when 0. fieldsWriter is required: it
 // is called for every command data, and a nil one panics — unlike the
-// reader of [UnmarshalInvokeResponseTLV], which may be nil (review II,
-// R2-P6-api-0566).
+// reader of [UnmarshalInvokeResponseTLV], which may be nil.
 func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWriter CommandFieldsWriter, how RequestEncoding) {
 	enc.StartStruct(tlv.AnonymousTag())
 	if req.SuppressResponse || !how.OmitFalseFlags {
@@ -76,8 +74,7 @@ func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWrit
 // never an entry without fields nor a per-command status. A command
 // response that carries no CommandFields while fieldsReader refuses {}
 // with a typed reject is discarded: Responses holds no entry for it, as
-// matter.js discards an invoke response without its mandated payload
-// (decision 535).
+// matter.js discards an invoke response without its mandated payload.
 func UnmarshalInvokeResponseTLV(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (InvokeResponse, error) {
 	open, err := dec.Next()
 	if err != nil {
@@ -158,7 +155,7 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 //
 // Exactly one of the two is present, as in every InvokeResponseIB
 // matter.js decodes (TlvInvokeResponseData.ts); a block with neither or
-// both is refused, not read as a success (review II, R2-P1-req2-09).
+// both is refused, not read as a success.
 //
 // keep is false for a command response that carries no CommandFields
 // while fieldsReader refuses them read as {} — a response command with a
@@ -167,7 +164,7 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 // and the response schema is not TlvVoid
 // (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
 // effbe2151); the command then has no response, which the client reports
-// as NoCommandResponse (:638-666; decision 535).
+// as NoCommandResponse (:638-666).
 func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (ent InvokeResponseEntry, keep bool, err error) {
 	members := 0
 	discard := false
@@ -213,8 +210,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			// class, and maps none to a per-command status
 			// (packages/protocol/src/action/client/ClientInteraction.ts:580
 			// at effbe2151, no catch in #invokeSingle; #executeBatch rejects
-			// every pending command of the batch, :1007-1012; R2-C2-wire-0551,
-			// decision 531).
+			// every pending command of the batch, :1007-1012; R2-C2-wire-0551).
 			if inv.fieldsReject != nil {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: fields: %w",
 					ErrInvalidInvokeRequest, inv.Path, inv.fieldsReject)
@@ -301,8 +297,7 @@ func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 // readStatusIBFields reads a StatusIB's fields after its opener. Status
 // is mandatory (matter.js TlvStatus.ts:15 at effbe2151), as
 // [UnmarshalStatusIBTLV] holds it: a block without it is refused, not
-// read as Success; a member it does not know is skipped whole (review
-// II, R2-P1-req2-09).
+// read as Success; a member it does not know is skipped whole.
 func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 	sawStatus := false
 	for {

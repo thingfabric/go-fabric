@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -163,13 +163,13 @@ func addNOCWrites(t *testing.T, open func(*testing.T) restartStore) int {
 	return cs.writes
 }
 
-// TestOpcreds_RestartBeforeCommissioningComplete_RevertsAddNOC pins
-// R2-P1-core-01: a node that goes down anywhere between AddNOC's first
-// store write and CommissioningComplete comes back without the fabric, its
-// operational key, its IPK key set and its Administer ACL entry — what the
-// fail-safe would have rolled back. Both references keep the new fabric
-// pending until CommissioningComplete (matter.js FailsafeContext.ts:145-147
-// at effbe2151, completeCommission → persistFabrics; chip
+// TestOpcreds_RestartBeforeCommissioningComplete_RevertsAddNOC: a node that
+// goes down anywhere between AddNOC's first store write and
+// CommissioningComplete comes back without the fabric, its operational key,
+// its IPK key set and its Administer ACL entry — what the fail-safe would
+// have rolled back. Both references keep the new fabric pending until
+// CommissioningComplete (matter.js FailsafeContext.ts:145-147 at effbe2151,
+// completeCommission → persistFabrics; chip
 // OperationalCredentialsCluster.cpp:507 at 043d5633,
 // AddNewPendingFabricWithOperationalKeystore).
 func TestOpcreds_RestartBeforeCommissioningComplete_RevertsAddNOC(t *testing.T) {
@@ -288,10 +288,10 @@ func testRestartKeepsFabric(t *testing.T, st restartStore) {
 	}
 }
 
-// TestOpcreds_RestartBeforeCommissioningComplete_RevertsUpdateNOC pins the
-// UpdateNOC half of R2-P1-core-01: a node that goes down between
-// UpdateNOC's first store write and CommissioningComplete comes back with
-// the operational identity and node id the update replaced.
+// TestOpcreds_RestartBeforeCommissioningComplete_RevertsUpdateNOC: a node
+// that goes down between UpdateNOC's first store write and
+// CommissioningComplete comes back with the operational identity and node
+// id the update replaced.
 func TestOpcreds_RestartBeforeCommissioningComplete_RevertsUpdateNOC(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {
@@ -334,7 +334,7 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 	}
 	_, _, _, _, total := updateWrites(t, -1)
 	// One: UpdateFabricCredentials, which marks the row pending with
-	// what it replaced (owner decision 36).
+	// what it replaced.
 	if total < 1 {
 		t.Fatalf("a clean UpdateNOC made %d store writes, want at least 1", total)
 	}
@@ -383,10 +383,10 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// TestOpcreds_RemoveFabricStoreFailureAfterLeaving pins R2-P1-core-11: a
-// RemoveFabric whose store removal fails after the fabric-leaving hook ran
-// — the Leave event is out, the fabric's subscriptions are flushed, and
-// the fabric stays — says so at error level, and the fabric is still served.
+// TestOpcreds_RemoveFabricStoreFailureAfterLeaving: a RemoveFabric whose
+// store removal fails after the fabric-leaving hook ran — the Leave event is
+// out, the fabric's subscriptions are flushed, and the fabric stays — says
+// so at error level, and the fabric is still served.
 func TestOpcreds_RemoveFabricStoreFailureAfterLeaving(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -435,13 +435,12 @@ type legacyMarker struct {
 }
 
 // TestOpcreds_LegacyMarkerRolledBackAtStart pins the one path left for a
-// database a release before v8 wrote in the middle of a commissioning
-// (owner decision 36): the upgrade marked every fabric row committed, and
-// the old marker names what was not. A start rolls back exactly what that
-// release's start rolled back — an AddNOC's fabric by its index (reported
-// by RolledBackFabrics), an intent-only AddNOC marker's fabric only when it
-// has no identity, an UpdateNOC's replaced credentials — and clears the
-// key.
+// database a release before v8 wrote in the middle of a commissioning: the
+// upgrade marked every fabric row committed, and the old marker names what
+// was not. A start rolls back exactly what that release's start rolled back
+// — an AddNOC's fabric by its index (reported by RolledBackFabrics), an
+// intent-only AddNOC marker's fabric only when it has no identity, an
+// UpdateNOC's replaced credentials — and clears the key.
 func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 	t.Parallel()
 	const addKey, updateKey = "operational_credentials.pending_noc", "operational_credentials.pending_noc_update"
@@ -551,10 +550,10 @@ func (s *vendorWriteStore) UpdateFabricVendorVerification(ctx context.Context, f
 	return s.restartStore.UpdateFabricVendorVerification(ctx, fabricIndex, u)
 }
 
-// TestOpcreds_LegacyUpdateRestoreWritesVendorAndVIDAtOnce (review finding
-// #143): the restore of a legacy UpdateNOC marker writes the vendor id and
-// the VID verification data in one write, both or neither. A refused write
-// fails the start and leaves the marker; the next start writes both.
+// TestOpcreds_LegacyUpdateRestoreWritesVendorAndVIDAtOnce: the restore of
+// a legacy UpdateNOC marker writes the vendor id and the VID verification
+// data in one write, both or neither. A refused write fails the start and
+// leaves the marker; the next start writes both.
 func TestOpcreds_LegacyUpdateRestoreWritesVendorAndVIDAtOnce(t *testing.T) {
 	t.Parallel()
 	const updateKey = "operational_credentials.pending_noc_update"

@@ -20,14 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestOTAForgetsADeletedNodeThatFailedToLoad holds R3-fsm-3801, the
-// unavailable-node half of R2-C2-fsm-2302: a node that failed to load —
-// its stored record has a commissionedAt that is not a timestamp — keeps
-// its stored address, and when the registry forgets it the update manager
-// forgets that address (logged ota.manager.node_deleted) and the consent
-// the host gave for it goes. Before the fix the unavailable node did not
-// carry the controller's per-node hooks, so startOTA's seed found no
-// address cell and NodeDeleted never ran for it.
+// TestOTAForgetsADeletedNodeThatFailedToLoad: a node that failed to load
+// — its stored record has a commissionedAt that is not a timestamp —
+// keeps its stored address, and when the registry forgets it the update
+// manager forgets that address (logged ota.manager.node_deleted) and the
+// consent the host gave for it goes. Before the fix the unavailable node
+// did not carry the controller's per-node hooks, so startOTA's seed found
+// no address cell and NodeDeleted never ran for it.
 func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2024 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package commissioner
 
@@ -222,7 +222,7 @@ func TestFlowRefusesAnInfoWithoutTheMaximum(t *testing.T) {
 }
 
 // TestFlowCumulativeTimeout: past the maximum cumulative failsafe a step's
-// success is a CommissioningTimeoutError (ControllerCommissioningFlow.ts:429-439), and the failsafe is
+// success is a CommissioningTimeoutError (ControllerCommissioningFlow.ts:430-439), and the failsafe is
 // disarmed (:477).
 func TestFlowCumulativeTimeout(t *testing.T) {
 	t.Parallel()
@@ -311,8 +311,8 @@ func TestFlowErrorClasses(t *testing.T) {
 // (expiryWait, ControllerCommissioningFlow.ts:1164, :1188 at effbe2151).
 // Found on a BLE-to-Thread pairing whose deadline passed in step 18: the
 // reset failed with "context canceled" and the device kept its fail-safe.
-// Since #5049 (pin lift db91886c, P1-D) such a step is the caller's cancel:
-// the expiry is still sent, and the cancel is what returns
+// Since #5049 (pin lift db91886c) such a step is the caller's cancel: the
+// expiry is still sent, and the cancel is what returns
 // (ControllerCommissioningFlow.ts:477-487 at effbe2151).
 func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 	t.Parallel()
@@ -500,10 +500,9 @@ func armRequest(req imRequest) (uint16, bool) {
 	return arm.ExpiryLengthSeconds, true
 }
 
-// TestFlowDisarmsFailsafeStartedNotAnswered (review II, R2-P0-rv-C01): the
-// disarm after an abort is owed from the moment the flow starts an
-// ArmFailSafe on the commissioning session, not from the device's answer
-// — a request under way may have armed the device, and the flow cannot
+// TestFlowDisarmsFailsafeStartedNotAnswered: the disarm after an abort is owed from the
+// moment the flow starts an ArmFailSafe on the commissioning session, not from the
+// device's answer — a request under way may have armed the device, and the flow cannot
 // know. connectedhomeip's cancel branch sends its ArmFailSafe(0) whatever
 // stage was cancelled (src/controller/CHIPDeviceController.cpp:2302-2330
 // at 043d5633; a failed stage goes to kCleanup whatever it was,
@@ -649,15 +648,15 @@ func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 	})
 }
 
-// TestFlowReconnectAbort (review II, R2-P0-rv-C02; reshaped by #5049,
-// pin lift db91886c, P1-D): the caller's context ending in the Reconnect
-// step — the flow's longest wait — is the cancel it is in any other step,
-// although the step wraps the transition's error in
-// ErrOperativeConnectionFailed: the expiry is bounded by canceledExpiryWait
-// from the cancel, skipped on a closed session, and the cancel's reason is
-// returned, not the step's error (ControllerCommissioningFlow.ts:477-487
-// at effbe2151). An error that only looks like the context's, on a context
-// that has not ended, stays the step's failure.
+// TestFlowReconnectAbort (reshaped by #5049, pin lift db91886c): the
+// caller's context ending in the Reconnect step — the flow's longest wait —
+// is the cancel it is in any other step, although the step wraps the
+// transition's error in ErrOperativeConnectionFailed: the expiry is bounded
+// by canceledExpiryWait from the cancel, skipped on a closed session, and
+// the cancel's reason is returned, not the step's error
+// (ControllerCommissioningFlow.ts:477-487 at effbe2151). An error that only
+// looks like the context's, on a context that has not ended, stays the
+// step's failure.
 func TestFlowReconnectAbort(t *testing.T) {
 	t.Parallel()
 	info := gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package node_test
 
@@ -135,13 +135,13 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 	// The session, registered on both sides by the hosts.
 	if err := prov.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := req.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -217,14 +217,14 @@ func TestCameraProviderLargeSignalOverTCP(t *testing.T) {
 	prov := cam.Server(wpdef.ClusterID).(*camera.Provider)
 	if err := prov.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
 	req := ctl.Server(wrdef.ClusterID).(*camera.Requestor)
 	if err := req.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}

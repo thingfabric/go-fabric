@@ -46,12 +46,12 @@ func readCoreFields(t *testing.T, cluster datatype.ClusterID, cmd datatype.Comma
 	return v
 }
 
-// TestCoreRequestsDecodeByDefinition (O6): every request of the
-// cluster/core servers but AddScene reaches its server as the generated
-// request its definition decoded — no hand reader, no HandForm — the
-// security clusters (AccessControl, OperationalCredentials,
-// GroupKeyManagement) included. The cases are the hand readers' former
-// cases: each field read, an optional field present and left out.
+// TestCoreRequestsDecodeByDefinition: every request of the cluster/core
+// servers but AddScene reaches its server as the generated request its
+// definition decoded — no hand reader, no HandForm — the security
+// clusters (AccessControl, OperationalCredentials, GroupKeyManagement)
+// included. The cases are the hand readers' former cases: each field
+// read, an optional field present and left out.
 func TestCoreRequestsDecodeByDefinition(t *testing.T) {
 	t.Parallel()
 	key := make([]byte, 16)

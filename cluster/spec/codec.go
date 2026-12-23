@@ -221,10 +221,9 @@ func DecodeFloat32(n Node) (float32, error) {
 }
 
 // DecodeFloat64 decodes a double-precision float. A NaN is decoded as it
-// arrives — matter.js's TlvNumber has no NaN check either (review II,
-// R2-P6-wire-1313) — and refused where a value is held to its type
-// (specserver.Elements.CheckValue); a request field is held to it by the request
-// gate, which refuses it only for a command stating a
+// arrives — matter.js's TlvNumber has no NaN check either — and refused where a
+// value is held to its type (specserver.Elements.CheckValue); a request field is
+// held to it by the request gate, which refuses it only for a command stating a
 // [RequestCheck.Refusal] (specserver.CheckRequest).
 func DecodeFloat64(n Node) (float64, error) {
 	if n.El.Type != tlv.TypeFloat4 && n.El.Type != tlv.TypeFloat8 {
@@ -490,8 +489,7 @@ func Bind[T any](id uint32, name string, mandatory bool, dst *T, d Decoder[T]) F
 // mandatory field that is absent rejected. A field whose tag occurs twice
 // is decoded twice and the last one wins, as matter.js's TlvObject decodes
 // it (a repeat throws only with preserveDataOrdering,
-// packages/types/src/tlv/TlvObject.ts:229-232 at effbe2151; review II,
-// R2-P6-wire-1313).
+// packages/types/src/tlv/TlvObject.ts:229-232 at effbe2151).
 func DecodeFields(n Node, what string, fields ...FieldSpec) error {
 	if n.El.Type != tlv.TypeStructure {
 		return wrongType("%s: payload is not a structure (type 0x%02X)", what, n.El.Type)

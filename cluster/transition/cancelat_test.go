@@ -63,7 +63,7 @@ func (m *markEngine) reported() int {
 // TestCancelAllAt: a cancel requested at a mark and carried out later ends
 // what ran at the mark — CancelAll where nothing started since — and
 // neither a transition a later command started nor anything after Close;
-// prepare runs only when the cancel does something (opus review F1, F4).
+// prepare runs only when the cancel does something.
 func TestCancelAllAt(t *testing.T) {
 	gradual := func(target float64) transition.Transition {
 		return transition.Transition{Attribute: attrLevel, Rate: 10, Target: target}

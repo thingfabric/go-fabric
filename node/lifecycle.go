@@ -47,9 +47,8 @@ func (h nodeHost) Running() bool { return h.n.devicesLive.Load() }
 // markDevicesLive sets what [nodeHost.Running] answers, under
 // deviceseam.Composing: an AddPart that moves a part of this node either
 // completed before the flip — the bridge's first snapshot reads the
-// moved tree — or sees the node running and is refused (R2-P6-fsm-2501,
-// decision 225). Start sets it before the bridge's start and clears it
-// when that fails.
+// moved tree — or sees the node running and is refused. Start sets it
+// before the bridge's start and clears it when that fails.
 func (n *Node) markDevicesLive(live bool) {
 	flip := func() { n.devicesLive.Store(live) }
 	if deviceseam.Composing == nil {
@@ -62,9 +61,8 @@ func (n *Node) markDevicesLive(live bool) {
 // AdmitParts implements [deviceseam.Host]: move runs under the
 // Aggregator's lock, so no Add or Batch call takes a key between the
 // check and the move; a key the set serves is [ErrDuplicateKey], as an Add
-// of it is (decisions 580, 599), and so is a key checked twice in one
-// move — the parts tree it adds holds the key twice, as an Add of such a
-// tree is refused (review II, R4-api-4790, decision 617).
+// of it is, and so is a key checked twice in one move — the parts tree it
+// adds holds the key twice, as an Add of such a tree is refused.
 func (h nodeHost) AdmitParts(move func(check func(key device.SourceKey) error) error) error {
 	a := h.n.agg
 	a.mu.Lock()
@@ -109,14 +107,14 @@ func (h nodeHost) NotifyReachable(ctx context.Context, key device.SourceKey, rea
 
 // Rename implements [deviceseam.Host]: the label is stored first, as a
 // controller's write of it is, and a refused store serves nothing and is
-// returned to the host (R2-P5-apidev-16). An assembled endpoint stores
-// and serves it in one locked step (bridge.Bridge.NotifyEndpointNodeLabel
-// → endpoint.Endpoint.SetNodeLabel, the node's EndpointState as its
+// returned to the host. An assembled endpoint stores and serves it in one
+// locked step (bridge.Bridge.NotifyEndpointNodeLabel →
+// endpoint.Endpoint.SetNodeLabel, the node's EndpointState as its
 // Persistence) and reports it to the subscriptions — one store write per
-// rename (decision 226). Before the node assembled the endpoint the label
-// is only stored, and the assembly restores it (Aggregator.snapshot); an
-// assembly that lands between that store and the second look serves it
-// through the bridge as well.
+// rename. Before the node assembled the endpoint the label is only
+// stored, and the assembly restores it (Aggregator.snapshot); an assembly
+// that lands between that store and the second look serves it through the
+// bridge as well.
 func (h nodeHost) Rename(ctx context.Context, key device.SourceKey, name string) error {
 	if ep := h.n.assembled(key); ep != nil {
 		return h.renameAssembled(ctx, key, ep.ID, name)
@@ -213,8 +211,8 @@ type BridgedDevice struct {
 	// Tags are the semantic tags its Descriptor serves in TagList, as a
 	// controller reads them; nil while the Descriptor serves no TagList —
 	// the default, and today every bridged endpoint's case: the assembler
-	// builds its Descriptor without the feature, which Apple's Matter
-	// stack refuses (cluster/core Descriptor.MatterRead).
+	// builds its Descriptor without the feature, for the finding with Apple
+	// Home at cluster/core Descriptor.MatterRead.
 	Tags []SemanticTag
 	// Labels are the entries of its FixedLabel LabelList, then of its
 	// UserLabel LabelList, each when the endpoint serves the cluster.

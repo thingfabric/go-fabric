@@ -9,11 +9,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestSweepAfterTheWatchStopped (review II, R2-P1-cam-b-05): a sweep asked
-// for after the watch stopped — a report hook already running when the
-// Service closed — starts no EndSession and adds no work behind the
-// stop's wait. Before, it added to the wait group after Close waited and
-// ended the camera's leftovers after Close returned.
+// TestSweepAfterTheWatchStopped: a sweep asked for after the watch stopped
+// — a report hook already running when the Service closed — starts no
+// EndSession and adds no work behind the stop's wait. Before, it added to
+// the wait group after Close waited and ended the camera's leftovers after
+// Close returned.
 func TestSweepAfterTheWatchStopped(t *testing.T) {
 	t.Parallel()
 	f, w, _, _ := newWatchFixture()

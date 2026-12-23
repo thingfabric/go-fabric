@@ -15,7 +15,7 @@ import (
 // a flood of PTRs to fresh instance names creates a cached name only for
 // the targets it solicits (at most speculativeTargetMax); the rest are
 // not created, so once the PTRs expire and the speculative targets are
-// pruned no name without a record stays (review II, R2-C2-bound-2151).
+// pruned no name without a record stays.
 func TestScannerPTRTargetsPastTheBoundAreNotCached(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -49,10 +49,8 @@ type Binding struct {
 	// saveOwed marks a list in memory the store does not hold: a removed
 	// fabric's drop whose save failed. The next drop (of any index, also
 	// one that finds nothing) and the next write that is not refused (also
-	// one that changes nothing, R4-store-4001; R5-store-5008) store the
-	// list, so a restart does not restore the removed fabric's entries
-	// (R3-store-3052).
-	// Guarded by writeMu.
+	// one that changes nothing) store the list, so a restart does not
+	// restore the removed fabric's entries. Guarded by writeMu.
 	saveOwed bool
 	// fabrics is BindingConfig.Fabrics or SetFabricSource's source, set
 	// without writeMu (fabricSourceBox).
@@ -166,8 +164,8 @@ const bindingMaxEntries = 4 * 16
 // leave every other fabric's write ResourceExhausted. Neither reference
 // bounds a fabric's share — connectedhomeip checks the table's total
 // alone (BindingCluster.cpp:101-102), matter.js has no bound — so this is
-// ahead of both (owner decision 134; review II, R2-P6-bound-1008). A
-// quarter of the table: four fabrics at their full share fill it.
+// ahead of both. A quarter of the table: four fabrics at their full share
+// fill it.
 const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
 
 // bindingInst is the definition (cluster/spec/binding, ADR 0013, from
@@ -210,8 +208,8 @@ type BindingConfig struct {
 	// a write's fabric against ([FabricSource]; the node passes its
 	// store). The server takes a request's write only for a fabric it
 	// lists, and refuses every request write without a source — fail
-	// closed, persisted or not (review II, R2-P6-store-1010, decision
-	// 158). nil keeps a source [Binding.SetFabricSource] gave.
+	// closed, persisted or not. nil keeps a source
+	// [Binding.SetFabricSource] gave.
 	Fabrics FabricSource
 }
 
@@ -261,15 +259,14 @@ func (b *Binding) Persist(ctx context.Context, cfg BindingConfig) error {
 // write is checked against ([BindingConfig.Fabrics] without Persist's
 // restore and store): the endpoint assembler hands its
 // [endpoint.Config.Fabrics] to every Binding it serves. A server without
-// a source refuses every request write — fail closed (review II,
-// R2-P6-store-1010, decision 158).
+// a source refuses every request write — fail closed.
 func (b *Binding) SetFabricSource(src FabricSource) {
 	b.fabrics.Store(&fabricSourceBox{src})
 }
 
 // fabricSourceBox holds a [FabricSource] for an atomic.Pointer: the
 // assembler sets it on every ClusterServers call, and it must not wait
-// behind a write's store call (review II, R2-P6-store-1010 round 4).
+// behind a write's store call.
 type fabricSourceBox struct{ src FabricSource }
 
 // fabricSource is the source the server checks writes against, nil for
@@ -362,8 +359,7 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
-// :1695 at effbe2151); only a save a fabric's drop still owes is made
-// (R4-store-4001).
+// :1695 at effbe2151); only a save a fabric's drop still owes is made.
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
@@ -385,7 +381,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 	if sameTargets(w.own(b.entries()), list) {
 		// Nothing to commit, but a save a drop owes is made now, as in
 		// replace's own equal branch: the saveOwed promise holds for every
-		// write, the controller's unchanged one included (R4-store-4001).
+		// write, the controller's unchanged one included.
 		b.writeMu.Lock()
 		defer b.writeMu.Unlock()
 		_ = b.settleOwedLocked(ctx) // stays owed, and is not this write's
@@ -441,8 +437,7 @@ func (w bindingWriter) apply(before, list []bindingdef.TargetStruct) ([]bindingd
 	// (src/app/clusters/bindings/BindingCluster.cpp:101-102 at 043d5633;
 	// a list ADD arrives here as the whole list). A write that does not
 	// grow the list is taken, so a list the host set past the bound
-	// still shrinks. Before, the list took any number of entries
-	// (review II, R2-P3-admin-04).
+	// still shrinks. Before, the list took any number of entries.
 	if len(after) > bindingMaxEntries && len(after) > len(before) {
 		return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
 	}
@@ -469,7 +464,7 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 	list = cloneTargets(list)
 	if w.request {
 		// The accessing fabric is the entries' fabric before the
-		// definition judges them (AttributeWriteResponse.ts:461-467).
+		// definition judges them (AttributeWriteResponse.ts:477-484).
 		for i := range list {
 			list[i].FabricIndex = w.fabric
 		}
@@ -491,9 +486,9 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 // writeSubject): the write replaces that fabric's entries only, each
 // stamped with the fabric index whatever it carried — matter.js injects
 // the session's fabric into every written struct
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:461-467)
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484)
 // — and a session without a fabric is refused with UNSUPPORTED_ACCESS
-// (:246-249). Without a request (a local writer) the list is replaced as
+// (:255-258). Without a request (a local writer) the list is replaced as
 // given.
 //
 // After the write commits, every [Binding.OnChange] observer is told the
@@ -538,7 +533,7 @@ func (b *Binding) store(ctx context.Context, build func(before []bindingdef.Targ
 	if sameTargets(before, after) {
 		// Nothing to commit; a save a drop owes is made now. Its failure
 		// keeps it owed and is not this write's: the write changed
-		// nothing (R3-store-3052).
+		// nothing.
 		_ = b.settleOwedLocked(ctx)
 		return nil, nil, nil
 	}
@@ -654,8 +649,8 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.At
 // whether or not the save succeeds, so a failed save still drops the
 // entries here (the Save function reports its own failure) and the save
 // stays owed: the next drop of any index, or the next write, stores the
-// list (R3-store-3052). The error is that save's. It is the one way a
-// fabric's entries leave the server.
+// list. The error is that save's. It is the one way a fabric's entries
+// leave the server.
 func (b *Binding) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	before, after, err := b.drop(ctx, fabricIndex)
 	b.notify(ctx, contract.OriginUnknown, before, after)
@@ -671,7 +666,7 @@ func (b *Binding) drop(ctx context.Context, fabricIndex datatype.FabricIndex) (b
 	if len(after) == len(before) {
 		// Nothing of the index in memory; a save an earlier drop owes is
 		// made now — the node drops an index again when a fabric is
-		// installed at it (R3-store-3052).
+		// installed at it.
 		if err := b.settleOwedLocked(ctx); err != nil {
 			return nil, nil, fmt.Errorf("core: Binding: owed save at dropping fabric %d: %w", fabricIndex, err)
 		}
@@ -701,10 +696,9 @@ var errBindingWriteRefused = errors.New("core: Binding write refused")
 // fabric list does not hold the fabric — removed while the write was on
 // its way, its removal's clear already run — or when the list cannot be
 // read (fail closed): the write would otherwise be kept under a removed
-// index (review II, R2-P6-store-1010, decision 158). A server without a
-// source — neither [BindingConfig.Fabrics] nor [Binding.SetFabricSource]
-// gave one — refuses every request write, persisted or not. writeMu is
-// held.
+// index. A server without a source — neither [BindingConfig.Fabrics] nor
+// [Binding.SetFabricSource] gave one — refuses every request write,
+// persisted or not. writeMu is held.
 func (b *Binding) fabricGoneLocked(ctx context.Context, fabric datatype.FabricIndex) error {
 	src := b.fabricSource()
 	if src == nil {
@@ -815,5 +809,5 @@ func (b *Binding) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ bindingdef.Host = (*Binding)(nil)

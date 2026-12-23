@@ -5,7 +5,7 @@
 // case_initiator.go's connectPeer, subscription_reestablish.go's
 // reestablishPeer, securechannel.go's caseSigma3Wait,
 // devicetype_validation.go, group_messaging.go's dispatch gate and
-// bdx_responder.go's protocol gate (phase 8 wave 2b, #602, decision 692).
+// bdx_responder.go's protocol gate (#602).
 
 package bridge
 
@@ -214,7 +214,7 @@ func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // TestGroupMessageFromANonInitiatorIsDroppedW2B2b: a group message whose
 // protocol header does not mark the initiator is dropped before its body
-// is read. Kills group_messaging.go:319 (guard off), which reads the
+// is read. Kills group_messaging.go:318 (guard off), which reads the
 // undecodable body and fails.
 func TestGroupMessageFromANonInitiatorIsDroppedW2B2b(t *testing.T) {
 	t.Parallel()
@@ -245,7 +245,7 @@ func (r *startedResponderW2B2b) HandleExchange(context.Context, bdx.Peer, bdx.Me
 // TestBDXGateLeavesOtherProtocolsW2B2b: a message of another protocol
 // that opens an exchange is left to the ordinary dispatch; a BDX message
 // that states the standard vendor id 0 opens a BDX exchange. Kills
-// bdx_responder.go:225 (&& → ||: the vendor clause).
+// bdx_responder.go:224 (&& → ||: the vendor clause).
 func TestBDXGateLeavesOtherProtocolsW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -252,7 +252,8 @@ func (w *PeerWakefulness) SetRequiresAwait(v bool) {
 // one step. A peer that reports its flip into LIT is awake at that moment.
 // matter.js makes both changes without an await in between, so its sustained
 // subscription, which the flip wakes, finds the peer awake and recreates at
-// once. With two calls here a
+// once. With two calls here a recreation could run between them and wait for a
+// peer that seems asleep.
 // Observers get the events in matter.js's order: the flip's, the mode
 // change, then the activity's. In Go they are delivered after both
 // changes, so an observer of the mode change already reads the activity

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package node_test
 
@@ -24,7 +24,7 @@ import (
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
 // session is established (src/app/server/CommissioningWindowManager.cpp:263
 // and :603-613 at 043d5633). A second PBKDFParamRequest earns no
-// PBKDFParamResponse (review II, R2-P3-pase-01, R2-P3-lan-dev-04).
+// PBKDFParamResponse.
 func TestNoNewPASEExchangeWhileAPASESessionExists(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, t.TempDir()+"/node.db")))

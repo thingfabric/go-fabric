@@ -63,10 +63,10 @@ func TestQueueCountsIn(t *testing.T) {
 	}
 }
 
-// TestQueueIsBounded holds R2-P6-bound-0209: a callback slower than the
-// events that enqueue behind it does not grow the queue without limit.
-// Past serialqueue.Bound queued callbacks the oldest queued one is dropped
-// and counted, its in-flight count released; the rest still run in order.
+// TestQueueIsBounded: a callback slower than the events that enqueue
+// behind it does not grow the queue without limit. Past serialqueue.Bound
+// queued callbacks the oldest queued one is dropped and counted, its
+// in-flight count released; the rest still run in order.
 func TestQueueIsBounded(t *testing.T) {
 	g := inflight.New("device 1")
 	q := serialqueue.New()
@@ -110,7 +110,7 @@ func TestQueueIsBounded(t *testing.T) {
 // TestQueueReportsWhatAnOverflowCost: when a queue that dropped callbacks
 // runs empty again, it logs how many the overflow episode dropped and how
 // many the queue dropped in all, so the host learns the whole count, not
-// only that dropping began (review II, R2-P6-bound-0209).
+// only that dropping began.
 func TestQueueReportsWhatAnOverflowCost(t *testing.T) {
 	q := serialqueue.New()
 	var logged bytes.Buffer
@@ -144,11 +144,10 @@ func TestQueueReportsWhatAnOverflowCost(t *testing.T) {
 	}
 }
 
-// TestQueueExemptCallbacksAreNeverDropped (review II, R4-err-4751,
-// decision 615): a callback queued with EnqueueExempt survives a full
-// queue — it is not dropped at the bound, not counted against it, and
-// runs in its place in the order, the droppable callbacks around it
-// dropped and counted as before.
+// TestQueueExemptCallbacksAreNeverDropped: a callback queued with
+// EnqueueExempt survives a full queue — it is not dropped at the bound,
+// not counted against it, and runs in its place in the order, the
+// droppable callbacks around it dropped and counted as before.
 func TestQueueExemptCallbacksAreNeverDropped(t *testing.T) {
 	g := inflight.New("device 1")
 	q := serialqueue.New()

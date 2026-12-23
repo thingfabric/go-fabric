@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package subscription_test
 
@@ -287,7 +287,7 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // subscription, terminated, whichever peer holds it, and leaves every other
 // fabric's alone — connectedhomeip's eviction from the requesting fabric
 // (src/app/InteractionModelEngine.cpp:1358-1367, the oldest :1240-1247 at
-// 043d5633); review II, R2-P3-admin-03, owner decision 53.
+// 043d5633);
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
@@ -1136,9 +1136,8 @@ func TestManager_ClosePeer_DecrementsFabricQuota(t *testing.T) {
 // when the floor ends: one reporter call, carrying both, and no second
 // report a tick or a floor later. matter.js ServerSubscription.ts:543-560
 // at effbe2151 (#sendUpdate takes the attribute filter and the events'
-// minimum number in one pass). Until review II (W2-conc-04, W2-conc-05)
-// the Critical event went out inside the floor and the attribute a floor
-// after it.
+// minimum number in one pass). Earlier the Critical event went out inside
+// the floor and the attribute a floor after it.
 func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	t.Parallel()
 	// Reporter counts how many attribute-report calls arrive.
@@ -1285,8 +1284,7 @@ func TestSubscribe_PostClampNoInversion_Succeeds(t *testing.T) {
 
 // TestStartStop_Idempotent starts the engine twice and stops it twice:
 // both Stops return once the engine has drained, with the context still
-// live, so it is Stop that ends the tick loop (review II,
-// R2-P5-tassert-05).
+// live, so it is Stop that ends the tick loop.
 func TestStartStop_Idempotent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -1353,11 +1351,10 @@ func TestStart_TickLoop_ReporterFires(t *testing.T) {
 		defer m.Stop()
 
 		// MaxIntervalCeiling = 1 s is granted as 2 s, matter.js's minimum
-		// interval, and the heartbeat cadence is not below it either
-		// (review II, R2-P4-imread-11): the engine reports once
-		// now-lastReport >= 2 s from the admission stamp. The tick one
-		// interval before the deadline must stay silent, the tick at the
-		// deadline must fire.
+		// interval, and the heartbeat cadence is not below it either: the
+		// engine reports once now-lastReport >= 2 s from the admission stamp.
+		// The tick one interval before the deadline must stay silent, the tick
+		// at the deadline must fire.
 		time.Sleep(2*time.Second - tick)
 		synctest.Wait()
 		select {

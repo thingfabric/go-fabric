@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -17,15 +17,15 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestChunkStatusResponseTimeoutSumsBothDirections (review II,
-// R2-P1-req2-12): the bound on a chunk's StatusResponse is matter.js's
-// maximum peer response time for a UDP session (MRP.ts:100-108 at
-// effbe2151): the peer's retransmission schedule, plus this node's own —
-// its intervals, active at first and idle once the wait passes its active
-// threshold (:198-224) — plus the expected processing time and the
-// buffer. The peer's interval is the default idle 500 ms here (no session
-// resolver); each schedule is five sends at margin 1.1 and full jitter
-// 1.25, growing by 1.6 from the second retransmission.
+// TestChunkStatusResponseTimeoutSumsBothDirections: the bound on a
+// chunk's StatusResponse is matter.js's maximum peer response time for a
+// UDP session (MRP.ts:100-108 at effbe2151): the peer's retransmission
+// schedule, plus this node's own — its intervals, active at first and
+// idle once the wait passes its active threshold (:198-224) — plus the
+// expected processing time and the buffer. The peer's interval is the
+// default idle 500 ms here (no session resolver); each schedule is five
+// sends at margin 1.1 and full jitter 1.25, growing by 1.6 from the
+// second retransmission.
 func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -76,7 +76,7 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 
 // TestChunkStatusResponseTimeoutDefaultsZeroIntervals: a zero local idle,
 // active interval or active threshold is unset and takes its default, so
-// the bound equals the one with the defaults stated (R2-P6-bound-0813).
+// the bound equals the one with the defaults stated.
 func TestChunkStatusResponseTimeoutDefaultsZeroIntervals(t *testing.T) {
 	t.Parallel()
 	bound := func(si sessionparams.Intervals) time.Duration {
@@ -106,7 +106,7 @@ func TestChunkStatusResponseTimeoutDefaultsZeroIntervals(t *testing.T) {
 
 // TestMaxScheduleTimeLeavesActiveOnlyPastTheThreshold: the schedule stays
 // on the active interval while the wait has reached the threshold exactly
-// and goes idle only once it passes it (R2-P6-bound-0813).
+// and goes idle only once it passes it.
 func TestMaxScheduleTimeLeavesActiveOnlyPastTheThreshold(t *testing.T) {
 	t.Parallel()
 	idle, active := 500*time.Millisecond, 300*time.Millisecond
@@ -129,12 +129,12 @@ func (p scheduledPeer) PeerMRPSchedule(datatype.SessionID) (operational.PeerSche
 	return operational.PeerSchedule(p), true
 }
 
-// TestChunkStatusResponseTimeoutSumsThePeersSchedule (review II,
-// F-db021da0-13): with the session lookup stating the peer's whole MRP
-// schedule, the peer term is matter.js's maxResponseTimeOf over it — on
-// the active interval while the peer was active at the send and the wait
-// has not passed its active threshold, on the idle interval after — not
-// the one base interval the peer had at the send summed throughout.
+// TestChunkStatusResponseTimeoutSumsThePeersSchedule: with the session
+// lookup stating the peer's whole MRP schedule, the peer term is
+// matter.js's maxResponseTimeOf over it — on the active interval while
+// the peer was active at the send and the wait has not passed its active
+// threshold, on the idle interval after — not the one base interval the
+// peer had at the send summed throughout.
 func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 	t.Parallel()
 	const (

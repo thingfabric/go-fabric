@@ -16,7 +16,7 @@ import (
 // the CASE initiator is bound to its UDP route under the rule every bound
 // session follows — it never moves between transports — so a message of
 // the session that arrives over a connection before the peer's first one
-// does not rebind it there (review II, R2-P6-conc-0314).
+// does not rebind it there.
 func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

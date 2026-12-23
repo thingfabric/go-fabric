@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -38,13 +38,12 @@ func (d *versionedRecorder) CurrentDataVersion(context.Context, datatype.Endpoin
 	return datatype.DataVersion(d.version), true
 }
 
-// TestWriteParity_DataVersionZeroIsCompared (review II, R2-P2-ctr-06): a
-// DataVersion that is present is compared whatever its value, 0 included —
-// matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
-// at effbe2151 (`if (version !== undefined && version !== cluster.version) … DataVersionMismatch`),
-// connectedhomeip src/app/WriteHandler.cpp:817-825
-// at 043d5633 (`if (aPath.mDataVersion.HasValue())`). A cluster whose version is 0
-// accepts a write that names 0.
+// TestWriteParity_DataVersionZeroIsCompared: a DataVersion that is present is compared whatever its
+// value, 0 included — matter.js
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at effbe2151 (`if (version
+// !== undefined && version !== cluster.version) … DataVersionMismatch`), connectedhomeip
+// src/app/WriteHandler.cpp:817-825 at 043d5633 (`if (aPath.mDataVersion.HasValue())`). A cluster
+// whose version is 0 accepts a write that names 0.
 func TestWriteParity_DataVersionZeroIsCompared(t *testing.T) {
 	t.Parallel()
 	// BasicInformation NodeLabel: writable, not timed.

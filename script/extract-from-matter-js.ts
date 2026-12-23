@@ -131,8 +131,8 @@ out.matter.sourceCommit = sourceCommit();
 // difference is this script's own copy in the tree (and the form esbuild
 // transpiles it to, beside it). What git ignores — the build output the
 // model is imported from — is not seen here: make generate-matter-schema
-// builds packages/model at the checkout's HEAD before it runs this script
-// (review II S-12); a run by hand builds it first as the usage block at the
+// builds packages/model at the checkout's HEAD before it runs this script;
+// a run by hand builds it first as the usage block at the
 // end says.
 function sourceCommit(): string {
     const git = (args: string) => execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -906,7 +906,7 @@ console.log(JSON.stringify(out, null, 2));
 //
 // Then regenerate everything that reads it — the schema tables, the cluster
 // definitions and the device types (go generate ./schema/... runs only the
-// first, and cluster/spec and device/ would stay stale, R2-P6-doc-2718):
+// first, and cluster/spec and device/ would stay stale):
 //
 //   cd <go-fabric> && go run ./script/generate_matter_schema.go && \
 //       gofumpt -w schema/ && go run ./script/clustergen && go run ./script/devicegen

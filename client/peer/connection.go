@@ -145,8 +145,8 @@ func (p *Peer) initiateConnection(opts ConnectOptions) (*connection, error) {
 	}
 	// A session that a process adopted since the caller looked — the
 	// process has already ended — answers the caller: no second CASE
-	// handshake. The check runs under the lock that adopting a session takes
-	// (W4-ctlnet-04).
+	// handshake. The check runs under the lock that adopting a session
+	// takes.
 	if p.liveSessionLocked(transports) {
 		return nil, nil //nolint:nilnil // documented: no process is needed
 	}

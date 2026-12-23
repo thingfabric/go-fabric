@@ -31,12 +31,11 @@ func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent diaglogsd
 	return c.dlCollector.StartLogCollection(ctx, intent)
 }
 
-// TestDiagLogsBDX_QuiesceCancelsTheStartingCollection (review II,
-// R4-conc-4155): a MatterClose that lands while the collector starts
-// the collection cancels the context the collector was called with — the
-// transfer's — so the start ends cancelled, the command is Denied and the
-// quiesce returns, instead of waiting for a whole transfer it never
-// cancelled.
+// TestDiagLogsBDX_QuiesceCancelsTheStartingCollection: a MatterClose that
+// lands while the collector starts the collection cancels the context the
+// collector was called with — the transfer's — so the start ends
+// cancelled, the command is Denied and the quiesce returns, instead of
+// waiting for a whole transfer it never cancelled.
 func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 	t.Parallel()
 	c := &dlStartHoldA2{

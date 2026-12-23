@@ -16,11 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestRotateUniqueIDsIsPerNode (review #25, K4): Config.RotateUniqueIDs is
-// a node's own setting, not the process's. Three nodes of one identity run
-// in one process: the one without rotation serves the stable derived
-// UniqueID and pins it, each rotating one serves another value of its own
-// and pins nothing — and the same holds for a bridged endpoint's UniqueID.
+// TestRotateUniqueIDsIsPerNode: Config.RotateUniqueIDs is a node's own
+// setting, not the process's. Three nodes of one identity run in one
+// process: the one without rotation serves the stable derived UniqueID and
+// pins it, each rotating one serves another value of its own and pins
+// nothing — and the same holds for a bridged endpoint's UniqueID.
 func TestRotateUniqueIDsIsPerNode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

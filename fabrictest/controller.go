@@ -31,7 +31,7 @@ import (
 
 // DefaultFabricID is the fabric a controller of the site administers when
 // its options name none — matter.js MockSite.addController's admin fabric
-// id 1 (mock-site.ts:112).
+// id 1 (mock-site.ts:117-120).
 const DefaultFabricID datatype.FabricID = 1
 
 // ControllerOptions configures [Site.AddController].
@@ -311,7 +311,7 @@ func (c *Controller) Index() int { return c.index }
 
 // Addr is the controller's UDP address. The site's resolver reads it from
 // the devices' goroutines, also while [Controller.Restart] replaces the
-// controller (R2-P6-conc-2509).
+// controller.
 func (c *Controller) Addr() *net.UDPAddr {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -381,8 +381,7 @@ type CommissionOptions struct {
 // With a fake site clock it runs under [Site.Run] and the wait under
 // [Site.Eventually].
 func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionOptions) (*Pair, error) {
-	// One stack for the whole call, read under the lock a Restart takes
-	// (R2-P6-conc-2509).
+	// One stack for the whole call, read under the lock a Restart takes.
 	c.mu.RLock()
 	fabric, com, set := c.fabric, c.com, c.set
 	c.mu.RUnlock()
@@ -420,8 +419,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 // The fabric is told by the controller's compressed fabric id, as the
 // device stores it: every controller defaults to one node id, so peer and
 // local node ids alone match a session on another controller's fabric of
-// the same device (review II, R2-C2-test-2503; the class of
-// R2-P6-test-2514, [Pair.Grant]).
+// the same device ([Pair.Grant]).
 func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNodeID datatype.NodeID) error {
 	c.mu.RLock()
 	controllerNodeID := c.opts.NodeID
@@ -483,7 +481,7 @@ type PairOptions struct {
 }
 
 // pairTimeout bounds the commissioning of [Site.CommissionedPair] —
-// MockSite.addCommissionedPair's 90 s (mock-site.ts:156), on the wall clock.
+// MockSite.addCommissionedPair's 90 s (mock-site.ts:170), on the wall clock.
 const pairTimeout = 90 * time.Second
 
 // UncommissionedPair adds a controller and a device without commissioning

@@ -34,8 +34,7 @@ import (
 // #validatePresetWriteRequest (:1834-1960), #normalizePresets (:1985-2009)
 // and #validatePresetCommit (:2016-2064), handleSetActivePresetRequest /
 // setActivePresetRequest with #applyPresetSetpoints (:512-556) and the
-// Presets accessor over
-// persistedPresets (:3169-3213).
+// Presets accessor over persistedPresets (:3169-3213).
 
 // ErrPresets reports a ThermostatConfig whose presets the server refuses:
 // a NumberOfPresets or PresetTypes outside their constraints, configured
@@ -150,7 +149,7 @@ func (s *ThermostatServer) presetRules() presetRules {
 // keeps those apart (#presetsIn, ThermostatServer.ts:1818-1829); no list seen
 // here carries one. Preset by preset the handle is checked first, then
 // the scenario and whether its type takes a name, then the total and
-// per-scenario counts, then the duplicate name (:1897-1919), so an unknown
+// per-scenario counts, then the duplicate name (:1861-1927), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for a
 // full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool) error {
@@ -254,10 +253,10 @@ func nameJSON(n *string) string {
 // normalizePresetCommit is matter.js #normalizePresets and
 // #validatePresetCommit (ThermostatServer.ts:1985-2009, :2016-2064 at
 // effbe2151), which the stored write runs one after the other (:1774-1775):
-// it issues a handle to every preset lacking one,
-// resolves a null BuiltIn — false for a seed or a new preset, the stored
-// preset's value otherwise — and refuses the removal of a built-in preset
-// and of the active preset. presets is normalised in place.
+// it issues a handle to every preset lacking one, resolves a null BuiltIn —
+// false for a seed or a new preset, the stored preset's value otherwise — and
+// refuses the removal of a built-in preset and of the active preset. presets is
+// normalised in place.
 func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {
@@ -321,7 +320,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 		return fmt.Errorf("thermo: save presets: %w", err)
 	}
 	// Every caller stores the pair it saved before it releases persist:
-	// the store is at memory again (R3-store-3253).
+	// the store is at memory again.
 	s.presetsBehind = false
 	return nil
 }
@@ -542,7 +541,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	s.mu.Lock()
 	if s.activePresetHandle == nil || s.occupiedLocked() == unoccupied {
 		// Nothing ends; a pair an earlier clear could not save is saved
-		// now (R3-store-3253).
+		// now.
 		presets, active := s.presets, s.activePresetHandle
 		s.mu.Unlock()
 		var err error

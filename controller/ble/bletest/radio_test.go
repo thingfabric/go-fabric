@@ -167,7 +167,7 @@ func TestRadio(t *testing.T) {
 // TestRadioAcceptsOneAtATime: centrals that connect at once reach the
 // node's accept one at a time, as contract.GATTService.Serve promises; and
 // Serve does not return while an accept runs, nor accepts once it
-// returned (review II, R2-P6-conc-2051).
+// returned.
 func TestRadioAcceptsOneAtATime(t *testing.T) {
 	t.Parallel()
 	per := &bletest.Peripheral{Address: "AA:BB:CC:00:00:51"}
@@ -252,7 +252,7 @@ func TestRadioAcceptsOneAtATime(t *testing.T) {
 // context — and accepted once Serve runs, as contract.GATTService.Serve
 // obliges (the node registers, advertises and serves on another
 // goroutine, bridge/ble.go); a radio with no registration, or whose
-// service's Serve returned, refuses at once (review II P3b-R, candidate 4).
+// service's Serve returned, refuses at once.
 func TestRadioHoldsAConnectUntilServed(t *testing.T) {
 	t.Parallel()
 	per := &bletest.Peripheral{Address: "AA:BB:CC:00:00:52"}

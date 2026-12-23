@@ -21,7 +21,7 @@ import (
 
 func TestDebugReplyError_NilError_IsNoop(t *testing.T) {
 	t.Parallel()
-	// nil error → must not log, must not panic (review II, R2-P5-tassert-05).
+	// nil error → must not log, must not panic.
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1234}}

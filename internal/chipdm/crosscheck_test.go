@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chipdm
 
@@ -137,6 +137,8 @@ func TestChipDataModelCrosscheck(t *testing.T) {
 		t.Errorf("compared %d of %d clusters and %d of %d device types",
 			res.Compared["cluster"], len(ours.Clusters), res.Compared["deviceType"], len(ours.DeviceTypes))
 	}
+
+	t.Logf("provisional in CHIP's model: %s", strings.Join(res.Provisional, ", "))
 
 	block := ReportInput{
 		Snapshot:       info,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -205,9 +205,8 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 // chunked — a REPLACE with the empty list, then one ADD (ListIndex null)
 // per entry over several WriteRequest messages — and the list reads back
 // with three entries; the controller's own Debug line counts the
-// messages, the step's evidence (owner decision C-21). Each ADD is decoded
-// with the definition's entry type, as matter.js decodes it with the
-// list's elementSchema
+// messages, the step's evidence. Each ADD is decoded with the definition's
+// entry type, as matter.js decodes it with the list's elementSchema
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
 // effbe2151); before, the daemon answered every ADD CONSTRAINT_ERROR.
 func TestUnitTestingListAppend(t *testing.T) {

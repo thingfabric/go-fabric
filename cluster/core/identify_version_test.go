@@ -14,9 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// TestIdentifyCommandAdvancesTheVersionOnChangeOnly (review II,
-// R2-P6-err-1213): the Identify command advances DataVersion when
-// IdentifyTime moves, as the write does, and not for the held value.
+// TestIdentifyCommandAdvancesTheVersionOnChangeOnly: the Identify
+// command advances DataVersion when IdentifyTime moves, as the write
+// does, and not for the held value.
 func TestIdentifyCommandAdvancesTheVersionOnChangeOnly(t *testing.T) {
 	t.Parallel()
 	i := mustNew(core.NewIdentify(core.IdentifyConfig{}))
@@ -45,9 +45,8 @@ func (b *blockingIdentify) MatterIdentify(context.Context, uint16) error {
 
 func (*blockingIdentify) MatterTriggerEffect(context.Context, uint8, uint8) error { return nil }
 
-// TestIdentifyWaitForTheQueueHonoursTheContext (review II, R2-P6-err-1213):
-// a request waiting behind a host handler that does not return gives up
-// with its context.
+// TestIdentifyWaitForTheQueueHonoursTheContext: a request waiting behind a
+// host handler that does not return gives up with its context.
 func TestIdentifyWaitForTheQueueHonoursTheContext(t *testing.T) {
 	t.Parallel()
 	h := &blockingIdentify{entered: make(chan struct{}, 1), release: make(chan struct{})}

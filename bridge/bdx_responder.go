@@ -55,14 +55,14 @@ type bdxRouting struct {
 // least recently active one ends. matter.js keeps at most 30 non-closed
 // exchanges per secure session (packages/protocol/src/protocol/ExchangeManager.ts:62,
 // :587-604 at effbe2151); the retransmit table keeps the same bound per
-// session ([secureExchangeLimit]). Review II, R2-P6-bound-0307.
+// session ([secureExchangeLimit]).
 const maxExchangesPerSession = 30
 
 // boundSessionExchanges ends the least recently active exchanges of
 // sessionID, never keep — the one just opened — while the session holds
 // more than [maxExchangesPerSession] open exchanges, the ones the peer opened
-// for BDX and the ones this node opened. An ended
-// exchange's Receive and Send return [ErrExchangeClosed].
+// for BDX and the ones this node opened. An ended exchange's Receive and Send
+// return [ErrExchangeClosed].
 func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initiatedSecureExchange) {
 	for {
 		var (
@@ -91,9 +91,9 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 }
 
 // endSessionExchanges ends every exchange of the secure session sessionID, the
-// session having closed: a pending Receive and every
-// later Send return [ErrExchangeClosed], and a later session given the same
-// id finds none of them (review II, R2-P6-sec-0302).
+// session having closed: a pending Receive and every later Send return
+// [ErrExchangeClosed], and a later session given the same id finds none of
+// them.
 func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
 	for _, ex := range onSession(&b.bdx.exchanges, sessionID) {
 		ex.fail(errExchangeSessionGone)
@@ -104,7 +104,6 @@ func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
 // (sessionID, exchangeID) because a message it sent was given up: its
 // responder's Receive returns at once instead of at the transfer's idle
 // timeout, as one this node opened does ([Bridge.handleInitiatedPeerLoss]);
-// review II, R2-P6-bound-0307.
 func (b *Bridge) failRespondedExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	if ex, ok := b.bdx.exchanges.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID}); ok {
 		ex.fail(mrp.ErrMaxRetransmissionsReached)
@@ -199,7 +198,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	msg := bdx.Message{ProtocolID: proto.ProtocolID, Opcode: proto.Opcode, Payload: append([]byte(nil), payload...)}
 	sess, live := b.sessionNow(hdr.SessionID)
 	// An exchange of a session that closed, whose id names another session now,
-	// is not this message's; the message is that session's (R2-P6-sec-0302).
+	// is not this message's; the message is that session's.
 	if ex, ok := b.bdx.exchanges.Load(key); ok && ex.boundTo(sess, live) {
 		if !ex.enqueue(msg) && !ex.ended() {
 			b.logger.DebugContext(ctx, "matter.exchange.bdx.overflow",
@@ -215,7 +214,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 		// No session under the id at this look: no exchange is opened,
 		// so none is ever stored without the session object it belongs
 		// to ([initiatedSecureExchange.boundTo] would take it as bound to
-		// any session; R2-P6-sec-0302).
+		// any session).
 		return false
 	}
 	peer, ok := b.bdxPeer(hdr.SessionID)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package schema_test
 
@@ -74,7 +74,7 @@ func TestCommandLargeMessageMatchesSnapshot(t *testing.T) {
 		for _, m := range c.Commands {
 			// The effective direction, as the generator selects request
 			// commands (commandDirection): a derived cluster's override
-			// states none of its own (R2-P6-sec-2701).
+			// states none of its own.
 			dir := m.Direction
 			if m.Effective != nil && m.Effective.Direction != "" {
 				dir = m.Effective.Direction

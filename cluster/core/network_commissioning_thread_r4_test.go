@@ -14,13 +14,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestThreadExpiryWithNoNetworkLeftClearsLast (R4-par-4002): the fail-safe's
-// expiry clears LastNetworkingStatus, LastNetworkID and LastConnectErrorValue
-// whenever no network is left after the revert — not only when the window
-// took an empty backup. A border router without a dataset whose window saw
-// only a ScanNetworks (which sets LastNetworkingStatus and takes no backup)
-// kept the scan's status before. The three are reported when one of them
-// held a value; an expiry that finds them null reports none of them.
+// TestThreadExpiryWithNoNetworkLeftClearsLast: the fail-safe's expiry clears
+// LastNetworkingStatus, LastNetworkID and LastConnectErrorValue whenever no
+// network is left after the revert — not only when the window took an empty
+// backup. A border router without a dataset whose window saw only a
+// ScanNetworks (which sets LastNetworkingStatus and takes no backup) kept the
+// scan's status before. The three are reported when one of them held a value;
+// an expiry that finds them null reports none of them.
 func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

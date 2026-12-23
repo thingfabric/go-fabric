@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/node/server/ServerSubscription.ts (matter.js) — pin lifts are followed function by function.
+
 package subscription
 
 import (
@@ -36,8 +38,7 @@ type Subscription struct {
 	reporting atomic.Bool
 	// reportEnded, when non-nil, is closed when the reporting flag clears
 	// or the subscription closes ([Subscription.endReport]): a flush that
-	// waits for the report in flight wakes on it (review II,
-	// R2-P6-bound-0517). Guarded by mu.
+	// waits for the report in flight wakes on it. Guarded by mu.
 	reportEnded chan struct{}
 	// ID is the bridge-allocated 32-bit subscription identifier
 	// returned in SubscribeResponse (Matter §8.5.3.1).
@@ -95,7 +96,8 @@ type Subscription struct {
 	lastReport time.Time
 	// deferredUntil holds every report that carries data until then
 	// (DelayReportData, [Subscription.DeferReports]); a keep-alive is not
-	// held.
+	// held, the one a failed report owes included
+	// (BD-Matter-DelayReportData-OwedKeepAlive).
 	deferredUntil time.Time
 	pendingDirty  map[im.ConcreteAttributePath]struct{}
 	// pendingLinks are the contexts of the changes that marked
@@ -105,7 +107,7 @@ type Subscription struct {
 	pendingLinks []context.Context
 	// owedPaths are the attribute paths of a failed update
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
-	// they do not ask for (review II, F-db021da0-3).
+	// they do not ask for.
 	owedPaths map[im.ConcreteAttributePath]struct{}
 	// failedRequeues moves with every requeue of a failed update, twice for one
 	// that carried events; the count of failed updates is the sender's. A flush that
@@ -174,8 +176,8 @@ func (s *Subscription) covered(changed []im.ConcreteAttributePath) []im.Concrete
 
 // maxReportLinks bounds the links one report keeps
 // ([Subscription.markDirty]): the first changes since the last
-// report, so a burst of changes costs a bounded span, not one link each
-// (concept v16 §E).
+// report, so a burst of changes costs a bounded span, not one link
+// each.
 const maxReportLinks = 8
 
 // markDirty records that the paths of one change have a value to report. Each of
@@ -213,15 +215,9 @@ func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...cont
 //	if sendInterval < subscriptionMinInterval:   // the publisher's, 2 s by default
 //	    sendInterval = subscriptionMinInterval
 //
-// The previous 5 s hard cap was an empirical workaround for a
-// chip-tool `ExchangeContext` timeout observed at ~10.45 s — the
-// audit found the workaround generates ~10× more wire traffic than
-// matter.js for typical Apple subscription cadences (Apple
-// negotiates ~max=60, so 48 s vs 5 s = ~10× delta) and likely
-// triggers Apple's MTRDevice flood-protection heuristic. The proper
-// fix for the chip exchange timeout is the per-chunk
-// IM:StatusResponse wait applied separately; every chunk's StatusResponse
-// resets the exchange's MRP timer.
+// For a MaxInterval of 60 s that is a report every 48 s. A long report does
+// not need a shorter interval to keep the peer's exchange alive: every
+// chunk waits for its StatusResponse, which resets the exchange's MRP timer.
 //
 // The MaxInterval it follows from has no random part. matter.js adds one, up to
 // 10 s by default, to the value it grants, so that devices powered on together
@@ -241,10 +237,8 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 
 	send := maxInt / 2
 	if send < time.Minute {
-		// matter.js: if half-interval is under 1 minute (most Apple
-		// Home subscriptions negotiate ~60 s max), use 0.8 ×
-		// maxInterval so two retransmit attempts fit inside one
-		// publisher cycle.
+		// matter.js: if half-interval is under 1 minute, use 0.8 × maxInterval
+		// so two retransmit attempts fit inside one publisher cycle.
 		eighty := time.Duration(float64(maxInt) * 0.8)
 		floor := time.Duration(s.MinIntervalFloor) * time.Second
 		send = max(floor, eighty)
@@ -267,7 +261,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	// Final clamp: never below the requested MinIntervalFloor
 	// (commissioner-side rate limit) and never below matter.js's minimum
 	// interval of 2 s (ServerSubscription.ts:288-293 at effbe2151,
-	// #determineSendingIntervals; review II, R2-P4-imread-11).
+	// #determineSendingIntervals).
 	floor := time.Duration(s.MinIntervalFloor) * time.Second
 	if send < floor {
 		send = floor
@@ -363,8 +357,8 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // mMinTimestamp = now + minInterval (reporting/ReportScheduler.h:141-147),
 // it is reportable only from then (:120-125), a dirty handler inside the
 // floor is scheduled for its end (ReportSchedulerImpl.cpp:190-204), and an
-// urgent event waits too (reporting/Engine.cpp:1234). Owner decision 144
-// keeps chip's floor (review II, F-db021da0-4, R2-P6-par-0779).
+// urgent event waits too (reporting/Engine.cpp:1234)
+// (BD-chip-SubscriptionFloorAfterPriming).
 func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Lock()
 	s.priming = false
@@ -381,7 +375,7 @@ func (s *Subscription) EndPriming(now time.Time) {
 // is owed.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:435-441
 // at effbe2151 (activate). A priming report that carried no event does not
-// call it. Review II, R2-P1-req2-03.
+// call it.
 func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -496,7 +490,7 @@ func (s *Subscription) dueIn(now time.Time) time.Duration {
 // that resends at once what a report on a session the subscription left
 // owed ([Subscription.takeLeftSessionResend]): it takes the owed data
 // whatever MinIntervalFloor, unless a deferral holds it, and carries the
-// keep-alive the failed report owed.
+// keep-alive the failed report owed whether or not one does.
 func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend bool) (work dueWork, due bool) {
 	takeData := flush
 	if !flush {
@@ -535,10 +529,12 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 
 // takeLeftSessionResend is asked after each send: did it fail only because the
 // subscription moved to another session meanwhile (leftSessionRequeue)? Then
-// it
-// carried the keep-alive owes it to the resend. The resend is held by a
-// deferral as any report is: then the owed data asks for the report the
-// deferral's end lets through.
+// what it carried is resent, and a keep-alive it carried is owed to the
+// resend. A deferral holds the owed data as any data: it asks for the report the
+// deferral's end lets through. The owed keep-alive leaves at once, without the
+// data, where matter.js holds the two together: the peer has not heard from the
+// subscription since the report before the failed one, and the deferral's end is
+// counted from the failed one (BD-Matter-DelayReportData-OwedKeepAlive).
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
 // :569-577 at effbe2151 (sentOn !== this.session: #requeueUpdate,
@@ -592,7 +588,7 @@ func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 // effbe2151): the request's paths in order
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:88-100),
 // each walked as the priming report walks it — a deterministic order, the
-// priming report's (review II, R2-P4-imread-10).
+// priming report's.
 func (s *Subscription) takeDirtyLocked() []im.ConcreteAttributePath {
 	if len(s.pendingDirty) == 0 {
 		return nil
@@ -600,7 +596,7 @@ func (s *Subscription) takeDirtyLocked() []im.ConcreteAttributePath {
 	// Each path's first request-path index is taken once per drain, not in
 	// every comparison: the sort runs under s.mu, which every markDirty
 	// waits on, and a linear scan per comparison cost tens of
-	// milliseconds for a large subscription (review II, R2-P6-bound-0507).
+	// milliseconds for a large subscription.
 	type ranked struct {
 		path  im.ConcreteAttributePath
 		index int
@@ -700,7 +696,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // — #prepareDataUpdate is called by the change handler (:383-385), an
 // urgent event (:399-401) and the send-interval timer (:484-488), not
 // there. It reported the retry once MinIntervalFloor had elapsed since the
-// failed report (review II, F-db021da0-3).
+// failed report.
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -720,7 +716,7 @@ func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 // session's close ended its wait, the peer did nothing wrong: the events
 // are owed again the same way, but no failed update is counted, so a
 // flush that waited for the report still sends what the subscription
-// owes (review II, R2-P7-req-06, decision 274).
+// owes.
 func (s *Subscription) RequeueAbortedEvents(fromNumber datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -757,7 +753,7 @@ func (s *Subscription) failedRequeueCount() uint64 {
 // RequeueAttributes owes paths to the next report again: the reporter
 // calls it when a report carrying them could not be sent. They do not ask
 // for a report — the next one another cause starts takes them
-// ([Subscription.RequeueEvents]; review II, F-db021da0-3).
+// ([Subscription.RequeueEvents]).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -777,7 +773,7 @@ func (s *Subscription) RequeueAttributes(paths []im.ConcreteAttributePath) {
 // subscription's or the session's close ended its wait, the peer did
 // nothing wrong: the paths are owed again the same way, but no failed
 // update is counted, so a flush that waited for the report still sends
-// what the subscription owes (review II, R2-P7-req-06, decision 274).
+// what the subscription owes.
 func (s *Subscription) RequeueAbortedAttributes(paths []im.ConcreteAttributePath) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

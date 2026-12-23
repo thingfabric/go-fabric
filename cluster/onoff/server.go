@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/on-off/OnOffServer.ts (matter.js) — pin lifts are followed function by function.
+
 package onoff
 
 import (
@@ -72,7 +74,7 @@ type Sink interface {
 // and ColorControl servers that share the port. The endpoint layer hands
 // it the endpoint's one when it mounts ScenesManagement; a wrapper of such
 // a server forwards it, or its commands silently leave the current scene
-// valid (review decision E21).
+// valid.
 type ScenesSetter interface {
 	SetScenes(sc Scenes)
 }
@@ -98,13 +100,17 @@ type Scenes interface {
 }
 
 // timerClock is the timer seam. AfterFunc runs f once after d; stop
-// prevents a run that has not begun.
+// prevents a run that has not begun. Monotonic is the clock's elapsed reading
+// ([clock.Clock]).
 type timerClock interface {
+	Monotonic() time.Duration
 	AfterFunc(d time.Duration, f func()) (stop func() bool)
 }
 
 // portClock is a [clock.Clock] as the server's timer seam.
 type portClock struct{ c clock.Clock }
+
+func (p portClock) Monotonic() time.Duration { return p.c.Monotonic() }
 
 func (p portClock) AfterFunc(d time.Duration, f func()) func() bool {
 	return p.c.AfterFunc(d, f).Stop
@@ -133,9 +139,9 @@ type Config struct {
 	// transitions; nil is [clock.System].
 	TimeSource clock.Clock
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
-	// does not apply StartUpOnOff there
-	// (OnOffServer.ts:38, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
-	// The device layer sets it for a device added under the Aggregator.
+	// does not apply StartUpOnOff there (OnOffServer.ts:38,
+	// `!this.endpoint.ownerOfType(AggregatorEndpoint)`). The device layer sets
+	// it for a device added under the Aggregator.
 	Bridged bool
 	// Scenes is the optional ScenesManagement port; nil serves OnOff
 	// without scenes, and the endpoint layer sets it where the endpoint
@@ -156,8 +162,8 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // The DeadFrontBehavior feature has no logic here, as it has none in
 // matter.js (OnOffServer.ts:27-28). With a [Scenes] port the scene paths are
 // matter.js's: a change of OnOff by a command invalidates the current scene
-// (:98-101, :116-118, :120-123), OffWithEffect stores the global scene while
-// GlobalSceneControl is true (:160-166), OnWithRecallGlobalScene recalls it
+// (:98-101, :116-118, :120-123), with GlobalSceneControl OffWithEffect stores
+// the global scene (:160-166), OnWithRecallGlobalScene recalls it
 // (:176-185), and a scene's OnOff value is applied by the server itself — at
 // once without a transition time, after it otherwise
 // ([Server.MatterApplySceneValues], :268-309).
@@ -499,6 +505,9 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 				return err
 			}
 			s.commit(ctx, st)
+			now := s.clock.Monotonic()
+			s.timedOn.countFrom(now)
+			s.delayedOff.countFrom(now)
 			return nil
 		})
 	}
@@ -754,15 +763,14 @@ func (s *Server) runningIn(ctx context.Context) *inCommand {
 }
 
 // timerContext is the context a timer armed under ctx runs its sink calls
-// under: ctx entered (internal/hostcall.Enter, concept v15 A15) — the
-// host's values, the handler context among them
-// (node.Config.HandlerContext, issue 810), so an action a controller's
-// command started does not reach the sink context-less because a timer
-// finished it; without ctx's cancellation and deadline, since the run
-// comes after the request returned; and without any module request value
-// — the subject, the write transaction, the after-response hook, the
-// in-command mark, whose state the command has committed by then. A timer
-// holds nothing of the request.
+// under: ctx entered (internal/hostcall.Enter) — the host's values, the
+// handler context among them (node.Config.HandlerContext, issue 810), so
+// an action a controller's command started does not reach the sink
+// context-less because a timer finished it; without ctx's cancellation
+// and deadline, since the run comes after the request returned; and
+// without any module request value — the subject, the write transaction,
+// the after-response hook, the in-command mark, whose state the command
+// has committed by then. A timer holds nothing of the request.
 func timerContext(ctx context.Context) context.Context {
 	return hostcall.Enter(ctx)
 }
@@ -913,17 +921,17 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 }
 
 // timedOnTick is OnOffServer.ts:240-254: 0xFFFF holds (the timer stops);
-// otherwise OnTime counts down, and at 0 the timer stops, OffWaitTime is
-// cleared and the server turns off, under ctx — the values of the
+// otherwise OnTime counts down by the tenths that passed, and at 0 the timer
+// stops, OffWaitTime is cleared and the server turns off, under ctx — the values of the
 // command that started the timer ([timerContext]). The caller holds s.op.
-func (s *Server) timedOnTick(ctx context.Context) {
+func (s *Server) timedOnTick(ctx context.Context, passed int) {
 	st := s.load()
 	if st.onTime == hold {
 		st.timedOnRunning = false
 		s.commit(ctx, st)
 		return
 	}
-	t := int(st.onTime) - 1
+	t := int(st.onTime) - passed
 	if t <= 0 {
 		t = 0
 		st.timedOnRunning = false
@@ -940,16 +948,17 @@ func (s *Server) timedOnTick(ctx context.Context) {
 }
 
 // delayedOffTick is OnOffServer.ts:311-323: 0xFFFF holds (the timer
-// stops); otherwise OffWaitTime counts down and the timer stops at 0.
+// stops); otherwise OffWaitTime counts down by the tenths that passed and the
+// timer stops at 0.
 // The caller holds s.op.
-func (s *Server) delayedOffTick(ctx context.Context) {
+func (s *Server) delayedOffTick(ctx context.Context, passed int) {
 	st := s.load()
 	if st.offWaitTime == hold {
 		st.delayedOffRunning = false
 		s.commit(ctx, st)
 		return
 	}
-	t := int(st.offWaitTime) - 1
+	t := int(st.offWaitTime) - passed
 	if t <= 0 {
 		t = 0
 		st.delayedOffRunning = false
@@ -989,6 +998,11 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		}
 		if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
 			s.stopHeldTimer(ctx)
+			t := &s.timedOn
+			if attrID == onoffdef.AttrOffWaitTime {
+				t = &s.delayedOff
+			}
+			t.countFrom(s.clock.Monotonic())
 		}
 		return nil
 	})
@@ -1180,23 +1194,37 @@ func (s *Server) OnOff() bool {
 }
 
 // ticker is a periodic timer built on timerClock.AfterFunc: one pending
-// run at a time, re-armed after each tick while running. gen tells a
+// run at a time, re-armed after each tick while running. The ticks are due at
+// the start and every [tickPeriod] after it: one that runs late counts the
+// periods that have passed, and the next is due where it would have been, so a
+// countdown follows the clock however late its ticks run. gen tells a
 // stale run (one that was already due when the timer stopped) to do
 // nothing.
 type ticker struct {
 	running bool
 	gen     uint64
 	stop    func() bool
+	// due is when the next tick is due, a reading of the clock's Monotonic.
+	due time.Duration
+}
+
+// countFrom lets the value a command or a write has just set lose nothing of
+// the time before now: a tick that is overdue then is due a period later.
+func (t *ticker) countFrom(now time.Duration) {
+	if t.due <= now {
+		t.due = now + tickPeriod
+	}
 }
 
 // setTimer starts or stops t; a start of a running timer and a stop of a
 // stopped one change nothing. A start runs t's ticks under ctx's values
 // ([timerContext]). The caller holds s.op, not s.mu.
-func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ctx context.Context)) {
+func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ctx context.Context, passed int)) {
 	switch {
 	case run && !t.running:
 		t.running = true
 		t.gen++
+		t.due = s.clock.Monotonic() + tickPeriod
 		s.arm(timerContext(ctx), t, t.gen, tick)
 	case !run && t.running:
 		t.running = false
@@ -1209,14 +1237,18 @@ func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ct
 }
 
 // arm runs t's next tick under ctx, the values of the operation that started
-// the timer.
-func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context)) {
-	t.stop = s.clock.AfterFunc(tickPeriod, func() {
+// the timer. tick is told how many periods have passed since the one before.
+func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context, passed int)) {
+	t.stop = s.clock.AfterFunc(max(t.due-s.clock.Monotonic(), 0), func() {
 		_ = s.queued(false, func() error { // fn returns no error
 			if !t.running || t.gen != gen {
 				return nil
 			}
-			tick(ctx)
+			if late := s.clock.Monotonic() - t.due; late >= 0 {
+				passed := 1 + int(late/tickPeriod)
+				t.due += time.Duration(passed) * tickPeriod
+				tick(ctx, passed)
+			}
 			if t.running && t.gen == gen {
 				s.arm(ctx, t, gen, tick)
 			}

@@ -49,8 +49,7 @@ func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
 		return err
 	}
 
-	// The live PartsList of the root and the Aggregator (review II,
-	// R2-P5-apinode-13).
+	// The live PartsList of the root and the Aggregator.
 	b.installDefaultPartsListProviders()
 
 	// --- Topology assembly ---
@@ -197,7 +196,7 @@ func (b *Bridge) seedCounters() error {
 // and leaves nothing of its assembly installed: [Bridge.Topology] and
 // [Bridge.Dispatcher] return nil, the servers it assembled are quiesced,
 // and the device-type validation judges the next Start's topology as the
-// first (review II, R2-P6-api-0606).
+// first.
 //
 //nolint:contextcheck // serve/ack-pump goroutines run in a fresh context torn down explicitly via the stored serveCancel (Stop); rooting them in the caller ctx would race listener teardown
 func (b *Bridge) Start(ctx context.Context) error {
@@ -214,10 +213,9 @@ func (b *Bridge) Start(ctx context.Context) error {
 	defer func() {
 		if !committed {
 			// The initial assembly may have wired the host's listeners;
-			// a Start that failed after it leaves none behind (review II,
-			// R2-P1-req2-06) — Stop on a bridge that never started does
-			// not detach them. Nor does it leave what the assembly
-			// installed (review II, R2-P6-api-0606).
+			// a Start that failed after it leaves none behind — Stop on a bridge
+			// that never started does not detach them. Nor does it leave what the
+			// assembly installed.
 			b.detachHostListeners()
 			b.clearFailedAssembly(ctx)
 			b.startClaim.Store(false)
@@ -254,7 +252,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	serveCtx, cancel := context.WithCancel(base)
 	// Before the serve goroutines start: the first datagram they hand to
 	// a handler runs under the serve context, not under the fallback
-	// that never ends (review II, W2-conc-09).
+	// that never ends.
 	b.setServeContext(serveCtx)
 	done := make(chan struct{})
 	go func() {
@@ -277,7 +275,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 			defer close(tcpDone)
 			// Serve retries a failed accept and returns nil on its close,
 			// so an error means TCP is not served: the operator must see
-			// it (review II, R2-P3-ctl-lan-04).
+			// it.
 			if err := tcpListener.Serve(serveCtx, b.handleTCPMessage, b.handleTCPClose); err != nil {
 				b.logger.WarnContext(serveCtx, "matter.tcp.serve.exit", slog.Any("err", err))
 			}
@@ -294,8 +292,8 @@ func (b *Bridge) Start(ctx context.Context) error {
 	committed = true
 	// A manager attached while Start ran found the run not started and
 	// left the wiring to it; the initial assembly wired the manager it
-	// saw then (review II, R2-P2-dr-req-05). An attach from here on finds
-	// the run started and wires by itself.
+	// saw then. An attach from here on finds the run started and wires by
+	// itself.
 	rewire, run := b.subManager != b.wiring.manager(), b.runGen
 	// Spawn the ACK pump only when an AckTracker has been wired
 	// (daemon's [Bridge.AttachAckTracker] call). Test setups that
@@ -358,16 +356,16 @@ func (b *Bridge) Start(ctx context.Context) error {
 // the one whose snapshot is taken later is installed later, so the live
 // topology is always the newest snapshot the Snapshotter returned, and
 // [Bridge.DeviceTypeViolations] describes it. A Reassemble waits for the
-// one in progress until ctx ends, and returns ctx's error then (review
-// II, R2-P6-conc-0603). The Snapshotter and the registration and
-// unregistration of the host's notifiers run inside it: neither may wait
-// for a Reassemble. One that waited across a [Bridge.Stop] returns
-// [ErrNotStarted] without calling the Snapshotter.
+// one in progress until ctx ends, and returns ctx's error then. The
+// Snapshotter and the registration and unregistration of the host's
+// notifiers run inside it: neither may wait for a Reassemble. One that
+// waited across a [Bridge.Stop] returns [ErrNotStarted] without calling
+// the Snapshotter.
 //
 // A Reassemble that overlaps a [Bridge.Stop] — it passed this check
 // before the Stop ran — swaps nothing in and leaves no host listener
 // registered once the run it began in is over; it returns
-// [ErrNotStarted] (review II, R2-P1-req2-06).
+// [ErrNotStarted].
 func (b *Bridge) Reassemble(ctx context.Context) error {
 	b.mu.RLock()
 	started, run := b.started, b.runGen
@@ -453,8 +451,7 @@ func (b *Bridge) startAckPump() {
 // ctx ends and returns its release. A free slot is always taken, whatever
 // ctx's state: only the wait for a Start or Stop in progress is bounded by
 // ctx, so a Stop with a context already done still tears the run down
-// (review II, R2-P1-dr-req-01) — a select over both would pick ctx.Done()
-// at random.
+// — a select over both would pick ctx.Done() at random.
 func (b *Bridge) enterLifecycle(ctx context.Context) (release func(), err error) {
 	b.mu.Lock()
 	if b.lifecycle == nil {
@@ -529,21 +526,20 @@ func (b *Bridge) rewireListenersOfRun(run uint64) {
 // no-op. Safe to call after a failed [Start], and on a bridge never
 // started: it withdraws and closes the advertiser and closes the
 // commissioning window there too, so neither a record nor an open window
-// outlives a bridge that can no longer start (review II,
-// R2-P6-fsm-0605). The bridge is single-run:
-// from the first Stop on, [Bridge.Start] returns [ErrStopped].
-// A Stop that overlaps a Start waits for it, until ctx ends, and then
-// stops its run; when that wait ends first Stop returns its error and has
-// torn nothing down. A Stop with a context already done when no Start or
-// Stop is running tears the run down all the same and cuts short only the
+// outlives a bridge that can no longer start. The bridge is single-run:
+// from the first Stop on, [Bridge.Start] returns [ErrStopped]. A Stop
+// that overlaps a Start waits for it, until ctx ends, and then stops its
+// run; when that wait ends first Stop returns its error and has torn
+// nothing down. A Stop with a context already done when no Start or Stop
+// is running tears the run down all the same and cuts short only the
 // waits ctx bounds; a wait cut short — by ctx or by its own budget —
 // makes Stop return [ErrStopIncomplete] joined with the wait's error,
-// after the whole teardown ran (review #109).
+// after the whole teardown ran.
 //
 //nolint:funlen,gocyclo // one teardown sequence; its order is the contract, and split up it is no longer visible in one place
 func (b *Bridge) Stop(ctx context.Context) error {
-	// A Start still running finishes first; Stop then stops its run
-	// (review II, R2-P1-req2-05). No Start is let in from here on.
+	// A Start still running finishes first; Stop then stops its run. No
+	// Start is let in from here on.
 	b.stopBegun.Store(true)
 	release, err := b.enterLifecycle(ctx)
 	if err != nil {
@@ -562,10 +558,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
 	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
-	// (:475-490). The CloseSession is this module's: closeAllSessions
+	// (ServerNetworkRuntime.ts:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of
-	// operational.Manager.CloseAllGraceful; owner decision 49). What the
-	// subscriptions owe goes out before the sessions close.
+	// operational.Manager.CloseAllGraceful). What the subscriptions owe goes out before the
+	// sessions close.
 	b.flushSubscriptionsForShutdown(ctx)
 	// A revoked PASE session's deferred close ends here: the shutdown
 	// closes every session next, and no deferral timer outlives Stop.
@@ -618,9 +614,8 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// host's listeners, the advertiser, the servers' transitions, the
 	// commissioning window's timer — takes the run apart, and a
 	// [Bridge.Start] let in before it is done had the run it had just
-	// wired taken apart with it (review II, R2-P0-rv-A06: it served
-	// without its value and switch listeners). Until then Start returns
-	// [ErrAlreadyStarted].
+	// wired taken apart with it (it served without its value and switch
+	// listeners). Until then Start returns [ErrAlreadyStarted].
 	defer b.startClaim.Store(false)
 
 	// Leave the multicast groups while the socket is still open.
@@ -689,7 +684,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	b.stopCommissioningWindow()
 
 	// The run's sessions and subscriptions are gone: every attribute set
-	// the two gauges reported reads 0 (concept v17, the gauge rule).
+	// the two gauges reported reads 0.
 	b.zeroGauges(ctx)
 
 	if len(incomplete) > 0 {
@@ -751,8 +746,7 @@ func (b *Bridge) closeAdvertiser() {
 // not terminated, so they stay persisted for the re-establishment on the
 // next start (ADR 0008). A subscription engine the node stopped before
 // still flushes; without a subscription manager or its flush reporter, or
-// on a bridge that is not started, nothing is sent (review II,
-// R2-P2-sess-03).
+// on a bridge that is not started, nothing is sent.
 //
 // Mirrors the flush of matter.js's shutdown at effbe2151:
 // ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205

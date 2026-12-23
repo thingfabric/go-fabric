@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package netinfra_test
 
@@ -27,7 +27,7 @@ func (o octets) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.PutOctets(tag, o)
 
 // TestNetinfraOverTheWire runs both servers on a commissioned pair: the
 // bridge stamps the CASE session the passphrase and the dataset need
-// (bridge/receive_dispatch.go:511-515), the timed AddNetwork stores a
+// (bridge/receive_dispatch.go:504-508), the timed AddNetwork stores a
 // network, the controller's write of PreferredExtendedPanID passes chip's
 // rule, and an untimed AddNetwork is refused by the definition's timed
 // requirement.

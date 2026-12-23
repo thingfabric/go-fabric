@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// TestStartAfterShutdownIsRefused (review II, R2-P1-cam-b-04): a start that
-// registers after the Service's Close claimed every session — it passed
-// StartStream's closed check just before Close ran — is refused with
-// ErrClosed and opens no session. Before, the registry had no closed
-// state: the start established and tracked a session nothing would end.
+// TestStartAfterShutdownIsRefused: a start that registers after the
+// Service's Close claimed every session — it passed StartStream's closed
+// check just before Close ran — is refused with ErrClosed and opens no
+// session. Before, the registry had no closed state: the start established
+// and tracked a session nothing would end.
 func TestStartAfterShutdownIsRefused(t *testing.T) {
 	t.Parallel()
 	m, io, _ := managerWith(fixtureState(), sliceBNumbering())

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -442,14 +442,14 @@ func caseG32() goCertCase {
 	}
 }
 
-// caseDGSW32 mirrors TC-DGSW-3.2 (read at effbe2151):
-// the DUT sends ResetWatermarks to the TH's root SoftwareDiagnostics
-// (ENDPOINT 0, TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
+// caseDGSW32 mirrors TC-DGSW-3.2 (read at effbe2151): the DUT sends
+// ResetWatermarks to the TH's root SoftwareDiagnostics (ENDPOINT 0,
+// TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
 // succeed. Read mirrored, the Go TH sends it to the daemon's root, whose
-// SoftwareDiagnostics serves the Watermarks feature since the
-// certification wave (node.Config.HeapWatermarks; DGSW.S.F00,
-// DGSW.S.C00.Rsp). The TS's TH-log payload check has nothing beyond the
-// command itself: ResetWatermarks carries no field (:38).
+// SoftwareDiagnostics serves the Watermarks feature since the certification
+// wave (node.Config.HeapWatermarks; DGSW.S.F00, DGSW.S.C00.Rsp). The TS's
+// TH-log payload check has nothing beyond the command itself: ResetWatermarks
+// carries no field (:38).
 func caseDGSW32() goCertCase {
 	var (
 		ctrl *gocontroller.Controller

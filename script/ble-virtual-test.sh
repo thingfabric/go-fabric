@@ -12,7 +12,7 @@
 # IP interfaces once ConnectNetwork "connected" it). `make ble-virtual-test`
 # and .github/workflows/ble-virtual.yml run this script.
 #
-# The second direction (wave 28c, ADR 0031): examples/ble-wifi-light is the
+# The second direction (ADR 0031): examples/ble-wifi-light is the
 # peripheral, through ble/bluez on real bluetoothd over the second
 # controller, commissioned once by `pair --ble` and once by matter.js's
 # controller (controller.mjs). Its Wi-Fi is a real wpa_supplicant on a

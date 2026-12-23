@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -571,7 +571,7 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 // TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL pins the
 // Bug M fix: AccessControl.ACL is a fabric-scoped attribute. When the
 // IM dispatcher hands a fabric-filter context (CASE session post-
-// AddNOC), MatterReadFiltered MUST return ACL entries for THAT fabric,
+// AddNOC), MatterReadFiltered must return ACL entries for THAT fabric,
 // not whatever was last stamped via SetCurrentFabric (only ever set
 // by ACL writes — zero on fresh CASE).
 //
@@ -609,13 +609,13 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 	// seededACLStore.ListACL filters by fabricIndex parameter — see
 	// helpers above. Implementation note: the fake's ListACL ignores
 	// the fabric arg and returns the full list, so the cluster-level
-	// filter applies AFTER the store call. Either way, the wire MUST
+	// filter applies AFTER the store call. Either way, the wire must
 	// produce a non-empty list when fabric is provided.
 	if len(got) == 0 {
 		t.Fatalf("ACL list is empty — Bug M regression: Apple reads empty list on CASE Subscribe and rejects fabric")
 	}
-	// Bug-M guard: zero-length is the failure mode that triggers the
-	// Apple "unsupported bridge" pair symptom even after Bugs I/J/K/L.
+	// Guard: zero-length is the failure mode that triggers the Apple
+	// "unsupported bridge" pair symptom even after Bugs I/J/K/L.
 }
 
 // captureACLStore records the fabricIndex of the most recent ReplaceACL
@@ -927,7 +927,7 @@ func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 // Acl or Extension attribute with a value of the wrong Go type answers
 // INVALID_DATA_TYPE, and a write of a non-writable attribute
 // UNSUPPORTED_WRITE — the statuses the other security-path servers give
-// the same classes (review II, R2-P7-acl-04).
+// the same classes.
 func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
@@ -1049,8 +1049,7 @@ func TestAccessControl_MatterWrite_ReplaceACLError(t *testing.T) {
 
 // TestAccessControl_MatterWrite_UnknownAttr verifies that writing to an
 // attribute other than Acl or Extension answers UNSUPPORTED_WRITE, as
-// GroupKeyManagement answers a write of any attribute but GroupKeyMap
-// (review II, R2-P7-acl-04).
+// GroupKeyManagement answers a write of any attribute but GroupKeyMap.
 func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})

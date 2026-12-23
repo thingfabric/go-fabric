@@ -48,9 +48,9 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripAttribute(t, Definition, AttrProvisionedEndpoints, spec.List[TLSEndpointStruct]([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
-// TestCloneIsDeep holds every generated Clone to a deep copy
-// (decision 142): spectest.CheckClone fills a value to every depth,
-// clones it and overwrites the clone through its lists and pointers.
+// TestCloneIsDeep holds every generated Clone to a deep copy:
+// spectest.CheckClone fills a value to every depth, clones it and
+// overwrites the clone through its lists and pointers.
 func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){

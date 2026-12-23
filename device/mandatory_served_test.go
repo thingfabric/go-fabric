@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device_test
 
@@ -25,8 +25,8 @@ import (
 )
 
 // unserved lists, for every committed device type the kit builds with its
-// defaults and the values New requires (device.InitialFor, decision 17),
-// the attributes a server lists in its AttributeList that a read answers
+// defaults and the values New requires (device.InitialFor), the
+// attributes a server lists in its AttributeList that a read answers
 // UnsupportedAttribute for, as "Cluster/Attribute".
 func unserved(t *testing.T) []string {
 	t.Helper()
@@ -59,7 +59,7 @@ func unserved(t *testing.T) []string {
 
 // hostSupplied are the listed attributes no default fills once the
 // required values are stated: none since the generator composes a struct
-// default from its children's (OperationalError, wave A).
+// default from its children's (OperationalError).
 var hostSupplied = []string{}
 
 // TestEveryListedAttributeHasAValue: with its defaults alone, every

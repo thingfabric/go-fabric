@@ -4,7 +4,7 @@
 package discovery
 
 // A port of matter.js packages/protocol/test/mdns/CommissionableMdnsScannerTest.ts at
-// db91886c: the scanner's range filter, goodbye handling, TTL eviction,
+// effbe2151: the scanner's range filter, goodbye handling, TTL eviction,
 // concurrent searches, the reported host and the address follow-ups.
 
 import (

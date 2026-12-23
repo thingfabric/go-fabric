@@ -80,8 +80,8 @@
 // measured reason (2026-11-13): the group toggle of TestChipToolSuite/groups
 // never arrives inside the container (the cause is not established), and
 // the Go-TH cases against the harness image (goCertCase.image) need Docker
-// inside it. The families and the BLE legs need the
-// harness image. A green run there is a local loop, not the guard: CI is.
+// inside it. The families and the BLE legs need the harness image. A green run
+// there is a local loop, not the guard: CI is.
 //
 // `make chiptool-setup` makes a sparse connectedhomeip checkout at
 // ../connectedhomeip — the source AGENTS.md sends you to when chip-tool or a
@@ -97,11 +97,14 @@
 //
 // The PICS is generated from the device: testdata/gen_pics.py reads the
 // commissioned daemon with one wildcard read and writes a slice per endpoint
-// (testdata/pics/ep<N>.txt) with CHIP's own derivation helpers. Each case
-// runs with CHIP's ci-pics-values, the hand declarations a device cannot
-// report (testdata/reference-bridge.pics, which may not touch a generated
-// code), and the slice of the endpoint under test. TC-IDM-10.4 holds every
-// slice against the device.
+// (testdata/pics/ep<N>.txt) with CHIP's own derivation helpers: the codes of
+// what the endpoint has. A code that is not in a slice is 0. Each case runs
+// with CHIP's ci-pics-values, the hand declarations a device cannot report
+// (testdata/reference-bridge.pics, which may not touch a generated code), and
+// the slice of the endpoint under test, completed inside the image by a 0 for
+// every other server-side code so that it overrides ci-pics-values; the
+// completed slice stays with the run. TC-IDM-10.4 holds every slice against
+// the device, TestCommittedSlicesMatchComposition without the harness.
 //
 // The reference daemon offers the out-of-band controls the CHIP cases
 // expect, off by default: a named pipe for CHIP-style JSON commands
@@ -120,7 +123,7 @@
 //
 // # The Go-TH leg
 //
-// matter.js automated 68 certification cases in
+// matter.js has 121 certification cases at effbe2151 in
 // support/chip-testing/test/cert/TC-*.test.ts, and in most of them its own
 // controller is the DUT and a device app the TH
 // (support/chip-testing/README.md:114-120): the controller halves of the
@@ -150,33 +153,26 @@
 // PICS hold, and a substitution of an attribute the daemon does not serve
 // is named at the step. The out-of-band controls of the TS (matter.js's
 // backchannel) are the daemon's app pipe. The leg needs no harness image but
-// for the cases named below;
-// its counts are pinned in testdata/chip-cases.golden.json under goCert,
-// and TestCertifiabilityDocument renders those cases as passed, "Go
-// controller as TH, after matter.js TC-X.test.ts". Built with the chiptool
-// tag, the same test holds those entries to the registered ports
-// (goCertCases): an entry no registered port has, or a port without an
-// entry, fails it.
+// for the cases named below; its counts are pinned in
+// testdata/chip-cases.golden.json under goCert, and TestCertifiabilityDocument
+// renders those cases as passed, "Go controller as TH, after matter.js
+// TC-X.test.ts". Built with the chiptool tag, the same test holds those entries
+// to the registered ports (goCertCases): an entry no registered port has, or a
+// port without an entry, fails it.
 //
 // The same leg runs cases in matter.js's own direction (goCertCase role
-// roleDUT, phase 29b): the module's controller is the DUT and the daemon
-// the TH device the TS file names, with the flags and app-pipe commands
-// matter.js's TH apps have (--icd-lit for its lit-icd app, --bridge-sim
-// for its bridge test instance and that app's backchannel). A DUT case's
-// PICS are the controller's own declarations (goTHPICS), evaluated as
-// stated, and a code the controller declares nothing about fails the step
-// rather than reading the daemon's value. matter.js proves its DUT by the
-// TH device's log; a DUT step names its evidence instead — the DUT
-// controller's return value or error, a state read on the daemon, or a
-// daemon log line. The onboarding-payload DD cases (gocert_dddut_test.go,
-// payloads built bit by bit in gocert_payload_test.go as matter.js's
-// harness builds them), the ICD client cases (gocert_icd_test.go) and the
-// bridge client case TC-BR-4 (gocert_br_test.go: the DUT's own image of the
-// bridge, client.Node.Endpoints and Cluster.Value, taken before any read
-// and followed on its default subscription alone) run this way; their counts carry role "dut" in the golden file, and
-// TestCertifiabilityDocument renders them under "Controller role", "Go
-// controller as DUT, after matter.js TC-X.test.ts", passed in their family.
-// The cases 29b does not run carry their reason there (controllerRoleCases).
+// roleDUT): the module's controller is the DUT and the daemon the TH device the TS file names, with the flags and
+// app-pipe commands matter.js's TH apps have (--icd-lit for its lit-icd app, --bridge-sim for its bridge test
+// instance and that app's backchannel). A DUT case's PICS are the controller's own declarations (goTHPICS), evaluated
+// as stated, and a code the controller declares nothing about fails the step rather than reading the daemon's value.
+// matter.js proves its DUT by the TH device's log; a DUT step names its evidence instead — the DUT controller's
+// return value or error, a state read on the daemon, or a daemon log line. The onboarding-payload DD cases
+// (gocert_dddut_test.go, payloads built bit by bit in gocert_payload_test.go as matter.js's harness builds them), the
+// ICD client cases (gocert_icd_test.go) and the bridge client case TC-BR-4 (gocert_br_test.go: the DUT's own image of
+// the bridge, client.Node.Endpoints and Cluster.Value, taken before any read and followed on its default subscription
+// alone) run this way; their counts carry role "dut" in the golden file, and TestCertifiabilityDocument renders them
+// under "Controller role", "Go controller as DUT, after matter.js TC-X.test.ts", passed in their family. The cases
+// 29b does not run carry their reason there (controllerRoleCases).
 //
 // Five of the DUT's cases and the WEBRTCR family have chip's own TH, from the
 // harness image (goCertCase.image). TC-DA-1.4 and 1.8 commission its

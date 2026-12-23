@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -16,10 +16,10 @@ import (
 // §7.2): an unauthenticated sender on the link controls how many packets
 // it sends, what they carry, how long it keeps the TC bit set and from how
 // many sources and transaction ids; none of it may grow the responder's
-// state without bound (review II, R2-P1-net-01) or keep a query waiting
-// past truncatedMaxWait after its first packet (matter.js
-// TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37 at effbe2151; its cases are
-// ported in responder_server_parity_matterjs_test.go).
+// state without bound or keep a query waiting past truncatedMaxWait after
+// its first packet (matter.js TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37
+// at effbe2151; its cases are ported in
+// responder_server_parity_matterjs_test.go).
 
 // heldTruncated reports the truncated queries the responder holds: how
 // many, and the most questions and known answers one of them holds.

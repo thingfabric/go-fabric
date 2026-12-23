@@ -175,8 +175,8 @@ func TestTcpSessionBindingManagerReaction(t *testing.T) {
 		ch := &tcpSessionBindingChannel{name: "tcp-1"}
 		tcpSessionBindingSession(b, ch, 1)
 		b.evictConn(ch)
-		// "TCP connection dropped" (ExchangeManager.ts:651) and "Evicting
-		// session due to TCP disconnect" (:655), on the node's own logger.
+		// "TCP connection dropped" (ExchangeManager.ts:725) and "Evicting
+		// session due to TCP disconnect" (:729), on the node's own logger.
 		for _, line := range []string{"matter.tcp.evict", "matter.tcp.evict.session"} {
 			if !log.has(line) {
 				t.Errorf("line %q not on the bridge's logger", line)

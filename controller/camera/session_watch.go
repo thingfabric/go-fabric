@@ -145,7 +145,7 @@ func (w *sessionWatch) endpoint(t target) *endpointWatch {
 
 // currentSessionsChanged records a CurrentSessions change of the endpoint
 // for the batch end. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:91-98
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:95-102
 // at 0bd06f2.
 func (w *sessionWatch) currentSessionsChanged(t target) {
 	w.mu.Lock()
@@ -169,7 +169,8 @@ func (w *sessionWatch) startedUp(nodeID datatype.NodeID) {
 // establishingDo holds the sweep off while work runs, for in that time a
 // session on the camera without a local entry is a new one and no leftover.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
+// Mirrors matterjs-server
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:109-120
 // at 0bd06f2.
 func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T, error) {
 	w.mu.Lock()
@@ -320,7 +321,8 @@ func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 // this controller that no local record names, one after the other in id
 // order on a goroutine of the watch. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:196-222
-// at 0bd06f2.
+// at 0bd06f2, which sends them all at once (:203-217).
+// The order is BD-matterjs-server-Camera-SessionWatch.
 func (w *sessionWatch) sweep(t target, ours map[uint16]bool) {
 	w.mu.Lock()
 	e := w.endpoint(t)
@@ -392,9 +394,8 @@ func (w *sessionWatch) sweepFailed(t target) {
 
 // endLeftover ends one leftover; NOT_FOUND is a session already gone. The
 // EndSession runs within the device cleanup budget, so one the camera
-// never answers ends at the deadline (review II, R2-P6-conc-2210). Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:242-251
-// at 0bd06f2.
+// never answers ends at the deadline. Mirrors matterjs-server
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:242-251 at 0bd06f2.
 func (w *sessionWatch) endLeftover(k sessionKey) error {
 	ctx, cancel := clock.WithTimeout(w.ctx, w.clk, deviceCleanupBudget)
 	defer cancel()
@@ -413,7 +414,7 @@ func (w *sessionWatch) wait() { w.work.Wait() }
 
 // stop waits for the sweeps in flight; a sweep asked for afterwards — a
 // report hook already running when the Service closed — starts nothing,
-// so no Add follows the Wait (review II, R2-P1-cam-b-05).
+// so no Add follows the Wait.
 func (w *sessionWatch) stop() {
 	w.mu.Lock()
 	w.stopped = true

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver
 
@@ -14,7 +14,7 @@ import (
 // 128{32}", Actions ActionStruct.Name) refuses more codepoints than it
 // states after the length check, as matter.js
 // packages/node/src/behavior/state/validation/constraint.ts:217-236 at
-// effbe2151 does (W3-clugen-02).
+// effbe2151 does.
 func TestCpMaxParity(t *testing.T) {
 	t.Parallel()
 	inst := &Elements{def: &spec.Cluster{Name: "T"}}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tlv
 
@@ -24,8 +24,7 @@ func TestDecodeUTF8_ReplacesIllFormedLikeTextDecoder(t *testing.T) {
 		{"overlong", []byte{0xC0, 0xAF}, "��"},
 		{"broken then valid lead", []byte{0xE2, 0xC3, 0xA4}, "�ä"},
 		// Each lead byte range and continuation bound at its edges, beside
-		// an ill-formed byte so the decode takes the replacing path
-		// (R2-P5-tmut-18 rest).
+		// an ill-formed byte so the decode takes the replacing path.
 		{"lead C2, continuation 80", []byte{0xC2, 0x80, 0xFF}, "\u0080�"},
 		{"lead DF, continuation BF", []byte{0xDF, 0xBF, 0xFF}, "\u07FF�"},
 		{"lead E1", []byte{0xE1, 0x80, 0x80, 0xFF}, "\u1000�"},

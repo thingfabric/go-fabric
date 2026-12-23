@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
@@ -36,9 +36,8 @@ func (v signedValue) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 
 // TestCSRSignatureOfAnyLength: a CSRResponse signature that is not 64
 // bytes is decoded and fails as the NOCSR check AttestationSignatureInvalid,
-// a commissioning error — not as a decode error of the response (review
-// II, R2-P6-doc-1857 (b), owner decision 216; NocsrValidator.ts:100-109 at
-// effbe2151).
+// a commissioning error — not as a decode error of the response
+// (NocsrValidator.ts:100-109 at effbe2151).
 func TestCSRSignatureOfAnyLength(t *testing.T) {
 	t.Parallel()
 	dev := func(req imRequest) (uint8, []byte, bool) {
@@ -62,7 +61,7 @@ func TestCSRSignatureOfAnyLength(t *testing.T) {
 // TestAttestationSignatureOfAnyLength: an AttestationResponse signature
 // that is not 64 bytes is decoded and becomes the error finding
 // AttestationSignatureInvalid, which the policy judges — not a decode
-// error of the response (R2-P6-doc-1857 (b), decision 216).
+// error of the response.
 func TestAttestationSignatureOfAnyLength(t *testing.T) {
 	t.Parallel()
 	chain, err := secattestation.BuildTestChain(0xFFF1, 0x8000)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // WebRtcTransportProvider handler rules: chip's own handler tests cover
 // the re-offer only, so each case here is the parity proof of the connectedhomeip line it cites
@@ -66,8 +66,8 @@ func TestProviderConfig(t *testing.T) {
 	if _, err := camera.NewProvider(camera.ProviderConfig{}); !errors.Is(err, camera.ErrNoProviderPort) {
 		t.Fatal(err)
 	}
-	// A negative session bound is a construction error (issue #590,
-	// decision 607); 0 is no bound.
+	// A negative session bound is a construction error (issue #590); 0 is
+	// no bound.
 	for _, cfg := range []camera.ProviderConfig{{Port: &mockProvider{}, MaxSessions: -1}, {Port: &mockProvider{}, MaxSessionsPerFabric: -1}} {
 		if _, err := camera.NewProvider(cfg); !errors.Is(err, camera.ErrNegativeMaxSessions) {
 			t.Fatalf("%+v: %v, want ErrNegativeMaxSessions", cfg, err)
@@ -301,7 +301,7 @@ func TestSignallingRules(t *testing.T) {
 
 func TestProviderHostSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	// A session names a stream: CurrentSessions' "O.a+" (R2-P6-par-1304).
+	// A session names a stream: CurrentSessions' "O.a+".
 	s := wpdef.WebRTCSessionStruct{Id: 4, PeerNodeId: 1, FabricIndex: 1, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 	if err := p.UpsertSession(context.Background(), s); err != nil {
 		t.Fatal(err)

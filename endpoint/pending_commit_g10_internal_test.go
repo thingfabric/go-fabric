@@ -15,9 +15,9 @@ func g10HasState(a *Assembler, key string) bool {
 	return ok
 }
 
-// TestPendingCommit (P10-fsm-6001): AssemblePending changes the registry
-// only on Commit; Commit is idempotent; a pending commit is void once the
-// next assembly began; Assemble commits before it returns.
+// TestPendingCommit: AssemblePending changes the registry only on Commit;
+// Commit is idempotent; a pending commit is void once the next assembly
+// began; Assemble commits before it returns.
 func TestPendingCommit(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

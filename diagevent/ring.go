@@ -85,8 +85,8 @@ const (
 	// set when the bridge can name it: a PASE session and one it cannot
 	// resolve carry none. The node's DiagnosticLogs provider serves a
 	// controller [DetailPeer] and [DetailSessionID] only for an event of
-	// its own fabric (review II, R2-C2-sec-2451, decision 524).
-	// [Ring.ForgetFabric] removes it when its fabric is removed.
+	// its own fabric. [Ring.ForgetFabric] removes it when its fabric is
+	// removed.
 	DetailFabricIndex = "fabric_index"
 )
 
@@ -211,7 +211,7 @@ func (r *Ring) Record(ctx context.Context, e Event) {
 // event's own-fabric details ([DetailPeer], [DetailSessionID]) to the
 // fabric the index names — the node's DiagnosticLogs provider does —
 // would otherwise hand the removed fabric's peer and session to the
-// index's next holder (review II, R3-sec-3403, decision 578).
+// index's next holder.
 //
 // The key is removed rather than the event: an event without
 // [DetailFabricIndex] is one no fabric reads as its own, so nothing the

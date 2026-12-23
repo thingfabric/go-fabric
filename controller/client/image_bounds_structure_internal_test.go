@@ -10,13 +10,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestImageQuotaChargesTheStructureADescriptorListCreates (review II,
-// R2-P6-bound-2351, owner decision 54): a report whose ServerList names
-// clusters, or whose PartsList names endpoints, the node does not have is
-// charged what applying it would create. One report no longer leaves the
-// image above its quota: it is refused whole. Before, only the clusters
-// with values were charged, and a root ServerList of 20 002 ids left a
-// 4 MiB quota's image at 10.3x the quota.
+// TestImageQuotaChargesTheStructureADescriptorListCreates: a report whose
+// ServerList names clusters, or whose PartsList names endpoints, the node
+// does not have is charged what applying it would create. One report no
+// longer leaves the image above its quota: it is refused whole. Before,
+// only the clusters with values were charged, and a root ServerList of 20
+// 002 ids left a 4 MiB quota's image at 10.3x the quota.
 func TestImageQuotaChargesTheStructureADescriptorListCreates(t *testing.T) {
 	t.Parallel()
 	const quota = 4 << 20
@@ -74,9 +73,9 @@ func TestImageQuotaAdmitsADescriptorListWithinIt(t *testing.T) {
 	}
 }
 
-// TestImageAboveQuotaWithNothingToCutLogsNoCut (review II, N3-finimg-1): a
-// stored image above the quota whose every cluster the structure names
-// loads as it is, and no cut is logged — there is none.
+// TestImageAboveQuotaWithNothingToCutLogsNoCut: a stored image above the
+// quota whose every cluster the structure names loads as it is, and no cut
+// is logged — there is none.
 func TestImageAboveQuotaWithNothingToCutLogsNoCut(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}

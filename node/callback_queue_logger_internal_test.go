@@ -13,9 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/serialqueue"
 )
 
-// TestCallbackQueueWarnsThroughTheHostsLogger (review II, R2-P6-bound-0209):
-// a callback the node's queue drops is reported on Config.Logger, not on
-// slog.Default().
+// TestCallbackQueueWarnsThroughTheHostsLogger: a callback the node's queue
+// drops is reported on Config.Logger, not on slog.Default().
 func TestCallbackQueueWarnsThroughTheHostsLogger(t *testing.T) {
 	t.Parallel()
 	var logged bytes.Buffer

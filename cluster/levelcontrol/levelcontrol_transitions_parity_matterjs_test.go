@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -372,11 +372,11 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 	})
 }
 
-// TestImmediateMoveEndsTheRunningTransition (R2-P6-fsm-1402): a
-// MoveToLevel with no transition time that replaces a running transition
-// ends it as a cancel does — RemainingTime reported 0 — as connectedhomeip
-// stops the running transition before any new one and sets RemainingTime
-// to 0, reportable when the stopped transition was 1 s or longer
+// TestImmediateMoveEndsTheRunningTransition: a MoveToLevel with no
+// transition time that replaces a running transition ends it as a cancel
+// does — RemainingTime reported 0 — as connectedhomeip stops the running
+// transition before any new one and sets RemainingTime to 0, reportable
+// when the stopped transition was 1 s or longer
 // (LevelControlCluster.cpp:351, :731-735, :701-706 at 043d5633; 60 s here);
 // matter.js reports it too, where no gradual transition follows the one
 // replaced (Transitions.ts:159-173, :190-221 at effbe2151).

@@ -35,9 +35,9 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 	spectest.CheckEnum[LightSensorTypeEnum](t, LightSensorTypeEnumDef, LightSensorTypePhotodiode, LightSensorTypeCmos)
 }
 
-// TestCloneIsDeep holds every generated Clone to a deep copy
-// (decision 142): spectest.CheckClone fills a value to every depth,
-// clones it and overwrites the clone through its lists and pointers.
+// TestCloneIsDeep holds every generated Clone to a deep copy:
+// spectest.CheckClone fills a value to every depth, clones it and
+// overwrites the clone through its lists and pointers.
 func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){

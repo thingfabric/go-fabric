@@ -20,7 +20,7 @@ import (
 // TestReportAssemblyIsBounded: a peer that keeps MoreChunkedMessages set
 // gets its read answered with ResourceExhausted once the chunks the
 // session's interactions hold pass the bound, and the read ends with
-// ErrReportTooLarge (review II, R2-P2-alloc-05).
+// ErrReportTooLarge.
 func TestReportAssemblyIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -71,7 +71,7 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 }
 
 // TestInvokeResponseAssemblyIsBounded: the same bound holds for the
-// chunks of an InvokeResponse (review II, R2-P2-alloc-05).
+// chunks of an InvokeResponse.
 func TestInvokeResponseAssemblyIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -118,8 +118,7 @@ func nullsArray(e *tlv.Encoder, tag tlv.Tag, n int) {
 
 // TestReportBoundCountsDecodedElements: chunks whose values are made of
 // one-byte elements are refused once their decoded elements pass the
-// bound, long before their payload bytes would (review II,
-// R2-P6-bound-2102).
+// bound, long before their payload bytes would.
 func TestReportBoundCountsDecodedElements(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -160,7 +159,7 @@ func TestReportBoundCountsDecodedElements(t *testing.T) {
 }
 
 // TestInvokeBoundCountsDecodedElements: the same for the fields of a
-// chunked InvokeResponse (review II, R2-P6-bound-2150).
+// chunked InvokeResponse.
 func TestInvokeBoundCountsDecodedElements(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

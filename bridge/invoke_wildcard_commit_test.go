@@ -51,11 +51,11 @@ func (d *wildcardInvoker) CommandTargets(im.WildcardCommandPath, im.CommandAutho
 // signature change cannot drop it silently.
 var _ im.CommandTargeter = (*wildcardInvoker)(nil)
 
-// TestWildcardAndGroupInvokeChangesReachASubscriber (R2-P6-par-0401): a
-// command whose path names no endpoint — a unicast wildcard-endpoint
-// invoke, and a group invoke — is one commit like a concrete one: the
-// attribute its server changed without a notification of its own is
-// reported to the subscriber and the cluster's DataVersion advances.
+// TestWildcardAndGroupInvokeChangesReachASubscriber: a command whose
+// path names no endpoint — a unicast wildcard-endpoint invoke, and a
+// group invoke — is one commit like a concrete one: the attribute its
+// server changed without a notification of its own is reported to the
+// subscriber and the cluster's DataVersion advances.
 func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"concrete", "wildcard", "group"} {
@@ -113,9 +113,9 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 	}
 }
 
-// TestInvokeCommitAdvancesWithoutAManager (N-findev-2): a subscription
-// manager detached while the command runs still lets the commit advance
-// the cluster's DataVersion; only the marks need a manager.
+// TestInvokeCommitAdvancesWithoutAManager: a subscription manager
+// detached while the command runs still lets the commit advance the
+// cluster's DataVersion; only the marks need a manager.
 func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

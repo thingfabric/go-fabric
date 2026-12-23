@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at 862ad75f: the schema defaults, the startup reconciliation of setpoints
+// at effbe2151: the schema defaults, the startup reconciliation of setpoints
 // and limits, the startup limit validation, the runtime limit validation
 // and the AutoMode limit deadband.
 //
@@ -38,7 +38,7 @@ import (
 
 func i16(v int16) *int16 { return &v }
 
-// autoThermo is ThermostatBehaviorTest.ts:18-44 createAutoThermo:
+// autoThermo is ThermostatBehaviorTest.ts:35-54 createAutoThermo:
 // Heating, Cooling and AutoMode, CoolingAndHeating (derived), SystemMode
 // Auto (the AUTO default), the absolute limits 7–30 / 16–32 °C, the
 // user limits USER_LIMITS (:28-33) unless userLimits is false, the
@@ -243,7 +243,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 
 		// The two cases without absolute limits take matter.js's defaults
-		// (ThermostatServer.ts:810-822).
+		// (ThermostatServer.ts:1246-1258).
 		t.Run("orders unordered cool user limits on a heating and cooling thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
 				Features:                tdef.FeatureHeating | tdef.FeatureCooling,

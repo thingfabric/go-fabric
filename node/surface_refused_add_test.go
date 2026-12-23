@@ -18,12 +18,12 @@ import (
 	"thingfabric.dev/go-fabric/surface/surfacetest"
 )
 
-// TestRefusedAddKeepsTheServedSurface (review II, R2-P6-store-2414): an
-// Add of a second device under a served key that the specification level
-// withholds is refused without touching the served endpoint: its persisted
-// surface stays, and Node.Surface does not list the key as withheld beside
-// it. A Replace of the served one by a withheld declaration is no refusal
-// since decision 550 (#585): TestReplaceByAWithheldDeclaration.
+// TestRefusedAddKeepsTheServedSurface: an Add of a second device under a
+// served key that the specification level withholds is refused without
+// touching the served endpoint: its persisted surface stays, and
+// Node.Surface does not list the key as withheld beside it. A Replace of
+// the served one by a withheld declaration is no refusal (#585):
+// TestReplaceByAWithheldDeclaration.
 func TestRefusedAddKeepsTheServedSurface(t *testing.T) {
 	low := surface.Policies{Level: "1.4.2"}
 	const key = "dup"
@@ -72,9 +72,9 @@ func TestRefusedAddKeepsTheServedSurface(t *testing.T) {
 	}
 }
 
-// TestOTAProviderKeyIsReserved (review II, R2-P6-api-2415): the stable
-// key of the node's own OTA provider endpoint is refused for a host's
-// device, as the Aggregator's surface key is.
+// TestOTAProviderKeyIsReserved: the stable key of the node's own OTA
+// provider endpoint is refused for a host's device, as the Aggregator's
+// surface key is.
 func TestOTAProviderKeyIsReserved(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "ota-key.db"))))
@@ -84,12 +84,12 @@ func TestOTAProviderKeyIsReserved(t *testing.T) {
 	}
 }
 
-// TestReplaceByAWithheldDeclaration (decision 550, #585): Replace of a
-// served bridged endpoint by a declaration the specification level
-// withholds is one step: the key is recorded as withheld in Node.Surface,
-// served no more, and keeps its endpoint number — an Add of a declaration
-// the level serves gets it back. A replacement that fails validation
-// leaves the served endpoint in place, at its number.
+// TestReplaceByAWithheldDeclaration (#585): Replace of a served bridged
+// endpoint by a declaration the specification level withholds is one
+// step: the key is recorded as withheld in Node.Surface, served no more,
+// and keeps its endpoint number — an Add of a declaration the level
+// serves gets it back. A replacement that fails validation leaves the
+// served endpoint in place, at its number.
 func TestReplaceByAWithheldDeclaration(t *testing.T) {
 	low := surface.Policies{Level: "1.4.2"}
 	keepAll := surface.Policies{Level: "1.4.2", Custom: []surface.Policy{surfacetest.KeepAll()}}

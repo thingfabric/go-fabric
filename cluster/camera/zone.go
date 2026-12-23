@@ -203,7 +203,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 // (zonemanagement.Declare.ZonePort), which carries no LastZoneID. known
 // false continues after the highest ID in use. matter.js keeps the ID as
 // the server's nonvolatile lastZoneId (ZoneManagementServer.ts:253-260 at
-// effbe2151); here the host holds it (owner decisions O-1, O-7).
+// effbe2151); here the host holds it.
 type LastZoneIDSource interface {
 	LastZoneID() (zoneID uint16, known bool)
 }
@@ -486,7 +486,7 @@ func (z *Zones) assertFocusSupported(zone zmdef.TwoDCartesianZoneStruct) error {
 // at effbe2151); Use and Color keep chip's ValidateTwoDCartesianZone
 // (ZoneManagementCluster.cpp:454-469 at 043d5633). A zone the port stored
 // but the table refuses is removed at the port again before the command
-// answers FAILURE ([undoAtPort], R2-C2-err-1602).
+// answers FAILURE ([undoAtPort]).
 func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, error) {
 	req, err := zoneRequestOf[zmdef.CreateTwoDCartesianZoneRequest](fields, "CreateTwoDCartesianZone")
 	if err != nil {
@@ -761,10 +761,10 @@ func (z *Zones) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Zones wraps, whose lifecycle a type assertion on Zones
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (z *Zones) MatterStart(ctx context.Context) error { return z.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Zones wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (z *Zones) MatterClose(ctx context.Context) error { return z.srv.MatterClose(ctx) }

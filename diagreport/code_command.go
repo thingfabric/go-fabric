@@ -3,11 +3,10 @@
 
 package diagreport
 
-// The command codes of the device side
-// (notes/reads/2026-12-14-fact-composition-command-report.md §B.4 and
-// §E): who refused or failed an Invoke or a Write — Matter (access,
-// path, timed, validation, the interaction), the device's own logic, the
-// host — or whether the host accepted it and the device did not follow.
+// The command codes of the device side: who refused or failed an Invoke
+// or a Write — Matter (access, path, timed, validation, the
+// interaction), the device's own logic, the host — or whether the host
+// accepted it and the device did not follow.
 const (
 	CodeACLDenied                Code = "acl-denied"
 	CodeTimedRequired            Code = "timed-required"
@@ -55,7 +54,7 @@ var (
 
 // commandLikely are the command verdicts stated as likely: what the
 // controller did with a late answer, and why no request came, are not
-// visible to the device (fact note §E.2, §E.3).
+// visible to the device.
 var commandLikely = map[Code]bool{CodeHostSlow: true, CodeRequestNotReceived: true}
 
 // commandCatalogue holds the command codes' responsibility, sentence and

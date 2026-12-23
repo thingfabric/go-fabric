@@ -97,8 +97,7 @@ func TestCheckWithheld(t *testing.T) {
 		{"sensitive list leaves the owner out", sensitive[0], list(t, entry{{1, 1}, {254, 1}}), list(t), 2, "", 1},
 		{"sensitive list lists the owner", sensitive[0], list(t, entry{{1, 1}, {254, 1}}), list(t, entry{{254, 1}}), 2, "lists 1 entries of fabric 1, matter.js 0", 1},
 		// A fabric-sensitive list lists the reader's entries alone: a third
-		// fabric's is reported though it carries no sensitive field
-		// (review II, R2-P6-test-1364).
+		// fabric's is reported though it carries no sensitive field.
 		{"sensitive list lists a third fabric", sensitive[0], list(t, entry{{1, 1}, {254, 1}}), list(t, entry{{254, 3}}), 2, "entry 0 of fabric 3: a fabric-sensitive list", 1},
 		{"sensitive list lists an entry to a session without a fabric", sensitive[0], list(t, entry{{1, 1}, {254, 1}}), list(t, entry{{254, 3}}), 0, "entry 0 of fabric 3: a fabric-sensitive list", 1},
 		{"sensitive list lists the reader's own", sensitive[0], list(t, entry{{1, 1}, {254, 1}}), list(t, entry{{1, 4}, {254, 2}}), 2, "", 1},

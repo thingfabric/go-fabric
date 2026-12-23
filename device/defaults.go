@@ -90,8 +90,7 @@ type defaultBuild struct {
 	// subscribe runs once New built the device and again when a node
 	// adds it after a detach, and the unsubscribe it returns runs when
 	// the node removes the device or stops, so a refused or removed
-	// device leaves none behind (R2-P6-store-2515). Nil drops the
-	// registration.
+	// device leaves none behind. Nil drops the registration.
 	bind func(subscribe func() (unsubscribe func()))
 }
 

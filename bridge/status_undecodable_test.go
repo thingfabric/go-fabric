@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -23,13 +23,12 @@ import (
 // integer: { 0: int8 1 }.
 var undecodableStatusResponse = []byte{0x15, 0x20, 0x00, 0x01, 0x18}
 
-// TestUndecodableAnswerToAReportIsAFailedUpdate (review II,
-// R2-P6-wire-0503's bridge half, owner decision 176): a StatusResponse
-// whose Status cannot be decoded, answering an ongoing report, is a failed
-// send that is retried — the subscription stays, the failed update is
-// counted — not the peer's refusal. matter.js (fable-6a-w3 H2):
-// ServerSubscription.ts:938-944 rethrows a decode error past the
-// terminating branch, :558-608 counts it and requeues.
+// TestUndecodableAnswerToAReportIsAFailedUpdate: a StatusResponse whose
+// Status cannot be decoded, answering an ongoing report, is a failed send
+// that is retried — the subscription stays, the failed update is counted —
+// not the peer's refusal. matter.js: ServerSubscription.ts:977-981
+// rethrows a decode error past the terminating branch, :558-608 counts it
+// and requeues.
 func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -58,13 +57,12 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 	})
 }
 
-// TestUndecodableAnswerToThePrimingReportFails (review II,
-// R2-P6-wire-0503's bridge half, owner decision 176): a StatusResponse
-// whose Status cannot be decoded, answering the priming report on the
+// TestUndecodableAnswerToThePrimingReportFails: a StatusResponse whose
+// Status cannot be decoded, answering the priming report on the
 // Subscribe's exchange, is answered StatusResponse(FAILURE) and the
-// subscription is not established. matter.js (fable-6a-w3 H2):
-// InteractionServer.ts:828-834 closes the subscription and rethrows;
-// InteractionMessenger.ts:431, :472-477 send Failure and close the
+// subscription is not established. matter.js:
+// InteractionServer.ts:837-840 closes the subscription and rethrows;
+// InteractionMessenger.ts:445, :472-477 send Failure and close the
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
@@ -147,10 +145,9 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 	return rproto, body[protoLen:], nil
 }
 
-// TestUndecodableAnswerToAReadChunkFails (owner decision 176, the read on
-// the request's own exchange as the priming report — fable-6a-w3 H2,
-// InteractionMessenger.ts:431, :472-477): the read ends with
-// StatusResponse(FAILURE).
+// TestUndecodableAnswerToAReadChunkFails (the read on the request's own
+// exchange as the priming report, InteractionMessenger.ts:445, :472-477):
+// the read ends with StatusResponse(FAILURE).
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

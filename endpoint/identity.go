@@ -128,11 +128,11 @@ type Store interface {
 //
 // It is opaque and never rendered: two keys are compared with ==, and
 // nothing of a key reaches the wire, a log line or the store — the host's
-// device vocabulary stays the host's (review E17, findings 128 and 60).
-// matter.js has no counterpart: it addresses a bridged device by its
-// endpoint. The zero DeviceKey names no device; the [Assembler] gives an
-// endpoint without one a key of its own, its [Spec.StableKey], so it is a
-// device by itself. Build one with [DeviceKeyOf].
+// device vocabulary stays the host's. matter.js has no counterpart: it
+// addresses a bridged device by its endpoint. The zero DeviceKey names no
+// device; the [Assembler] gives an endpoint without one a key of its own,
+// its [Spec.StableKey], so it is a device by itself. Build one with
+// [DeviceKeyOf].
 type DeviceKey struct{ k any }
 
 // DeviceKeyOf is the DeviceKey of the host's comparable value k — a

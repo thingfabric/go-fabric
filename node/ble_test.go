@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -261,8 +261,7 @@ func TestNodeBLEWindowCloseKeepsTheLink(t *testing.T) {
 // service stays registered; a new own window advertises again on the same
 // service, so a central connected meanwhile stays connected. (A central
 // connected at the window's end without PASE is disconnected there —
-// bridge's TestWithdrawBLEDisconnectsCentralWithoutSecureSession, review
-// II, R2-P3-ble-05.)
+// bridge's TestWithdrawBLEDisconnectsCentralWithoutSecureSession)
 func TestNodeBLEReopenedWindowAdvertisesAgain(t *testing.T) {
 	site, dev, _ := bleSite(t, joinWiFi{})
 	r := dev.BLE().Radio()

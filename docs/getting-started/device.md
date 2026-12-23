@@ -95,8 +95,8 @@ func run(ctx context.Context) error {
 }
 
 // randomSalt is a SPAKE2+ salt drawn at random at each start, never a
-// constant every copy of this example shares (R2-P6-sec-2615): the salt
-// reaches a commissioner inside PASE only, so nothing needs it kept.
+// constant every copy of this example shares: the salt reaches a
+// commissioner inside PASE only, so nothing needs it kept.
 func randomSalt() []byte {
 	salt := make([]byte, node.PBKDFSaltMax)
 	_, _ = rand.Read(salt) // crypto/rand.Read does not fail
@@ -354,8 +354,8 @@ promptly ([Host ports](../guides/ports.md), `IdentifyHandler`).
   TagList (`device.SemanticTag`); they tell sibling parts of one device
   type apart, as `CommonNumberTag` One and Two do on matter.js's composed
   device. Without tags the Descriptor serves no TagList and its FeatureMap
-  no TAGLIST bit — the default, because Apple Home rejects a Descriptor
-  that serves it.
+  no TAGLIST bit — the default, because Apple Home was observed to reject a
+  Descriptor that serves it (`notes/parity/by_design.md`, L4-TagList).
 - `Surface` are the surface policies the device is composed under; a node
   refuses a device composed under policies other than its own.
 
@@ -549,7 +549,7 @@ its configured attestation chain.
 The root's TimeSynchronization serves the node's UTC: UTCTime,
 Granularity and TimeSource. `node.TimeSynchronizationFeatures` adds the
 features after connectedhomeip (`TimeSynchronizationCluster.cpp` at
-`6170af84`; matter.js's server is the generated behaviour):
+`043d5633`; matter.js's server is the generated behaviour):
 
 | Feature | Attributes and commands | What the host supplies |
 | --- | --- | --- |

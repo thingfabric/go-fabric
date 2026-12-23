@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // White-box tests for two dormant-capability wirings:
 //
@@ -238,8 +238,8 @@ func TestForgetSigma1Replied_ClearsEntry(t *testing.T) {
 
 // TestPerExchangeCaseProvider_EvictHookForgetsSigma1 verifies the reaper's
 // eviction hook, when wired to Bridge.ForgetSigma1Replied, removes the
-// dedupe entry for the evicted exchange id — closing the aborted-handshake
-// leak the dormant audit flagged.
+// dedupe entry for the evicted exchange id: an aborted handshake leaves
+// none behind.
 func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	t.Parallel()
 	b, err := New(

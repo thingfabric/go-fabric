@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -300,9 +300,9 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	}
 }
 
-// TestOTAProviderStatusWithAHostManager (C-28): the node's status
-// listeners learn the statuses of a provider whose update attempts a
-// host's OTAUpdateManager owns — the provider observes what it reports
+// TestOTAProviderStatusWithAHostManager: the node's status listeners
+// learn the statuses of a provider whose update attempts a host's
+// OTAUpdateManager owns — the provider observes what it reports
 // (mattercore.OTAProviderConfig.OnAttemptStatus), whichever manager runs.
 func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	t.Parallel()

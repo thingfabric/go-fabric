@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package threadbr
 
 import (
@@ -51,9 +53,8 @@ type ManagementConfig struct {
 	// SetPendingDatasetRequest
 	// (ThreadBorderRouterManagementCluster.cpp:114-117).
 	Features tbrm.Feature
-	// Logger receives what chip logs and the
-	// refreshes that fail; slog.Default when nil. A dataset is never
-	// logged.
+	// Logger receives what chip logs and the refreshes that fail; slog.Default
+	// when nil. A dataset is never logged.
 	Logger *slog.Logger
 }
 
@@ -114,7 +115,7 @@ type ManagementServer struct {
 	uncommitted bool
 
 	// life owns the operations' goroutines: MatterClose cancels the
-	// port's call and waits for it (review #14).
+	// port's call and waits for it.
 	life serverlife.Life
 }
 
@@ -675,5 +676,5 @@ func (s *ManagementServer) MatterDescribe() contract.ClusterDescription {
 	return s.srv.MatterDescribe()
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ tbrm.Host = (*ManagementServer)(nil)

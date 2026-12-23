@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestGeneralCommissioningWithoutARoleIsRefused (#64): the fail-safe's
-// role is a required constructor parameter — without it the constructor
-// fails instead of building a server whose fail-safe rolls nothing back.
-// With one, the role receives the fail-safe's control before the
-// constructor returns, and the control reaches that server's fail-safe.
+// TestGeneralCommissioningWithoutARoleIsRefused: the fail-safe's role is
+// a required constructor parameter — without it the constructor fails
+// instead of building a server whose fail-safe rolls nothing back. With
+// one, the role receives the fail-safe's control before the constructor
+// returns, and the control reaches that server's fail-safe.
 func TestGeneralCommissioningWithoutARoleIsRefused(t *testing.T) {
 	t.Parallel()
 	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{}); err == nil {
@@ -46,10 +46,10 @@ func TestGeneralCommissioningWithoutARoleIsRefused(t *testing.T) {
 	}
 }
 
-// TestCommissioningSessionsAreAttachedOnce (#108): the session owner's port
-// is attached once; the same port again is a no-op, another one is
-// refused and the first stays — no later caller detaches the close of the
-// commissioning channel's sessions.
+// TestCommissioningSessionsAreAttachedOnce: the session owner's port is
+// attached once; the same port again is a no-op, another one is refused and
+// the first stays — no later caller detaches the close of the commissioning
+// channel's sessions.
 func TestCommissioningSessionsAreAttachedOnce(t *testing.T) {
 	t.Parallel()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: core.NewTestFailSafe()})

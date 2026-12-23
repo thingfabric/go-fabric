@@ -15,12 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestReseal (R2-P6-store-2302, decision 195): sqlstore.Reseal moves every
-// sealed value of the registry and its seal canary from the old sealer to
-// the new one in one transaction and scrubs: the new key opens the
-// registry and reads every secret, the old one no longer does, and no
-// value sealed under the old key is left in the files. A nil sealer, a
-// wrong old key and a clear secret value are refused and change nothing.
+// TestReseal: sqlstore.Reseal moves every sealed value of the registry and
+// its seal canary from the old sealer to the new one in one transaction
+// and scrubs: the new key opens the registry and reads every secret, the
+// old one no longer does, and no value sealed under the old key is left in
+// the files. A nil sealer, a wrong old key and a clear secret value are
+// refused and change nothing.
 func TestReseal(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

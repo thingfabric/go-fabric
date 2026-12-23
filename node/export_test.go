@@ -123,7 +123,7 @@ func BeforeStartBindingSync(n *Node, fn func()) { n.bindSync.testBeforeStartSync
 func AttachedBindings(n *Node) []datatype.EndpointNumber { return n.bindings.Attached() }
 
 // FloodCallbacks queues k no-op callbacks on n's callback queue, as k
-// ObserveAsync deliveries would (review II, R4-err-4751).
+// ObserveAsync deliveries would.
 func FloodCallbacks(n *Node, k int) {
 	for range k {
 		n.callbacks.Enqueue(func() {})

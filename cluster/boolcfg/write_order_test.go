@@ -27,7 +27,7 @@ func (d *holdingDelegate) CurrentSensitivityLevelChanged(context.Context, uint8)
 	return nil
 }
 
-// TestWrittenSensitivityFollowsTheServersState (R3-conc-3203): a host's
+// TestWrittenSensitivityFollowsTheServersState: a host's
 // SetCurrentSensitivityLevel that lands while the Delegate takes a
 // controller's write leaves the served value and the server's state equal,
 // at the write's level: the write is stored last.

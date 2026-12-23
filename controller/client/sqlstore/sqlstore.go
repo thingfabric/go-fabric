@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Package sqlstore is a durable [client.Store] on SQLite (brief AL §8;
-// ADR 0020, stage 4): the images, settings and commissioning records of a
-// controller's client nodes: the images in the tables matter_client_values
-// and matter_client_versions, the nodes' own entries in
-// matter_client_entries. It is the place of matter.js's storage contexts
-// under nodes/<id>/endpoints/<ep>/<cluster>/<attr> with the version under
+// Package sqlstore is a durable [client.Store] on SQLite (ADR 0020, stage
+// 4): the images, settings and commissioning records of a controller's
+// client nodes: the images in the tables matter_client_values and
+// matter_client_versions, the nodes' own entries in matter_client_entries.
+// It is the place of matter.js's storage contexts under
+// nodes/<id>/endpoints/<ep>/<cluster>/<attr> with the version under
 // "__version__" (packages/node/src/storage/client/ at effbe2151).
 //
 // The schema ships the way store/ ships the device's: [Schema] is the DDL
@@ -81,18 +81,18 @@ func sealAAD(nodeID string, ep datatype.EndpointNumber, cluster datatype.Cluster
 // (store/seal.go, NewSealed and sealClearRows), on the registry's own
 // tables.
 //
-// The seal canary (decision 194). The first NewSealed marks the registry
-// with one: a reserved matter_client_metadata row holds a known value
-// sealed under s. Every later NewSealed opens the canary first, so a
-// sealer under another key fails with [store.ErrUnseal] before anything is
-// written — whether or not the registry holds a sealed value yet — and a
-// registry that carries the canary has a secret value in clear refused
-// with ErrUnseal instead of adopted. A store without a sealer ([New])
-// refuses to write a secret value into a registry that carries it
-// ([store.ErrNoSealer]). The canary is not tamper protection: whoever can
-// write the file can delete the row, and the registry then counts as
-// never sealed. [Reseal] moves it to a new sealer; the controller's
-// factory reset drops it once the registry is empty.
+// The seal canary. The first NewSealed marks the registry with one: a
+// reserved matter_client_metadata row holds a known value sealed under s.
+// Every later NewSealed opens the canary first, so a sealer under another
+// key fails with [store.ErrUnseal] before anything is written — whether or
+// not the registry holds a sealed value yet — and a registry that carries
+// the canary has a secret value in clear refused with ErrUnseal instead of
+// adopted. A store without a sealer ([New]) refuses to write a secret
+// value into a registry that carries it ([store.ErrNoSealer]). The canary
+// is not tamper protection: whoever can write the file can delete the row,
+// and the registry then counts as never sealed. [Reseal] moves it to a new
+// sealer; the controller's factory reset drops it once the registry is
+// empty.
 //
 // Every NewSealed moves a value a release before v4 sealed in the image's
 // table into its entry, under the entry's aad ([moveSealedV3Values]); a
@@ -106,9 +106,9 @@ func sealAAD(nodeID string, ep datatype.EndpointNumber, cluster datatype.Cluster
 // was. While a scrub is owed NewSealed rewrites the file and empties the
 // -wal ([store.Scrub]), so the clear values do not stay behind in free
 // pages, and then deletes the record. A scrub that does not finish (a full
-// disk, a reader holding the -wal) does not fail NewSealed (decision 132):
-// the values are sealed, the store is returned, the scrub stays owed
-// ([Store.ScrubOwed]) and every later NewSealed tries it again.
+// disk, a reader holding the -wal) does not fail NewSealed: the values are
+// sealed, the store is returned, the scrub stays owed ([Store.ScrubOwed])
+// and every later NewSealed tries it again.
 //
 // While the store is open it writes no secret entry in clear, and a field
 // of a secret entry it reads without the seal mark is refused with
@@ -145,7 +145,7 @@ func NewSealed(ctx context.Context, db *sql.DB, s store.Sealer) (*Store, error) 
 	if err := store.Scrub(ctx, db); err != nil {
 		// Owed, and visible through ScrubOwed: the values are sealed, and a
 		// full disk or a reader must not keep the controller down
-		// (decision 132, as store's sealClearRows).
+		// (as store's sealClearRows).
 		return st, nil //nolint:nilerr // the owed scrub is a state, not a failure
 	}
 	// A mark that will not go keeps ScrubOwed true and the next NewSealed

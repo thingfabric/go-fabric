@@ -40,8 +40,7 @@ func (*heatingSink) SetTemperatureSetpointHold(context.Context, thermostatdef.Te
 	return nil
 }
 
-// TestTypedReadsConsumer is the gate-2 consumer's controller program
-// (notes/briefs/reports/G2-consumer/controller_test.go.txt) on the typed
+// TestTypedReadsConsumer is a consumer's controller program on the typed
 // surface: it commissions a bridge with a dimmable light and a
 // thermostat, subscribes to the light through the role's own types, reads
 // the image back as each cluster's generated State, writes the setpoint

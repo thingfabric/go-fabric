@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Package assertcheck guards the syntactic part of review decision E21
-// (a public port's capability is part of its contract, not found by a
-// type assertion that a wrapper silently loses; ADR 0026 principle 11).
+// Package assertcheck guards the syntactic part of one rule (a public
+// port's capability is part of its contract, not found by a type
+// assertion that a wrapper silently loses; ADR 0026 principle 11).
 //
 // Whether the absence of a capability changes behaviour silently is not a
 // syntactic question. What the tree shows is the form the hidden
@@ -54,9 +54,8 @@ type exception struct {
 
 // exceptions are the probes outside the two idioms that may stay, keyed
 // "path: function", with their count and the reason they may. The list
-// may only shrink. Empty since the follow-up to PR D §5.3: each of the ten
-// probes the guard found when it was built (2026-12-09, D9) became a named
-// capability or a method of its port.
+// may only shrink. Empty: each of the ten probes the guard found when it was
+// built (2026-12-09) became a named capability or a method of its port.
 var exceptions = map[string]exception{}
 
 // sites are probes keyed "path: function", counted.
@@ -172,7 +171,7 @@ func violations(found sites, exc map[string]exception) []string {
 		e, ok := exc[k]
 		switch {
 		case !ok:
-			out = append(out, fmt.Sprintf("%s probes an anonymous interface %d×: a port's capability belongs in its contract (review E21) — name the interface where it is declared, or put the method in the port", k, found[k]))
+			out = append(out, fmt.Sprintf("%s probes an anonymous interface %d×: a port's capability belongs in its contract — name the interface where it is declared, or put the method in the port", k, found[k]))
 		case found[k] != e.probes:
 			out = append(out, fmt.Sprintf("%s probes an anonymous interface %d×, its exception says %d", k, found[k], e.probes))
 		}
@@ -219,7 +218,7 @@ func TestTheGuardSeesAHiddenCapability(t *testing.T) {
 	}
 	got := violations(found, map[string]exception{"fixture/fixture.go: Gone": {1, "stale"}})
 	wantV := []string{
-		"fixture/fixture.go: Probe probes an anonymous interface 2×: a port's capability belongs in its contract (review E21) — name the interface where it is declared, or put the method in the port",
+		"fixture/fixture.go: Probe probes an anonymous interface 2×: a port's capability belongs in its contract — name the interface where it is declared, or put the method in the port",
 		"fixture/fixture.go: Gone is an exception but probes no anonymous interface any more: delete the entry",
 	}
 	if !slices.Equal(got, wantV) {

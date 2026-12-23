@@ -25,7 +25,7 @@ import (
 // provider still runs until the QueryImage returned. Before, Close
 // stopped the provider first and closed the gate only after the
 // registry, so a QueryImage arriving in between was dispatched to the
-// stopped provider (review II, reported with R2-P1-net-04).
+// stopped provider.
 func TestCloseStopsTheOTAProviderAfterServedRequests(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})

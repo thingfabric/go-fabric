@@ -275,9 +275,8 @@ func TestReportLevelJSON(t *testing.T) {
 // request at 1.4–1.4.2 and a response (AddThermostatSuggestionResponse)
 // from 1.6.0 (parity/levels, measured). An endpoint that generates the
 // response gets a server-internal decision at 1.4: the response is
-// absent there. With the merged table of before owner decision 227 the
-// id read as present at 1.4 and the response went undecided
-// (R2-P6-par-2713).
+// absent there. With a merged table the id read as present at 1.4 and the
+// response went undecided.
 func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	t.Parallel()
 	const thermostat, cmd2 = 0x0201, 0x02

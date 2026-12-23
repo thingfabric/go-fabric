@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -21,15 +21,15 @@ import (
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
-// TestAnnounceIgnoresTheReassemblyCallersRequest (R5-par-5106 =
-// C5-589-n3): an endpoint a reassembly adds is announced to every
-// subscriber whatever request the reassembly's caller runs under — a host
-// that reassembles from a command handler passes the handler's ctx, which
-// carries the invoking subject's access check. Here that check refuses
-// every path; the subscriber still hears the new endpoint's OnOff. matter.js
-// packages/node/src/node/integration/ProtocolService.ts:290-296 at
-// effbe2151 takes the list from cluster.type.attributes and emits
-// attrsChanged — no requester decides it.
+// TestAnnounceIgnoresTheReassemblyCallersRequest: an endpoint a reassembly
+// adds is announced to every subscriber whatever request the reassembly's
+// caller runs under — a host that reassembles from a command handler passes
+// the handler's ctx, which carries the invoking subject's access check. Here
+// that check refuses every path; the subscriber still hears the new
+// endpoint's OnOff. matter.js
+// packages/node/src/node/integration/ProtocolService.ts:290-296 at effbe2151
+// takes the list from cluster.type.attributes and emits attrsChanged — no
+// requester decides it.
 func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

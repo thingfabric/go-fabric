@@ -120,7 +120,7 @@ func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatyp
 // readWebRTCSessions accepts both forms a provider may list streams in,
 // revision 1's single id and the lists since (§11.4.5.5).
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194
+// Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:173-187
 // at 0bd06f2.
 func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSession, bool) {
 	c := io.cluster(t, wpdef.ClusterID)
@@ -232,7 +232,7 @@ func (io *clientIO) command(ctx context.Context, t target, req spec.RequestPaylo
 
 // refreshStreamList reads a stream list now, fabric-filtered like the
 // subscription; a failure is logged, the subscription catches up. Mirrors
-// matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:196-214
+// matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:189-213
 // at 0bd06f2.
 func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr datatype.AttributeID) {
 	if err := io.link.readAVSM(ctx, t, attr); err != nil {

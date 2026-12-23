@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package energy
 
@@ -20,7 +20,7 @@ import (
 // and any other value passes unchanged. A plain slice reached the
 // bridge's attribute writer without an EncodeTLV and went on the wire as
 // null (bridge/reply.go defaultAttributeValueWriter, before its
-// Encodable-slice rule of issue #388 G-N4) — the cause of the
+// Encodable-slice rule of issue #388) — the cause of the
 // TC-SETRF-2.2/2.3/3.1 and TC-COMMTR-3.1 failures in CI run 38114710064.
 func TestCommodityWireValue(t *testing.T) {
 	t.Parallel()

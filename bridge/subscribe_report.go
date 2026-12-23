@@ -35,7 +35,7 @@ import (
 // sessionID is the secure session under which the reports travel,
 // AES-CCM-sealed via [channel.Session] — a CASE or a PASE one ([subTarget.subject]
 // tells them apart). Session 0 is the unsecured session, which carries no
-// IM ([Bridge.sessionSubject]); review II, R2-P6-doc-0515.
+// IM ([Bridge.sessionSubject]);
 type subTarget struct {
 	// src is where the peer is reached; a *foreignRoute when another
 	// stack of the node keeps the session (foreign_session.go).
@@ -88,8 +88,8 @@ type reportSend struct {
 // by the manager's engine tick.
 //
 // One report is one request: its subject check, access verdicts and data
-// come from one materialisation per endpoint ([Bridge.requestDispatcher],
-// review E17, finding 138).
+// come from one materialisation per endpoint
+// ([Bridge.requestDispatcher]).
 func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
 	dispatcher := b.requestDispatcher()
 	if dispatcher == nil || sub == nil {
@@ -104,8 +104,8 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 		return
 	}
 
-	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
-	// and so does the subscription's close (R2-P6-fsm-0513).
+	// The engine's stop ends the wait for a chunk's answer, and so does the
+	// subscription's close.
 	abort, endAbort := st.abort(ctx)
 	defer endAbort()
 	send := reportSend{subTarget: target, abort: abort}
@@ -143,9 +143,8 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 // ([Bridge.subjectReadsNothing]) and reports whether it did: a report finds
 // the subject without a readable path after an ACL change, and the
 // subscription gives its place in the fabric's quota back instead of
-// living on on keep-alives (review II, R2-P3-admin-03, owner decision 53).
-// The rule is the module's own, beside its own quota; it mirrors no
-// reference line.
+// living on on keep-alives. The rule is the module's own, beside its own
+// quota; it mirrors no reference line.
 func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) bool {
 	if !b.subjectReadsNothing(ctx, dispatcher, target, sub) {
 		return false
@@ -182,22 +181,19 @@ type subjectAccess struct {
 // at least one of them, at two consecutive observations of one unchanged
 // ACL of its fabric and one set of the subscription's paths the node
 // serves — not a count of reassemblies, which moves without a change
-// (review II, R2-P3-rr-dev-03) — one observation is not
-// enough, since a list write of the ACL stores its REPLACE before its
-// appends and an observation between them finds the entries missing
-// (review II, R2-P3-dr-dev-01). It decides nothing while a chunked write
-// of the fabric's ACL is in progress (the write's hold, owner decision
-// 52), nor on a fabric ACL it cannot list: the walk over the paths is
-// judged against the entries listed for it, never against a second read
-// that may fail (R2-P3-dr-dev-05). A path that resolves to no attribute
-// the node serves is no refusal (R2-P3-dr-dev-04). The walk runs only when
-// the fabric's entries or the served topology differ from those the
-// subject last passed under, not before every report (R2-P3-dr-dev-06);
-// the entries are read at each report, the one store read the decision
-// costs. A PASE subscription, a dispatcher without an ACL, a session
-// without an accessing fabric, a bridge without an ACL source, and any
-// answer of the access check other than UNSUPPORTED_ACCESS leave the
-// subscription alone.
+// — one observation is not enough, since a list write of the ACL stores
+// its REPLACE before its appends and an observation between them finds the
+// entries missing. It decides nothing while a chunked write of the
+// fabric's ACL is in progress (the write's hold), nor on a fabric ACL it
+// cannot list: the walk over the paths is judged against the entries
+// listed for it, never against a second read that may fail. A path that
+// resolves to no attribute the node serves is no refusal. The walk runs
+// only when the fabric's entries or the served topology differ from those
+// the subject last passed under, not before every report; the entries are
+// read at each report, the one store read the decision costs. A PASE
+// subscription, a dispatcher without an ACL, a session without an
+// accessing fabric, a bridge without an ACL source, and any answer of the
+// access check other than UNSUPPORTED_ACCESS leave the subscription alone.
 func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) bool {
 	checker := dispatcher
 	if target.subject.IsPASE() || !target.subject.IsPeer() || !im.HasAccessingFabric(target.subject.Fabric) {
@@ -265,14 +261,12 @@ const (
 // The walk judges a location without reading the server there: it stamps
 // a recording access check ([im.WithAuthority]) that the dispatcher asks
 // before each read ([im.LookupAuthority]), so a denied location is noted
-// and not read, and the first granted one ends the walk (Fable's read of
-// sub round 1, A-1; decision 162). The dispatcher asks once the endpoint
-// and the cluster exist, so a path to an endpoint or cluster the node does
-// not serve stays no refusal (R2-P3-dr-dev-04); a concrete attribute the
-// cluster does not serve is judged by the cluster's access, as a Read
-// answers it (Fable's read of sub round 2, A-2). A dispatcher that never
-// asks the check has read each location already; its results are judged
-// as they come.
+// and not read, and the first granted one ends the walk. The dispatcher
+// asks once the endpoint and the cluster exist, so a path to an endpoint
+// or cluster the node does not serve stays no refusal; a concrete
+// attribute the cluster does not serve is judged by the cluster's access,
+// as a Read answers it. A dispatcher that never asks the check has read
+// each location already; its results are judged as they come.
 func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChecker, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) (refused bool, served [sha256.Size]byte) {
 	digest := sha256.New()
 	note := func(kind byte, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, detail uint32) {
@@ -417,7 +411,7 @@ func pinnableACL(l endpointpkg.ACLLister) endpointpkg.ACLLister {
 //
 // A change report carries values only: a changed path whose read no longer
 // succeeds — its endpoint removed, an attribute no longer served — is left
-// out (review II, R2-P4-imread-09). Mirrors matter.js
+// out. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeSubscriptionResponse.ts:91-93
 // at effbe2151 (addStatus suppressed "For Filtered responses"), through which
 // packages/node/src/node/server/ServerSubscription.ts:898-906 builds every
@@ -471,7 +465,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		HasSubscription: true,
 		SubscriptionID:  sub.ID,
 	}
-	// One flush report is one request (review E17, finding 138).
+	// One flush report is one request.
 	generated := b.clk().Now()
 	dispatcher := b.requestDispatcher()
 	if dispatcher != nil && len(paths) > 0 {
@@ -489,8 +483,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	send.trace = trace
 	// ctx ends every chunk's wait, not only the last one's
 	// (awaitFlushedReport): Stop's stopSessionCloseBudget and a fabric
-	// removal's ctx bound the whole flush however many chunks it takes
-	// (review II, R2-P2-dr-req-01).
+	// removal's ctx bound the whole flush however many chunks it takes.
 	send.abort = ctx.Done()
 	_, freshExch, wait, err := b.sendInitiatedReportArmed(send, report, true)
 	if err != nil && !errors.Is(err, errChunkWaitAborted) {
@@ -518,8 +511,8 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		}
 		if aborted {
 			// ctx ended the flush (Stop's budget, a removal's ctx): the
-			// peer did nothing wrong, as for the ongoing reporters (review
-			// II, R2-P2-rr-dev-05) — owed again uncounted (R2-P7-req-06).
+			// peer did nothing wrong, as for the ongoing reporters — owed again
+			// uncounted.
 			return
 		}
 		b.noteSubscriptionSendError(sub, "flush", err)
@@ -645,8 +638,8 @@ const (
 //
 // parts are the endpoints whose Descriptor PartsList the update carried,
 // generated when its data was read: the device side's composition report
-// takes it as the delivery of a composition change made before generated
-// (fact note §A.4).
+// takes it as the delivery of a composition change made before
+// generated.
 func (b *Bridge) noteUpdateDelivered(sub *subscription.Subscription, parts []uint16, generated time.Time) {
 	reportStateOf(sub).delivered()
 	if b.pairSignalsOn() {
@@ -688,7 +681,7 @@ func (o *owedReport) requeue(sub *subscription.Subscription) {
 // [owedReport.requeue], for a report that was aborted — the engine's
 // stop, the subscription's close, the session's close ended its wait —
 // not failed: no failed update is counted on sub, so a flush that waited
-// for the report still sends (review II, R2-P7-req-06, decision 274).
+// for the report still sends.
 func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 	if o.hasEvents {
 		sub.RequeueAbortedEvents(o.eventsFrom)
@@ -732,12 +725,12 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // a failed update when the subscription still routes — the bridge's
 // SessionClosed ran before the manager's CloseSession. The subscription
 // closes with its session either way; the count reaches nothing on the
-// wire (review II, DR5b-c1-06).
+// wire.
 func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Subscription, target reportSend, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
 	st := reportStateOf(sub)
-	// The report's span (concept v16 §E): what it carries, the exchange it
-	// went out on, and — failing it — a send that failed or an update the
-	// peer did not acknowledge.
+	// The report's span: what it carries, the exchange it went out on, and
+	// — failing it — a send that failed or an update the peer did not
+	// acknowledge.
 	trace := b.imTraceOf(ctx)
 	trace.noteReports(len(report.Reports), len(report.EventReports))
 	target.trace = trace
@@ -783,7 +776,7 @@ func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Sub
 		b.requeueLeftSession(sub, owed, op, err)
 	case answered && answer.undecodable:
 		// No status of the peer's, so no refusal: a failed update, its
-		// data owed again (owner decision 176; [errChunkAnswerUndecodable]).
+		// data owed again ([errChunkAnswerUndecodable]).
 		err := fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, exch)
 		trace.noteFail(err)
 		b.noteSubscriptionSendError(sub, op, err)
@@ -810,9 +803,8 @@ func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Sub
 // last of them, counters, for the ACK pump to settle the
 // update should that message run out of retransmissions
 // ([Bridge.noteReportUndelivered]); without a tracker and on a reliable
-// connection none is. A message the
-// pump gave up before the record existed is settled here as it would have
-// been then (review II, R2-P4-nv-07).
+// connection none is. A message the pump gave up before the record existed is
+// settled here as it would have been then.
 func (b *Bridge) recordOngoingReport(st *reportState, sub *subscription.Subscription, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counters []datatype.MessageCounter, owed *owedReport) {
 	key := reportExchangeKey(sessionID, exchangeID)
 	if len(counters) == 0 {
@@ -944,11 +936,10 @@ func (b *Bridge) endRefused(sub *subscription.Subscription, exchangeID datatype.
 
 // releaseReportCounter takes the peer's acknowledgement of message counter on
 // (sessionID, exchangeID): the last message of an ongoing report reached the
-// peer, so
-// its retransmissions cannot run out and the ACK pump has nothing to
+// peer, so its retransmissions cannot run out and the ACK pump has nothing to
 // settle; the update itself is settled by the peer's StatusResponse
-// ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline,
-// which has the exchange from the received message.
+// ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline, which
+// has the exchange from the received message.
 func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
 	if st := reportStateOf(b.reports.exchanges.on(sessionID, exchangeID)); st != nil && counter != 0 {
 		st.undelivered(counter)
@@ -1035,7 +1026,7 @@ func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
 // session still holds (ExchangeManager.ts:188-196 at effbe2151,
 // #freeExchangeIdFor); the bridge does so for the exchanges it keeps a
 // table of — the ones it opens on a secure session for BDX and Invoke
-// ([Bridge.openInitiatedExchange]; review II, R2-P2-ctr-03).
+// ([Bridge.openInitiatedExchange]).
 func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 	return datatype.ExchangeID(b.outboundExchangeID.Add(1)) //nolint:gosec // G115: the truncation to 16 bits is the wrap past 0xFFFF to 0
 }
@@ -1149,23 +1140,20 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 // Use this for ongoing subscribe reports (matter.js's
 // ServerSubscription.#sendUpdateMessage pattern,
 // packages/node/src/node/server/ServerSubscription.ts:931-938 at
-// effbe2151). Every
-// chunk of one report rides the same exchange — a chunk sequence is a
-// single IM transaction. Returns the allocated exchange ID so the
+// effbe2151). Every chunk of one report rides the same exchange — a chunk
+// sequence is a single IM transaction. Returns the allocated exchange ID so the
 // caller can correlate the signalStatusResponseRX call back into the
 // per-subscription state machine.
 //
-// Background: ongoing reports on the original Subscribe exchange are
-// MRP-ACKed by Apple at the SecureChannel layer but never elicit the
-// IM StatusResponse the spec mandates for non-empty ReportData
-// (§8.6.1). Empirically Apple's HMOutlet projection trusts ongoing
-// state-change reports only after the StatusResponse handshake
-// completes, so reusing the Subscribe exchange leaves external state
-// changes invisible in the UI. Opening a fresh exchange triggers the
-// full IM handshake on Apple's side. matter.js handles the parallel
-// "subscription stays alive across exchanges" expectation via the
-// negotiated SubscriptionID — which matches the commissioner's
-// expectation regardless of which exchange carries the report.
+// Background: matter.js initiates an exchange of its own for each ongoing
+// report (packages/node/src/node/server/ServerSubscription.ts:938 at
+// effbe2151), and connectedhomeip opens a fresh one too
+// (src/app/ReadHandler.cpp:285-307 at 043d5633). Reports sent on the original
+// Subscribe exchange were MRP-ACKed by Apple Home in this project's runs, but
+// never answered with the IM StatusResponse a non-empty ReportData asks for
+// (§8.6.1), and the changes did not show in its UI (no log of the runs is in
+// the repository). The negotiated SubscriptionID names the subscription
+// regardless of which exchange carries the report.
 //
 // With arm it also arms the wait for the peer's StatusResponse to the report's
 // last chunk on the fresh exchange, just before that chunk goes out
@@ -1279,7 +1267,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 		return 0, ErrUnsolicitedListenerMissing
 	}
 	// Over a reliable connection MRP is off: no R flag, no piggybacked
-	// acknowledgement (matter.js MessageExchange.ts:706, :685-691).
+	// acknowledgement (matter.js MessageExchange.ts:706, :725-732).
 	usesMRP := usesMRP(dest)
 
 	// sendUnsolicitedIM is the low-level primitive that ships an IM
@@ -1357,8 +1345,8 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// effbe2151: no retransmission timer and no ack promise for it), which
 	// sendDataReportMessage sets for a closed subscription's report
 	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
-	// The peer's ack then finds no
-	// entry, a no-op ([outboundReliableTracker.AckOnExchange]).
+	// The peer's ack then finds no entry, a no-op
+	// ([outboundReliableTracker.AckOnExchange]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush
 	if track {
 		// Not sent while an earlier message of the exchange waits for its
@@ -1400,7 +1388,7 @@ func (b *Bridge) unskippedChangedPaths(ctx context.Context, dispatcher im.Dispat
 	// A flagged path with a WildcardFilterConfigurationVersion reads the
 	// node's ConfigurationVersion each time its flags are asked; one
 	// report asks once per (changed path × covering subscribed path), so
-	// the reads are taken once per report (review II, R2-P6-bound-0565).
+	// the reads are taken once per report.
 	reads := &reportReads{Dispatcher: dispatcher}
 	out := make([]im.ConcreteAttributePath, 0, len(paths))
 	for _, p := range paths {

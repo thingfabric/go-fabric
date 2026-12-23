@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// ownNodeSetting is the own-node record a database of the releases before
-// phase 37 holds (ota_provider.go ownNodeKey).
+// ownNodeSetting is the own-node record a database of an earlier release
+// holds (ota_provider.go ownNodeKey).
 func ownNodeSetting(t *testing.T, st *store.Store, nodeID datatype.NodeID) {
 	t.Helper()
 	if err := st.SetSetting(t.Context(), store.Setting("controller.ownnode"), fmt.Sprintf(`{"nodeId":%d}`, nodeID)); err != nil {
@@ -24,11 +24,11 @@ func ownNodeSetting(t *testing.T, st *store.Store, nodeID datatype.NodeID) {
 	}
 }
 
-// TestOwnNodeRetiredWithoutOTA (review II, R2-P1-ctl-03): a database that
-// ran the own node is migrated on its next start whether or not the
-// controller serves OTA — the node goes from the registry and the record
-// from the settings. Before, only a controller with Config.OTA migrated,
-// and one without kept the vanished node for good.
+// TestOwnNodeRetiredWithoutOTA: a database that ran the own node is
+// migrated on its next start whether or not the controller serves OTA —
+// the node goes from the registry and the record from the settings.
+// Before, only a controller with Config.OTA migrated, and one without
+// kept the vanished node for good.
 func TestOwnNodeRetiredWithoutOTA(t *testing.T) {
 	t.Parallel()
 	var cfg controller.Config

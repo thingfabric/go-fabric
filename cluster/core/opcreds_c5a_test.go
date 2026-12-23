@@ -66,11 +66,11 @@ func goInvokeA1(oc *core.OperationalCredentials, fabric datatype.FabricIndex, cm
 	return r
 }
 
-// TestUpdateFabricLabelCheckAndWriteAreOneStepA1 (R4-conc-4053): two
-// fabrics relabelled to the same label at once — the first held by the
-// store between its LabelConflict check and its write — end with one
-// label written and one LabelConflict, never two fabrics carrying the
-// label. Not parallel: WaitParkedOnMutexA1 reads every goroutine's stack.
+// TestUpdateFabricLabelCheckAndWriteAreOneStepA1: two fabrics relabelled
+// to the same label at once — the first held by the store between its
+// LabelConflict check and its write — end with one label written and one
+// LabelConflict, never two fabrics carrying the label. Not parallel:
+// WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 	ctx := context.Background()
 	st := newHoldReadStoreA1()
@@ -119,8 +119,8 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 	}
 }
 
-// TestSetVIDVerificationStatementReadAndWriteAreOneStepA1 (R3-conc-3056):
-// two SetVIDVerificationStatement commands of one fabric at once — one
+// TestSetVIDVerificationStatementReadAndWriteAreOneStepA1: two
+// SetVIDVerificationStatement commands of one fabric at once — one
 // setting the statement, held by the store between its read of the
 // fabric's VID data and its write, the other setting the VVSC — leave
 // both fields set: the second command's VVSC is not overwritten with the

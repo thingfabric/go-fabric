@@ -2,11 +2,11 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package tracing is the module's side of the tracing port
-// ([contract.Tracer], concept v16): a [Port] each component holds, which
-// costs a nil check and nothing else when no tracer is attached (rule T5),
-// and the context rule of every span it begins (rule T2): of the context
-// the tracer hands back only the values count, and a module request value
-// is always the module's ([hostcall.WithHostValues]).
+// ([contract.Tracer]): a [Port] each component holds, which costs a nil
+// check and nothing else when no tracer is attached (rule T5), and the
+// context rule of every span it begins (rule T2): of the context the
+// tracer hands back only the values count, and a module request value is
+// always the module's ([hostcall.WithHostValues]).
 //
 // The package names no span and no attribute of its own; the names are
 // contract's, and the place each span begins is the component's.
@@ -58,7 +58,7 @@ func (p Port) Start(ctx context.Context, name string, kind contract.SpanKind, li
 
 // start calls the tracer; a panic in it is recovered and begins no span
 // (rule T1: a faulty tracer must not abort the module's work or leave a
-// lock of the caller held — review Fable F1).
+// lock of the caller held).
 func (p Port) start(ctx context.Context, name string, kind contract.SpanKind, links []context.Context) (host context.Context, s contract.Span, ok bool) {
 	defer func() {
 		if recover() != nil {

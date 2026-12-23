@@ -163,7 +163,7 @@ type entry struct {
 	run         *broadcastRun
 	// gen, when set, replaces the record set derived from svc: the seam
 	// the parity tests install matter.js's record-generator fixtures
-	// through (MdnsServer.setRecordsGenerator). Nil in production.
+	// through (the generator of MdnsServer.register, MdnsServer.ts:142-162). Nil in production.
 	gen func() []dns.RR
 }
 

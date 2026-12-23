@@ -11,12 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// TestDefaultOTAManagerJudgesBySessionActivity (issue 682, owner decision
-// "Port am Manager"): with no Manager configured, the node builds the
-// default manager with its own session activity — the peer's last
-// activity on a session of the node's session manager, and no answer for
-// an unknown session — so the manager can tell a requestor's
-// reboot from a query beside a live transfer (review II, F-db021da0-27).
+// TestDefaultOTAManagerJudgesBySessionActivity (issue 682): with no
+// Manager configured, the node builds the default manager with its own
+// session activity — the peer's last activity on a session of the node's
+// session manager, and no answer for an unknown session — so the manager
+// can tell a requestor's reboot from a query beside a live transfer.
 func TestDefaultOTAManagerJudgesBySessionActivity(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)

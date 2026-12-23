@@ -31,10 +31,10 @@ func pbkdfParamRequestSeed(withParams bool) []byte {
 }
 
 // FuzzDecodePBKDFParamRequest feeds arbitrary bytes to the decoder of the
-// first message a PASE responder parses, before any authentication
-// (W6-test-06). The module has no encoder for it on this side, so the
-// property is the decoder's own: no panic, and an accepted request carries
-// the 32-byte random the response echoes.
+// first message a PASE responder parses, before any authentication. The
+// module has no encoder for it on this side, so the property is the
+// decoder's own: no panic, and an accepted request carries the 32-byte
+// random the response echoes.
 func FuzzDecodePBKDFParamRequest(f *testing.F) {
 	f.Add(pbkdfParamRequestSeed(false))
 	f.Add(pbkdfParamRequestSeed(true))
@@ -51,9 +51,9 @@ func FuzzDecodePBKDFParamRequest(f *testing.F) {
 	})
 }
 
-// FuzzDecodePake1 feeds arbitrary bytes to the Pake1 decoder (W6-test-06):
-// no panic, and an accepted pA is a point-sized octet string that
-// EncodePake1 writes back to bytes the decoder reads as the same pA.
+// FuzzDecodePake1 feeds arbitrary bytes to the Pake1 decoder: no panic,
+// and an accepted pA is a point-sized octet string that EncodePake1 writes
+// back to bytes the decoder reads as the same pA.
 func FuzzDecodePake1(f *testing.F) {
 	f.Add(EncodePake1(bytes.Repeat([]byte{0x04}, PointSize)))
 	f.Add(EncodePake1([]byte{0x04}))

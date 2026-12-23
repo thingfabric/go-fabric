@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package udp
 

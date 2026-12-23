@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 // Package closure contains the Matter ClosureControl cluster server
 // (0x0104) for the Positioning + Ventilation feature profile. It is
@@ -141,17 +141,16 @@ type ControlServer struct {
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([ControlServer.Handle]) ahead of the server's own
-	// logic (decision 154); events and veto are the server's.
+	// logic; events and veto are the server's.
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
 
 	// op serialises the commands — MoveTo, Stop, Calibrate — from their
 	// gate to their record, as WindowCovering's queue does, so two cannot
-	// pass the MainState gate together and drive the mover at once
-	// (R2-P6-conc-1511). The host's setters never take it. A one-slot
-	// channel, so that a waiter is durably blocked for a testing/synctest
-	// bubble.
+	// pass the MainState gate together and drive the mover at once. The
+	// host's setters never take it. A one-slot channel, so that a waiter is
+	// durably blocked for a testing/synctest bubble.
 	op chan struct{}
 
 	// mu guards currentPosition, currentLatch, currentSpeed, errorList,
@@ -187,7 +186,7 @@ type ControlServer struct {
 	// and Stop compare them across the mover call: a report made while
 	// the mover had the command, from inside it or from another goroutine,
 	// is newer than the outcome the command writes after it returned, and
-	// is kept (review II, R2-P1-clu-01).
+	// is kept.
 	stateReports, currentReports uint64
 
 	// emitter and endpoint address the events (closurecontrol_events.go);
@@ -379,7 +378,7 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fi
 // ignored rather than refused; with Positioning, an absent Position falls
 // back to OverallTargetState.Position when the request carries no served
 // Latch or Speed and the closure is not latched, and with that null too the
-// closure does not change its position; a Position outside the advertised set is CONSTRAINT_ERROR.
+// closure stays where it is; a Position outside the advertised set is CONSTRAINT_ERROR.
 // matter.js has no ClosureControl logic
 // (notes/parity/by_design.md BD-chip-ClosureControl-RulesInServer):
 // connectedhomeip's HandleMoveTo is the authority for the state rules — a
@@ -421,7 +420,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 		// The fallback to the outstanding target moves the closure, which a
 		// latched closure may do only with Latch false in the request (chip
 		// ClosureControlCluster.cpp:612-625); a request that carries none
-		// falls back to nothing while latched (review II, R2-P1-clu-06).
+		// falls back to nothing while latched.
 		target = fallback
 	}
 	if target != nil {
@@ -633,10 +632,9 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	before := s.observedLocked()
 	// MainState only: OverallTargetState keeps the target, as
 	// connectedhomeip's HandleStop touches MainState alone
-	// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05). A
-	// MainState the drive reported while the mover had the Stop (Error,
-	// Disengaged) is newer and stays, as for MoveTo and Calibrate
-	// (stateReports; R2-C2-fsm-1550).
+	// (ClosureControlCluster.cpp:536-556 at 043d5633). A MainState the
+	// drive reported while the mover had the Stop (Error, Disengaged) is
+	// newer and stays, as for MoveTo and Calibrate (stateReports).
 	if s.stateReports == stateReports {
 		s.mainState = closuredef.MainStateStopped
 	}
@@ -806,7 +804,7 @@ func (s *ControlServer) setCurrent(ctx context.Context, tx *changetx.Tx, r curre
 	//
 	// The drive arrived at the target, so nothing is outstanding; a
 	// position on the way (PartiallyOpened while moving to FullyOpen) keeps
-	// it (W3-club1-05). The latch alike.
+	// it. The latch alike.
 	s.clearFulfilledTargetsLocked(r.setPosition, r.setLatch)
 }
 
@@ -930,8 +928,7 @@ func reachedTarget(pos closuredef.CurrentPositionEnum, target closuredef.TargetP
 // reportMainStateLocked is every host report of MainState — SetMainState,
 // ReportError and SetEngaged: it stores the state and counts the report,
 // so a MoveTo or Calibrate the mover holds keeps it rather than
-// overwriting it with Moving or Calibrating (R2-P6-fsm-1580). The caller
-// holds s.mu.
+// overwriting it with Moving or Calibrating. The caller holds s.mu.
 func (s *ControlServer) reportMainStateLocked(state closuredef.MainStateEnum) {
 	s.mainState = state
 	s.stateReports++

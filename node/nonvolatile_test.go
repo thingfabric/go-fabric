@@ -117,7 +117,7 @@ func dispatchRead(t *testing.T, n *node.Node, path im.ConcreteAttributePath) str
 
 // TestNonVolatileWriteSurvivesARestart: a controller's write of a
 // nonvolatile attribute the module holds is read back after a restart
-// over the same store (R2-P2-store-04, owner decision 38).
+// over the same store.
 func TestNonVolatileWriteSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	for name, tc := range nvCases {
@@ -197,7 +197,7 @@ func TestNonVolatileWriteRefusedByTheServer(t *testing.T) {
 
 // TestBridgedUserLabelStoredBeforeTheWriteAnswers: a bridged endpoint's
 // UserLabel list is stored before the write answers, so a store that
-// refuses it fails the write, as the root's does (R2-P2-store-07).
+// refuses it fails the write, as the root's does.
 func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -258,7 +258,7 @@ func TestNonVolatileStoresTheCommittedValue(t *testing.T) {
 // TestBridgedUserLabelRollbackOwedUntilTheStop: a bridged LabelList write
 // the server refuses, whose rollback the store refuses too, is put right
 // when the node stops: the restart serves the list the server held, not
-// the refused one (R2-P2-rr-ctl-05).
+// the refused one.
 func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}

@@ -145,8 +145,7 @@ func servedOptional(features uint32) []datatype.AttributeID {
 // GoToLiftPercentage on a Lift axis without position awareness ("LF &
 // PA_LF, [LF]") and GoToTiltPercentage likewise, which matter.js's
 // WindowCoveringServer implements for every axis, so its ValidatedElements
-// lists them as supported (WindowCoveringServer.ts:576-618 at effbe2151;
-// W3-club1-04).
+// lists them as supported (WindowCoveringServer.ts:576-618 at effbe2151).
 func servedOptionalCommands(features uint32) []datatype.CommandID {
 	var out []datatype.CommandID
 	if features&uint32(wcdef.FeatureLift) != 0 && features&uint32(wcdef.FeaturePositionAwareLift) == 0 {
@@ -162,7 +161,7 @@ func servedOptionalCommands(features uint32) []datatype.CommandID {
 // awareness: 0 is UpOrOpen, any other value DownOrClose, each moving every
 // served axis as those commands do. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:586-590,
-// :608-612 at effbe2151 (W3-club1-04).
+// :608-612 at effbe2151.
 func openOrClose(pct uint16, both func(uint16) command) command {
 	if pct == 0 {
 		return both(0)
@@ -359,8 +358,8 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(ctx context.Context, ch
 // a non-zero MoveStep is refused with [ErrMoverWithMoveStep], a Type or
 // EndProductType the FeatureMap disallows with [ErrEnumValue], and an
 // initial position of a position-aware axis above 10000 with
-// [specserver.ErrInvalidValue] (R2-P6-err-1562), as a host's report is held to
-// the attribute's "max 10000".
+// [specserver.ErrInvalidValue], as a host's report is held to the attribute's
+// "max 10000".
 func New(cfg Config) (*WindowCoveringServer, error) {
 	features := uint32(cfg.Features)
 	if features == 0 {
@@ -564,7 +563,7 @@ var (
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
 // value differs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
-// the list handed on at :1527, at effbe2151; F-db021da0-57).
+// the list handed on at :1527, at effbe2151).
 func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
@@ -591,7 +590,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 		return nil, nil
 	}
 	// The veto hears the Mode the write stores — normalised, the value a
-	// read answers after it (R2-P6-api-1505).
+	// read answers after it.
 	if err := s.veto.Check(ctx, attrID, spec.Stored(wcdef.Definition.Attribute(attrID).Type, mode)); err != nil {
 		return nil, err
 	}
@@ -711,7 +710,7 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	changed := s.observedLocked().changedSince(before)
 	s.mu.Unlock()
 	// The command's changes reach the listeners once the lock is
-	// released, as MatterWriteCommit's do (review finding #148).
+	// released, as MatterWriteCommit's do.
 	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
 	return nil, nil
 }
@@ -1022,7 +1021,7 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 		inc = int(math.Ceil(diff / moveSteps))
 	}
 	m := &movement{increment: inc, target: target}
-	armed := hostcall.Enter(ctx) // the ticks: the command's host values, none of its request's (concept v15 A15)
+	armed := hostcall.Enter(ctx) // the ticks: the command's host values, none of its request's
 	m.timer = s.clock.AfterFunc(s.moveStep, func() { s.tick(armed, a, m) })
 	a.move = m
 }
@@ -1030,7 +1029,7 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 // MatterClose implements [contract.Lifecycle]: a travel in
 // progress stops where it is — its step timer stopped, nothing reported,
 // the position and OperationalStatus as the last step left them — and
-// the next movement command starts again (R2-P6-conc-1507).
+// the next movement command starts again.
 func (s *WindowCoveringServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1084,8 +1083,7 @@ func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
 	} else {
 		// A host report during the travel moves the base the steps add to
 		// (SetCurrentPosition does not stop it): a step never passes the
-		// target and never leaves the attribute's 0..10000
-		// (R2-P6-fsm-1502).
+		// target and never leaves the attribute's 0..10000.
 		next := int(a.current) + m.increment
 		if (m.increment > 0 && next > int(m.target)) || (m.increment < 0 && next < int(m.target)) {
 			next = int(m.target)
@@ -1108,7 +1106,7 @@ func (s *WindowCoveringServer) MatterDescribe() contract.ClusterDescription {
 
 // liftPercent100ths and tiltPercent100ths read LiftPercent100thsValue /
 // TiltPercent100thsValue (field 0, window-covering-cluster.element.ts:95,
-// :99) from the command's generated request,
+// :104) from the command's generated request,
 // [wcdef.GoToLiftPercentageRequest] or [wcdef.GoToTiltPercentageRequest],
 // by value or by pointer ([specserver.RequestOf]) — what the bridge's
 // definition decoder hands over (a missing field already answered
@@ -1133,10 +1131,10 @@ func tiltPercent100ths(fields any) (uint16, error) {
 }
 
 // checkPercent100ths refuses a value above 10000 with CONSTRAINT_ERROR
-// (window-covering-cluster.element.ts:72, :76 constraint "max 10000") for
+// (the percent100ths type's "max 10000", matter.js
+// packages/model/src/standard/elements/percent100ths.element.ts:12) for
 // an in-process caller the definition decoder did not hold.
 func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
-	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
 		return 0, spec.Errorf(contract.StatusConstraintError, "cover: %s value %d exceeds constraint max 10000", cmd, pct)
 	}

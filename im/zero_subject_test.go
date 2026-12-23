@@ -11,12 +11,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The zero contract.Subject is no one (B7, owner decision B-O4), and the
-// node itself (datatype.AuthModeInternal) is no peer: every gate of im
-// refuses both, even against a dispatcher whose access check grants
-// everything — the refusal comes before the check is asked. The endpoint
-// dispatcher serves the node itself; these gates are what keeps a request
-// from arriving as it.
+// The zero contract.Subject is no one, and the node itself
+// (datatype.AuthModeInternal) is no peer: every gate of im refuses both,
+// even against a dispatcher whose access check grants everything — the
+// refusal comes before the check is asked. The endpoint dispatcher serves
+// the node itself; these gates are what keeps a request from arriving as
+// it.
 
 // notPeers are the subjects no im gate serves: the zero value, the node
 // itself, and the node itself with a fabric and a node id stated beside it.

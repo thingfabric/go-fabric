@@ -5,10 +5,10 @@ package bridge
 
 // The event reports of a Read and of a priming report, pinned as wire
 // bytes. The bytes were taken before the event read became one entry
-// ([im.NewEventReports], review finding #139) and are held unchanged by
-// it: the node filter, the EventFilterIB selection, the log read, the
-// ACL verdict and the concrete paths' statuses still yield the same
-// reports in the same order.
+// ([im.NewEventReports]) and are held unchanged by it: the node filter,
+// the EventFilterIB selection, the log read, the ACL verdict and the
+// concrete paths' statuses still yield the same reports in the same
+// order.
 
 import (
 	"context"

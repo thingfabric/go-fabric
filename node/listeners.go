@@ -15,9 +15,8 @@ const observerPanic = "node.observer.panic"
 // the other, while the node runs; Stop returns once every queued call ran.
 // An OnFabricRemoved or OnFabricUpdated call queued while an owed event's
 // hooks run (owedHookCalls: at start, and at a run-time rollback a
-// fail-safe's end delivers) is exempt from the queue's drop rule
-// (decisions 615, 622), as queuedExempt — a call another goroutine queues
-// in that window included.
+// fail-safe's end delivers) is exempt from the queue's drop rule, as
+// queuedExempt — a call another goroutine queues in that window included.
 func (n *Node) queued(event string, fn func()) {
 	if n.owedHooks.Load() && (event == eventFabricRemoved || event == eventFabricUpdated) {
 		n.queuedExempt(event, fn)
@@ -34,8 +33,7 @@ func (n *Node) queued(event string, fn func()) {
 // call per owed event and async fabric hook, one acknowledgement per owed
 // event, and a fabric hook another goroutine queues in that window — so
 // what it queues is bounded by the events the store owes and the fabric
-// changes made in that window (review II, R4-err-4751, decisions 615,
-// 622).
+// changes made in that window.
 func (n *Node) queuedExempt(event string, fn func()) {
 	n.queuedCalls.Add(1)
 	n.callbacks.EnqueueExempt(func() { obs.Contain(n.logger, observerPanic, event, fn) })

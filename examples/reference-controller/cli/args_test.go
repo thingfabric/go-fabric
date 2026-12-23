@@ -15,9 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// TestNodeListenFlagIsDeprecatedNotRemoved (review II, the class of
-// R2-P0-doc-C04; phase-0-fix-w4w5 "Noticed" 1):
-// --node-listen has had no effect since the second node was retired
+// TestNodeListenFlagIsDeprecatedNotRemoved (phase-0-fix-w4w5 "Noticed"
+// 1): --node-listen has had no effect since the second node was retired
 // (v0.18.0); until its removal it is still accepted, so a script that
 // passes it runs, and its help says what it is.
 func TestNodeListenFlagIsDeprecatedNotRemoved(t *testing.T) {
@@ -106,8 +105,8 @@ func TestArguments(t *testing.T) {
 		}
 	}
 
-	// A refused --passcode is not echoed (review II, R2-P0-sec-E04): it is
-	// the passcode of the device being paired, and the text reaches a log.
+	// A refused --passcode is not echoed: it is the passcode of the device
+	// being paired, and the text reaches a log.
 	for _, passcode := range []string{"12345678", "87654321", "99999999"} {
 		err := run([]string{"--db", db, "pair", "--passcode", passcode, "--discriminator", "1"}, strings.NewReader(""), &bytes.Buffer{})
 		if err == nil || strings.Contains(err.Error(), passcode) {

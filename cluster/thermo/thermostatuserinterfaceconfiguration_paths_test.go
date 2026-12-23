@@ -35,7 +35,7 @@ var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.K
 		return srv.SetAttributesFrom(context.Background(), contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	// A host Set with the controller-write origin is a Set all the same
-	// (StorePath, review PR 2, C-3): it reaches no Sink, so it saves first.
+	// (StorePath): it reaches no Sink, so it saves first.
 	"ThermostatUIServer.SetAttributesFrom(OriginControllerWrite)": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesFrom(context.Background(), contract.OriginControllerWrite, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
@@ -83,13 +83,13 @@ var notStoring = []string{
 	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
-// TestThermostatUIEveryStorePathSavesKeypadLockout (R3-store-3202, A78) is
-// the standing guard of the class: every exported method of
-// *ThermostatUIServer and of the *specserver.Tx its Begin opens is
-// classified — a new one fails here until it is — and every one that
-// stores leaves the Settings at the served KeypadLockout; a device-side
-// store whose save fails is refused and stores nothing. Before A78 the
-// promoted Begin's Tx stored without the save.
+// TestThermostatUIEveryStorePathSavesKeypadLockout is the standing guard
+// of the class: every exported method of *ThermostatUIServer and of the
+// *specserver.Tx its Begin opens is classified — a new one fails here
+// until it is — and every one that stores leaves the Settings at the
+// served KeypadLockout; a device-side store whose save fails is refused
+// and stores nothing. Before A78 the promoted Begin's Tx stored without
+// the save.
 func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeFor[*thermo.ThermostatUIServer](), reflect.TypeFor[*specserver.Tx]()} {
@@ -125,12 +125,12 @@ func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 	}
 }
 
-// TestThermostatUIKeypadListenerSetsAgain (R3-conc-3201): a change
-// listener that, told of a KeypadLockout change on the caller's
-// goroutine, sets KeypadLockout again returns, and the Settings end at
-// the served value. Before the fix the host's Set held the save slot
-// while the store told its listeners, so the listener's Set waited for
-// the slot its own caller held. Every store path is the outer call (A78).
+// TestThermostatUIKeypadListenerSetsAgain: a change listener that, told
+// of a KeypadLockout change on the caller's goroutine, sets KeypadLockout
+// again returns, and the Settings end at the served value. Before the fix
+// the host's Set held the save slot while the store told its listeners,
+// so the listener's Set waited for the slot its own caller held. Every
+// store path is the outer call.
 func TestThermostatUIKeypadListenerSetsAgain(t *testing.T) {
 	t.Parallel()
 	for outer := range keypadStorePaths {

@@ -26,9 +26,8 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
-// The device side's reachability report (concept v14 §H row
-// `reachability`): a rolling record per fabric, cut on demand and on its
-// own when a fabric goes offline or is removed.
+// The device side's reachability report: a rolling record per fabric,
+// cut on demand and on its own when a fabric goes offline or is removed.
 
 // awaitReachReport waits, moving the site's clock, for a reachability
 // report of dev that want accepts.

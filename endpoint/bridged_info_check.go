@@ -22,12 +22,11 @@ import (
 // bytes, spec.StringLength, as matter.js's constraint.ts:203-206 at
 // effbe2151, and its codepoints against cpMax). A value
 // beyond it refuses the assembly, naming the endpoint and the attribute:
-// the assembler serves a stated value as stated, never cut (R2-P6-wire-2502,
-// decision 201). device.New refuses the same values earlier, so a device
-// of package device never reaches this refusal. A part serves no
-// BridgedDeviceBasicInformation and is not checked; nor is a Spec with no
-// Source, Measurement or PowerSource, which the assembler refuses as one
-// that would serve nothing (R2-C2-err-0453, decision 528).
+// the assembler serves a stated value as stated, never cut. device.New refuses
+// the same values earlier, so a device of package device never reaches this
+// refusal. A part serves no BridgedDeviceBasicInformation and is not checked;
+// nor is a Spec with no Source, Measurement or PowerSource, which the assembler
+// refuses as one that would serve nothing.
 func checkBridgedInfo(s *Spec, part bool) error {
 	if !servesBridgedInfo(s, part) {
 		return nil

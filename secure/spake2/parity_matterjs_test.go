@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // Mirrors matter.js packages/general/test/crypto/Spake2pTest.ts and
 // packages/protocol/test/session/secure/PasePairingTest.ts.
@@ -128,7 +128,7 @@ func TestParityMatterJS_Spake2_Vectors(t *testing.T) {
 	}
 	// Every vector names a case and every case has its vector: a renamed
 	// label or an emptied file fails here instead of dropping a security
-	// parity case unseen (review II, R2-P5-tassert-01).
+	// parity case unseen.
 	ran := map[string]bool{}
 	for _, v := range vecs {
 		run, ok := cases[v.Label]
@@ -301,7 +301,7 @@ func testPBKDF(t *testing.T, v matterJSVector) {
 //
 // The test verifies Y computation and hBX computation separately from the
 // context-hash step — the context-hash parity is covered by the
-// Spake2pTest.ts:65-86 "context hash test" vector in golden_test.go
+// Spake2pTest.ts:87-110 "context hash test" vector (`computeHash`) in golden_test.go
 // context-binding instead.
 func testComputeYAndVerifier(t *testing.T, v matterJSVector) {
 	t.Helper()

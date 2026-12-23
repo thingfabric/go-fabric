@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package exchange
 
@@ -18,8 +18,7 @@ import (
 
 // TestUnauthenticatedTimingIsClamped: the intervals a peer states before
 // it has authenticated — in its DNS-SD record or in a handshake message —
-// time the unsecured session at most one hour each (review II, owner
-// decision 45, R2-P2-alloc-02).
+// time the unsecured session at most one hour each.
 func TestUnauthenticatedTimingIsClamped(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})
@@ -43,8 +42,8 @@ func TestUnauthenticatedTimingIsClamped(t *testing.T) {
 
 // TestInboundUnsecuredAckWaitsAreBounded: at most 16 messages on the
 // sessions peers open without authenticating wait for an acknowledgement;
-// the next one ends the oldest wait, whose exchange and session then close
-// (review II, R2-P2-alloc-02).
+// the next one ends the oldest wait, whose exchange and session then
+// close.
 func TestInboundUnsecuredAckWaitsAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -67,7 +66,7 @@ func TestInboundUnsecuredAckWaitsAreBounded(t *testing.T) {
 
 // TestInboundUnsecuredSessionLifetime: a session a peer opened without
 // authenticating closes 60 s after it was opened, whatever its handshake
-// waits for (review II, R2-P2-alloc-02).
+// waits for.
 func TestInboundUnsecuredSessionLifetime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -93,8 +92,8 @@ func TestInboundUnsecuredSessionLifetime(t *testing.T) {
 }
 
 // TestInboundUnsecuredSessionsAreBounded: at most 256 sessions peers
-// opened without authenticating are held; the next one closes the oldest
-// (review II, R2-P2-alloc-02).
+// opened without authenticating are held; the next one closes the
+// oldest.
 func TestInboundUnsecuredSessionsAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -135,12 +134,11 @@ func TestInboundUnsecuredSessionsAreBounded(t *testing.T) {
 // TestInboundUnsecuredSessionHoldsOneHandshake: a session a peer opened
 // without authenticating holds one exchange a Sigma1 opened, as one
 // handshake needs; a further Sigma1 starts no handler while it is open, so
-// one source cannot hold handlers beyond the session bound (review II,
-// R2-P2-dr-ctl-04) — it is answered Busy ([Manager.answerBusy]; review II,
-// R2-P6-par-2902). Once the handshake ended and its session closed, the
-// source's next Sigma1 opens a session and reaches the handler again.
-// Before, every Sigma1 with a fresh exchange id started a handler on the one
-// session.
+// one source cannot hold handlers beyond the session bound — it is answered
+// Busy ([Manager.answerBusy]). Once the handshake ended and its session
+// closed, the source's next Sigma1 opens a session and reaches the handler
+// again. Before, every Sigma1 with a fresh exchange id started a handler on
+// the one session.
 func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -231,7 +229,7 @@ func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 // Sigma2 and waits for Sigma3, a refused Sigma1 is told that wait; before
 // its Sigma2, 5000 ms; a wait at or beyond 65535 ms is sent as 65535
 // (connectedhomeip src/protocols/secure_channel/CASEServer.cpp:99-121 at
-// 043d5633; review II, R2-P6-par-2902).
+// 043d5633).
 func TestBusyWaitIsTheSigma3Wait(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -318,8 +316,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 // with its exchange — closing, its last message still waiting for its
 // acknowledgement — no longer holds the session's place: the next Sigma1
 // is handled, not answered Busy (the case connectedhomeip's watchdog
-// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 043d5633;
-// review II, R2-P6-par-2902).
+// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 043d5633).
 func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -367,8 +364,7 @@ func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 // an unsecured session this node opened — as destination or as source —
 // opens no exchange and starts no handler on it: it is acknowledged and
 // dropped, and the session and its own handshake stay. Only a session a
-// peer's initiating message opened takes such a message (review II,
-// R2-P6-sec-1801, R2-P6-bound-1802, owner decision 189). Before, the
+// peer's initiating message opened takes such a message. Before, the
 // Sigma1 reached the CASE responder, whose return closed the initiator's
 // session, and every PBKDFParamRequest with a new exchange id started a
 // refusal on a goroutine outside every bound of the inbound sessions.
@@ -435,7 +431,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 // TestHandshakePlaceIsGivenUpOnce: the place a held handshake takes is
 // given up once — a second release of the same exchange reports false and
 // changes nothing — and the session then holds no handshake, so the next
-// Sigma1 is served (review II, R2-P6-par-2902).
+// Sigma1 is served.
 func TestHandshakePlaceIsGivenUpOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

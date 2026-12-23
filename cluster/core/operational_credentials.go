@@ -67,7 +67,7 @@ type OperationalCredentials struct {
 	mu                  sync.RWMutex
 	supportedFabrics    uint8                // from OpcredsConfig; default 254 (matter.js HEAD) when unset
 	pendingTrustRoot    []byte               // last AddTrustedRootCertificate decoded as the 65-byte EC-P256 pubkey; consumed by AddNOC for CASE lookups + CompressedFabricID HKDF
-	pendingTrustRootDER []byte               // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read — Apple validates per-entry, see Bug-I memory
+	pendingTrustRootDER []byte               // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read
 	pendingCSRNonce     []byte               // for binding AttestationRequest → CSRResponse
 	pendingCSR          []byte               // the CSR over the fail-safe context's pending operational key, from the keystore's New on its first CSRRequest
 	pendingCSRKey       []byte               // the public key pendingCSR certifies (uncompressed P-256 point), which AddNOC and UpdateNOC compare the NOC's with
@@ -106,7 +106,7 @@ type OperationalCredentials struct {
 	// (OperationalCredentialsServer.ts:241-246 at effbe2151). UpdateNOC
 	// compares no session: its CSR is consumed by any session of the
 	// fail-safe's fabric (matter.js updateNoc, :318-389, reads no
-	// csrSessionId; review II, Fable R3-1).
+	// csrSessionId).
 	pendingCSRSession any
 
 	// pendingCSRForUpdate captures `IsForUpdateNOC` from the CSRRequest
@@ -127,26 +127,24 @@ type OperationalCredentials struct {
 	// (OperationalCredentialsServer.ts:addTrustedRootCertificate, addNoc,
 	// updateNoc). The row itself carries its pending state
 	// (store.FabricRecord.Pending): the commit, a fail-safe's end and a
-	// start read and move the row, never this field alone (review II,
-	// owner decision 36). Cleared by clearPendingState.
+	// start read and move the row, never this field alone. Cleared by
+	// clearPendingState.
 	pendingFabric datatype.FabricIndex
 
 	// nocMu serialises AddNOC, UpdateNOC, CSRRequest's draw and record of
 	// the fail-safe's key pair, AddTrustedRootCertificate from its
 	// fail-safe check to its store of the root, RemoveFabric's store removal,
-	// UpdateFabricLabel from its LabelConflict check to its write
-	// (R4-conc-4053), SetVIDVerificationStatement from its read of the
-	// fabric to its write (R3-conc-3056), the
-	// fail-safe's commit ([FailSafeControl.CommitCredentials]) and
-	// its rollback ([FailSafeControl.RollBackCredentials]): a fail-safe
-	// that ends while a NOC command is between its fail-safe check and its
-	// last write waits for the command and then rolls its row back (review
-	// II, R2-P1-core-03), and a removal never lands between a command's
-	// writes. matter.js runs all of them on one thread. It is taken before
-	// GeneralCommissioning's lock, never under it — CommissioningComplete
-	// takes it first, through commitFailSafe — and before mu. Hooks that
-	// report a removal or an update of the rollback and of RemoveFabric run
-	// after it is released.
+	// UpdateFabricLabel from its LabelConflict check to its write,
+	// SetVIDVerificationStatement from its read of the fabric to its write,
+	// the fail-safe's commit ([FailSafeControl.CommitCredentials]) and its
+	// rollback ([FailSafeControl.RollBackCredentials]): a fail-safe that ends
+	// while a NOC command is between its fail-safe check and its last write
+	// waits for the command and then rolls its row back, and a removal never
+	// lands between a command's writes. matter.js runs all of them on one
+	// thread. It is taken before GeneralCommissioning's lock, never under it
+	// — CommissioningComplete takes it first, through commitFailSafe — and
+	// before mu. Hooks that report a removal or an update of the rollback and
+	// of RemoveFabric run after it is released.
 	nocMu sync.Mutex
 	// keystore holds the operational keys ([OpcredsConfig.Keystore]);
 	// storeKeys is it when it is the default one over the store, nil when
@@ -219,12 +217,11 @@ type OperationalCredentials struct {
 // RemoveFabric — the wire command, a host's revoke, a factory reset — has
 // dropped the fabric from persistent storage, and after an expired
 // fail-safe reverted a fabric AddNOC installed (Core §11.10.7.2 step 7: as
-// a RemoveFabric would leave the node). The daemon
-// uses it to evict every operational session, every active subscription
-// and every resumption record bound to the gone fabric — without the
-// eviction stale state survives the fabric's death and a subsequent pair
-// retry collides on session-id 1 with `aesccm: authentication failed`,
-// the chip-tool / Apple Home pair retry chain abort.
+// a RemoveFabric would leave the node). The daemon uses it to evict every
+// operational session, every active subscription and every resumption record
+// bound to the gone fabric — without the eviction stale state survives the
+// fabric's death and a later pairing collides on session-id 1 with `aesccm:
+// authentication failed`.
 //
 // The callbacks run inline on the removing goroutine, without the
 // server's locks, in registration order; a callback that panics is logged
@@ -319,7 +316,7 @@ func (invokeSessionKeyCtxKey) ModuleRequestKey() {}
 // ended. The key is a pointer — always comparable, and stable
 // for the session's life when the stack keeps one object per session; nil
 // or any other kind of key stamps nothing, and the request is bound by its
-// id alone (review II, Fable R3-1c).
+// id alone.
 //
 // The CSR of a fail-safe is bound to it (OperationalCredentials): matter.js
 // binds the CSR to the requesting session whoever opened it
@@ -329,7 +326,7 @@ func (invokeSessionKeyCtxKey) ModuleRequestKey() {}
 //
 // A key that is neither nil nor a pointer is a stack's wiring mistake: it
 // stamps nothing as before, and is logged, since a request bound by no id
-// either matches only a CSR that named none (review II, 5b-peer R4-1b).
+// either matches only a CSR that named none.
 func WithInvokeSession(ctx context.Context, key any) context.Context {
 	if key == nil {
 		return ctx
@@ -465,8 +462,7 @@ var opcredsDescription = describeWithGlobals(opcredsInst, opcredsAttrFabrics, op
 // Go type, a class only a host calling MatterWrite or MatterInvoke
 // directly reaches (the dispatcher hands the generated type), with one
 // status for the class on every such server, INVALID_COMMAND, as
-// errOpcredsInvalidArg answers it (review II, W6-test-17,
-// R2-P6-err-3112).
+// errOpcredsInvalidArg answers it.
 var errOpcredsInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "core: OperationalCredentials invalid argument")
 
 // OpcredsConfig drives [NewOperationalCredentials].
@@ -520,8 +516,7 @@ type OpcredsConfig struct {
 	// May be nil — the cluster works regardless.
 	//
 	// It runs under the server's NOC lock, which orders a fabric's
-	// installation before a rollback's removal of it (review II,
-	// R4-conc-4054, decision 660): it must not call
+	// installation before a rollback's removal of it: it must not call
 	// [OperationalCredentials.RemoveFabric],
 	// [FailSafeControl.PrepareCredentials],
 	// [FailSafeControl.CommitCredentials] or
@@ -543,7 +538,7 @@ type OpcredsConfig struct {
 	//
 	// A successful AddNOC re-stamps the fail-safe with the fabric it
 	// installed ([FailSafeControl.SetCurrentFabric]). The
-	// fail-safe SHALL then belong to that fabric (Core §11.18.6.8). Both
+	// fail-safe shall then belong to that fabric (Core §11.18.6.8). Both
 	// references do it inside the cluster — chip
 	// OperationalCredentialsCluster.cpp:558 SetAddNocCommandInvoked at
 	// 043d5633 and matter.js packages/protocol/src/common/
@@ -555,8 +550,8 @@ type OpcredsConfig struct {
 	// see the field doc on [OperationalCredentials]. May be nil.
 	//
 	// From UpdateNOC it runs under the server's NOC lock, as
-	// OnFabricInstalled does (review II, R4-conc-4054, decision 660): it
-	// must not call [OperationalCredentials.RemoveFabric],
+	// OnFabricInstalled does: it must not call
+	// [OperationalCredentials.RemoveFabric],
 	// [FailSafeControl.PrepareCredentials],
 	// [FailSafeControl.CommitCredentials] or
 	// [FailSafeControl.RollBackCredentials]. Its run for a rolled-back
@@ -599,11 +594,11 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		// Mirrors matter.js packages/node/src/behaviors/
 		// operational-credentials/OperationalCredentialsServer.ts:88 —
 		// when no SupportedFabrics is configured, advertise the spec
-		// maximum (254). The previous "floor 5" was a non-spec
-		// invention; multi-admin commissioners (Apple iCloud Hub +
-		// iPhone + AppleTV) routinely install 3+ fabrics, so capping
-		// near the floor causes the 6th admin to see
-		// `TableFull` and abort.
+		// maximum (254). The previous "floor 5" was a non-spec invention; one
+		// ecosystem can take more than one fabric (Apple and Samsung
+		// SmartThings each add a management fabric, matter.js
+		// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-36 at
+		// effbe2151), and a low cap answers a later one with `TableFull`.
 		cfg.SupportedFabrics = 254
 	}
 	if cfg.DACSigner != nil {
@@ -631,9 +626,9 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		o.keystore = o.storeKeys
 	}
 	// A restart inside a fail-safe window left what AddNOC or UpdateNOC
-	// wrote uncommitted; it goes before anything reads the stored fabrics
-	// (review II, R2-P1-core-01, owner decision 36). Fails closed: a
-	// fabric that never passed CommissioningComplete is not served.
+	// wrote uncommitted; it goes before anything reads the stored fabrics.
+	// Fails closed: a fabric that never passed CommissioningComplete is not
+	// served.
 	ctx := cfg.Context
 	if ctx == nil {
 		ctx = context.Background()
@@ -658,7 +653,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	}
 	// The control starts, commits and rolls back this server's pending
 	// state: the role reaches it there, a host through the node's root
-	// does not (Fable W6 H1).
+	// does not.
 	if err := cfg.FailSafe.bindCredentials(o); err != nil {
 		return nil, err
 	}
@@ -729,8 +724,8 @@ func (o *OperationalCredentials) RolledBackFabrics() []store.FabricRecord {
 // resumption records of sessions established with the new NOC — is owed
 // the consequences the run-time rollback of an update runs
 // (reportUpdateRolledBack → the OnFabricUpdated hook), so the node runs its
-// fabric-updated fan-out and the host's hook for each before it serves
-// (review II, R2-P2-dr-noc-05). The slice is the caller's.
+// fabric-updated fan-out and the host's hook for each before it serves. The
+// slice is the caller's.
 func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 	return slices.Clone(o.rolledBackUpdates)
 }
@@ -744,8 +739,7 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 // matter.js checks the armed state only (OperationalCredentialsServer.ts:603-605
 // at effbe2151, the DeviceCommissioner's one failsafeContext;
 // Ahead-of-matter.js row in notes/parity/by_design.md). There is no unguarded case: chip's guard
-// is unconditional, and the control is required at construction (review
-// II, W2-sec-06; #64).
+// is unconditional, and the control is required at construction.
 func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 	return !FailSafeArmedFor(o.failSafe.FailSafeFabric, contract.SubjectOf(ctx))
 }
@@ -761,8 +755,8 @@ func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 // (OperationalCredentialsCluster.cpp:689 at 043d5633).
 //
 // From UpdateNOC the callbacks run under the server's NOC lock, as
-// OnFabricInstalled does (review II, R4-conc-4054, decision 660): they
-// must not call [OperationalCredentials.RemoveFabric],
+// OnFabricInstalled does: they must not call
+// [OperationalCredentials.RemoveFabric],
 // [FailSafeControl.PrepareCredentials],
 // [FailSafeControl.CommitCredentials] or
 // [FailSafeControl.RollBackCredentials]. Their run for a rolled-back
@@ -793,15 +787,15 @@ func (o *OperationalCredentials) notifyFabricChanged(ctx context.Context, fabric
 }
 
 // clearPendingState zeroes all pending-commissioning fields. Called on
-// FailSafe expiry (D2), RemoveFabric for the current fabric (D6), and
+// FailSafe expiry, RemoveFabric for the current fabric, and
 // CommissioningComplete. Caller must hold o.mu or call without contention.
 // The keystore's pending key goes with it: the caller reverts it once o.mu
 // is released ([OperationalCredentials.revertPendingKey]).
 //
-// Mirrors matter.js OperationalCredentialsServer.ts:#handleFailsafeClosed
-// which calls #updateFabrics (re-derives from FabricManager) and drops the
-// ephemeral FabricBuilder; chip FailSafeContext::Reset() deallocates the
-// PendingFabric pointer.
+// matter.js re-derives the fabric lists when the fail-safe closes
+// (OperationalCredentialsServer.ts:590-592, #handleFailsafeClosed); chip's
+// FailSafeContext::ResetState clears its flags (FailSafeContext.h:172-178
+// at 043d5633).
 func (o *OperationalCredentials) clearPendingState() {
 	o.pendingCSR = nil
 	o.pendingCSRKey = nil
@@ -846,15 +840,15 @@ func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex data
 
 // commitKey follows CommissioningComplete's commit of one row into the
 // keystore, right after the store committed it, so no later failure of the
-// commit leaves a committed row whose key is still pending (review W2 B2):
-// the key the fail-safe's AddNOC or UpdateNOC activated for pendingFabric
-// is committed (connectedhomeip commits it in the fabric's commit,
-// FabricTable.cpp:1996 at 043d5633). A keystore that refuses the commit
-// reports false: the caller deletes that fabric (commitLocked), as a
-// fabric without its key is the worse state. A row the commit named that
-// no NOC command of this fail-safe wrote (an earlier end left it pending)
-// has no key pending here: the default keystore reads that row's key
-// again, now that it is committed.
+// commit leaves a committed row whose key is still pending: the key the
+// fail-safe's AddNOC or UpdateNOC activated for pendingFabric is committed
+// (connectedhomeip commits it in the fabric's commit, FabricTable.cpp:1996
+// at 043d5633). A keystore that refuses the commit reports false: the
+// caller deletes that fabric (commitLocked), as a fabric without its key
+// is the worse state. A row the commit named that no NOC command of this
+// fail-safe wrote (an earlier end left it pending) has no key pending
+// here: the default keystore reads that row's key again, now that it is
+// committed.
 func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, fabricIndex datatype.FabricIndex) (ok bool) {
 	ctx = context.WithoutCancel(ctx)
 	if fabricIndex == pendingFabric && o.keystore.HasPending(ctx) {
@@ -874,9 +868,10 @@ func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, f
 
 // prepareFreshFailSafe resets the fail-safe-scoped state of this server
 // for a fresh fail-safe ([FailSafeControl.PrepareCredentials], the role's
-// [FailSafeContext].FailSafeStarting): Matter §11.10.7.2 and matter.js
-// OperationalCredentialsServer.ts require a fresh fail-safe context for
-// every commissioning attempt, so Apple's multi-admin "SystemCommissioner"
+// [FailSafeContext].FailSafeStarting): Matter §11.10.7.2 has a fresh
+// fail-safe context for every commissioning attempt, and matter.js builds
+// one when it arms afresh (GeneralCommissioningServer.ts:101-113 at
+// effbe2151), so Apple's multi-admin "SystemCommissioner"
 // flow (a second CSRRequest + AddTrustedRootCertificate + AddNOC on the
 // same CASE session after the iPhone fabric is installed) does not trip
 // on the pendingFabric / pendingTrustRoot of the previous arm. It takes
@@ -886,16 +881,14 @@ func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, f
 // of the new one: an earlier end could not roll it back. It is rolled back
 // here, before the new window's commands read the table — so its TableFull
 // guard, its conflict check and an UpdateNOC's prior values see the table
-// as it is once that landed (review II, R2-P1-rw-01) — and reported as the
-// fail-safe's end reports it. One that does not land stays pending for the
-// next end, CommissioningComplete's commit or the next start. It runs
-// before the arm is recorded and returns the fabrics a fail-safe must not be armed for —
-// those whose pending AddNOC it rolled back, which it removed (review II,
-// R2-P2-dr-noc-04), and those whose pending row it could not roll back,
-// which stay pending: an arm for one would arm a fail-safe over a row no
-// NOC command of it wrote, which its CommissioningComplete could not
-// truthfully complete (review II, R2-P2-rr-dev-01). The arm of such a
-// fabric's administrator arms nothing.
+// as it is once that landed — and reported as the fail-safe's end reports it. One that
+// does not land stays pending for the next end, CommissioningComplete's commit or the
+// next start. It runs before the arm is recorded and returns the fabrics a fail-safe
+// must not be armed for — those whose pending AddNOC it rolled back, which it removed,
+// and those whose pending row it could not roll back, which stay pending: an arm for one
+// would arm a fail-safe over a row no NOC command of it wrote, which its
+// CommissioningComplete could not truthfully complete. The arm of such a fabric's
+// administrator arms nothing.
 func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (removedFabrics []datatype.FabricIndex) {
 	o.nocMu.Lock()
 	o.mu.Lock()
@@ -949,13 +942,12 @@ func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete fu
 // commit (commitLocked) the way RemoveFabric deletes one: it leaves first
 // — the Leave event and the flush of its subscriptions, while the store
 // still holds it — then its row and every row it owns and its keys go, and
-// the removal's consequences run (review W2 B4). connectedhomeip deletes
-// such a fabric through FabricTable::Delete (FabricTable.cpp:2064-2071 at
-// 043d5633), which tells every delegate that the fabric will be removed
-// before it goes (FabricTable.cpp:955-970). It runs after nocMu is
-// released, as the leaving hook must; until it lands the committed row has
-// no key and signs nothing. A deletion that fails is logged and leaves
-// that keyless row.
+// the removal's consequences run. connectedhomeip deletes such a fabric
+// through FabricTable::Delete (FabricTable.cpp:2064-2071 at 043d5633),
+// which tells every delegate that the fabric will be removed before it
+// goes (FabricTable.cpp:955-970). It runs after nocMu is released, as the
+// leaving hook must; until it lands the committed row has no key and signs
+// nothing. A deletion that fails is logged and leaves that keyless row.
 func (o *OperationalCredentials) deleteKeylessFabric(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if err := o.RemoveFabric(context.WithoutCancel(ctx), fabricIndex); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 		o.logger().ErrorContext(ctx, "matter.opcreds.keystore.keyless_fabric_remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
@@ -971,8 +963,8 @@ func (o *OperationalCredentials) deleteKeylessFabric(ctx context.Context, fabric
 // arm judging that row (ArmFailSafeFor arms for a session to come), and
 // CommissioningComplete must not answer success while the row of its
 // fabric stays pending — the next start would remove a fabric its
-// commissioner was told is committed (review II, R2-P2-rr-dev-01). A row
-// that cannot be read or committed fails the commit.
+// commissioner was told is committed. A row that cannot be read or
+// committed fails the commit.
 //
 // When the keystore refuses to commit the key of pendingFabric after the
 // store committed its row, the fabric is deleted — its row and its keys —
@@ -1002,7 +994,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	// keystore must hold one for the fail-safe's fabric — its activated
 	// pending key — before the store commits anything, as connectedhomeip
 	// refuses the commit of pending fabric data without an operational
-	// key (FabricTable.cpp:1905-1912 at 043d5633; review W2 B5).
+	// key (FabricTable.cpp:1905-1912 at 043d5633).
 	if idx != 0 && !o.keystore.Has(context.WithoutCancel(ctx), idx) {
 		return nil, nil, 0, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", idx, contract.ErrKeystoreFabric)
 	}
@@ -1031,7 +1023,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // When the FailSafe ends without a CommissioningComplete — its timer, a
 // disarm — the fail-safe context goes (the CSR key, the pending root,
 // pendingFabric) and every fabric row the store lists as pending is rolled
-// back (owner decision 36).
+// back.
 //
 // The node's [FailSafeContext].FailSafeExpired reaches it through the
 // control. It is idempotent and acquires its own lock.
@@ -1049,8 +1041,8 @@ func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatyp
 // reportRolledBack reports the rollbacks rollbackPendingLocked landed.
 // Each is reported when it landed, and only then: one that did not land
 // leaves its row pending, still listed and still served, and the next
-// fail-safe's end — or the next start — rolls it back and reports it
-// (review II, R2-P2-fabric-07). nocMu is not held.
+// fail-safe's end — or the next start — rolls it back and reports it.
+// nocMu is not held.
 //
 // The index of each added fabric is held since its row went
 // (rollbackPendingLocked) and is free again on the way out.
@@ -1070,15 +1062,15 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 		f := &added[i]
 		// The rollback of an AddNOC is a fabric removal: Core
 		// §11.10.7.2 step 7 has it leave the node as a RemoveFabric would,
-		// which matter.js reaches by deleting the
-		// fabric (packages/protocol/src/common/FailsafeContext.ts:rollback
-		// → #associatedFabric.delete(), whose FabricManager deleting/deleted
-		// events fan out to every fabric-scoped holder, the group state
-		// among them). So the same consequences run as for the wire
-		// RemoveFabric: this cluster's own (NotifyFabricRemoved) and the
-		// host's fan-out (the OnFabricRemoved hook — sessions,
-		// subscriptions and, through Bridge.EmitFabricRemoved, the
-		// fabric's group keys, group table and multicast memberships).
+		// which matter.js reaches by deleting the fabric
+		// (packages/protocol/src/common/FailsafeContext.ts:rollback →
+		// #associatedFabric.delete(), whose FabricManager deleting/deleted
+		// events fan out to every fabric-scoped holder, the group state among
+		// them). So the same consequences run as for the wire RemoveFabric:
+		// this cluster's own (NotifyFabricRemoved) and the host's fan-out (the
+		// OnFabricRemoved hook — sessions, subscriptions and, through
+		// Bridge.EmitFabricRemoved, the fabric's group keys, group table and
+		// multicast memberships).
 		o.notifyFabricRemoved(f.FabricIndex)
 		o.notifyChanged(ctx)
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingAdd, f.FabricIndex, func(ctx context.Context) {
@@ -1092,9 +1084,8 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 // acknowledges those only ([OperationalCredentials.ackOwedFabricEventIDs]):
 // a later rollback of the same fabric records its own event while the
 // first delivery's hooks still wait in the node's queue, and that event
-// stays owed until its own delivery's hooks ran (review II,
-// R5-err-5201). A failed read is logged and lists none, which leaves the
-// events owed.
+// stays owed until its own delivery's hooks ran. A failed read is logged
+// and lists none, which leaves the events owed.
 func (o *OperationalCredentials) owedFabricEventIDs(ctx context.Context, kind store.FabricPending, fabricIndex datatype.FabricIndex) []uint64 {
 	owed, err := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	if err != nil {
@@ -1179,7 +1170,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 // fabric's: the node's hook closes that session after its response
 // (bridge.CloseFabricSessionsAfterUpdate), and a fresh start, a settle or a
 // commit that rolls back another fabric's orphan update runs in an invoke
-// of a session the update never touched (review II, R2-P2-rr-dev-06).
+// of a session the update never touched.
 func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, before *store.FabricRecord) {
 	if accessing, _ := contract.SubjectOf(ctx).AccessingFabric(); accessing != before.FabricIndex && InvokeSessionIDFromContext(ctx) != 0 {
 		ctx = WithInvokeSessionID(ctx, 0)
@@ -1235,8 +1226,9 @@ var (
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful fabric mutation (AddNOC, UpdateNOC, UpdateFabricLabel,
-// RemoveFabric). Mirrors matter.js OperationalCredentialsServer.ts
-// DataVersion tracking on fabric-list attribute mutations.
+// RemoveFabric). matter.js advances its version in the cluster's datasource
+// (packages/node/src/behavior/state/managed/Datasource.ts:856-865 at
+// effbe2151).
 func (o *OperationalCredentials) MatterDataVersion() datatype.DataVersion {
 	return o.dataVersion.Current()
 }
@@ -1268,8 +1260,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 				// the fabric list's failure does above and as the
 				// fabric-filtered read does ([OperationalCredentials.MatterRead]),
 				// instead of answering SUCCESS without that fabric's
-				// entry (review II, R2-P4-fr-sec-04). matter.js derives
-				// every fabric's NOCStruct from the fabric it holds
+				// entry. matter.js derives every fabric's NOCStruct from the fabric it holds
 				// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:541-546
 				// at effbe2151, #updateFabrics), so its list always
 				// carries every fabric.
@@ -1304,15 +1295,13 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		// Matter §11.18.5.5: list<octet_string<400>> where each entry is
 		// the full Matter Certificate TLV envelope (the RCAC bytes the
 		// commissioner sent via AddTrustedRootCertificate). Mirrors
-		// matter.js OperationalCredentialsServer.ts:472-474 at effbe2151. Apple Home
-		// validates every entry as a Matter Certificate TLV and silently
-		// drops the entire Subscribe-Initial ReportData stream on schema
-		// mismatch — see Bug-I memory.
+		// matter.js OperationalCredentialsServer.ts:472-474 at effbe2151. An
+		// entry in another form is no certificate to a reader.
 		//
 		// Legacy fabric rows (persisted before migration 012) carry
 		// RootCert == nil; those are omitted from the list rather than
-		// re-served as the 65-byte EC pubkey, which would re-trigger
-		// Bug I. Affected commissioners must re-pair.
+		// re-served as the 65-byte EC pubkey, which is no certificate.
+		// Affected commissioners must re-pair.
 		//
 		// Include the pending root (set by AddTrustedRootCertificate but not
 		// yet committed by AddNOC) so a second commissioner reading 0x0004
@@ -1348,9 +1337,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		o.mu.RUnlock()
 		return current, true
 	}
-	// The global lists are served whole: Apple Home caches them during the
-	// initial subscribe sweep and marks a cluster unknown whose read of one
-	// answers UnsupportedAttribute.
+	// The global lists are served whole: they are mandatory on every cluster.
 	return readGlobal(opcredsInst, opcredsDescription, attrID)
 }
 
@@ -1361,10 +1348,9 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 // Non-fabric attributes fall through to (nil, false) so that MatterRead
 // handles them on the regular path.
 //
-// Mirrors matter.js OperationalCredentialsServer.ts:fabrics getter —
-// packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts — which returns a filtered list when
-// fabric-filtered is true.
+// matter.js has the same view of its fabric-scoped lists from ListManager
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:490 at
+// effbe2151, FabricFilteredListProxyHandler).
 //
 // A request from a session with no fabric yet — PASE before AddNOC,
 // FabricIndex 0 — reads CurrentFabricIndex 0 and, fabric-filtered, empty
@@ -1385,15 +1371,14 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 		return o.readPlain(ctx, attrID)
 	}
 	// CurrentFabricIndex per Matter §11.18.5.6 is the FabricIndex of
-	// the requesting session. On CASE (fabricIndex > 0) we MUST return
-	// the session-fabric — Apple Multi-Admin Hub#1 reads on its CASE
-	// session 1 and expects `1`, not Hub#2's `2` (which the global
-	// `o.currentFabric` would leak after a second AddNOC). Apple's Hub#1
-	// also reads it on its PASE session right after AddNOC to confirm the
-	// install: AddNOC has by then bound the session to the new fabric
-	// (operational.Manager.AdoptFabricIndex, matter.js
-	// OperationalCredentialsServer addNoc), so that read is a
-	// fabricIndex > 0 read too. Only a session that has no fabric reads 0.
+	// the requesting session. On CASE (fabricIndex > 0) we must return
+	// the session-fabric: with two administrators installed, the first reads
+	// `1` on its CASE session, not the `2` which the global `o.currentFabric`
+	// would leak after a second AddNOC. A read on the PASE session right after
+	// AddNOC sees the new fabric too: AddNOC has by then bound the session to
+	// it (operational.Manager.AdoptFabricIndex, matter.js
+	// OperationalCredentialsServer addNoc), so that read is a fabricIndex > 0
+	// read. Only a session that has no fabric reads 0.
 	if attrID == opcredsAttrCurrentFabricIndex {
 		return fabricIndex, true
 	}
@@ -1479,7 +1464,7 @@ func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.
 
 // Request / response payload structs. The requests arrive as the
 // generated operationalcredentials requests (the server's one request
-// form, O6); each handler reads one through its converter
+// form); each handler reads one through its converter
 // (opcreds_requests.go) into the struct below, the shape the hand reader
 // produced before.
 
@@ -1604,10 +1589,7 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // MatterDescribe implements [contract.ClusterServer].
 //
 // The description's Attributes ([contract.ClusterDescription])
-// so wildcard subscribe enumerates every attribute. Apple Home reads
-// the full set during HAP-service construction — without NOCs +
-// SupportedFabrics + TrustedRootCertificates Apple cannot validate
-// the fabric-credentials chain.
+// so wildcard subscribe enumerates every attribute.
 //
 // The globals are included so Apple's initial subscribe sweep can cache
 // GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
@@ -1620,8 +1602,8 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 //
 // Note: UpdateNOC (0x07) is included — it is implemented (handleUpdateNOC).
 // SetVidVerificationStatement (0x0C) and SignVidVerificationRequest (0x0D)
-// are mandatory per the cluster schema and return InvalidCommand when
-// VID-Verification mode is not supported.
+// are mandatory per the cluster schema and implemented
+// (vid_verification.go).
 //
 // The description's GeneratedCommands ([contract.ClusterDescription]).
 // Lists the response command IDs this server may emit.
@@ -1677,8 +1659,8 @@ func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, f
 //
 //	[1] CertificationDeclaration (octets)
 //	[2] AttestationNonce         (octets, 32 bytes)
-//	[3] Timestamp                (uint32, fixed-width 4 bytes; 0 per matter.js
-//	                              OperationalCredentialsServer.ts:110)
+//	[3] Timestamp                (uint32, in its shortest width; 0 per matter.js
+//	                              OperationalCredentialsServer.ts:111)
 //	[4] FirmwareInformation      (octets, optional — omitted when empty per
 //	                              matter.js protocol/src/common/
 //	                              OperationalCredentialsTypes.ts:14)
@@ -1691,12 +1673,12 @@ func encodeAttestationElements(cd, nonce []byte) []byte {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutOctets(tlv.ContextTag(1), cd)
 	enc.PutOctets(tlv.ContextTag(2), nonce)
-	// Matter §11.18.4.7 — Timestamp is uint32 epoch-seconds. PutUint
-	// auto-downsizes a value < 65536 to uint16 (or uint8); chip-tool's
-	// AttestationVerifier reads exactly 4 bytes per the spec schema and
-	// rejects a narrower encoding with `WrongTLVType`. matter.js sets
-	// timestamp to 0; wire-byte parity requires PutUint32 with value 0.
-	enc.PutUint32(tlv.ContextTag(3), 0)
+	// Matter §11.18.4.7 — Timestamp is uint32 epoch-seconds, 0 as in
+	// matter.js (OperationalCredentialsServer.ts:111), written in the
+	// shortest width as there, 1 byte for 0
+	// (packages/types/src/tlv/TlvNumber.ts:289-294 at effbe2151); chip reads
+	// any width (src/lib/core/TLVReader.cpp:231-258 at 043d5633).
+	enc.PutUint(tlv.ContextTag(3), 0)
 	// FirmwareInformation (field 4) is TlvOptionalField per matter.js
 	// OperationalCredentialsTypes.ts:14. matter.js omits it when empty;
 	// emitting an empty octstr produces a spurious TLV field that some
@@ -1754,7 +1736,7 @@ func (o *OperationalCredentials) resolveAttestation(ctx context.Context) error {
 	}
 	// Incomplete material is a provider that is not ready: kept, it would
 	// be answered with the zero signature stub for the node's lifetime. It
-	// fails the request and is asked for again (review II, R2-P1-core-12).
+	// fails the request and is asked for again.
 	if m.DACSigner == nil || len(m.DAC) == 0 || len(m.PAI) == 0 || len(m.CertificationDeclaration) == 0 {
 		return errors.New("core: attestation material: the provider returned no DAC signer, DAC, PAI or Certification Declaration")
 	}
@@ -1815,8 +1797,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// PASE is the subject's AuthMode, never fabric 0 alone: a PASE session
 	// AddNOC adopted carries its fabric and is still PASE, as matter.js's
 	// `session.isPase`. A subject that is not a peer is no PASE session and
-	// goes on to the fail-safe check, which refuses it (failSafeRequired,
-	// Fable W7 C6 A60-R).
+	// goes on to the fail-safe check, which refuses it (failSafeRequired).
 	subject := contract.SubjectOf(ctx)
 	if req.IsForUpdateNOC && subject.IsPASE() {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
@@ -1878,9 +1859,9 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// once per context) and :180-189 (createCertificateSigningRequest over
 	// the builder's pair, :185). connectedhomeip draws a new pair on every
 	// CSRRequest (NewOpKeypairForFabric, crypto/OperationalKeystore.h:65, which replaces the
-	// one pending for the fabric); a
-	// request for another target — the fabric an UpdateNOC replaces the
-	// key of, or the fabric an AddNOC installs — draws one here too.
+	// one pending for the fabric); a request for another target — the fabric an
+	// UpdateNOC replaces the key of, or the fabric an AddNOC installs — draws
+	// one here too.
 	csr, err := o.failSafeCSR(ctx, req.IsForUpdateNOC)
 	if err != nil {
 		o.nocMu.Unlock()
@@ -1921,8 +1902,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 // CSRRequest, or when this one is for another target than the pending
 // key's (for UpdateNOC the accessing fabric, for AddNOC NoFabric). A
 // failed draw leaves no key pending, so a NOC command finds no key pair
-// (MissingCsr) rather than one without a CSR session (review II,
-// N4-coresec-2). nocMu is held.
+// (MissingCsr) rather than one without a CSR session. nocMu is held.
 func (o *OperationalCredentials) failSafeCSR(ctx context.Context, forUpdate bool) ([]byte, error) {
 	target := datatype.NoFabric
 	if forUpdate {
@@ -1985,9 +1965,7 @@ func encodeNOCSRElements(csr, nonce []byte) []byte {
 // without the 0x04 prefix, info = "CompressedFabric", L = 8.
 //
 // Inlined here (instead of importing internal/.../fabric) to avoid
-// the cluster package taking a dependency on the fabric package
-// — the fabric package historically pulled in the broader Matter
-// runtime stack.
+// the cluster package taking a dependency on the fabric package.
 func computeCompressedFabricID(rootPubKey []byte, fabricID datatype.FabricID) ([]byte, error) {
 	if len(rootPubKey) != 65 || rootPubKey[0] != 0x04 {
 		return nil, fmt.Errorf("core: compressed fabric id: invalid root pub key (len=%d)", len(rootPubKey))
@@ -2031,7 +2009,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// From the fail-safe check to the last write, one with the commit and
 	// the rollback (nocMu). The rollbacks the command settles at its entry
 	// are reported after nocMu is released, as the rule at nocMu says: the
-	// report runs the host's fabric hooks (review II, R2-P6-conc-1003).
+	// report runs the host's fabric hooks.
 	var settledAdded, settledUpdated []store.FabricRecord
 	o.nocMu.Lock()
 	defer func() {
@@ -2044,7 +2022,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// A row still pending is no command's of this fail-safe (none
 	// succeeded in it): an earlier rollback could not land. It goes first,
 	// so the TableFull guard and the conflict check below see the table as
-	// it is once it landed (review II, R2-P1-rw-01).
+	// it is once it landed.
 	settledAdded, settledUpdated, _ = o.rollbackPendingLocked(ctx)
 	v, reject, err := o.validateAddNOC(ctx, req)
 	if err != nil {
@@ -2074,7 +2052,7 @@ func validateAddNOCRequest(req addNOCRequest) error {
 	// CommandInvokeResponse.ts:484-487) — before the AdminVendorId and the
 	// fail-safe checks of the handler. chip answers a wrong IPK length
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 043d5633);
-	// matter.js wins (review 2026-11 W3-clusec-07).
+	// matter.js wins.
 	if len(req.IPKValue) != 16 {
 		return spec.Errorf(contract.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
 	}
@@ -2145,12 +2123,10 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// but the for-UpdateNOC one (an IM ConstraintError) is reported via
 	// NOCResponse.StatusCode (in-band) per Matter §11.18.6.7.
 	//
-	// Apple's Multi-Admin flow legitimately invokes AddNOC over an
-	// existing CASE session (Hub#1 facilitates Hub#2's commissioning).
-	// matter.js makes no PASE-only check on AddNOC for this reason —
-	// the only session-related guard would be `csrSessionId !==
-	// session.id` (MissingCsr), which the pendingKey == nil
-	// branch covers below.
+	// An administrator may invoke AddNOC over an existing CASE session.
+	// matter.js makes no PASE-only check on AddNOC — the only session-related
+	// guard would be `csrSessionId !== session.id` (MissingCsr), which the
+	// pendingKey == nil branch covers below.
 	// Enforce CSR session-ID binding per Matter §11.18.6.8 — reject
 	// AddNOC from a session that did not issue the pending CSRRequest.
 	// Mirrors matter.js OperationalCredentialsServer.ts:241-246 at effbe2151:
@@ -2164,8 +2140,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// effbe2151). The session is its identity when stamped, else its bridge
 	// id ([invokeSessionBinding]); a request that names no session matches
 	// only a CSR that named none (a rig without either stamp), and one that
-	// names a session matches no CSR that named none (review 2026-11
-	// W3-clusec-04; review II, Fable R2-1).
+	// names a session matches no CSR that named none.
 	addNOCSession := invokeSessionBinding(ctx)
 
 	o.mu.Lock()
@@ -2184,7 +2159,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	}
 	// Session mismatch: the AddNOC session must be the CSR's, strictly —
 	// a CSR on one session is consumed from no other, whichever stack
-	// holds either (review II, Fable R2-1).
+	// holds either.
 	if addNOCSession != pendingCSRSession {
 		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "no CSRRequest was made under this fail-safe"), nil
 	}
@@ -2208,8 +2183,8 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	//
 	// The one read of the table both guards judge: a table that cannot be
 	// read fails the command before anything is written, since neither
-	// the capacity nor a conflict can be judged (review II, R2-P2-comm-10;
-	// the IM layer answers FAILURE).
+	// the capacity nor a conflict can be judged (the IM layer answers
+	// FAILURE).
 	existing, lerr := o.store.ListFabrics(ctx)
 	if lerr != nil {
 		return addNOCValidated{}, nil, fmt.Errorf("core: AddNOC: list fabrics: %w", lerr)
@@ -2282,8 +2257,9 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// checks:
 	//   • cert type (IsNOC / IsICA), validity window, ECDSA signatures,
 	//   • chain linkage (ICAC.Issuer == Root.Subject when ICAC present).
-	// Mirrors chip OperationalCredentialsCluster.cpp:496-501 and
-	// matter.js Fabric.ts:627-633 (icaCert.verify, nocCert.verify).
+	// Mirrors chip FabricTable.cpp:880-882 at 043d5633
+	// (ValidateIncomingNOCChain) and matter.js Fabric.ts:627-633
+	// (icaCert.verify, nocCert.verify).
 	verifier, verr := nocVerifier(rootDER, root)
 	if verr != nil {
 		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "trust root invalid: "+verr.Error()), nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
@@ -2343,8 +2319,8 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	}
 	// The row is inserted pending: it is the record that what follows is
 	// uncommitted, so the fail-safe's end, or a start after a crash,
-	// rolls it back with everything it owns (owner decision 36). Every
-	// step that fails after it ends in that rollback.
+	// rolls it back with everything it owns. Every step that fails after it
+	// ends in that rollback.
 	rec.Pending = store.FabricPendingAdd
 	idx, err := o.store.AddFabric(ctx, rec, o.held()...)
 	if errors.Is(err, store.ErrFabricExhausted) {
@@ -2373,9 +2349,9 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// matter.js effbe2151 keeps the IPK on the fabric (FailsafeContext.ts:257,
 	// setIdentityProtectionKey) and no key set 0 in its GroupKeyManagement
 	// state (GroupKeyManagementServer.ts:781-785; keySetReadAllIndices
-	// prepends 0, :600);
-	// we match the chip behaviour to populate the GroupKeyManagement table so
-	// KeySetReadAllIndices correctly advertises the IPK slot.
+	// prepends 0, :600); we match the chip behaviour to populate the
+	// GroupKeyManagement table so KeySetReadAllIndices correctly advertises the
+	// IPK slot.
 	ipkRec := store.GroupKeySet{
 		FabricIndex:    idx,
 		GroupKeySetID:  0, // kIdentityProtectionKeySetId
@@ -2395,20 +2371,16 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		// (OperationalCredentialsServer.ts:301-306).
 		//
 		// The pending row goes with everything it owns, and the answer is
-		// the NOCResponse the store failures around this step give (review
-		// II, R2-P6-err-1004).
+		// the NOCResponse the store failures around this step give.
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
 		return addNOCStaged{}, o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's IPK could not be stored", err)
 	}
 
-	// Per Matter Core §11.18.6.8 the AddNOC implementation MUST
+	// Per Matter Core §11.18.6.8 the AddNOC implementation must
 	// install a default Access Control entry granting the
 	// CaseAdminSubject Administer privilege on every cluster of every
-	// endpoint. Without it the freshly-paired controller's first read
-	// of AccessControl.acl returns empty / ACCESS_DENIED, and Apple
-	// Home tears the fabric down via RemoveFabric immediately after
-	// CommissioningComplete — surfaces in the controller UI as a generic
-	// add-failed error even though the handshake completed cleanly.
+	// endpoint. Without it the freshly-paired controller's first read of
+	// AccessControl.acl is refused, although the handshake completed cleanly.
 	defaultACL := []store.ACLEntry{{
 		FabricIndex: idx,
 		Privilege:   datatype.PrivilegeAdminister,
@@ -2592,7 +2564,7 @@ func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 //     fabricIdToValidate from the existing fabric fed into
 //     ValidateIncomingNOCChain). A non-operational node id is
 //     InvalidNodeOpId, every other failure InvalidNOC.
-//   - UpdateNOC SHALL NOT move the fabric to a different FabricID
+//   - UpdateNOC shall not move the fabric to a different FabricID
 //     (Matter §11.18.6.9; Fabric.ts:590-594, CertificateError → InvalidNOC).
 func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *opcredsdef.NocResponse) {
 	noc, derr := mattercert.Decode(nocValue)
@@ -2628,7 +2600,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	}
 	// From the fail-safe check to the write, one with the commit and the
 	// rollback (nocMu); the settled rollbacks are reported after it is
-	// released, as in AddNOC (R2-P6-conc-1003).
+	// released, as in AddNOC.
 	var settledAdded, settledUpdated []store.FabricRecord
 	o.nocMu.Lock()
 	defer func() {
@@ -2646,7 +2618,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	rootSet := o.pendingTrustRoot != nil
 	o.mu.RUnlock()
 	// chip OperationalCredentialsCluster.cpp:640 at 043d5633 is
-	// unconditional (review II, W2-sec-06).
+	// unconditional.
 	if _, armed := failSafe.FailSafeFabric(); !armed {
 		return nil, errOpcredsFailsafeRequired
 	}
@@ -2656,8 +2628,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	// As AddNOC: a row an earlier rollback could not land goes first, so
-	// the fabric this update reads is the restored one (review II,
-	// R2-P1-rw-01).
+	// the fabric this update reads is the restored one.
 	settledAdded, settledUpdated, _ = o.rollbackPendingLocked(ctx)
 	if pendingKey == nil {
 		return *refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "CSR not issued"), nil
@@ -2692,16 +2663,15 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)
 	}
 	// UpdateNOC is fabric-scoped (Matter §11.18.6.9 — the NOC update
-	// SHALL target the fabric of the invoking session). Read the
+	// shall target the fabric of the invoking session). Read the
 	// FabricIndex from the IM context, NOT a globally stamped
 	// currentFabric (only ever set on a successful AddNOC). Mirrors
-	// matter.js OperationalCredentialsServer.ts:#updateNoc which reads
-	// `session.fabric.fabricIndex`.
+	// matter.js OperationalCredentialsServer.ts:356 (updateNoc), which
+	// reads `session.associatedFabric.fabricIndex`.
 	// A request without an accessing fabric is refused, as
 	// SetVIDVerificationStatement refuses it: no server-wide fabric stands
-	// in for the request's (review II, R2-P6-sec-1006). The IM gate
-	// refuses such a request before the server; this is the answer on a
-	// direct call.
+	// in for the request's. The IM gate refuses such a request before the
+	// server; this is the answer on a direct call.
 	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if idx == 0 {
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: UpdateNOC needs an accessing fabric")
@@ -2725,17 +2695,16 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// One atomic write: the new NOC, ICAC, key and node id, and the row
 	// marked pending with the values it replaced, so nothing half-applied
 	// can exist — the fail-safe's end or a start rolls the whole update
-	// back, CommissioningComplete commits the whole of it (owner decision
-	// 36; review II, R2-P2-comm-04, R2-P2-comm-06). The vendor id and VID
-	// verification data are not part of the write — the store keeps them
+	// back, CommissioningComplete commits the whole of it. The vendor id and
+	// VID verification data are not part of the write — the store keeps them
 	// as the row holds them when it lands, so a SetVIDVerificationStatement
 	// between the read above and this write is not overwritten with the
-	// values read (review II, R2-P2-dr-noc-02); what one writes inside this
-	// fail-safe belongs to the pending update and leaves with its rollback
-	// (TC-OPCREDS-3.8 step 24). matter.js restores the old fabric when a
-	// step after the replace throws (OperationalCredentialsServer.ts:363-388
-	// at effbe2151); here only the keystore's activation follows the one
-	// write, and its refusal rolls the write back.
+	// values read; what one writes inside this fail-safe belongs to the
+	// pending update and leaves with its rollback (TC-OPCREDS-3.8 step 24).
+	// matter.js restores the old fabric when a step after the replace throws
+	// (OperationalCredentialsServer.ts:363-388 at effbe2151); here only the
+	// keystore's activation follows the one write, and its refusal rolls the
+	// write back.
 	if err := o.store.UpdateFabricCredentials(ctx, idx, store.FabricCredentials{
 		NOC:        append([]byte(nil), req.NOCValue...),
 		ICAC:       append([]byte(nil), req.ICACValue...),
@@ -2803,13 +2772,13 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		// that names ConstraintError (OperationalCredentialsCluster.cpp:711-717).
 		return nil, spec.Errorf(contract.StatusConstraintError, "UpdateFabricLabel: label exceeds 32 UTF-8 bytes")
 	}
-	// Fabric-scoped command (Matter §11.18.6.11): SHALL target the
+	// Fabric-scoped command (Matter §11.18.6.11): shall target the
 	// fabric of the session that issued the Invoke, NOT a globally
 	// stamped `currentFabric` (which is only ever set on a successful
 	// AddNOC and on ACL writes — zero on every other CASE session
 	// touching this cluster). Mirrors matter.js
-	// OperationalCredentialsServer.ts:#updateFabricLabel where the
-	// FabricIndex is read from `session.fabric.fabricIndex`.
+	// OperationalCredentialsServer.ts:391-395 (updateFabricLabel), where
+	// the FabricIndex is read from `session.associatedFabric`.
 	//
 	// Strict controllers invoke UpdateFabricLabel right after CASE
 	// re-connect with the human-set hub label. The pre-fix path
@@ -2819,8 +2788,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 	// confirmed the label-write with StatusCode=OK.
 	//
 	// A request without an accessing fabric is refused with
-	// UnsupportedAccess: no server-wide fabric stands in for it (review II,
-	// R2-P6-sec-1006).
+	// UnsupportedAccess: no server-wide fabric stands in for it.
 	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	o.logger().DebugContext(ctx, "matter.opcreds.update_fabric_label",
 		slog.Int("fabric_index", int(idx)),
@@ -2842,8 +2810,8 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 
 // relabel is UpdateFabricLabel's LabelConflict check and its write, as one
 // step under nocMu: of two fabrics relabelled to one label at once, the
-// second sees the first one's label and is answered LabelConflict (review
-// II, R4-conc-4053). matter.js does the find and setLabel in one handler
+// second sees the first one's label and is answered LabelConflict.
+// matter.js does the find and setLabel in one handler
 // (OperationalCredentialsServer.ts:396-405 at effbe2151). relabelled
 // reports a label that changed.
 func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.FabricIndex, label string) (resp any, relabelled bool, err error) {
@@ -2857,10 +2825,9 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	// currentFabricIndex)`, no exception for ""); connectedhomeip 043d5633
 	// OperationalCredentialsCluster.cpp:719-726 compares the same way.
 	// A list the store cannot read is the command's FAILURE: the check is
-	// not skipped, so no conflicting label is written past it (review II,
-	// R2-C2-err-1003). FAILURE is the command's status, whatever the
-	// store's error carries: storeFailure keeps a host status in it from
-	// the wire (R2-P6-err-1027).
+	// not skipped, so no conflicting label is written past it. FAILURE is
+	// the command's status, whatever the store's error carries:
+	// storeFailure keeps a host status in it from the wire.
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
 		return nil, false, spec.Errorf(contract.StatusFailure, "core: UpdateFabricLabel: the fabric list: %w", storeFailure(err))
@@ -2889,10 +2856,9 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 // opcredsFabricReadFailure answers a store error on the accessing fabric:
 // NOCResponse InvalidFabricIndex only when the store does not hold what
 // was asked for (notFound), any other error — the fabric exists, the
-// store failed — the command's FAILURE, as handleRemoveFabric answers it
-// (review II, R2-P6-err-1027, R2-C2-err-1003). FAILURE is the command's
-// status, whatever the store's error carries: storeFailure keeps a host
-// status in it from the wire.
+// store failed — the command's FAILURE, as handleRemoveFabric answers it.
+// FAILURE is the command's status, whatever the store's error carries:
+// storeFailure keeps a host status in it from the wire.
 func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFound error) (any, error) {
 	if !errors.Is(err, notFound) {
 		return nil, spec.Errorf(contract.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, storeFailure(err))
@@ -2909,9 +2875,9 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 		// matter.js answers InvalidFabricIndex for a fabric it does not
 		// hold (OperationalCredentialsServer.ts:413-420). Any other error —
 		// the store could not remove a fabric it holds — is the command's
-		// FAILURE: the fabric exists, and the controller may retry (review
-		// II, R2-P6-err-1027). FAILURE whatever the store's error
-		// carries: storeFailure keeps a host status in it from the wire.
+		// FAILURE: the fabric exists, and the controller may retry. FAILURE
+		// whatever the store's error carries: storeFailure keeps a host status
+		// in it from the wire.
 		if !errors.Is(err, store.ErrFabricNotFound) {
 			return nil, spec.Errorf(contract.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, storeFailure(err))
 		}
@@ -2954,7 +2920,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 			// subscriptions are flushed, yet the fabric, its sessions and its
 			// ACL stay. That cannot be taken back; it is said, and the caller
 			// (the host, or the controller through the command's answer) may
-			// retry (review II, R2-P1-core-11).
+			// retry.
 			o.logger().ErrorContext(ctx, "matter.opcreds.remove_fabric.store_failed",
 				slog.Int("fabric_index", int(fabricIndex)),
 				slog.Any("err", err))
@@ -2969,16 +2935,16 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// already wiped the DB rows (matter_node_identities, matter_group_keys,
 	// matter_group_key_map, matter_acl_entries). Clear any pending
 	// commissioning state that belongs to this fabric so a subsequent pair
-	// attempt does not reuse stale CSR / trust-root state. Mirrors matter.js
-	// FabricManager.ts:291-302 #handleFabricDeleted (at effbe2151) which calls
-	// fabric.storage?.clearAll() for all fabric-scoped in-memory state.
+	// attempt does not reuse stale CSR / trust-root state. matter.js drops
+	// the fabric and clears its storage in FabricManager.ts:291-302 at
+	// effbe2151 (#handleFabricDeleted).
 	// Also bumps DataVersion — see [OperationalCredentials.NotifyFabricRemoved],
 	// which every fabric-removal surface (this wire command, REST revoke,
 	// factory reset) runs so none of them skip a consequence the others apply.
 	// The change notification is owed whoever asked for the removal: a
 	// host's revoke has no invoke path that would report Fabrics and
-	// CommissionedFabrics for it (review II, R4-par-4052). nocMu is released
-	// here (removeFabricRow), as the lock rule asks of a removal's report.
+	// CommissionedFabrics for it. nocMu is released here (removeFabricRow), as
+	// the lock rule asks of a removal's report.
 	o.notifyFabricRemoved(fabricIndex)
 	o.notifyChanged(ctx)
 
@@ -2993,8 +2959,9 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// fabric — without the eviction stale state survives the fabric's
 	// death and a subsequent pair retry collides on session-id 1. A later
 	// callback's panic is contained and does not stop it.
-	// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts
-	// removeFabric (which fans out to SessionManager + InteractionServer).
+	// matter.js closes a deleted fabric's sessions in Fabric.ts:487-491
+	// (#delete) and drops its resumption records on the deleting event
+	// (SessionManager.ts:310 at effbe2151).
 	o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", fabricIndex)
 	if withdrawHook != nil && gerr == nil {
 		// Withdraw the removed fabric's operational _matter._tcp
@@ -3024,8 +2991,7 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	// From the fail-safe check to the store of the root, one with the NOC
 	// commands, the commit and the rollback (nocMu), as CSRRequest: a
 	// fail-safe that ends in between rolls back after the root is stored
-	// and clears it, and a second command sees the first one's root
-	// (review II, R2-P6-conc-1005).
+	// and clears it, and a second command sees the first one's root.
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
 	if o.failSafeRequired(ctx) {
@@ -3082,8 +3048,8 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	//   - pendingTrustRootDER: full Matter RCAC TLV bytes, served verbatim
 	//     by OperationalCredentials.TrustedRootCertificates (Matter
 	//     §11.18.5.5). Mirrors matter.js Fabric.rootCert
-	//     (Fabric.ts:68); Apple validates each list entry as a Matter
-	//     Certificate TLV — bare pubkey trips Bug I.
+	//     (Fabric.ts:70); Apple validates each list entry as a Matter
+	//     Certificate TLV, not a bare public key (assumed; no record).
 	o.mu.Lock()
 	o.pendingTrustRoot = append([]byte(nil), root.PublicKey...)
 	o.pendingTrustRootDER = append([]byte(nil), req.RootCACertificate...)
@@ -3126,7 +3092,7 @@ func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex datatype.Fabric
 	// with it. The fail-safe context is the removal's to clear when it is
 	// the context's own fabric (removeFabricRow), never by currentFabric:
 	// that is the fabric the last AddNOC of this run installed, not the
-	// fail-safe's (review II, R2-P2-comm-01).
+	// fail-safe's.
 	o.mu.Lock()
 	if o.currentFabric == fabricIndex {
 		o.currentFabric = 0
@@ -3178,7 +3144,7 @@ func (o *OperationalCredentials) held() []datatype.FabricIndex {
 // fail-safe (matter.js CommissioningServer.ts:119-121 at effbe2151): the
 // fail-safe context goes with it only when its fabric is the removed one —
 // another fabric's removal leaves an armed fail-safe and its pending row
-// alone (review II, R2-P2-comm-01 = R2-P2-fabric-01).
+// alone.
 func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
@@ -3224,15 +3190,14 @@ func EncodeECDHFromPrivate(priv *ecdsa.PrivateKey) (*ecdh.PrivateKey, error) {
 // Mirrors chip's `needRevert` exit block in
 // OperationalCredentialsCluster.cpp::HandleAddNOC (fabric table revert,
 // group keys, ACL entries). A rollback that fails is logged: the row stays
-// pending, and the fail-safe's end or the next start rolls it back
-// (review II, R2-P2-comm-05). The fabric was not announced yet, so the
-// removal the rollback records as owed is acknowledged at once; a crash
-// between the two leaves it owed, and the next start reports the removal
-// of a fabric no hook announced. Only that removal is acknowledged: an
-// owed event the store held before the rollback is an earlier rollback's
-// of a reused index, whose delivery may still wait in the node's queue
-// (review II, P10-store-6803). A failed read of the owed events, or a
-// failed acknowledgement, is logged and leaves the removal owed.
+// pending, and the fail-safe's end or the next start rolls it back. The
+// fabric was not announced yet, so the removal the rollback records as
+// owed is acknowledged at once; a crash between the two leaves it owed,
+// and the next start reports the removal of a fabric no hook announced.
+// Only that removal is acknowledged: an owed event the store held before
+// the rollback is an earlier rollback's of a reused index, whose delivery
+// may still wait in the node's queue. A failed read of the owed events, or
+// a failed acknowledgement, is logged and leaves the removal owed.
 //
 // An UpdateNOC whose key the keystore does not activate after its write
 // (kind [store.FabricPendingUpdate]) is rolled back the same way: the
@@ -3258,7 +3223,7 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 }
 
 // nocVerificationFailure maps a failed NOC chain verification to its
-// NOCResponse: a matter-node-id outside the operational range is
+// NOCResponse: a node id that no operational node can have is
 // InvalidNodeOpId, every other certificate failure InvalidNOC. Mirrors
 // matter.js effbe2151 packages/node/src/behaviors/operational-credentials/
 // OperationalCredentialsServer.ts:180-184 (#mapNocErrors:
@@ -3282,13 +3247,15 @@ func nocVerificationFailure(err error) *opcredsdef.NocResponse {
 //
 //   - 0x0000 is the "anonymous / unspecified" placeholder — rejected.
 //   - 0xFFFF is the "not-applicable" reserved value — rejected.
-//   - 0xFFF5..0xFFFE are reserved by CHIPVendorIdentifiers.hpp and are
-//     rejected by chip; the bridge matches chip's stricter gate.
+//   - 0xFFF5..0xFFFE are rejected, as both references do (chip
+//     CHIPVendorIdentifiers.hpp:62 at 043d5633).
 //   - 0xFFF1..0xFFF4 (Test-VID range) are INTENTIONALLY accepted:
 //     chip-tool commissions with VID 0xFFF1 by default. Rejecting the
 //     Test-VID range would break every development and CSA-cert path.
-//     Apple's production commissioner enforces VID-vs-attestation
-//     alignment via the DAC chain, not the AdminVendorID field.
+//     The vendor of the device is checked through the DAC chain, not the
+//     AdminVendorID field (connectedhomeip
+//     src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:550-564
+//     at 043d5633).
 //
 // Returns false for the two universal placeholders and the reserved
 // 0xFFF5..0xFFFE range; returns true for everything else including

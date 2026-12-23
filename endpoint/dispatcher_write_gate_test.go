@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package endpoint
 
@@ -293,8 +293,8 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 // own element to its own list, as connectedhomeip hands every mapped
 // endpoint a fresh reader over the request's value
 // (src/app/WriteHandler.cpp:557 `chip::TLV::TLVReader tmpDataReader(dataReader);`,
-// WriteHandler.cpp:561 WriteClusterData at 043d5633; owner decision 63). A list chunked
-// into a REPLACE and ADDs ends equal on every member.
+// WriteHandler.cpp:561 WriteClusterData at 043d5633). A list chunked into a REPLACE and
+// ADDs ends equal on every member.
 func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	t.Parallel()
 	const cl, listAttr = uint32(0xFFF1FC01), uint32(0x0005)

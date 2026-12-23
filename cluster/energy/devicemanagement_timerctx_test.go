@@ -19,7 +19,7 @@ import (
 // TestDEMTimersKeepNoFinishedRequest: the power-adjustment and pause
 // timers hold the arming request's context only while they run — an
 // expiry and a cancel drop it, so the server keeps nothing of a finished
-// request (concept v15 A15; review #811 LOW-1).
+// request.
 func TestDEMTimersKeepNoFinishedRequest(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -92,7 +92,7 @@ type timerHostKey struct{}
 
 // TestDEMExpiryRunsUnderTheArmingHostValues: the power-adjustment expiry
 // runs under the arming call's host values, none of its request's — the
-// subject is gone (concept v15 A15; review #811 fix2 F5).
+// subject is gone.
 func TestDEMExpiryRunsUnderTheArmingHostValues(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

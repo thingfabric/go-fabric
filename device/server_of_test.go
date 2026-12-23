@@ -16,11 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestServerOf (review finding #102): the typed server of a cluster on
-// any device is the one the device mounts, the same the device type's
-// accessor answers; a cluster the device does not serve, and a nil
-// device, are ErrClusterNotServed — never a typed server over a server of
-// another cluster.
+// TestServerOf: the typed server of a cluster on any device is the one
+// the device mounts, the same the device type's accessor answers; a
+// cluster the device does not serve, and a nil device, are
+// ErrClusterNotServed — never a typed server over a server of another
+// cluster.
 func TestServerOf(t *testing.T) {
 	t.Parallel()
 	d, err := NewDimmableLight(context.Background(), testOptions("server-of"))
@@ -61,9 +61,9 @@ type valueTyped struct{ specserver.Wrapper }
 
 func (valueTyped) ClusterID() datatype.ClusterID { return onoffdef.ClusterID }
 
-// TestServerOfValueReceiver (review C-G2 N6): ServerOf reads the cluster
-// of a typed server whose ClusterID has a value receiver without going
-// through a nil pointer.
+// TestServerOfValueReceiver: ServerOf reads the cluster of a typed
+// server whose ClusterID has a value receiver without going through a
+// nil pointer.
 func TestServerOfValueReceiver(t *testing.T) {
 	t.Parallel()
 	d, err := NewOnOffLight(context.Background(), testOptions("server-of-value"))

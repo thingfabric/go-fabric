@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -11,7 +11,7 @@ import (
 )
 
 // TestHueScalers holds the hue scalers to matter.js ColorControlServer.ts
-// :174-176 (getter: hue * 360 / 254) and :181-183 (setter:
+// :223-225 (getter: hue * 360 / 254) and :230-232 (setter:
 // Math.round(deg * 254 / 360) cropped to 0..0xFE).
 func TestHueScalers(t *testing.T) {
 	t.Parallel()

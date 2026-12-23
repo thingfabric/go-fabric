@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// TestGencomm_PASESessionIsCoveredOrClosed is R2-P3-pase-03: a PASE
-// session is never left open without a fail-safe — the rollback in flight
-// closes it, or its arm arms, or the arm's refusal reaches the caller,
-// which closes it (connectedhomeip evicts the PASE session when its arm
-// fails, src/app/server/CommissioningWindowManager.cpp:275-282 at 043d5633).
+// TestGencomm_PASESessionIsCoveredOrClosed: a PASE session is never left
+// open without a fail-safe — the rollback in flight closes it, or its arm
+// arms, or the arm's refusal reaches the caller, which closes it
+// (connectedhomeip evicts the PASE session when its arm fails,
+// src/app/server/CommissioningWindowManager.cpp:275-282 at 043d5633).
 //
 // The rolled-back hook plays the bridge's PASE close
 // (bridge/pase_close.go paseSessionsCloser): it names the PASE sessions

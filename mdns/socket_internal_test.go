@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // White-box tests for the responder's socket helpers and the advertise
 // address policy (socket.go).
@@ -103,8 +103,7 @@ func TestIsPrimaryV4_AllSystemInterfaces(t *testing.T) {
 	}
 	for i := range ifaces {
 		ifi := &ifaces[i]
-		// A loopback or point-to-point link is never primary (review II,
-		// R2-P5-tassert-05).
+		// A loopback or point-to-point link is never primary.
 		if isPrimaryV4(ifi) && ifi.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
 			t.Errorf("isPrimaryV4(%s) = true on a %v link", ifi.Name, ifi.Flags)
 		}

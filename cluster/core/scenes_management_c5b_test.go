@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// TestScenesForgetFabricOnAnUnloadedTable (review II, R4-store-4154, the
-// run-4 probe): a fabric forgotten while the scene table does not load is
-// gone once it loads — its scenes and its scene info entry — instead of
-// the pending removal creating the info entry again.
+// TestScenesForgetFabricOnAnUnloadedTable: a fabric forgotten while the
+// scene table does not load is gone once it loads — its scenes and its
+// scene info entry — instead of the pending removal creating the info
+// entry again.
 func TestScenesForgetFabricOnAnUnloadedTable(t *testing.T) {
 	t.Parallel()
 	refuse := true

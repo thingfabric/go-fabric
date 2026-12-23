@@ -11,7 +11,8 @@ package datatype
 // messages alike: the wire knows one quantity, so Go names one type and keeps
 // the two apart by field name. Width as matter.js reads and writes it
 // (packages/protocol/src/codec/MessageCodec.ts:226 readUInt16, :509
-// writeUInt16); a group session id has the same header size (GroupSession.ts:474).
+// writeUInt16); the header is read so before its session type, group or
+// unicast, is known (:229).
 type SessionID uint16
 
 // UnsecuredSessionID is the session id of the unicast unsecured session.

@@ -5,7 +5,7 @@ package core
 
 // After a join that did not succeed the Wi-Fi server reads the network
 // the radio is on from a driver that reports it, so a working link reads
-// connected and is not joined again (review II, R2-P3-dr-net-04).
+// connected and is not joined again.
 
 import (
 	"context"

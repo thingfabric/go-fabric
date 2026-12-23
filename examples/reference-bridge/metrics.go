@@ -37,7 +37,7 @@ func applyMetrics(cfg *node.Config, addr string) {
 // has no authentication: whoever reaches addr reads the counters. So a
 // listener that is not on a loopback address — ":9090", a LAN address — is
 // refused unless anyAddress (--metrics-expvar-any-address) says the
-// operator means it (R2-P6-sec-2613).
+// operator means it.
 func serveMetrics(ctx context.Context, addr string, anyAddress bool, logger *slog.Logger) error {
 	if addr == "" {
 		return nil

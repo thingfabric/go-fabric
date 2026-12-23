@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The ratchet tests in this file check the COMMITTED drift.json and
 // summary.md: that they parse, agree with each other, and that the number of
@@ -31,423 +31,22 @@ import (
 // It is an exact ratchet, checked in both directions on purpose, as
 // reachabilityUnreachedRatchet is: growth has to be justified in the commit
 // that raises it, and a drop has to be locked in by lowering it.
-//
-// Set to 266 by the first measurement, at matter.js 862ad75f (brief BD,
-// 2026-10-18), after the wave's scripted corrections: 3 716 citations in
-// 643 Go files, 1 762 of them drift-checked (their sentence names a name the
-// cited file contains), 266 of those with no such name within ±15 lines of
-// the cited range. Before the corrections the same rules measured 284. The
-// number was measured, not tuned: no citation was edited to leave the list
-// other than by the brief's rules, and five derived moves the review found
-// wrong were left in place (and on the list) rather than applied. The goal
-// is 0; each correction lowers it.
-//
-// 265 after brief BH-1: the report assembler's InteractionMessenger.ts
-// citation moved to the lines that name what it mirrors.
-//
-// 262 after brief BV-1: the NativeSwitcher doc moved into the generator
-// (levelcontroldef) and its LevelControlServer.ts citation now names
-// transition there and #turnOnForLevel at :597.
-//
-// 251 after review 2026-11 W6-reg-13: the drifted citations of
-// bridge/securechannel.go (ExchangeManager.ts #sendCloseSession),
-// cluster/core/general_commissioning.go (the PASE auto-arm),
-// controller/client/fabricops.go (CommissioningClient.ts) and im/client.go
-// (InteractionMessenger.ts) re-read and re-cited at the pin.
-//
-// 254 after phase 31: four citations of the IM tranche drift (drift.json
-// names them: bridge/interaction_protocol_parity_matterjs_test.go,
-// bridge/subscribe_dispatch.go, bridge/suppress_response_parity_matterjs_test.go,
-// im/write.go); each is to be re-read at the pin and re-cited.
-//
-// 253 after phase 33's TLV root: the TlvStringTest.ts citation of
-// tlv/codec_parity_test.go re-cited at the pin.
-//
-// 419 after the pin lift to db021da0 (#434, f24d83f1), up from 253: the
-// bare citations resolve at the new pin and 166 of them drifted with it —
-// a citation whose line moved without changing what it says drifts, and a
-// lift moves many at once (notes/parity/pin-lifts.md). They are worked
-// off as the files are touched.
-//
-// 418 after pin lift wave P2 (#431): the testSignerInfo citation of
-// controller/attestation/store.go left with the built-in test CD signer.
-//
-// 416 after pin lift wave P4 (#433): the retransmissionRestartSaving and
-// #recomputeConnectionState citations re-cited at db021da0.
-//
-// 413 after review II, phase 0: four citations re-cited at the pin with
-// their fixes (bridge/im_gate.go, endpoint/dispatcher.go, node/node.go and
-// its parity test) and one new one left on the ratchet.
-//
-// 410 after review II, phase 1: the citations the phase's fixes touched
-// were re-read and re-cited at the pin (41 comments in 29 files).
-//
-// 404 after review II, phase 2, and 403 after phase 3: the citations each
-// phase's fixes touched were re-read and re-cited at the pin.
-//
-// 406 after review II, phase 4: by file, citation and identifier, 40 rows
-// of the committed list are gone with the phase's fixes and its five
-// citation passes and 43 are new. Each of the 43 was read at the pin and
-// its citation holds: the sentence names a word the cited range does not
-// carry — the construct of a neighbouring citation, the function the range
-// lies in, or a model name the source writes in another case.
-//
-// 380 after review II, phase 6a (unit secure): the #evictExcessSessionsFor
-// citation of secure/operational/manager.go re-cited at the pin
-// (R2-P6-doc-0116).
-//
-// 377 after review II, phase 6a wave 1: the drifting citation of
-// groups/decode.go was rewritten with net's groups fixes, and the two of
-// schema/fabric_scoped.go went with the hand-written tables the generated
-// fabric-scope tables replaced.
-//
-// 374 after review II, phase 6b wave 1, two rows new and none gone. The
-// rewritten addNOCRequest sentence of controller/commissioner/wire.go
-// names AddNoc, which its cited line does not carry at the pin: that line
-// is the addTrustedRootCertificate invoke, the addNoc invoke eleven lines
-// below it (an off-pin citation, open for its re-cite). The cap comment of
-// controller/dcl/certstore.go names GitHub for its second range; its
-// first, the root loop, holds. The lines are in the raising commit.
-//
-// 343 after review II, phase 6b wave 3: a citation whose sentence spells a
-// name in Go's form (AddNoc, IcacValue, OnOff) is kept when the cited file
-// spells it in matter.js's lower camel case ("addNoc", icacValue, onOff)
-// next to the cited line (lowerCamel). 31 rows go, among them
-// controller/commissioner/wire.go's re-cited AddNoc sentence, whose line
-// 1466 is the icacValue field of the addNoc invoke; none is new.
-//
-// 340 after review II, phase 6b wave 4, unit sec: a .ts file a sentence
-// names without a line now takes the names nearest to it, as a bare part or
-// another language's citation does (R2-P6-test-3202), so a name given for
-// it no longer drifts the citation beside it. Three rows go —
-// bridge/bridge.go (CloseSession, beside Session.ts),
-// bridge/subscribe_dispatch.go (AttributeReadResponse, its own file named
-// with its lines broken off) and cluster/levelcontrol/native.go
-// (targetValue, beside Transitions.ts); none is new. Rows whose sentence
-// now names its commit carry it in "at".
-//
-// 305 after the Fable wave-4 read applied (review II, phase 6b): the rows
-// it corrected go, two heuristic rows come (client/interaction/server.go,
-// cluster/spec/decode_value.go: a name the sentence gives for another
-// part); none is a moved citation.
-//
-// 441 at the pin lift db021da0 → b25ed960: the pin moved, and every
-// citation whose sentence names no commit is now read at b25ed960, where
-// 448 drifted before the lift's re-cites (17 hard errors, the stale
-// comments of the lift's P0 list); 441 after them. The remaining rows are
-// citations into files the lift moved that their reconcile units (P1–P5)
-// re-read, not new citations. 429 after wave P2b (E, A, B, K merged);
-// 433 after its units I and F: four new rows whose sentence names the
-// construct the cited range sits in, read at b25ed960 — writeValue
-// (AttributeWriteResponse.ts:419) around :446-460, expectChunkedWrite
-// (tc-idm-3.1-support.ts:119) around :158-162, listLongOctetString beside
-// LONG_OCTET_STRING_ENTRY (unit-testing-cluster.ts:66-70), the describe
-// LocalizationConfigurationServer of its test file; none is a moved line.
-// 435 after P2b-F's follow-up: two rows naming writeValue
-// (AttributeWriteResponse.ts:419) around its catch block :463-470, read.
-// 434 after wave P3: one row fewer after P3-A's citation corrections in
-// cluster/thermo (measured by make cite-report).
-// 432 after wave P3b: the pinned re-reads of presets.go's
-// setActivePresetRequest (:551-553) and subscription.go's activate()
-// (:415/:433) leave the drift list (measured by make cite-report).
-// 426 after wave P4-S: the DAV: lines of controller/attestation
-// renumbered to DeviceAttestationValidator.ts at db91886c leave six rows
-// (measured by make cite-report). 423 after P4b-C. 422 after P4b-REG:
-// script.go's scripted applyDelay re-cited to InProcessControllerAdapter.ts
-// :775-789 at b25ed960 leaves the list (measured by make cite-report).
-// 420 after P5-C: the CloseSession cites of
-// securechannel_close_parity_test.go and fabric_session_close_test.go
-// re-read at b25ed960 leave two rows (measured by make cite-report).
-// 415 after P5-A: controller/softwareupdate's cites re-pointed at b25ed960.
-// 412 after P5-S: client/interaction/interaction.go's #network, #interactions and ClosedError cites re-read at b25ed960.
-// 413 after R3-err-3053: cluster/core/vid_verification.go's cite of
-// OperationalCredentialsServer.ts:485-488 at b25ed960, confirmed by
-// fable-diff-g1 (statement 2), is drift only because its sentence names
-// ConstraintError and the collector finds that name nearest at :453
-// (measured by make cite-report).
-// 411 after the run-4 fix PR's REG: thermostat_server.go's two cites
-// re-read at b25ed960 (R4-doc-4280, verify-r4-pass3.md) leave the drift
-// rows; bridge/bridge.go's #589 announce cite of ProtocolService.ts:290-296
-// at b25ed960, confirmed by fable-diff-h11 (statement 4), is drift only
-// because the collector finds addCluster nearest at :261 (measured by make
-// cite-report).
-// 410 after phase 8 wave 1's REG: client/peer/probe.go's InteractionMessenger
-// cite re-read at b25ed960 (fable-read-a6-a8 A6 (b), :1019-1054) leaves the
-// drift rows.
-// 411 after phase 8's gate repair: client/peer/probe.go's "tracked, not
-// awaited" cite re-pinned to InteractionMessenger.ts:1035-1048 at b25ed960
-// (fable-read-reg-w1 stale pin (b)) is drift only because its sentence
-// names StatusResponse and the collector finds that name nearest at :999
-// (measured by make cite-report).
-// 416 at the pin lift b25ed960 → db91886c (phase 9 P0): the changed
-// upstream files move ten citations into the drift rows (client/interaction
-// write.go, the write/invoke/report parity tests, client/peer/connection.go,
-// client/handshake/case.go, controller/client/cluster.go,
-// controller/attestation/policy_test.go, cluster/camera's requestor parity
-// test) and four out of it; the P1 units that touch those files re-read
-// them (measured by make cite-report).
-// Phase 9 P1-G re-cuts cluster/camera's requestor citations to db91886c: 415.
-// Issue 682 removes the deprecated surface and the citations on it: 411;
-// its follow-up re-cuts secure/operational's peer-loss parity comments to
-// db91886c: 408.
-// The E18 integration (PR A part 2: device side, client stack, typed
-// Secure Channel opcodes) leaves two GeneralStatusCode citations of
-// client/exchange/manager.go and client/peer/connection.go out of the
-// drift rows: 404 (measured by make cite-report).
-// E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
-// mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
-// thermostat-cluster.element.ts:322-323 drift rows: 402.
-// The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
-// and with it its OperationalCredentialsServer.ts drift row: 398.
-// The B-2 review lifts bridge.go's fabric-close citations to db91886c,
-// which closes its NodeSession.ts initiateForceClose drift row: 397.
-// B-4a (#169) moves client.Config's AutoSubscribe and
-// DefaultSubscription fields into the internal nodeSpec without their
-// NetworkClient citations, which closes their two drift rows; B-3's
-// security-path citations lifted to the pin close five more: 390.
-// The C-S2 final citation read lifts transport/mrp/ack.go's
-// MessageExchange.ts:428-433 to :514-523 at the pin, which closes its
-// drift row: 389.
-// Review wave C, charge 2 (C-B, C-U, C-G3, C-S3 on one branch): C-G3's
-// IM server moves client/interaction/server.go's InteractionServer.ts
-// onNewExchange citation off the drift rows, and the final citation read
-// names handleRequest's `default` case in client/interaction/handler.go,
-// which keeps its row out: 388 (measured by make cite-report on the
-// charge-2 integration).
-// Review wave C, charge 3 (C-K and C-G1 on one branch): C-K's
-// BindingManager.ts entryKey citation in cluster/core/binding.go, lifted
-// to the pin, closes its drift row — not a chip line, which citecheck
-// does not count: 387 (measured by make cite-report on the charge-3
-// integration).
-// Review wave C, charge 4 (#28 rest): the ChangeType constants of
-// cluster/core/access_control.go leave with their matter.js model
-// citation, which closes its drift row: 386.
-// #817 point 3: the SessionManager citation of client/peer/set.go moves
-// to the pin, which closes its fabricFor drift row: 385.
-// #822, the 138 reset comment blocks lifted to the pin (Fable,
-// fable-822-blocks-1/2): four rows close at the lines Fable located —
-// client/interaction/write.go (InteractionMessenger.ts, StatusResponse),
-// cluster/thermo/thermostat_server.go (thermostat-cluster.element.ts,
-// SetpointRaiseLowerModeEnum), mdns/records.go (MdnsTest.ts,
-// expectMessage) and script/clustergen/hull.go (Datasource.ts,
-// $Changed): 381 (measured by make cite-report).
-// The pin lift db91886c → effbe2151: the 79 citations that drifted at the
-// new pin re-read against both pins and re-ranged, named or labelled
-// `at db91886c` (see citecheckOffPinRatchet): 369 (measured by make
-// cite-report).
-// binding/ moved to the pin effbe2151 (BindingManager.ts −16 between old
-// :106 and :694) and the stale groupcast.go GroupcastServer.ts ranges
-// re-cited (cert wave U1 F2/F3): 362 (measured by make cite-report).
-// 246 after -moves: citations without a commit followed from the pin they
-// were read at to effbe2151.
-// Lower with the reading of the rows -moves left: ranges corrected at the
-// pin, unit by unit.
 const citecheckDriftRatchet = 124
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
 // (`at <sha>`, a sha opening or closing a parenthesis, "matter.js <sha>",
-// "pin <sha>", "HEAD <sha>"), so they are
-// measured there and not at the pin (R2-P6-test-3201, decision 123). The
-// committed summary.md carries the count and the rows per commit; exact in
-// both directions, as citecheckDriftRatchet: a new off-pin citation needs
-// its justification in the commit that raises it, and a citation re-read
-// and re-labelled at the pin lowers it in the same commit. The goal is 0.
-// File-only mentions, bare line parts and chip citations at a commit other
-// than the harness commit are counted in summary.md beside it, not held.
+// "pin <sha>", "HEAD <sha>"), so they are measured there and not at the pin.
+// The committed summary.md carries the count and the rows per commit; exact in
+// both directions, as citecheckDriftRatchet: a new off-pin citation needs its
+// justification in the commit that raises it, and a citation re-read and
+// re-labelled at the pin lowers it in the same commit. The goal is 0. File-only
+// mentions, bare line parts and chip citations at a commit other than the
+// harness commit are counted in summary.md beside it, not held.
 //
-// 1216 at the first measurement, review II phase 6b wave 4, unit sec: 1327
-// with the forms the collector learnt in the same change ("(0ceb202d, …",
-// "matter.js 0ceb202d …"; 115 citations that read as the pin's before),
-// less the unit's own rows re-read and re-labelled at db021da0. The cite
-// unit counted 1211 at dd17ab06 in the old forms. 151 after the five
-// wave-4 units; 122 after the Fable wave-4 read applied, with the forms
-// of F3 (a sha closing a parenthesis after a comma, "pin <sha>",
-// "HEAD <sha>") counted.
-//
-// 3946 at the pin lift db021da0 → b25ed960: the 3822 line citations
-// labelled "at db021da0", checked at the pin until now, are checked at a
-// commit other than the pin from this lift on, with no text changed; the
-// other 124 are the earlier rows at older commits. Re-reading them at
-// b25ed960 lowers the ratchet, unit by unit.
-//
-// 2889 after the scripted relabel of the same lift, by the whole-file
-// rule: an "at db021da0" became "at b25ed960" only where every citation,
-// bound bare part and file-only mention the collector binds to that one
-// label (those whose commit moves when that label alone is rewritten)
-// names a matter.js file byte-identical between the two commits (git diff
-// --quiet) that resolves to the same path at b25ed960 — no range-identity
-// shortcut, as a claim of absence reads the whole file. 1057 line
-// citations relabelled (1001 labels in 499 Go files; 238 more in the
-// registers); 2765 remain at db021da0: 2067 cite a file that changed
-// upstream (130 files, most of them the Datasource, MessageExchange,
-// ServerSubscription and ExchangeManager sources), 693 cite an identical
-// file but share their label with a changed one or with a bare line part
-// after a citation, whose file the collector does not carry (313 labels
-// held by such a part alone), and 5 no longer resolve at b25ed960. A label
-// binding no .ts file stays as written. The registers' 308 citations moved
-// with the same rule; their ratchet did not move. P1-B (pin lift
-// b25ed960, #5012) re-read and relabelled 37 more in the request-check
-// files it rewrote (2728 at db021da0 remain). Wave P2b relabelled 10
-// more at b25ed960 in the files its units touched (E, A, B); P2b-L2 one
-// more (client/exchange/manager.go). The P2b register commit relabelled
-// one more (controller/commissioner/fabric.go's MaxLabelLength). Wave P3
-// relabelled 15 more at b25ed960 in the files its units touched (A 10, C 2,
-// D 3). Wave P3c relabelled 27 more (units A, E, F and the register pass).
-// Wave P4-S relabelled 12 more at db91886c: bridge/conn.go's eight
-// ExchangeManager.ts citations and four in controller/attestation
-// (validate.go 3, policy.go 1). Wave P5-C relabelled 3 more at db91886c
-// (bridge/securechannel.go's CloseSession sender), its fix round 8 more
-// (securechannel.go #deleteSession, bridge.go's two ExchangeManager.ts
-// cites, the CloseSession tests, commissioning_window.go's
-// PaseSessionCloser). Wave P5-B relabelled 3 more (controller/client
-// fabricops.go, client/interaction/interaction.go, controller/client/node.go). Wave P5-A re-pointed controller/softwareupdate's
-// cites at b25ed960. Wave P5-S re-pointed images.go's and interaction.go's remaining cites at b25ed960 (2675; images.go's checkForUpdate cite labelled at db021da0, its selection not yet the pin's).
-// Wave P5-A2 moved checkForUpdate onto the pin's findApplicable selection and its cite to b25ed960 (2674).
-// Wave P6-B relabelled im/subscription/manager.go's flush cites at b25ed960 (2668).
-// Wave P6-C relabelled bridge cites at b25ed960 (2658).
-// Review II run-3 fix close: node's Add/Replace/Forget Endpoint.ts cites
-// re-pinned at b25ed960 per fable-diff-g5c/g5d/g5e (2655).
-// Review II run-4 fix PR's REG: the cites re-read at b25ed960 by
-// verify-r4-pass3.md and fable-diff-h11 note 6 (2653).
-// Review II phase 8 wave 1's REG: the wave re-cited lines at b25ed960
-// (measured by make cite-report: 2653 → 2650; which cites moved is not
-// itemised) (2650).
-// Phase 8's gate repair: the stale pins of fable-read-reg-w1 and
-// fable-diff-a1 N7 re-cited at b25ed960 (measured by make cite-report:
-// 2650 → 2641) (2641).
-// 3372 at the pin lift b25ed960 → db91886c (phase 9 P0): the 2692
-// citations labelled "at b25ed960" were checked at a commit other than the
-// pin from this lift on; the scripted relabel by the same whole-file rule
-// as the lift before (the helper of pin-b25ed960, re-run) rewrote 2292
-// labels "at b25ed960" → "at db91886c" (1958 line citations, now at the
-// pin); 734 stay at b25ed960 because a bound file changed upstream or a
-// bare part binds no file. binding/manager.go's ClientGroupInteraction.ts
-// range is re-cut to :33-81 (#5069 shortened the class by one line).
-// Pin lift db91886c (review II phase 9): the units P1-A…F and P1-H/I re-read
-// the citations their changes touch and relabel them at db91886c (client/peer
-// Busy, ClusterDerivation.ts, SelectDefaultValue.ts, ClientStructure.ts, the
-// Thermostat MSCH/TSUGGEST ones, the im request codecs, client/interaction's
-// report interruption, the commissioner's cancel and expiry); the forward-gate
-// citations are gone with the gate; P1-G moves the WebRtcTransportRequestorServer.ts
-// citations of controller/serve.go, controller/camera and node/ from db021da0 to the pin: 3305 (measured after merging P1-G).
-// Issues 664-667: controller.Trust's DclCertificateService citation moves
-// from db021da0 to the pin: 3292. DefaultPairTimeout's CommissioningDiscovery.ts
-// citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
-// citations move from b25ed960 to the pin: 3289.
-// Issue 682 removes the deprecated surface and the citations on it: 3275.
-// 3219 after the E18 integration (PR A part 2), measured by make
-// cite-report. 3216 after E8 (B2) and the follow-up that cites
-// client/discovery's Service.Resolve at the pin (measured by make
-// cite-report).
-// 3215 after O6 (ec46578fb). 3218 after #131 (ef249d06f): the bridge
-// comment on the CommissioningComplete close carried its
-// NodeSession.ts/Session.ts lines with their `at b25ed960` in one sentence,
-// checked at that commit instead of as bare line parts; no citation was
-// new. 3208 after the review of PR A: the Fable reads moved the citations
-// whose lines hold at db91886c onto the pin (FailsafeContext.ts,
-// Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
-// NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
-// 3184 after B7 (IM-Subject): the context-stamp helpers of im/fabric_context.go
-// and their comments were removed, with the db021da0 lines they carried; no
-// citation moved off the pin.
-// 3173 after W10: the two Observable.ts :55/:70 citations in node/node.go and
-// node/observers.go lifted to db91886c (fact-w2-b5).
-// 3171 after the Fable read of W10: contract/description.go's
-// CommandInvokeResponse.ts and node/observers.go's FabricManager.ts
-// citations lifted to db91886c (fact-w10 marke 6, P14).
-// 3150 after PR D fix 1: the AdministratorCommissioning, DeviceAttestationValidator
-// and GeneralCommissioning citations that still named db021da0 lifted to the pin
-// (fact-pr-d-w1, corrections a-h). 3144 after PR D wave 2: D5 and D6 lifted the
-// BridgedDeviceBasicInformation and FailsafeContext citations they touched to the pin.
-// 3138 after the PR D wave 3 last fix round: GeneralDiagnosticsServer.ts in
-// cluster/core/general_diagnostics.go and Datasource.ts in node/nonvolatile.go lifted
-// to the pin (fact-pr-d-w3-read, Gegenlese Fix-Runde (a) and the margin notes).
-// 3126 after PR D wave 5 (D10b): the FailsafeContext.ts, OperationalCredentialsServer.ts,
-// SessionManager.ts, Fabric.ts, AdministratorCommissioningServer.ts and
-// administrator-commissioning.element.ts citations of cluster/core's
-// operational_credentials*.go and administrator_commissioning.go lifted to the pin
-// (fact-pr-d-w5 §9).
-// 3117 after review wave B, PR B-2: the fabric-close citations of bridge.go
-// (EmitFabricRemoved, CloseFabricSessions*) lifted to the pin (review of B-2, item 4).
-// 3115 after review wave B, PR B-4a: Node.MaxPathsPerInvoke's
-// PeerExchangeProvider and ClientInteraction citations in
-// controller/client/interact.go lifted to the pin (Fable read of #758);
-// 3110 with B-3's security-path citations lifted to the pin.
-// 3106 after review wave C, PR C-S1: its fix round lifted citations in
-// secure/sigma, bridge/handlers.go and client/handshake/server.go to the
-// pin, four fewer off-pin (measured on the charge-1 integration).
-// 3097 after review wave C, charge 2: C-G3's fix round lifted its
-// reference lines to the pin (3106 -> 3102 on its branch), C-S3 moved
-// snapshot.Vendor's and upperCodecs' citations with StaticVendors and
-// lifted its fix round's pins, C-B's AllocateNumber and the final
-// citation read lifted endpoint/allocate.go and
-// controller/client/interact.go to the pin (measured by make cite-report
-// on the charge-2 integration).
-// 3088 after review wave C, charge 5 (C-E3): the Sigma1 dedupe citations
-// of bridge.go (sigma1Replied) and securechannel.go lifted to the pin
-// (fact-ce3 §1). 3087 with the change-wiring citation of subscribe.go
-// moved from ThermostatServer.ts at db021da0 to the chain at the pin
-// (fact-ce3 §2, judgement 6). 3083 after review wave C, charge 6: the
-// defaultFabric citation of controller.go and the setLabel citation of
-// controller/commissioner/fabric.go lifted to the pin (review C6 N8).
-// 3079 with the pairing report: controller/commissioner/attestation/check.go
-// cites DeviceAttestationValidator.ts at db91886c, the pin (Fable,
-// fact-pairing-report).
-// 2927 with #817 point 3: the matter.js citations of client/peer,
-// client/discovery and controller/client/sqlstore read at the pin
-// db91886c (Fable, fable-817-pins; measured by make cite-report).
-// 299 with #822: the head citations lifted to the pin db91886c (Fable,
-// fable-822-part1/part2/bare; block-identical ranges by script, a sample
-// of 40 read), and the bare sub-citations of a sentence lifted with its
-// head where the comment block cites one file only, or the sub follows its
-// head directly, at the range the old lines stand at the pin (Fable review,
-// rev/subs.py). The 138 comment blocks whose subs could not be lifted
-// without a read were then read whole (Fable, fable-822-blocks-1/2: each
-// bare sub bound to its file, its lines located at the pin) and lifted,
-// all but this file's own history comment: 11 (measured by make
-// cite-report). They stay at their old commit on purpose: the seven
-// b25ed960 citations of the history comment above (lines 142-178), which
-// record what a past step cited and where; the test port's head in
-// controller/client/connection_state_address_parity_matterjs_test.go,
-// which names the commit #4808's cases were added at (db021da0); and
-// three in internal/chipdm/levels_acknowledged.go, which names the
-// GetRelayStatusLogResponse of v0.13.0, v0.14.0 and v0.16.0, which the pin
-// no longer has.
-// 4915 with the pin lift db91886c → effbe2151: the citations not re-read
-// at the new pin keep the commit they were read at (`at db91886c`, 4899 in
-// the relabel commit), and the 79 that drifted at the lift were re-read —
-// 70 re-ranged to effbe2151, six correct there already (labelled or
-// named), and three whose cited behaviour changed at effbe2151
-// (bdx/errors.go, bridge/handshake_retransmit_parity_matterjs_test.go,
-// device/defaults_ports.go; five line citations in their sentences)
-// labelled `at db91886c` until a Fable read (measured by make cite-report).
-// 4908 with the Light unit's fixes of the pin lift: those three sentences
-// rewritten to effbe2151 where Go now does what matter.js does, and the
-// stale LevelControl citations of native.go and transitions.go re-read and
-// relabelled at effbe2151 (measured by make cite-check).
-// 4906 with the ThermostatSuggestions host-clock follow-up: two db91886c
-// citations of the removed AttachMatterTime doc (#nodeOnline, the
-// package doc) rewritten at effbe2151.
-// 4904 with the certification wave's U5 findings fixes: the Identify
-// Close and MatterClose docs' db91886c citations of [Symbol.asyncDispose]
-// rewritten at effbe2151 (awaitsStop, IdentifyServer.ts:118-123,
-// :134-138), measured by make cite-check.
-// 4903 with cert wave U4 (U6 findings): the fixed-header rules of
-// transport/message (MessageCodec.ts, cited at db91886c) re-ranged at
-// effbe2151 when they moved into CheckFixedHeader.
-// 4902 with the OTA requestor's failed query: diagreport's citation of
-// matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
-// 4899 with the provenance unit: port statements name their source file
-// without a line where they had cited it at db91886c.
-// 4883 with cluster/core/identify.go re-read at effbe2151.
-// 449 after -moves: the sentences whose cited text is the same at
-// effbe2151, moved there. What is left is to be read: a text the lift
-// changed, a line part whose file the sentence leaves open, a sentence
-// comparing commits, a citation recorded as wrong.
-// Lower with that reading. What stays off the pin says where a test port
-// was taken from, compares commits, or waits for a change of the code.
-const citecheckOffPinRatchet = 17
+// What stays off the pin says where a test port was taken from, compares
+// commits, or waits for a change of the code.
+const citecheckOffPinRatchet = 9
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -810,9 +409,9 @@ func gitInit(t *testing.T, files map[string]string) (dir, sha string) {
 	return dir, strings.TrimSpace(string(out))
 }
 
-// TestCitecheckSecondTree pins the routing of brief M9-module §1: a
-// sentence naming matterjs-server is checked against the second clone at
-// its own `at <sha>` (a file absent from matter.js resolves), never at the
+// TestCitecheckSecondTree pins the routing to the second clone: a sentence
+// naming matterjs-server is checked against the second clone at its own
+// `at <sha>` (a file absent from matter.js resolves), never at the
 // matter.js pin; one naming no commit of it is a hard error; and without
 // the clone the run is exit 2, as without matter.js.
 func TestCitecheckSecondTree(t *testing.T) {
@@ -873,13 +472,13 @@ func TestCitecheckSecondTree(t *testing.T) {
 }
 
 // TestCitecheckOffPinCounts runs the tool over a module whose citations
-// name a matter.js commit other than the pin in each form decision 123
-// counts (R2-P6-test-3201, -3202): the line citation at the older commit
-// is the one off-pin row of summary.md, under its commit; one naming the
-// pin counts at the pin; the bare parts after a file named without a line
-// are checked at that commit and counted beside it — one beyond the end of
-// the file is no hard error of the run; and a chip citation at a commit
-// other than the Makefile's harness commit is counted under its commit.
+// name a matter.js commit other than the pin in each form that counts:
+// the line citation at the older commit is the one off-pin row of
+// summary.md, under its commit; one naming the pin counts at the pin; the
+// bare parts after a file named without a line are checked at that commit
+// and counted beside it — one beyond the end of the file is no hard error
+// of the run; and a chip citation at a commit other than the Makefile's
+// harness commit is counted under its commit.
 func TestCitecheckOffPinCounts(t *testing.T) {
 	// Spelt in pieces, as in TestCitecheckSecondTree.
 	const ts = ".t" + "s"
@@ -971,25 +570,10 @@ func TestCitecheckOffPinCounts(t *testing.T) {
 // citecheckRegisterRatchet is the number of citations in the parity
 // registers (notes/parity/*.md) that do not resolve: the cited file is not
 // in the tree at the commit the sentence is checked at, or lacks the cited
-// lines (registers.json, written by `make cite-report`; review II,
-// W6-reg-12). Exact in both directions, as citecheckDriftRatchet is: a new
-// one fails, and a corrected one fails until the constant is lowered in
-// the same commit. The goal is 0.
-//
-// 20 at the first measurement, at matter.js db021da0 (2026-11-13): 17 in
-// by_design.md and 3 in the findings register; 8 "file not found", 7
-// "ambiguous", 4 "line beyond end of file" and 1 "no matterjs-server
-// commit"; 7 of them cite matterjs-server.
-//
-// 16 after review II, phase 4: four citations of by_design.md corrected
-// with the phase's re-read of the register (13 left there, 3 in the
-// findings register; 7 "file not found", 5 "ambiguous", 3 "line beyond end
-// of file" and 1 "no matterjs-server commit").
-//
-// 15 after review II, phase 6b wave 4, unit sec: the collector reads a sha
-// opening a parenthesis, so by_design.md's controller-diagnostics row
-// ("matterjs-server (`0bd06f2`)") names its matterjs-server commit and its
-// WebSocketControllerHandler citation resolves.
+// lines (registers.json, written by `make cite-report`). Exact in both
+// directions, as citecheckDriftRatchet is: a new one fails, and a
+// corrected one fails until the constant is lowered in the same commit.
+// The goal is 0.
 const citecheckRegisterRatchet = 15
 
 func TestCitecheckRegistersOnRatchet(t *testing.T) {
@@ -1104,7 +688,7 @@ func (unreadableTree) content(p string) ([]string, error) {
 }
 
 // TestUnreadableBlobIsNoVerdict: a listed file that cannot be read gives no
-// hard error ("file not found") but the run's exit 2 (R2-P6-err-2812).
+// hard error ("file not found") but the run's exit 2.
 func TestUnreadableBlobIsNoVerdict(t *testing.T) {
 	// The text is split so that citecheck does not collect it as a citation.
 	r := check(unreadableTree{}, citation{File: "x.go", Line: 1, Text: "a" + ".ts" + ":3", Path: "a.ts", Lo: 3, Hi: 3})
@@ -1115,8 +699,7 @@ func TestUnreadableBlobIsNoVerdict(t *testing.T) {
 
 // TestCatFileOutOfStepStaysDead: after a read that left the batch pipe out
 // of step, every later read fails with that error instead of taking the
-// next object's bytes as its own; "missing" keeps the pipe in step
-// (R2-P6-err-2812).
+// next object's bytes as its own; "missing" keeps the pipe in step.
 func TestCatFileOutOfStepStaysDead(t *testing.T) {
 	c := &catFile{in: nopWriteCloser{}, out: bufio.NewReader(strings.NewReader(
 		"a missing\nb blob 10\nsho"))} // the stream ends inside b: a failed fetch
@@ -1137,11 +720,11 @@ func (nopWriteCloser) Write(p []byte) (int, error) { return len(p), nil }
 func (nopWriteCloser) Close() error                { return nil }
 
 // TestChipBoundPerFile: a Go file that cites connectedhomeip in one
-// sentence binds every chip file its prose names (certification wave F1),
-// also in a sentence without "chip"; a file of this repository, a file on
-// a line of code outside a literal and a file of a Go file without any
-// chip sentence are not bound. The names are spelt in pieces, so the
-// guard does not read them as this file's own.
+// sentence binds every chip file its prose names, also in a sentence
+// without "chip"; a file of this repository, a file on a line of code
+// outside a literal and a file of a Go file without any chip sentence are
+// not bound. The names are spelt in pieces, so the guard does not read
+// them as this file's own.
 func TestChipBoundPerFile(t *testing.T) {
 	const cpp, py, jsn = ".c" + "pp", ".p" + "y", ".js" + "on"
 	root := t.TempDir()
@@ -1259,33 +842,10 @@ func TestCitecheckChipTree(t *testing.T) {
 }
 
 // The chip ratchets: chip.json's hard errors and drift at the harness
-// commit (certification wave F1). Not hard errors of the run; a rise needs
-// its justification in the commit, a drop lowers the ratchet in the same
-// commit.
-// 303 / 112 measured on the integrated certification-wave branch: one
-// ambiguous citation gone (304 → 303); the three drifts merges had added
-// (cluster/tls, examples/reference-bridge, internal/chiptool) were correct
-// citations the drift heuristic could not anchor, now named by an
-// identifier inside their cited lines.
-// 303 / 92 with the provenance unit: the unit test ports of im and store
-// cite the lines of TestCommandInteraction, TestReadInteraction,
-// TestWriteInteraction and TestFabricTable at the harness commit.
-// 293 / 92: the camera simulation's session descriptions cite the RFCs, no
-// file outside connectedhomeip.
-// 292 / 92 with ThreadBorderRouterManagement re-read at 043d5633: one
-// ambiguous citation gone.
-// 74 / 113 with the names the Go files give chip's files read
-// (chipNames.resolve): 218 hard errors were a short name its Go file
-// defines, a base name it writes out elsewhere, a file of this repository
-// or of the harness image. 21 of the citations now resolved have drifted.
-// 66 / 124 after -moves: ambiguous names written out once per Go file; 618
-// more citations are at the harness commit and so checked.
-// The reading of the rows -moves left lowers the first. The second grows
-// where a citation moved to the harness commit is checked for the first
-// time: each new row was read, and its lines hold the statement although no
-// name of the sentence stands near them.
+// commit. Not hard errors of the run; a rise needs its justification in
+// the commit, a drop lowers the ratchet in the same commit.
 const (
-	citecheckChipHardRatchet  = 19
+	citecheckChipHardRatchet  = 18
 	citecheckChipDriftRatchet = 107
 )
 
@@ -1322,9 +882,8 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // file.
 //
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
-// ambiguous one, 95 beyond its end.
-// 5090 after -moves: parts read at the harness commit for the first time.
-// 0 after the last were given their file.
+// ambiguous one, 95 beyond its end. 5090 after -moves: parts read at the
+// harness commit for the first time. 0 after the last were given their file.
 const citecheckBareRatchet = 0
 
 func TestCitecheckBareOnRatchet(t *testing.T) {

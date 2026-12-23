@@ -22,7 +22,7 @@ import (
 // other keys. The bytes of a Sigma1 the bridge holds a record of are
 // acknowledged and not judged under another key: the copies begin no
 // handshake, take no record's or adapter's place, and the handshake the
-// Sigma1 came from completes (review II, R2-P6-sec-0301, N4-f3-2).
+// Sigma1 came from completes.
 func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
@@ -97,7 +97,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 // judges a new Sigma1 on an adapter that takes nobody's place; only once
 // that Sigma1 began a handshake does the least recently used adapter go,
 // and an adapter whose Sigma1 began nothing leaves without evicting
-// anybody (review II, R2-P6-sec-0301).
+// anybody.
 func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
@@ -135,8 +135,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 // TestCaseProviderLifetimeRunsFromTheHandshake: an adapter's lifetime runs
 // from the Sigma1 that began its handshake; a later Resolve of its key — a
 // Sigma1 on a completed key that begins nothing — does not extend it, so
-// repeated ones do not keep the record and its window alive (review II,
-// U4-fr-sec-1).
+// repeated ones do not keep the record and its window alive.
 func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 	t.Parallel()
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
@@ -159,7 +158,7 @@ func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 // TestCaseProviderForgetReportsTheEviction: Forget ends the handshake's
 // state outside the provider as the reaper does — the eviction hook runs —
 // so the router's record, its unsecured window and a connection's hold go
-// with the adapter (review II, N3-findev-2).
+// with the adapter.
 func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey

@@ -12,13 +12,12 @@
 // Direction of the edge: package dcl installs the hooks below from its init;
 // package controller/dcl reads them. It mirrors
 // [thingfabric.dev/go-fabric/internal/bridgeseam] and exists for the same
-// reason (review II, R3-api-3780, decision 577): the ledger client moved to
-// the role-neutral package dcl (decision 553), while the CRL download of the
-// revocation check and the GitHub development-certificate fallback stayed
-// with the commissioner. Both download what a ledger record names and must do
-// so through the one destination guard dcl owns. Exporting that client from
-// dcl.Client would make it a production affordance every consumer sees, and
-// copying the guard would leave two of a security check.
+// reason: the ledger client moved to the role-neutral package dcl, while the
+// CRL download of the revocation check and the GitHub development-certificate
+// fallback stayed with the commissioner. Both download what a ledger record
+// names and must do so through the one destination guard dcl owns. Exporting
+// that client from dcl.Client would make it a production affordance every
+// consumer sees, and copying the guard would leave two of a security check.
 //
 // The seam is module-internal, so it cannot become a consumer-visible
 // surface.

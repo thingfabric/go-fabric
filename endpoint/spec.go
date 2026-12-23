@@ -57,19 +57,16 @@ type Spec struct {
 	DeviceType datatype.DeviceTypeID
 	// VendorName is the bridged device's manufacturer, served as its
 	// BridgedDeviceBasicInformation VendorName as stated; one beyond the
-	// attribute's constraint refuses the assembly (R2-P6-wire-2502). The
-	// vendor is the host's knowledge, never the module's: empty serves no
-	// VendorName (W2-D5a).
+	// attribute's constraint refuses the assembly. The vendor is the host's
+	// knowledge, never the module's: empty serves no VendorName.
 	VendorName string
 	// BridgedBasicInformation is what the host states of the bridged
 	// device's BridgedDeviceBasicInformation (the typed declaration's
 	// Initial, device.New): an attribute it sets is served with that
 	// value, 0 and the empty string included. VendorName, VendorID, ProductName, ProductID, ProductLabel
 	// and SerialNumber are served only when stated — the module derives
-	// none of them (review E17, finding 128, W2-D5a) — and NodeLabel only
-	// when stated here or as FriendlyName or a host name (review II,
-	// R2-P5-apidev-02, F-db021da0-28, decision 143). Reachable and
-	// ConfigurationVersion stay the assembler's.
+	// none of them — and NodeLabel only when stated here or as FriendlyName or a host name
+	// (F-db021da0-28). Reachable and ConfigurationVersion stay the assembler's.
 	//
 	// UniqueId is the device's own identifier where it has one, such as a
 	// Matter device's behind the bridge: 1 to 32 bytes, and no other
@@ -159,12 +156,11 @@ type Spec struct {
 	// ProtocolService.ts:290-296). What a controller wrote under the key
 	// — the NodeLabel, the scene table, the Binding, a running Identify —
 	// and the ConfigurationVersion stay with the key and the new instance
-	// serves them (issue #589, decisions 592, 594). A part without an
-	// Instance of its own takes its parent's. nil — or a value that
-	// cannot be compared — names no instance: the endpoint keeps its
-	// DataVersions across every assembly, unless its UniqueID changes,
-	// which makes a new instance by itself. node's Aggregator
-	// sets it for every endpoint it holds.
+	// serves them (issue #589). A part without an Instance of its own takes
+	// its parent's. nil — or a value that cannot be compared — names no
+	// instance: the endpoint keeps its DataVersions across every assembly,
+	// unless its UniqueID changes, which makes a new instance by itself.
+	// node's Aggregator sets it for every endpoint it holds.
 	Instance any
 	// IdentifyType is the IdentifyType the endpoint's Identify server
 	// serves: how the device identifies itself when a controller asks it

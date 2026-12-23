@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -20,15 +20,14 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession pins
-// R2-P1-dr-sec-03: an arm that finds the window armed but past its
-// deadline runs that window's rollback itself. When the rollback ends the
-// arming session — every PASE session, closed by onFailSafeRolledBack (the
-// bridge's PASE close), or a CASE session of the fabric the window's
-// AddNOC added, which it removes — the arm leaves no fail-safe armed for
-// nobody; an arm from a session the rollback leaves standing arms as
-// before. The fake's wall step moves Now past the deadline without firing
-// the watcher.
+// TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession: an arm that
+// finds the window armed but past its deadline runs that window's rollback
+// itself. When the rollback ends the arming session — every PASE session,
+// closed by onFailSafeRolledBack (the bridge's PASE close), or a CASE
+// session of the fabric the window's AddNOC added, which it removes — the
+// arm leaves no fail-safe armed for nobody; an arm from a session the
+// rollback leaves standing arms as before. The fake's wall step moves Now
+// past the deadline without firing the watcher.
 func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 	t.Parallel()
 	arm := func(ctx context.Context, r failSafeRig) error {
@@ -112,10 +111,10 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	}
 }
 
-// TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing is
-// R2-P2-comm-09 = N-core2-1: a CommissioningComplete that arrives once the
-// window is past its deadline, before the watcher ran, answers
-// NoFailSafe and the window's AddNOC is rolled back.
+// TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing: a
+// CommissioningComplete that arrives once the window is past its deadline,
+// before the watcher ran, answers NoFailSafe and the window's AddNOC is
+// rolled back.
 func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	t.Parallel()
 	ctx := overPASE(context.Background())
@@ -137,14 +136,14 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	}
 }
 
-// TestGencomm_PASEAutoArmReArmsThePASEFailSafe pins owner decision 47:
-// every new PASE session arms the fail-safe for 60 s — a fresh one when
-// none is armed, and the one a PASE session armed is re-armed to 60 s from
-// now (matter.js GeneralCommissioningServer.ts #handleAddedPaseSessions →
-// #armFailSafe → failsafeContext.extend at effbe2151) — while a fail-safe
-// an administrator armed over CASE is left as it is (extend refuses
-// another fabric). Check and arm are one step. The re-arm keeps the
-// Breadcrumb, as matter.js re-arms with the current one
+// TestGencomm_PASEAutoArmReArmsThePASEFailSafe: every new PASE session
+// arms the fail-safe for 60 s — a fresh one when none is armed, and the
+// one a PASE session armed is re-armed to 60 s from now (matter.js
+// GeneralCommissioningServer.ts #handleAddedPaseSessions → #armFailSafe →
+// failsafeContext.extend at effbe2151) — while a fail-safe an
+// administrator armed over CASE is left as it is (extend refuses another
+// fabric). Check and arm are one step. The re-arm keeps the Breadcrumb, as
+// matter.js re-arms with the current one
 // (GeneralCommissioningServer.ts:66, :118-120 at effbe2151).
 func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 	t.Parallel()

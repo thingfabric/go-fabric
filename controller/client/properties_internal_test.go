@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -32,7 +32,7 @@ func bound(d *time.Duration) peer.Setting[time.Duration] {
 	return Interval(*d)
 }
 
-// TestIntervalBounds is the table of PhysicalDeviceProperties.ts:64-164.
+// TestIntervalBounds is the table of PhysicalDeviceProperties.ts:77-177.
 func TestIntervalBounds(t *testing.T) {
 	t.Parallel()
 	thread := Properties{SupportsThread: true}

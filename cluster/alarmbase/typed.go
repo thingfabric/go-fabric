@@ -37,8 +37,7 @@ var (
 // Delegate is asked. The call holds the command queue from its first read
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
-// is stored (R2-P6-conc-1586). ctx is the host's, entered as
-// [Server.SetMask] enters it.
+// is stored. ctx is the host's, entered as [Server.SetMask] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
@@ -79,7 +78,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// The thresholds first, all or nothing in the store; Mask and State,
 	// checked above under the queue, cannot be refused after them.
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	if len(thresholds) > 0 {

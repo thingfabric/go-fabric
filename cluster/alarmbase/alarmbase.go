@@ -30,10 +30,11 @@
 //     emits nothing (AlarmBaseCluster.cpp:73-81, DishwasherAlarmCluster.cpp:25-37,
 //     RefrigeratorAlarmCluster.cpp:25-37);
 //   - Reset: alarms not a subset of Supported answer INVALID_COMMAND, a
-//     host refusal FAILURE; otherwise the alarms are cleared from State,
+//     host refusal FAILURE (here the status the error names, if it names
+//     one: [Delegate]); otherwise the alarms are cleared from State,
 //     latch or not (HandleReset, AlarmBaseCluster.cpp:162-175, ResetLatchedAlarms, :84-91);
 //   - ModifyEnabledAlarms: a mask not a subset of Supported answers
-//     INVALID_COMMAND, a host refusal FAILURE; otherwise the mask is set as
+//     INVALID_COMMAND, a host refusal as for Reset; otherwise the mask is set as
 //     SetMask sets it (HandleModifyEnabledAlarms :177-190);
 //   - the initial Mask is set before the initial State
 //     (dishwasher-alarm-server/CodegenIntegration.cpp:158-167).
@@ -65,8 +66,8 @@ const featureReset = uint32(dwa.FeatureReset)
 // Mask or State. An error refuses the command — the server answers the
 // status the error names (a contract.StatusError or an im.StatusCodeError),
 // FAILURE for any other, and changes nothing. A nil Delegate accepts every
-// command, as
-// chip's default implementation does (Delegate.h:63, Delegate.h:82).
+// command, as chip's default implementation does (Delegate.h:63,
+// Delegate.h:82).
 //
 // The server asks it one command at a time: a second Reset or
 // ModifyEnabledAlarms waits until the first one's call returned and its
@@ -248,9 +249,8 @@ type Server struct {
 
 	// cmd serialises Reset and ModifyEnabledAlarms from the Delegate's
 	// call to the store, so Mask and State end at what the Delegate heard
-	// last (R4-conc-4252); a one-slot channel, so a waiter can leave with
-	// its request context. The host setters do not take it: a Delegate may
-	// call them.
+	// last; a one-slot channel, so a waiter can leave with its request
+	// context. The host setters do not take it: a Delegate may call them.
 	cmd chan struct{}
 	// op serialises the read-modify-write of Mask and State and the Notify
 	// that reports it.
@@ -548,8 +548,8 @@ func (s *Server) handleModifyEnabledAlarms(ctx context.Context, fields any) (any
 }
 
 // command runs fn — a command's Delegate call and its store — holding cmd,
-// so two controllers' commands store in the order the Delegate heard them
-// (R4-conc-4252). A command waiting for cmd leaves when ctx ends.
+// so two controllers' commands store in the order the Delegate heard them.
+// A command waiting for cmd leaves when ctx ends.
 func (s *Server) command(ctx context.Context, what string, fn func() error) error {
 	select {
 	case s.cmd <- struct{}{}:
@@ -621,7 +621,7 @@ func delegateError(cmd string, err error) error {
 	return spec.Errorf(contract.StatusFailure, "alarmbase: %s refused: %w", cmd, err)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var (
 	_ dwa.Host = (*Server)(nil)
 	_ rfa.Host = (*Server)(nil)
@@ -630,10 +630,10 @@ var (
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Server wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

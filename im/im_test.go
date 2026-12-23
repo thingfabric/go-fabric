@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -84,7 +84,7 @@ func TestCommandPathRoundTrip(t *testing.T) {
 }
 
 // TestCommandPathRejectsMissingCluster catches the spec invariant —
-// CommandPathIB MUST carry both cluster and command.
+// CommandPathIB must carry both cluster and command.
 func TestCommandPathRejectsMissingCluster(t *testing.T) {
 	enc := tlv.NewEncoder()
 	enc.StartList(tlv.AnonymousTag())
@@ -275,7 +275,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 }
 
 // TestHandleInvokeRequestStatusOnlySuccess covers the "command with
-// no payload" path — the IM layer SHOULD synthesise a Success
+// no payload" path — the IM layer should synthesise a Success
 // CommandStatusIB so the controller knows the command landed.
 func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 	d := &fakeDispatcher{invokeStat: contract.StatusSuccess}

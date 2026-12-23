@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -28,10 +28,10 @@ import (
 // iterates the whole mutate (drained queue, structural announcements,
 // delayed events) before it emits subscriptionAlive (NetworkClient.ts:179-190,
 // ClientStructure.ts:496-511 at effbe2151). A consumer's batch end — the
-// camera service's sweep — relies on it (brief FP2 §2). The report's
-// Changed hook holds the queue; inline, the alive hook ran before the
-// report's StatusResponse while the report's hooks still waited. In a
-// synctest bubble: a hook that never runs deadlocks the bubble.
+// camera service's sweep — relies on it. The report's Changed hook holds the
+// queue; inline, the alive hook ran before the report's StatusResponse while
+// the report's hooks still waited. In a synctest bubble: a hook that never
+// runs deadlocks the bubble.
 func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -186,10 +186,10 @@ func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 // the going-live one, queued right after the status hook (network.go
 // announceSubscriptionStatus) — has run: SubscriptionActive may read true
 // before it is queued. Armed before it ran, a test took it for the report's
-// alive (review II, phase 5: TestSubscriptionAliveNotAfterStop twice under
-// `make race`). It must run in the bubble. The alive starts the registry's
-// label reconciliation (Registry.hooksFor), so a client.WaitRegistry comes
-// after it, never before.
+// alive (TestSubscriptionAliveNotAfterStop twice under `make race`). It
+// must run in the bubble. The alive starts the registry's label
+// reconciliation (Registry.hooksFor), so a client.WaitRegistry comes after
+// it, never before.
 func waitGoneLive(t *testing.T, live *atomic.Bool) {
 	t.Helper()
 	waitUntil(t, "the subscription's going-live announcement", live.Load)
@@ -307,8 +307,8 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 // the priming report emits none and the going-live emission
 // (NetworkClient.ts:226-236) is the one. Deciding the priming report's alive
 // when its job ran, after the SubscribeResponse had set the id, emitted two
-// in 98.8 % of runs (review II, phase 5a); the loop makes one run that lets
-// the priming alive through enough.
+// in 98.8 % of runs; the loop makes one run that lets the priming alive
+// through enough.
 func TestOneAlivePerSubscriptionGoingLive(t *testing.T) {
 	t.Parallel()
 	const runs = 40

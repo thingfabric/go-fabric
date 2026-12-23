@@ -231,9 +231,9 @@ func TestSettingsAndTables_ClosedDB(t *testing.T) {
 	}
 }
 
-// TestPortGrowth_ClosedDB: the methods review II added to the port fail on
-// a closed database too (store/port.go: after the backend is closed every
-// method returns a non-nil error).
+// TestPortGrowth_ClosedDB: the port's later methods fail on a closed
+// database too (store/port.go: after the backend is closed every method
+// returns a non-nil error).
 func TestPortGrowth_ClosedDB(t *testing.T) {
 	t.Parallel()
 	s := closedStore(t)

@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -525,6 +526,46 @@ func TestUnfinishedDecommissionIsTheHosts(t *testing.T) {
 			t.Fatal("the take-back was not stored")
 		}
 	})
+}
+
+// TestClosedBeforeTheDeviceIsTold: a registry closed while the note of a
+// decommission is being stored sends no RemoveFabric and takes the note back,
+// so the node is commissioned as before at the next start. One closed while
+// the device is told leaves the note (TestCloseWaitsForAFabricOperation).
+func TestClosedBeforeTheDeviceIsTold(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	storing, release := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	st.on(func(string) error {
+		first.Do(func() { close(storing); <-release })
+		return nil
+	})
+	PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+		t.Error("RemoveFabric went out")
+		return Result{}, context.Canceled
+	})
+	left, closed := make(chan error, 1), make(chan error, 1)
+	go func() { left <- r.Decommission(context.Background(), n) }()
+	<-storing
+	if !n.DecommissionUnfinished() {
+		t.Error("the node does not say so while the note is stored")
+	}
+	go func() { closed <- r.Close(context.Background()) }()
+	for n.DecommissionUnfinished() { // until the note is taken back
+		runtime.Gosched()
+	}
+	close(release)
+	if err := <-left; !errors.Is(err, ErrClosed) {
+		t.Errorf("Decommission = %v, want ErrClosed", err)
+	}
+	if err := <-closed; err != nil {
+		t.Errorf("Close = %v", err)
+	}
+	if again := h.restarted(t, r).Get("peer1"); again == nil || !again.IsCommissioned() || again.DecommissionUnfinished() {
+		t.Errorf("restored %v", again)
+	}
 }
 
 // copyRows is a store with peer1's rows of st.

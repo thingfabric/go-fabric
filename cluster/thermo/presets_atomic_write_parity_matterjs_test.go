@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts
-// at 862ad75f: presets written through BeginWrite, the write and
+// at effbe2151: presets written through BeginWrite, the write and
 // CommitWrite or RollbackWrite, and the writes the device declines.
 //
 // matter.js commissions a MockSite pair and drives a subscribedPeer

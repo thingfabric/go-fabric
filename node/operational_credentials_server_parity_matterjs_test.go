@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/operational-credentials/OperationalCredentialsServerTest.ts
-// at 862ad75f: the AddNOC admin vendor ID and certificate checks,
+// at effbe2151: the AddNOC admin vendor ID and certificate checks,
 // SetVIDVerificationStatement's vendor ID check, UpdateNOC keeping the
 // fabric's group state, and a NOC for another fabric refused.
 //
@@ -21,14 +21,13 @@
 // group ACL of the fabric" asserts besides the group state that the
 // socket's multicast memberships do not change across the update
 // (recordMembershipChanges, multicast-helpers.ts); fabrictest's network
-// has no multicast, so that leg waits for its multicast model (wave 18c) —
-// the group state legs run here. "treats UpdateFabricLabel as a final
-// fabric change" and "treats SetVIDVerificationStatement as a final fabric
-// change" assert the node's fabricsChanged event "1 updated"
-// (CommissioningServer.ts:118-142 via OperationalCredentialsServer.ts:580-583,
-// at effbe2151), which matter.js raises on every persist of a fabric
-// (FabricManager.ts:265-275, persistCallback); the Go node's is Observers.OnFabricUpdated
-// (TestOperationalCredentialsFinalFabricChange).
+// has no multicast, so that leg waits for its multicast model — the group state legs run
+// here. "treats UpdateFabricLabel as a final fabric change" and "treats
+// SetVIDVerificationStatement as a final fabric change" assert the node's fabricsChanged
+// event "1 updated" (CommissioningServer.ts:118-142 via
+// OperationalCredentialsServer.ts:580-583, at effbe2151), which matter.js raises on every
+// persist of a fabric (FabricManager.ts:265-275, persistCallback); the Go node's is
+// Observers.OnFabricUpdated (TestOperationalCredentialsFinalFabricChange).
 package node_test
 
 import (
@@ -230,7 +229,7 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 }
 
 // TestOperationalCredentialsAddNOCCertificateChecks ports the describe
-// "addNoc certificate checks" (OperationalCredentialsServerTest.ts:86-154):
+// "addNoc certificate checks" (OperationalCredentialsServerTest.ts:86-167):
 // a device without a fabric gets, in a PASE session, ArmFailSafe, CSRRequest,
 // AddTrustedRootCertificate with the authority's root and AddNOC with the
 // authority's NOC for the CSR key. A NOC node ID outside the operational
@@ -354,13 +353,12 @@ func (g groupState) equal(o groupState) bool {
 }
 
 // expectedGroupState is the describe's expectedGroupState
-// (OperationalCredentialsServerTest.ts:263-268) for
-// the group on ep.
+// (OperationalCredentialsServerTest.ts:263-268) for the group on ep.
 func expectedGroupState(endpoints ...datatype.EndpointNumber) groupState {
 	return groupState{keySetID: 1, endpoints: endpoints, address: groups.IANAGroupcastAddress.String(), operate: true}
 }
 
-// groupDevice is deviceWithGroup (OperationalCredentialsServerTest.ts:192-209):
+// groupDevice is deviceWithGroup (OperationalCredentialsServerTest.ts:224-241):
 // a commissioned device with an OnOffLight and a Groupcast group on the
 // light's endpoint, key set 1, an auxiliary ACL entry and the IANA address.
 // observers are the device's node observers.

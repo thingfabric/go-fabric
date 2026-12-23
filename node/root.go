@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime"
@@ -38,7 +39,7 @@ const (
 )
 
 // Settings keys of the root's and the Aggregator's UserLabel lists, the
-// daemon's (root_optional.go:20-26 at b4ea1f96^), so a database the daemon wrote keeps
+// daemon's (root_optional.go:21-28 at b4ea1f96^), so a database the daemon wrote keeps
 // its labels under the facade.
 const (
 	rootUserLabelsKey       = "user_label.root"
@@ -55,7 +56,7 @@ func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 
 // RootClusters is endpoint 0's server set: matter.js's root endpoint
 // composition (ServerNode.ts:276-311) as the reference daemon builds it
-// (examples/reference-bridge/wiring.go:93-299 at b4ea1f96^, buildRootClusters, and
+// (examples/reference-bridge/wiring.go:93-302 at b4ea1f96^, buildRootClusters, and
 // root_optional.go). The fields are the servers a host may read or add a
 // callback to ([Node.Root]).
 // [RootClusters.Servers] is the mounted set in mount order.
@@ -171,7 +172,7 @@ type rootDeps struct {
 
 // buildRoot constructs endpoint 0's cluster surface and cross-wires the
 // fail-safe hooks, as the daemon's buildRootClusters does
-// (wiring.go:93-299 at b4ea1f96^).
+// (wiring.go:93-302 at b4ea1f96^).
 func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolint:funlen // one pass over the root's servers, as buildRootClusters
 	cfg := d.cfg
 	bi := cfg.BasicInformation
@@ -231,11 +232,11 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		Logger:           d.logger,
 		SupportedFabrics: supportedFabrics,
 		// The CASE identity is rebuilt from the freshly written fabric
-		// (wiring.go:166-170 at b4ea1f96^).
+		// (wiring.go:164-168 at b4ea1f96^).
 		OnFabricInstalled: d.onFabricInstalled,
 		// The fail-safe's control: the commands' check of the window, and
 		// a successful AddNOC re-arms the fail-safe onto its fabric, Matter
-		// §11.18.6.8 (wiring.go:172-178 at b4ea1f96^).
+		// §11.18.6.8 (wiring.go:169-175 at b4ea1f96^).
 		FailSafe: role.ctl,
 	}
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {
@@ -266,12 +267,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 			observer(ctx, fabricIndex)
 		}
 		if otaRequestor != nil {
-			// A query 30 s after a commissioning (wiring.go:210-215 at b4ea1f96^).
+			// A query 30 s after a commissioning (wiring.go:207-212 at b4ea1f96^).
 			otaRequestor.Commissioned()
 		}
 	}
 	// The limits are given at construction and judged there: one outside
-	// its range fails New (review II, R4-api-4157).
+	// its range fails New.
 	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
@@ -375,7 +376,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	optional = append(optional, r.PowerSourceConfiguration)
 
-	// The daemon's mount order (wiring.go:281-296 at b4ea1f96^).
+	// The daemon's mount order (wiring.go:285-299 at b4ea1f96^).
 	servers := []contract.ClusterServer{
 		basicInfo,
 		r.AccessControl,
@@ -488,7 +489,7 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 }
 
 // buildRootOptional constructs the root's optional label, localization
-// and diagnostics clusters as the daemon does (root_optional.go:28-91 at b4ea1f96^):
+// and diagnostics clusters as the daemon does (root_optional.go:30-82 at b4ea1f96^):
 // FixedLabel, UserLabel (persisted), LocalizationConfiguration (locales,
 // nil is en-US alone),
 // TimeFormatLocalization (the host's [Config].TimeFormat, nil is 24-hour
@@ -545,7 +546,7 @@ func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fi
 }
 
 // buildLabels constructs one endpoint's FixedLabel and UserLabel, the
-// latter restored from and persisted under key (root_optional.go:93-127 at b4ea1f96^).
+// latter restored from and persisted under key (root_optional.go:84-113 at b4ea1f96^).
 func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
 	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Labels: fixed})
 	if err != nil {
@@ -553,9 +554,8 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 	}
 	// A store that fails the read fails the build, and New with it: an
 	// empty list served in the stored one's place would be stored over
-	// it by a controller's read-modify-write (review II,
-	// R2-P6-store-2403). A value that does not decode is logged and
-	// served as none.
+	// it by a controller's read-modify-write. A value that does not decode
+	// is logged and served as none.
 	var labels []userlabeldef.LabelStruct
 	v, ok, err := st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
@@ -586,7 +586,7 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 
 // buildAggregatorClusters constructs endpoint 1, the Aggregator: Identify,
 // Descriptor, FixedLabel ("role" "aggregator"), UserLabel and the host's
-// extra servers (wiring.go:332-345 at b4ea1f96^). Identify counts down on clk, the
+// extra servers (wiring.go:348-378 at b4ea1f96^). Identify counts down on clk, the
 // node's clock.
 func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
 	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
@@ -605,7 +605,7 @@ func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logg
 	}
 	// The host's servers, and the CommissionerControl the node mounts,
 	// under the root's rule: a cluster the Aggregator serves already is
-	// refused (review II, R2-P6-api-2408).
+	// refused.
 	servers, err := withHostServers([]contract.ClusterServer{identify, descriptor, fixedLabel, userLabel}, extra, "Aggregator", "Config.AggregatorServers")
 	if err != nil {
 		return nil, err
@@ -636,7 +636,7 @@ func withHostServers(servers, extra []contract.ClusterServer, where, field strin
 }
 
 // clusterIDsOf returns a provider over the cluster ids of the mounted
-// set, deduplicated and in mount order (wiring.go:348-363 at b4ea1f96^).
+// set, deduplicated and in mount order (wiring.go:380-396 at b4ea1f96^).
 func clusterIDsOf(servers []contract.ClusterServer) func(context.Context) []datatype.ClusterID {
 	return func(context.Context) []datatype.ClusterID {
 		ids := make([]datatype.ClusterID, 0, len(servers))
@@ -656,11 +656,10 @@ func clusterIDsOf(servers []contract.ClusterServer) func(context.Context) []data
 // heapSampleAge is how long one reading of the Go heap answers the
 // SoftwareDiagnostics heap attributes: runtime.ReadMemStats stops the
 // world, and a peer that may read the root would otherwise stop it once
-// per attribute it reads, at its own request rate (review II,
-// R2-P6-bound-2453).
+// per attribute it reads, at its own request rate.
 const heapSampleAge = time.Second
 
-// runtimeHeap reports the Go heap (root_optional.go:129-144 at b4ea1f96^),
+// runtimeHeap reports the Go heap (root_optional.go:115-136 at b4ea1f96^),
 // from one reading per heapSampleAge.
 type runtimeHeap struct {
 	// readMemStats reads the heap (runtime.ReadMemStats); now is the
@@ -699,25 +698,25 @@ func (h *runtimeHeap) readLocked() runtime.MemStats {
 }
 
 // CurrentHeapFree implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, error) {
 	m := h.read()
-	return m.HeapSys - m.HeapReleased - m.HeapAlloc, true
+	return m.HeapSys - m.HeapReleased - m.HeapAlloc, nil
 }
 
 // CurrentHeapUsed implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
-	return h.read().HeapAlloc, true
+func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, error) {
+	return h.read().HeapAlloc, nil
 }
 
 // CurrentHeapHighWatermark implements mattercore.WatermarkReporter: the
 // highest HeapAlloc of the readings since the start or the last
 // ResetWatermarks, the current reading included, so never below
 // CurrentHeapUsed.
-func (h *runtimeHeap) CurrentHeapHighWatermark(context.Context) (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapHighWatermark(context.Context) (uint64, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.readLocked()
-	return h.peak, true
+	return h.peak, nil
 }
 
 // ResetWatermarks implements mattercore.WatermarkReporter: the watermark
@@ -729,21 +728,25 @@ func (h *runtimeHeap) ResetWatermarks(context.Context) error {
 	return nil
 }
 
-// unknownEthernet is an Ethernet reporter that cannot tell anything: the
+// unknownEthernet is an Ethernet reporter that has no value: the
 // node binds every interface and knows no single link.
 type unknownEthernet struct{}
 
-func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) { return 0, false }
-
-func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) {
-	return false, false
+func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, error) {
+	return 0, errors.ErrUnsupported
 }
 
-func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) {
-	return false, false
+func (unknownEthernet) FullDuplex(context.Context) (bool, error) {
+	return false, errors.ErrUnsupported
 }
 
-func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool) { return 0, false }
+func (unknownEthernet) CarrierDetect(context.Context) (bool, error) {
+	return false, errors.ErrUnsupported
+}
+
+func (unknownEthernet) TimeSinceReset(context.Context) (uint64, error) {
+	return 0, errors.ErrUnsupported
+}
 
 // networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
 // server over the host's driver, or the Ethernet server.
@@ -771,7 +774,7 @@ func (d rootDeps) networkCommissioning(cfg *Config, r *RootClusters) (contract.C
 
 // generalDiagnostics builds the root GeneralDiagnostics. RebootCount and
 // the operational time carry over from the previous boots
-// (wiring.go:118-128 at b4ea1f96^). NetworkInterfaces types every entry
+// (wiring.go:119-129 at b4ea1f96^). NetworkInterfaces types every entry
 // with the root's network — matter.js's fallback for an interface the
 // platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
 // effbe2151), which every entry takes here because the module has no
@@ -871,16 +874,14 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole
 
 // failSafeRole is the node's part of the root's fail-safe
 // ([mattercore.FailSafeContext]), given to GeneralCommissioning at
-// construction (wiring.go:184-200 at b4ea1f96^): a fresh fail-safe context
+// construction (wiring.go:182-196 at b4ea1f96^): a fresh fail-safe context
 // starts with OperationalCredentials' rollback of what an earlier one left
 // pending, before its arm is recorded, so an arm from a fabric whose
-// earlier rollback it lands arms nothing (review II, R2-P2-dr-noc-04).
-// CommissioningComplete commits the fabric row the fail-safe's NOC command
-// wrote, as its last store write (owner decision 36), after what a
-// participant must store before it. The expiry rolls OperationalCredentials
-// back, then the participants (failsafe.go).
-// The Go method set is this module's own; the name follows matter.js's
-// ServerNodeFailsafeContext, the node's subclass of FailsafeContext
+// earlier rollback it lands arms nothing. CommissioningComplete commits the fabric row
+// the fail-safe's NOC command wrote, as its last store write, after what a participant
+// must store before it. The expiry rolls OperationalCredentials back, then the
+// participants (failsafe.go). The Go method set is this module's own; the name follows
+// matter.js's ServerNodeFailsafeContext, the node's subclass of FailsafeContext
 // (packages/node/src/behaviors/general-commissioning/ServerNodeFailsafeContext.ts:16).
 type failSafeRole struct {
 	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
@@ -948,7 +949,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 // every row the store lists as pending, and the participants revert their
 // own state. So an AddNOC the expiry overtook before it re-stamped the
 // fail-safe — reported as the armed fabric, its row pending — is rolled
-// back all the same (review II, R2-P6-fsm-1024).
+// back all the same.
 func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 	if e.AddedFabric != 0 {
 		return e.AddedFabric

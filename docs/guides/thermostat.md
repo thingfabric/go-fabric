@@ -118,7 +118,6 @@ a dropped active schedule clears the active handle
 With the Events feature (TEVT), `SetActiveScheduleRequest` emits
 `ActiveScheduleChange` with the previous and the new handle.
 
-
 ## Events (TEVT)
 
 The server follows matter.js, which emits all eight events behind its

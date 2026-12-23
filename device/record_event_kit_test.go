@@ -21,12 +21,12 @@ func (e *countingEmitter) MatterEmitEvent(context.Context, datatype.EndpointNumb
 	e.n++
 }
 
-// TestRecordEventWorksOnEveryMountedKitServer (R2-P5-apispec-07,
-// coordinator round 2 Q2a): every server the device kit builds with its
-// defaults that lists an event, mounted as the bridge mounts it (its
-// emitter, then its endpoint), emits through EmitEvent — the call the
-// typed Record<Event> makes — on its endpoint: no server answers
-// specserver.ErrNoEvents (no EmitEvent) or specserver.ErrNotMounted.
+// TestRecordEventWorksOnEveryMountedKitServer: every server the device
+// kit builds with its defaults that lists an event, mounted as the
+// bridge mounts it (its emitter, then its endpoint), emits through
+// EmitEvent — the call the typed Record<Event> makes — on its endpoint:
+// no server answers specserver.ErrNoEvents (no EmitEvent) or
+// specserver.ErrNotMounted.
 func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0

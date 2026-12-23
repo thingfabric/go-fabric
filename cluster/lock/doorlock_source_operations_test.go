@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package lock_test
 
@@ -47,10 +47,10 @@ func (s *operationSource) calls() []string {
 	return slices.Clone(s.ops)
 }
 
-// TestStateSourceOperationsOfTimedUnlocks (#47): UnlockWithTimeout reaches
-// the StateSource as UnlockDoor and its relock as LockDoor; an
-// auto-relock after UnlockDoor is LockDoor too. The source has one method
-// per operation, no command id.
+// TestStateSourceOperationsOfTimedUnlocks: UnlockWithTimeout reaches the
+// StateSource as UnlockDoor and its relock as LockDoor; an auto-relock
+// after UnlockDoor is LockDoor too. The source has one method per
+// operation, no command id.
 func TestStateSourceOperationsOfTimedUnlocks(t *testing.T) {
 	src := &operationSource{locked: true}
 	f := setUpScheduledLock(t, func(c *lock.Config) {

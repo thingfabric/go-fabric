@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// TestUnicastDestination holds the hint filter's classes one by one
-// (review II, item 5): what net/netip classifies is judged by net/netip,
-// and the two IPv4 blocks it does not classify by the RFC that defines
-// each — the "by" column names which.
+// TestUnicastDestination holds the hint filter's classes one by one:
+// what net/netip classifies is judged by net/netip, and the two IPv4
+// blocks it does not classify by the RFC that defines each — the "by"
+// column names which.
 func TestUnicastDestination(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

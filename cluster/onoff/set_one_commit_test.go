@@ -17,7 +17,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of OnOff and OnTime is one
-// commit (F-db91886c-10).
+// commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{

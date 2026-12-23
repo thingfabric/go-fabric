@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -108,20 +108,19 @@ func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator 
 	peer.sendSecureAck(message.ProtocolHeader{Initiator: !initiator, ExchangeID: exchangeID, ProtocolID: bdx.ProtocolID}, datatype.MessageCounter(ack), opcode, payload)
 }
 
-// TestBDXBlockWaitsForTheAcceptsAck (review II, phase 7, decision 276): an
-// OTA requestor's ReceiveInit answered as the driving sender — the
-// ReceiveAccept, then the first Block with no message of the peer between.
-// The Block is not sent before the ReceiveAccept is acknowledged, and a
-// ReceiveAccept the peer did not acknowledge is retransmitted; before, the
-// Block took the ReceiveAccept's place in the retransmit table and a lost
-// ReceiveAccept was never sent again. matter.js's send does not return
-// before its acknowledgement (packages/protocol/src/protocol/MessageExchange.ts:800,
-// :844-852 at effbe2151), and its sender-drive responder sends the first
-// Block after the ReceiveAccept's send completed
-// (bdx/bdx-session-initiator.ts:107, bdx/flow/DrivenSendingFlow.ts:33).
-// On the transfer's exchange the receive rules hold as on any other: a
-// BlockAck that does not acknowledge the Block, or names another counter,
-// is refused and drives nothing (MessageExchange.ts:534-547 at effbe2151).
+// TestBDXBlockWaitsForTheAcceptsAck: an OTA requestor's ReceiveInit answered as the
+// driving sender — the ReceiveAccept, then the first Block with no message of the
+// peer between. The Block is not sent before the ReceiveAccept is acknowledged, and
+// a ReceiveAccept the peer did not acknowledge is retransmitted; before, the Block
+// took the ReceiveAccept's place in the retransmit table and a lost ReceiveAccept
+// was never sent again. matter.js's send does not return before its acknowledgement
+// (packages/protocol/src/protocol/MessageExchange.ts:800, :844-852 at effbe2151),
+// and its sender-drive responder sends the first Block after the ReceiveAccept's
+// send completed (bdx/bdx-session-initiator.ts:107,
+// bdx/flow/DrivenSendingFlow.ts:33). On the transfer's exchange the receive rules
+// hold as on any other: a BlockAck that does not acknowledge the Block, or names
+// another counter, is refused and drives nothing (MessageExchange.ts:534-547 at
+// effbe2151).
 func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -224,12 +223,12 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 	})
 }
 
-// TestBDXInitiatedExchangeWaitsAndRefuses (review II, phase 7, decision
-// 276): on a BDX exchange this node opened, a second Send waits until the
-// first message is acknowledged, and the peer's answer that does not
-// acknowledge it — no acknowledgement, or another counter — is refused on
-// receive and never reaches the exchange; the answer that acknowledges it
-// does, and frees the waiting Send. Mirrors matter.js
+// TestBDXInitiatedExchangeWaitsAndRefuses: on a BDX exchange this node
+// opened, a second Send waits until the first message is acknowledged,
+// and the peer's answer that does not acknowledge it — no
+// acknowledgement, or another counter — is refused on receive and never
+// reaches the exchange; the answer that acknowledges it does, and frees
+// the waiting Send. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:844-852 (the send
 // returns with its acknowledgement) and :534-547 at effbe2151.
 func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
@@ -298,12 +297,12 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 	})
 }
 
-// TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd (review II, phase 7,
-// decision 283): a wait for an exchange's message that is given up ends
-// with mrp.ErrMaxRetransmissionsReached, not as a free slot, and a wait
-// whose exchange ends ends with errExchangeEnded — the slot freed in the
-// same instant included. matter.js's give-up rejects the ack wait and
-// leaves #sentMessageToAck set, so no further message goes out
+// TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd: a wait for an exchange's
+// message that is given up ends with mrp.ErrMaxRetransmissionsReached, not
+// as a free slot, and a wait whose exchange ends ends with
+// errExchangeEnded — the slot freed in the same instant included.
+// matter.js's give-up rejects the ack wait and leaves #sentMessageToAck
+// set, so no further message goes out
 // (packages/protocol/src/protocol/MessageExchange.ts:995-1000, :715-719 at
 // effbe2151).
 func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
@@ -373,9 +372,9 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 	})
 }
 
-// TestBDXSendAfterAGiveUpSendsNothing (review II, phase 7, decision 283):
-// a Send that waits while the exchange's previous message is given up
-// returns an error and puts nothing on the wire.
+// TestBDXSendAfterAGiveUpSendsNothing: a Send that waits while the
+// exchange's previous message is given up returns an error and puts
+// nothing on the wire.
 func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -427,10 +426,9 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 	})
 }
 
-// TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing (review II,
-// phase 7, decision 283; Fable's read R2-1): a Send that begins after the
-// tracker gave up the exchange's last message and before the exchange is
-// ended — there is nothing to wait on — returns
+// TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing: a Send that
+// begins after the tracker gave up the exchange's last message and before
+// the exchange is ended — there is nothing to wait on — returns
 // mrp.ErrMaxRetransmissionsReached and puts nothing on the wire, as
 // matter.js's exchange, whose #sentMessageToAck stays set after the
 // give-up, throws on a further send

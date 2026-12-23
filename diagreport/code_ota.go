@@ -3,8 +3,7 @@
 
 package diagreport
 
-// The OTA codes (notes/reads/2026-12-14-fact-ota-camera-report.md §A.10,
-// §D.5): why an update did not happen, for both sides.
+// The OTA codes: why an update did not happen, for both sides.
 const (
 	CodeOTANoImage                 Code = "ota-no-image"
 	CodeOTADCLUnreachable          Code = "ota-dcl-unreachable"
@@ -44,8 +43,8 @@ var (
 
 // otaLikely are the OTA verdicts stated as likely: what keeps a device
 // from querying, whether a device that went away after Proceed is still
-// applying, and what a requestor's NotAvailable stood for are not visible
-// (fact note §A.1, §A.6, §A.8).
+// applying, and what a requestor's NotAvailable stood for are not
+// visible.
 var otaLikely = map[Code]bool{CodeOTADeviceNotQuerying: true, CodeOTARestartNotObserved: true}
 
 // otaCatalogue holds the OTA codes' responsibility, sentence and steps.

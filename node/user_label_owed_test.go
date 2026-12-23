@@ -23,11 +23,10 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestBridgedUserLabelHostChangeOwedUntilTheStop (review II,
-// R2-P6-store-2416): a host's change of a bridged UserLabel list that the
-// store refuses is owed — written again when the node stops — as every
-// other nonvolatile change is, so the list served is the one a restart
-// restores.
+// TestBridgedUserLabelHostChangeOwedUntilTheStop: a host's change of a
+// bridged UserLabel list that the store refuses is owed — written again
+// when the node stops — as every other nonvolatile change is, so the list
+// served is the one a restart restores.
 func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}

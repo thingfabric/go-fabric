@@ -8,14 +8,13 @@ import (
 	"testing"
 )
 
-// TestImagesBufferedDownloadIsSizedFromTheRecord holds part (a) of
-// R2-P7-C1-01: a ledger image whose record announces its size downloads
-// into a buffer of that size for a Blobs without streaming, not into one
-// that regrows as the bytes arrive. Held on the allocation of the call:
-// the image once in the buffer and once in MemoryBlobs.Put's copy, with a
-// margin for the rest of the call (TLS, the checks); a regrowing buffer
-// allocates about twice the image again. Not held under -race, which
-// allocates several times more.
+// TestImagesBufferedDownloadIsSizedFromTheRecord: a ledger image whose
+// record announces its size downloads into a buffer of that size for a
+// Blobs without streaming, not into one that regrows as the bytes arrive.
+// Held on the allocation of the call: the image once in the buffer and
+// once in MemoryBlobs.Put's copy, with a margin for the rest of the call
+// (TLS, the checks); a regrowing buffer allocates about twice the image
+// again. Not held under -race, which allocates several times more.
 func TestImagesBufferedDownloadIsSizedFromTheRecord(t *testing.T) {
 	const (
 		vid, pid        = 0xfff1, 0x8000

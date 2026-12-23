@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -253,9 +253,9 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 // datagrams on the same exchange within ms. Bug E (commit forthcoming)
 // gates `handleCase` so only the first invocation runs; replays log +
 // drop. Without this gate Apple receives 5 Sigma2 replies, advances to
-// Sigma3 after the first, and aborts with
-// `CHIP Error 0x0000002A: Invalid message type` from CASESession.cpp
-// when the late copies arrive in state AwaitingStatusReport.
+// Sigma3 after the first, and aborts with `CHIP Error 0x0000002A: Invalid
+// message type` from CASESession.cpp when the late copies arrive in state
+// AwaitingStatusReport.
 func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -334,9 +334,8 @@ func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 
 // TestDispatchSC_Sigma2ResumeReachesNoHandler verifies that a Sigma2Resume
 // dispatched with a wired handler reaches no handler and is answered with
-// nothing — on a handshake no Sigma1 began (review II, R2-P4-nw-01) and on
-// one a Sigma1 began (R2-P4-fr-sec-03): the responder never receives a
-// Sigma2_Resume as a step of its handshake.
+// nothing — on a handshake no Sigma1 began and on one a Sigma1 began: the
+// responder never receives a Sigma2_Resume as a step of its handshake.
 func TestDispatchSC_Sigma2ResumeReachesNoHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -390,7 +389,7 @@ func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 // TestDispatchSC_StandaloneAckIsAbsorbed verifies that a StandaloneAck
 // datagram reaches no handler and returns nil: the peer's acknowledgement
 // is the outbound reliability tracker's (receive.go), not a port's
-// (review #58: the AckHandler port had no caller and is removed).
+// (the AckHandler port had no caller and is removed).
 func TestDispatchSC_StandaloneAckIsAbsorbed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -536,8 +535,7 @@ func TestAttachPaseHandlerProvider_NilClears(t *testing.T) {
 // per-ExchangeID handlers routes each Pake1 datagram to the correct handler.
 // Two exchanges (10 and 20) each receive exactly one Pake1 call. Each runs a
 // handshake of its own, one after the other: a Pake1 reaches the provider
-// only for the handshake a PBKDFParamRequest began (review II,
-// R2-P3-lan-dev-02).
+// only for the handshake a PBKDFParamRequest began.
 func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -857,8 +855,8 @@ func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 // TestCloseSessionNeedsGeneralSuccess: a StatusReport closes the secure
 // session it rides on when its general code is Success and its protocol
 // code CloseSession — a report that differs in either closes nothing
-// (R2-P6-test-0819) — whatever its vendor and protocol id, as matter.js
-// and connectedhomeip read it (handleSecureChannelStatusReport).
+// — whatever its vendor and protocol id, as matter.js and
+// connectedhomeip read it (handleSecureChannelStatusReport).
 func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -890,7 +888,7 @@ func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	}
 }
 
-// ─── R4-sec-4401 / R4-sec-4402: a CASE step is settled by what it took ───────
+// ─── a CASE step is settled by what it took ───────
 
 // interleavedResumeAdapter is the shared [CaseAdapter] of
 // [newResumeRig]'s shape — it resumes [buildResumeSigma1] into session
@@ -917,12 +915,12 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	return a, sigma1
 }
 
-// TestResumeBindsTheSessionItsSigma1Established (R4-sec-4401): the route
-// of a session a Sigma1 resumed is the resume's source, bound under the id
-// the resume's own step set — not under an id read back from the shared
-// handler afterwards, which another peer's resume may have replaced. Over
-// UDP and over a TCP connection, where a wrong binding would outlive the
-// session's own later binds.
+// TestResumeBindsTheSessionItsSigma1Established: the route of a session a
+// Sigma1 resumed is the resume's source, bound under the id the resume's
+// own step set — not under an id read back from the shared handler
+// afterwards, which another peer's resume may have replaced. Over UDP and
+// over a TCP connection, where a wrong binding would outlive the session's
+// own later binds.
 func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 	t.Parallel()
 	const resumed, other = 0x2001, 0x2777
@@ -990,9 +988,9 @@ func (h *paramsThenOtherHandler) set(p *sessionparams.Parameters) {
 	h.mu.Unlock()
 }
 
-// TestSigma3StepKeepsTheParamsItTook (R4-sec-4401): the Sigma3 step's
-// SessionParameters — the pacing of its reply — are the ones taken at the
-// step, not read back from the handler when the reply goes out.
+// TestSigma3StepKeepsTheParamsItTook: the Sigma3 step's SessionParameters
+// — the pacing of its reply — are the ones taken at the step, not read
+// back from the handler when the reply goes out.
 func TestSigma3StepKeepsTheParamsItTook(t *testing.T) {
 	t.Parallel()
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}
@@ -1007,10 +1005,10 @@ func TestSigma3StepKeepsTheParamsItTook(t *testing.T) {
 	}
 }
 
-// TestSigma3EstablisherNamesTheStepsSession (R4-sec-4402): the session the
-// Success's send completes, or closes, is the one the Sigma3 step
-// established — not the adapter's established session read back, which a
-// resume of another peer on the shared handler may have replaced.
+// TestSigma3EstablisherNamesTheStepsSession: the session the Success's
+// send completes, or closes, is the one the Sigma3 step established — not
+// the adapter's established session read back, which a resume of another
+// peer on the shared handler may have replaced.
 func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 	t.Parallel()
 	const sid, other = 0x4242, 0x5151
@@ -1035,9 +1033,9 @@ func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 	})
 }
 
-// TestSigma1StepKeepsWhatItTook (R4-sec-4401): a Sigma1 step of a handler
-// other than [CaseAdapter] takes the handler's SessionParameters once, at
-// its step, and names no session for a Sigma1 that established none.
+// TestSigma1StepKeepsWhatItTook: a Sigma1 step of a handler other than
+// [CaseAdapter] takes the handler's SessionParameters once, at its step,
+// and names no session for a Sigma1 that established none.
 func TestSigma1StepKeepsWhatItTook(t *testing.T) {
 	t.Parallel()
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}

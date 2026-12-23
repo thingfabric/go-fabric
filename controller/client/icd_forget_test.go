@@ -8,12 +8,11 @@ import (
 	"testing"
 )
 
-// TestICDPeerLeavesTheTableWithItsDeletedNode (review II,
-// R2-P6-store-2354): a registered ICD node the registry deletes without a
-// decommission — Forget here — leaves the fabric's ICD table with it: no
-// entry, key or Check-In handler of it is kept, and no wakefulness.
-// Before, only a decommission removed it, and the forgotten peer's
-// Check-Ins were taken on a closed client.
+// TestICDPeerLeavesTheTableWithItsDeletedNode: a registered ICD node the
+// registry deletes without a decommission — Forget here — leaves the
+// fabric's ICD table with it: no entry, key or Check-In handler of it is
+// kept, and no wakefulness. Before, only a decommission removed it, and
+// the forgotten peer's Check-Ins were taken on a closed client.
 func TestICDPeerLeavesTheTableWithItsDeletedNode(t *testing.T) {
 	t.Parallel()
 	p := newICDPair(t, icdPairOptions{})

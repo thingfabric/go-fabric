@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -14,7 +14,7 @@ import (
 // MDNS.Interfaces composes the responder's filter: empty is the default
 // container filter itself, so the records are the ones without the field;
 // non-empty keeps every interface not named out, and a named container
-// bridge stays filtered (owner decision on issue 450;
+// bridge stays filtered (issue 450;
 // BD-matterjs-mdns-interface-allowlist).
 func TestMDNSInterfacesFilter(t *testing.T) {
 	names := []string{"eth0", "eth1", "br30", "docker0", "hassio", "veth12ab", "wlan0", "lo"}

@@ -87,13 +87,12 @@ func TestContainerWrittenToAScalarIsRefused(t *testing.T) {
 	}
 }
 
-// TestAccessControlWritesDecodeThroughTheirDefinitions (R2-P6-acl-0441,
-// R2-P6-wire-1703): AccessControl.ACL, .Extension and
-// GroupKeyManagement.GroupKeyMap decode through their generated
-// definitions: a well-formed list decodes to the cluster's types as
-// before; an over-wide integer, a mistyped field and a list element that
-// is not a struct are refused whole — never cut to width, read as 0 or
-// dropped.
+// TestAccessControlWritesDecodeThroughTheirDefinitions:
+// AccessControl.ACL, .Extension and GroupKeyManagement.GroupKeyMap
+// decode through their generated definitions: a well-formed list decodes
+// to the cluster's types as before; an over-wide integer, a mistyped
+// field and a list element that is not a struct are refused whole —
+// never cut to width, read as 0 or dropped.
 func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 	t.Parallel()
 	acl := attrPath(0x001F, 0x0000)
@@ -197,8 +196,8 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 
 // TestCoreListsDecodeAsTheirServersHoldThem: the lists the cluster/core servers
 // keep as plain slices arrive as one, written whole and entry by entry — an
-// append finds the server's own type (R2-P6-test-0812); another cluster's list
-// keeps the generated one.
+// append finds the server's own type; another cluster's list keeps the
+// generated one.
 func TestCoreListsDecodeAsTheirServersHoldThem(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -232,7 +231,7 @@ func TestCoreListsDecodeAsTheirServersHoldThem(t *testing.T) {
 // TestACLEmptyListsDecodeAsNull: an ACL entry's empty Subjects or Targets
 // list decodes as the wire gave it — an empty list, or null — and the
 // AccessControl server stores both as null, which matches every subject or
-// target (R2-P6-test-0812; cluster/core TestACLWriteEmptyListsStoreAsNull).
+// target (cluster/core TestACLWriteEmptyListsStoreAsNull).
 func TestACLEmptyListsDecodeAsNull(t *testing.T) {
 	t.Parallel()
 	for _, empty := range []bool{true, false} {

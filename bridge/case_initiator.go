@@ -294,7 +294,6 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.Fabri
 // packages/protocol/src/session/case/CaseClient.ts:67 at effbe2151). The
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
-// Review II, R2-P6-sec-2412, owner decision 233.
 func (b *Bridge) abortFabricInitiations(fabricIndex datatype.FabricIndex) int {
 	b.initiations.mu.Lock()
 	defer b.initiations.mu.Unlock()
@@ -460,11 +459,10 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	// fails drops nothing: a Sigma1 or Sigma3 still unacknowledged goes on
 	// being retransmitted until it is acknowledged, its retries are spent or
 	// [unsecuredEntryLifetime] is over, as on the responder side
-	// ([Bridge.sendHandshakeFailureReport]; owner decision 173), and so
-	// does the StatusReport that reports the failure. The unsecured
-	// session's entries of this handshake only: exchange ids are per
-	// initiator, and a secure session's peer or another initiator may have
-	// picked the same one.
+	// ([Bridge.sendHandshakeFailureReport]), and so does the StatusReport
+	// that reports the failure. The unsecured session's entries of this
+	// handshake only: exchange ids are per initiator, and a secure session's
+	// peer or another initiator may have picked the same one.
 	abandon := func() { b.abandonHandshakeReplies(key) }
 
 	sigma1, err := init.Initiator.GenerateSigma1()
@@ -485,7 +483,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	// → session/Session.ts:142-148 notifyActivity; isPeerActive :150-152,
 	// MRP.ts:181), and the CASE error report goes on the same unsecured
 	// exchange (session/case/CaseClient.ts:85-94,
-	// securechannel/SecureChannelMessenger.ts:170-171, :218-245).
+	// securechannel/SecureChannelMessenger.ts:170-171, :222-249).
 	rxAt := b.clk().Now()
 	answered := newHandshakePeerTiming(&clampedPeer, rxAt)
 	switch reply.opcode {
@@ -542,7 +540,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	}
 	sessionID := init.Initiator.SessionID()
 	// Bound as every session is bound, its owner recorded, so it never
-	// moves between transports (review II, R2-P6-conc-0314).
+	// moves between transports.
 	b.bindSessionRoute(sessionID, routeOf(addr))
 	b.recordSessionsOpen(ctx)
 	b.logger.InfoContext(ctx, "matter.case.initiator.established",
@@ -678,10 +676,9 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // matter.js CaseClient.pair sends StatusReport(InvalidParam) unless the
 // failure was a transport one. The report is tracked like the rest. Nothing is
 // sent when sigma1Unacked: the Sigma1 still waits for its acknowledgement,
-// and the handshake ends unreported (review II, F-db021da0-7;
-// [Bridge.endHandshakeUnreported] on the responder side, which also says
-// where the guard is still reached since decision 277: a reply that does
-// not acknowledge the Sigma1 is refused on receive).
+// and the handshake ends unreported ([Bridge.endHandshakeUnreported] on the
+// responder side, which also says where the guard is still reached: a reply
+// that does not acknowledge the Sigma1 is refused on receive).
 func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, ackCounter datatype.MessageCounter, sigma1Unacked bool, peer *handshakePeerTiming) {
 	if sigma1Unacked {
 		b.logger.Debug("matter.sc.handshake.failure_report_skipped",

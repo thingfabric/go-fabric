@@ -14,22 +14,22 @@ import (
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
-// PerExchangeCaseProvider is a [CaseHandlerProvider] that lazily
-// allocates a fresh [CaseAdapter] per inbound CASE handshake — one
-// initiator's exchange, [HandshakeKey]. It supports concurrent
-// operational sessions by isolating responder state per handshake, and
-// keeps a message of one initiator from reaching another initiator's
-// responder on the same exchange id — Apple Home opens parallel CASE sessions from
-// the iPhone (IPv6) and HomePod (IPv4); a singleton CaseAdapter
-// gets stuck in `Finished` after the first successful Sigma3 and
-// rejects every subsequent Sigma1 with `ProcessSigma1 already called`.
+// PerExchangeCaseProvider is a [CaseHandlerProvider] that lazily allocates a
+// fresh [CaseAdapter] per inbound CASE handshake — one initiator's exchange,
+// [HandshakeKey]. It supports concurrent operational sessions by isolating
+// responder state per handshake, and keeps a message of one initiator from
+// reaching another initiator's responder on the same exchange id. Apple Home
+// was observed to open parallel CASE sessions
+// (docs/matter-ecosystem-observations.md); a singleton CaseAdapter gets stuck
+// in `Finished` after the first successful Sigma3 and rejects every subsequent
+// Sigma1 with `ProcessSigma1 already called`.
 //
-// The factory MUST return a fresh, fully-configured CaseAdapter on every call (sigma
+// The factory must return a fresh, fully-configured CaseAdapter on every call (sigma
 // responder seeded from the current operational identity, fabric
 // verifier, CaseConfig.OnEstablished set). Of two messages of one
 // handshake that ask at once, the adapter of one may go unused; its staked id
-// goes back ([CaseConfig.OnUnfinished]). Operators rotate
-// the underlying identity by replacing the factory closure.
+// goes back ([CaseConfig.OnUnfinished]). Operators rotate the underlying
+// identity by replacing the factory closure.
 //
 // Memory model: one adapter per handshake, for the handshake's lifetime.
 // The bridge ends an adapter whose Sigma1 began a handshake with the
@@ -107,14 +107,13 @@ func NewPerExchangeCaseProvider(factory func() *CaseAdapter) *PerExchangeCasePro
 //
 // The provider holds at most [maxCaseHandshakes] adapters whose Sigma1
 // began a handshake: once a new adapter's Sigma1 began one, the least
-// recently begun adapter goes as a reaped one goes (review II,
-// R2-P3-dr-dev-03). A new adapter takes nobody's place while its Sigma1 is
-// judged — one that begins nothing leaves on its own
-// ([CaseAdapter.handshakeFailed]) — so a Sigma1 without a handshake ends no
-// handshake in progress (R2-P6-sec-0301). Until then the adapters exceed
+// recently begun adapter goes as a reaped one goes. A new adapter takes
+// nobody's place while its Sigma1 is judged — one that begins nothing
+// leaves on its own ([CaseAdapter.handshakeFailed]) — so a Sigma1 without a
+// handshake ends no handshake in progress. Until then the adapters exceed
 // the bound by at most the Sigma1s being judged. A Resolve of a held key
 // does not extend the adapter's lifetime: that runs from the Sigma1 that
-// began its handshake (U4-fr-sec-1).
+// began its handshake.
 func (p *PerExchangeCaseProvider) Resolve(key HandshakeKey) CaseHandler {
 	for {
 		p.mu.Lock()
@@ -269,8 +268,7 @@ func (p *PerExchangeCaseProvider) evicted(key HandshakeKey) {
 // handshake's own events already; Forget ends one from outside, as the
 // reaper does. The eviction hook runs as for a reaped adapter,
 // so the handshake's state outside the provider — the router's record, its
-// unsecured window, a connection's hold — goes with it (review II,
-// N3-findev-2).
+// unsecured window, a connection's hold — goes with it.
 func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
 	p.letGo(func(e *caseEntry) bool { return e.key == key })
 }

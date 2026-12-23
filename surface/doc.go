@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package surface holds the served surface of a node as a value, and the
-// policies that decide it (concept v11, ADR 0030 "The served surface is a
-// value under policies").
+// policies that decide it (ADR 0030 "The served surface is a value under
+// policies").
 //
 // A [Surface] is what a controller's wildcard read of every endpoint
 // returns: per endpoint the device types the Descriptor lists and per
@@ -23,24 +23,23 @@
 // surface read from the built servers, and at least one [Decision] per
 // candidate.
 //
-// What the candidates cover in this first phase (concept v11 S1): the
-// device type, each server cluster the device layer composes, each
-// FeatureMap bit of a cluster whose default server it builds, and each
-// attribute, command and event the declarations or the device type add to
-// such a server. An element a hand-written server decides internally —
-// thermo's optional attributes for its feature selection, say — is no
-// candidate: it appears in the effective surface only. A host's own server
-// (a HostServer) is one cluster candidate; its features and elements are
-// its own. The clusters the endpoint assembler mounts (Descriptor,
+// What the candidates cover in this first phase: the device type, each
+// server cluster the device layer composes, each FeatureMap bit of a
+// cluster whose default server it builds, and each attribute, command and
+// event the declarations or the device type add to such a server. An
+// element a hand-written server decides internally — thermo's optional
+// attributes for its feature selection, say — is no candidate: it appears
+// in the effective surface only. A host's own server (a HostServer) is one
+// cluster candidate; its features and elements are its own. The clusters
+// the endpoint assembler mounts (Descriptor,
 // BridgedDeviceBasicInformation, Identify, Groups, ScenesManagement) and
 // the clusters a measurement source projects are neither candidates nor
 // part of a device's effective surface; a node's report reads them from
 // its assembled topology once it has one ([Report].Assembled). The node
-// adds one candidate per
-// root feature its configuration selects that a root server declares as
-// ahead of matter.js (concept v11 S2), and one per root cluster it mounts
-// (concept v11 S3): mandatory for the RootNode device type's mandatory
-// set, [ProvenanceHostDeclared] for a server its configuration adds,
+// adds one candidate per root feature its configuration selects that a
+// root server declares as ahead of matter.js, and one per root cluster it
+// mounts: mandatory for the RootNode device type's mandatory set,
+// [ProvenanceHostDeclared] for a server its configuration adds,
 // [ProvenanceKitDefault] for one it mounts by default.
 //
 // One policy is built in and judges first: the reference policy. A server
@@ -56,12 +55,12 @@
 // module's code.
 //
 // The second built-in policy, judged next, is the level policy
-// ([Policies].Level, concept v11 §C.5): the specification level is a
-// Matter revision matter.js has shipped, and what exists at each is the
-// generated table of package schema ([schema.Levels], from matter.js's
-// release tags), which the device layer and the node copy into each
-// candidate's [Element].Levels. At a level below the pin it removes an
-// optional element the level does not know, keeps one the pin mandates
+// ([Policies].Level): the specification level is a Matter revision
+// matter.js has shipped, and what exists at each is the generated table
+// of package schema ([schema.Levels], from matter.js's release tags),
+// which the device layer and the node copy into each candidate's
+// [Element].Levels. At a level below the pin it removes an optional
+// element the level does not know, keeps one the pin mandates
 // ([ReasonMandatoryAtPin]), re-adds features
 // whose removal would leave a selection the pin's conformance rejects,
 // never removes BridgedDeviceBasicInformation's ConfigurationVersion, and
@@ -71,9 +70,9 @@
 // hand-written server or the endpoint assembler chose itself. The served
 // ClusterRevision stays the pin's.
 //
-// The third axis is the controller profile ([Policies].Profiles, concept
-// v11 §C.6, ADR 0030 decision 8): what a named controller ecosystem
-// tolerates. The [Profiles] are generated from the evidence register
+// The third axis is the controller profile ([Policies].Profiles, ADR 0030
+// decision 8): what a named controller ecosystem tolerates. The
+// [Profiles] are generated from the evidence register
 // notes/parity/controller_profiles.md (script/profilegen); each selected
 // profile is a built-in policy "profile:<name>", judged after the level
 // policy. Only a row of the confidence [Reproduced] removes an element
@@ -83,11 +82,10 @@
 // Reproduced row removes nothing.
 //
 // A surface that changes under a paired controller is announced (ADR 0030
-// decision 6, concept v11 §C.9): a node persists every endpoint's
-// effective surface, raises the ConfigurationVersion when an endpoint
-// comes back with another one, and reports each change as a
-// [SurfaceChange] in [Report].Changed. [Policies.Custom] takes the host's own policies, and package
-// surfacetest has the policies the tests use.
+// decision 6): a node persists every endpoint's effective surface, raises the ConfigurationVersion
+// when an endpoint comes back with another one, and reports each change as a [SurfaceChange] in
+// [Report].Changed. [Policies.Custom] takes the host's own policies, and package surfacetest has
+// the policies the tests use.
 //
 // The built-in policies never gate a whole cluster: which clusters reach
 // an endpoint is the host's decision through the device types it declares

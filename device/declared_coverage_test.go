@@ -335,8 +335,7 @@ func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 
 // TestAPartIsNotBoundOnItsOwn: a part is bound with its owner, never by
 // itself — the setup in which an owner's refused attach once unbound a part
-// another node held (R2-P6-fsm-2501) cannot arise — and the owner then
-// binds with it.
+// another node held cannot arise — and the owner then binds with it.
 func TestAPartIsNotBoundOnItsOwn(t *testing.T) {
 	t.Parallel()
 

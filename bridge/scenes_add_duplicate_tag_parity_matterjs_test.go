@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -47,7 +47,7 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // TestParityMatterJS_AddSceneDuplicateValueTag pins how an AddScene whose
 // AttributeValuePairStruct carries the same value tag twice is answered:
 // the pair decodes through AddScene's definition with its last value, one
-// value, and the scene is added with it (review of PR A, R4).
+// value, and the scene is added with it.
 //
 // Mirrors matter.js: its struct decoder overwrites a field it decodes twice
 // (packages/types/src/tlv/TlvObject.ts:229-233 at effbe2151; a repeat

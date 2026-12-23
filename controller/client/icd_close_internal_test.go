@@ -29,10 +29,10 @@ func icdTestClient(t *testing.T, st Store, table *icd.PeerTable) *ICDClient {
 	})
 }
 
-// TestICDClientCloseRefusesNewWork (review II, R2-P6-conc-2308): once close
-// returned, no operation starts on the client — its doc says it waits for
-// the operations, so none may begin after the wait. Before, startLocked
-// started the operation's goroutine after close, an Add after Wait.
+// TestICDClientCloseRefusesNewWork: once close returned, no operation
+// starts on the client — its doc says it waits for the operations, so none
+// may begin after the wait. Before, startLocked started the operation's
+// goroutine after close, an Add after Wait.
 func TestICDClientCloseRefusesNewWork(t *testing.T) {
 	t.Parallel()
 	c := icdTestClient(t, &MemoryStore{}, nil)
@@ -70,12 +70,12 @@ func (s *icdSaveBlocker) SaveEntries(ctx context.Context, id string, entries map
 	return s.MemoryStore.SaveEntries(ctx, id, entries)
 }
 
-// TestICDDecommissionDuringACommitRemovesThePeer (review II,
-// R2-P6-conc-2353): a decommission that runs while a registration's commit
-// stores it — past its ownership check, before it feeds the peer table —
-// still removes the peer the commit fed. Before, onDecommissioned read the
-// fed peer before it took the state lock, found none, and the table kept
-// the decommissioned peer with its key and handler.
+// TestICDDecommissionDuringACommitRemovesThePeer: a decommission that runs
+// while a registration's commit stores it — past its ownership check,
+// before it feeds the peer table — still removes the peer the commit fed.
+// Before, onDecommissioned read the fed peer before it took the state
+// lock, found none, and the table kept the decommissioned peer with its
+// key and handler.
 func TestICDDecommissionDuringACommitRemovesThePeer(t *testing.T) {
 	t.Parallel()
 	table := icd.NewPeerTable(clock.System{}, slog.New(slog.DiscardHandler))
@@ -129,10 +129,10 @@ func TestICDDecommissionDuringACommitRemovesThePeer(t *testing.T) {
 	}
 }
 
-// TestICDClientRefusesWorkOnceDeleted (review II, R2-P6-store-2354,
-// fable-read-6b-ctl item 4): a node the registry deletes refuses ICD work
-// from onDeleted on — before its Close, which runs after the node's stop —
-// so no operation can commit and feed the fabric's ICD table again.
+// TestICDClientRefusesWorkOnceDeleted: a node the registry deletes refuses
+// ICD work from onDeleted on — before its Close, which runs after the
+// node's stop — so no operation can commit and feed the fabric's ICD table
+// again.
 func TestICDClientRefusesWorkOnceDeleted(t *testing.T) {
 	t.Parallel()
 	c := icdTestClient(t, &MemoryStore{}, nil)

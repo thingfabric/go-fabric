@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // The CameraAvStreamManagement rules no chip case reaches, each against
 // the function of CameraAVStreamManagementCluster.cpp it holds.
@@ -253,7 +253,7 @@ func TestAvStreamHostRules(t *testing.T) {
 	}
 	// A new sensor in the same change is the one the rule reads.
 	if err := a.SetAttributes(context.Background(), specbase.Values{
-		csdef.AttrVideoSensorParams: csdef.VideoSensorParamsStruct{SensorWidth: 1280, SensorHeight: 960, MaxFps: 30, MaxHdrfps: ptr(uint16(30))}, // MaxHDRFPS is "HDR" (R2-P6-par-1304)
+		csdef.AttrVideoSensorParams: csdef.VideoSensorParamsStruct{SensorWidth: 1280, SensorHeight: 960, MaxFps: 30, MaxHdrfps: ptr(uint16(30))}, // MaxHDRFPS is "HDR"
 		csdef.AttrViewport:          csdef.ViewportStruct{X2: 1280, Y2: 960},
 	}); err != nil {
 		t.Fatalf("4:3 sensor: %v", err)

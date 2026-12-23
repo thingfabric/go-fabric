@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package attestation_test
 
@@ -16,9 +16,8 @@ import (
 // its own notAfter and a PAI that has expired since the DAC was issued
 // pass — the current time is not part of the verdict when the Context
 // carries no clock. With one, a DAC past its notAfter is an error finding
-// (TestStricterDeviceChecksAreErrorFindings; review II, R2-P6-par-1805,
-// owner decision 193), which the commissioner, which sets its clock,
-// hands to its policy.
+// (TestStricterDeviceChecksAreErrorFindings), which the commissioner, which
+// sets its clock, hands to its policy.
 //
 // matter.js's validator checks "Certificate validity at DAC's notBefore
 // timestamp": the DAC's notBefore against the PAI's and the PAA's

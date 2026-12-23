@@ -41,7 +41,7 @@ func (p *extensionSettingProbe) SetSetting(context.Context, store.SettingKey, st
 // comparison, its setting and its entry in memory, so the removal is one
 // step against such a write — it does not clear the setting between the
 // write's setting and the write's entry in memory, which would leave the
-// removed fabric's entry behind (review II, phase 4, R2-P4-fr-ver-05).
+// removed fabric's entry behind.
 func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	t.Parallel()
 	a := &AccessControl{fabrics: map[datatype.FabricIndex]*aclFabric{1: {extension: []acldef.AccessControlExtensionStruct{{FabricIndex: 1}}}}}

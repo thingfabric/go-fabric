@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chipdm
 
@@ -513,11 +513,11 @@ func TestLoadFilesErrors(t *testing.T) {
 		"requirement quality": {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C"><quality singleton="maybe"/></cluster></clusters></deviceType>`},
 		"element name":        {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C"><features><feature/></features></cluster></clusters></deviceType>`},
 		"element id":          {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C"><commands><command id="z" name="Go"/></commands></cluster></clusters></deviceType>`},
-		// R2-P6-test-2852: unknown input fails, it is not read as absent.
+		// Unknown input fails, it is not read as absent.
 		"unknown quality":  {"clusters/X.xml": attr(`<quality nullable="true" brandNew="true"/>`)},
 		"unknown access":   {"clusters/X.xml": attr(`<access read="true" brandNew="true"/>`)},
 		"requirement side": {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C" side="servr"/></clusters></deviceType>`},
-		// R2-P6-test-2850: the composition is read, nothing below it skipped.
+		// The composition is read, nothing below it skipped.
 		"dt child":            {"device_types/X.xml": `<deviceType id="1" name="D"><brandNew/></deviceType>`},
 		"composed child":      {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C" side="server"><mandatoryConform/></cluster></clusters><composedDeviceTypes><endpoint/></composedDeviceTypes></deviceType>`},
 		"composed restated":   {"device_types/X.xml": `<deviceType id="1" name="D"><clusters><cluster id="1" name="C" side="server"><mandatoryConform/></cluster></clusters><composedDeviceTypes><cluster id="1" name="C" side="server"><optionalConform/></cluster></composedDeviceTypes></deviceType>`},
@@ -547,7 +547,7 @@ func TestLoadFilesErrors(t *testing.T) {
 // TestLoadComposition: a composed device type's <composedDeviceTypes> is
 // read into requirements of side deviceType with their cluster
 // requirements, a <cluster> that restates one of its own is accepted, and
-// every <constraint> of an <entry> is read (R2-P6-test-2850, -2852).
+// every <constraint> of an <entry> is read.
 func TestLoadComposition(t *testing.T) {
 	t.Parallel()
 	m, err := LoadFiles(map[string][]byte{"device_types/X.xml": []byte(`<deviceType id="0x18" name="Battery Storage">
@@ -584,7 +584,7 @@ func TestLoadComposition(t *testing.T) {
 }
 
 // TestLoadFilesCountsWhatItDoesNotRead: an XML file below a subdirectory is
-// counted as not read, not dropped (R2-P6-test-2816).
+// counted as not read, not dropped.
 func TestLoadFilesCountsWhatItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	m, err := LoadFiles(fixtureFiles(t, map[string]string{"clusters/sub/Y.xml": "<cluster/>", "other/Z.xml": "<x/>"}))
@@ -597,8 +597,8 @@ func TestLoadFilesCountsWhatItDoesNotRead(t *testing.T) {
 	}
 }
 
-// TestUntarRefusesNonRegularFiles: a symlink in the data model is an error
-// (R2-P6-test-2816).
+// TestUntarRefusesNonRegularFiles: a symlink in the data model is an
+// error.
 func TestUntarRefusesNonRegularFiles(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer

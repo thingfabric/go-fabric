@@ -11,11 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 )
 
-// TestTraceEscapesControlCharacters (review II, R2-P6-sec-2311): a string
-// a LAN host or a device controls — here a _meshcop network name with a
-// newline and an ESC sequence, and an invalid byte — enters the trace
-// escaped, in the message and in the detail. Before, it entered as it
-// came.
+// TestTraceEscapesControlCharacters: a string a LAN host or a device
+// controls — here a _meshcop network name with a newline and an ESC
+// sequence, and an invalid byte — enters the trace escaped, in the
+// message and in the detail. Before, it entered as it came.
 func TestTraceEscapesControlCharacters(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()

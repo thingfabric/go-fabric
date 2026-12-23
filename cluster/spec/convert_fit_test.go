@@ -16,7 +16,7 @@ import (
 // the target's range, a negative number to an unsigned type and a
 // fraction, NaN or infinity to an integer are refused, and Assign leaves
 // dst untouched. Before, Go's conversion wrapped or truncated each and
-// reported ok (review II, R2-C2-api-1351).
+// reported ok.
 func TestConvertRefusesANumberThatDoesNotFit(t *testing.T) {
 	t.Parallel()
 	type level uint8

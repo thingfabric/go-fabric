@@ -16,8 +16,8 @@
 //     OperationalDataset.ts, and the sentinel errors are errors.ts and the
 //     ThreadTlvError of BasicTlvCodec.ts. A dataset from [DecodeDataset]
 //     re-encodes byte-identically while no field moved, including the
-//     non-canonical forms real Border Routers emit (the one-byte CHANNEL,
-//     vendor orderings); a changed field is written in its canonical form,
+//     non-canonical forms matter.js reads (the one-byte CHANNEL, any order of
+//     the TLVs); a changed field is written in its canonical form,
 //     a dataset built in memory canonically throughout. The commissioner
 //     reads datasets this way.
 //   - [DatasetView] is connectedhomeip's OperationalDatasetView

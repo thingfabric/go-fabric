@@ -234,12 +234,11 @@ func caseWNCV61() goCertCase {
 // Step 0's TS requires both position-aware axes (TC-WNCV-7.1.test.ts:43-47),
 // stricter than the plan's "and/or": its THs are fixed, and what should happen
 // on an axis the TH does not have is left open by the plan
-// (TC-WNCV-7.1.test.ts:41-42). Read mirrored, a step
-// whose axis the daemon does not serve is gated by its mirrored PICS
-// (WNCV.S.C05.Rsp, WNCV.S.C08.Rsp) and recorded skipped, so the outcome is
-// defined for every step that runs: the port holds each axis whose
-// GoTo…Percentage command the daemon declares to its position-aware
-// features, and at least one axis to be there.
+// (TC-WNCV-7.1.test.ts:41-42). Read mirrored, a step whose axis the daemon does
+// not serve is gated by its mirrored PICS (WNCV.S.C05.Rsp, WNCV.S.C08.Rsp) and
+// recorded skipped, so the outcome is defined for every step that runs: the
+// port holds each axis whose GoTo…Percentage command the daemon declares to its
+// position-aware features, and at least one axis to be there.
 func caseWNCV71() goCertCase {
 	var n *client.Node
 	const halfOpen = 5000 // HALF_OPEN (TC-WNCV-7.1.test.ts:11-12)

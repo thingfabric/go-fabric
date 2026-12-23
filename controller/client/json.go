@@ -33,7 +33,8 @@ import (
 // and an event's data); bytes are standard base64; integers, enums and
 // bitmaps are JSON numbers, 64-bit ones in full as plain decimals; a list
 // is an array; null is a nullable value's null. matter.js itself hands
-// values to JavaScript as objects and has no JSON form of its own.
+// values to JavaScript as objects; its toJson
+// (packages/general/src/storage/StringifyTools.ts:35-60) is a storage form.
 type (
 	// Value is a decoded TLV value as the role hands it out: an
 	// attribute's value in the image and in a report

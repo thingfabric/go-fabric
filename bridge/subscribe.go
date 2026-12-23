@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -62,19 +62,19 @@ const (
 // schedule, which matter.js leaves at 0 for this wait
 // (packages/protocol/src/protocol/MessageExchange.ts:900-907 passes
 // undefined for includeMaximumSendingTime, :904; MessageChannel.ts:239-240
-// then hands no peerSessionParameters; MRP.ts:102 makes the term 0 — review
-// II, R2-P6-par-0707): the module's one timer runs from the send, not
-// from the report's acknowledgement (notes/parity/by_design.md,
-// BD-Matter-Subscription-ReportWaitBound; review II, R2-P1-req2-12).
+// then hands no peerSessionParameters; MRP.ts:102 makes the term 0): the
+// module's one timer runs from the send, not from the report's
+// acknowledgement (notes/parity/by_design.md,
+// BD-Matter-Subscription-ReportWaitBound).
 //
 // The peer's schedule is summed with matter.js's formula for a peer
 // (MRP.ts:101-102, :198-224 at effbe2151): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
-// ([SessionLookup].PeerMRPSchedule; review II, F-db021da0-13); else on the
-// spec idle default. Not in either term: the per-transmission margin a
-// tracked send may carry (outboundMessage.margin, the
-// OTA provider link's), which the backoff amplifies.
+// ([SessionLookup].PeerMRPSchedule); else on the spec idle default. Not in
+// either term: the per-transmission margin a tracked send may carry
+// (outboundMessage.margin, the OTA provider link's), which the backoff
+// amplifies.
 //
 // Over a reliable connection (TCP, BLE) no retransmission runs: the bound
 // is max(30 s, the expected processing time) plus the response buffer,
@@ -105,8 +105,8 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 }
 
 // peerSchedule is the peer's MRP schedule the session lookup states for
-// sessionID; the zero schedule and ok false
-// when it states none, or one without its intervals.
+// sessionID; the zero schedule and ok false when it states none, or one without
+// its intervals.
 func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool) {
 	b.mu.RLock()
 	sessions := b.sessions
@@ -154,7 +154,7 @@ func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad t
 // [reporter.targets] (populated here on successful Subscribe).
 // Nothing else is to wire: a manager built with
 // subscription.NewManager(cfg, logger) and attached here reports
-// everything (review II, R2-P6-api-0508, owner decision 138).
+// everything.
 //
 // [Bridge.Start] requires a manager ([ErrSubscriptionManagerMissing]) and
 // fixes it: from Start on the call returns [ErrRequiredPortFixed] and
@@ -175,12 +175,10 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 	// The host's value listeners are rewired onto m only while a run is
 	// live: Stop detached them and keeps the topology, so a rewire on a
 	// stopped bridge would register it with the host's notifiers again;
-	// the next Start's assembly wires them (review II, R2-P2-sess-09,
-	// N-bridge2-4). A Stop that sets in after the wiring detaches what it
-	// finds; one that set in before the wiring was installed missed it,
-	// so it goes again here — as in Reassemble. An attach while Start
-	// runs is wired by Start once the run is started (review II,
-	// R2-P2-dr-req-05).
+	// the next Start's assembly wires them. A Stop that sets in after the
+	// wiring detaches what it finds; one that set in before the wiring was
+	// installed missed it, so it goes again here — as in Reassemble. An
+	// attach while Start runs is wired by Start once the run is started.
 	if started {
 		generation := b.rewireMeasurementListeners()
 		b.mu.RLock()
@@ -193,7 +191,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 	if m != nil {
 		// A subscription owes events as a number; its report reads
 		// them from the bridge's log (matter.js ServerSubscription.ts
-		// :541-542 reads the occurrence store at send time).
+		// :912-917 reads the occurrence store at send time).
 		m.SetEventSource(b.eventLog)
 		// The one hook every report goes through.
 		m.SetReportSender(b.sendSubscriptionReport)
@@ -207,7 +205,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 // changes due with them ([Bridge.reportEventsWith]), anything else
 // as an attribute report, empty for a keep-alive
 // ([Bridge.reportSubscription]). It sends a pass whose data is all filtered
-// for the subscriber empty (owner decision 169).
+// for the subscriber empty.
 //
 // With a tracer the report is a span of its own
 // ([Bridge.sendSubscriptionReportTraced]).
@@ -269,9 +267,9 @@ func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback peerRout
 // established, and a priming subscription would otherwise sit silent in
 // the manager until its session closed. It never became active, so it is
 // released, not terminated: no row was persisted for it and the fabric is
-// not re-announced, as the re-establishment unwinds the same state
-// (review II, R2-P6-sec-0509). A CASE peer that subscribes to nothing
-// does not start one re-announcement per request.
+// not re-announced, as the re-establishment unwinds the same state. A
+// CASE peer that subscribes to nothing does not start one re-announcement
+// per request.
 func (b *Bridge) abandonPrimingSubscription(subID uint32) {
 	if m := b.subscriptionManagerLocked(); m != nil && subID != 0 {
 		_ = m.Release(subID)
@@ -284,7 +282,7 @@ func (b *Bridge) handleSubscribeRequest(
 	req im.SubscribeRequest,
 ) error {
 	// The Subscribe request and its priming report are one request: one
-	// materialisation per endpoint (review E17, finding 138).
+	// materialisation per endpoint.
 	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
 		// Topology not assembled — drop with debug log; commissioner
@@ -304,20 +302,20 @@ func (b *Bridge) subscribeWith(
 	req im.SubscribeRequest,
 ) error {
 	// The order is matter.js InteractionServer.handleSubscribeRequest's
-	// at effbe2151 (F-db021da0-14, review II R2-P2-sess-04): the path count
-	// (InteractionServer.ts:645-651), the KeepSubscriptions=false teardown
-	// (:657-675), the request naming no path (:677-682), the illegal paths
-	// (validateReadPaths, :709). A request refused for naming no path or
-	// an illegal one has cost the peer its subscriptions, as there.
+	// at effbe2151: the path count (InteractionServer.ts:645-651), the
+	// KeepSubscriptions=false teardown (:657-675), the request naming no
+	// path (:677-682), the illegal paths (validateReadPaths, :709). A
+	// request refused for naming no path or an illegal one has cost the
+	// peer its subscriptions, as there.
 	if len(req.AttributeRequests)+len(req.EventRequests) > im.MaxReadPaths {
 		return b.rejectSubscribeStatus(ctx, rx, "path", contract.StatusPathsExhausted)
 	}
 
 	// The priming report waits for the peer's answer to each chunk; a
 	// session already holding [maxChunkWaitsPerSession] such waits is
-	// answered Busy before anything is registered or torn down (review
-	// II, R2-P1-req2-01). matter.js has no such refusal; this module's
-	// own bound refuses side-effect free, and the controller retries.
+	// answered Busy before anything is registered or torn down. matter.js
+	// has no such refusal; this module's own bound refuses side-effect
+	// free, and the controller retries.
 	release, claimed := b.claimChunkWait(ctx, rx.hdr.SessionID, true)
 	if !claimed {
 		return b.rejectSubscribeStatus(ctx, rx, "chunk_waits", contract.StatusBusy)
@@ -348,13 +346,13 @@ func (b *Bridge) subscribeWith(
 	// FabricFiltered the same way ReadRequests do (Matter §10.7.4);
 	// fabric-scoped cluster servers (OperationalCredentials.Fabrics,
 	// AccessControl.ACL) must project their lists accordingly.
-	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
-	// OnlineContext.forFabricFilteredRead.
+	// Mirrors matter.js InteractionServer.#prepareOnlineContext, which carries
+	// the request's isFabricFiltered into the read context
+	// (InteractionServer.ts:306-319, :833).
 	// A path naming a node is answered for this node's id on the
-	// session's fabric only (review II, R2-P2-alloc-07).
-	// The priming report is read for the transport it goes out on, as a
-	// Read is ([Bridge.sessionSubjectOn]); every later report reads it
-	// again for its own route ([Bridge.reportSubject]).
+	// session's fabric only. The priming report is read for the transport it
+	// goes out on, as a Read is ([Bridge.sessionSubjectOn]); every later
+	// report reads it again for its own route ([Bridge.reportSubject]).
 	subSubject := b.sessionSubjectOn(rx.hdr.SessionID, req.FabricFiltered, rx.src)
 	b.imTraceOf(ctx).noteSubject(subSubject)
 	b.signalEndpointsNamed(pairsignal.OpSubscribe, rx.hdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
@@ -402,8 +400,7 @@ func (b *Bridge) subscribeWith(
 	// below close it before they answer, a second close is a no-op. A priming
 	// subscription is skipped by the KeepSubscriptions=false teardown and
 	// the session replacement, so one left behind would hold its place in
-	// the fabric's quota until its session closed (review II,
-	// R2-P1-dr-req-07).
+	// the fabric's quota until its session closed.
 	established := false
 	defer func() {
 		if !established {
@@ -421,8 +418,8 @@ func (b *Bridge) subscribeWith(
 		b.abandonPrimingSubscription(subID)
 		return b.rejectSubscribeInvalidAction(ctx, rx, "no_match")
 	}
-	// The priming report is generated chunk by chunk (review II, decision
-	// 44): attribute reports in request-path order, then the events.
+	// The priming report is generated chunk by chunk: attribute reports in
+	// request-path order, then the events.
 	attributes := b.newPrimingSource(subCtx, dispatcher, req)
 	var primed im.ReportData
 	var events func() []im.EventReport
@@ -470,7 +467,7 @@ func (b *Bridge) rejectSubscribeInvalidAction(ctx context.Context, rx inbound, s
 // rejectSubscribeStatus ships a top-level StatusResponse carrying status
 // for a Subscribe that cannot be established and discharges the owed MRP
 // ack. stage tags the debug log line. status is the request's outcome on
-// its span (concept v16 §E).
+// its span.
 func (b *Bridge) rejectSubscribeStatus(ctx context.Context, rx inbound, stage string, status contract.Status) error {
 	b.imTraceOf(ctx).noteStatus(status)
 	return b.replyStatus(rx, "subscribe_"+stage, status)

@@ -33,11 +33,10 @@ func reportPanicLogP10(t *testing.T, level slog.Level, panics func()) string {
 	return logs.String()
 }
 
-// TestReportPanicLogWithholdsTheValueP10 (P10-sec-6403): the report
-// backstop logs a panic's type and, for a runtime error, its bounded
-// message at ERROR — any other value is withheld — and the stack only at
-// DEBUG. Red at d1ab4e970: the ERROR record carried the panic value and
-// the stack.
+// TestReportPanicLogWithholdsTheValueP10: the report backstop logs a
+// panic's type and, for a runtime error, its bounded message at ERROR —
+// any other value is withheld — and the stack only at DEBUG. Red at
+// d1ab4e970: the ERROR record carried the panic value and the stack.
 func TestReportPanicLogWithholdsTheValueP10(t *testing.T) {
 	t.Parallel()
 	const secret = "host secret in the panic value"

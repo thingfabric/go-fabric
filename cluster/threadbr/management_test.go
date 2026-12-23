@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package threadbr_test
 
@@ -259,10 +259,10 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	}
 }
 
-// TestManagementCloseEndsARunningActivation (review #14): an activation
-// whose request was abandoned runs on under the server's own context;
-// MatterClose cancels the port's SetActiveDataset, waits for it, and the
-// server takes the next activation after its next MatterStart.
+// TestManagementCloseEndsARunningActivation: an activation whose request
+// was abandoned runs on under the server's own context; MatterClose
+// cancels the port's SetActiveDataset, waits for it, and the server
+// takes the next activation after its next MatterStart.
 func TestManagementCloseEndsARunningActivation(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -287,7 +287,7 @@ func TestManagementCloseEndsARunningActivation(t *testing.T) {
 	}
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
 	// Closed until the next MatterStart: a request starts no activation
-	// no Close would wait for (review PR 2, C-7), and is not BUSY.
+	// no Close would wait for, and is not BUSY.
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusFailure {
 		t.Errorf("request after MatterClose, before MatterStart = %v, want FAILURE", st)
 	}

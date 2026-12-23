@@ -17,11 +17,11 @@ import (
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 )
 
-// TestMessagesRefusesAnotherFabricsID (review II, R2-P6-sec-1201, decision
-// 129): a PresentMessagesRequest whose MessageID another fabric's message
-// holds is refused ALREADY_EXISTS, and that message stays queued and
-// presented — no MessageComplete for it, nothing shown. The accessing
-// fabric's own id still replaces its own message.
+// TestMessagesRefusesAnotherFabricsID: a PresentMessagesRequest whose
+// MessageID another fabric's message holds is refused ALREADY_EXISTS, and
+// that message stays queued and presented — no MessageComplete for it,
+// nothing shown. The accessing fabric's own id still replaces its own
+// message.
 func TestMessagesRefusesAnotherFabricsID(t *testing.T) {
 	t.Parallel()
 	m, d, ev := newMessages(t, 0)
@@ -74,9 +74,9 @@ func (b *blockingDisplay) PresentMessage(_ context.Context, msg messagesdef.Mess
 
 func (b *blockingDisplay) CancelMessage(context.Context, []byte) error { return nil }
 
-// TestMessagesRefusesAnIDAnotherFabricIsPresenting (R2-P6-sec-1201): while
-// fabric 1's present of an id runs at the presenter, fabric 2's present of
-// the same id is refused before it reaches the presenter.
+// TestMessagesRefusesAnIDAnotherFabricIsPresenting: while fabric 1's
+// present of an id runs at the presenter, fabric 2's present of the same
+// id is refused before it reaches the presenter.
 func TestMessagesRefusesAnIDAnotherFabricIsPresenting(t *testing.T) {
 	t.Parallel()
 	b := &blockingDisplay{entered: make(chan struct{}, 2), release: make(chan struct{})}
@@ -151,10 +151,10 @@ func (g *gatedDisplay) CancelMessage(_ context.Context, id []byte) error {
 	return nil
 }
 
-// TestMessagesPresentOfARemovedFabricIsNotQueued (review II, R2-P6-sec-1201
-// round 2): a present whose fabric is removed while the presenter has it
-// is not queued under the removed index; the presenter is told to take it
-// down and the request answers UNSUPPORTED_ACCESS.
+// TestMessagesPresentOfARemovedFabricIsNotQueued: a present whose fabric is
+// removed while the presenter has it is not queued under the removed index;
+// the presenter is told to take it down and the request answers
+// UNSUPPORTED_ACCESS.
 func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 	t.Parallel()
 	g := &gatedDisplay{holdPresent: true, entered: make(chan struct{}, 1), release: make(chan struct{})}
@@ -183,10 +183,10 @@ func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 	}
 }
 
-// TestMessagesCancelHoldsTheID (review II, R2-P6-sec-1201 round 2): while a
-// fabric's cancel of an id runs at the presenter, another fabric cannot
-// present that id — even when the host completed it in the meantime — so
-// the cancel never takes the other fabric's display down.
+// TestMessagesCancelHoldsTheID: while a fabric's cancel of an id runs at
+// the presenter, another fabric cannot present that id — even when the host
+// completed it in the meantime — so the cancel never takes the other
+// fabric's display down.
 func TestMessagesCancelHoldsTheID(t *testing.T) {
 	t.Parallel()
 	g := &gatedDisplay{entered: make(chan struct{}, 1), release: make(chan struct{})}
@@ -235,10 +235,10 @@ func (d *stagedDisplay) CancelMessage(context.Context, []byte) error {
 	return nil
 }
 
-// TestMessagesRemovedPresentHoldsTheIDUntilItsCancel (review II,
-// R2-P6-sec-1201 round 4): a present whose fabric was removed keeps its id
-// until the presenter's cancel of it returned, so another fabric's present
-// of that id meanwhile is refused and not taken down by that cancel.
+// TestMessagesRemovedPresentHoldsTheIDUntilItsCancel: a present whose
+// fabric was removed keeps its id until the presenter's cancel of it
+// returned, so another fabric's present of that id meanwhile is refused
+// and not taken down by that cancel.
 func TestMessagesRemovedPresentHoldsTheIDUntilItsCancel(t *testing.T) {
 	t.Parallel()
 	d := &stagedDisplay{presentIn: make(chan struct{}, 2), cancelIn: make(chan struct{}, 2), presentGo: make(chan struct{}), cancelGo: make(chan struct{})}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // JointFabricDatastore rules connectedhomeip's unit tests leave open: the
 // commands' statuses (joint-fabric-datastore-server.cpp at 043d5633 and
@@ -471,9 +471,9 @@ func (s *blockingACLSync) SyncACLs(ctx context.Context, _ datatype.NodeID, _ []d
 	return ctx.Err()
 }
 
-// TestDatastoreCloseEndsTheCommandsPushes (review #14): a command's push
-// runs on after its answer under the server's own context; MatterClose
-// cancels it and returns once it ended, where Wait alone would wait on.
+// TestDatastoreCloseEndsTheCommandsPushes: a command's push runs on
+// after its answer under the server's own context; MatterClose cancels
+// it and returns once it ended, where Wait alone would wait on.
 func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
 	t.Parallel()
 	port := &blockingACLSync{trackingSync: newTrackingSync(), pushing: make(chan struct{})}
@@ -496,10 +496,10 @@ func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
 	}
 }
 
-// TestDatastoreClosedStartsNoWork (review PR 2, C-7): after MatterClose
-// and before the next MatterStart a command starts no work no Close would
-// wait for — a command's change stands and its push does not reach the
-// port, a RefreshNode is refused and leaves no refresh running — and after
+// TestDatastoreClosedStartsNoWork: after MatterClose and before the next
+// MatterStart a command starts no work no Close would wait for — a
+// command's change stands and its push does not reach the port, a
+// RefreshNode is refused and leaves no refresh running — and after
 // MatterStart a refresh runs again.
 func TestDatastoreClosedStartsNoWork(t *testing.T) {
 	t.Parallel()

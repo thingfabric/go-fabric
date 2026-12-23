@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -51,7 +51,7 @@ type Groups = groups.Manager
 // at effbe2151; the root's behaviours, :284-291) — `network`,
 // `commissioning`, `productDescription`, `basicInformation` — for
 // the subset the reference daemon uses; the rest is what the daemon's
-// bring-up needs beyond them (examples/reference-bridge/main.go:84-497 at b4ea1f96^).
+// bring-up needs beyond them (examples/reference-bridge/main.go:76-500 at b4ea1f96^).
 type Config struct {
 	// Network mirrors matter.js `network` (NetworkServer.ts:202-223 at
 	// effbe2151).
@@ -79,10 +79,11 @@ type Config struct {
 	// without it serves the value pinned before. A host's own
 	// [BasicInformation].UniqueID and the UniqueID a bridged device states
 	// are served as they are, rotation or not, and a host that assembles
-	// its endpoints itself ([Config].Snapshotter)
-	// sets endpoint.Config.UniqueIDSalt on its own assembler. Never set it
-	// in production: Apple Home and Google Home recognise a bridge's
-	// accessories by their UniqueIDs across restarts.
+	// its endpoints itself ([Config].Snapshotter) sets
+	// endpoint.Config.UniqueIDSalt on its own assembler. Never set it in
+	// production: Apple Home was observed to recognise a bridge's accessories
+	// by their UniqueIDs across restarts
+	// (docs/matter-ecosystem-observations.md).
 	RotateUniqueIDs bool
 	// Store is where the node keeps its fabrics, credentials, ACL, groups,
 	// subscriptions, settings and endpoint numbers; required.
@@ -185,7 +186,7 @@ type Config struct {
 	// assembles its endpoints itself (its own endpoint.Assembler over its
 	// own device model, one endpoint.Snapshot per scope, its own label and
 	// scene persistence) hands the bridge its Snapshotter here, as the
-	// reference daemon did before the facade (main.go:188 at b4ea1f96^, bridge.New's
+	// reference daemon did before the facade (main.go:208 at b4ea1f96^, bridge.New's
 	// first argument). The facade then builds no assembler and no
 	// [Aggregator] ([Node.Aggregator] is nil); the root and Aggregator
 	// endpoints' servers, the PartsList providers and every port stay the
@@ -198,7 +199,7 @@ type Config struct {
 	EndpointState EndpointState
 	// AggregatorServers are mounted on the Aggregator endpoint after
 	// Identify, Descriptor, FixedLabel and UserLabel — an Actions server,
-	// say (the daemon's buildAggregatorClusters extra, wiring.go:330-345 at b4ea1f96^).
+	// say (the daemon's buildAggregatorClusters extra, wiring.go:359-375 at b4ea1f96^).
 	AggregatorServers []contract.ClusterServer
 	// AggregatorIdentify is how the Aggregator endpoint identifies the
 	// node: the IdentifyType its Identify server serves and the host's
@@ -222,7 +223,7 @@ type Config struct {
 	// withoutFailSafeHooks leaves the named fail-safe hooks between
 	// GeneralCommissioning and OperationalCredentials unwired. TESTING
 	// ONLY, set through export_test.go: a test sees each path that clears
-	// the pending credential state on its own (review II, N4-fixex-1).
+	// the pending credential state on its own.
 	withoutFailSafeHooks failSafeHooks
 	// Surface are the surface policies the node's devices are composed
 	// under (package surface, ADR 0030). A device carries the digest of the
@@ -276,8 +277,8 @@ type Config struct {
 	// a zero field takes matter.js's default (the Matter floor of 3 for
 	// CaseSessionsPerFabric and SubscriptionsPerFabric, 20 for the four
 	// revision-6 fields, BasicInformationServer.ts initialize), a value
-	// the host sets wins (CapabilityMinimaTest.ts "caller-provided values
-	// win").
+	// the host sets wins (CapabilityMinimaTest.ts "preserves
+	// caller-provided values over the derived defaults").
 	CapabilityMinima CapabilityMinimaStruct
 	// Limits are the capacity limits a host may set ([Limits]); the zero
 	// value keeps every default.
@@ -555,7 +556,7 @@ func (c *Config) rootDeviceConditions() []string {
 // Commissioning is matter.js `commissioning` (the State of
 // CommissioningServer.ts:409-419 at effbe2151: passcode, discriminator)
 // plus the SPAKE2+ PBKDF parameters the daemon configures
-// (main.go:91-92 at b4ea1f96^).
+// (main.go:84-85 at b4ea1f96^).
 type Commissioning struct {
 	// Passcode is the setup passcode; it must pass setup.IsValidSetupPIN.
 	Passcode uint32
@@ -568,9 +569,8 @@ type Commissioning struct {
 	// spake2.PBKDFMaxSaltSize bytes, still validated by [Config.Validate].
 	// The node no longer answers a window with it: its own window and an
 	// administrator's basic window each draw a fresh 32-byte salt when
-	// they open, as matter.js does (review II, decision 251). A window the
-	// host opens with [Node.OpenBasicWindow] takes the salt of its
-	// [WindowCredentials].
+	// they open, as matter.js does. A window the host opens with
+	// [Node.OpenBasicWindow] takes the salt of its [WindowCredentials].
 	Salt []byte
 	// LocationCapability is GeneralCommissioning's LocationCapability
 	// (Matter §11.10.6.4), the regulatory locations the node supports and
@@ -750,9 +750,9 @@ func (t *TimeFormatConfig) core() mattercore.TimeFormatLocalizationConfig {
 // (ProductDescriptionServer.ts:70-90).
 type ProductDescription struct {
 	// Name is the advertised device name; empty is
-	// BasicInformation.NodeLabel, as the daemon advertises (main.go:285 at b4ea1f96^).
+	// BasicInformation.NodeLabel, as the daemon advertises (main.go:327 at b4ea1f96^).
 	// The name advertised — this one, or the NodeLabel standing in — is at
-	// most 32 bytes; a longer one fails [Config.Validate] (decision 26).
+	// most 32 bytes; a longer one fails [Config.Validate].
 	Name string
 	// DeviceType is the device type the commissionable advertisement
 	// carries (the DT key and the _T<id> subtype). 0 infers it from the
@@ -770,7 +770,7 @@ type ProductDescription struct {
 }
 
 // BasicInformation is the root BasicInformation the daemon configures
-// (examples/reference-bridge/wiring.go:105-116 at b4ea1f96^, buildRootClusters), plus
+// (examples/reference-bridge/wiring.go:103-114 at b4ea1f96^, buildRootClusters), plus
 // ProductLabel from matter.js's example (BridgedDevicesNode.ts:29-65).
 type BasicInformation struct {
 	VendorName   string
@@ -816,11 +816,10 @@ var basicInformationChecks = sync.OnceValues(func() (*specserver.Elements, error
 // constraintErrors refuses each BasicInformation string beyond its
 // attribute's constraint in the generated definition (VendorName,
 // ProductName, ProductLabel, NodeLabel, SerialNumber and the two version
-// strings), naming the attribute and the constraint (review II,
-// R2-P6-api-2407, decision 201): served as it is, an over-long value is a
-// wrong answer to every controller. An empty string is the field's
-// default (NodeLabel the ProductName, a version string the server's
-// fallback) and is not checked here.
+// strings), naming the attribute and the constraint: served as it is, an
+// over-long value is a wrong answer to every controller. An empty string
+// is the field's default (NodeLabel the ProductName, a version string the
+// server's fallback) and is not checked here.
 func (b BasicInformation) constraintErrors() []error {
 	inst, err := basicInformationChecks()
 	if err != nil {
@@ -1055,7 +1054,7 @@ type OTAConfig struct {
 	// image and restart into it. matter.js has no installing default
 	// either — its applyUpdate and requestUserConsent throw until a product
 	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1337-1339,
-	// :1297-1304). The reference daemon's (examples/reference-bridge/ota.go)
+	// :1341-1348 at effbe2151). The reference daemon's (examples/reference-bridge/ota.go)
 	// validates the image and keeps it under Dir/applied.
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
@@ -1098,7 +1097,7 @@ var ErrInvalidConfig = errors.New("node: invalid configuration")
 var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 
 // setupPasscodeMax is the Matter §5.1.1.6 upper bound the daemon checks
-// (main.go:121-125 at b4ea1f96^).
+// (main.go:112-117 at b4ea1f96^).
 const setupPasscodeMax = 99999998
 
 // Fabric-table bounds: Matter §11.18.5.3 limits SupportedFabrics to 1..254
@@ -1111,7 +1110,7 @@ const (
 
 // maxDeviceNameBytes bounds the commissionable record's `DN` key, the
 // advertised device name (mdns.CommissionableServiceConfig.DeviceName:
-// at most 32 UTF-8 bytes; decision 26).
+// at most 32 UTF-8 bytes).
 const maxDeviceNameBytes = 32
 
 // advertisedName is the device name the commissionable record carries:
@@ -1139,7 +1138,7 @@ func validSetupPIN(pin uint32) bool { return pin <= setupPasscodeMax && setup.Is
 // errSetupPIN is the failure every passcode check reports. It names the
 // rule and not the value: the text reaches the host's log, and a refused
 // passcode is still the passcode of the device it was configured for —
-// the rule secure/setup's errors follow (review II, R2-P0-sec-E04).
+// the rule secure/setup's errors follow.
 var errSetupPIN = errors.New("node: the setup passcode is invalid: zero, above 99999998 or on the trivially-guessable list")
 
 // The checks [Config.Validate] and [Node.OpenBasicWindow] share, against
@@ -1175,7 +1174,7 @@ type AggregatorIdentify struct {
 }
 
 // Validate holds the checks the daemon applies to its flags
-// (main.go:113-131 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
+// (main.go:108-124 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
 // and the trivially-guessable list, the PBKDF iteration range and salt
 // length the SPAKE2+ verifier needs, and the identity the bridge and the
 // assembler refuse to start without. The bounds are this package's
@@ -1338,15 +1337,15 @@ const minPeriod = time.Second
 // maxHostLabel is the longest mDNS host-name override, one DNS label
 // before ".local": connectedhomeip's kHostNameMaxLength, 40 bytes
 // (src/lib/dnssd/Constants.h:32-36 at 043d5633), below RFC 1035's 63 for a
-// label (owner decision 229, review II R2-P6-api-2409).
+// label.
 const maxHostLabel = 40
 
-// boundErrors refuses the Config values no other check bounds (review II,
-// R2-P6-api-2409): a probe or interface-check period below [minPeriod]
-// (a negative InterfaceCheck stays the documented "off"); a negative OTA
-// HTTPS limit or announced-update delay, which would read as the default
-// or as no wait; an advertised device type the schema does not define;
-// and an mDNS host name that is not one DNS label.
+// boundErrors refuses the Config values no other check bounds: a probe or
+// interface-check period below [minPeriod] (a negative InterfaceCheck
+// stays the documented "off"); a negative OTA HTTPS limit or
+// announced-update delay, which would read as the default or as no wait;
+// an advertised device type the schema does not define; and an mDNS host
+// name that is not one DNS label.
 func (c *Config) boundErrors() []error {
 	var errs []error
 	if c.Health != nil && c.Health.Interval > 0 && c.Health.Interval < minPeriod {

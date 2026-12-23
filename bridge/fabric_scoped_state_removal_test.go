@@ -42,12 +42,11 @@ func (s fabricStateSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
 
-// TestFabricRemovalDropsFabricScopedState (round 2 of R2-P5-apidev-09): a
-// host that runs the bridge without the node still has a device server's
-// state of a removed fabric dropped — the bridge's fabric removal calls
-// contract.FabricScopedState on the bridged endpoints' servers, the path
-// the thermostat's open atomic writes take since its bridge-private
-// capability went.
+// TestFabricRemovalDropsFabricScopedState: a host that runs the bridge
+// without the node still has a device server's state of a removed fabric
+// dropped — the bridge's fabric removal calls contract.FabricScopedState
+// on the bridged endpoints' servers, the path the thermostat's open
+// atomic writes take since its bridge-private capability went.
 func TestFabricRemovalDropsFabricScopedState(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

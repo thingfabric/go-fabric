@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAssemblyRefusesBridgedInfoBeyondItsConstraint (R2-P6-wire-2502,
-// decision 201): a raw Spec's stated BridgedDeviceBasicInformation value,
-// or its VendorName, beyond the generated definition's constraint refuses
-// the assembly, naming the attribute; a value within it — counted in
-// UTF-8 bytes, as matter.js's string constraint counts it since #4995
+// TestAssemblyRefusesBridgedInfoBeyondItsConstraint: a raw Spec's stated
+// BridgedDeviceBasicInformation value, or its VendorName, beyond the
+// generated definition's constraint refuses the assembly, naming the
+// attribute; a value within it — counted in UTF-8 bytes, as matter.js's
+// string constraint counts it since #4995
 // (packages/node/src/behavior/state/validation/constraint.ts:203-206 at
 // effbe2151) — is served as stated. 32 × "ü" (64 bytes, 32 UTF-16 code
 // units) was within it while the bound counted code units.
@@ -69,10 +69,9 @@ func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 	t.Fatal("no BridgedDeviceBasicInformation server")
 }
 
-// TestBridgedInfoCheckIsTheServingEndpoints (R2-P6-wire-2502, round 3):
-// the check is held only by a Spec that serves BridgedDeviceBasicInformation.
-// A part — which serves no such cluster — assembles whatever its Spec
-// states.
+// TestBridgedInfoCheckIsTheServingEndpoints: the check is held only by a Spec
+// that serves BridgedDeviceBasicInformation. A part — which serves no such
+// cluster — assembles whatever its Spec states.
 func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 40)
@@ -95,9 +94,9 @@ func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 	}
 }
 
-// TestBridgedInfoCheckRefusesAnIdentity (W2-D5c): a stated VendorID of 0
-// or above 0xFFF4 and a stated ProductID of 0 refuse the assembly, as
-// matter.js's validateBasicInfoAttributes throws on them
+// TestBridgedInfoCheckRefusesAnIdentity: a stated VendorID of 0 or above
+// 0xFFF4 and a stated ProductID of 0 refuse the assembly, as matter.js's
+// validateBasicInfoAttributes throws on them
 // (basic-information-validators.ts:32-40 at effbe2151).
 func TestBridgedInfoCheckRefusesAnIdentity(t *testing.T) {
 	t.Parallel()

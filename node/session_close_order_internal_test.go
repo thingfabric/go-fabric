@@ -53,9 +53,9 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// The gauge reports a set it reported before (concept v17): closing
-	// another session of the fabric first reports fabric 1's set at 1, so
-	// the armed close below reports it at 0.
+	// The gauge reports a set it reported before: closing another session
+	// of the fabric first reports fabric 1's set at 1, so the armed close
+	// below reports it at 0.
 	other, err := openSigmaFresh(n.sec.sessions, 1, 2, 4, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)

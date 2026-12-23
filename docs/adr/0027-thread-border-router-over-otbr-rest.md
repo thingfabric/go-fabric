@@ -1,23 +1,22 @@
 # ADR 0027 — A Thread Border Router over OTBR REST: ThreadBorderRouterManagement enters the scope as a server with logic; the Thread radio stays out
 
-- **Status**: Accepted (2026-10-25; roadmap milestone 6, phase 26a — the four
+- **Status**: Accepted (2026-10-25; the four
   open points decided by the owner on 2026-10-23, see "Decisions taken");
-  implemented in wave 26a (brief `notes/briefs/2026-10-27-M6-26a-thread-border-router.md`,
-  report `notes/briefs/reports/26a.md`)
+  implemented
 - **Date**: 2026-10-23
 - **Related**: [ADR 0024 — BLE commissioning in the controller role](./0024-ble-commissioning-in-the-controller.md)
   (decision 4: provisioning a Thread dataset needs no Thread radio),
   [ADR 0016 — device-type validation](./0016-device-type-validation.md),
   [ADR 0017 — the generated default cluster server](./0017-generated-default-cluster-server.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md) (the layers),
-  [roadmap](../roadmap.md) milestone 6 phase 26,
+  [roadmap](../roadmap.md),
   `docs/matterjs-comparison.md` (the `thread-br-client` row and the
   "Thread / network infrastructure (4)" row), `docs/architecture.md`
-  ("Boundaries that are decisions", the Thread radio row, concept v3)
+  ("Boundaries that are decisions", the Thread radio row)
 
 ## Context
 
-"No Thread radio" has been a scope boundary since concept v3: a Thread
+"No Thread radio" has been a scope boundary from early on: a Thread
 radio is hardware, and the stack that drives it (OpenThread: 802.15.4 MAC,
 6LoWPAN, MLE, MeshCoP) runs on an MCU or, as a border router, on a Linux
 host with a radio co-processor. Nothing of that is Go's place, and ADR 0024
@@ -62,7 +61,7 @@ and nothing in `packages/*/src` wires `thread-br-client` into any of them
 finds only the model, the types and the device type).
 `NetworkCommissioningServer.ts` carries no Thread branch either.
 
-**What chip has at the harness pin (`6170af84`).** The CSA reference serves
+**What chip had at the harness pin of that day, `6170af84`.** The CSA reference serves
 the cluster with logic, and `CLAUDE.md` makes chip the authority where
 matter.js models nothing.
 `ThreadBorderRouterManagementCluster.cpp`
@@ -84,11 +83,11 @@ each a readable line:
 | fail-safe disarm commits it | :321 |
 | `ActiveDatasetTimestamp` / `PendingDatasetTimestamp` read from the dataset's Active Timestamp TLV | :61-75 |
 
-The delegate (`ThreadBorderRouterManagementDelegate.h:63-106`): `Init`,
+The delegate (`ThreadBorderRouterManagementDelegate.h:76-119`): `Init`,
 `GetPanChangeSupported`, `GetBorderRouterName`, `GetBorderAgentId`,
 `GetThreadVersion`, `GetInterfaceEnabled`, `GetDataset`, `SetActiveDataset`
 with an `ActivateDatasetCallback` that fires once the border router is
-attached (:41-45), `CommitActiveDataset`, `RevertActiveDataset`,
+attached (:58-62), `CommitActiveDataset`, `RevertActiveDataset`,
 `SetPendingDataset`. The certification cases are in the harness checkout:
 `src/app/tests/suites/certification/Test_TC_TBRM_2_1.yaml` … `2_4` and
 `3_1_Simulated`. chip's own CI builds an `otbr-agent` with the simulation
@@ -123,14 +122,14 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
    `roles` in `script/archcheck/layers.json`. `controller/thread` forwards
    until `v0.12.0`, the window the `controller/<name>` → `client/` moves
    use (`CLAUDE.md`, ADR 0026 principle 12). That window had passed when
-   the move landed: wave 26a removed `controller/thread` at once, with a
+   the move landed: the change removed `controller/thread` at once, with a
    migration-guide line, instead of keeping forwarders (owner decision
    2026-10-27).
 
 3. **Three servers, one delegate.** `cluster/threadbr/` holds
    - `ThreadBorderRouterManagement` with chip's rules from the table
      above, cited per line, against a `BorderRouter` interface that is
-     `ThreadBorderRouterManagementDelegate.h:63-106` in Go: name, agent
+     `ThreadBorderRouterManagementDelegate.h:76-119` in Go: name, agent
      id, Thread version, interface state, dataset read, active-dataset
      activation with completion, commit, revert, pending-dataset write;
    - `ThreadNetworkDiagnostics` read-only from the same interface: the
@@ -183,7 +182,7 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
    needs it: everything the three servers read is on the REST surface.
    `_meshcop` discovery is not needed either — the host names its border
    router.
-   *Amended 2026-11-08 (owner decision, issue #461, wave W8): the second
+   *Amended 2026-11-08 (owner decision, issue #461): the second
    sentence is overtaken. The controller's network topology needs a
    border router as a `border_router` node with its name, as
    matterjs-server's `NetworkTopologyService` draws it, so the controller
@@ -221,8 +220,7 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
   stub. `docs/architecture.md` keeps the "Thread radio" row and gains a
   row for the border-router client. `docs/certifiability.md`: the TBRM
   family and the CNET Thread cases move from (d) out of scope to (c) not
-  yet run. `CLAUDE.md`'s scope line names the ADR. The roadmap carries
-  the work as its own phase 26a; phase 26 keeps the generated stubs and
+  yet run. `CLAUDE.md`'s scope line names the ADR. The roadmap carries the work as a phase of its own; the phase before keeps the generated stubs and
   loses "Thread network diagnostics".
 - `script/archcheck/layers.json` gains `thread`, `thread/otbr` and
   `cluster/threadbr`; the package move is a `CHANGELOG.md` entry and an
@@ -238,7 +236,7 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
 
 The four points the draft left open, answered before it was filed:
 
-1. **Phase.** Its own phase 26a, after the stubs of 26: the `thread/` move,
+1. **Phase.** A phase of its own, after the generated stubs: the `thread/` move,
    `cluster/threadbr`, the Thread NetworkCommissioning variant,
    `thread/otbr` and the virtual OTBR in CI, with their own proof. Phase 26
    keeps the generated stubs and the camera work.
@@ -249,7 +247,7 @@ The four points the draft left open, answered before it was filed:
    active dataset, as written into decision 3.
 4. **Layer of `thread/`.** `foundation`.
 
-## Addendum (phase 34, owner decisions 2026-11-04)
+## Addendum (owner decisions 2026-11-04)
 
 The decisions above stand; the device side still has no Thread radio.
 Phase 34 adds the certification run of decision 7 and changes three

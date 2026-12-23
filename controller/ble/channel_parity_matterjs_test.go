@@ -304,7 +304,7 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 	})
 }
 
-// TestNobleBleChannelRenegotiationLoss covers NobleBleChannelTest.ts:748-996:
+// TestNobleBleChannelRenegotiationLoss covers NobleBleChannelTest.ts:763-1011:
 // a renegotiation that fails, is abandoned or loses the connection, and
 // what a send parked on it learns.
 func TestNobleBleChannelRenegotiationLoss(t *testing.T) {

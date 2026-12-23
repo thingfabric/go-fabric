@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/ota/OtaImageReader.ts (matter.js) — pin lifts are followed function by function.
+
 // Package otaimage reads and writes Matter OTA software image files
 // (Matter Core §11.21.2): a fixed little-endian prefix — file identifier
 // 0x1BEEF11E (uint32), total size (uint64), header size (uint32) — then the
@@ -220,15 +222,9 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 	if el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
 		return "", invalid("%s is not a string", name)
 	}
-	// matter.js bounds a string by its JavaScript length, UTF-16 code
-	// units (TlvString.ts:83-90).
-	n := 0
-	for _, r := range el.String {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
+	// matter.js bounds a string by its UTF-8 bytes (TlvString.ts:29-31,
+	// TlvString.ts:92-100).
+	n := len(el.String)
 	if n < minLen || n > maxLen {
 		return "", invalid("%s length %d outside %d to %d", name, n, minLen, maxLen)
 	}
@@ -257,7 +253,7 @@ func NewDigest(digestType uint8) hash.Hash {
 // kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 043d5633, checked
 // at OTAImageHeader.cpp:128 "Safety check against malicious headers"). matter.js has no cap
 // (OtaImageReader.ts:157-191 at effbe2151); an ahead-of-matter.js row in
-// notes/parity/by_design.md (W4-ctlint-07).
+// notes/parity/by_design.md.
 const MaxHeaderSize = 1024
 
 // Prefix is the fixed prefix of an image.

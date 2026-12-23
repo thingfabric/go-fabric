@@ -16,10 +16,10 @@ import (
 // unhashableP10 is a comparable type whose value can be unhashable.
 type unhashableP10 struct{ V any }
 
-// TestSplitUnhashablePanicCostsOnePathP10 (P10-err-6401): the writer
-// panics for attribute 9 with a value of a comparable type that is
-// unhashable. #625's promise holds for it: FAILURE for 9, attribute 1 goes
-// out. Red at d1ab4e970: the panic left Split and no chunk was built.
+// TestSplitUnhashablePanicCostsOnePathP10: the writer panics for attribute
+// 9 with a value of a comparable type that is unhashable. #625's promise
+// holds for it: FAILURE for 9, attribute 1 goes out. Red at d1ab4e970: the
+// panic left Split and no chunk was built.
 func TestSplitUnhashablePanicCostsOnePathP10(t *testing.T) {
 	before, _ := valueenc.UnexpectedPanics()
 	splitWithPanicP10(t, unhashableP10{V: []int{1}})
@@ -77,11 +77,11 @@ func splitWithPanicP10(t *testing.T, pv any) {
 	}
 }
 
-// TestSplitMalformedElementCostsOnePathP10 (P10-wire-6402): the writer
-// writes, for attribute 9, one balanced element with an anonymous member
-// in a Structure. FAILURE for 9; attribute 1 goes out. Red at d1ab4e970:
-// 9 went out as data with the malformed bytes. The element is declared to
-// the tripwire (P10S-test-7202): Structure { anonymous uint8 1 }.
+// TestSplitMalformedElementCostsOnePathP10: the writer writes, for
+// attribute 9, one balanced element with an anonymous member in a
+// Structure. FAILURE for 9; attribute 1 goes out. Red at d1ab4e970: 9
+// went out as data with the malformed bytes. The element is declared to
+// the tripwire: Structure { anonymous uint8 1 }.
 func TestSplitMalformedElementCostsOnePathP10(t *testing.T) {
 	valueenc.ExpectMalformed([]byte{0x15, 0x04, 0x01, 0x18})
 	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {

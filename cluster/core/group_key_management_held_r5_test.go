@@ -26,14 +26,14 @@ func (gkmStoreNoList) ListFabrics(context.Context) ([]store.FabricRecord, error)
 	return nil, errors.New("the store is busy")
 }
 
-// TestGroupKeyManagementHeldMarkFromReadAndWrite (R5-test-5001): the
-// GroupKeyMap mark a fabric's removal is reported by is set and cleared by
-// a controller's read and write and by the Groupcast binding, not only at
-// construction — a fabric without rows at construction that writes
-// GroupKeyMap, or is bound by setGroupKeyMapping, and is removed is
-// reported; the same fabric after it wrote an empty list is not, and is
-// again once it writes rows; a fabric seen only by a read (a store whose
-// list of fabrics failed) is reported.
+// TestGroupKeyManagementHeldMarkFromReadAndWrite: the GroupKeyMap mark a
+// fabric's removal is reported by is set and cleared by a controller's
+// read and write and by the Groupcast binding, not only at construction —
+// a fabric without rows at construction that writes GroupKeyMap, or is
+// bound by setGroupKeyMapping, and is removed is reported; the same fabric
+// after it wrote an empty list is not, and is again once it writes rows; a
+// fabric seen only by a read (a store whose list of fabrics failed) is
+// reported.
 func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

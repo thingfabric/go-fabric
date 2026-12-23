@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chiptool
 
@@ -96,9 +96,9 @@ func notRunFamilies(t *testing.T) []string {
 }
 
 // TestServedClustersHaveAFamily holds the served surface to the
-// certification status (W6-test-03): every cluster the reference daemon
-// serves (script/surfacecheck/surface.json, "effective") maps to a family
-// the harness runs (chipFamilies) or to a row of docs/certifiability.md's
+// certification status: every cluster the reference daemon serves
+// (script/surfacecheck/surface.json, "effective") maps to a family the
+// harness runs (chipFamilies) or to a row of docs/certifiability.md's
 // "Families this module does not run yet" table, so a served cluster cannot
 // go uncertified without the status page saying so.
 func TestServedClustersHaveAFamily(t *testing.T) {

@@ -89,9 +89,11 @@ func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerS
 // ActionStructStorage(…, 0, kInactive)); these two support InstantAction, so a
 // controller can run them.
 const (
-	demoLivingRoomList uint16 = 0xE001
-	demoLightsOn       uint16 = 0x1001
-	demoLightsOff      uint16 = 0x1002
+	demoLivingRoomList uint16 = 0x0010
+	// demoLightsOn is the action the certification case runs
+	// (TC-ACT-3.2.test.ts:15).
+	demoLightsOn  uint16 = 0x1001
+	demoLightsOff uint16 = 0x2001
 )
 
 // demoActions is the Aggregator's [node.ActionsHost]: two scenes

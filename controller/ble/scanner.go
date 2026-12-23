@@ -52,8 +52,8 @@ const (
 // DNS-SD cache bound on what unauthenticated senders make it hold
 // (client/discovery/names.go, maxCachedRecords = 8192): any party in
 // radio range advertises from as many addresses as it likes, and while a
-// discovery runs no record ages out (ageOfLocked). matter.js has no bound
-// (review II, R2-P3-ble-02).
+// discovery runs no record ages out (ageOfLocked). matter.js has no
+// bound.
 const maxScannerRecords = 8192
 
 // ErrScanTransitionTimeout is a client's scan start or stop that did not
@@ -340,7 +340,7 @@ func (s *Scanner) ageOfLocked(r *record, listening time.Duration, hasListening b
 func (s *Scanner) forgetAgedOutLocked(listening time.Duration, hasListening bool) {
 	if !hasListening && s.activeDiscoveries > 0 {
 		// ageOfLocked is 0 for every record: nothing ages out, and the
-		// walk is skipped (review II, R2-P3-ble-02).
+		// walk is skipped.
 		return
 	}
 	for addr, r := range s.records {
@@ -640,9 +640,8 @@ func (s *Scanner) Find(ctx context.Context, id discovery.Identifier, timeout tim
 // [maxScannerRecords] of them, those whose record the scanner forgot are
 // dropped, and such a peripheral advertising again is reported again — also
 // when it advertised again before the drop: the record's epoch tells it from
-// the one reported (review II, R2-P6-bound-2029). callback gets ctx without
-// its cancellation: a notification, which the search's own ctx keeps
-// governing.
+// the one reported. callback gets ctx without its cancellation: a notification,
+// which the search's own ctx keeps governing.
 func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier, callback func(ctx context.Context, d Device), timeout time.Duration) ([]Device, error) {
 	if !id.SupportedOverBLE() {
 		return nil, nil

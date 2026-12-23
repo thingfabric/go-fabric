@@ -99,8 +99,8 @@ func networkStep(status uint8) *diagreport.Report {
 		&diagreport.StepData{NetworkCommand: "connectNetwork", NetworkingStatus: u8(status), NetworkErrorValue: i32(-3)})
 }
 
-// TestClassifyPairing is the controller's catalogue (concept v14 §D.2):
-// one synthetic report per signal, and every pairing code covered.
+// TestClassifyPairing is the controller's catalogue: one synthetic
+// report per signal, and every pairing code covered.
 func TestClassifyPairing(t *testing.T) {
 	t.Parallel()
 	type tc struct {

@@ -11,10 +11,10 @@ import (
 	"github.com/miekg/dns"
 )
 
-// TestQueriesDoNotReadTheInterfacePerPacket holds R2-P6-bound-0217: the
-// interface a query arrived on is read once per record cache, not once
-// per answered packet — the read is two syscalls under the responder's
-// lock, on the path every query on the link reaches.
+// TestQueriesDoNotReadTheInterfacePerPacket: the interface a query
+// arrived on is read once per record cache, not once per answered
+// packet — the read is two syscalls under the responder's lock, on the
+// path every query on the link reaches.
 func TestQueriesDoNotReadTheInterfacePerPacket(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newServerFixture()

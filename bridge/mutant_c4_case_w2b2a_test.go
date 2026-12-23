@@ -25,7 +25,7 @@ func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, datatyp
 	}}, nil
 }
 
-// TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a (C4, case_initiator.go
+// TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a (case_initiator.go
 // initiateCASE, the provider guard of a further address): a handshake to
 // the first address that fails for a reason other than ctx moves on to the
 // second address with a fresh initiator; when the provider cannot give
@@ -64,7 +64,7 @@ func TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a(t *testing.T) {
 	})
 }
 
-// TestAwaitInitiatedSkipsAStrayMessageW2B2a (C4, case_initiator.go
+// TestAwaitInitiatedSkipsAStrayMessageW2B2a (case_initiator.go
 // awaitInitiated): with opcodes given, a message of another opcode is a
 // stray retransmission and skipped; the wait returns the one it waits for.
 func TestAwaitInitiatedSkipsAStrayMessageW2B2a(t *testing.T) {
@@ -125,7 +125,7 @@ func (h resumingHandlerW2B2a) step(stage caseStage, payload []byte) (stepResult,
 	return namingCaseStep(h, stage, payload)
 }
 
-// TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, handshake_step.go
+// TestForeignSigma1ResumeNamesItsSessionW2B2a (handshake_step.go
 // hostCaseHandler): a handler other than [CaseAdapter] that answers
 // Sigma1 with Sigma2_Resume established a session, and the Sigma1 step
 // names it, taken at the step.
@@ -142,11 +142,11 @@ func TestForeignSigma1ResumeNamesItsSessionW2B2a(t *testing.T) {
 	}
 }
 
-// TestForeignSigma3AnsweringResumeIsToleratedW2B2a (C4, marginal,
-// securechannel.go handleCase): only a Sigma1 step of a [CaseAdapter]
-// installs a resumed session; a handler other than [CaseAdapter] whose
-// ProcessSigma3 answers with Sigma2_Resume — outside its contract — is
-// sent on and does not take the router down.
+// TestForeignSigma3AnsweringResumeIsToleratedW2B2a (securechannel.go
+// handleCase): only a Sigma1 step of a [CaseAdapter] installs a resumed
+// session; a handler other than [CaseAdapter] whose ProcessSigma3
+// answers with Sigma2_Resume — outside its contract — is sent on and
+// does not take the router down.
 func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -82,11 +82,11 @@ func (r *establishingRig) openedIDs() []uint16 {
 }
 
 // TestCASEResponderSessionEstablishingOnTheDevice: the node's CASE responder
-// installs its session establishing (findings F-b25ed960-23): before the
-// Success is sent it routes (Get) but no picker returns it, it is not
-// listed and the host has not been told; the bridge's completion
-// establishes it, its failure closes it. matter.js CaseServer.ts:324-354,
-// SessionManager.ts:683-705, :1145-1149, :1266-1284 at effbe2151.
+// installs its session establishing: before the Success is sent it routes
+// (Get) but no picker returns it, it is not listed and the host has not been
+// told; the bridge's completion establishes it, its failure closes it.
+// matter.js CaseServer.ts:324-354, SessionManager.ts:683-705, :1145-1149,
+// :1266-1284 at effbe2151.
 func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Parallel()
 	t.Run("no picker returns the session before its Success is sent", func(t *testing.T) {
@@ -187,11 +187,11 @@ func (l *recordedLogs) at(msg string) (levels []slog.Level, ids []int64) {
 	return levels, ids
 }
 
-// TestCASESessionEstablishedIsLoggedAtCompletion (owner decision 353):
-// the responder's install of a session logs case.session_establishing at
-// Debug, and case.session_established is logged once, at Info, when the
-// bridge's completion establishes the session — not before; a failed
-// handshake logs no establishment.
+// TestCASESessionEstablishedIsLoggedAtCompletion: the responder's
+// install of a session logs case.session_establishing at Debug, and
+// case.session_established is logged once, at Info, when the bridge's
+// completion establishes the session — not before; a failed handshake
+// logs no establishment.
 func TestCASESessionEstablishedIsLoggedAtCompletion(t *testing.T) {
 	t.Parallel()
 	t.Run("established at completion", func(t *testing.T) {

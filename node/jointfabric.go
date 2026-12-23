@@ -32,7 +32,7 @@ func (n *Node) attachNodeServices(t *endpoint.Topology) {
 				p.AttachNode(n.st, n.br.CommissioningWindow())
 			}
 			// The node's reach of an announcing commissioner, over its
-			// client stack, where the declaration names none (brief 27-B §7).
+			// client stack, where the declaration names none.
 			if p, ok := srv.(commissionerReachParticipant); ok && n.client != nil {
 				p.AttachCommissionerReach(commissionerReach{n: n})
 			}

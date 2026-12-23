@@ -106,7 +106,7 @@ const (
 
 // batReplaceability is the BatReplaceability a host's
 // [contract.BatteryReplaceability] serves; the zero value, the default, is
-// user-replaceable (R2-P6-doc-1465, decision 141).
+// user-replaceable.
 func batReplaceability(r contract.BatteryReplaceability) uint8 {
 	switch r {
 	case contract.BatteryNotReplaceable:
@@ -152,7 +152,7 @@ const (
 // elPwrFeatureAltC and elPwrFeatureDirC are the ElectricalPower
 // FeatureMaps: ALTC (Alternating-Current) for a meter that states no kind
 // of current or alternating current, DIRC (Direct-Current) for one that
-// states direct current ([contract.ElectricalCurrentSource], decision 163).
+// states direct current ([contract.ElectricalCurrentSource]).
 const (
 	elPwrFeatureAltC = uint32(epmdef.FeatureAlternatingCurrent)
 	elPwrFeatureDirC = uint32(epmdef.FeatureDirectCurrent)
@@ -171,20 +171,20 @@ const (
 )
 
 // Measurement-range bounds of an Accuracy entry. The contract carries no
-// manufacturer uncertainty specification, so an entry has the placeholder
-// shape matter.js's measuring-socket template has: the whole permitted range
-// with a one-unit fixed accuracy, the FixedMax half of the choice group
-// PercentMax and FixedMax form. matter.js
-// constrains MinMeasuredValue / MaxMeasuredValue / RangeMin / RangeMax to
-// "-2^62 to 2^62"; math.MinInt64 / math.MaxInt64 sit outside that and are
-// rejected by a constraint-checking controller.
+// manufacturer uncertainty specification, so an entry is a placeholder: the
+// whole permitted range with a one-unit fixed accuracy, the FixedMax half of
+// the choice group PercentMax and FixedMax form. matter.js's measuring-socket
+// example has the same one-unit FixedMax over the safe integers of JavaScript
+// (examples/device-measuring-socket/src/MeasuredSocketDevice.ts:31-42 at
+// effbe2151). Its model constrains MinMeasuredValue / MaxMeasuredValue /
+// RangeMin / RangeMax to "-2^62 to 2^62"; math.MinInt64 / math.MaxInt64 sit
+// outside that and are rejected by a constraint-checking controller.
 const (
 	accuracyRangeMin int64 = -(1 << 62)
 	accuracyRangeMax int64 = 1 << 62
 	// accuracyFixedMax claims a one-unit (mV, mA, mW, mHz, mWh) absolute
-	// error. It is
-	// the smallest non-vacuous claim that satisfies the PercentMax/FixedMax
-	// choice group; matter.js uses the same placeholder.
+	// error. It is the smallest non-vacuous claim that satisfies the
+	// PercentMax/FixedMax choice group; matter.js uses the same placeholder.
 	accuracyFixedMax uint64 = 1
 )
 
@@ -207,7 +207,8 @@ var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement:
 // feature is required (matter.js OccupancySensingServer.ts:23-26 at
 // effbe2151 logs an error for a server without one), and matter.js's
 // server derives OccupancySensorTypeBitmap and OccupancySensorType from
-// these bits (OccupancySensingServer.ts:27-65 at effbe2151).
+// three of them, PIR, US and PHY, when the host leaves them unset
+// (OccupancySensingServer.ts:27-65 at effbe2151).
 func OccupancyFeatures(sel contract.OccupancySelection) uint32 {
 	f := uint32(sel.Detectors)
 	if f == 0 {
@@ -365,8 +366,9 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 		return s.optional(ctx, contract.ElectricalReadings.Voltage, 1000, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrActiveCurrnt:
 		// CURRENT is reported in milliamperes and the attribute is
-		// milliamperes (spec §2.13.6.5), so no scaling. Verified against the
-		// reference stack, which types it UnitOfElectricCurrent.MILLIAMPERE.
+		// milliamperes (spec §2.13.6.5), so no scaling: amperage-mA in
+		// matter.js's model (electrical-power-measurement.element.ts:58 at
+		// effbe2151).
 		return s.optional(ctx, contract.ElectricalReadings.Current, 1, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrFrequency:
 		if s.dc { // "[ALTC]": not served under DIRC
@@ -517,12 +519,12 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 const maxEnergyMilliWattHours = 1 << 62
 
 // whToMilliWattHours converts a reading in Wh to the attribute's mWh,
-// held to the Energy field's constraint "0 to 2^62" (R2-C2-wire-1454): a
-// negative reading serves 0, one above the bound the bound, so the
-// attribute and the bridge's CumulativeEnergyMeasured event (which reads
-// the attribute) never carry a value outside it. The bounds are exact in
-// float64, so nothing beyond int64 is converted (R2-P6-wire-1417). A NaN
-// reading is the caller's: it reads null.
+// held to the Energy field's constraint "0 to 2^62": a negative reading
+// serves 0, one above the bound the bound, so the attribute and the
+// bridge's CumulativeEnergyMeasured event (which reads the attribute)
+// never carry a value outside it. The bounds are exact in float64, so
+// nothing beyond int64 is converted. A NaN reading is the caller's: it
+// reads null.
 func whToMilliWattHours(wh float64) int64 {
 	return boundedInt64(wh*1000, 0, maxEnergyMilliWattHours)
 }
@@ -693,7 +695,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 	case attrConcMeasuredValue:
 		// Held to the advertised [MinMeasuredValue, MaxMeasuredValue]:
 		// MeasuredValue is "minMeasuredValue to maxMeasuredValue"
-		// (concentration-measurement.element.ts at effbe2151; W3-club1-08).
+		// (concentration-measurement.element.ts at effbe2151).
 		return concentrationValue(s.src.MatterFloatValue(ctx)), true
 	case attrConcMinMeasuredValue:
 		return float32(concMinMeasured), true
@@ -846,8 +848,8 @@ type PowerSourceConfig struct {
 	// [BatteryPercentRemaining] or [WiredSupply].
 	Supply PowerSupply
 	// Replaceability is the battery's BatReplaceability; the zero value is
-	// user-replaceable (R2-P6-doc-1465, decision 141). A [WiredSupply]
-	// serves no battery attribute and ignores it.
+	// user-replaceable. A [WiredSupply] serves no battery attribute and
+	// ignores it.
 	Replaceability contract.BatteryReplaceability
 }
 
@@ -1015,7 +1017,8 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		// one power source per bridged device endpoint, so the list is the
 		// single stamped endpoint. An unset (zero) endpoint reports the empty
 		// list, which Matter §11.7.7.32 permits as "unspecified".
-		// matter.js: power-source.element.ts EndpointList (0x001F).
+		// matter.js: power-source-cluster.element.ts:129-132 at effbe2151,
+		// EndpointList (0x001F).
 		if s.endpoint == 0 {
 			return []datatype.EndpointNumber{}, true
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package device_test
 
@@ -78,7 +78,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	}
 }
 
-// The four diagnostics features are the kit's server since phase 34
+// The four diagnostics features are the kit's server
 // (threadbr.DiagnosticsFeatures, chip's camera-app root FeatureMap 0x000F).
 func TestThreadBorderRouterServesTheFourCounts(t *testing.T) {
 	t.Parallel()

@@ -92,11 +92,11 @@ type demoWasher struct {
 	// stop channel of the goroutine counting it down while the cycle runs.
 	remaining uint32
 	ticking   chan struct{}
-	// countMu orders the countdown's writes (R2-P6-conc-2651): a tick
-	// checks that its goroutine is still the counting one and writes
-	// CountdownTime under it, and stopCountdown closes the goroutine under
-	// it, so no tick writes after stopCountdown returns — a Stop's null
-	// stays. Taken before mu.
+	// countMu orders the countdown's writes: a tick checks that its
+	// goroutine is still the counting one and writes CountdownTime under
+	// it, and stopCountdown closes the goroutine under it, so no tick
+	// writes after stopCountdown returns — a Stop's null stays. Taken
+	// before mu.
 	countMu sync.Mutex
 }
 
@@ -449,8 +449,9 @@ var _ rvcopdef.CommandHandler = (*demoVacuum)(nil)
 func newDemoVacuum(name string) *demoVacuum { return &demoVacuum{name: name} }
 
 // declarations declare the robot's RvcOperationalState — Pause, Resume and
-// GoHome; matter.js's RVC test node starts Stopped, in run mode Idle
-// (support/chip-testing/src/RvcTestInstance.ts) — and its two modes.
+// GoHome; it starts Stopped, in run mode Idle, where matter.js's RVC test node
+// starts Running in run mode Idle (support/chip-testing/src/RvcTestInstance.ts:292,
+// :304 at effbe2151) — and its two modes.
 func (v *demoVacuum) declarations() []device.Declaration {
 	state := func(id rvcopdef.OperationalStateEnum) rvcopdef.OperationalStateStruct {
 		return rvcopdef.OperationalStateStruct{OperationalStateId: id}
@@ -560,8 +561,9 @@ func (v *demoVacuum) operate(ctx context.Context, cmd datatype.CommandID) (rvcop
 
 // rvcRunChanger applies RvcRunMode changes as matter.js's RVC test node
 // does (TestRvcRunModeServer.changeToMode): Idle → Cleaning starts a run
-// (Running), Cleaning → Idle sends the robot home (SeekingCharger), and
-// Mapping cannot be entered while cleaning (InvalidInMode).
+// (Running), Cleaning → Idle sends the robot home (SeekingCharger), and the
+// third mode — Mapping here, FailureMode there — cannot be entered while
+// cleaning (InvalidInMode).
 type rvcRunChanger struct{ v *demoVacuum }
 
 func (c rvcRunChanger) ChangeToMode(ctx context.Context, newMode uint8) (status rvcrdef.ModeChangeStatus, text string, err error) {
@@ -654,8 +656,9 @@ func (v *demoVacuum) reportError(ctx context.Context, id rvcopdef.ErrorStateEnum
 	return d.RvcOperationalState().Set(ctx, rvcopdef.Patch{OperationalError: &rvcopdef.ErrorStateStruct{ErrorStateId: id}})
 }
 
-// reset is the rvc-app's Reset: Stopped, run mode Idle, no error — matter.js
-// RvcTestInstance "reset".
+// reset is the app pipe's Reset: Stopped, run mode Idle, no error. matter.js's
+// RvcTestInstance "reset" sets the same state and run mode and leaves the
+// error as it is (RvcTestInstance.ts:82-93 at effbe2151).
 func (v *demoVacuum) reset(ctx context.Context) error {
 	d := v.device()
 	if d == nil {
@@ -673,7 +676,8 @@ func (v *demoVacuum) reset(ctx context.Context) error {
 	return v.setState(ctx, rvcopdef.OperationalStateStopped)
 }
 
-// reportState is a dock report of the rvc-app's pipe — ChargerFound and
+// reportState is a dock report of the app pipe, whose commands are
+// connectedhomeip's (all-devices-app RvcOOBAccessor.cpp:89-108 at 043d5633) — ChargerFound and
 // Charging (Charging), Charged (Docked).
 func (v *demoVacuum) reportState(ctx context.Context, st rvcopdef.OperationalStateEnum) error {
 	if v.device() == nil {

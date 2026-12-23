@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -33,7 +33,7 @@ import (
 // watcher's goroutine, and what the case asserts — both hooks, in order,
 // and no third — is true only once that goroutine has finished:
 // synctest.Wait returns when it has, where a loop that left at the first
-// recorded hook read the list between the two (review II, R2-P0-rv-B05).
+// recorded hook read the list between the two.
 func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 	t.Parallel()
 	type rig struct {

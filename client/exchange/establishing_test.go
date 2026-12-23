@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -44,8 +44,8 @@ func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *secure
 // TestEstablishingSessionHoldsUntilActivated: a session registered before
 // its handshake finished decrypts what the peer sends but serves nothing
 // and is not listed until it is activated; then it delivers what it held,
-// at most maxHeldWhileEstablishing messages (owner decision 269,
-// BD-Matter-CASEClient-SessionBeforeSigma3).
+// at most maxHeldWhileEstablishing messages
+// (BD-Matter-CASEClient-SessionBeforeSigma3).
 func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

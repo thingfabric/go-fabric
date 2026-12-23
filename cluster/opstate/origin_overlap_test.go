@@ -40,10 +40,10 @@ func (h *overlapHost) HandleOperationalCommand(ctx context.Context, cmd opstate.
 	}
 }
 
-// TestACommandThatEndsKeepsAnotherCommandsOrigin (R2-P6-conc-1509): the
-// changes a command's handler makes are the command's, though another
-// command ended while it ran, and a report made without the command's
-// context is the host's, though the command still runs.
+// TestACommandThatEndsKeepsAnotherCommandsOrigin: the changes a
+// command's handler makes are the command's, though another command
+// ended while it ran, and a report made without the command's context
+// is the host's, though the command still runs.
 func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	t.Parallel()
 	h := &overlapHost{entered: make(chan struct{}), release: make(chan struct{})}

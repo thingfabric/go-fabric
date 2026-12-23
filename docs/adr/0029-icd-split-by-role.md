@@ -1,6 +1,6 @@
 # ADR 0029 — ICD state is split by role, and the ICD client has no transaction model
 
-- **Status**: Accepted (2026-10-25; brief CH, pull request 264)
+- **Status**: Accepted (2026-10-25; pull request 264)
 - **Date**: 2026-10-25
 - **Related**: [ADR 0020 — commissioner and controller role](./0020-commissioner-and-controller-role.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md),
@@ -40,10 +40,8 @@ on separate paths since ADR 0020.
   v0.12.0's migration guide); matter.js hosts have no such step because the
   behaviour state travels with the behaviour.
 - The transaction and interleaving groups of `IcdClientTest` are not
-  portable and are listed in the findings register with this ADR as the
-  reason; phase 25 ports what the network profiles make observable.
-- The ICD keys are sealed at rest since v0.12.1 (brief CJ 1.25; owner
-  decision 2026-10-25), as the DoorLock credentials are (`store/icd_cipher.go`,
+  portable and are listed in the findings register with this ADR as the reason; the controller work ports what the network profiles make observable.
+- The ICD keys are sealed at rest since v0.12.1 (owner decision 2026-10-25), as the DoorLock credentials are (`store/icd_cipher.go`,
   AES-128-GCM under the store-held key `icd_management.key`; `store.Upgrade`
   re-seals clear keys). matter.js keeps them in clear. No protocol change;
   `by_design` `BD-Matter-ICD-RegistrationsInStoreArea`.
@@ -60,8 +58,8 @@ on separate paths since ADR 0020.
 
 ## Amendment of 2026-12-09 — the ICD key is a secret setting
 
-PR D, review E14 (D3, issue 50). The third consequence's at-rest key,
-`icd_management.key`, is a `store.SecretSetting` since D3
+The third consequence's at-rest key,
+`icd_management.key`, is a `store.SecretSetting` now
 (`store/icd_cipher.go` (`SettingICDKey`)): a store made by
 `store.NewSealed` seals it as it seals every secret setting, the key
 declared secret where it is declared rather than on a list in the store.
@@ -70,6 +68,5 @@ the ICD keys in clear as nonvolatile behaviour state
 (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:777-792`
 at `db91886c`; the context above cites `:777-791` at `862ad75f`). The
 node's operational key, which this ADR does not cover, is behind
-`contract.OperationalKeystore` since PR D (D6,
-[ADR 0038](./0038-operational-keystore-port.md)); its default keeps it in
+`contract.OperationalKeystore` ([ADR 0038](./0038-operational-keystore-port.md)); its default keeps it in
 the store's identity rows, sealed when the store seals.

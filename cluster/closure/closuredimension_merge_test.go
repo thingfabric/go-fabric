@@ -37,10 +37,10 @@ func (p *latchingPanel) Step(ctx context.Context, d cd.StepDirectionEnum, n uint
 	return p.panel.Step(ctx, d, n, speed)
 }
 
-// TestACommandKeepsATargetFieldTheHostSetMeanwhile (R2-P6-conc-1585):
-// SetTarget and Step store the fields they set into TargetState as it is
-// after the handler, so a field the host set meanwhile and the command
-// did not name survives.
+// TestACommandKeepsATargetFieldTheHostSetMeanwhile: SetTarget and Step
+// store the fields they set into TargetState as it is after the handler,
+// so a field the host set meanwhile and the command did not name
+// survives.
 func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -94,8 +94,8 @@ func TestDimensionTellsTheHostsChangeFromTheCommands(t *testing.T) {
 	}
 }
 
-// TestDimensionStateIsCopiedDeep (decision 142): a state handed in or out
-// shares no field with the one the server holds.
+// TestDimensionStateIsCopiedDeep: a state handed in or out shares no
+// field with the one the server holds.
 func TestDimensionStateIsCopiedDeep(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))

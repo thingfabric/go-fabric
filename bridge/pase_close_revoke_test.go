@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -135,7 +135,7 @@ func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.Sessi
 // packages/protocol/src/protocol/ExchangeManager.ts:757-768 at effbe2151
 // observes and answers with
 // packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151
-// (#sendCloseSession) (F-b25ed960-56 (ii)).
+// (#sendCloseSession).
 func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 	t.Parallel()
 	t.Run("revoked over CASE", func(t *testing.T) {

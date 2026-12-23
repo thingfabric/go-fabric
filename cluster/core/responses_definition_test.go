@@ -20,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestCoreResponsesDecodeByTheirDefinitions (#121): every response a
+// TestCoreResponsesDecodeByTheirDefinitions: every response a
 // cluster/core server answers names its response command
 // (spec.ResponsePayload) and encodes what that command's generated
 // definition decodes.

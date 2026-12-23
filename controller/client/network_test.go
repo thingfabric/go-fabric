@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -253,10 +253,10 @@ func TestDefaultSubscription(t *testing.T) {
 		if v, _ := sn.node.Endpoint(1).Cluster(onoff.ClusterID).Decoded(onoff.AttrOnOff); v != true {
 			t.Fatal("the priming report was not applied")
 		}
-		// The report's hooks run on the node's job queue, off its exchange
-		// (W4-ctlim-04): the event arrives after the image changed, and
-		// SubscriptionAlive after the report's own hooks, the event among
-		// them (client_alive_order_parity_matterjs_test.go; matter.js
+		// The report's hooks run on the node's job queue, off its exchange: the
+		// event arrives after the image changed, and SubscriptionAlive after
+		// the report's own hooks, the event among them
+		// (client_alive_order_parity_matterjs_test.go; matter.js
 		// NetworkClient.ts:179-190 at effbe2151 emits subscriptionAlive once
 		// the whole update is read) — the wait is for both (issue 467).
 		waitUntil(t, "the priming report's event and the alive hook", func() bool {
@@ -273,7 +273,7 @@ func TestDefaultSubscription(t *testing.T) {
 		if len(events) != 1 || events[0].(basicinfo.StartUpEvent).SoftwareVersion != 3 || seeded != 1 || alive == 0 || !slices.Equal(status, []bool{true}) {
 			t.Fatalf("events %v seeded %d alive %d status %v", events, seeded, alive, status)
 		}
-		// The delivered event is in the node's history (G-C2, issue #388).
+		// The delivered event is in the node's history (issue #388).
 		if h := sn.node.EventHistory(0, 0); len(h) != 1 || h[0].Number != 7 || h[0].Decoded.(basicinfo.StartUpEvent).SoftwareVersion != 3 {
 			t.Fatalf("event history %+v, want StartUp 7", h)
 		}
@@ -283,7 +283,7 @@ func TestDefaultSubscription(t *testing.T) {
 
 		// The underlying subscription is lost: the replacement is refreshed.
 		// It lasted less than the retry schedule's first interval, so the
-		// replacement waits it (review II, R2-P6-fsm-2110).
+		// replacement waits it.
 		sn.reg.CloseForPeer(sn.reg.Active()[0].Peer())
 		hl.wait(t, client.Reconnecting)
 		again := sn.nextAdvancing(t)
@@ -300,7 +300,7 @@ func TestDefaultSubscription(t *testing.T) {
 		// The refreshed request keeps the default subscription's own event
 		// filter; the sustained subscription raises it past the event it
 		// delivered on the wire (ar above) — ClientNodeInteraction.ts:162-168,
-		// SustainedSubscription.ts:379-384 (W4-ctlim-05).
+		// SustainedSubscription.ts:379-384.
 		if len(seen) != 2 || len(seen[1].EventFilters) != 1 || seen[1].EventFilters[0].EventMin != 1 {
 			t.Fatalf("observed requests %d", len(seen))
 		}
@@ -444,11 +444,11 @@ func TestWriteAndInvokeForward(t *testing.T) {
 	})
 }
 
-// TestSustainedHostSubscriptionKeepsEventFilters (W4-ctlim-05): a host's
-// sustained subscription re-subscribes with its own event filters until it
-// delivered an event itself; the node-wide event cursor does not replace
-// them. Mirrors matter.js ClientNodeInteraction.ts:162-168 (refresh touches
-// the version filters only) and SustainedSubscription.ts:379-384.
+// TestSustainedHostSubscriptionKeepsEventFilters: a host's sustained
+// subscription re-subscribes with its own event filters until it delivered
+// an event itself; the node-wide event cursor does not replace them.
+// Mirrors matter.js ClientNodeInteraction.ts:162-168 (refresh touches the
+// version filters only) and SustainedSubscription.ts:379-384.
 func TestSustainedHostSubscriptionKeepsEventFilters(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -539,7 +539,7 @@ func (s *scripted) quiet(t *testing.T, d time.Duration) {
 // timeout (15.039 s) inside the same call whenever the sustain goroutine
 // armed them before Advance returned — the replacement failed before the
 // test's reply reached it (TestDefaultSubscription's "no transition to
-// Connected"; 3 of 400 under -race with the minute's step, phase 7).
+// Connected"; 3 of 400 under -race with the minute's step).
 func (s *scripted) nextAdvancing(t *testing.T) msg {
 	t.Helper()
 	for range 600 {
@@ -552,10 +552,10 @@ func (s *scripted) nextAdvancing(t *testing.T) msg {
 	return msg{}
 }
 
-// TestStopDuringInitialReadEstablishesNothing (W4-ctlim-09): a Stop while
-// a newly commissioned node's initial read runs leaves the node without a
-// default subscription — the sync re-checks the node after the read, and
-// a subscription that completes after the Stop closes. Mirrors matter.js
+// TestStopDuringInitialReadEstablishesNothing: a Stop while a newly
+// commissioned node's initial read runs leaves the node without a default
+// subscription — the sync re-checks the node after the read, and a
+// subscription that completes after the Stop closes. Mirrors matter.js
 // NetworkClient.ts:114-132 and :208-222 (isCurrent after subscribe).
 func TestStopDuringInitialReadEstablishesNothing(t *testing.T) {
 	t.Parallel()

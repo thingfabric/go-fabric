@@ -15,11 +15,10 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 )
 
-// TestEnergyStateIsHandedOutAsDeepCopies is the package's guard of
-// decision 142: an edit through a pointer or a list of what a getter
-// returned changes nothing the server serves. Before, Forecast() shared
-// the stored forecast's slots and CurrentPrice() its lists (review II,
-// R2-P6-err-1460's class).
+// TestEnergyStateIsHandedOutAsDeepCopies is a guard: an edit through a
+// pointer or a list of what a getter returned changes nothing the
+// server serves. Before, Forecast() shared the stored forecast's slots
+// and CurrentPrice() its lists.
 func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 	t.Parallel()
 	d, _ := newDEM(t, demPFRSet, &demHost{})

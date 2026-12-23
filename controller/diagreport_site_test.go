@@ -174,10 +174,9 @@ func TestPairingReportPasscodeMismatch(t *testing.T) {
 	}
 }
 
-// TestPairingReportHoldsNoSecret (concept v14 §D.3): a pairing with a
-// known passcode, a Wi-Fi password and a Thread dataset with its network
-// key and PSKc — and the fabric's IPK — leaves no trace of them in either variant of its report —
-// JSON or Markdown, the log capture included.
+// TestPairingReportHoldsNoSecret: a pairing with a known passcode, a Wi-Fi password and a Thread
+// dataset with its network key and PSKc — and the fabric's IPK — leaves no trace of them in
+// either variant of its report — JSON or Markdown, the log capture included.
 func TestPairingReportHoldsNoSecret(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)

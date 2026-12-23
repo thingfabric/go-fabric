@@ -36,13 +36,12 @@ func (s *erasingHook) DeleteSettings(ctx context.Context, keys ...store.SettingK
 	return err
 }
 
-// TestForgetErasesAfterTheEndpointLeftTheWire (review II, R2-P6-conc-2405,
-// N-finp-3): Forget erases what is stored under a key only after the
-// reassembly took its endpoint off the wire, so a controller's write
-// that arrives at the moment of the erasure — here a NodeLabel write,
-// stored through the endpoint's state — no longer reaches the endpoint
-// and stores nothing under the erased key; an Add of the key afterwards
-// starts without the old label.
+// TestForgetErasesAfterTheEndpointLeftTheWire: Forget erases what is
+// stored under a key only after the reassembly took its endpoint off the
+// wire, so a controller's write that arrives at the moment of the erasure
+// — here a NodeLabel write, stored through the endpoint's state — no
+// longer reaches the endpoint and stores nothing under the erased key; an
+// Add of the key afterwards starts without the old label.
 func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -97,15 +96,13 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	}
 }
 
-// TestForgetAndAddInOneBatchStartsNew (review II, R2-P6-conc-2405): a key
-// forgotten and added again in one batch is served after the erasure —
-// a fresh endpoint number and none of the forgotten device's stored
-// state — as a Forget and a later Add are. A part of the device added
-// again starts new with it: its number is fresh too, so nothing naming
-// the forgotten part's endpoint reaches the new device (R3-store-3702
-// repair, decision 560). That holds for a device removed before the
-// batch too, whose parts are then in its reservation, not in the set
-// (Fable N2 of the G5c diff read, decision 576).
+// TestForgetAndAddInOneBatchStartsNew: a key forgotten and added again in
+// one batch is served after the erasure — a fresh endpoint number and
+// none of the forgotten device's stored state — as a Forget and a later
+// Add are. A part of the device added again starts new with it: its
+// number is fresh too, so nothing naming the forgotten part's endpoint
+// reaches the new device. That holds for a device removed before the
+// batch too, whose parts are then in its reservation, not in the set.
 func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 	t.Parallel()
 	const partKey = "switch:1/light"
@@ -211,15 +208,14 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 	}
 }
 
-// TestForgetAndAddFormerPartKeyInOneBatch (review II, R2-C2-store-2401): a
-// batch that forgets a device and adds one whose own key or part key was
-// a part of the forgotten device serves the added device after the
-// erasure, as it serves a forgotten key added again: the erasure of the
-// forgotten tree does not take the served endpoint's record, so its
-// number holds across a later, unrelated reassembly and a controller's
-// write to it is stored. No endpoint serves the forgotten part's key once
-// the Forget ran, so a different new device may take it (decision 575,
-// which narrows 567's refusal to a key another endpoint still serves).
+// TestForgetAndAddFormerPartKeyInOneBatch: a batch that forgets a device
+// and adds one whose own key or part key was a part of the forgotten
+// device serves the added device after the erasure, as it serves a
+// forgotten key added again: the erasure of the forgotten tree does not
+// take the served endpoint's record, so its number holds across a later,
+// unrelated reassembly and a controller's write to it is stored. No
+// endpoint serves the forgotten part's key once the Forget ran, so a
+// different new device may take it.
 func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"

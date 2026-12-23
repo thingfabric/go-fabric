@@ -64,7 +64,7 @@ const (
 	// spends more than four bytes per element (34 bytes, 7 elements), so a
 	// CRL of real entries within maxCRLSize stays under maxCRLSize/4, and
 	// a body built only to multiply nodes is refused as malformed, like a
-	// nesting past derMaxDepth (review II, R2-C2-bound-1901).
+	// nesting past derMaxDepth.
 	derMaxNodes = maxCRLSize / 4
 )
 
@@ -84,7 +84,7 @@ const (
 // derNode is DerCodec's DerNode: the tag byte, the content, the elements
 // of a constructed node. A BIT STRING's content keeps its unused-bits
 // count as its first byte (bitString splits it off). The one decoder is
-// internal/der's, under its Lenient rules (review C #87).
+// internal/der's, under its Lenient rules.
 type derNode = der.Node
 
 var errDERTruncated = der.ErrTruncated
@@ -242,8 +242,7 @@ func canonicalName(name []byte) ([]string, error) {
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2240-2276).
 type crlParseResult struct {
-	// serials are the revoked serial numbers, the DER
-	// INTEGER content.
+	// serials are the revoked serial numbers, the DER INTEGER content.
 	serials serialSet
 	// issuer is the DER of the issuer Name, nil when absent.
 	issuer []byte

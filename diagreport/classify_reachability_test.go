@@ -156,7 +156,7 @@ func TestClassifyReachability(t *testing.T) {
 		}
 	}
 	if n, c := len(diagreport.NodeReachabilityCodes()), len(diagreport.ControllerReachabilityCodes()); n != 16 || c != 17 {
-		t.Errorf("%d node and %d controller codes, want 16 and 17 (concept v14 §7.7)", n, c)
+		t.Errorf("%d node and %d controller codes, want 16 and 17", n, c)
 	}
 }
 
@@ -219,8 +219,8 @@ func TestClassifyReachabilityEcosystem(t *testing.T) {
 }
 
 // TestReachabilityPublicLeaksNothing holds the public variant to the
-// secrets rule (concept v14 §5): the operational instance name, the node
-// ids, the remover's node id and the addresses never appear in it.
+// secrets rule: the operational instance name, the node ids, the
+// remover's node id and the addresses never appear in it.
 func TestReachabilityPublicLeaksNothing(t *testing.T) {
 	const (
 		instance = "5B7D20E4A1936CF8-1E94C3705DA62B8F"

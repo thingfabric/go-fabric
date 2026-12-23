@@ -12,7 +12,7 @@ import (
 // TestAddingASessionDoesNotWaitForTheNetwork: a session is added while the
 // discovery cache's connection does not take a query. The addresses the
 // adoption reads come without waiting for the send, and without the peer's
-// lock held across the read (review II, R2-P6-conc-2112).
+// lock held across the read.
 func TestAddingASessionDoesNotWaitForTheNetwork(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

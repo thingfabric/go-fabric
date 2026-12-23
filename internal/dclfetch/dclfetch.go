@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 // Package dclfetch refreshes the offline DCL trust set of
 // controller/dcl/snapshot from the ledger: the work of
@@ -7,10 +7,10 @@
 // files — the DER certificates, the SOURCE manifest and the vendor list —
 // in the form controller/dcl/snapshot loads.
 //
-// It is module-internal (review finding #175): refreshing the committed
-// snapshot is the maintainer's review step, not an embedder's operation;
-// an embedder reads the snapshot through controller/dcl/snapshot and asks
-// the ledger through package dcl.
+// It is module-internal: refreshing the committed snapshot is the
+// maintainer's review step, not an embedder's operation; an embedder
+// reads the snapshot through controller/dcl/snapshot and asks the ledger
+// through package dcl.
 package dclfetch
 
 import (

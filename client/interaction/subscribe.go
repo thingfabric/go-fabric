@@ -93,8 +93,7 @@ type SubscribeRequest struct {
 	// the error logged; a sustained subscription logs it, warning once,
 	// and keeps running. Mirrors matter.js's subscribe, whose updated
 	// rejection fails the establishment (ClientSubscribeTest.ts:1276-1332
-	// at effbe2151), and
-	// SustainedSubscription.#deliver
+	// at effbe2151), and SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
 	// Every callback that tells the caller something — Updated,
@@ -104,7 +103,7 @@ type SubscribeRequest struct {
 	// values of the host's handler hook, never those of the context
 	// Subscribe was called with, the priming report included, and no
 	// cancellation, so a callback cannot be cut off by the subscriber's
-	// own deadline (concept v15 §D, decision A6).
+	// own deadline.
 	Updated func(ctx context.Context, r *Report) error
 	// KeepaliveReceived is called for an empty report (Subscribe.ts:33-37).
 	KeepaliveReceived func(ctx context.Context)
@@ -130,8 +129,7 @@ type SustainOptions struct {
 	// [NoMaximumInterval] and [NoJitter] say "none" where zero cannot. Its
 	// Timeout and MaximumCount are not read: a sustained subscription is
 	// retried until it is closed. The merged schedule is taken as
-	// [clock.RetrySchedule] says (review II, R3-api-3580, owner decisions
-	// 562, 566).
+	// [clock.RetrySchedule] says.
 	Retries clock.RetrySchedule
 	// RefreshRequest rewrites the request before every attempt but the very
 	// first. A host uses it to change what a subscription asks for while it
@@ -165,7 +163,7 @@ func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return client
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
 // (packages/protocol/src/action/client/ClientInteraction.ts:1021-1195 at
-// effbe2151; review II, R2-P6-doc-2906):
+// effbe2151):
 //
 //   - a request without paths is refused, more paths than the provider's
 //     subscribePathsSupported only logged (ClientInteraction.ts:1024-1037);
@@ -183,7 +181,7 @@ func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return client
 //     SubscribeResponse (ClientInteraction.ts:1102); an attempt that fails
 //     is abandoned ([Interaction.abandonSubscription]); where the failure
 //     leaves open whether the peer has the subscription, its report is
-//     awaited and refused (ClientInteraction.ts:1103-1114);
+//     awaited and refused (ClientInteraction.ts:1104-1115);
 //     the subscription registered by (peer, id), with the maximum peer
 //     response time for the subscription processing time
 //     (ClientInteraction.ts:1117-1131) — its liveness timeout the
@@ -196,7 +194,7 @@ func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return client
 //
 // With a tracer the call is a matter.im.subscribe client span; a
 // sustained subscription's span ends with the call, and each of its
-// attempts is a span of its own (concept v16 §E).
+// attempts is a span of its own.
 func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub *Subscription, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
 	defer func() { endSubscribe(sp, sub, err) }()
@@ -252,7 +250,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	}
 	// The subscription joins the peer index and the active set in one
 	// registration, so no Close falls between the two and leaves a closed
-	// subscription in the active set (review II, R2-C2-conc-2101).
+	// subscription in the active set.
 	return c.subscribeOnce(ctx, sp, peer, req, req.exchangeOptions(), func(s *Subscription) {
 		c.subs.addPeer(s)
 		c.subs.addActive(s)
@@ -312,7 +310,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 		}
 	}()
 	// Fitted to the exchange's session, after the exchange chose it
-	// (InteractionMessenger.ts:1205-1223, W4-ctlim-11).
+	// (InteractionMessenger.ts:1205-1223).
 	payload, allFiltersSent, err := encodeFittingAll(subscribeRequest(im.SubscribeRequest{
 		KeepSubscriptions:  !req.ReplaceSubscriptions,
 		MinIntervalFloor:   uint16(floor / time.Second),   //nolint:gosec // bounded to 65535 s by Subscribe
@@ -335,7 +333,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 			!errors.Is(err, exchange.ErrRetransmissionLimit) && !errors.Is(err, exchange.ErrSessionClosed) && !isStatusError(err)
 		if awaitReport || m.reportAwaitsStatus {
 			abandoned = true
-			//nolint:contextcheck // the abandonment outlives the caller's ctx and ends with the interaction's closing (ClientInteraction.ts:1285-1300)
+			//nolint:contextcheck // the abandonment outlives the caller's ctx and ends with the interaction's closing (ClientInteraction.ts:1315-1330)
 			go func() {
 				defer m.close()
 				c.abandonSubscription(m, awaitReport)
@@ -348,7 +346,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	}
 	a := newAssembler(c.log)
 	a.report.Session = m.x.Session()
-	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error { //nolint:contextcheck // Updated gets the handler base, not the subscribe call's ctx (concept v15 §D, A6)
+	if err := readDataReports(ctx, c.log, m, nil, nil, func(rd *im.ReportData) error { //nolint:contextcheck // Updated gets the handler base, not the subscribe call's ctx
 		a.add(rd)
 		if !rd.MoreChunkedMessages && req.Updated != nil {
 			return req.Updated(c.subs.BaseContext(), a.report)

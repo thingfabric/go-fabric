@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -110,9 +110,9 @@ type fakeICDModes struct{ idle, active int }
 func (m *fakeICDModes) EnterIdleMode()     { m.idle++ }
 func (m *fakeICDModes) RequestActiveMode() { m.active++ }
 
-// TestICDStaleWindowDoesNothing holds R2-C2-conc-2603 (a): a window's end
-// that fired before a newer window re-armed the timer, or before stop,
-// neither moves the mode machine nor re-arms; the newest window's end does.
+// TestICDStaleWindowDoesNothing: a window's end that fired before a newer
+// window re-armed the timer, or before stop, neither moves the mode machine
+// nor re-arms; the newest window's end does.
 func TestICDStaleWindowDoesNothing(t *testing.T) {
 	var held heldTimers
 	modes := &fakeICDModes{}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/switch/SwitchServer.ts (matter.js) — pin lifts are followed function by function.
+
 // Package switchserver is the Matter Switch cluster server (0x003B), with
 // the behaviour of matter.js SwitchBaseServer
 // (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the
@@ -178,7 +180,7 @@ type Server struct {
 
 // positionSource is the Switch server's [specserver.Source]: it answers
 // CurrentPosition with the position the server reported last, so the
-// press logic, not the store, holds it (review #91, issue #768).
+// press logic, not the store, holds it (issue #768).
 type positionSource struct{ s *Server }
 
 func (p positionSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -198,8 +200,7 @@ func (p positionSource) value(attrID datatype.AttributeID) (any, bool) {
 // position it reported last — its Source, as MatterRead and StateOf answer
 // it — and every other attribute the stored one
 // ([specserver.Server.Value]). The press logic holds CurrentPosition, not
-// the store, so the promoted Value would answer the position of New
-// (review C6 N5).
+// the store, so the promoted Value would answer the position of New.
 func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := (positionSource{s}).value(attrID); ok {
 		return v, true
@@ -449,9 +450,9 @@ func (s *Server) setRawPositionLocked(ctx context.Context, position uint8) {
 // SetCurrentPosition reports a position the host debounced itself,
 // matter.js's write of `state.currentPosition` (#handleWrittenPosition
 // SwitchServer.ts:177-190, the currentPosition$Changed reactor :91). A
-// position outside the range is refused with
-// CONSTRAINT_ERROR (:86); an unchanged one changes nothing. ctx is the
-// host's, entered as [Server.SetRawPosition] enters it.
+// position outside the range is refused with CONSTRAINT_ERROR (:86); an
+// unchanged one changes nothing. ctx is the host's, entered as
+// [Server.SetRawPosition] enters it.
 func (s *Server) SetCurrentPosition(ctx context.Context, position uint8) error {
 	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
@@ -580,8 +581,8 @@ func (*Server) MatterStart(context.Context) error { return nil }
 
 // startTimer arms slot to run fn under s.mu after d, unless it is stopped
 // or re-armed first; the caller holds s.mu. fn decides under ctx — the
-// context of the input that armed the timer — entered (hostcall.Enter,
-// concept v15 A15): its host values, none of its request's.
+// context of the input that armed the timer — entered (hostcall.Enter):
+// its host values, none of its request's.
 func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duration, fn func(ctx context.Context)) {
 	slot.stop()
 	gen, armed := slot.gen, hostcall.Enter(ctx)
@@ -664,10 +665,9 @@ func (s *Server) neutral() uint8 {
 }
 
 // gesture emits one narrated event and, with move, writes position to
-// CurrentPosition; rawPosition follows it, so a
-// later position input is decided from there. An event the server does
-// not serve is not queued and answers [ErrEventNotServed]. Both are
-// delivered under ctx, entered.
+// CurrentPosition; rawPosition follows it, so a later position input is decided
+// from there. An event the server does not serve is not queued and answers
+// [ErrEventNotServed]. Both are delivered under ctx, entered.
 func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload any, position uint8, move bool) error {
 	ctx = hostcall.Enter(ctx)
 	var err error
@@ -689,5 +689,5 @@ func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload an
 	return err
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ swdef.Host = (*Server)(nil)

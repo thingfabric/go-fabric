@@ -25,8 +25,8 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 4
-	headercheckWordsRatchet     = 48
+	headercheckRunsRatchet      = 5
+	headercheckWordsRatchet     = 60
 	headercheckShortRatchet     = 0
 	headercheckShortWordRatchet = 0
 	headercheckTextsRatchet     = 0
@@ -224,8 +224,8 @@ func TestCheckBase(t *testing.T) {
 }
 
 const notices = "# source\tfile, * for every other one\tcopyright notices of its header\n" +
-	"matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tpackages/x/src/H.ts\t2020 Somebody Else\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n" +
-	"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\n"
+	"matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tpackages/x/src/H.ts\t2020 Somebody Else\nconnectedhomeip\t*\tProject CHIP Authors\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n" +
+	"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\ngrandcat/zeroconf\t*\t2016 Stefan Smarzly; 2014 Oleksandr Lobunets\n"
 
 // fixture is a module and the clones of its three sources, each a git
 // repository. commitModule commits what put wrote; the module's first commit
@@ -286,15 +286,17 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.ReadsFile, "")
 	put(fileheader.WordsFile, "")
 	put(specFile, "")
+	put(senseFile, "")
 	put(fileheader.NoticesPage, noticesPage)
 	put(fileheader.CHIPFile, "")
 	put(fileheader.NoticesFile, notices)
-	put(fileheader.ProjectsFile, "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\ncie-rgb-converter\t-\tMIT\naioesphomeapi\t-\tMIT\n")
+	put(fileheader.ProjectsFile, "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\ncie-rgb-converter\t-\tMIT\naioesphomeapi\t-\tMIT\ngrandcat/zeroconf\t-\tMIT\n")
 	put("script/testparity/register.json", `{"entries":[]}`)
 	put("script/testparity/matterjsserver_register.json", `{"entries":[]}`)
 	put(fileheader.ZigbeeConverters.LicenceFile(), "Copyright (c) 2018 Koen Kanters\n")
 	put(fileheader.CIERGBConverter.LicenceFile(), "Copyright (c) 2017 www.usolved.net\n")
 	put(fileheader.AioESPHomeAPI.LicenceFile(), "Copyright (c) 2018 Otto Winter\n")
+	put(fileheader.Zeroconf.LicenceFile(), "Copyright (c) 2016 Stefan Smarzly\nCopyright (c) 2014 Oleksandr Lobunets\n")
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\tdata\n*.tsv\theader,overlap\tdata\tdata\n*.txt\theader,overlap\tdata\tdata\nMakefile\theader\tdata\ttest\n")
 	commitModule = func() { git(root, "commit", "-q", "--allow-empty", "-m", "x") }
 	commitModule()

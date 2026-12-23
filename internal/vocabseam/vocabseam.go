@@ -5,8 +5,8 @@
 // runtime, cluster/specserver, reaches the unexported helpers of the model
 // vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6):
 // the held type of a relaxed constraint, the stored form of a value, the
-// element-id check of a definition,
-// the features-only view of a context and the probe of a Nullable.
+// element-id check of a definition, the features-only view of a context and the
+// probe of a Nullable.
 //
 // Direction of the edge: package cluster/spec installs every helper from
 // its init; cluster/specserver reads them once, at its own package

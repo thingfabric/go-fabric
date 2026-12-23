@@ -29,11 +29,10 @@ func packs(svc Service, host string) error {
 	return new(dns.Msg).Unpack(b)
 }
 
-// TestValidateAcceptsOnlyWhatPacks is the standing guard of
-// R2-C2-err-0252's class: Validate passes a Service only when its record
-// set packs, so a name that cannot go on the wire fails Publish instead
-// of publishing nothing. Each case is checked both ways — Validate's
-// verdict against the packer's.
+// TestValidateAcceptsOnlyWhatPacks is a standing guard: Validate passes
+// a Service only when its record set packs, so a name that cannot go on
+// the wire fails Publish instead of publishing nothing. Each case is
+// checked both ways — Validate's verdict against the packer's.
 func TestValidateAcceptsOnlyWhatPacks(t *testing.T) {
 	base := func() Service {
 		return Service{
@@ -85,7 +84,7 @@ func TestValidateAcceptsOnlyWhatPacks(t *testing.T) {
 }
 
 // TestPublishRefusesUnpackableHost: the Responder's own host-name
-// override is held to the same rule as the Service's. R2-C2-err-0252.
+// override is held to the same rule as the Service's.
 func TestPublishRefusesUnpackableHost(t *testing.T) {
 	svc := Service{
 		InstanceName: "9C71D38FBE48F2E5-0000000012345678",

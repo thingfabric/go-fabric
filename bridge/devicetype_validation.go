@@ -37,7 +37,7 @@ import (
 // and which endpoints were served: that Reassemble judges every endpoint
 // as an addition, so in strict mode it refuses a new violation on an
 // endpoint already served, which strict otherwise refuses only where an
-// addition may have caused it (review II, R2-P6-api-0611).
+// addition may have caused it.
 func (b *Bridge) SetDeviceTypeValidation(mode endpoint.DeviceTypeValidationMode) {
 	b.mu.Lock()
 	b.deviceTypes = endpoint.NewDeviceTypeValidator(mode)

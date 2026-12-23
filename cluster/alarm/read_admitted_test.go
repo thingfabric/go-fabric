@@ -14,10 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReadServesOnlyDefinedEnumValues (R2-C2-wire-1553): a host value
-// outside an attribute's enum never goes on the wire. The last defined
-// value the host reported is served, the first value of the enum before
-// any.
+// TestReadServesOnlyDefinedEnumValues: a host value outside an
+// attribute's enum never goes on the wire. The last defined value the
+// host reported is served, the first value of the enum before any.
 func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	t.Parallel()
 	d := &device{}

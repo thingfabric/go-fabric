@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -16,7 +16,7 @@ import (
 // basic-information-validators.ts:32-40 at effbe2151 (validateBasicInfoAttributes,
 // which the bridged server runs): a vendorId that is set and 0 or above
 // 0xfff4, and a productId of 0, are an ImplementationError — refused, not
-// warned (W2-D5c).
+// warned.
 func TestParityMatterJS_BridgedIdentityIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

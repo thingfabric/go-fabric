@@ -17,7 +17,7 @@ package im
 // WriteResponse; the attribute data before it in the request were written.
 // A dispatcher refuses it for every server: no cluster server receives it.
 //
-// Mirrors matter.js AttributeWriteResponse.ts:429, :454-459 and
+// Mirrors matter.js AttributeWriteResponse.ts:436, :454-455, :470 and
 // InteractionMessenger.ts:439-473: a value the attribute's schema cannot
 // decode (TlvNumber.ts:124-131, TlvObject.ts:205-207) is not a per-path
 // status; the write interaction is answered StatusResponse FAILURE.

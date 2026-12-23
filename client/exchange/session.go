@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/session/NodeSession.ts (matter.js) — pin lifts are followed function by function.
+
 package exchange
 
 import (
@@ -239,7 +241,8 @@ func (s *Session) Parameters() sessionparams.Parameters {
 }
 
 // ReportedParameters is what the peer reported in the handshake, nil when
-// it reported nothing — matter.js NodeSession reportedSessionParameters.
+// it reported nothing — matter.js
+// NodeSession.reportedParameters (NodeSession.ts:189-195).
 func (s *Session) ReportedParameters() *sessionparams.Parameters {
 	if s.reported == nil {
 		return nil
@@ -254,9 +257,9 @@ func (s *Session) ReportedParameters() *sessionparams.Parameters {
 // when the responder's parameters arrive (PaseClient.ts:163-165,
 // CaseClient.ts:245-247). The peer has not authenticated when it states
 // them, so each interval is clamped to
-// [sessionparams.MaxUnauthenticatedInterval] — ahead of matter.js (review
-// II, owner decision 45); the secure session the handshake establishes
-// takes the parameters as stated.
+// [sessionparams.MaxUnauthenticatedInterval] — ahead of matter.js; the
+// secure session the handshake establishes takes the parameters as
+// stated.
 //
 // It is state, not an event, and bound late on purpose: the parameters
 // arrive inside the handshake that runs on the session (Sigma1, Sigma2,
@@ -283,7 +286,7 @@ func (s *Session) SetTimingParameters(p sessionparams.Parameters) {
 func (s *Session) CaseAuthenticatedTags() []uint32 { return append([]uint32(nil), s.cats...) }
 
 // AttestationChallenge is the attestation challenge the session keys
-// yielded (the third 16 bytes of the key schedule; NodeSession.ts:88).
+// yielded (the third 16 bytes of the key schedule; NodeSession.ts:88-98).
 func (s *Session) AttestationChallenge() []byte {
 	return append([]byte(nil), s.attestationChallenge...)
 }
@@ -311,8 +314,8 @@ func (s *Session) CreatedAt() time.Time { return s.createdAt }
 
 // IsPeerActive reports whether the peer sent a message within its active
 // threshold — matter.js Session.ts:150-152. The unsecured session of an
-// initiator starts idle (UnsecuredSession.ts:30), a secure one active
-// (NodeSession.ts:119).
+// initiator starts idle (UnsecuredSession.ts:36), a secure one active
+// (NodeSession.ts:130).
 func (s *Session) IsPeerActive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -446,7 +449,7 @@ func (s *Session) IsPeerLost() bool {
 // Closing is closed once the session begins to close — [Session.Close],
 // [Manager.CloseSession], a peer loss or its outbound counter nearing
 // exhaustion ([Session.IsClosing]) — matter.js Session.closing
-// (Session.ts:70, emitted at :299), which a peer watches to drop the
+// (Session.ts:71, emitted at :311), which a peer watches to drop the
 // session (Peer.ts:169-174).
 func (s *Session) Closing() <-chan struct{} { return s.closing }
 
@@ -475,7 +478,7 @@ func (s *Session) markClosing() {
 // marked lost, the manager's PeerLost hook is called, every exchange on it
 // is aborted with cause, and it is closed without a CloseSession on the
 // wire. Mirrors matter.js NodeSession.ts:412-415 (handlePeerLoss) and
-// :438-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
+// :450-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
 // a session already closed or lost.
 func (s *Session) HandlePeerLoss(cause error) { s.handlePeerLoss(cause, nil) }
 
@@ -537,7 +540,7 @@ func (s *Session) closeIfDeferred() {
 	s.mu.Lock()
 	ready := s.deferredClose && len(s.exchanges) == 0
 	if ready {
-		// Cleared first, as NodeSession.ts:388 does: the CloseSession's own
+		// Cleared first, as NodeSession.ts:459 does: the CloseSession's own
 		// exchange ends before the session closes.
 		s.deferredClose = false
 	}
@@ -554,13 +557,13 @@ func (s *Session) closeIfDeferred() {
 
 // addExchange adds x unless the session is closed, released or lost: a
 // close that took its snapshot of the exchanges to abort before x arrived
-// would never abort it (review II, R2-P6-conc-1809), and neither would the
-// snapshot a peer loss takes ([Session.handlePeerLoss]) — an exchange
-// added after it would hold a lost session open and wait out its own
-// retransmissions on it. The check and the add are one step under s.mu,
-// the lock closeWith sets closed under, handlePeerLoss sets peerLost
-// under and [Manager.releaseInbound] marks a released session under: what
-// came before the loss is in its snapshot, what comes after is refused.
+// would never abort it, and neither would the snapshot a peer loss takes
+// ([Session.handlePeerLoss]) — an exchange added after it would hold a
+// lost session open and wait out its own retransmissions on it. The check
+// and the add are one step under s.mu, the lock closeWith sets closed
+// under, handlePeerLoss sets peerLost under and [Manager.releaseInbound]
+// marks a released session under: what came before the loss is in its
+// snapshot, what comes after is refused.
 //
 // The refusal of a lost session follows connectedhomeip, which creates no
 // exchange on a session that is not active (src/messaging/ExchangeMgr.cpp:115-129,
@@ -733,11 +736,11 @@ func (s *Session) completeEstablishment() bool {
 // after the session became established and before the per-peer cap's
 // eviction it sets off, so whoever onEstablished hands the session to
 // holds it before the establishment's eviction and before the
-// establishing call returns (F-b25ed960-44) — an order inside that call,
-// not a state other goroutines can rely on: the session reads as
-// established before onEstablished ran. matter.js's established event
-// adds the session to the established set, whose added observer adopts it
-// into its peer, and queues the eviction
+// establishing call returns — an order inside that call, not a state
+// other goroutines can rely on: the session reads as established before
+// onEstablished ran. matter.js's established event adds the session to
+// the established set, whose added observer adopts it into its peer, and
+// queues the eviction
 // (packages/protocol/src/session/NodeSession.ts:241-251,
 // packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
 // packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).

@@ -20,12 +20,11 @@ import (
 )
 
 // TLSConfig mounts TlsCertificateManagement and TlsClientManagement on
-// endpoint 0 (brief 26-A3, owner decision 2026-10-28): connectedhomeip
-// serves both on the root endpoint only (its example delegates refuse any
-// other than kRootEndpointId, tls-certificate-management-instance.cpp:261 of the
-// all-clusters-app at 043d5633), and RootNode
-// lists them as optional. The node hands their lookups to every
-// PushAvStreamTransport server of its topology whose declaration names
+// endpoint 0: connectedhomeip serves both on the root endpoint only (its example
+// delegates refuse any other than kRootEndpointId,
+// tls-certificate-management-instance.cpp:261 of the all-clusters-app at
+// 043d5633), and RootNode lists them as optional. The node hands their lookups
+// to every PushAvStreamTransport server of its topology whose declaration names
 // none (cluster/camera PushTransport.AttachTLS), as chip's codegen wires the two
 // TLS delegates into the push transport (src/app/clusters/
 // push-av-stream-transport-server/CodegenIntegration.cpp:140-165).
@@ -59,8 +58,8 @@ const (
 )
 
 // capacityErrors refuses a capacity the cluster/tls constructors would
-// refuse at New, so Validate reports it as [ErrInvalidConfig] (review II,
-// R2-P6-api-2452); 0 is the default and valid.
+// refuse at New, so Validate reports it as [ErrInvalidConfig]; 0 is the
+// default and valid.
 func (t *TLSConfig) capacityErrors() []error {
 	var errs []error
 	for _, f := range []struct {
@@ -117,18 +116,17 @@ func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertifi
 }
 
 // tlsLevelErrors refuses [Config].TLS under surface policies whose level
-// does not have both TLS clusters, or that refuse them (review II,
-// R4-doc-4754, owner decision 656). Each cluster is judged as the root
-// judges it once built ([rootClusterElement], host-declared). Below
-// 1.5.1 the level policy does not remove them — the RootNode device type
-// may mandate them at the pin, so the root keeps them "mandatory at pin
-// (absent at level …)" — but a node that composes at such a level would
-// serve two clusters its level does not know; the TLS configuration is
-// refused instead, before anything is built. Policies whose level is
-// invalid are left to their own check. The arm for policies that remove
-// a cluster is a guard only: both are judged mandatory, so
-// [surface.Evaluate] keeps them against a Remove and the arm does not
-// fire at this pin.
+// does not have both TLS clusters, or that refuse them. Each cluster is
+// judged as the root judges it once built ([rootClusterElement],
+// host-declared). Below 1.5.1 the level policy does not remove them —
+// the RootNode device type may mandate them at the pin, so the root
+// keeps them "mandatory at pin (absent at level …)" — but a node that
+// composes at such a level would serve two clusters its level does not
+// know; the TLS configuration is refused instead, before anything is
+// built. Policies whose level is invalid are left to their own check.
+// The arm for policies that remove a cluster is a guard only: both are
+// judged mandatory, so [surface.Evaluate] keeps them against a Remove
+// and the arm does not fire at this pin.
 func (c *Config) tlsLevelErrors() []error {
 	if c.TLS == nil || c.Surface.Validate() != nil {
 		return nil

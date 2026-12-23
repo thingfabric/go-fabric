@@ -13,7 +13,7 @@ import (
 // TestDeviceTypeAccessorsReturnCopies holds the device-type accessors to
 // the rule AttributeFabricScope follows: what they return is the caller's
 // own, so a caller's change does not alter the module's tables for the
-// whole process (review II, R2-P6-api-1316).
+// whole process.
 func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 	t.Parallel()
 	const dimmableLight datatype.DeviceTypeID = 0x0101

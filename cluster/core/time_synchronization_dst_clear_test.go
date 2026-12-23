@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -37,11 +37,11 @@ func (s *refusingSettings) SetSetting(_ context.Context, k store.SettingKey, v s
 	return nil
 }
 
-// TestSetDSTOffsetEmptyStoreFailureIsConstraintError (R3-store-3151):
-// SetDSTOffset with an empty list whose store write fails answers
-// CONSTRAINT_ERROR, as its non-empty branch does, and reports nothing;
-// the list is emptied in memory before the store, as chip's ClearDSTOffset
-// (by_design BD-chip-TimeSync-StateBeforePersist).
+// TestSetDSTOffsetEmptyStoreFailureIsConstraintError: SetDSTOffset with an
+// empty list whose store write fails answers CONSTRAINT_ERROR, as its
+// non-empty branch does, and reports nothing; the list is emptied in
+// memory before the store, as chip's ClearDSTOffset (by_design
+// BD-chip-TimeSync-StateBeforePersist).
 func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -23,13 +23,13 @@ func (h heldSource) MatterAttribute(_ context.Context, attrID datatype.Attribute
 }
 
 // newHeld builds the specserver.Server a self-held server that keeps its own
-// state routes MatterInvoke through with [specserver.InvokeHeld] (review II,
-// decision 154): its instance is the server's, its reads are read's, and
-// every request command of the definition is handed to invoke — the
-// server's own logic, which runs when the host registered no handler. The
-// response is checked with the server's attributes resolving the names
-// their conformance takes; the request's model check is the endpoint
-// dispatcher's ([specserver.CheckRequest], decision 339).
+// state routes MatterInvoke through with [specserver.InvokeHeld]: its
+// instance is the server's, its reads are read's, and every request command
+// of the definition is handed to invoke — the server's own logic, which runs
+// when the host registered no handler. The response is checked with the
+// server's attributes resolving the names their conformance takes; the
+// request's model check is the endpoint dispatcher's
+// ([specserver.CheckRequest]).
 func newHeld(def *spec.Cluster, opts specserver.Selection, read func(datatype.AttributeID) (any, bool), invoke func(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error)) (*specserver.Server, error) {
 	// Every command id of the definition: a response id is never
 	// dispatched (the instance accepts requests only), and one that shares

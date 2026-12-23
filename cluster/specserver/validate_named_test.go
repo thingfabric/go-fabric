@@ -20,7 +20,7 @@ type namedEpoch uint32
 // named scalar type to the same answer as the host's Set and CheckWrite:
 // the value is judged by its underlying kind. Before, ValidateWrite judged
 // the named type itself and answered CONSTRAINT_ERROR "outside 0..N" for a
-// value Set and CheckWrite accept (review II, R2-P6-api-1309).
+// value Set and CheckWrite accept.
 func TestValidateWriteUnwrapsANamedScalar(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})

@@ -28,12 +28,12 @@ func returnsWithin(d time.Duration, fn func()) bool {
 	}
 }
 
-// TestBitRateSearchTerminatesBelowZero (review II, R2-P6-bound-2250): the
-// bit rate halvings and the window search's step after an unservable
-// refusal terminate for every floor, also a negative one — the value a
-// uint32 bit rate at or above 2^31 had once converted to int on a 32-bit
-// build — and for a floor of 0. Before, bitRateSteps halved to 0 and
-// looped there forever, under the endpoint lock.
+// TestBitRateSearchTerminatesBelowZero: the bit rate halvings and the
+// window search's step after an unservable refusal terminate for every
+// floor, also a negative one — the value a uint32 bit rate at or above
+// 2^31 had once converted to int on a 32-bit build — and for a floor of
+// 0. Before, bitRateSteps halved to 0 and looped there forever, under the
+// endpoint lock.
 func TestBitRateSearchTerminatesBelowZero(t *testing.T) {
 	t.Parallel()
 	for _, floor := range []int{math.MinInt32, -1, 0} {
@@ -62,11 +62,10 @@ func TestBitRateSearchTerminatesBelowZero(t *testing.T) {
 	}
 }
 
-// TestUint32ValuesSaturateAtTheIntCeiling (review II, R2-P6-bound-2250): a
-// camera's uint32 value becomes an int saturated at the build's int
-// ceiling, never a negative one: on a 32-bit build (ceiling 2^31−1) a bit
-// rate of 2^31 reads as 2^31−1. The 32-bit ceiling is passed in, so the
-// rule is held on every build.
+// TestUint32ValuesSaturateAtTheIntCeiling: a camera's uint32 value becomes
+// an int saturated at the build's int ceiling, never a negative one: on a
+// 32-bit build (ceiling 2^31−1) a bit rate of 2^31 reads as 2^31−1. The
+// 32-bit ceiling is passed in, so the rule is held on every build.
 func TestUint32ValuesSaturateAtTheIntCeiling(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -90,11 +89,11 @@ func TestUint32ValuesSaturateAtTheIntCeiling(t *testing.T) {
 	}
 }
 
-// TestPixelArithmeticIsInt64 (review II, R2-P6-bound-2251): a frame's area
-// and the encoded pixel rates are int64, so neither wraps on a 32-bit
-// build: 65535×65535 is 4 294 836 225, five 3840×2160 streams at 60 fps
-// commit 2 488 320 000 pixels per second, and a scaled frame keeps its
-// budget. Before, both were int and wrapped past 2^31−1 there.
+// TestPixelArithmeticIsInt64: a frame's area and the encoded pixel rates
+// are int64, so neither wraps on a 32-bit build: 65535×65535 is 4 294 836
+// 225, five 3840×2160 streams at 60 fps commit 2 488 320 000 pixels per
+// second, and a scaled frame keeps its budget. Before, both were int and
+// wrapped past 2^31−1 there.
 func TestPixelArithmeticIsInt64(t *testing.T) {
 	t.Parallel()
 	// Compared with an int64, so an int area does not compile.
@@ -117,11 +116,11 @@ func TestPixelArithmeticIsInt64(t *testing.T) {
 	}
 }
 
-// TestRequestedResolutionIsAtLeastOne (review II, R2-P6-doc-2252): the
-// requested size is never larger than the source on a side the source
-// states above 0, and at least 1 on each side — so a side of 0 is asked
-// for as 1, as the comment states. Before, the comment said "never larger
-// than available" without the exception.
+// TestRequestedResolutionIsAtLeastOne: the requested size is never larger
+// than the source on a side the source states above 0, and at least 1 on
+// each side — so a side of 0 is asked for as 1, as the comment states.
+// Before, the comment said "never larger than available" without the
+// exception.
 func TestRequestedResolutionIsAtLeastOne(t *testing.T) {
 	t.Parallel()
 	if got := requestedResolution(resolution{0, 480}, &resolutionTarget{width: 320}); got != (resolution{1, 480}) {

@@ -188,7 +188,7 @@ func TestBindingIntegrationParityMatterJS(t *testing.T) {
 }
 
 // TestBindingIntegrationGroupSendsParityMatterJS ports the describe
-// "Binding integration, group sends" (BindingIntegrationTest.ts:602-857).
+// "Binding integration, group sends" (BindingIntegrationTest.ts:639-894).
 func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	holdSite(t)
 
@@ -329,7 +329,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 
 	// BindingIntegrationTest.ts:875-893. Here a group invoke cannot name an endpoint at all:
 	// GroupTarget.Invoke takes the request alone, which names the cluster
-	// and the command (review #48), so the refusal is the compiler's.
+	// and the command, so the refusal is the compiler's.
 	t.Run("refuses a group invoke that names an endpoint", func(t *testing.T) {
 		m, ok := reflect.TypeFor[binding.GroupTarget]().MethodByName("Invoke")
 		if !ok {

@@ -1,7 +1,6 @@
 # ADR 0016 — Assembled topologies are validated against their device types, as matter.js validates a server node
 
-- **Status**: Accepted. Note (2026-11-02, review 2026-11 W6-doc-24): since
-  brief CT, `strict` refuses a new violation only where an addition may
+- **Status**: Accepted. Note (2026-11-02): `strict` now refuses a new violation only where an addition may
   have caused it — the added endpoint and its descendants, its ancestors
   and its siblings — as matter.js refuses only at construction
   (`DeviceTypeConformanceService.ts:295`, `:525-619` at `862ad75f`); a new
@@ -10,7 +9,7 @@
   [Host ports](../guides/ports.md) has the current rule, and
   `endpoint/devicetype_validation.go` (`DeviceTypeValidationStrict`) is the
   authority.
-  Note (2026-11-18, review II, R2-P6-doc-3082, -3302, -3316): since
+  Note (2026-11-18): since
   [ADR 0031](./0031-ble-and-wifi-provisioning-on-the-device-side.md)
   CustomNetworkConfig holds only without commissioning over BLE (`endpoint/devicetype_validation.go`, `assembledNodeConditions`;
   `Topology.CommissionsOverBLE`), as matter.js derives it
@@ -156,7 +155,7 @@ fails when an entry goes stale.
 
 ## Amendment of 2026-12-09 — the event list comes from the server's description
 
-PR D, review K8. The decision reads an endpoint's event list from
+The decision reads an endpoint's event list from
 "`contract.ClusterEventLister`". That capability was removed in `v0.36.0`
 (`CHANGELOG.md` [0.36.0], the server contract): every cluster server
 describes itself in one value, and the validator reads the events from it

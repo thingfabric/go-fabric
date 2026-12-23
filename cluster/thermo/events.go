@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — pin lifts are followed function by function.
+
 package thermo
 
 import (
@@ -266,9 +268,8 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 // new topology. A server [ThermostatServer.MatterClose] stopped comes
 // back here — a reassembly that puts the same object back — and its
 // suggestions are re-evaluated and the timer armed from the state, as a
-// [ThermostatServer.ReevaluateSuggestions] does (review II,
-// R2-P1-dr-rest-03). The first call
-// also re-evaluates the suggestions or the override a start restored, as
+// [ThermostatServer.ReevaluateSuggestions] does. The first call also
+// re-evaluates the suggestions or the override a start restored, as
 // matter.js does when the node comes online (#nodeOnline,
 // ThermostatServer.ts:391-400 at effbe2151).
 //
@@ -307,7 +308,7 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // RunningModeChange event. Off is always accepted, Cool needs COOL and Heat
 // HEAT; anything else is ConstraintError, as chip's
 // ThermostatClusterBase::SetRunningMode refuses it
-// (ThermostatClusterBase.cpp:213-252 at 043d5633). A server that does not
+// (ThermostatClusterBase.cpp:216-252 at 043d5633). A server that does not
 // serve the attribute refuses with UnsupportedAttribute.
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.
@@ -348,8 +349,7 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 // RunningModeChange through emitChanges. Auto and the other modes leave
 // it to the host ([ThermostatServer.SetThermostatRunningMode]). Mirrors
 // matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1645,
-// :1653-1665 at effbe2151 (#handleSystemModeChange on systemMode$Changed;
-// W3-clua1-01).
+// :1653-1665 at effbe2151 (#handleSystemModeChange on systemMode$Changed).
 func (s *ThermostatServer) followSystemModeLocked(mode tdef.SystemModeEnum) bool {
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
 		return false
@@ -406,7 +406,7 @@ type localTempEvent struct {
 	timer clock.Timer
 	gen   uint64
 	// ctx is the context the timer's report goes out under: the change
-	// that armed it, entered (hostcall.Enter, concept v15 A15; the changes it reports name OriginCommand themselves).
+	// that armed it, entered (hostcall.Enter; the changes it reports name OriginCommand themselves).
 	ctx context.Context
 	// started is set by the first SetEndpoint.
 	started bool
@@ -501,10 +501,9 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 // report always stops first; a change that is not significant leaves
 // nothing pending; a significant one is reported when 60 s passed since
 // the last report (or there was none), else a timer waits for the rest of
-// the window. Mirrors matter.js
-// ThermostatServer.ts:2199-2221 at effbe2151 (#handleLocalTemperatureChange).
-// A deferred report goes out under ctx entered, its origin kept
-// (hostcall.Enter): it outlives the change.
+// the window. Mirrors matter.js ThermostatServer.ts:2199-2221 at effbe2151
+// (#handleLocalTemperatureChange). A deferred report goes out under ctx
+// entered, its origin kept (hostcall.Enter): it outlives the change.
 func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *int16) bool {
 	lt := &s.ltEvent
 	if lt.timer != nil {
@@ -558,8 +557,8 @@ func (s *ThermostatServer) localTemperatureTimerFired(gen uint64) {
 // significantLocalTemperatureLocked reports whether v differs
 // significantly from the last reported value: a switch between null and a
 // value whatever the threshold, else a difference of at least the
-// threshold. Mirrors matter.js
-// ThermostatServer.ts:2237-2243 at effbe2151 (#isSignificantLocalTemperatureChange).
+// threshold. Mirrors matter.js ThermostatServer.ts:2237-2243 at effbe2151
+// (#isSignificantLocalTemperatureChange).
 func (s *ThermostatServer) significantLocalTemperatureLocked(v *int16) bool {
 	reported := s.ltEvent.reported
 	if v == nil || reported == nil {

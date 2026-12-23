@@ -5,6 +5,8 @@
 
 // Structure: parallel to packages/model/src/logic/device-types/DeviceTypeConformance.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/model/src/logic/device-types/ResolvedEndpoint.ts (matter.js) — pin lifts are followed function by function.
+
 package endpoint
 
 import (
@@ -109,13 +111,11 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 	listed := map[datatype.DeviceTypeID]bool{}
 	for _, id := range p.facts.deviceTypeIDs(ep) {
 		// An unknown device type has no requirements here. A repeated one
-		// counts once —
-		// toward Base's Duplicate condition, where matter.js tallies each
-		// endpoint's application device types as a set
+		// counts once — toward Base's Duplicate condition, where matter.js
+		// tallies each endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
-		// effbe2151), and in what the endpoint is judged against (review II,
-		// R2-P6-par-0660).
+		// effbe2151), and in what the endpoint is judged against.
 		if dt, ok := p.l.m.deviceTypes[id]; ok && !listed[id] {
 			listed[id] = true
 			r.deviceTypes = append(r.deviceTypes, dt)
@@ -407,10 +407,9 @@ type dtScopeConditions struct {
 	nodeConditions map[string]bool
 	// unknownNodeConditions are the network-interface conditions the scope
 	// cannot answer yet: a NetworkCommissioning server's FeatureMap has not
-	// arrived, and no other server establishes them (review II,
-	// R2-P6-err-0661). A conformance naming one is left conditional, as a
-	// requirement nested in a cluster whose FeatureMap is unknown is
-	// ([ClusterShape]).
+	// arrived, and no other server establishes them. A conformance naming
+	// one is left conditional, as a requirement nested in a cluster whose
+	// FeatureMap is unknown is ([ClusterShape]).
 	unknownNodeConditions map[string]bool
 	underived             map[datatype.EndpointNumber]map[string]bool
 	assertions            map[datatype.EndpointNumber][]dtAssertion
@@ -669,13 +668,12 @@ type dtContext struct {
 
 // check is the whole judgement of one endpoint. Two device types may find the
 // same fault: the first one's report is kept, and Base, judged last, adds only
-// what is new (DeviceTypeConformance.check).
-// judged is check for an endpoint in a node scope, and nothing for one no
-// node endpoint is above: matter.js's service judges the endpoints of a
-// node scope and leaves any other unjudged
-// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484
-// at effbe2151, #judge). check judges any endpoint, as
-// DeviceTypeConformance.check does.
+// what is new (DeviceTypeConformance.check). judged is check for an endpoint in
+// a node scope, and nothing for one no node endpoint is above: matter.js's
+// service judges the endpoints of a node scope and leaves any other unjudged
+// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484 at
+// effbe2151, #judge). check judges any endpoint, as DeviceTypeConformance.check
+// does.
 func (p *dtPass) judged(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	if _, ok := p.nodeEndpointOf(ep); !ok {
 		return nil

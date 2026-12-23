@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation_test
 
@@ -15,10 +15,9 @@ import (
 // PAI whose ProductID is not the DAC's and — with a clock in the Context —
 // a DAC past its notAfter are error findings: Validate returns no error,
 // the commissioner's policy decides, and an error finding withholds the
-// attested pair (owner decision 119). Ahead of matter.js, whose validator
-// compares product ids only against the Certification Declaration and
-// judges validity at the DAC's notBefore (review II, R2-P6-par-1804,
-// R2-P6-par-1805, owner decision 193).
+// attested pair. Ahead of matter.js, whose validator compares product ids
+// only against the Certification Declaration and judges validity at the
+// DAC's notBefore.
 func TestStricterDeviceChecksAreErrorFindings(t *testing.T) {
 	t.Parallel()
 	pid := func(v uint16) *uint16 { return &v }

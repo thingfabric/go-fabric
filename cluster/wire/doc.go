@@ -7,5 +7,5 @@
 //
 // The application clusters' request, response, attribute and event types
 // are the generated ones of cluster/spec/<cluster>; their identifiers,
-// enums and payload structs no longer have a second copy here (E8).
+// enums and payload structs no longer have a second copy here.
 package wire

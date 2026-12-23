@@ -21,13 +21,13 @@ func (s *Set) observeContactAttempts(fn func(exchangeseam.ContactAttempt)) (stop
 
 // The events of a [Set] and of its peers. Each event has one
 // registration, on the object that emits it — a set's on the [Set], a
-// peer's on the [Peer] — so none is delivered twice over two paths
-// (review 2026-12, #167). A registration returns the function that removes
-// it, which may be called more than once. The observers of an event run in
-// registration order, after the emitter released its lock and on the
-// emitter's goroutine; a panic in one is logged
-// (matter.controller.peer.observer_panic) and the others run (ADR 0025
-// principle 8, the same rule as the node facade's observers).
+// peer's on the [Peer] — so none is delivered twice over two paths. A
+// registration returns the function that removes it, which may be called
+// more than once. The observers of an event run in registration order,
+// after the emitter released its lock and on the emitter's goroutine; a
+// panic in one is logged (matter.controller.peer.observer_panic) and the
+// others run (ADR 0025 principle 8, the same rule as the node facade's
+// observers).
 
 // observerPanic is the log message of a panicking observer.
 const observerPanic = "matter.controller.peer.observer_panic"
@@ -119,10 +119,10 @@ func (p *Peer) OnReachabilityVerified(fn func(r Reachability)) (stop func()) {
 // goroutine hands the already published peer in between (an Adopt of the
 // same address), or fn itself, is announced once every fn returned. Mirrors
 // matter.js PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
-// at effbe2151, emitted inside BasicSet.add,
-// `#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
-// call adds its session (PeerSet.ts:121-124). The controller's reboot
-// armer and diagnostic trace observe its peers from here.
+// at effbe2151, emitted inside BasicSet.add, `#added`,
+// packages/general/src/util/Set.ts:140), which runs before the adopting call
+// adds its session (PeerSet.ts:121-124). The controller's reboot armer and
+// diagnostic trace observe its peers from here.
 func (s *Set) OnPeerAdded(fn func(p *Peer)) (stop func()) { return s.events.peerAdded.Add(fn) }
 
 // OnPeerRemoved registers fn for every closed peer that left the set,

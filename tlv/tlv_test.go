@@ -810,8 +810,8 @@ func TestPutUint64Bounded_ValidValues(t *testing.T) {
 // Sigma1 capture. The prefix opens the anonymous structure (15) and then
 // declares initiatorRandom as a 32-byte octet string with tag 1 (30 01 20),
 // of which only 28 bytes are in the slice: the decoder must report the
-// overrun instead of handing back a short value (review II,
-// R2-P5-tassert-06; the full capture was not kept).
+// overrun instead of handing back a short value (the full capture was not
+// kept).
 func TestDecodeAppleSigma1Bytes(t *testing.T) {
 	t.Parallel()
 	b, err := hex.DecodeString("15300120051c20660838df2ffc4996e8c28918a4f93a82e2a9e66fac50edf22a")

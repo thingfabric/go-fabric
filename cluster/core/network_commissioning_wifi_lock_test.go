@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -16,11 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock pins R2-P1-core-07:
-// the Wi-Fi commands write their Breadcrumb after releasing the cluster's
-// lock, so a listener on that write — GeneralCommissioning's change
-// listeners reach the host's attribute hook synchronously — may read this
-// cluster without deadlocking it.
+// TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock: the Wi-Fi commands
+// write their Breadcrumb after releasing the cluster's lock, so a listener
+// on that write — GeneralCommissioning's change listeners reach the host's
+// attribute hook synchronously — may read this cluster without deadlocking
+// it.
 func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -29,7 +29,7 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	// The write runs on the command's goroutine: the cluster's lock is
 	// free there exactly when the command released it before the write.
 	// The probe decides at once, where a read on a second goroutine had
-	// to be given time (review II, R2-P1-dr-sec-05).
+	// to be given time.
 	readsBack := func(uint64) {
 		if !w.mu.TryLock() {
 			blocked++
@@ -79,11 +79,11 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 	return 0, "", 0
 }
 
-// TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped pins
-// R2-P1-core-06: a ConnectNetwork whose driver call returns after the
-// fail-safe that admitted it expired leaves the reverted state alone — no
-// link on the uncommitted network, no LastNetworkID / LastNetworkingStatus
-// of a network no longer listed, no Breadcrumb in a disarmed
+// TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped: a
+// ConnectNetwork whose driver call returns after the fail-safe that
+// admitted it expired leaves the reverted state alone — no link on the
+// uncommitted network, no LastNetworkID / LastNetworkingStatus of a
+// network no longer listed, no Breadcrumb in a disarmed
 // GeneralCommissioning. connectedhomeip drops such a late result:
 // OnFailSafeTimerExpired releases the pending command handle
 // (NetworkCommissioningCluster.cpp:1007 at 043d5633) and OnResult returns
@@ -117,7 +117,7 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	w.OnFailSafeExpired(context.Background(), 0)
 	close(d.release)
 	<-done
-	// Answered with nothing, as chip (R2-P6-fsm-1001, F-db021da0-10).
+	// Answered with nothing, as chip.
 	if _, ok := resp.(im.NoResponse); !ok || respErr != nil {
 		t.Errorf("the late ConnectNetwork answered %#v, %v; want im.NoResponse", resp, respErr)
 	}

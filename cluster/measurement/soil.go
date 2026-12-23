@@ -59,9 +59,8 @@ type SoilMoistureSource interface {
 // servers ([SoilMeasurementServer.MatterDescribe], the
 // contract.ClusterDescription interface), so a materialised endpoint hands out
 // the same instance for as long as the endpoint and its source stay, and a
-// reading outside the limits reads the previous one there too
-// (R2-C2-store-1453, decision 526). A host that constructs the server
-// itself keeps it the same way by holding on to it.
+// reading outside the limits reads the previous one there too. A host that
+// constructs the server itself keeps it the same way by holding on to it.
 //
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
@@ -174,7 +173,7 @@ func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 //
 // The description's KeepInstance marks the server as one the endpoint keeps across
 // materialisations (contract.ClusterDescription): its last reading inside the
-// limits is state of its own (R2-C2-store-1453).
+// limits is state of its own.
 func (s *SoilMeasurementServer) MatterDescribe() contract.ClusterDescription {
 	d := s.readOnly.MatterDescribe()
 	d.KeepInstance = true

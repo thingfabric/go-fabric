@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestBatchRemoveRacingTheEndOfFn (fable-diff-g5g N4): a Remove on the
-// batch from another goroutine while fn returns either applies before the
-// batch ends — its reservation among the batch's — or is [node.ErrBatchDone];
-// -race holds that its reservation is never appended while the batch
-// reads them. Each key a Remove applied is not served afterwards.
+// TestBatchRemoveRacingTheEndOfFn: a Remove on the batch from another
+// goroutine while fn returns either applies before the batch ends — its
+// reservation among the batch's — or is [node.ErrBatchDone]; -race holds that
+// its reservation is never appended while the batch reads them. Each key a
+// Remove applied is not served afterwards.
 func TestBatchRemoveRacingTheEndOfFn(t *testing.T) {
 	t.Parallel()
 	const devices = 24

@@ -137,8 +137,7 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 
 		srv.fire(2)
 		// The server keeps no tracker of its own, so the root's endpoint-held
-		// version is its version and advances with the change (review II,
-		// decision 46).
+		// version is its version and advances with the change.
 		if after := root.ClusterDataVersion(srv.MatterDescribe().ID); after == before {
 			t.Error("a root fire left the endpoint-held DataVersion of a server without a tracker of its own unchanged")
 		}

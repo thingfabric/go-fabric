@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge_test
 
@@ -154,7 +154,7 @@ func (r *hostRig) commissioner(t *testing.T, fabricID datatype.FabricID) *bridge
 // names the closed session on closed (without blocking: a full channel
 // drops it) — the event the test waits on instead of polling the
 // Manager. The rig stays on a kernel socket: bridgetest.Dial reaches the
-// bridge over one (#654, decision 6).
+// bridge over one (#654).
 type signallingRegistry struct {
 	*operational.Manager
 	closed chan uint16
@@ -322,8 +322,8 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // until the bridge reports the handshake completed at the Success's first
 // transmission, then established and listed (matter.js
 // CaseServer.ts:314-331; NodeSession.ts:216-217). Before
-// Manager.OpenEstablishing and CaseConfig.OnCompletion
-// were public, only node could.
+// Manager.OpenEstablishing and CaseConfig.OnCompletion were public, only node
+// could.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()
 	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}, reported: make(chan struct{}, 8)}

@@ -22,20 +22,20 @@ type OrderedHandler func(buf []byte, src *net.UDPAddr, release func())
 // maxOrderedBacklog bounds the datagrams queued behind one key; beyond it
 // a datagram is dropped, as the unordered pool drops one when saturated.
 //
-// A full backlog drops from its longest sub-queue (review II,
-// R2-P6-bound-0211). The stream key is the cleartext session id, read
-// before any decryption, so a party on the link that floods forged
-// datagrams carrying an active session's id from its own address would
-// otherwise fill the stream's backlog and the genuine peer's datagrams of
-// that session would be dropped. A source — an address, whatever its
-// ports — alone in a stream may fill the whole backlog; when it is full, a
-// datagram of a source holding fewer queued datagrams than the largest
-// holder takes the place of that holder's newest, so the genuine peer
-// keeps at least a 1/(sources+1) share against a few flooding addresses.
-// Not held off: a party that forges the peer's source address, and a
-// party that changes its source address per datagram — addresses cost it
-// nothing on the link, and 256 of them leave the peer one place, more
-// none. The shared budget of maxConcurrentDispatch is not per source.
+// A full backlog drops from its longest sub-queue. The stream key is the
+// cleartext session id, read before any decryption, so a party on the link
+// that floods forged datagrams carrying an active session's id from its
+// own address would otherwise fill the stream's backlog and the genuine
+// peer's datagrams of that session would be dropped. A source — an
+// address, whatever its ports — alone in a stream may fill the whole
+// backlog; when it is full, a datagram of a source holding fewer queued
+// datagrams than the largest holder takes the place of that holder's
+// newest, so the genuine peer keeps at least a 1/(sources+1) share against
+// a few flooding addresses. Not held off: a party that forges the peer's
+// source address, and a party that changes its source address per datagram
+// — addresses cost it nothing on the link, and 256 of them leave the peer
+// one place, more none. The shared budget of maxConcurrentDispatch is not
+// per source.
 const maxOrderedBacklog = 256
 
 // ServeOrdered is [Listener.Serve] for a protocol whose datagrams fall into

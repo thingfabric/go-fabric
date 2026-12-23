@@ -24,10 +24,10 @@ func assertClosed(t *testing.T, g *GeneralCommissioning) {
 	}
 }
 
-// TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose
-// (R2-C2-conc-1002): an arm that passed the closed check and waits for a
-// rollback in flight is refused with errGencommClosed when Close set
-// closed meanwhile, and the server is not armed after it.
+// TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose: an
+// arm that passed the closed check and waits for a rollback in flight is
+// refused with errGencommClosed when Close set closed meanwhile, and the
+// server is not armed after it.
 func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -69,9 +69,9 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 	})
 }
 
-// TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose
-// (R2-C2-conc-1002): an arm whose fresh-start hook runs when Close sets
-// closed is refused with errGencommClosed and arms nothing.
+// TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose: an
+// arm whose fresh-start hook runs when Close sets closed is refused
+// with errGencommClosed and arms nothing.
 func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

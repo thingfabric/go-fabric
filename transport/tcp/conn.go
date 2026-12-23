@@ -33,7 +33,7 @@ type Handler func(c *Conn, msg []byte, release func())
 // the peer sees as TCP backpressure — a reliable stream is never
 // dropped from, unlike the UDP listener's saturated pool. matter.js
 // consumes the socket by async iteration for the same backpressure
-// (TcpChannel.ts:81-82).
+// (TcpChannel.ts:77-86).
 const maxInFlightPerConn = 64
 
 // defaultSendTimeout bounds the write of one [Conn.Send]: a peer that
@@ -94,7 +94,7 @@ type Conn struct {
 	lastSession  atomic.Int64
 	// sendRenews is set by [Conn.NoteSessionTraffic] and cleared by
 	// [Conn.NoteSessionsEnded]: while it is set, a message sent renews
-	// lastSession (markSentSession). R3-bound-3402.
+	// lastSession (markSentSession).
 	sendRenews atomic.Bool
 
 	recoveredPanics *panicCounter
@@ -180,9 +180,8 @@ func (c *Conn) Send(msg []byte) error {
 // without a session cannot cause it. Once the host noted that the
 // connection's last session ended ([Conn.NoteSessionsEnded]), a send — a
 // reply to a handshake's unsecured frame — counts no more until the next
-// note (R3-bound-3402). A received frame does not count — the host notes
-// the authenticated ones. A no-op on a dialed connection and before the
-// first note. R2-C2-bound-0201.
+// note. A received frame does not count — the host notes the authenticated
+// ones. A no-op on a dialed connection and before the first note.
 func (c *Conn) markSentSession() {
 	if c.now == nil || !c.sendRenews.Load() {
 		return
@@ -212,7 +211,7 @@ func (c *Conn) markTraffic() {
 // frames it sends. A host that terminates sessions on the listener's
 // connections calls it for every authenticated message; one that does not
 // leaves its connections measured as sessionless. A no-op on a dialed
-// connection. Review II, N3-finnet-4.
+// connection.
 func (c *Conn) NoteSessionTraffic() {
 	if c.now == nil {
 		return
@@ -229,7 +228,7 @@ func (c *Conn) NoteSessionTraffic() {
 // renews that measure until the host notes session traffic again, so a
 // peer without a session cannot keep the connection's place at
 // [MaxInboundConnections] by frames that draw a reply. A no-op on a dialed
-// connection. Review II, R3-bound-3402.
+// connection.
 func (c *Conn) NoteSessionsEnded() {
 	if c.now == nil {
 		return
@@ -350,7 +349,7 @@ func (c *Conn) isClosed() bool {
 	}
 }
 
-// String names the connection the way matter.js TcpChannel.ts:100-108
+// String names the connection the way matter.js TcpChannel.ts:97-104
 // does: the scheme, the peer and, for an inbound connection, the
 // peer's ephemeral port marked as such.
 func (c *Conn) String() string {
@@ -449,7 +448,7 @@ func (c *Conn) serve(handler Handler) {
 // error, framing violation) until every message completed before it
 // has reached the handler, so the close is observed after them. A
 // local Close cuts the wait. Mirrors matter.js
-// packages/protocol/src/transport/tcp/TcpChannel.ts:85-98 (the close
+// packages/protocol/src/transport/tcp/TcpChannel.ts:83-94 (the close
 // follows the last chunk's #handleData) and :263-282 (a completed
 // message is delivered within #extractMessages, before the bad
 // header's close); the iterator drains its queue first (:176-178 at

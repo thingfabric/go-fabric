@@ -116,13 +116,13 @@ const resumptionSecretSize = 32
 const resumptionRecordsPerFabric = 16
 
 // resumptionClientRecordsPerFabric is how many resumption records with
-// Initiator true the store keeps for one fabric (owner decision 273): the
-// write of one more evicts the fabric's client record written least
-// recently, never a responder's. The client's records are of a
-// controller's peers and of the targets the node's client stack connects
-// to, among them targets a peer names (node/peer_path.go: the provider of
-// an AnnounceOTAProvider, a camera's WebRTC requestor); this bound keeps
-// the administrator who mints the node ids from growing them without end.
+// Initiator true the store keeps for one fabric: the write of one more
+// evicts the fabric's client record written least recently, never a
+// responder's. The client's records are of a controller's peers and of
+// the targets the node's client stack connects to, among them targets a
+// peer names (node/peer_path.go: the provider of an AnnounceOTAProvider,
+// a camera's WebRTC requestor); this bound keeps the administrator who
+// mints the node ids from growing them without end.
 const resumptionClientRecordsPerFabric = 1024
 
 // ErrResumptionNotFound is returned when a lookup misses.

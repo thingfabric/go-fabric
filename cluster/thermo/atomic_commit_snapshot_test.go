@@ -37,9 +37,9 @@ func (p *blockingCommitPresetStore) SavePresets(context.Context, []byte, []byte)
 
 // A value the peer stages while its CommitWrite runs is not what the
 // commit stores: the commit judges and stores the values staged when it
-// began (R2-C2-conc-1501). Before the fix, a Schedules list staged while
-// commitAll saved the Presets replaced the one the checks had passed, and
-// the built-in schedule 01 was removed with SUCCESS.
+// began. Before the fix, a Schedules list staged while commitAll saved
+// the Presets replaced the one the checks had passed, and the built-in
+// schedule 01 was removed with SUCCESS.
 func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	store := &blockingCommitPresetStore{entered: make(chan struct{}), release: make(chan struct{})}
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {

@@ -47,7 +47,7 @@ const featureMap uint32 = 0
 // selection is conformant, so New has nothing to refuse; the parity test
 // holds the server against it (spectest.CheckServer). A definition that
 // refused it would be a programming error, reported at init where it is
-// made rather than as a nil instance at its first use (R2-P6-err-1468), as
+// made rather than as a nil instance at its first use, as
 // cluster/measurement's mustInstance does.
 var instance = must(specserver.NewElements(msdef.Definition, specserver.Selection{Features: featureMap}))
 
@@ -61,9 +61,9 @@ func must[T any](v T, err error) T {
 }
 
 // descriptionMaxBytes is the bound of the Description constraint, read
-// from the generated definition (#176). The bound is applied at encode
-// time rather than trusted from the host, because a host string longer
-// than the constraint is a wire violation a controller sees before anyone
+// from the generated definition. The bound is applied at encode time
+// rather than trusted from the host, because a host string longer than
+// the constraint is a wire violation a controller sees before anyone
 // reads the host's code.
 var descriptionMaxBytes = int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)
 
@@ -81,7 +81,7 @@ type Server struct {
 	src msdef.ModeSource
 	// held is the generated store beside the server's own reads: it reads
 	// the ModeSource through [modeSource] and carries the typed server's
-	// command path ([specserver.InvokeHeld], decision 154).
+	// command path ([specserver.InvokeHeld]).
 	held specserver.SelfHeld
 }
 
@@ -268,7 +268,7 @@ func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value
 //
 // The request is held to the definition first, then a host's handler
 // ([Server.Handle]) or the server's own runs, its response checked
-// ([specserver.InvokeHeld], decision 154).
+// ([specserver.InvokeHeld]).
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }

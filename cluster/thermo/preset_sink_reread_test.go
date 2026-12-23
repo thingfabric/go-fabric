@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestPresetSinkStoresOnTheReReadState (R4-conc-4251): SetActivePresetRequest
-// stores on the state as it is once the Sink consented, as a setpoint write
-// does. The preset (heat 21.00 °C, cool 26.00 °C) on the 20.00 / 26.00 °C
-// thermostat moves only the heating setpoint, and the Sink stores a cooling
-// setpoint through the inbound setter while it runs.
+// TestPresetSinkStoresOnTheReReadState: SetActivePresetRequest stores on the
+// state as it is once the Sink consented, as a setpoint write does. The
+// preset (heat 21.00 °C, cool 26.00 °C) on the 20.00 / 26.00 °C thermostat
+// moves only the heating setpoint, and the Sink stores a cooling setpoint
+// through the inbound setter while it runs.
 //
 //   - The host stores cool 29.00 °C: the command did not move the cooling
 //     setpoint, so it keeps the host's value; nothing to log.

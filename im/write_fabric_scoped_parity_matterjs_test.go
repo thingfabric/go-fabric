@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -51,8 +51,7 @@ func (d *fabricScopedRecorder) WriteAuthorized(ctx context.Context, subject cont
 }
 
 // CheckACL grants: the test is about the fabric scope, the gate after
-// the access check (R2-P6-sec-0560 made a dispatcher without a checker
-// deny).
+// the access check (a dispatcher without a checker denies).
 func (*fabricScopedRecorder) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	return contract.StatusSuccess
 }

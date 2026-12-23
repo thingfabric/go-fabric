@@ -14,10 +14,9 @@ import (
 // component of the Bridge (ADR 0005, amendment of 2026-12-11): the budget of
 // failed commissioning attempts ([attemptCounter]), the window the fail-safe
 // in force was armed in, and the closes of the PASE sessions the bridge
-// schedules ([paseCloses]). Its fields are touched
-// only in this file and its test-access file
-// (TestBridgeComponentStateIsPrivate); the Bridge reaches them through its
-// methods. The commissioning window stays a port slot of the Bridge
+// schedules ([paseCloses]). Its fields are touched only in this file and its
+// test-access file (TestBridgeComponentStateIsPrivate); the Bridge reaches them
+// through its methods. The commissioning window stays a port slot of the Bridge
 // (commissioningWindow); attemptWindow is its copy for the attempt count.
 //
 // The counter and the closes have a lock each, never held together. The

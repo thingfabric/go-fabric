@@ -86,7 +86,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 	if err != nil {
 		// No entry is written until the next Start, CommissioningComplete
 		// or reassembly: a granted camera refused meanwhile is refused for
-		// this (review II, R2-C2-err-2456, P10-doc-6002).
+		// this.
 		n.logger.WarnContext(ctx, "webrtc.requestor.acl_list_failed", slog.Any("err", err))
 		return
 	}

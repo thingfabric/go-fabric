@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/protocol/ExchangeProvider.ts (matter.js) — pin lifts are followed function by function.
+
 package interaction
 
 import (
@@ -29,7 +31,7 @@ const (
 // [WriteOptions] and [InvokeOptions].
 type ClientRequest struct {
 	// Network is [peer.ExchangeOptions].Network; "" is the interaction's
-	// [Config].Network (ClientInteraction.ts:1250, :765).
+	// [Config].Network (ClientInteraction.ts:1275, :775).
 	Network string
 	// AdditionalMrpDelay is [peer.ExchangeOptions].AdditionalMrpDelay.
 	AdditionalMrpDelay *time.Duration

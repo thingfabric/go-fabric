@@ -69,10 +69,10 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// The session joins the established view — where the peer set
 		// adopts it — on its established event, at the Success's first
 		// transmission (CaseServer.ts:341, SessionManager.ts:1274-1280,
-		// PeerSet.ts:104-110 at effbe2151; findings F-b25ed960-35). The
-		// node's acknowledgements are lost, so the responder retransmits
-		// its Success: at the retransmission the session is handed over,
-		// while the send still waits for the acknowledgement.
+		// PeerSet.ts:104-110 at effbe2151). The node's acknowledgements are
+		// lost, so the responder retransmits its Success: at the retransmission
+		// the session is handed over, while the send still waits for the
+		// acknowledgement.
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
@@ -107,10 +107,9 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// The initiator may be using the session already when the
 		// acknowledgement of our Success stays out: it is not closed for that
 		// (packages/protocol/src/session/case/CaseServer.ts:342-353 at
-		// effbe2151; decision 288).
-		// The send
-		// fails in its ack wait: the node's acknowledgements are lost and
-		// the responder is closed, which ends the wait.
+		// effbe2151). The send fails in its ack wait: the node's
+		// acknowledgements are lost and the responder is closed, which ends the
+		// wait.
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()

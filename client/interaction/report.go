@@ -481,10 +481,10 @@ const (
 // §10.7.3.1). An event without a timestamp empties the chain, as does a
 // delta that finds it empty or on the other clock. connectedhomeip opens
 // every message with an absolute time, so a message starts with an empty
-// chain. Mirrors matter.js
-// EventTimestampChain (packages/protocol/src/action/client/InputChunk.ts:368-415
-// at effbe2151, matter.js #4832); the sum wraps where matter.js's Number
-// arithmetic loses precision, both far beyond any real clock.
+// chain. Mirrors matter.js EventTimestampChain
+// (packages/protocol/src/action/client/InputChunk.ts:368-415 at effbe2151,
+// matter.js #4832); the sum wraps where matter.js's Number arithmetic loses
+// precision, both far beyond any real clock.
 type eventTimestampChain struct {
 	clock eventClock // 0: no prior absolute time
 	value uint64
@@ -570,41 +570,35 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // charged what it holds — its message payload, the struct of each entry
 // (an attribute report, an event report, an invoke response entry) and
 // [decodedNodeBytes] for every decoded element of its values; on a 64-bit
-// platform 96, 48 and 112 bytes (review II, R2-P6-bound-2102, Fable F4) —
-// so the bound is one on memory: the heap the kept entries hold stays
-// within twice the charge for the shapes TestReportChargeBoundsTheHeap
-// measures (values of one-byte elements, scalar values, attribute and
-// command statuses). The charge follows the decode: while one chunk is
-// decoded its nodes are held uncharged — bounded by the message, about
-// 112 bytes a one-byte element, so roughly 7 MiB for a 64 000-byte TCP
-// message (arithmetic, not measured), per exchange decoding at that
-// moment (Fable F5). The chunk that would pass the bound ends its
-// interaction with a StatusResponse ResourceExhausted and
-// [ErrReportTooLarge]; the bytes are released when an interaction ends. A
-// peer reaches it only with its own interactions: an attribute of a
-// scalar value is charged at most 240 bytes, so a wildcard read of some
-// 70 000 such attributes stays below it. 16 MiB
-// since the charge counts memory (owner decision 220; it was 2 MiB of
-// payload, decision 48), half of what a node's image may hold
-// (controller/client.DefaultMaxImageBytesPerNode), which charges the same
-// spec.Node. This module's own rule (review II, R2-P2-alloc-05;
-// owner decision 45). matter.js's messenger does not collect a read's
-// chunks — it hands each report on as it arrives
+// platform 96, 48 and 112 bytes — so the bound is one on memory: the heap
+// the kept entries hold stays within twice the charge for the shapes
+// TestReportChargeBoundsTheHeap measures (values of one-byte elements,
+// scalar values, attribute and command statuses). The charge follows the
+// decode: while one chunk is decoded its nodes are held uncharged — bounded
+// by the message, about 112 bytes a one-byte element, so roughly 7 MiB for a
+// 64 000-byte TCP message (arithmetic, not measured), per exchange decoding
+// at that moment. The chunk that would pass the bound ends its interaction
+// with a StatusResponse ResourceExhausted and [ErrReportTooLarge]; the bytes
+// are released when an interaction ends. A peer reaches it only with its own
+// interactions: an attribute of a scalar value is charged at most 240 bytes,
+// so a wildcard read of some 70 000 such attributes stays below it. 16 MiB
+// since the charge counts memory (it was 2 MiB of payload), half of what a
+// node's image may hold (controller/client.DefaultMaxImageBytesPerNode),
+// which charges the same spec.Node. This module's own rule. matter.js's
+// messenger does not collect a read's chunks — it hands each report on as it
+// arrives
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1038-1075 at
 // effbe2151) — and accumulates only the chunks of an invoke response,
-// without a bound
-// (InteractionMessenger.ts:1294-1317). connectedhomeip's ReadClient does not
-// collect a read's chunks either: each ReportData is processed as it
-// arrives and each AttributeReportIB handed to the callback
+// without a bound (InteractionMessenger.ts:1294-1317). connectedhomeip's
+// ReadClient does not collect a read's chunks either: each ReportData is
+// processed as it arrives and each AttributeReportIB handed to the callback
 // (src/app/ReadClient.cpp:665, ReadClient.cpp:890, ReadClient.cpp:946 at
 // 043d5633), the end reported when no chunk is pending
-// (ReadClient.cpp:753-756); only BufferedReadCallback collects,
-// the items of one chunked list, one packet buffer each
-// (src/app/BufferedReadCallback.cpp:120-134), with no count or byte limit
-// in that file (review II, R2-P6-doc-2908). The bound
-// is configurable ([Config].MaxReportBytesPerSession,
-// [SubscriptionsConfig].MaxReportBytesPerSession; owner decision 48),
-// this its default.
+// (ReadClient.cpp:753-756); only BufferedReadCallback collects, the items of
+// one chunked list, one packet buffer each
+// (src/app/BufferedReadCallback.cpp:120-134), with no count or byte limit in
+// that file. The bound is configurable ([Config].MaxReportBytesPerSession,
+// [SubscriptionsConfig].MaxReportBytesPerSession), this its default.
 const DefaultMaxReportBytesPerSession = 16 << 20
 
 // assemblies is the report bytes each session's interactions hold.
@@ -649,9 +643,8 @@ func releaseAssembly(s *exchange.Session, n int) {
 // command field is kept in until the last chunk. A chunk is charged its
 // payload and this for every element of its values, so the bound counts
 // what is held, not what arrived: a value of one-byte elements holds some
-// hundred times its payload (review II, R2-P6-bound-2102, R2-P6-bound-2150;
-// owner decision 45). TestReportChargeBoundsTheHeap holds the charge to the
-// heap within a factor of two.
+// hundred times its payload. TestReportChargeBoundsTheHeap holds the charge to the heap
+// within a factor of two.
 const decodedNodeBytes = int(unsafe.Sizeof(spec.Node{}))
 
 // nodeCount is the number of elements in v when it is a decoded value
@@ -673,10 +666,10 @@ func countNodes(n spec.Node) int {
 }
 
 // The struct sizes a chunk's entries are charged on top of their values'
-// elements (Fable F4): an entry the interaction keeps costs at least its
-// Go struct, and a status entry has no value to charge. unsafe.Sizeof, so
-// the 64-bit figures (96, 48 and that of im.EventReport) are smaller on a
-// 32-bit build.
+// elements: an entry the interaction keeps costs at least its Go struct,
+// and a status entry has no value to charge. unsafe.Sizeof, so the 64-bit
+// figures (96, 48 and that of im.EventReport) are smaller on a 32-bit
+// build.
 const (
 	attributeEntryBytes = int(unsafe.Sizeof(im.AttributeReport{}))
 	eventEntryBytes     = int(unsafe.Sizeof(im.EventReport{}))

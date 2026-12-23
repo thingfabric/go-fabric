@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestForgetRefusesAPartKeyAnotherEndpointServes (review II, R3-store-3702
-// edge, decision 567): a part key forgotten by name while another
-// endpoint, of any partition, serves it is refused as a key another
-// partition holds is — [node.ErrUnknownKey] — and the call changes
-// nothing: the part stays served at its number with its stored values.
+// TestForgetRefusesAPartKeyAnotherEndpointServes: a part key forgotten by
+// name while another endpoint, of any partition, serves it is refused as a
+// key another partition holds is — [node.ErrUnknownKey] — and the call
+// changes nothing: the part stays served at its number with its stored
+// values.
 func TestForgetRefusesAPartKeyAnotherEndpointServes(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"
@@ -81,16 +81,15 @@ func TestForgetRefusesAPartKeyAnotherEndpointServes(t *testing.T) {
 	}
 }
 
-// TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes (review II,
-// R3-store-3702 edge, decision 575): a key of a forgotten device — a part
-// of its reservation, or of its tree once its Forget ran — that no
-// endpoint serves any more may be taken by a different device added in
-// the same batch, whichever of Add and Forget comes first and also
-// through a Replace of that device (Fable B1 of the G5c diff read, now
-// allowed). The new device is served after the erasure, the erasure
-// leaves the served key's endpoint record, and its number holds across a
-// later, unrelated reassembly, as TestForgetAndAddFormerPartKeyInOneBatch
-// (R2-C2-store-2401) asserts for the plain Forget-then-Add order.
+// TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes: a key of a
+// forgotten device — a part of its reservation, or of its tree once its
+// Forget ran — that no endpoint serves any more may be taken by a
+// different device added in the same batch, whichever of Add and Forget
+// comes first and also through a Replace of that device. The new device
+// is served after the erasure, the erasure leaves the served key's
+// endpoint record, and its number holds across a later, unrelated
+// reassembly, as TestForgetAndAddFormerPartKeyInOneBatch asserts for the
+// plain Forget-then-Add order.
 func TestForgetLetsANewDeviceTakeAFormerKeyNoEndpointServes(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"

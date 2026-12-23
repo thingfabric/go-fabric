@@ -29,10 +29,10 @@ import (
 // A peer sends a request on the session it heard from last, whichever stack
 // keeps it, and a request is served the same way on both: the client stack
 // hands it to [Bridge.ServeRequest], which runs it through the bridge's own
-// Interaction Model entry. There is no second admission,
-// no second list of gates and no second report path; what differs is only
-// how a message goes out, and that is the [foreignRoute] standing where a
-// peer's address or connection stands for a session of the bridge.
+// Interaction Model entry. There is no second admission, no second list of
+// gates and no second report path; what differs is only how a message goes out,
+// and that is the [foreignRoute] standing where a peer's address or connection
+// stands for a session of the bridge.
 //
 // Mirrors matter.js at effbe2151: one InteractionServer takes the request of
 // every session (packages/node/src/node/server/InteractionServer.ts:240-268),
@@ -262,11 +262,11 @@ func (b *Bridge) keeps(r *foreignRoute) bool {
 // ([Bridge.AddForeignSession]): opcode and payload are its message as it
 // arrived on x, and x brings the messages that follow in the interaction,
 // the chunks of a write, the write or invoke of a timed one. It is the
-// bridge's own path from the Interaction Model entry
-// on — the decode, the order of the refusals, the bounds, the access checks,
-// the reports — with the session's own subject; every answer goes out on x.
-// It returns once the interaction is over; the caller closes x, which sends
-// the acknowledgement of a request answered with nothing.
+// bridge's own path from the Interaction Model entry on — the decode, the order
+// of the refusals, the bounds, the access checks, the reports — with the
+// session's own subject; every answer goes out on x. It returns once the
+// interaction is over; the caller closes x, which sends the acknowledgement of
+// a request answered with nothing.
 //
 // A request on a session the bridge was not told of is answered
 // UNSUPPORTED_ACCESS: it has no subject.
@@ -362,7 +362,7 @@ func (b *Bridge) withInvokeSession(ctx context.Context, src peerRoute, sessionID
 	ctx = core.WithInvokeBDX(ctx, func(ctx context.Context) (bdx.Exchange, error) { return b.openSessionExchange(ctx, sessionID) })
 	// And the session's identity, which no session of another stack shares:
 	// the CSR of a fail-safe binds to it whichever stack holds the session
-	// ([core.WithInvokeSession]; review II, Fable R2-1).
+	// ([core.WithInvokeSession]).
 	if sess := b.lookupSession(sessionID); sess != nil {
 		ctx = core.WithInvokeSession(ctx, sess)
 	}

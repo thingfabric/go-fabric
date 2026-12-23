@@ -12,11 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestStoredBindingForm (review finding #29): every present field of an
-// entry survives the stored form — Node 0, Endpoint 0, Cluster 0 and
-// 0xFFFFFFFF through their presence flags — and a list stored before the
-// flags existed reads as it did: a zero field, and a Cluster of
-// 0xFFFFFFFF, absent.
+// TestStoredBindingForm: every present field of an entry survives the
+// stored form — Node 0, Endpoint 0, Cluster 0 and 0xFFFFFFFF through
+// their presence flags — and a list stored before the flags existed
+// reads as it did: a zero field, and a Cluster of 0xFFFFFFFF, absent.
 func TestStoredBindingForm(t *testing.T) {
 	t.Parallel()
 	for _, e := range []bindingdef.TargetStruct{

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -152,7 +152,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 // (IPv6 temporary-address rotation, interface switch) keeps sending
 // authenticated traffic from the new address; matter.js adopts it —
 // "the new message wins" (packages/protocol/src/protocol/
-// ExchangeManager.ts:425-431) — and routes subscription reports through
+// ExchangeManager.ts:474-480) — and routes subscription reports through
 // the session's current channel (ServerSubscription.ts:823).
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()

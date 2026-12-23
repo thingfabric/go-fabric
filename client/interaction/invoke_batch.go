@@ -49,8 +49,8 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // the peer answered nothing for — is its Result's Status, no error; the
 // error is the exchange layer's, of every batch that failed, and every
 // command of a failed batch has that batch's error as its Result's Err —
-// a Result is read only when its Err is nil (review #144). With
-// opts.SuppressResponse no answer comes back: the Results are nil.
+// a Result is read only when its Err is nil. With opts.SuppressResponse
+// no answer comes back: the Results are nil.
 //
 // The commands go in batches of at most maxPaths (the peer's
 // MaxPathsPerInvoke; at least 1), each on an exchange of its own, the
@@ -66,8 +66,8 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // caller's batch is the batch.
 //
 // With a tracer the call is one matter.im.invoke client span over every
-// batch; the exchange's attributes only when the commands go as one batch
-// (concept v16 §E).
+// batch; the exchange's attributes only when the commands go as one
+// batch.
 func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, maxPaths int, opts InvokeOptions) (_ []Result, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMInvoke, contract.SpanClient)
 	defer func() { endClient(sp, err) }()

@@ -63,11 +63,10 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 	return srv
 }
 
-// TestACommandKeepsAHostChangeMadeWhileItsPortRan (R2-P6-conc-1510): a
-// command stores its change on the state as it is after the port call,
-// not on the snapshot it took before — an alarm the host cleared
-// meanwhile stays cleared, and one that is no longer active is not
-// suppressed.
+// TestACommandKeepsAHostChangeMadeWhileItsPortRan: a command stores its
+// change on the state as it is after the port call, not on the snapshot
+// it took before — an alarm the host cleared meanwhile stays cleared,
+// and one that is no longer active is not suppressed.
 func TestACommandKeepsAHostChangeMadeWhileItsPortRan(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

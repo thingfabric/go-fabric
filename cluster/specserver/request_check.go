@@ -179,10 +179,9 @@ func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID
 // the request is refused with CONSTRAINT_ERROR ([ErrUnknownEnumValue]);
 // else the errors are logged and the command runs. The request's
 // types and constraints are its decoder's to refuse, before the server
-// runs: a generated definition's decoder holds them (decision 64), a
-// hand-written one holds what its author's decoder holds, and a
-// hand-written definition states a Refusal for a command whose requests
-// the gate is to refuse.
+// runs: a generated definition's decoder holds them, a hand-written one
+// holds what its author's decoder holds, and a hand-written definition
+// states a Refusal for a command whose requests the gate is to refuse.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:664-698
 // at effbe2151 (the gate in invokeCommand, :634-790: the errors collected :668-682, then

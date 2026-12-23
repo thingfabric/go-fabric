@@ -6,9 +6,8 @@ package attestation
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
 // effbe2151: the describe "getPublicKeyFromCsr" — Certificate.getPublicKeyFromCsr
 // is publicKeyFromCSR here, which attestation.ValidateNOCSR runs on the
-// CSR of a CSRResponse (moved from controller/commissioner with pin-lift
-// unit P2-D). The other cases are in
-// secure/mattercert/certificates_parity_matterjs_test.go and
+// CSR of a CSRResponse (moved from controller/commissioner). The other cases are
+// in secure/mattercert/certificates_parity_matterjs_test.go and
 // certificates_parity_matterjs_test.go of this package.
 
 import (

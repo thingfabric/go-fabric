@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package mdns
 
@@ -15,8 +15,8 @@ import (
 // (packages/general/src/codec/DnsCodec.ts:20 at effbe2151) — the PTR, SRV,
 // TXT, A, AAAA and subtype PTR records alike, the TXT record included where
 // chip keeps 4500 s (src/lib/dnssd/wire/records/Txt.h:30 at 043d5633;
-// matter.js first, concept v12 §D.2) — in the announcement and in a query
-// answer, and 0 in the goodbye. Review 2026-11 W2-wire-06, issue #362.
+// matter.js first) — in the announcement and in a query answer, and 0 in
+// the goodbye. Issue #362.
 func TestSubtypePTRTTLParity(t *testing.T) {
 	t.Parallel()
 	const want = 120

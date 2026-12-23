@@ -11,11 +11,10 @@ import (
 // The OperationalCredentials server takes its requests as the generated
 // operationalcredentials types, by value or by pointer
 // (specserver.RequestOf), and nothing else: the definition decoded them,
-// with the CertificateChainRequest relaxation, before the server runs
-// (O6, notes/review/read-core-readers-inventory.md). Each converter below
-// reads one into the struct the handler is written against, field for
-// field as the bridge's hand reader did; ok is false for any other Go
-// type, which the handler answers INVALID_COMMAND.
+// with the CertificateChainRequest relaxation, before the server runs.
+// Each converter below reads one into the struct the handler is written
+// against, field for field as the bridge's hand reader did; ok is false
+// for any other Go type, which the handler answers INVALID_COMMAND.
 
 // presentBytes is the bytes of an optional octet-string field; absent and
 // present-but-empty both read as nil, as the hand reader's

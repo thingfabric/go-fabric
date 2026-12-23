@@ -32,15 +32,15 @@ func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) contract.Stat
 	return contract.StatusSuccess
 }
 
-// TestAllowedEventPathsCountsExistingEvents (review II, R2-P4-imread-08)
-// ports matter.js packages/node/test/node/EventReadResponseTest.ts:299-326
-// at effbe2151, "reads non-existent concrete event": an event the cluster
-// does not have is no existent event path (counts.existent 0), so it does
-// not establish a subscription on its own. Mirrors EventReadResponse.ts at
-// effbe2151: #addConcrete answers UnsupportedEvent before it registers the
-// path (:216-218, :235) and a wildcard endpoint registers an event only
-// where its cluster has it (:286-291); ServerSubscription.ts:727-731
-// refuses a subscription with no existent attribute or event path.
+// TestAllowedEventPathsCountsExistingEvents ports matter.js
+// packages/node/test/node/EventReadResponseTest.ts:299-326 at effbe2151,
+// "reads non-existent concrete event": an event the cluster does not have
+// is no existent event path (counts.existent 0), so it does not establish
+// a subscription on its own. Mirrors EventReadResponse.ts at effbe2151:
+// #addConcrete answers UnsupportedEvent before it registers the path
+// (:216-218, :235) and a wildcard endpoint registers an event only where
+// its cluster has it (:286-291); ServerSubscription.ts:727-731 refuses a
+// subscription with no existent attribute or event path.
 func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -69,9 +69,9 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 			{"non-existent concrete event", im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x03, HasEndpoint: true, HasCluster: true, HasEvent: true}, 0},
 			{"non-existent event, wildcard endpoint", im.ConcreteEventPath{Cluster: 0x0028, Event: 0x03, HasCluster: true, HasEvent: true}, 0},
 			{"event, wildcard endpoint", im.ConcreteEventPath{Cluster: 0x0028, Event: 0x00, HasCluster: true, HasEvent: true}, 1},
-			// The wildcard-event half (review II, R2-P4-imread-08): a cluster
-			// without events selects no event (EventReadResponse.ts:277-284,
-			// `for (const event of cluster.type.events)`).
+			// The wildcard-event half: a cluster without events selects no event
+			// (EventReadResponse.ts:277-284, `for (const event of
+			// cluster.type.events)`).
 			{"wildcard event, cluster with events", im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, HasEndpoint: true, HasCluster: true}, 1},
 			{"wildcard event, cluster without events", im.ConcreteEventPath{Endpoint: 1, Cluster: 0x0006, HasEndpoint: true, HasCluster: true}, 0},
 			{"wildcard cluster and event, endpoint without events", im.ConcreteEventPath{Endpoint: 1, HasEndpoint: true}, 0},

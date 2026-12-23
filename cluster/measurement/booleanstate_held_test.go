@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package measurement_test
 
@@ -132,7 +132,7 @@ var stateNotStoring = []string{
 	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
-// TestHeldBooleanStateEveryStorePathEmits (A78): every exported method of
+// TestHeldBooleanStateEveryStorePathEmits: every exported method of
 // *HeldBooleanState and of the *specserver.Tx its Begin opens is
 // classified — a new one fails here until it is — and every one that
 // stores StateValue emits StateChange with the value it stored, once per
@@ -219,11 +219,11 @@ func (e *lockedEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNum
 	e.mu.Unlock()
 }
 
-// TestHeldBooleanStateEventCarriesItsChange holds R2-P6-conc-1462: each
-// StateChange carries the value of the change it reports, also when two
-// host goroutines set StateValue at once — only a change emits, so the
-// payloads alternate; two equal payloads in a row are one change reported
-// twice with a value read after the next one.
+// TestHeldBooleanStateEventCarriesItsChange: each StateChange carries the
+// value of the change it reports, also when two host goroutines set
+// StateValue at once — only a change emits, so the payloads alternate;
+// two equal payloads in a row are one change reported twice with a value
+// read after the next one.
 func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 	t.Parallel()
 	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
@@ -254,10 +254,10 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 	}
 }
 
-// TestHeldBooleanStateListenerSetsAgain (review PR 2, C-1): a change
-// listener that sets StateValue back from inside the store does not
-// deadlock — no lock is held across the store — and the events keep the
-// order of the stores: the outer change first, then the listener's.
+// TestHeldBooleanStateListenerSetsAgain: a change listener that sets
+// StateValue back from inside the store does not deadlock — no lock is
+// held across the store — and the events keep the order of the stores:
+// the outer change first, then the listener's.
 func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	t.Parallel()
 	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})

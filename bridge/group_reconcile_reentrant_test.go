@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -76,14 +76,14 @@ func (m *lockProbingMember) LeaveGroup(net.IP) error {
 	return nil
 }
 
-// TestGroupReconcileReentrantPortDoesNotDeadlock (review #112): the
-// reconciler holds the groups lock only for its snapshot and its commit — a
-// port that calls back into the bridge during Memberships, and a socket
-// whose Join reads the bridge's state, do not deadlock — and the change
-// the port announced while it was read is applied before the run returns
-// (matter.js ServerGroupNetworking.ts:105-158, #reconcileRequested).
-// Concurrent requests from several goroutines run serialized; -race
-// checks the state they share.
+// TestGroupReconcileReentrantPortDoesNotDeadlock: the reconciler holds the
+// groups lock only for its snapshot and its commit — a port that calls back
+// into the bridge during Memberships, and a socket whose Join reads the
+// bridge's state, do not deadlock — and the change the port announced while
+// it was read is applied before the run returns (matter.js
+// ServerGroupNetworking.ts:105-158, #reconcileRequested). Concurrent
+// requests from several goroutines run serialized; -race checks the state
+// they share.
 func TestGroupReconcileReentrantPortDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
@@ -142,10 +142,9 @@ func (p *settableGroupPort) Memberships(context.Context) ([]groups.Membership, e
 	return out, nil
 }
 
-// TestGroupReconcileRequestDuringTheLastJoinIsNotLost (review of B-2, #112): a
-// request that arrives when a pass has read the port already is not taken for
-// one that pass covers; a pass of its own follows before the first caller
-// returns.
+// TestGroupReconcileRequestDuringTheLastJoinIsNotLost: a request that arrives
+// when a pass has read the port already is not taken for one that pass covers;
+// a pass of its own follows before the first caller returns.
 func TestGroupReconcileRequestDuringTheLastJoinIsNotLost(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

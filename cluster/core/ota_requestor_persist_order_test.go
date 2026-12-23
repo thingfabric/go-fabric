@@ -32,11 +32,10 @@ func (s *firstSaveBlocks) SaveOTARequestorState(ctx context.Context, b []byte) e
 	return s.memOtaStore.SaveOTARequestorState(ctx, b)
 }
 
-// TestOTARequestorPersistsInSnapshotOrder (R2-C2-store-1203): two
-// persists store in the order of their snapshots — a save of an older
-// snapshot held up in the store does not land after a newer one, so the
-// state stored last carries the update in progress the newer snapshot
-// holds.
+// TestOTARequestorPersistsInSnapshotOrder: two persists store in the
+// order of their snapshots — a save of an older snapshot held up in the
+// store does not land after a newer one, so the state stored last
+// carries the update in progress the newer snapshot holds.
 func TestOTARequestorPersistsInSnapshotOrder(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

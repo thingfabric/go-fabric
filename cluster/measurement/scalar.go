@@ -119,14 +119,12 @@ func (s *scalarServer) MatterRead(ctx context.Context, attrID datatype.Attribute
 	return nil, false
 }
 
-// reading is src's current value; a NaN reading is no reading
-// (W3-club1-07).
+// reading is src's current value; a NaN reading is no reading.
 //
 // A server without one answers a nullable attribute with null (nil, true),
-// so the dispatcher encodes TLV null and Success: Apple Home takes null as
-// transiently unknown and goes on building the HAP service, where
-// (nil, false), an unsupported attribute, aborts it with HAPErrorDomain
-// Code=24.
+// so the dispatcher encodes TLV null and Success: the value is unknown for now.
+// (nil, false) would say that the server does not have the attribute, which its
+// definition lists.
 func reading(ctx context.Context, src contract.FloatMeasurementSource) (float64, bool) {
 	v, ok := src.MatterFloatValue(ctx)
 	return v, ok && !math.IsNaN(v)
@@ -290,8 +288,8 @@ func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
 // The value is held to the range the server advertises: MeasuredValue is
 // "minMeasuredValue to maxMeasuredValue" (pressure-measurement.element.ts
 // :24-25 at effbe2151), and a value below it used to reach the wire —
-// -32768 is a nullable int16's null (W3-club1-08). Typical atmospheric
-// pressure (950-1050 hPa) maps to 950-1050 wire units.
+// -32768 is a nullable int16's null. Typical atmospheric pressure
+// (950-1050 hPa) maps to 950-1050 wire units.
 type PressureServer struct{ scalarServer }
 
 // PressureConfig carries the construction parameters of [NewPressure].

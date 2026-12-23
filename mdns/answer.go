@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/mdns/InterfaceResponder.ts (matter.js) — pin lifts are followed function by function.
+
 package mdns
 
 import (
@@ -22,7 +24,7 @@ import (
 // published services on the interface it arrived on. It mirrors matter.js
 // packages/protocol/src/mdns/InterfaceResponder.ts answer and #sendAnswer
 // (:247-396 at effbe2151) and MdnsServer.ts #handleMessage and
-// #prepareMessage (:111-128, :470-510):
+// #prepareMessage (:108-128, :516-558):
 //
 //   - a query for no name the responder owns is dropped before anything
 //     else, and an interface without records is not answered on;
@@ -46,7 +48,7 @@ import (
 //     response carries (sendable, :934-962);
 //   - a response that outgrows 1232 bytes is split, answers first and the
 //     additionals spilled after them (packages/general/src/net/dns-sd/
-//     MdnsSocket.ts:131-201, MAX_MDNS_MESSAGE_SIZE DnsCodec.ts:26).
+//     MdnsSocket.ts:175-248, MAX_MDNS_MESSAGE_SIZE DnsCodec.ts:26).
 
 const (
 	// maxMessageSize is the largest message the responder sends,
@@ -58,7 +60,7 @@ const (
 	dnsHeaderSize = 12
 	// recordCacheLifetime ends two things kept per interface: the addresses,
 	// which are then read anew, and, on an interface without use, its whole
-	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
+	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-41 at
 	// effbe2151, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 
@@ -111,7 +113,7 @@ type answerState struct {
 // matter.js answers every QU query by unicast while the quarter-TTL rule
 // allows (InterfaceResponder.ts:352-354 at effbe2151); within the interval
 // this responder answers by multicast instead, which the one-second rule
-// paces (review II, R2-P3-lan-dev-06).
+// paces.
 const unicastInterval = time.Second
 
 // maxUnicastSources bounds the sources answered by unicast within
@@ -299,10 +301,9 @@ func (r *Responder) receiveLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) {
 // address inside one of the prefixes (RFC 6762 §11, the source address
 // check). An IPv4 link-local source (169.254/16) is one of the prefixes'
 // like any other: refused unless the interface holds a 169.254 address, as
-// matter.js finds it no interface (below; review II, R2-P1-dr-rest-07). The sockets bind the wildcard address, so a datagram sent by
-// unicast to the host's port 5353 from anywhere reaches the engine; a query
-// from off the link is not answered, by multicast or unicast, and not held
-// as a truncated query (review II, R2-P1-net-02).
+// matter.js finds it no interface (below). The sockets bind the wildcard address, so a datagram sent by unicast to the host's port
+// 5353 from anywhere reaches the engine; a query from off the link is not answered, by multicast or unicast, and not held as a
+// truncated query.
 //
 // matter.js gets the same filter from how it finds a packet's interface
 // when its socket has none configured (packages/nodejs/src/net/
@@ -348,8 +349,7 @@ func truncatedKey(msg *dns.Msg, ifIndex int, src *net.UDPAddr) string {
 // its #prepareMessage spreads the held queries, answers and additionals
 // with the new ones, and its #truncatedQueryCache has no size limit
 // (MdnsServer.ts:65-68, :529-537 at effbe2151); a sender that kept the TC
-// bit set grew one query, copied whole on each packet (review II,
-// R2-P1-net-01):
+// bit set grew one query, copied whole on each packet:
 //
 //   - a held query keeps its distinct questions and only the known answers
 //     that suppress a record of the interface, each record once; the

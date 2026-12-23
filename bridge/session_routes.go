@@ -25,10 +25,10 @@ import (
 // handshake holds are guarded by its mu as well.
 type sessionRoutes struct {
 	// mu guards the tables below and, of the connections in them, the session
-	// counts and handshake holds. It is a leaf lock:
-	// nothing of the Bridge and no port is called under it but the two
-	// notes to a connection ([sessionTrafficNoter], [sessionsEndedNoter]),
-	// which are told in the order the bindings changed.
+	// counts and handshake holds. It is a leaf lock: nothing of the Bridge and
+	// no port is called under it but the two notes to a connection
+	// ([sessionTrafficNoter], [sessionsEndedNoter]), which are told in the
+	// order the bindings changed.
 	mu sync.Mutex
 
 	// bound is the route of each secure session: the source address of the
@@ -217,9 +217,9 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst peerRoute, sess *channe
 // effbe2151, #closeTcpChannelIfLastSession, scheduled from #deleteSession
 // ExchangeManager.ts:770-788 for every session whose transport channel is TCP).
 // matter.js recounts the live sessions on the channel (#sessionsOnChannel,
-// ExchangeManager.ts:708-722); the bridge keeps the count
-// on the route instead. The 10 s first-message timer of the listener is
-// not involved: it covers only a connection that never carried a message.
+// ExchangeManager.ts:708-722); the bridge keeps the count on the route instead.
+// The 10 s first-message timer of the listener is not involved: it covers only
+// a connection that never carried a message.
 //
 // The returned route, when not nil, is the connection to close outside
 // the lock.
@@ -249,7 +249,7 @@ func (s *sessionRoutes) unbind(sid datatype.SessionID, now time.Time) (closeConn
 // A connection kept for its handshake carries no session any more: the
 // connection is told ([sessionsEndedNoter]), so the replies the bridge
 // sends to a peer's unsecured handshake frames do not keep its place at
-// the TCP listener's bound (R3-bound-3402).
+// the TCP listener's bound.
 func (s *sessionRoutes) releaseLocked(r *connRoute, now time.Time) *connRoute {
 	r.sessions--
 	if r.sessions > 0 {
@@ -285,9 +285,8 @@ func (s *sessionRoutes) hold(src peerRoute, key HandshakeKey, pase bool, now tim
 
 // release ends the hold of the handshake key over src: a hold on
 // key's exchange id of another initiator stays, so a message sent under
-// another source node id ends no handshake's hold (review II,
-// R2-P6-sec-0304, N3-fixrrdev-2). It never closes the connection — see
-// [sessionRoutes.releaseLocked].
+// another source node id ends no handshake's hold. It never closes the
+// connection — see [sessionRoutes.releaseLocked].
 func (s *sessionRoutes) release(src peerRoute, key HandshakeKey) {
 	r := connectionOf(src)
 	if r == nil {

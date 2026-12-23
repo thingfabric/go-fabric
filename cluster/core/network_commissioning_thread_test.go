@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -179,7 +179,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 }
 
-// ScanNetworks (NetworkCommissioningCluster.cpp:309-371, NetworkCommissioningCluster.cpp:909-933) under ADR 0027 owner decision 3: the
+// ScanNetworks (NetworkCommissioningCluster.cpp:309-371, NetworkCommissioningCluster.cpp:909-933) under ADR 0027 decision 3: the
 // border router's own network from its active dataset; an empty list
 // without one.
 func TestThreadNetworkCommissioningScan(t *testing.T) {
@@ -319,8 +319,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	br.failSet = errors.New("attach failed")
 	resp, _ = invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
 	// ErrorValue and LastConnectErrorValue are 0, non-null, as chip's
-	// driver reports the failed attach with interface status 0 (owner
-	// decision 673; GenericNetworkCommissioningThreadDriver.cpp:246-249 → NetworkCommissioningCluster.cpp
+	// driver reports the failed attach with interface status 0
+	// (GenericNetworkCommissioningThreadDriver.cpp:246-249 → NetworkCommissioningCluster.cpp
 	// NetworkCommissioningCluster.cpp:876-880 at 043d5633).
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
@@ -432,10 +432,10 @@ func (b failingReadBorderRouter) Dataset(ctx context.Context, pending bool) ([]b
 	return b.simBorderRouter.Dataset(ctx, pending)
 }
 
-// TestThreadConstructorReturnsBorderRouterErrors holds review finding
-// #118: a failed read of the Thread version or the active dataset is the
-// constructor's error; only a read the border router does not serve
-// (errors.ErrUnsupported) is passed over.
+// TestThreadConstructorReturnsBorderRouterErrors: a failed read of the
+// Thread version or the active dataset is the constructor's error; only
+// a read the border router does not serve (errors.ErrUnsupported) is
+// passed over.
 func TestThreadConstructorReturnsBorderRouterErrors(t *testing.T) {
 	t.Parallel()
 	down := errors.New("border router unreachable")

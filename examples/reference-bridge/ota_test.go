@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -301,9 +301,9 @@ func TestOTAHarnessConfig(t *testing.T) {
 	}
 }
 
-// TestOtaApplierRemovesTheImageWhenItCannotKeepIt holds R2-P6-err-2611:
-// an image whose applied directory cannot be made leaves the download
-// location too, as a refused one does.
+// TestOtaApplierRemovesTheImageWhenItCannotKeepIt: an image whose
+// applied directory cannot be made leaves the download location too, as
+// a refused one does.
 func TestOtaApplierRemovesTheImageWhenItCannotKeepIt(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -344,9 +344,9 @@ func (e *startUpEvents) count() int {
 	return e.n
 }
 
-// TestOtaHarnessRestartEndsWithTheDaemon holds R2-P6-conc-2612: the
-// in-place restart after an applied image emits nothing once the daemon's
-// lifetime has ended; within it, it emits StartUp.
+// TestOtaHarnessRestartEndsWithTheDaemon: the in-place restart after an
+// applied image emits nothing once the daemon's lifetime has ended;
+// within it, it emits StartUp.
 func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	t.Parallel()
 	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})

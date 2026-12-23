@@ -1,7 +1,6 @@
 # DCL data: may the production PAA and CD-signer certificates be embedded? (read 2026-10-17)
 
-Owner question from concept v3 §A.2 ("Zu klären vor dem Commit"). Read by
-the owner-side agent (Fable); sources fetched 2026-10-17.
+Sources fetched 2026-10-17.
 
 ## What the CSA documents say
 
@@ -9,16 +8,14 @@ the owner-side agent (Fable); sources fetched 2026-10-17.
   version f0ca48e914 2024-08-26, licensed **CC BY 4.0**, p. 1):
   - §2.1 "PAA Certificates will be published in the Distributed Compliance
     Ledger (DCL) as a repository." (p. 16)
-  - §2.2 "This CP and CA Certificates SHALL be publicly available"; Table 5
+  - §2.2 makes the policy and the CA certificates public; Table 5
     classifies **PAA Certificates: Public**, PAI Certificates: (Optional)
     Public, CPSs: Confidential. (p. 16)
-  - §2.3 "PAA Certificates SHALL be made publicly available (through the
-    DCL) at the time of submission of a request for inclusion in the
-    Matter PKI." (p. 16)
-  - §4.4.2 "PAA Certificates SHALL be published in a publicly available
-    repository." (p. 22)
-  - §1.4.5 "The Relying Party MAY be any entity that validates the binding
-    of a public key … The Relying Party is responsible for deciding whether
+  - §2.3 wants a PAA certificate public, through the DCL, when its
+    inclusion in the Matter PKI is requested (p. 16)
+  - §4.4.2 wants PAA certificates in a public repository (p. 22)
+  - §1.4.5 whoever validates the binding of a public key can be the
+    relying party; "The Relying Party is responsible for deciding whether
     or how to check the validity of the Certificate by checking the
     appropriate Certificate status information." (p. 7)
   - §4.5.2 Relying Parties "are solely responsible for deciding whether to

@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/node/src/behaviors/door-lock/DoorLockServer.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/node/src/behaviors/door-lock/LockAuth.ts (matter.js) — pin lifts are followed function by function.
+
 package lock
 
 import (
@@ -237,13 +239,12 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 }
 
 // fabricThroughMatter is a record's creator or last-modifier fabric as
-// GetUser and GetCredentialStatus answer it (R2-P5-port-08): the index
-// when a Matter command made the creation or the change, null for a record
-// the host seeded (Config.Initial), which no fabric made. Each
-// index follows its own source: connectedhomeip sets the creator only when
-// the creation, and the last modifier only when the last modification,
-// came through Matter IM
-// (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
+// GetUser and GetCredentialStatus answer it: the index when a Matter
+// command made the creation or the change, null for a record the host
+// seeded (Config.Initial), which no fabric made. Each index follows its
+// own source: connectedhomeip sets the creator only when the creation, and
+// the last modifier only when the last modification, came through Matter
+// IM (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
 // CodegenIntegration.cpp:975-982 at 043d5633).
 func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {
@@ -284,8 +285,11 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	if s.findUser(userIndex) == nil {
-		// CHIP clears a user that does not exist silently
-		// (DoorLockServer.ts:403-407).
+		// matter.js clears a user that does not exist without an error and
+		// without an event (DoorLockServer.ts:403-407 at effbe2151);
+		// connectedhomeip answers SUCCESS too (CodegenIntegration.cpp:627-637
+		// at 043d5633), and tells its subscribers of the removal
+		// (sendRemoteLockUserChange, CodegenIntegration.cpp:2173-2187).
 		return nil
 	}
 	s.clearCredentialsForUserLocked(userIndex)
@@ -481,9 +485,9 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // rollback), one a local caller catches inside the act is committed with
 // the act
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:84 at
-// effbe2151, resolve). Here every invoke is one
-// commit, so a refused user always takes the credential added before it
-// with it — this module's transaction boundary, not a matter.js line.
+// effbe2151, resolve). Here every invoke is one commit, so a refused user
+// always takes the credential added before it with it — this module's
+// transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
 	if err := s.checkEnumValue("UserStatus", lockdef.UserStatusEnumDef, u.UserStatus); err != nil {
 		return err

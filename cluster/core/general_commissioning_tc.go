@@ -139,8 +139,8 @@ func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any
 	case gencommdef.AttrTcUpdateDeadline:
 		// Null is nil and a deadline its uint32, as every server here
 		// answers a nullable scalar: the bridge's value writer has no
-		// encoding for a spec.Nullable and would answer FAILURE (E6),
-		// which TC-CGEN-2.5 step 3 reads as a failed read.
+		// encoding for a spec.Nullable and would answer FAILURE, which
+		// TC-CGEN-2.5 step 3 reads as a failed read.
 		if g.tc.UpdateDeadline == nil {
 			return nil, true
 		}
@@ -186,8 +186,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 		// Outside a fail-safe nothing would revert an acceptance the store
 		// refused: it would stay in force unpersisted, pass
 		// CommissioningComplete's gate and make a retry a no-op. The
-		// command fails with the acceptance as it was (review II,
-		// R2-P1-core-04).
+		// command fails with the acceptance as it was.
 		g.tcTemporal = prev
 		g.mu.Unlock()
 		return nil, err
@@ -289,8 +288,7 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	// The stored acceptance goes first: when its delete fails, the
 	// acceptance in force stays the stored one — the caller sees the error
 	// and the next start restores what memory still holds — instead of a
-	// node that serves no acceptance until a restart brings it back (review
-	// II, R2-P6-err-1023).
+	// node that serves no acceptance until a restart brings it back.
 	if g.tcSettings != nil {
 		if err := g.tcSettings.DeleteSettings(ctx, store.SettingTermsAcceptance); err != nil {
 			g.mu.Unlock()

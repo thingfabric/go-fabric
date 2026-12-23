@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -151,8 +151,8 @@ func TestSessionSubjectFromTheDescriptor(t *testing.T) {
 }
 
 // TestSessionSubjectWithoutASessionTable: a lookup without a session table
-// describes nothing, and every session on it
-// has the zero subject — fail-closed (AttachSessionLookup refuses it besides).
+// describes nothing, and every session on it has the zero subject — fail-closed
+// (AttachSessionLookup refuses it besides).
 func TestSessionSubjectWithoutASessionTable(t *testing.T) {
 	t.Parallel()
 	b := newACLTestBridge(t, &aclStoreFake{})

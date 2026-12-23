@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// TestHeldBooleanStateSetAttributesIsOneCommit: one host set of one attribute is one commit (F-db91886c-10).
+// TestHeldBooleanStateSetAttributesIsOneCommit: one host set of one attribute is one commit.
 func TestHeldBooleanStateSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})

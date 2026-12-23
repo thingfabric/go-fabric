@@ -135,11 +135,11 @@ func filesHolding(t *testing.T, dir, needle string) []string {
 	return hits
 }
 
-// TestStoreEraseWhoseCheckpointAReaderBlocks (review II, R2-P1-dr-rest-02):
-// another connection holds a read transaction on the WAL database, so the
-// scrub's checkpoint cannot truncate the -wal. Erase still empties the
-// store — its deletes committed — and says only the scrub is missing
-// (ErrScrubIncomplete); a Scrub once the reader is gone finishes it.
+// TestStoreEraseWhoseCheckpointAReaderBlocks: another connection holds a
+// read transaction on the WAL database, so the scrub's checkpoint cannot
+// truncate the -wal. Erase still empties the store — its deletes committed
+// — and says only the scrub is missing (ErrScrubIncomplete); a Scrub once
+// the reader is gone finishes it.
 func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

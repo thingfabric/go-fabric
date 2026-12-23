@@ -13,13 +13,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric (review II,
-// P10-err-6102): the initial synchronisation fails, fabric 2 holds an
-// entry from before the registration, and a later change of fabric 1
-// succeeds. That run applies the never-applied baseline: it fires
-// AuxiliaryAccessUpdated for fabric 1, whose change names a node, and none
-// for fabric 2, whose entries are as they were at registration — as a
-// succeeding initial synchronisation would have it.
+// TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric: the initial
+// synchronisation fails, fabric 2 holds an entry from before the
+// registration, and a later change of fabric 1 succeeds. That run applies
+// the never-applied baseline: it fires AuxiliaryAccessUpdated for fabric
+// 1, whose change names a node, and none for fabric 2, whose entries are
+// as they were at registration — as a succeeding initial synchronisation
+// would have it.
 func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 	t.Parallel()
 	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xA1})

@@ -11,9 +11,8 @@ import (
 )
 
 // TestMatterNow: outside a node LastChangedTime takes the clock's seconds
-// since 2000-01-01 UTC, none before the epoch or at the null value
-// (W3-club2-03); with the node's Matter time attached it takes that
-// (issue 445).
+// since 2000-01-01 UTC, none before the epoch or at the null value; with
+// the node's Matter time attached it takes that (issue 445).
 func TestMatterNow(t *testing.T) {
 	t.Parallel()
 	epoch := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)

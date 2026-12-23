@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
 import "testing"
 
 // TestICDVerificationKeyComparedInConstantTime pins the comparison of
-// assertMayModify (review 2026-11 W2-sec-04): the same accept/refuse
-// outcome as matter.js IcdManagementServer.ts:761 (Bytes.areEqual), taken
-// by a length check and crypto/subtle.ConstantTimeCompare
-// (notes/parity/by_design.md BD-Matter-ICDVerificationKeyConstantTime).
+// assertMayModify: the same accept/refuse outcome as matter.js
+// IcdManagementServer.ts:761 (Bytes.areEqual), taken by a length check
+// and crypto/subtle.ConstantTimeCompare (notes/parity/by_design.md
+// BD-Matter-ICDVerificationKeyConstantTime).
 func TestICDVerificationKeyComparedInConstantTime(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef")

@@ -21,8 +21,7 @@ type AttrsHook func(ctx context.Context, sub *Subscription, paths []im.ConcreteA
 type EventsHook func(ctx context.Context, sub *Subscription, events []im.EventReport)
 
 // EventsWithPathsHook takes the events of a report that carries them with
-// the attribute paths due beside them
-// ([ReportHooks]).
+// the attribute paths due beside them ([ReportHooks]).
 type EventsWithPathsHook func(ctx context.Context, sub *Subscription, events []im.EventReport, paths []im.ConcreteAttributePath)
 
 // FlushHook takes a flush ([ReportHooks]).

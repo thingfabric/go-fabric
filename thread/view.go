@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/lib/support/ThreadOperationalDataset.cpp (connectedhomeip) — the protocol fixes its steps.
+
 package thread
 
 import (
@@ -66,14 +68,14 @@ func ValidDataset(blob []byte) bool {
 }
 
 // DatasetView reads an operational dataset the way connectedhomeip's
-// OperationalDatasetView does (src/lib/support/ThreadOperationalDataset.cpp
-// ThreadOperationalDataset.cpp:150-335 at 043d5633): each getter takes the first sub-TLV of its type
+// OperationalDatasetView does
+// (src/lib/support/ThreadOperationalDataset.cpp:150-335 at 043d5633): each getter takes the first sub-TLV of its type
 // ([DatasetView.Locate]) and holds it to the size chip demands. It is the
 // view a server checks a dataset with — the Thread Network Directory, the
 // Thread Border Router Management cluster — where [DecodeDataset], the
 // commissioner's codec after matter.js, reads the last occurrence and
-// accepts the one-byte Channel real border routers emit. A DatasetView
-// shares its bytes with the blob it was made from.
+// accepts the one-byte Channel. A DatasetView shares its bytes with the blob it
+// was made from.
 type DatasetView struct{ data []byte }
 
 // NewDatasetView is OperationalDatasetView::Init (ThreadOperationalDataset.cpp:167-172): the view of

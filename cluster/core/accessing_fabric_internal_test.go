@@ -11,10 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestNetworkCommissioningArmedForNeedsAPeer (Fable W7 C6 A60-R): on a
-// fail-safe armed over PASE the network commands of a
-// subject that is not a peer read disarmed — FAILSAFE_REQUIRED — while a
-// PASE subject's read armed.
+// TestNetworkCommissioningArmedForNeedsAPeer: on a fail-safe armed over
+// PASE the network commands of a subject that is not a peer read
+// disarmed — FAILSAFE_REQUIRED — while a PASE subject's read armed.
 func TestNetworkCommissioningArmedForNeedsAPeer(t *testing.T) {
 	t.Parallel()
 	armed := func() (datatype.FabricIndex, bool) { return 0, true }

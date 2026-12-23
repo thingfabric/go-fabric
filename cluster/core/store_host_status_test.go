@@ -54,7 +54,7 @@ func (s *hostStatusStore) GetSetting(ctx context.Context, key mstore.SettingKey)
 // A store error on the security paths answers FAILURE even when it carries
 // a host's contract.StatusError: FAILURE is the command's or the write's
 // status there, and the host's status does not reach the wire, while
-// errors.Is still reaches the store's error (review II, R2-P6-err-1027).
+// errors.Is still reaches the store's error.
 func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

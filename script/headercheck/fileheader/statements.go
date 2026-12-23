@@ -59,6 +59,7 @@ var (
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bfrom zigbee-herdsman-converters\b`),
 		CIERGBConverter:  regexp.MustCompile(`(?i)\bfrom cie-rgb-converter\b`),
 		AioESPHomeAPI:    statement(`aioesphomeapi\b`),
+		Zeroconf:         regexp.MustCompile(`(?i)\bfrom grandcat/zeroconf\b`),
 	}
 
 	// mentions find a source by its name or a file of it.
@@ -69,6 +70,7 @@ var (
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bzigbee-herdsman-converters\b`),
 		CIERGBConverter:  regexp.MustCompile(`(?i)\bcie-rgb-converter\b`),
 		AioESPHomeAPI:    regexp.MustCompile(`(?i)\baioesphomeapi\b`),
+		Zeroconf:         regexp.MustCompile(`(?i)\bgrandcat/zeroconf\b`),
 	}
 
 	// takeover is a verb of taking over. The words with another common
@@ -103,6 +105,7 @@ var (
 		ZigbeeConverters: {"zigbee-herdsman-converters"},
 		CIERGBConverter:  {"cie-rgb-converter"},
 		AioESPHomeAPI:    {"aioesphomeapi"},
+		Zeroconf:         {"grandcat/zeroconf"},
 	}
 )
 
@@ -280,8 +283,8 @@ func deniedInSentence(before string) bool {
 // declarations annotated with a source's lines, [namedKey], or
 // [wordingKey] and the hash of a sentence; the sentence's first words, or the
 // source's name; the reason with what was read, a file and its lines. With
-// [noticeKey] the row ends the notice of a source. A
-// row holds for its words, or up to its number, only.
+// [noticeKey] the row ends the notice of a source. A row holds for its words,
+// or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 
 // openingWords is how many words of the sentence a row shows.
@@ -524,8 +527,12 @@ var (
 // TextWords are the words of a comment without its citations and numbers, so
 // neither parts a text in two.
 func TextWords(text string) []string {
-	text = reference.ReplaceAllString(citation.ReplaceAllString(text, " "), " ")
-	return slices.DeleteFunc(Words(text), func(w string) bool { return w[0] >= '0' && w[0] <= '9' })
+	return slices.DeleteFunc(Words(WithoutReferences(text)), func(w string) bool { return w[0] >= '0' && w[0] <= '9' })
+}
+
+// WithoutReferences is a comment without its citations.
+func WithoutReferences(text string) string {
+	return reference.ReplaceAllString(citation.ReplaceAllString(text, " "), " ")
 }
 
 // HashWords is the hash of words, for a list that names a text without

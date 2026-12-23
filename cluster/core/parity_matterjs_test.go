@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -86,7 +86,7 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 	return matterCluster{}, false
 }
 
-// mandatoryAttrIDs returns the IDs every implementor MUST expose for a
+// mandatoryAttrIDs returns the IDs every implementor must expose for a
 // cluster — `conformance: "M"` (and `"P, M"`, the provisional-mandatory
 // shape matter.js uses for mid-spec additions like ConfigurationVersion).
 // Global attributes (FeatureMap, ClusterRevision, AttributeList,
@@ -111,7 +111,7 @@ func mandatoryAttrIDs(c matterCluster) []uint32 {
 // id we are claiming to implement, so the test can assert the ID and the
 // mandatory-attribute coverage in one sweep. The revision a server answers
 // is read off the constructed server by node's
-// TestServedClusterRevisionAndFeatureMap (W6-test-10).
+// TestServedClusterRevisionAndFeatureMap.
 type parityCase struct {
 	jsID             uint32
 	codeClusterID    datatype.ClusterID
@@ -121,7 +121,7 @@ type parityCase struct {
 }
 
 // parityCases enumerates every cluster go-fabric exposes on its root
-// or bridged endpoints. New cluster servers added to the bridge MUST
+// or bridged endpoints. New cluster servers added to the bridge must
 // land here so the matter.js diff is visible at PR time. `codeAttrIDs`
 // mirrors the `case` arms inside each cluster's MatterRead switch — it
 // is the wire-level contract go-fabric honours.
@@ -304,9 +304,8 @@ func parityCases() []parityCase {
 // TestParityMatterJS_ClusterIDs asserts the bridge advertises the same
 // cluster ID matter.js HEAD ships in `MatterDefinition`. The revision is
 // read off the constructed servers by node's
-// TestServedClusterRevisionAndFeatureMap (W6-test-10); comparing a
-// revision constant with the snapshot it was generated from tested
-// nothing.
+// TestServedClusterRevisionAndFeatureMap; comparing a revision constant
+// with the snapshot it was generated from tested nothing.
 func TestParityMatterJS_ClusterIDs(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
@@ -327,11 +326,7 @@ func TestParityMatterJS_ClusterIDs(t *testing.T) {
 
 // TestParityMatterJS_MandatoryAttributeCoverage asserts that every
 // matter.js-mandatory attribute (conformance "M" or "P, M") for a
-// cluster is implemented by go-fabric. A pair-abort
-// chain revealed multiple symptoms (ConfigurationVersion default=0,
-// HardwareVersionString empty); the underlying root cause was a
-// missing-or-violated mandatory attribute. This test catches the
-// same class of bug at PR time.
+// cluster is implemented by go-fabric.
 func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)

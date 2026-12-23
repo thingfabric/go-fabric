@@ -215,10 +215,9 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// CommissioningClient.commission, which sets peerAddress and
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
 	// CommissioningClient.ts:338-340 at effbe2151) before PeerSet.for
-	// (:344) (review II, R2-P6-err-2318).
-	// A save that fails does not stop the flow: the device is ours, the
-	// node is bound and started, and [ErrNotPersisted] is returned at the
-	// end so the caller knows a restart would lose the node.
+	// (:344). A save that fails does not stop the flow: the device is ours,
+	// the node is bound and started, and [ErrNotPersisted] is returned at
+	// the end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
 	perr := n.updateRecord(ctx, func(rec *Record) {
 		a := res.Address
@@ -280,11 +279,11 @@ func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddre
 // ClientNode.decommission (packages/node/src/node/ClientNode.ts:200-210 at
 // effbe2151) as the node's fabric operation: a commissioned node is
 // decommissioned first (CommissioningClient.decommission,
-// CommissioningClient.ts:388-492 at effbe2151), then the node is deleted (:208). A
-// removal the peer refused, or one that was not confirmed, returns its
-// error and keeps the node. A node that failed to load is refused with its
-// load error and nothing is erased (ClientNode.ts:175-178, assertNotGone); [Registry.Forget]
-// drops it.
+// CommissioningClient.ts:388-492 at effbe2151), then the node is deleted
+// (ClientNode.ts:208). A removal the peer refused, or one that was not
+// confirmed, returns its error and keeps the node. A node that failed to load
+// is refused with its load error and nothing is erased (ClientNode.ts:175-178,
+// assertNotGone); [Registry.Forget] drops it.
 //
 // The store learns of the removal before the device does: when it cannot
 // take that note the decommission ends with [ErrNotPersisted], the device
@@ -457,8 +456,8 @@ func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabric
 // decommission is CommissioningClient.decommission
 // (CommissioningClient.ts:388-492 at effbe2151): without an OperationalCredentials
 // cluster in the image, or without our fabric index on the peer, the
-// CurrentFabricIndex is read with the default subscription's fabric
-// filter (:397-417); the leave latch is armed before RemoveFabric goes out
+// CurrentFabricIndex is read with the cache's fabric filter (:397-417); the
+// leave latch is armed before RemoveFabric goes out
 // (:423-437); a non-Ok status fails whatever the leave event says
 // (:442-450, :464-466); an error is a confirmed removal when the leave was
 // seen or the session was lost to the removal (:451-463); then the peer's
@@ -560,7 +559,7 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	unsaved = n.updateRecord(ctx, (*Record).decommissioned)
 	r.log.InfoContext(ctx, "matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", peerName))
 	// The cleared peer address is lifecycle.decommissioned
-	// (CommissioningClient.ts:637-646).
+	// (CommissioningClient.ts:767-769).
 	if n.icd != nil {
 		unsaved = errors.Join(unsaved, n.icd.onDecommissioned(ctx))
 	}

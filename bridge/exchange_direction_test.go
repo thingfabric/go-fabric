@@ -17,12 +17,12 @@ import (
 
 // TestInitiatedExchangeIgnoresPeerInitiatedCollision holds the direction
 // check of the three hooks that hand a message to an exchange before the
-// ordinary dispatch (R2-P6-test-0801): an exchange is named by its id and
-// by who opened it, so a message whose I flag says the other side opened
-// it is not the held exchange's, even on the same session and exchange id
-// — the hook leaves it to the ordinary dispatch, and the exchange receives
-// nothing. Likewise a secure exchange takes nothing from the unsecured
-// session, and a handshake nothing from a secure one.
+// ordinary dispatch: an exchange is named by its id and by who opened it,
+// so a message whose I flag says the other side opened it is not the held
+// exchange's, even on the same session and exchange id — the hook leaves
+// it to the ordinary dispatch, and the exchange receives nothing. Likewise
+// a secure exchange takes nothing from the unsecured session, and a
+// handshake nothing from a secure one.
 func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -96,10 +96,10 @@ func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 	})
 }
 
-// TestInitiatedHandshakeIgnoresPeerInitiatedCollision is the CASE
-// initiator's share of R2-P6-test-0801: a message on the handshake's
-// exchange id and initiator node id is not the handshake's when its I flag
-// says the peer opened the exchange, or when it comes on a secure session.
+// TestInitiatedHandshakeIgnoresPeerInitiatedCollision, at the CASE
+// initiator: a message on the handshake's exchange id and initiator node
+// id is not the handshake's when its I flag says the peer opened the
+// exchange, or when it comes on a secure session.
 func TestInitiatedHandshakeIgnoresPeerInitiatedCollision(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

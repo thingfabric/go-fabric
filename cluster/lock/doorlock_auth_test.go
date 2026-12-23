@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package lock_test
 
@@ -52,7 +52,7 @@ func TestServerWithEveryFeatureMatchesTheDefinition(t *testing.T) {
 }
 
 // TestNewRefusesAFeatureItDoesNotServe: ALIRO and ALBU stay out (FACE is
-// served since phase 36, as matter.js's base server serves it).
+// served, as matter.js's base server serves it).
 func TestNewRefusesAFeatureItDoesNotServe(t *testing.T) {
 	t.Parallel()
 	for name, f := range map[string]lockdef.Feature{
@@ -136,8 +136,8 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 
 // TestEmptySelectionIsNone: a configuration that names no feature serves
 // none — matter.js's DoorLockServer without features — and accepts
-// UnlockWithTimeout, as every selection does (brief BU; before v0.10.0 it
-// served Unbolting without UnlockWithTimeout).
+// UnlockWithTimeout, as every selection does (before v0.10.0 it served
+// Unbolting without UnlockWithTimeout).
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(lock.New(context.Background(), lock.Config{Source: &stubSourceFull{}}))

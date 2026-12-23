@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -12,10 +12,10 @@ import (
 )
 
 // The facade opens and closes the node's window without the bridge's
-// window type (W5-api-01): a commissioned node opens its own window,
-// CloseWindow ends it whoever opened it, and OpenOwnWindow reopens it —
-// matter.js DeviceCommissioner.allowBasicCommissioning / endCommissioning
-// (DeviceCommissioner.ts:129-136, :315-325).
+// window type: a commissioned node opens its own window, CloseWindow ends
+// it whoever opened it, and OpenOwnWindow reopens it — matter.js
+// DeviceCommissioner.allowBasicCommissioning / endCommissioning
+// (DeviceCommissioner.ts:129-136, :354-359).
 func TestNodeOpenCloseReopenOwnWindow(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

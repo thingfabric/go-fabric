@@ -11,6 +11,8 @@ import (
 type Function struct {
 	Name string
 	Line int
+	// End is the last line of its body.
+	End int
 	// Private is set for a name its file keeps to itself.
 	Private bool
 	// nested is set for a function in another one, and for a test case.
@@ -21,7 +23,17 @@ type Function struct {
 // Functions reads the functions of the file called name; a file of a language
 // this package does not read has none.
 func Functions(name, src string) []Function {
-	lang := languageOf(name)
+	out := functionsOf(languageOf(name), src)
+	for i := range out {
+		f := &out[i]
+		if f.End = f.Line; len(f.body) > 0 {
+			f.End = max(f.End, f.body[len(f.body)-1].line+1) // with its closing bracket
+		}
+	}
+	return out
+}
+
+func functionsOf(lang language, src string) []Function {
 	toks := tokenize(src, lang)
 	switch lang {
 	case goLang:
@@ -381,7 +393,16 @@ func pyFunctions(src string) []Function {
 		for j < len(lines) && (strings.TrimSpace(lines[j]) == "" || indent(lines[j]) > indent(l) || strings.HasPrefix(strings.TrimSpace(lines[j]), ")")) {
 			j++
 		}
-		out = append(out, Function{Name: name, Line: i + 1, Private: strings.HasPrefix(name, "_"), body: tokenize(strings.Join(lines[i+1:j], "\n"), python)})
+		out = append(out, Function{Name: name, Line: i + 1, Private: strings.HasPrefix(name, "_"), body: bodyAt(i+1, tokenize(strings.Join(lines[i+1:j], "\n"), python))})
 	}
 	return out
+}
+
+// bodyAt sets the lines of a body read by itself, which begins behind the line
+// called after.
+func bodyAt(after int, toks []token) []token {
+	for i := range toks {
+		toks[i].line += after
+	}
+	return toks
 }

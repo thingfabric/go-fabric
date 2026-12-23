@@ -52,16 +52,16 @@ const (
 	runningKey     = "node.diagreport.running"
 )
 
-// pairRecorder is the node's commissionee recorder (concept v14 §D.2,
-// device side): one per commissioning window, cutting one report per
-// attempt in it — from a central's BLE connection or a PBKDFParamRequest
-// to the end of the fail-safe that followed — and one for a window that
-// closed without an attempt to blame (no controller came; too many
-// failures). It hears the bridge's PASE and CASE responders, the invoke
-// path, the fail-safe and the Wi-Fi server through internal/pairsignal,
-// the window through the facade's transition, and the sessions through
-// sessionEvents. Every signal only records under mu; finishing a report
-// runs on the recorder's own queue.
+// pairRecorder is the node's commissionee recorder: one per
+// commissioning window, cutting one report per attempt in it — from a
+// central's BLE connection or a PBKDFParamRequest to the end of the
+// fail-safe that followed — and one for a window that closed without an
+// attempt to blame (no controller came; too many failures). It hears the
+// bridge's PASE and CASE responders, the invoke path, the fail-safe and
+// the Wi-Fi server through internal/pairsignal, the window through the
+// facade's transition, and the sessions through sessionEvents. Every
+// signal only records under mu; finishing a report runs on the
+// recorder's own queue.
 type pairRecorder struct {
 	n     *Node
 	clk   Clock
@@ -148,7 +148,7 @@ func (rec *pairRecorder) addSecretsLocked(values ...string) {
 
 // windowSecrets are the node's own onboarding data — the configured
 // passcode and the codes of the window open now — which the capture must
-// never hold (fact note §5 item 1).
+// never hold.
 func (n *Node) windowSecrets() []string {
 	var out []string
 	if p := n.cfg.Commissioning.Passcode; p != 0 {
@@ -403,7 +403,7 @@ var paseStages = map[string]string{"pbkdf_param_req": "PBKDFParamRequest", "pake
 // opcodeNames name the PASE messages the recorder notes.
 var opcodeNames = map[uint8]string{0x20: "PBKDFParamRequest", 0x21: "PBKDFParamResponse", 0x22: "Pake1", 0x23: "Pake2", 0x24: "Pake3", 0x40: "StatusReport"}
 
-// paseLocked records a PASE responder event (fact note §1.3).
+// paseLocked records a PASE responder event.
 func (rec *pairRecorder) paseLocked(e pairsignal.Event) {
 	if e.Kind == pairsignal.PASERefused {
 		if rec.win != nil {
@@ -505,7 +505,7 @@ func (rec *pairRecorder) idle() {
 	rec.finishLocked()
 }
 
-// failSafeLocked records an arm, extension or end (fact note §1.4).
+// failSafeLocked records an arm, extension or end.
 func (rec *pairRecorder) failSafeLocked(e pairsignal.Event) {
 	a := rec.cur
 	if a == nil {
@@ -565,7 +565,7 @@ func (rec *pairRecorder) failSafeLocked(e pairsignal.Event) {
 
 // subscriptionTimeout keeps a commissioned attempt that no subscription
 // followed: the first subscription is an observation, not a step that can
-// fail the attempt (fact note §1.6).
+// fail the attempt.
 func (rec *pairRecorder) subscriptionTimeout(a *attemptRec) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -602,8 +602,8 @@ func (rec *pairRecorder) commandLocked(e pairsignal.Event) {
 
 // wifiLocked records the Wi-Fi driver's connect result where the server
 // received it — the NetworkCommissioning attributes are cleared on a
-// rollback (fact note §3) — and, after a successful join, starts the
-// check for a usable IPv6 address.
+// rollback — and, after a successful join, starts the check for a
+// usable IPv6 address.
 func (rec *pairRecorder) wifiLocked(e pairsignal.Event) {
 	a := rec.cur
 	if a == nil {
@@ -854,8 +854,8 @@ func (rec *pairRecorder) markRunningLocked(end string) {
 }
 
 // restarted turns the marker of an attempt a restart interrupted into its
-// report: cancelled, end "restart" (fact note §1.4: chip cleans up at
-// boot when a restart hit the fabric commit under the fail-safe,
+// report: cancelled, end "restart" (chip cleans up at boot when a restart
+// hit the fabric commit under the fail-safe,
 // src/app/server/Server.cpp:672-690 at 043d5633).
 func (rec *pairRecorder) restarted(ctx context.Context) {
 	if rec.n.st == nil {
@@ -1103,11 +1103,11 @@ func (n *Node) OnDiagnosticReport(fn func(ctx context.Context, s DiagnosticRepor
 
 // AddDiagnosticSection registers src as a source of the host's own
 // sections in every report of kind the node keeps from now on — the
-// host's view of the attempt, which the module cannot see (concept v14
-// §I.3). src runs before the report is kept and the observers hear of it,
-// on a copy of the report, bounded by 2 s; it returns its sections
-// structured and already free of secrets, and the public rendering
-// redacts them again. It returns the function that removes src.
+// host's view of the attempt, which the module cannot see. src runs
+// before the report is kept and the observers hear of it, on a copy of
+// the report, bounded by 2 s; it returns its sections structured and
+// already free of secrets, and the public rendering redacts them again.
+// It returns the function that removes src.
 func (n *Node) AddDiagnosticSection(kind DiagnosticReportKind, src DiagnosticSectionSource) (remove func()) {
 	if src == nil || n.reports == nil {
 		return func() {}

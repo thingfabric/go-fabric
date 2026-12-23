@@ -19,8 +19,7 @@ import (
 // whole exponent and computed as float64 otherwise (an infinity without a
 // number), maxOf / minOf over the numeric arguments only, a sibling of any
 // integer width exactly, a float sibling as the value it holds, and NaN, a
-// string and an opaque node without a number (review II, wave 1's exact
-// integer bounds).
+// string and an opaque node without a number.
 func TestBoundExactArithmetic(t *testing.T) {
 	t.Parallel()
 	def := &spec.Cluster{Name: "T", Attributes: []spec.Attribute{

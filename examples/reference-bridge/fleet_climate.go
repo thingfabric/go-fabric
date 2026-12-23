@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -177,7 +177,7 @@ func (f *demoFan) setPower(ctx context.Context, on bool) {
 }
 
 // followSettingsLocked sets the currents after a change: zero while the
-// fan is off (LoggingFanDelegate.cpp:247-249), else each non-null setting.
+// fan is off (LoggingFanDelegate.cpp:233-237), else each non-null setting.
 func (f *demoFan) followSettingsLocked() {
 	st := &f.state
 	if f.off {
@@ -279,7 +279,7 @@ func copyUint8(v *uint8) *uint8 {
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
 // effbe2151, #setupSuggestions): five suggestions of its presets, on the
 // host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
-// effbe2151; owner decision 2026-12-20).
+// effbe2151).
 type demoThermostat struct {
 	name string
 	// schedules serves MatterScheduleConfiguration (--thermostat-schedules).
@@ -561,11 +561,12 @@ func (p *demoPump) reportEvent(ctx context.Context, event datatype.EventID) erro
 // activated-carbon filter (HepaFilterMonitoring and
 // ActivatedCarbonFilterMonitoring, both optional for the device type). The
 // filters start where matter.js's all-clusters test app starts them
-// (support/chip-testing/src/cluster/TestHEPAFilterMonitoringServer.ts and
-// TestActivatedCarbonFilterMonitoringServer.ts): 20 % left, degrading
-// downwards, one replacement product; the HEPA filter with the Warning
-// feature in Warning, the carbon filter without it in Critical. Replacing a
-// filter (ResetCondition) brings it back to 100 % and Ok.
+// (support/chip-testing/src/AllClustersTestInstance.ts:614-626, :809-821 at
+// effbe2151): 20 % left, degrading downwards, one replacement product; the
+// HEPA filter with the Warning feature in Warning, the carbon filter without
+// it in Critical. Replacing a filter (ResetCondition) brings it back to 100 %
+// and Ok (support/chip-testing/src/cluster/TestHEPAFilterMonitoringServer.ts:17-20,
+// TestActivatedCarbonFilterMonitoringServer.ts:17-20).
 type demoAirPurifier struct {
 	*demoFan
 }

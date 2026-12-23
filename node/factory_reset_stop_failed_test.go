@@ -13,20 +13,20 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestFactoryResetThatDidNotStopTheBridgeErasesNothing (review II,
-// R2-P1-rw-03): when the stop inside FactoryReset gives up — its context
-// ends while a bridge Start the host runs holds the lifecycle — the node
-// is not stopped, its bridge still serves, and the reset neither erases
-// nor closes the store under it: it returns the stop's error, and a later
-// FactoryReset with a live context finishes the work. Before, the store
-// was erased and closed under the serving bridge.
+// TestFactoryResetThatDidNotStopTheBridgeErasesNothing: when the stop
+// inside FactoryReset gives up — its context ends while a bridge Start
+// the host runs holds the lifecycle — the node is not stopped, its bridge
+// still serves, and the reset neither erases nor closes the store under
+// it: it returns the stop's error, and a later FactoryReset with a live
+// context finishes the work. Before, the store was erased and closed
+// under the serving bridge.
 func TestFactoryResetThatDidNotStopTheBridgeErasesNothing(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "n.db")
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePath{Path: path}
 	// An OS-assigned port: the test never needs the number again, and a
-	// probed one could be taken before the bridge binds it (F-db021da0-37).
+	// probed one could be taken before the bridge binds it.
 	cfg.Network.Listen = "127.0.0.1:0"
 	n := newNode(t, cfg)
 	ctx, cancelCtx := context.WithTimeout(t.Context(), 10*time.Second)

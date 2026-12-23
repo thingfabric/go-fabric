@@ -68,7 +68,7 @@ type SubscriptionInfo = subscription.Info
 
 // Sealer seals the node's secrets at rest: the type of [Store].Sealer and
 // of [Reseal]'s keys ([store.Sealer]); [NewAESGCMSealer] returns the
-// module's own (review II, R4-api-4706, decision 657).
+// module's own.
 type Sealer = store.Sealer
 
 // DiagnosticEvent is one entry of the node's diagnostic trace
@@ -110,25 +110,25 @@ var (
 
 // NewAESGCMSealer returns the module's stdlib sealer for [Store].Sealer —
 // AES-256-GCM under key, which must be 32 bytes. It is
-// store.NewAESGCMSealer, for a host that imports the facade only
-// (decision 551). The key is the host's: generated once (crypto/rand) and
-// kept outside the database (docs/security.md, "Sealing at rest").
+// store.NewAESGCMSealer, for a host that imports the facade only. The key
+// is the host's: generated once (crypto/rand) and kept outside the
+// database (docs/security.md, "Sealing at rest").
 func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 	return store.NewAESGCMSealer(key)
 }
 
 // Reseal moves a node's sealed database from the sealer old to the sealer
 // next — the rotation of [Store].Sealer's key, for a host that imports the
-// facade only (decision 561). It is store.Reseal: one transaction opens
-// the seal canary under old (the key check), seals every secret under
-// next and writes the canary last, then scrubs the file. A wrong old key,
-// a value that does not open under it and a secret in clear are
-// [ErrUnseal] and leave the database as it was; an error after the commit
-// wraps [ErrScrubIncomplete] — the values are sealed under next, and the
-// next [New] under next runs the scrub again. A start without a sealer on
-// the resealed database reads a secret as [ErrNoSealer]; New under old
-// fails with ErrUnseal. old and next are [NewAESGCMSealer]'s or the host's
-// own [Sealer]; neither may be nil.
+// facade only. It is store.Reseal: one transaction opens the seal canary
+// under old (the key check), seals every secret under next and writes the
+// canary last, then scrubs the file. A wrong old key, a value that does
+// not open under it and a secret in clear are [ErrUnseal] and leave the
+// database as it was; an error after the commit wraps [ErrScrubIncomplete]
+// — the values are sealed under next, and the next [New] under next runs
+// the scrub again. A start without a sealer on the resealed database reads
+// a secret as [ErrNoSealer]; New under old fails with ErrUnseal. old and
+// next are [NewAESGCMSealer]'s or the host's own [Sealer]; neither may be
+// nil.
 //
 // db is the node's SQLite file — [Store].DB, or [Store].Path opened with
 // database/sql under the "sqlite" driver the node registers — and no node
@@ -188,8 +188,8 @@ func ValidateSetupPIN(pin uint32) error {
 	return nil
 }
 
-// Host ports and values named by the Config fields (G1-6): the same types as
-// the lower packages' own, owned here so `go doc` shows node.X and a host
+// Host ports and values named by the Config fields: the same types as the
+// lower packages' own, owned here so `go doc` shows node.X and a host
 // implements node.OTAImageSource without importing cluster/core.
 
 // TimeSynchronizationConfig is the type of [Config].TimeSynchronization: the root TimeSynchronization's features ([mattercore.TimeSynchronizationConfig]).

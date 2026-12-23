@@ -16,19 +16,17 @@ import (
 )
 
 // The two settings keys below are where releases before the fabric row
-// carried its own commit state (store schema v8, owner decision 36) kept
-// what an AddNOC or UpdateNOC wrote and CommissioningComplete had not
-// committed. A database such a release wrote in the middle of a
-// commissioning may still hold one of them, next to a fabric row the
-// upgrade marked committed; a start rolls back exactly what that release's
-// start-up rolled back, then clears the key. Nothing else reads or writes
-// them.
+// carried its own commit state (store schema v8) kept what an AddNOC or
+// UpdateNOC wrote and CommissioningComplete had not committed. A database
+// such a release wrote in the middle of a commissioning may still hold one
+// of them, next to a fabric row the upgrade marked committed; a start
+// rolls back exactly what that release's start-up rolled back, then clears
+// the key. Nothing else reads or writes them.
 
-// pendingNOCSettingKey held an AddNOC's marker (review II, R2-P1-core-01).
+// pendingNOCSettingKey held an AddNOC's marker.
 const pendingNOCSettingKey store.SecretSetting = "operational_credentials.pending_noc"
 
-// pendingNOCUpdateSettingKey held an UpdateNOC's marker (review II,
-// R2-P1-dr-sec-04).
+// pendingNOCUpdateSettingKey held an UpdateNOC's marker.
 const pendingNOCUpdateSettingKey store.SecretSetting = "operational_credentials.pending_noc_update"
 
 // pendingNOCKeys are the marker's keys, in the order a start rolls them
@@ -137,9 +135,9 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 		// The release's revertAddNOC: the ACL entries, the group keys and
 		// the fabric; the fabric's VID data is part of its row now. The
 		// removal of the fabric takes the group keys with it, as every row
-		// the fabric owns ([store.Fabrics] cascade, review finding #143).
-		// A failure of the ACL clear is logged: the removal that follows
-		// takes the ACL rows with it as well (review II, R2-P6-err-1022).
+		// the fabric owns ([store.Fabrics] cascade). A failure of the ACL clear
+		// is logged: the removal that follows takes the ACL rows with it as
+		// well.
 		if err := o.store.ReplaceACL(ctx, idx, nil); err != nil {
 			o.logger().WarnContext(ctx, "matter.opcreds.pending_noc.acl_clear_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}
@@ -202,8 +200,7 @@ func (o *OperationalCredentials) restoreUpdateNOC(ctx context.Context, r nocUpda
 // before the index was written: the fabric with that pair is the
 // uncommitted one only when it has no identity, because handleAddNOC
 // writes the identity after the index marker — a fabric with an identity
-// was there before this AddNOC, and the store refused the duplicate
-// (review II, R2-P1-dr-sec-01).
+// was there before this AddNOC, and the store refused the duplicate.
 func (o *OperationalCredentials) uncommittedAddFabric(ctx context.Context, m pendingNOCMarker) (datatype.FabricIndex, error) {
 	if m.FabricIndex != 0 {
 		fab, err := o.store.GetFabric(ctx, m.FabricIndex)

@@ -287,12 +287,14 @@ func (p *plants) rates(index *structure.Index, functions map[string][]structure.
 }
 
 // hold measures the rates and holds them to the record.
-func (p *plants) hold(w *bytes.Buffer, root string, trees []sourceTree, ref *reference, mode overlapMode) ([]string, error) {
+func (p *plants) hold(w *bytes.Buffer, root string, trees []sourceTree, m *measurement, mode overlapMode) ([]string, error) {
 	worded, err := readWorded(root, trees)
 	if err != nil {
 		return nil, err
 	}
-	return holdRates(w, root, p.rates(ref.index, ref.functions, worded), mode)
+	rates := p.rates(m.ref.index, m.ref.functions, worded)
+	maps.Copy(rates, m.listRates)
+	return holdRates(w, root, rates, mode)
 }
 
 // wordedPlant is a row of [wordedFile] with the text of its source file.

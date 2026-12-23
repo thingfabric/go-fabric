@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -13,10 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestFailedUpdateIsOwedNotDue (review II, F-db021da0-3): the paths of a
-// failed update do not ask for a report — a floor later nothing is due —
-// and leave with the next report another cause starts, the keep-alive of
-// the send interval here.
+// TestFailedUpdateIsOwedNotDue: the paths of a failed update do not ask
+// for a report — a floor later nothing is due — and leave with the next
+// report another cause starts, the keep-alive of the send interval here.
 func TestFailedUpdateIsOwedNotDue(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(1_700_000_000, 0)
@@ -37,10 +36,10 @@ func TestFailedUpdateIsOwedNotDue(t *testing.T) {
 	}
 }
 
-// TestFlushAfterAFailedReportInFlightSendsNothing (review II,
-// R2-P6-par-0702): a flush that waited for a report in flight sends
-// nothing when that report failed, as matter.js's closing subscription
-// does; one whose report succeeded is flushed.
+// TestFlushAfterAFailedReportInFlightSendsNothing: a flush that waited
+// for a report in flight sends nothing when that report failed, as
+// matter.js's closing subscription does; one whose report succeeded is
+// flushed.
 func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -74,11 +73,10 @@ func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 	})
 }
 
-// TestFlushAfterAnAbortedReportInFlightSends (review II, R2-P7-req-06,
-// decision 274): a report in flight that was aborted, not failed, is owed
-// again without counting a failed update, so a flush that waited for it
-// still sends what the subscription owes — the events and the paths;
-// one that failed still sends nothing.
+// TestFlushAfterAnAbortedReportInFlightSends: a report in flight that was
+// aborted, not failed, is owed again without counting a failed update, so
+// a flush that waited for it still sends what the subscription owes — the
+// events and the paths; one that failed still sends nothing.
 func TestFlushAfterAnAbortedReportInFlightSends(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

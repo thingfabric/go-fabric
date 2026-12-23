@@ -31,12 +31,11 @@ import "context"
 // instead of the press vanishing; the position change that goes with the
 // gesture is applied either way.
 //
-// Each method is a host call that changes the server's state (concept v15
-// class A): ctx is the host's, first. The server enters it as the module's
-// host-call entry does — its cancellation and deadline stripped, every
-// module request value masked — and the change's observers and the
-// event's emitter see that context. A call is not abortable: a cancelled
-// ctx changes nothing.
+// Each method is a host call that changes the server's state: ctx is the
+// host's, first. The server enters it as the module's host-call entry does
+// — its cancellation and deadline stripped, every module request value
+// masked — and the change's observers and the event's emitter see that
+// context. A call is not abortable: a cancelled ctx changes nothing.
 type SwitchEventEmitter interface {
 	// FireInitialPress reports the switch leaving its idle position.
 	FireInitialPress(ctx context.Context, newPosition uint8) error
@@ -67,12 +66,11 @@ type SwitchEventEmitter interface {
 // A position outside 0..NumberOfPositions-1 is refused with an error that
 // answers CONSTRAINT_ERROR (:122-126).
 //
-// Each method is a host call that changes the server's state (concept v15
-// class A): ctx is the host's, first. The server enters it as the module's
-// host-call entry does — its cancellation and deadline stripped, every
-// module request value masked — and the change's observers and the
-// event's emitter see that context. A call is not abortable: a cancelled
-// ctx changes nothing.
+// Each method is a host call that changes the server's state: ctx is the
+// host's, first. The server enters it as the module's host-call entry does
+// — its cancellation and deadline stripped, every module request value
+// masked — and the change's observers and the event's emitter see that
+// context. A call is not abortable: a cancelled ctx changes nothing.
 type SwitchPositionSink interface {
 	// SetRawPosition reports a raw, not yet debounced position.
 	SetRawPosition(ctx context.Context, position uint8) error

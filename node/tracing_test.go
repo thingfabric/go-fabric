@@ -70,9 +70,9 @@ func tracedLight(t *testing.T, tracer node.Tracer, onControl, onSet func(context
 // TestNodeTracerReachesObserver: a controller's On on a facade node with
 // a tracer as node.Config.Tracer — the device's OnChanged observer runs
 // under the recorder's matter.cluster.invoke span, which lies under the
-// served matter.im.invoke (concept v16 rule T3), and a host Set the
-// observer makes from there reaches its own observers under the same
-// span. Every span the node began is ended once the node stopped.
+// served matter.im.invoke, and a host Set the observer makes from there
+// reaches its own observers under the same span. Every span the node
+// began is ended once the node stopped.
 func TestNodeTracerReachesObserver(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)

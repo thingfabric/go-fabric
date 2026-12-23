@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023 Project CHIP Authors, Copyright 2019-2023 Google LLC, Apache-2.0.
 
 package conformance_test
 
@@ -16,8 +16,8 @@ import (
 // fixed byte sequences; the integer 42 is among the encodings of
 // connectedhomeip's src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt:336
 // at 043d5633. Each vector exercises a different element
-// shape. Failure indicates a wire-codec drift the Sonnet round-trip
-// tests in tlv_test.go cannot catch by themselves.
+// shape. Failure indicates a wire-codec drift the round-trip tests in
+// tlv_test.go cannot catch by themselves.
 func TestTLVCoreVectors(t *testing.T) {
 	t.Parallel()
 	conformance.RunVectorSet(t, []conformance.Vector{

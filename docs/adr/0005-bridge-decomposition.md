@@ -7,7 +7,7 @@
 
 
 - **Status**: accepted (defer with plan); amended 2026-12-11 — the
-  decomposition is decided (owner decision E4 of the architecture review),
+  decomposition is decided (owner decision of the architecture review),
   see the amendment below; the original decision stays as history
 - **Date**: 2026-06-15
 - **Related**:
@@ -18,9 +18,7 @@
 
 ## Amendment of 2026-12-11 — the decomposition is decided
 
-Owner decision E4 of the architecture review
-([`notes/review/architecture-review.md`](../../notes/review/architecture-review.md),
-finding 61), review wave C, charge 5. The deferral below rested on three
+The deferral below rested on three
 premises; two of them no longer hold, and the step plan's mechanics are
 replaced.
 
@@ -49,7 +47,7 @@ with its own lock and a method set:
 | `groupMembership` | the eight `group…` fields of the multicast membership reconciler | its own mutex (the former `groupNetMu`) | `ServerGroupNetworking`, held by `ServerNetworkRuntime` |
 | `sessionRoutes` | session → peer address, connection routes, route owners | its own mutex (the former `routeBindMu`) | the route belongs to the session (`Session.ts` `#channel`) |
 | `reporter` | the per-subscription report state (report-counter and exchange owners, send-error counts, quiet terminations, subject access, the emit lock, the chunk timeout override, the subscription targets) | its leaf locks; no new lock | the report state lives in `ServerSubscription` (`#sendUpdateErrorCounter`, `#currentSendExchange`) |
-| `changeWiring` | the host-listener wiring: unsubscribers, rewire and quiet-path state, listener generation and manager, the invoke-commit and write-hold tables | its own mutex for the three fields `b.mu` guarded; `turn` and `quietMu` stay | the chain from a datasource commit to the node-wide `attrsChanged` observable (`ServerBehaviorBacking.ts:168-173` → `ProtocolService.ts:129-139`), which a `ServerSubscription` attaches itself to (`ServerSubscription.ts:752-756`) |
+| `changeWiring` | the host-listener wiring: unsubscribers, rewire and quiet-path state, listener generation and manager, the invoke-commit and write-hold tables | its own mutex for the three fields `b.mu` guarded; `turn` and `quietMu` stay | the chain from a datasource commit to the node-wide `attrsChanged` observable (`ServerBehaviorBacking.ts:167-172` → `ProtocolService.ts:129-139`), which a `ServerSubscription` attaches itself to (`ServerSubscription.ts:752-756`) |
 | `scRouter` | the CASE Sigma1 records, the PASE claim, the optional PASE provider slot | its own mutex | `SecureChannelProtocol` holding the PASE and CASE handlers; the running PASE's state in `PaseServer`. The Sigma1 records have no counterpart: matter.js's CASE server has no replay step |
 | `commissioningGate` | the commissioning window, failed attempts and lockout, the PASE close maps | its own mutex for lockout and close maps; the attempt mutex and the atomics stay | `DeviceCommissioner` (window, fail-safe, the failed-attempt count on its window object); the timed lockout has no counterpart |
 
@@ -134,7 +132,7 @@ remaining fields are accessed pervasively across `receive.go`,
 `b.subManager`, `b.timedDeadlines`, `b.sigma1Replied`, …). Moving them
 behind `b.commissioning.*` / `b.im.*` renames a large number of call
 sites in the most safety-critical Matter path — where a subtle slip
-produces silent Apple/Google pairing aborts that, per CLAUDE.md, take
+produces silently aborted pairings that, per CLAUDE.md, take
 days to attribute back.
 
 **Validation tooling for that risk is not available here.** matter.js is

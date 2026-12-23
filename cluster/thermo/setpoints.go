@@ -26,7 +26,7 @@ import (
 // Ported from matter.js packages/node/src/behaviors/thermostat/
 // ThermostatServer.ts — #reconcileSetpoints and its helpers
 // (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
-// #setpointsValid), themselves ports of chip's FixUserLimits /
+// #setpointViolation), themselves ports of chip's FixUserLimits /
 // FixUserLimitDeadband / FixRange.
 type setpointState struct {
 	heat, cool modeSetpoints
@@ -467,8 +467,8 @@ func userLimits(heat bool, setpoints ...datatype.AttributeID) []datatype.Attribu
 	return append(setpoints, minID, maxID)
 }
 
-// fixSetpointRange is matter.js #fixSetpointRange (chip FixRange,
-// ThermostatServer.ts:1601-1642 at effbe2151) for the occupied or the
+// fixSetpointRange is matter.js #fixSetpointRange (ThermostatServer.ts:1601-1642 at
+// effbe2151; chip's FixRange) for the occupied or the
 // unoccupied setpoints.
 func (st *setpointState) fixSetpointRange(unoccupied bool, changed changedSet) {
 	heat, cool := st.setpoint(true, unoccupied), st.setpoint(false, unoccupied)

@@ -26,13 +26,12 @@ type scope struct {
 	// asks: a path of the request names the endpoint or the cluster (or
 	// both) and matches; the full wildcard names neither. The image keeps
 	// what the request asked for beside what the peer's structure names
-	// ([structure.admit]; review II, R2-P3-ctl-dev-02, owner decision
-	// 54). Module's own: matter.js's ReadScope has no such tester.
+	// ([structure.admit]). Module's own: matter.js's ReadScope has no such
+	// tester.
 	asks func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// asksAttribute: a path of the request names the attribute and neither
 	// an endpoint nor a cluster, so it asks for that attribute on every
-	// endpoint and cluster (review II, R2-P3-dr-ctl-04). Module's own, as
-	// asks.
+	// endpoint and cluster. Module's own, as asks.
 	asksAttribute func(attr datatype.AttributeID) bool
 }
 

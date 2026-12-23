@@ -29,9 +29,8 @@ func (f encodeFunc) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { f(enc, tag) }
 // TestRefusedChunkedWriteHoldsNothing: a chunked write the subject is not
 // allowed to make holds no attribute, so it leaves every other writer —
 // another fabric's administrator and its own fabric's — free to write the
-// attribute (review II, owner decision 52; by_design
-// BD-chip-ChunkedWritesBounded). The refused subject holds View, or no ACL
-// entry at all.
+// attribute (by_design BD-chip-ChunkedWritesBounded). The refused subject
+// holds View, or no ACL entry at all.
 func TestRefusedChunkedWriteHoldsNothing(t *testing.T) {
 	t.Parallel()
 	t.Run("a View subject", func(t *testing.T) {

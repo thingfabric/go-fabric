@@ -69,11 +69,11 @@ func enableDisable(ctx context.Context, srv *boolcfg.Server, alarms def.AlarmMod
 	done <- err
 }
 
-// TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard (R4-conc-4252):
-// two EnableDisableAlarm invokes that run concurrently leave AlarmsEnabled
-// at the value the Delegate heard last. Before the fix the second invoke
-// ran its Delegate call and its store while the first one's Delegate call
-// was still running, and the first one's store then landed last.
+// TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard: two
+// EnableDisableAlarm invokes that run concurrently leave AlarmsEnabled at
+// the value the Delegate heard last. Before the fix the second invoke ran
+// its Delegate call and its store while the first one's Delegate call was
+// still running, and the first one's store then landed last.
 func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -99,11 +99,10 @@ func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	})
 }
 
-// TestWaitingAlarmCommandEndsWithItsContext (R4-conc-4252): a command
-// waiting behind a running one returns when its request context ends and
-// reaches neither the Delegate nor the state; a change listener that
-// invokes a command on the caller's goroutine is not held by the command
-// it was told from.
+// TestWaitingAlarmCommandEndsWithItsContext: a command waiting behind a
+// running one returns when its request context ends and reaches neither
+// the Delegate nor the state; a change listener that invokes a command
+// on the caller's goroutine is not held by the command it was told from.
 func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

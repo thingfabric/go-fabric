@@ -13,7 +13,7 @@ import (
 
 // TestSetIsOneCommit: one host SetAttributes that changes the colour and
 // a plain attribute of ColorControl is one commit — the change listeners
-// hear one Change (F-db91886c-10).
+// hear one Change.
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	_, srv := fullColorControl(t)

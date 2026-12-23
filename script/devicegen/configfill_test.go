@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// TestConfigFillRefusesWhatNoAttributeNames (review finding #124): a
-// configuration field the table lists that names no attribute of its
-// cluster, an unknown cluster, a duplicate function and an empty entry
-// are generator errors, never a field the device silently leaves alone;
-// a field spelled otherwise than its attribute is mapped to it, and an
-// entry of several clusters switches on the cluster.
+// TestConfigFillRefusesWhatNoAttributeNames: a configuration field the
+// table lists that names no attribute of its cluster, an unknown
+// cluster, a duplicate function and an empty entry are generator
+// errors, never a field the device silently leaves alone; a field
+// spelled otherwise than its attribute is mapped to it, and an entry of
+// several clusters switches on the cluster.
 func TestConfigFillRefusesWhatNoAttributeNames(t *testing.T) {
 	t.Parallel()
 	g := testGenerator(t)

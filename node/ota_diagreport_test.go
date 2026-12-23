@@ -105,7 +105,7 @@ func keptOTAReport(t *testing.T, n *node.Node) *diagreport.Report {
 // recorder an answer's reason before the status that ends the attempt's
 // record, so the report the end cuts holds it — a denied consent, a
 // refused apply, a notified version — and no signal opens a stray record
-// after the cut (wave E review M2).
+// after the cut.
 func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 	t.Parallel()
 	t.Run("consent denied", func(t *testing.T) {
@@ -168,7 +168,7 @@ func TestOTAReportProviderEndsAfterItsReason(t *testing.T) {
 // TestOTAReportAnswersWithoutARecord: the node's two update reports
 // answer the shared sentinels — no recorder for a node New did not build,
 // no record for a peer the provider has not heard from and for a node
-// without a requestor (wave E review L10).
+// without a requestor.
 func TestOTAReportAnswersWithoutARecord(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

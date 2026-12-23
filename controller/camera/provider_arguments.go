@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/camera/webRtcProviderArguments.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -67,14 +69,14 @@ func propertyName(f *spec.Field) string {
 }
 
 // stringCheck holds a string to the length its field states, counted in
-// UTF-8 bytes (spec.StringLength, owner decisions 294 and 554): a ceiling
-// with the floor of one (matterjs-server
+// UTF-8 bytes (spec.StringLength): a ceiling with the floor of one
+// (matterjs-server
 // packages/ws-controller/src/camera/wireArgumentChecks.ts:38-43 at
 // 0bd06f2), or a floor alone. A string whose field states neither is not
 // the controller's to judge. The rule follows matterjs-server
-// packages/ws-controller/src/camera/webRtcProviderArguments.ts:122-137
-// at 0bd06f2, which counts UTF-16 code units (R3-err-3651); the byte as
-// the unit is this module's.
+// packages/ws-controller/src/camera/webRtcProviderArguments.ts:122-137 at
+// 0bd06f2, which counts UTF-16 code units; the byte as the unit is this
+// module's.
 func stringCheck(f *spec.Field) fieldCheck {
 	if b := f.Constraint.Max; b.IsInt() {
 		return func(n spec.Node, name string) error {

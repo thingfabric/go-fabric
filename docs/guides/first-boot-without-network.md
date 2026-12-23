@@ -99,7 +99,7 @@ operations guide.
   HCI controllers, commissioned by the module's controller and by
   matter.js's, its Wi-Fi a real wpa_supplicant with hostapd on
   mac80211_hwsim radios where the runner's kernel has the module;
-- the owner's hardware test on a Raspberry Pi with chip-tool, the reference
+- the hardware test on a Raspberry Pi with chip-tool, the reference
   controller and Apple Home.
 
 What does not run: the DD and SC cases that discover the node over BLE,

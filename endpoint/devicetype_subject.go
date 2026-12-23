@@ -174,8 +174,7 @@ func newSubjectFacts(tree DeviceTypeTree) *subjectFacts {
 	}
 	// The first subject of an endpoint number is told from a later
 	// duplicate by its position in the tree, never by comparing interface
-	// values: a subject's dynamic type need not be comparable
-	// (R2-C2-api-0651).
+	// values: a subject's dynamic type need not be comparable.
 	first := map[datatype.EndpointNumber]int{}
 	for i, s := range tree.Endpoints {
 		if s != nil {
@@ -200,9 +199,8 @@ func newSubjectFacts(tree DeviceTypeTree) *subjectFacts {
 				continue
 			}
 			// Nor does a part that is ep's ancestor: the claim would close a
-			// cycle, and every walk of the tree would run round it (review
-			// II, R2-P1-req2-07). The parents taken so far form a forest,
-			// so the walk ends.
+			// cycle, and every walk of the tree would run round it. The parents
+			// taken so far form a forest, so the walk ends.
 			if f.isAncestor(part, ep) {
 				continue
 			}

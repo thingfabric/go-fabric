@@ -31,7 +31,7 @@ var sqlitePragmas = []string{"foreign_keys(1)", "busy_timeout(5000)"}
 
 // sqliteTxLock makes every transaction begun on a pool [OpenSQLite]
 // opens — except one begun with [database/sql.TxOptions].ReadOnly — a
-// BEGIN IMMEDIATE (modernc.org/sqlite's `_txlock`, driver.go:200; read-only
+// BEGIN IMMEDIATE (modernc.org/sqlite's `_txlock`, driver.go:201; read-only
 // transactions keep a plain BEGIN, tx.go:27). The store's transactions read
 // before they write: a plain BEGIN starts them as read transactions that
 // upgrade on the first write, and SQLite refuses an upgrade beside another

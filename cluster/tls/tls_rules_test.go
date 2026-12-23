@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Copyright 2025 Matter Authors, Apache-2.0.
 
 // The rules of the TLS servers no chip case reaches, each against
 // connectedhomeip's TLSCertificateManagementCluster.cpp,
@@ -443,11 +443,11 @@ func (h *hostLookup) SetDependencyChecker(checker tcmdef.DependencyChecker) erro
 	return nil
 }
 
-// TestClientManagementInstallsItsChecker holds review finding #94: every
-// CertificateLookup takes the ClientManagement built on it as its
-// dependency checker, a host's own included, and a refusal — a
-// CertificateManagement configured with another Checker among them —
-// fails the construction instead of leaving the certificates unguarded.
+// TestClientManagementInstallsItsChecker: every CertificateLookup takes
+// the ClientManagement built on it as its dependency checker, a host's
+// own included, and a refusal — a CertificateManagement configured with
+// another Checker among them — fails the construction instead of leaving
+// the certificates unguarded.
 func TestClientManagementInstallsItsChecker(t *testing.T) {
 	host := &hostLookup{}
 	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: host})

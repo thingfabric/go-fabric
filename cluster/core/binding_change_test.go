@@ -141,8 +141,8 @@ func eqChange(a, b bindingChange) bool {
 
 // TestBindingFabricScopedWrite: a write on a session replaces that
 // fabric's entries only, each stamped with the accessing fabric whatever it
-// carried (AttributeWriteResponse.ts:461-467); a session without a fabric
-// is UNSUPPORTED_ACCESS (:246-249); a fabric-filtered read lists the
+// carried (AttributeWriteResponse.ts:473-478); a session without a fabric
+// is UNSUPPORTED_ACCESS (:255-258); a fabric-filtered read lists the
 // accessing fabric's entries, an unfiltered one every fabric's.
 func TestBindingFabricScopedWrite(t *testing.T) {
 	t.Parallel()
@@ -247,12 +247,11 @@ func TestBindingRemoveFabric(t *testing.T) {
 	}
 }
 
-// TestBindingOrigins is the origin audit of the Binding server (BY-1 Left
-// out, BY-2 §6): a controller's write of the list reaches the attribute
-// listeners — device.Device.OnChanged and the bridge — from
-// OriginControllerWrite, the host's SetAttributes from OriginHostSet, a
-// removed fabric's entries from OriginUnknown; a write of the same list
-// reports nothing.
+// TestBindingOrigins is the origin audit of the Binding server: a
+// controller's write of the list reaches the attribute listeners —
+// device.Device.OnChanged and the bridge — from OriginControllerWrite,
+// the host's SetAttributes from OriginHostSet, a removed fabric's entries
+// from OriginUnknown; a write of the same list reports nothing.
 func TestBindingOrigins(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()

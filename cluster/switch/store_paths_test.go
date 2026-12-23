@@ -17,7 +17,7 @@ import (
 // a store of it through a promoted path of the embedded server is
 // refused, and the position a read answers is the one the server
 // reported — and NumberOfPositions is the store's, so a Set of it is the
-// range the next position is checked against (review #91, issue #768).
+// range the next position is checked against (issue #768).
 func TestStorePathsKeepThePressLogic(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: swdef.FeatureLatchingSwitch})
@@ -66,7 +66,7 @@ func TestStorePathsKeepThePressLogic(t *testing.T) {
 
 // TestValueIsTheReportedPosition: the promoted Value answers CurrentPosition
 // as MatterRead does — the position the server reported, not the store's
-// value from New — and every other attribute from the store (review C6 N5).
+// value from New — and every other attribute from the store.
 func TestValueIsTheReportedPosition(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: swdef.FeatureLatchingSwitch})

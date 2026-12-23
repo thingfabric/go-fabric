@@ -43,7 +43,7 @@ func TestStoredForm(t *testing.T) {
 
 // TestCheckInStateRefusesAnUndefinedAttribute: a device-side value for an
 // attribute the definition does not define is refused as an invalid value,
-// before any check reads it (review II, wave 1's sibling-bound checks).
+// before any check reads it.
 func TestCheckInStateRefusesAnUndefinedAttribute(t *testing.T) {
 	t.Parallel()
 	srv, err := New(&spec.Cluster{ID: 0xFFF1FC0E, Name: "Empty", Revision: 1}, Selection{}, Config{})

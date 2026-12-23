@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package tlv
 
@@ -16,7 +16,7 @@ import (
 // is a malformed stream (no conformant encoder emits it -- see
 // [Encoder.EndContainer]), so [Decoder.Next] rejects it instead of
 // silently treating it as an anonymous close and leaving the tag bytes
-// unconsumed. Mirrors chip TLVReader.cpp:852-856 VerifyElement
+// unconsumed. Mirrors chip TLVReader.cpp:844-849 VerifyElement
 // (CHIP_ERROR_INVALID_TLV_TAG when mElemTag != AnonymousTag() for
 // EndOfContainer).
 func TestNext_EndOfContainerConsumesTagBytesBeforeClassifying(t *testing.T) {

@@ -92,7 +92,7 @@ func (s *ColorControlServer) SetAttributes(ctx context.Context, patch specserver
 	}
 	s.mu.Unlock()
 	// One set, one commit: the colour and the plain attributes collect in
-	// tx, told once when the set closes it (F-db91886c-10).
+	// tx, told once when the set closes it.
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if next != prev {

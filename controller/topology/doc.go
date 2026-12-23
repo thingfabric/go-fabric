@@ -10,8 +10,10 @@
 // (packages/ws-client/src/models/model.ts) name this package's.
 //
 // matter.js has no topology service; its controller's network behaviour
-// holds the subscription state only. This package is ahead of matter.js
-// and registered as such in notes/parity/by_design.md.
+// holds connection and subscription settings of a peer
+// (packages/node/src/behavior/system/network/NetworkClient.ts:608-664 at
+// effbe2151). This package is ahead of matter.js and registered as such in
+// notes/parity/by_design.md.
 //
 // [Build] is the pure derivation: from one [Image] per node — the typed
 // NetworkCommissioning, GeneralDiagnostics, ThreadNetworkDiagnostics and

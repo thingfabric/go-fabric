@@ -86,7 +86,7 @@ const DefaultKeypadLockoutSetting = "thermostat_user_interface_configuration.key
 // host's Set, SetAttributes, SetAttributesFrom and SetAttributesKept, a
 // [specserver.Tx]'s, a controller's write — runs through the server's
 // reaction ([specserver.Config.AroundStore]), so none stores it without
-// the save (R3-store-3202).
+// the save.
 type ThermostatUIServer struct {
 	*specserver.Server
 	keypad *keypadSaves
@@ -98,10 +98,9 @@ type ThermostatUIServer struct {
 // [ThermostatUIServer.aroundStore], a controller's save in
 // persistingSink, and the check after either store (settleKeypad). No
 // store runs under mu: a store tells the change listeners on the
-// caller's goroutine, and a listener may save again (R3-conc-3201). saved is the value last
-// written to the Settings, "" before the first. mu is a one-slot
-// channel, so that a waiter is durably blocked for a testing/synctest
-// bubble.
+// caller's goroutine, and a listener may save again. saved is the value last written to the
+// Settings, "" before the first. mu is a one-slot channel, so that a waiter is durably
+// blocked for a testing/synctest bubble.
 type keypadSaves struct {
 	mu       chan struct{}
 	saved    string
@@ -210,22 +209,21 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 //
 // A device-side store that sets KeypadLockout saves it to the Settings
 // first, as a controller's write is saved (persistingSink): a failed save
-// refuses the call and nothing is stored (R2-P6-store-1563). Which of the
-// two the store is, the call's path says ([specserver.StoreWrite]: the
-// Sink runs inside store), not its origin: a host Set may carry
-// [contract.OriginControllerWrite] and still reaches no Sink (review PR 2,
-// C-3).
+// refuses the call and nothing is stored. Which of the two the store is,
+// the call's path says ([specserver.StoreWrite]: the Sink runs inside
+// store), not its origin: a host Set may carry
+// [contract.OriginControllerWrite] and still reaches no Sink.
 //
 // The save slot is not held while the value is stored: the store tells
 // the change listeners on the caller's goroutine, and a listener that sets
-// or writes KeypadLockout again takes the slot itself (R3-conc-3201).
-// After the store, the Settings are brought to the served value under the
-// slot, as after a controller's write of KeypadLockout: a controller's
-// write or another Set that saved and stored between this call's save and
-// its store leaves the Settings at the value served last
-// (R2-C2-store-1555). When the store refuses the call, the same step puts
-// the served KeypadLockout back into the Settings. A failed save after a
-// controller's write is logged; the next save of the setting corrects it.
+// or writes KeypadLockout again takes the slot itself. After the store,
+// the Settings are brought to the served value under the slot, as after a
+// controller's write of KeypadLockout: a controller's write or another Set
+// that saved and stored between this call's save and its store leaves the
+// Settings at the value served last. When the store refuses the call, the
+// same step puts the served KeypadLockout back into the Settings. A failed
+// save after a controller's write is logged; the next save of the setting
+// corrects it.
 func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, save func(keep func(stored specserver.Siblings)) error) error {
 	given, ok := call.Values[tsuic.AttrKeypadLockout]
 	if !ok {

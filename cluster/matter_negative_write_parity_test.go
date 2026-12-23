@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // Package cluster_test — consolidated negative-write / negative-invoke
 // parity suite.
@@ -298,8 +298,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
 			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
-			// by the generated checks (W3-clugen-01), as chip's
-			// BooleanStateConfiguration .cpp:324 refuses it.
+			// by the generated checks, as chip's BooleanStateConfiguration .cpp:324
+			// refuses it.
 			name: "BooleanStateConfiguration/CurrentSensitivityLevel at SupportedSensitivityLevels → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -966,7 +966,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 // closure-control.element.ts ClosureErrorEnum ManufacturerError 128..191)
 // to matter.js's enum validator: a value inside a range is valid, the first
 // value past it is UnknownEnumValueError, Status.ConstraintError
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:167-180,
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:162-185,
 // packages/protocol/src/action/errors.ts:99-103).
 //
 // No enum of these backs a writable attribute (every one is read-only or

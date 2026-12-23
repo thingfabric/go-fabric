@@ -136,8 +136,8 @@ func TestOpenRejects(t *testing.T) {
 // file and the directory entry that names it are on stable storage, so a
 // power loss after the CA record was rewritten without the private key
 // cannot leave the root key nowhere; a failed sync of either fails Create
-// and removes the file (review II, R2-P6-store-1856). The syncs are
-// observed through the package's seams; no test can hold an fsync itself.
+// and removes the file. The syncs are observed through the package's
+// seams; no test can hold an fsync itself.
 func TestCreateSyncsTheFileAndItsDirectory(t *testing.T) {
 	saveFile, saveDir := syncFile, syncDir
 	t.Cleanup(func() { syncFile, syncDir = saveFile, saveDir })

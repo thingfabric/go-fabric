@@ -15,12 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-// publishOperationalRecord publishes the operational `_matter._tcp`
-// record via the configured advertiser once a real fabric identity
-// exists. Apple's MatterSupport reads operational records to detect
-// already-paired bridges; emitting a `0000…0000` placeholder
-// (CompressedFabricID + NodeID both zero) at boot makes Apple think a
-// stale bridge is on the network and silently aborts the new pairing.
+// publishOperationalRecord publishes the operational `_matter._tcp` record via
+// the configured advertiser once a real fabric identity exists: the instance
+// name is the CompressedFabricID and the NodeID, which a node without a fabric
+// does not have, so no `0000…0000` placeholder is published at boot. That such
+// a placeholder made Apple Home abort a pairing is assumed (no record, no
+// public source).
 //
 // The post-AddNOC `AnnounceFabric` path publishes the record with the
 // real CompressedFabricID + NodeID so chip-tool's
@@ -49,8 +49,8 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // Idempotent — calling with the same values overwrites the prior
 // publish. A publish the advertiser refuses is returned, as
 // [Bridge.AnnounceCommissioning] returns it, and the instance is not
-// recorded; the caller decides whether to log or retry (review #2).
-// Without an advertiser nothing is published and the result is nil.
+// recorded; the caller decides whether to log or retry. Without an
+// advertiser nothing is published and the result is nil.
 func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
 		return nil
@@ -114,10 +114,9 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // is the fabric the identity belonged to: the bridge forgets the
 // instance it recorded for it, so no broadcast event reaches it again,
 // whether or not the advertiser's withdraw succeeds; a withdraw the
-// advertiser refuses is returned (review #2). An instance the advertiser
-// does not hold ([mdns.ErrServiceNotFound]) is withdrawn already and is
-// no error. Without an advertiser nothing is withdrawn and the result is
-// nil.
+// advertiser refuses is returned. An instance the advertiser does not hold
+// ([mdns.ErrServiceNotFound]) is withdrawn already and is no error. Without an
+// advertiser nothing is withdrawn and the result is nil.
 func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
 		return nil

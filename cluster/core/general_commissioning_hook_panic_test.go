@@ -22,9 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestGencomm_HookPanicLeavesTheLockFree is R2-P2-rr-dev-03: a hook an arm
-// or CommissioningComplete runs while it holds the cluster's lock released
-// — the fresh start (onFailSafeStarting) or the rollback of a due window
+// TestGencomm_HookPanicLeavesTheLockFree: a hook an arm or
+// CommissioningComplete runs while it holds the cluster's lock released —
+// the fresh start (onFailSafeStarting) or the rollback of a due window
 // (onFailSafeExpired) — panics, and the dispatcher recovers it, as
 // transport/udp's safeDispatch does. The cluster's lock is free afterwards
 // on every path: before, the PASE auto-arm left it locked after a starting
@@ -97,12 +97,12 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 	}
 }
 
-// TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE (review of
-// PR A, low 2 of Fable's read): the OnCommissioningComplete callbacks run
-// after the fail-safe is disarmed, before the window's end and the PASE
-// sessions' clearing. A callback that panics skips neither the next
-// callback nor those two — they run, in that order — and the panic is
-// logged instead of reaching the caller (ADR 0025 principle 10).
+// TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE: the
+// OnCommissioningComplete callbacks run after the fail-safe is disarmed,
+// before the window's end and the PASE sessions' clearing. A callback
+// that panics skips neither the next callback nor those two — they run,
+// in that order — and the panic is logged instead of reaching the caller
+// (ADR 0025 principle 10).
 func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) {
 	t.Parallel()
 	ctx := overPASE(context.Background())

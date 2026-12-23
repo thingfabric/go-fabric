@@ -17,8 +17,7 @@ import (
 // unit each): within max counted in UTF-16 code units, over it in bytes.
 func overBytes(maxLength int) string { return strings.Repeat("é", maxLength/2+1) }
 
-// TestStringBoundsCountBytes holds R3-err-3651 (decision 554, decision 294
-// "UTF-8 bytes everywhere"): every Matter string bound the camera
+// TestStringBoundsCountBytes: every Matter string bound the camera
 // boundary checks counts UTF-8 bytes, as the generated decoder of the
 // camera's request does (spec.StringLength), so a non-ASCII string over
 // its byte bound is refused as an argument (ErrInvalidArgument) before it

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -32,10 +32,10 @@ func originColorControl(tb testing.TB) contract.ClusterServer {
 }
 
 // TestColorControlOrigins is the origin audit of the kit's ColorControl
-// server (brief BY-1 §1 and §2): the host's Set, a command and a
-// controller's write of each writable attribute reach the change
-// listeners — the host's OnChanged — at once, with their origin and the
-// attribute that moved (Datasource.ts:1702-1708 at effbe2151).
+// server: the host's Set, a command and a controller's write of each
+// writable attribute reach the change listeners — the host's OnChanged
+// — at once, with their origin and the attribute that moved
+// (Datasource.ts:1702-1708 at effbe2151).
 func TestColorControlOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, originColorControl,

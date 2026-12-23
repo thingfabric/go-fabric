@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024-2026 Project CHIP Authors, Apache-2.0.
 
 package threadbr_test
 
@@ -216,10 +216,9 @@ func TestDiagnosticsUnconfigured(t *testing.T) {
 	}
 }
 
-// ADR 0027 owner decision 2: MleCounts and MacCounts, from the record's
-// MLE and MAC counters (DirectThreadNetworkDiagnosticsProvider.cpp:325-371, DirectThreadNetworkDiagnosticsProvider.cpp:379-389, DirectThreadNetworkDiagnosticsProvider.cpp:481-491); PacketCounts,
-// and ErrorCounts with chip's constant OverrunCount (DirectThreadNetworkDiagnosticsProvider.cpp:178-182) and
-// ResetCounts (DirectThreadNetworkDiagnosticsProvider.cpp:735-738), since phase 34.
+// ADR 0027 decision 2: MleCounts and MacCounts, from the record's MLE and MAC counters (DirectThreadNetworkDiagnosticsProvider.cpp:325-371, DirectThreadNetworkDiagnosticsProvider.cpp:379-389,
+// DirectThreadNetworkDiagnosticsProvider.cpp:481-491); PacketCounts, and ErrorCounts with chip's constant OverrunCount (DirectThreadNetworkDiagnosticsProvider.cpp:178-182) and ResetCounts
+// (DirectThreadNetworkDiagnosticsProvider.cpp:735-738).
 func TestDiagnosticsCounters(t *testing.T) {
 	t.Parallel()
 	br := newFake()

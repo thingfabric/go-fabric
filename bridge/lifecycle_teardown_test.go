@@ -97,7 +97,7 @@ func withBridgedEndpoint(ctx context.Context) (*endpoint.Topology, error) {
 // first holding its snapshot while the second is called. The topology live
 // afterwards is the one the Snapshotter returned last — before, the second
 // swapped in first and the first, older snapshot replaced it and stayed
-// live (review II, R2-P6-conc-0603).
+// live.
 func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -197,8 +197,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 // TestAttachedDescriptorGetsTheLivePartsList: the root's and the
 // Aggregator's Descriptor serve the bridge's live PartsList whether the
 // host attaches them before Start or after it — before, a Descriptor
-// attached after Start kept its static, empty list (review II,
-// R2-P6-api-0604).
+// attached after Start kept its static, empty list.
 func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
@@ -263,7 +262,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 // on its advertiser, closes the advertiser once, and closes the
 // commissioning window, which opens no more — before, it returned before
 // any of that and the dead bridge kept a commissionable record on the link
-// and an open window (review II, R2-P6-fsm-0605).
+// and an open window.
 func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 	t.Parallel()
 	for _, failedStart := range []bool{false, true} {
@@ -325,7 +324,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 // it assembled, and leaves the device-type validator with no record of the
 // topology it never served, in the mode the host set — before, Topology()
 // and Dispatcher() returned the assembled tree and the validator held its
-// violations as reported (review II, R2-P6-api-0606).
+// violations as reported.
 func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{OpenListener: refusedListener}, nil)
@@ -357,11 +356,11 @@ func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 }
 
 // TestStopLeavesNoPASECloseTimer: no PASE close of the bridge runs on a
-// timer, so none stays armed on its clock after Stop (review II,
-// R2-P6-fsm-0615) — before, a CommissioningComplete armed one for a grace
-// after its response. The CommissioningComplete close is done before Stop,
-// inside the command; a close deferred to a response sent after Stop runs
-// when the response is out, at once, on no timer.
+// timer, so none stays armed on its clock after Stop — before, a
+// CommissioningComplete armed one for a grace after its response. The
+// CommissioningComplete close is done before Stop, inside the command; a
+// close deferred to a response sent after Stop runs when the response is
+// out, at once, on no timer.
 func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 	t.Parallel()
 	t.Run("CommissioningComplete before Stop", func(t *testing.T) {
@@ -413,7 +412,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 // [Bridge.SetDeviceTypeValidation] states for a call after Start: the new
 // validator knows no endpoint, so the next Reassemble judges every endpoint
 // as an addition and strict refuses the violations of endpoints already
-// served (review II, R2-P6-api-0611).
+// served.
 func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -444,7 +443,7 @@ func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 
 // TestReassembleQueuedAcrossStopTakesNoSnapshot: a Reassemble that waited
 // for the assembly slot while a Stop ended the run returns ErrNotStarted
-// without calling the host's Snapshotter (review II, R2-P6-conc-0603).
+// without calling the host's Snapshotter.
 func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -495,10 +494,10 @@ func refusedListener() (*udp.Listener, error) {
 	return nil, errors.New("listen: address not available")
 }
 
-// TestStopReportsAServerCloseError (B6, E3): Start starts a served
-// server's [contract.Lifecycle]; Stop closes it, and an error of its
-// MatterClose makes Stop return ErrStopIncomplete joined with it, after
-// the teardown ran.
+// TestStopReportsAServerCloseError: Start starts a served server's
+// [contract.Lifecycle]; Stop closes it, and an error of its MatterClose
+// makes Stop return ErrStopIncomplete joined with it, after the
+// teardown ran.
 func TestStopReportsAServerCloseError(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
@@ -525,11 +524,11 @@ func TestStopReportsAServerCloseError(t *testing.T) {
 	}
 }
 
-// TestAttachRootClustersAfterStartReconcilesTheReplacedServers pins
-// finding A-6 of the PR 2 review: an AttachRootClusters on a running
-// bridge closes the root servers it replaced — no topology serves them any
-// more, so Stop would not — and starts the ones it put on the root; a
-// server it keeps is started again, never closed.
+// TestAttachRootClustersAfterStartReconcilesTheReplacedServers: an
+// AttachRootClusters on a running bridge closes the root servers it
+// replaced — no topology serves them any more, so Stop would not — and
+// starts the ones it put on the root; a server it keeps is started again,
+// never closed.
 func TestAttachRootClustersAfterStartReconcilesTheReplacedServers(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)

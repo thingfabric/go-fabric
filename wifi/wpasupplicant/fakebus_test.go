@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package wpasupplicant
 
@@ -87,8 +87,7 @@ type fakeBus struct {
 	failReads int
 	// unknownProperty, when set, answers a Get of a property the fake does
 	// not serve, in place of InvalidArgs — chip's wpa_supplicant mock
-	// answers with org.freedesktop.DBus.Error.UnknownProperty (decision
-	// 637).
+	// answers with org.freedesktop.DBus.Error.UnknownProperty.
 	unknownProperty *dbus.Error
 }
 

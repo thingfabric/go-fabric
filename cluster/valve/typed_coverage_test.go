@@ -131,7 +131,7 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	}
 
 	// An event id the definition lacks is refused with the valid ones
-	// beside it, not dropped with them (R2-P6-api-1588).
+	// beside it, not dropped with them.
 	if _, err := valve.New(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveStateChanged, 0x99}}); !errors.Is(err, valve.ErrSelection) {
 		t.Errorf("an unknown event id: %v, want ErrSelection", err)
 	}
@@ -216,7 +216,7 @@ func TestNoPortReadsNull(t *testing.T) {
 // in whatever unsigned width the controller chose, which the definition
 // decodes ([invokeWire]); a value that is no uint32 is refused there, the
 // zero one by the "min 1" constraint. The tag map handed over as it is no
-// longer read (E8).
+// longer read.
 func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 	t.Parallel()
 

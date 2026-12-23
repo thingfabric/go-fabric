@@ -52,13 +52,13 @@ func scenesErrServer(t *testing.T, st *core.ScenesState) *core.ScenesManagement 
 	return s
 }
 
-// TestScenesStoreRefusalReachesTheCaller (review #115): a store that
-// refuses the table is no longer silent. A command's refusal still answers
-// FAILURE with the change undone and is logged at error level with its
-// cause; a fabric removal the store refuses returns the cause from
-// MatterDropFabric and ForgetFabric (contract.FabricScopedState: the
-// persistence was not updated), the removal made in memory; a refused
-// consequence no caller returns (the global scene) is logged.
+// TestScenesStoreRefusalReachesTheCaller: a store that refuses the table
+// is no longer silent. A command's refusal still answers FAILURE with the
+// change undone and is logged at error level with its cause; a fabric
+// removal the store refuses returns the cause from MatterDropFabric and
+// ForgetFabric (contract.FabricScopedState: the persistence was not
+// updated), the removal made in memory; a refused consequence no caller
+// returns (the global scene) is logged.
 func TestScenesStoreRefusalReachesTheCaller(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("the store refuses the scene table")
@@ -110,11 +110,11 @@ func TestScenesStoreRefusalReachesTheCaller(t *testing.T) {
 	}
 }
 
-// TestScenesUnloadedTableReachesTheCaller (review #115): a table the store
-// does not load returns the store's cause — MatterStart wraps it, a scene
-// command still answers FAILURE, and a fabric removal returns it (the
-// removal is pending, applied once the table loads). The cause is logged
-// once per failed load.
+// TestScenesUnloadedTableReachesTheCaller: a table the store does not load
+// returns the store's cause — MatterStart wraps it, a scene command still
+// answers FAILURE, and a fabric removal returns it (the removal is
+// pending, applied once the table loads). The cause is logged once per
+// failed load.
 func TestScenesUnloadedTableReachesTheCaller(t *testing.T) {
 	t.Parallel()
 	unavailable := errors.New("the scene store is unavailable")
@@ -158,8 +158,8 @@ func TestScenesUnloadedTableReachesTheCaller(t *testing.T) {
 	}
 }
 
-// TestScenesUndecodableTableIsLogged (review #115): a stored table that does
-// not decode still loads as empty, and the loss is logged.
+// TestScenesUndecodableTableIsLogged: a stored table that does not decode
+// still loads as empty, and the loss is logged.
 func TestScenesUndecodableTableIsLogged(t *testing.T) {
 	t.Parallel()
 	var logs lockedBuffer

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -33,7 +33,7 @@ var dioAttrs = []datatype.AttributeID{
 	csdef.AttrSoftLivestreamPrivacyModeEnabled, csdef.AttrHardPrivacyModeOn,
 }
 
-// dioState is MINIMAL_STATE (MatterCameraDeviceIoTest.ts:17-21,
+// dioState is MINIMAL_STATE (MatterCameraDeviceIoTest.ts:19-23,
 // matterjs-server at 0bd06f2) changed by edit; stated are the attributes
 // the camera reports beyond it.
 func dioState(edit func(*csdef.State), stated ...datatype.AttributeID) (st csdef.State, absent []datatype.AttributeID) {

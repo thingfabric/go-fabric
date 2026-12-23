@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -218,7 +218,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 		t.Fatalf("Tick before session7 min bound: %d results, want 0 (got %+v)", len(got), got)
 	}
 
-	// Past session7's maximum bound: session7 MUST be due, session9
+	// Past session7's maximum bound: session7 must be due, session9
 	// (min bound 550ms) must NOT.
 	got := tr.Tick(t0.Add(maxFast+time.Millisecond), send)
 	if len(got) != 1 || got[0].counter != 701 {
@@ -236,7 +236,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 		t.Fatalf("Tick before session9 min bound: %d results, want 0 (got %+v)", len(got), got)
 	}
 
-	// Past session9's maximum bound: session9 MUST be due.
+	// Past session9's maximum bound: session9 must be due.
 	got = tr.Tick(t0.Add(maxSlow+time.Millisecond), send)
 	if len(got) != 1 || got[0].counter != 702 {
 		t.Fatalf("Tick past session9 max bound: got %+v, want exactly counter=702", got)
@@ -321,11 +321,11 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 }
 
 // TestCloseSubscriptionByCounter_IsSessionScoped verifies the H4 fix
-// of the bridge's reports under way: two subscriptions
-// whose ongoing reports happen to reuse the same bare MessageCounter
-// value under different SessionIDs are independent. Reaping session
-// A's counter (retransmit-cap eviction) must not also reap session
-// B's still-healthy subscription that shares the counter value.
+// of the bridge's reports under way: two subscriptions whose ongoing reports
+// happen to reuse the same bare MessageCounter value under different SessionIDs
+// are independent. Reaping session A's counter (retransmit-cap eviction) must
+// not also reap session B's still-healthy subscription that shares the counter
+// value.
 func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
@@ -364,8 +364,7 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 // peer-piggybacked ACK clears the counter→subID mapping so a later
 // max-retries event on a different counter doesn't accidentally
 // reap the same subscription. The acknowledgement delivers no update:
-// the peer's StatusResponse does ([Bridge.deliverOngoingReport];
-// F-db021da0-36).
+// the peer's StatusResponse does ([Bridge.deliverOngoingReport]).
 func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
@@ -509,7 +508,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 
 		// Drive reportSubscription past the retry cap (2): the first 2
 		// failures must NOT evict (peer might be transiently unreachable);
-		// the 3rd failure MUST evict.
+		// the 3rd failure must evict.
 		for i := 1; i <= 3; i++ {
 			b.reportSubscription(context.Background(), sub, paths)
 		}
@@ -527,7 +526,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 
 // TestReport_PeerUnreachable_RetriesBeforeEviction verifies the
 // matter.js-aligned retry-before-cancel pattern: the first two
-// consecutive send failures MUST keep the subscription alive (so a
+// consecutive send failures must keep the subscription alive (so a
 // transient socket hiccup or fabric-reload race does not reap an
 // otherwise-healthy subscription). Only the 3rd consecutive failure
 // crosses the cap and triggers eviction.

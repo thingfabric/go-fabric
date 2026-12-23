@@ -81,11 +81,10 @@
 // in-memory model classes, byte readers and writers, hand-written codecs the
 // Go standard library replaces); joint-fabric — Joint
 // Fabric, deferred; device-ble-thread — device-side BLE or Thread, out of
-// scope until milestone 7; test-infrastructure — tests of matter.js's own test
-// helpers.
+// scope for now; test-infrastructure — tests of matter.js's own test helpers.
 //
 // left is the per-case counterpart of an exclusion: an it case of a ported or
-// partial file that leaves missing without a port, with one of the five
+// partial file that leaves missing without a port, with one of the six
 // classes above or by-design (the Go behaviour deliberately differs; the
 // reason names the notes/parity/by_design.md entry) or skip (an existing
 // t.Skip subtest of the Go port names the case and its reason). A case is
@@ -160,7 +159,7 @@ var snapshotRoots = []string{
 
 // serverSnapshotRoots are the matterjs-server test files the module ports
 // or classifies: its network topology's (issue 380) and its camera stream
-// management's (phase 37, issue 410). A root is a file here, not a tree.
+// management's (issue 410). A root is a file here, not a tree.
 var serverSnapshotRoots = []string{
 	"packages/ws-client/test/TopologyUtilsTest.ts",
 	"packages/ws-controller/test/CameraCommandsTest.ts",
@@ -345,8 +344,8 @@ func buildSnapshot(matterjs, commit string, roots []string) (*Snapshot, error) {
 
 // noUnnamedTests fails when a .ts file under the roots that the snapshot
 // leaves out by its name (not *Test.ts) holds a top-level describe: a test
-// file the register would never see (R2-P6-test-2811). At the pin none
-// does — the one other .ts file that calls describe,
+// file the register would never see. At the pin none does — the one other
+// .ts file that calls describe,
 // packages/node/test/behavior/state/validation/validation-test-utils.ts,
 // calls it inside a helper its *Test.ts callers run.
 func noUnnamedTests(matterjs string, others []SnapshotFile) error {

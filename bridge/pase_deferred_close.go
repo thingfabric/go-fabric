@@ -26,10 +26,10 @@ import (
 // no such bound — its deferred close waits for the session's last exchange
 // however long that takes (packages/protocol/src/session/Session.ts:304-320,
 // packages/protocol/src/session/NodeSession.ts:438-462 at effbe2151), each
-// exchange bounded only by its own timers. The cap is this module's (owner
-// decision W6, 2026-11-22): the active set here is assembled from several
-// tables, and a leak in one of them must not pin a revoked PASE session —
-// with the commissioning channel's implicit Administer — open.
+// exchange bounded only by its own timers. The cap is this module's: the
+// active set here is assembled from several tables, and a leak in one of
+// them must not pin a revoked PASE session — with the commissioning
+// channel's implicit Administer — open.
 const paseCloseDeferralCap = 60 * time.Second
 
 // closePASESessionsOnRevoke is what a [CommissioningWindow] attached to the
@@ -60,8 +60,7 @@ const paseCloseDeferralCap = 60 * time.Second
 // The graceful close's event is observed by
 // packages/protocol/src/protocol/ExchangeManager.ts:757-768 at effbe2151 (gracefulClose)
 // and answered with a CloseSession on the closing session by
-// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151 (#sendCloseSession)
-// (F-b25ed960-56).
+// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151 (#sendCloseSession).
 //
 // ctx is the revoke's: when it is the context of an interaction on one of
 // the PASE sessions (a RevokeCommissioning over PASE), that interaction is

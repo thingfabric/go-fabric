@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge_test
 
@@ -124,8 +124,8 @@ func (*failingAdvertiser) Publish(context.Context, mdns.Service) error { return 
 
 func (*failingAdvertiser) Withdraw(context.Context, string, string) error { return errAdvertiser }
 
-// TestAnnounceAndWithdrawFabricReturnThePublisherError (review #2): a
-// publish or withdraw the advertiser refuses reaches the caller of
+// TestAnnounceAndWithdrawFabricReturnThePublisherError: a publish or
+// withdraw the advertiser refuses reaches the caller of
 // [bridge.Bridge.AnnounceFabric] and [bridge.Bridge.WithdrawFabric], as
 // [bridge.Bridge.AnnounceCommissioning]'s does; it is no longer a debug
 // line inside the bridge.

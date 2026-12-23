@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -22,13 +22,13 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestSubscriptionSnapshot (brief M9-module §3 a): a controller's
-// subscription is listed by Subscriptions().Snapshot with its paths,
-// session and intervals, and its session in SessionDiagnostics carries
-// its id. matter.js tests no list of its own: SessionsBehaviorTest checks
-// the sessions' activity and intervals, SubscriptionsServerTest the
-// persisted records across restarts — the record Snapshot copies
-// (SubscriptionsServer.ts:148-158 at effbe2151).
+// TestSubscriptionSnapshot: a controller's subscription is listed by
+// Subscriptions().Snapshot with its paths, session and intervals, and its
+// session in SessionDiagnostics carries its id. matter.js tests no list
+// of its own: SessionsBehaviorTest checks the sessions' activity and
+// intervals, SubscriptionsServerTest the persisted records across
+// restarts — the record Snapshot copies (SubscriptionsServer.ts:148-158
+// at effbe2151).
 func TestSubscriptionSnapshot(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
@@ -75,12 +75,11 @@ func TestSubscriptionSnapshot(t *testing.T) {
 	}
 }
 
-// TestTopologyScopeTagsLabels (brief M9-module §3 b, c): a device added to
-// a named partition shows its scope and is found as Added; one in the
-// default partition shows Scope; neither shows tags, as a bridged
-// Descriptor serves no TagList (the tagged case is
-// TestTagsAndLabelsOfServers); FixedLabel and UserLabel entries are listed
-// as declared.
+// TestTopologyScopeTagsLabels: a device added to a named partition shows
+// its scope and is found as Added; one in the default partition shows
+// Scope; neither shows tags, as a bridged Descriptor serves no TagList
+// (the tagged case is TestTagsAndLabelsOfServers); FixedLabel and
+// UserLabel entries are listed as declared.
 func TestTopologyScopeTagsLabels(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
@@ -125,11 +124,11 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 	}
 }
 
-// TestOnAttributeChanged (brief M9-module §3 d): a controller's write to a
-// bridged endpoint reaches OnAttributeChanged once, with the endpoint,
-// the cluster, the attribute and OriginControllerWrite — inline through
-// Config.Observers and queued through ObserveAsync. The node observer
-// tests' counterpart in matter.js is the per-behavior `$Changed` event
+// TestOnAttributeChanged: a controller's write to a bridged endpoint
+// reaches OnAttributeChanged once, with the endpoint, the cluster, the
+// attribute and OriginControllerWrite — inline through Config.Observers
+// and queued through ObserveAsync. The node observer tests' counterpart in
+// matter.js is the per-behavior `$Changed` event
 // (packages/node/src/behavior/Events.ts:53-56 at effbe2151); matter.js has
 // no node-wide one to port.
 func TestOnAttributeChanged(t *testing.T) {

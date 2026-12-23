@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// The group-messaging proof of phase 30 over the suite's interactive
-// chip-tool; connectedhomeip at the harness pin (043d5633) is the
-// authority on how chip-tool configures and sends a group command.
+// The group-messaging proof over the suite's interactive chip-tool;
+// connectedhomeip at the harness pin (043d5633) is the authority on how
+// chip-tool configures and sends a group command.
 
 const (
 	clusterOnOff = 0x0006

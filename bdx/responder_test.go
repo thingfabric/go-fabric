@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -33,7 +33,7 @@ var testPeer = bdx.Peer{FabricIndex: 1, NodeID: 0x1234, SessionID: 7}
 // TestResponder_ServesAnEnabledScope: a ReceiveInit for `<scope>/<file>`
 // of an enabled peer is served from the scope's storage; the started
 // listener sees the session before it negotiates and registers its
-// observers (BdxProtocol.ts:110-194), and the session is gone once the
+// observers (BdxProtocol.ts:166-270), and the session is gone once the
 // transfer ended.
 func TestResponder_ServesAnEnabledScope(t *testing.T) {
 	t.Parallel()
@@ -99,7 +99,7 @@ func TestResponder_ServesAnEnabledScope(t *testing.T) {
 
 // TestResponder_ScopeRules: enabling again with another configuration is
 // refused while a transfer runs, disabling without force fails then, and
-// a forced disable closes the transfer (BdxProtocol.ts:57-108).
+// a forced disable closes the transfer (BdxProtocol.ts:96-133).
 func TestResponder_ScopeRules(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -192,7 +192,7 @@ func TestResponder_Refusals(t *testing.T) {
 // Init, sent and received, in order — the ReceiveAccept, each BlockQuery
 // and the Block it draws, the BlockEOF and the BlockAckEOF — which is what
 // the Go-TH leg reads a transfer's counters from, as the cert suite reads
-// them from matter.js's message log (tc-bdx-support.ts:273-296).
+// them from matter.js's message log (tc-bdx-support.ts:264-285).
 func TestServerSession_OnMessage(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

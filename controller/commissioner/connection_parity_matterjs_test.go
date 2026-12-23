@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/CommissioningConnectionTest.ts at
-// 862ad75f: the PASE connection over a device's candidate addresses — the
+// effbe2151: the PASE connection over a device's candidate addresses — the
 // per-address stagger, the responder hold, the credential drop, the
 // session closes of late and losing attempts and the abort paths. The
 // credential drop and the unbounded hold are matter.js's; this module is
-// ahead of both (review II, R2-P6-fsm-1806), and the four cases that pin
-// them are inverted and say so.
+// ahead of both, and the four cases that pin them are inverted and say so.
 //
 // The cases already ported by TestConnection* in connection_test.go are not
 // repeated here. connectPASE is CommissioningConnection; an establish
@@ -85,8 +84,8 @@ type ccOptions struct {
 
 func ccDelay(d time.Duration) *time.Duration { return &d }
 
-// ccDevice is CommissioningConnectionTest.ts:27-34 (device) with udp's
-// port 5540 (:23-25).
+// ccDevice is CommissioningConnectionTest.ts:30-37 (device) with udp's
+// port 5540 (:26-28).
 func ccDevice(id string, ips ...string) *candidate {
 	c := &candidate{identifier: id}
 	for _, ip := range ips {
@@ -301,14 +300,12 @@ var (
 func TestCommissioningConnection(t *testing.T) {
 	t.Parallel()
 
-	// Ahead of matter.js (review II, R2-P6-fsm-1806, owner decision 207):
-	// matter.js drops the device on invalid credentials and closes the
-	// late session (CommissioningConnection.ts:169-172, the late session
-	// :141-159 at effbe2151); here
-	// the confirmation failure ends that address only, as connectedhomeip
-	// tries the next address after any PASE failure
-	// (SetUpCodePairer.cpp:982-989 at 043d5633), so the device's other
-	// address still wins.
+	// Ahead of matter.js: matter.js drops the device on invalid credentials
+	// and closes the late session (CommissioningConnection.ts:169-172, the
+	// late session :141-159 at effbe2151); here the confirmation failure
+	// ends that address only, as connectedhomeip tries the next address
+	// after any PASE failure (SetUpCodePairer.cpp:982-989 at 043d5633), so
+	// the device's other address still wins.
 	t.Run("accepts a success on another address after invalid credentials on one (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -334,9 +331,8 @@ func TestCommissioningConnection(t *testing.T) {
 		})
 	})
 
-	// Ahead of matter.js (R2-P6-fsm-1806): a credential failure does not
-	// skip the device's later entries; the mismatch is the result once
-	// every entry failed.
+	// Ahead of matter.js: a credential failure does not skip the device's
+	// later entries; the mismatch is the result once every entry failed.
 	t.Run("credential failure does not skip later entries with the same deviceIdentifier (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -634,11 +630,11 @@ func TestCommissioningConnectionStagger(t *testing.T) {
 		})
 	})
 
-	// Ahead of matter.js (R2-P6-fsm-1806): matter.js holds the next
-	// address while an attempt holds its responder, without a bound
-	// (CommissioningConnection.ts:98 at effbe2151); here the hold lasts at
-	// most the delay from its start (the module's rule), and the next
-	// address then starts while the holding attempt runs on.
+	// Ahead of matter.js: matter.js holds the next address while an attempt
+	// holds its responder, without a bound (CommissioningConnection.ts:98
+	// at effbe2151); here the hold lasts at most the delay from its start
+	// (the module's rule), and the next address then starts while the
+	// holding attempt runs on.
 	t.Run("holds the next address for at most the delay while an attempt has reached its responder (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -665,8 +661,8 @@ func TestCommissioningConnectionStagger(t *testing.T) {
 		})
 	})
 
-	// Ahead of matter.js (R2-P6-fsm-1806): the queued addresses of a
-	// device that refused the credentials on one are still tried.
+	// Ahead of matter.js: the queued addresses of a device that refused the
+	// credentials on one are still tried.
 	t.Run("tries the queued addresses of a device after invalid credentials on one (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Parity test: verifies that each Go MarshalTLV encoder produces the same wire
 // bytes as the matter.js HEAD reference encoder for the same logical input.
@@ -331,7 +331,7 @@ func TestIMWireFixtures_MarshalParity(t *testing.T) {
 				// client encoder, as in TestParityClientRequestFixtures and
 				// TestInvokeClientRequestParityMatterJS. A fixture type no
 				// encoder knows fails: a skip here would drop a regenerated
-				// fixture unseen (review II, R2-P5-tassert-11).
+				// fixture unseen.
 				var ok bool
 				if got, ok = encodeClientRequest(t, rec); !ok {
 					t.Fatalf("fixture type %q has no encoder", rec.Type)

@@ -21,7 +21,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: the generic server stores a host set in
-// one store and tells it once (F-db91886c-10).
+// one store and tells it once.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})

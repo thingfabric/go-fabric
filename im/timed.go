@@ -76,8 +76,7 @@ func UnmarshalTimedRequestTLV(dec *tlv.Decoder) (TimedRequest, error) {
 		case tagTimedReqTimeout:
 			hasTimeout = true
 			// TlvUInt16, never masked: 70000 ms as a uint32 is refused,
-			// not a 4464 ms window (matter.js packages/types/src/protocol/messages/TlvTimedRequest.ts:15; review
-			// 2026-11 W2-wire-03).
+			// not a 4464 ms window (matter.js packages/types/src/protocol/messages/TlvTimedRequest.ts:15).
 			if req.TimeoutMs, err = uint16Field(el); err != nil {
 				if err := later.keep(fmt.Errorf("%w: %w", ErrInvalidTimedRequest, err)); err != nil {
 					return TimedRequest{}, err
@@ -94,7 +93,6 @@ func UnmarshalTimedRequestTLV(dec *tlv.Decoder) (TimedRequest, error) {
 	}
 	// Timeout is mandatory: matter.js
 	// packages/types/src/protocol/messages/TlvTimedRequest.ts:15 (TlvField).
-	// Review 2026-11 W2-wire-04.
 	if !hasTimeout {
 		return TimedRequest{}, fmt.Errorf("%w: %w", ErrInvalidTimedRequest, missingField(tagTimedReqTimeout, "Timeout"))
 	}
@@ -148,8 +146,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 			// ([statusIBField]): matter.js decodes the field as a
 			// TlvEnum, a TlvUInt32, which throws on another TLV type
 			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at effbe2151);
-			// a signed integer or a boolean used to read as Success
-			// (review II, R2-P6-wire-0503).
+			// a signed integer or a boolean used to read as Success.
 			if el.IsContainer {
 				return sr, fmt.Errorf("%w: status is a container", ErrInvalidStatusResponse)
 			}

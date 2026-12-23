@@ -14,11 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAdminEntryClearsAnExtensionThatFailedToLoadA1 (R3-store-3001): a
-// fabric's stored Extension the store could not read at construction is
-// cleared when a new fabric's default admin entry is installed at that
-// index, so the next construction does not load it as the new fabric's
-// own.
+// TestAdminEntryClearsAnExtensionThatFailedToLoadA1: a fabric's stored
+// Extension the store could not read at construction is cleared when a
+// new fabric's default admin entry is installed at that index, so the
+// next construction does not load it as the new fabric's own.
 func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	t.Parallel()
 	const f datatype.FabricIndex = 2

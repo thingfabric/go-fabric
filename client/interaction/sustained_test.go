@@ -33,12 +33,12 @@ func establish(t *testing.T, s *scripted, id uint32) {
 
 // TestSustainedSubscription: a sustained subscription is returned at once
 // (ClientInteraction.ts:1092-1118); a failed bootstrap read and a refused
-// attempt are retried on the schedule of SustainedSubscription.ts:483-499
+// attempt are retried on the schedule of SustainedSubscription.ts:614-630
 // — 15 s, then 30 s, a quarter of jitter (with a draw of 0.5: 16.875 s,
 // 33.75 s); once established it is active; a lost underlying subscription
-// makes it inactive and is replaced after the reachability check (:163-177,
-// :272-299), the id following; Close ends the loop, the underlying
-// subscription and calls Closed once (:301-309, ClientSubscription.ts:60-92).
+// makes it inactive and is replaced after the reachability check (:186-200,
+// :291-318), the id following; Close ends the loop, the underlying
+// subscription and calls Closed once (:301-309, ClientSubscription.ts:65-97).
 func TestSustainedSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestSustainedSubscription(t *testing.T) {
 		// The underlying subscription is lost before it lasted the
 		// short-lived schedule's first interval: it is replaced after that
 		// step, 15 s and the jitter — the two failed attempts before do not
-		// count. matter.js replaces it at once (review II, R2-P6-fsm-2110).
+		// count. matter.js replaces it at once.
 		reg.CloseForPeer(sub.Peer())
 		if a := <-active; a {
 			t.Fatal("active after the loss")
@@ -202,7 +202,7 @@ func TestSustainedRefreshRequest(t *testing.T) {
 		}
 		// A replacement is refreshed from the original request. The lost
 		// subscription lasted less than the short-lived schedule's first
-		// interval, so the replacement waits it, 15 s (R2-P6-fsm-2110).
+		// interval, so the replacement waits it, 15 s.
 		reg.CloseForPeer(sub.Peer())
 		if a := <-active; a {
 			t.Fatal("active after the loss")

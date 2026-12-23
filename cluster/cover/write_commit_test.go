@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package cover_test
 
@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestWindowCoveringWriteCommitNamesConfigStatus (F-db021da0-57): a Mode
-// write names what it changed — Mode, and ConfigStatus when the Mode moved
-// it — and the Mode in effect names nothing. Mirrors matter.js: a commit
-// names a property only when its value differs (Datasource.ts:1692-1697,
-// :1527 at effbe2151).
+// TestWindowCoveringWriteCommitNamesConfigStatus: a Mode write names what
+// it changed — Mode, and ConfigStatus when the Mode moved it — and the
+// Mode in effect names nothing. Mirrors matter.js: a commit names a
+// property only when its value differs (Datasource.ts:1692-1697, :1527 at
+// effbe2151).
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

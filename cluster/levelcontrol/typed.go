@@ -104,8 +104,8 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	}
 	// One set, one commit: the plain attributes and CurrentLevel collect in
 	// tx and reach the listeners as one change when the set closes it, so
-	// the bridge advances the DataVersion once (F-db91886c-10).
-	// CurrentLevel's report still waits for its throttle.
+	// the bridge advances the DataVersion once. CurrentLevel's report still
+	// waits for its throttle.
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if len(changed) > 0 {
@@ -127,8 +127,8 @@ type attrSet struct {
 // setOnPort writes the set's Options and OnLevel to the port and returns
 // the attributes it changed. The port's writes go first in a set, each
 // undone when a later one is refused, so the set is all or nothing over a
-// port as well (R2-P6-api-1410). An undo the port refuses as well leaves
-// its value changed: the error says so, and the change is reported.
+// port as well. An undo the port refuses as well leaves its value
+// changed: the error says so, and the change is reported.
 func (s *Server) setOnPort(ctx context.Context, checked []attrSet) ([]datatype.AttributeID, error) {
 	var changed []datatype.AttributeID
 	var undo []func() error

@@ -207,8 +207,8 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 		}
 	})
 
-	// The C-24 regression of F-b25ed960-57: the removal of the consent of
-	// an applying update no longer stops it (OtaTest.ts:1962).
+	// A regression: the removal of the consent of an applying update no
+	// longer stops it (OtaTest.ts:5227-5251).
 	t.Run("lets an applying update apply again once its consent is removed, which hasConsent() no longer reports", func(t *testing.T) {
 		t.Parallel()
 		f := newOTAFixture(t, nil)
@@ -270,12 +270,12 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 // TestParityMatterJS_OTAProviderAdmission ports the admission table of
 // OtaTest.ts at effbe2151 ("admits a new query of a node with a running
 // attempt", the rows of 91df584ef included) on the default manager: the
-// rows that read the attempts and the transfer
-// (SoftwareUpdateManager.admitQuery, :1801-1897 at effbe2151). The linked-update half (stillLinked, the suppressed
-// startUp) is controller/softwareupdate's; "answers busy and keeps the
-// attempt when the transfer of a node that restarted cannot be cancelled"
-// needs a failing cancel, which the BDX responder's forced close never
-// is — it is ported on the manager's seam.
+// rows that read the attempts and the transfer (admitQuery,
+// SoftwareUpdateManager.ts:1826-1897 at effbe2151). The linked-update half
+// (stillLinked, the suppressed startUp) is controller/softwareupdate's;
+// "answers busy and keeps the attempt when the transfer of a node that
+// restarted cannot be cancelled" needs a failing cancel, which the BDX
+// responder's forced close never is — it is ported on the manager's seam.
 func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 	t.Parallel()
 	// activity has the transfer's session (7) last active at transfer and
@@ -476,9 +476,8 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	// hook :389-400); that is the mechanism of OtaTest.ts:4948, whose
 	// assertion is the asked hook. On, the offer goes out with the newest
 	// version (OtaSoftwareUpdateProviderServer.ts:202-203, :319).
-	// OtaTest.ts:4918 itself is the manager's
-	// choice (updateExistsFor, SoftwareUpdateManager.ts:673-715, the choice
-	// :698-705), ported in
+	// OtaTest.ts:4918 itself is the manager's choice (updateExistsFor,
+	// SoftwareUpdateManager.ts:673-715, the choice :698-705), ported in
 	// controller/softwareupdate:TestManagerDelegatesConsentOnlyWhenOnParity.
 	t.Run("asks its consent port instead of delegating while delegation is off, and delegates while it is on", func(t *testing.T) {
 		t.Parallel()

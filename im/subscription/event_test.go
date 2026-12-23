@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription_test
 
@@ -235,8 +235,8 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 // A Critical event is reported no sooner than any other: matter.js reads
 // urgency from the subscriber's path (ServerSubscription.ts:404-412 at
 // effbe2151), never from the event's priority, and the report an urgent
-// event asks for waits for the floor (:468-477). Until review II
-// (W2-conc-05) a Critical event went out past the floor here.
+// event asks for waits for the floor (:468-477). Earlier a Critical
+// event went out past the floor here.
 func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)

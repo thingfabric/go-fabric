@@ -54,16 +54,16 @@ import (
 //     current Position moved by NumberOfSteps × StepValue, a decrease
 //     clamped at 0 (LimitRange.Min with LM) and an increase at 100.00 %
 //     (LimitRange.Max with LM) — one bound each, so a Position outside
-//     LimitRange can step to a target still outside it (R2-P6-fsm-1587) —
-//     and put on no Resolution grid;
+//     LimitRange can step to a target still outside it — and put on no
+//     Resolution grid;
 //   - the host's handler runs before TargetState changes, and its error is
-//     FAILURE (:562, :663), as is a target TargetState refuses (:564,
+//     FAILURE (:562, :663) — here the status it names, if it names one —,
+//     as is a target TargetState refuses (:564,
 //     :666) — after the handler ran: a SetTarget Position the rounding
 //     takes above 100.00 % (a Resolution that does not divide 10000) and
 //     a Step target off the Resolution grid (a StepValue, a current
 //     Position or a ceiling that is not a multiple of Resolution) move the
-//     device and answer FAILURE with TargetState unchanged (R2-P6-fsm-1581,
-//     -1582);
+//     device and answer FAILURE with TargetState unchanged;
 //   - TargetState: a Position above 100.00 % or off the Resolution grid,
 //     or a field of a feature the server lacks, is refused (SetTargetState,
 //     :333-385);
@@ -151,7 +151,7 @@ type DimensionServer struct {
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([DimensionServer.Handle]) ahead of the server's own
-	// logic (decision 154); events and veto are the server's.
+	// logic; events and veto are the server's.
 	held     specserver.SelfHeld
 	events   specserver.Events
 	veto     specserver.WriteVeto
@@ -228,7 +228,7 @@ func clone[T any](p *T) *T {
 
 // cloneState is a deep copy of a DimensionState, nil for nil: the
 // generated Clone, so a state handed in or out shares no field with the
-// one the server holds (decision 142).
+// one the server holds.
 func cloneState(p *cd.DimensionStateStruct) *cd.DimensionStateStruct {
 	if p == nil {
 		return nil
@@ -578,9 +578,9 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 // mergeTarget stores the fields set gives — Position, Latch, Speed, each
 // when not nil — into TargetState as it is when the command stores it, so a
 // field the host's SetTargetState changed while the handler ran, and the
-// command did not set, survives (R2-P6-conc-1585). The merged state is
-// checked as SetTargetState checks one; a target that moved again between
-// the read and the store is merged again.
+// command did not set, survives. The merged state is checked as
+// SetTargetState checks one; a target that moved again between the read and
+// the store is merged again.
 func (s *DimensionServer) mergeTarget(ctx context.Context, set cd.DimensionStateStruct) error {
 	for {
 		s.mu.Lock()
@@ -706,13 +706,12 @@ func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 // null, when the Position reaches the target's, when Latch or Speed changes;
 // any other Position change at most once every 5 s. A change held back is
 // stored and read, and advances the data version — the change listeners are
-// told — but is not reported, then or later: chip's quiet change
-// (R2-P6-wire-1583). Mirrors connectedhomeip
-// ClosureDimensionCluster.cpp:327-328 at 043d5633, which notifies a held-back
-// Position with kQuiet, and DefaultServerCluster.cpp:100-102, which increases
-// the data version for every notification type
-// (AttributeChangeListener.h:42-48: kQuiet is visible on a read, not
-// reported).
+// told — but is not reported, then or later: chip's quiet change. Mirrors
+// connectedhomeip ClosureDimensionCluster.cpp:327-328 at 043d5633, which
+// notifies a held-back Position with kQuiet, and
+// DefaultServerCluster.cpp:100-102, which increases the data version for
+// every notification type (AttributeChangeListener.h:42-48: kQuiet is visible
+// on a read, not reported).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.

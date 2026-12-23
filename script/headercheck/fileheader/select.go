@@ -46,12 +46,14 @@ const (
 	Declared
 	// Follows: a row of compared.tsv.
 	Follows
+	// Cites: a test names the source, or a file of it (cites.go).
+	Cites
 	reasonCount
 )
 
 var reasonNames = [reasonCount]string{
 	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept",
-	Registered: "register of ported tests", Declared: "declaration of structure", Follows: "a read",
+	Registered: "register of ported tests", Declared: "declaration of structure", Follows: "a read", Cites: "a test that names it",
 }
 
 // String names the rule.
@@ -67,6 +69,8 @@ type Verdict struct {
 	// named are the source files the rules name, by source: a path, a base
 	// name, a directory with a "/" at its end, or "" for none in particular.
 	named [SourceCount][]string
+	// cited are the connectedhomeip files a test names; see [Cites].
+	cited []string
 }
 
 // add records that rule r gives source s, naming files.
@@ -373,6 +377,15 @@ func (t *Tree) judge(name string, kept bool) Verdict {
 	}
 	v.add(Registered, f.registered)
 	v.add(Follows, t.compared.byPath[name])
+	if citesAsTest(name) {
+		for _, b := range f.blocks {
+			o := t.cited(b.Text)
+			v.cited = append(v.cited, o[CHIP]...)
+			v.By[Cites][CHIP] = v.By[Cites][CHIP] || len(o[CHIP]) > 0
+			o[CHIP] = nil // its notices are those of the files
+			v.add(Cites, o)
+		}
+	}
 	for _, d := range f.declared {
 		var o origins
 		o[d.Source] = []string{d.File}
@@ -383,7 +396,7 @@ func (t *Tree) judge(name string, kept bool) Verdict {
 
 // said reports whether a rule beside the committed list gives source s.
 func (v Verdict) said(s Source) bool {
-	return v.By[Generated][s] || v.By[NamesTest][s] || v.By[Port][s] || v.By[Registered][s] || v.By[Declared][s]
+	return v.By[Generated][s] || v.By[NamesTest][s] || v.By[Port][s] || v.By[Registered][s] || v.By[Declared][s] || v.By[Cites][s]
 }
 
 // Unkept are the rows of [KeptFile] that keep nothing: the file is gone, or
@@ -444,12 +457,17 @@ func (t *Tree) Want(name string) (string, error) {
 			continue
 		}
 		files, ok := t.chip[name]
-		if !ok {
+		if !ok && !v.By[Cites][CHIP] {
 			return "", errors.New("has portions of connectedhomeip and no row in " + CHIPFile)
 		}
-		var err error
-		if notices[s], err = t.notices.ofCHIP(files); err != nil {
-			return "", err
+		if ok {
+			var err error
+			if notices[s], err = t.notices.ofCHIP(files); err != nil {
+				return "", err
+			}
+		}
+		if v.By[Cites][CHIP] && (!ok || slices.ContainsFunc(v.cited, func(c string) bool { return c != "" })) {
+			notices[s] = mergeNotices(append(notices[s], t.notices.ofCited(v.cited)...))
 		}
 	}
 	return Line(notices), nil

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package otaimage_test
 
@@ -109,11 +109,10 @@ func oversizeHeader() []byte {
 	return b
 }
 
-// TestReadHeaderRefusesOversizeHeader (W4-ctlint-07): a header TLV over
-// MaxHeaderSize is ErrInvalid before it is read — chip's kMaxHeaderSize
-// (src/lib/core/OTAImageHeader.cpp:53, OTAImageHeader.cpp:128); matter.js has no cap
-// (OtaImageReader.ts:157-191), so this is ahead of it. A short image's
-// error wraps the read error (W4-ctlint-14).
+// TestReadHeaderRefusesOversizeHeader: a header TLV over MaxHeaderSize is ErrInvalid
+// before it is read — chip's kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53,
+// OTAImageHeader.cpp:128); matter.js has no cap (OtaImageReader.ts:157-191), so this
+// is ahead of it. A short image's error wraps the read error.
 func TestReadHeaderRefusesOversizeHeader(t *testing.T) {
 	t.Parallel()
 	if _, _, _, err := otaimage.ReadHeader(bytes.NewReader(oversizeHeader())); !errors.Is(err, otaimage.ErrInvalid) {

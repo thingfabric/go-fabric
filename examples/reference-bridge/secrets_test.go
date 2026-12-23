@@ -14,11 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestSecretsComeFromAFileOrTheEnvironment holds R2-P6-sec-2615: the
-// passcode takes @file and $GOFABRIC_PASSCODE when the flag is not given
-// (the flag wins), the enable key takes @file, and the default salt is
-// random per start, never a shared constant. Not parallel: it sets the
-// environment.
+// TestSecretsComeFromAFileOrTheEnvironment: the passcode takes @file and
+// $GOFABRIC_PASSCODE when the flag is not given (the flag wins), the
+// enable key takes @file, and the default salt is random per start,
+// never a shared constant. Not parallel: it sets the environment.
 func TestSecretsComeFromAFileOrTheEnvironment(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "passcode")
@@ -68,11 +67,11 @@ func TestSecretsComeFromAFileOrTheEnvironment(t *testing.T) {
 	}
 }
 
-// TestMalformedPasscodeIsNotEchoed holds R2-C2-sec-2601: a --passcode
-// that is not a decimal number is refused after the parse with a message
-// that does not carry it — package flag, which prints a failing Set's
-// value, sees no failure — and $GOFABRIC_PASSCODE is refused the same way.
-// Not parallel: it sets the environment.
+// TestMalformedPasscodeIsNotEchoed: a --passcode that is not a decimal
+// number is refused after the parse with a message that does not carry it
+// — package flag, which prints a failing Set's value, sees no failure —
+// and $GOFABRIC_PASSCODE is refused the same way. Not parallel: it sets
+// the environment.
 func TestMalformedPasscodeIsNotEchoed(t *testing.T) {
 	const secret = "2468135x"
 	var out bytes.Buffer

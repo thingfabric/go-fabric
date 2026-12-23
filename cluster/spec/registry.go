@@ -22,8 +22,8 @@ var registry sync.Map // uint32 → *Cluster
 // already registered is a programming error and panics, as
 // database/sql.Register does for a driver name — a definition replaced
 // silently would change the request decoding of every server of that
-// cluster in the process (review II, R2-P6-api-1311). Register a vendor
-// cluster under its own (vendor-prefixed) id.
+// cluster in the process. Register a vendor cluster under its own
+// (vendor-prefixed) id.
 //
 // A hand-written definition (a vendor cluster) is supported beside the
 // generated ones. Its request commands' Decode turns a payload into its

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -99,12 +99,11 @@ func TestHasAccessingFabric(t *testing.T) {
 // unresolvable index 255 are refused alike, whatever the access-control
 // source behind the gate would grant. Before, the write gate alone knew 255;
 // the fabric-scoped invoke gate, the subject's access check and the group
-// authorizer tested 0 only (review II, phase 0 second wave, noticed 1).
-// matter.js asks `!this.session.fabric` at each of them
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290 and
-// :388, AttributeWriteResponse.ts:255-258 at effbe2151); no reference models
-// an index it cannot resolve, so reading it as "no fabric" is this module's
-// fail-closed rule.
+// authorizer tested 0 only. matter.js asks `!this.session.fabric` at each of
+// them (packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290
+// and :388, AttributeWriteResponse.ts:255-258 at effbe2151); no reference
+// models an index it cannot resolve, so reading it as "no fabric" is this
+// module's fail-closed rule.
 func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 	t.Parallel()
 	const (

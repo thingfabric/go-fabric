@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to support/chip-testing/src/cert/mdns-probe.ts (matter.js) — pin lifts are followed function by function.
+
 //go:build chiptool
 
 package chiptool
@@ -26,11 +28,10 @@ import (
 // TC-DD-3.20 found a record from step 1, 35 ms before the device published the
 // new one (AGENTS.md:2241-2244), and recordUnpair's absence check still had an
 // SRV record 30 s later (AGENTS.md:2260-2262). The Go cache path
-// allows both: a
-// Scanner reports cached matches before it queries
-// (client/discovery/scanner.go FindCommissionable) and a Browse counts
-// cached instances at once (browse.go Browse), and a withdrawn record
-// leaves a cache only by a goodbye it received or by its TTL.
+// allows both: a Scanner reports cached matches before it queries
+// (client/discovery/scanner.go FindCommissionable) and a Browse counts cached
+// instances at once (browse.go Browse), and a withdrawn record leaves a cache
+// only by a goodbye it received or by its TTL.
 //
 // Go has no probe socket of its own here; a probe is a DNS-SD cache opened
 // for that probe alone ([goTH.probeNames]) and closed after it. A fresh

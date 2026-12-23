@@ -28,16 +28,15 @@ func TestNoRequestSurvivesTheNotifySeam(t *testing.T) {
 	}
 }
 
-// TestEnterKeepsTheBareNoRequest (Fable constraint 3): the module's own
-// deferral of a change no request caused — a Quieter enters the ctx it
-// captures — still reports "no request".
+// TestEnterKeepsTheBareNoRequest: the module's own deferral of a change
+// no request caused — a Quieter enters the ctx it captures — still
+// reports "no request".
 func TestEnterKeepsTheBareNoRequest(t *testing.T) {
 	t.Parallel()
 	for name, ctx := range map[string]context.Context{
 		"bare":     hostcall.NoRequest(),
 		"detached": context.WithoutCancel(hostcall.NoRequest()),
 		// a notify seam, a listener and a timer capture each detach
-		// (review #811, F2)
 		"detached twice":  context.WithoutCancel(context.WithoutCancel(hostcall.NoRequest())),
 		"detached thrice": context.WithoutCancel(context.WithoutCancel(context.WithoutCancel(hostcall.NoRequest()))),
 	} {
@@ -47,10 +46,10 @@ func TestEnterKeepsTheBareNoRequest(t *testing.T) {
 	}
 }
 
-// TestEnterMasksNoRequestOnAHostContext (Fable constraint 2): a context a
-// host derived from an observer's NoRequest and hands to a setter is the
-// host's call — the mark is masked, so the bridge's hook keeps the host's
-// values instead of replacing them with the run's.
+// TestEnterMasksNoRequestOnAHostContext: a context a host derived from an
+// observer's NoRequest and hands to a setter is the host's call — the
+// mark is masked, so the bridge's hook keeps the host's values instead of
+// replacing them with the run's.
 func TestEnterMasksNoRequestOnAHostContext(t *testing.T) {
 	t.Parallel()
 	derived := context.WithValue(context.WithoutCancel(hostcall.NoRequest()), hostKey{}, "surface")

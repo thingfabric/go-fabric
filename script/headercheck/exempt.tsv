@@ -1,14 +1,17 @@
 # path	source	source file	hash of the words	reason
-CHANGELOG.md	connectedhomeip	examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp	af130d427846d0ae	an error text of that release, quoted
-CHANGELOG.md	matter.js	packages/node/src/node/ClientNode.ts	18e3220888ed9ccd	an error text of that release, quoted
-CHANGELOG.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	2c0ca1108d5ee336	the numbers of certification cases
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/all-clusters-app/nxp/common/main/AppTask.cpp	8d2874c98977c977	a copyright notice, reproduced as its licence asks
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	aff77fbb0e7a329d	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/evse-app/linux/README.md	179f67c22e4ae3b8	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md	2cab11c8f5e27f0b	the path of a file the notice names
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md	2d12824e6ecd8312	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-br-delegate.h	6cfecb01d15b7222	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	79e2c0e760e484d0	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
+THIRD-PARTY-NOTICES.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	112ad0d71e06cc54	the path of a file the notice names
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	examples/java-matter-controller/.gn	b5ed803abe0aa28c	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
@@ -28,35 +31,6 @@ diagreport/code.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	bc
 docs/guides/first-boot-without-network.md	connectedhomeip	examples/temperature-measurement-app/esp32/README.md	d59038b9939bfa4e	the arguments of a tool
 examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file
 groups/keys.go	connectedhomeip	src/python_testing/support_modules/gc_common.py	499831abede2ca95	common words of a length error: the key by its name in the specification, and its length
-notes/briefs/2026-10-11-F-water-heater-and-energy-preference.md	connectedhomeip	examples/water-heater-app/linux/README.md	2cab11c8f5e27f0b	the path of a source file
-notes/briefs/2026-10-11-H-energy-management-and-evse.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
-notes/briefs/2026-10-11-H-energy-management-and-evse.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	a2159620d05cdbd1	the path of a source file
-notes/briefs/2026-10-11-J-soil-actions-ecosystem-power-source-configuration.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/briefs/2026-10-11-J-soil-actions-ecosystem-power-source-configuration.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the path of a source file
-notes/briefs/2026-10-11-K-commodity-grid-second-esa.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	a2159620d05cdbd1	the path of a source file
-notes/briefs/2026-10-12-T-device-layer-gaps.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/briefs/2026-10-14-AR-media-clusters.md	matter.js	support/chip-testing/test/cert/AGENTS.md	8cc7ae9645b3b188	the path of a source file
-notes/briefs/chip-image-lift-043d5633.md	connectedhomeip	examples/lighting-app-data-mode-no-unique-id/linux/README.md	d39e44363641fcd5	the name of an example app
-notes/briefs/phase-36-parity-features.md	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	ca712af37c50e26b	the name of a matter.js test case
-notes/briefs/reads/read-gate1-inventory.md	matter.js	packages/protocol/src/session/SessionManager.ts	14b4375fcf8169eb	the first words of this module's own comment, as the inventory lists them
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/model/src/logic/RequirementResolver.ts	8c41c7b5f131822c	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	c06e21bbf4849664	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	packages/node/src/node/client/ClientCommandMethod.ts	11c4bc2fe6eefe39	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-18-system-set.md	matter.js	support/chip-testing/test/cert/AGENTS.md	5cfb9dd71cda115b	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-18-system-set.md	specification	§11.27.7.2	fb690de8cde4d774	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-19.md	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	cf51ccbc687b7cb9	the name of a matter.js test case
-notes/briefs/reads/read-m3-phase-19.md	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	a330a7146033f890	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	8c229656cc15757a	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	9b7822396d59df71	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	b669de1132f18de6	the name of a matter.js test case
-notes/briefs/reads/read-m5-icd-23-24.md	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts	41b6477851a76246	the name of a matter.js test case
-notes/briefs/reads/read-m5-ports-in-m4.md	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	b7f454c2dc0d649d	the name of a matter.js test case
-notes/briefs/reads/read-m5-ports-in-m4.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/briefs/reports/BB.md	connectedhomeip	src/python_testing/TC_CNET_4_23.py	ead634065b397a80	the arguments of a tool
-notes/briefs/reports/BX3-scripts/bx3-logs.py	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	be90c74c835654dd	the pattern of the replacement that takes this sentence out of a test
-notes/briefs/reports/J.md	connectedhomeip	src/python_testing/TC_BRBINFO_4_1.py	c4dd200523d6e2b2	the path of a source file
-notes/briefs/reports/K.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	a2159620d05cdbd1	the path of a source file
-notes/manual-test-plan-m7-ble-wifi.md	connectedhomeip	examples/all-clusters-app/ameba/README.md	95e5e1eec0238f5f	the arguments of a tool
 notes/parity/by_design.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	f1884b7b2eec50a8	the path of a source file
 notes/parity/by_design.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
 notes/parity/by_design.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
@@ -88,15 +62,6 @@ notes/parity/matterjs_tests.md	matter.js	packages/types/src/tlv/TlvNumber.ts	13d
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/test/WebSocketCredentialsApiTest.ts	cd2fd24c0025a0b7	the name of a matterjs-server test case, as the register's key
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	9565a539af7afe14	the title of a matter.js commit
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6c587c95ffe1b7de	the numbers of certification cases
-notes/reads/2026-12-14-fact-pairing-report.md	matter.js	packages/model/README.md	7c2debc264196c9d	the path of a source file
-notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md	connectedhomeip	examples/ota-provider-app/ota-provider-common/BdxOtaSender.cpp	842b0ab72841a363	the name of a matter.js test case
-notes/reads/2026-12-21-cert-wave-fact.md	connectedhomeip	src/python_testing/TC_ACS_2_1.py	b471e457dcb7a9da	the arguments of a tool
-notes/reads/2026-12-21-cert-wave-fact.md	connectedhomeip	src/python_testing/TC_CNET_4_1.py	e6ffc2827ee78df5	the arguments of a tool
-notes/reads/2026-12-21-chip-043d5633-fact.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	87d9571622175054	the path of a source file
-notes/reads/2026-12-21-chip-043d5633-u3-fact.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	f1884b7b2eec50a8	the path of a source file
-notes/reads/2026-12-21-chip-043d5633-u3-fact.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/reads/read-review-w3-cluster-a.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/reads/read-review-w3-cluster-b.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	packages/general/src/net/dns-sd/DnssdParameters.ts	e39f437b934c4f3a	the name of a matter.js test case
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	packages/protocol/src/action/response/InvokeResult.ts	82ed833728c7b8f5	the name of a matter.js test case
 notes/reference/read-matterjs-delta-862ad75f.md	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	2cb9a10ae9849e03	the name of a matter.js test case
@@ -115,11 +80,6 @@ notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/t
 notes/reference/read-matterjs-delta-db021da0.md	matter.js	support/chip-testing/test/cert/AGENTS.md	fcb5401d74ce4e1f	the path of a source file
 notes/reference/read-matterjs-inventory-roadmap.md	connectedhomeip	examples/all-devices-app/docs/supported_device_types.md	8392202c6c6eab4f	the names of clusters
 notes/reference/read-matterjs-tests-862ad75f.md	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	dd1708986f8dc0d1	the name of a matter.js test case
-notes/review/2026-11/wave-3-clu-b1.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
-notes/review/fact-714-w8b.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/review/fact-pr-d-w2-d5.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
-notes/review/fact-pr-d-w3-read.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-notes/review/fact-pr-d-w5.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/upstream/uc-04-chip-large-message-gate-generated-metadata.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
@@ -128,3 +88,4 @@ secure/channel/privacy.go	matter.js	packages/thread-br-client/src/tlv/meshcop/Ud
 wifi/wpasupplicant/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl.cpp	9dc075ab69740df1	a copyright notice, reproduced as its licence asks
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	65a13ca4ecac903b	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	69915593d70924ba	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later
+cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of the source file the declaration names

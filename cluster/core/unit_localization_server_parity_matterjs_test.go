@@ -101,8 +101,8 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// UnitLocalizationServerTest.ts:113-125. Refused with ErrLocalizationConfig before the hybrid start
-	// (decision 289).
+	// UnitLocalizationServerTest.ts:113-125. Refused with ErrLocalizationConfig before the hybrid
+	// start.
 	t.Run("starts with a supported unit when Celsius is not in the configured SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin}})

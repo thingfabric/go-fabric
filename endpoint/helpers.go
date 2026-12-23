@@ -78,13 +78,11 @@ func isNotFound(err error) bool {
 // back to revision 1 so the function never breaks an exposure for a
 // custom or vendor-specific type the schema does not yet cover.
 //
-// Why this matters: Apple Home's HAP service mapper validates the
-// (deviceType, revision) tuple against an internal whitelist; a
-// revision mismatch surfaces as "Attribute report <private> is not
-// parsed into a known struct" and aborts HAP service rebuild with
-// HAPErrorDomain Code=14 ("No Endpoints In Use at endpoint 0").
-// A too-high value is also rejected by mappers with per-version schema
-// tables.
+// Why this matters: Apple Home was observed to check the (deviceType, revision)
+// tuple; a revision mismatch surfaced as "Attribute report <private> is not
+// parsed into a known struct" and aborted the service rebuild with
+// HAPErrorDomain Code=14 (docs/matter-ecosystem-observations.md; no public
+// source).
 func deviceTypeRevision(deviceType datatype.DeviceTypeID) uint16 {
 	// Bridge-specific overrides — device types where we deliberately
 	// diverge from matter.js HEAD. Each entry must reference the
@@ -104,9 +102,8 @@ func deviceTypeRevision(deviceType datatype.DeviceTypeID) uint16 {
 // overrides that deliberately diverge from matter.js HEAD. Each entry is
 // documented in notes/parity/by_design.md.
 func customDeviceTypeRevision(_ datatype.DeviceTypeID) (uint16, bool) {
-	// No active overrides at this time.
-	// Pattern for future additions:
-	//   case 0x0016: // RootNode — Apple-Home bypass (notes/parity/by_design.md)
-	//       return 3, true
+	// No active overrides at this time. Pattern for future additions:
+	//  case 0x0016: // RootNode — the reason (its notes/parity/by_design.md entry)
+	//      return 3, true
 	return 0, false
 }

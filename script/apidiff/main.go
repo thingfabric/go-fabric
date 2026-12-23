@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Command apidiff is the API-break guard (ADR 0025 principle 9, concept
-// v6 A.4): it compares the public packages of the module with the last
-// release tag and prints the incompatible changes; with -check it fails
-// when one of them is not named under [Unreleased] in CHANGELOG.md — in
-// its Changed, Removed or Deprecated section — the README's rule "a break
-// that is not in the changelog does not ship".
+// Command apidiff is the API-break guard (ADR 0025 principle 9): it
+// compares the public packages of the module with the last release tag
+// and prints the incompatible changes; with -check it fails when one of
+// them is not named under [Unreleased] in CHANGELOG.md — in its Changed,
+// Removed or Deprecated section — the README's rule "a break that is not
+// in the changelog does not ship".
 //
 // The comparison is golang.org/x/exp/cmd/apidiff in module mode, the
 // module's tool dependency (go.mod's tool directive), built once and run
@@ -20,19 +20,19 @@
 // The base is the last release tag of the module: `git describe --tags
 // --abbrev=0 --match 'v[0-9]*'`, never a nested module's tag
 // (ble/esphome/v0.22.2), which can name another commit and another
-// version (R2-P6-sup-2801). The nested modules a tracked go.mod outside
-// the excluded trees declares (ble/bluez, ble/esphome, wifi/wpasupplicant)
-// are released on their own and compared on their own, each with its last
-// "<dir>/v*" tag (R2-P6-sup-2803); one CHANGELOG.md announces the breaks
-// of all of them. Each module is exported with GOOS=linux, the platform
-// CI runs on, so a local run on darwin compares what CI compares.
+// version. The nested modules a tracked go.mod outside the excluded trees
+// declares (ble/bluez, ble/esphome, wifi/wpasupplicant) are released on
+// their own and compared on their own, each with its last "<dir>/v*" tag;
+// one CHANGELOG.md announces the breaks of all of them. Each module is
+// exported with GOOS=linux, the platform CI runs on, so a local run on
+// darwin compares what CI compares.
 //
 // Two classes are announced as a class, not symbol by symbol: a change
 // that only moves the module path (one CHANGELOG line names the new
 // path), and a change that only types an identifier — a plain integer
 // replaced by a type of package datatype of the same width, read from
-// that package's declarations (one line names the datatype path; wave
-// v0.35.0). Every other change, a widened identifier included, is named.
+// that package's declarations (one line names the datatype path). Every
+// other change, a widened identifier included, is named.
 //
 // Usage: go run ./script/apidiff [-check] [-base TAG]
 package main
@@ -76,7 +76,7 @@ type target struct {
 	// Shared are the package names more than one public package of the
 	// modules the guard compares carries ("onoff": cluster/onoff and
 	// cluster/spec/onoff); a symbol of such a package is named by its
-	// repository path (R2-C2-sup-2801).
+	// repository path.
 	Shared map[string]bool
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -28,8 +28,7 @@ func (p refusingPersister) PersistWrite(_ context.Context, _ *Endpoint, _ contra
 // never sees the value; the write of another path is stored and applied —
 // the request's other paths are answered as their own writes go. The scope
 // is this module's choice: matter.js ends the whole interaction with a
-// StatusResponse FAILURE (owner decision 206; review II, R2-P6-par-2903,
-// BD-Matter-NonVolatileWrite-StoredBeforeApplied).
+// StatusResponse FAILURE (BD-Matter-NonVolatileWrite-StoredBeforeApplied).
 func TestRefusedStoreWriteFailsOnlyItsPath(t *testing.T) {
 	t.Parallel()
 	const onTime, offWaitTime = 0x4001, 0x4002

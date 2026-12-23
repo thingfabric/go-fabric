@@ -12,11 +12,11 @@ import (
 	"testing"
 )
 
-// The standing guard of R2-P6-conc-1003's class: no function of the
-// package that releases nocMu by a plain `defer o.nocMu.Unlock()` reports a
-// rollback (reportRolledBack runs the host's fabric hooks, which the rule
-// at nocMu keeps out of the lock). A function that must report releases
-// nocMu first, in one deferred func (AddNOC, UpdateNOC).
+// A standing guard: no function of the package that releases nocMu by a
+// plain `defer o.nocMu.Unlock()` reports a rollback (reportRolledBack runs
+// the host's fabric hooks, which the rule at nocMu keeps out of the lock).
+// A function that must report releases nocMu first, in one deferred func
+// (AddNOC, UpdateNOC).
 func TestNOCLockNeverHeldAcrossRollbackReport(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")

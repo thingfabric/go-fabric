@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2018 Google LLC, Copyright 2016-2017 Nest Labs, Inc, Apache-2.0.
 
 // Primary source: matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts
 // at effbe2151 (the cases :19 and :26; the other tests are round-trips of
@@ -8,10 +8,10 @@
 // Read.AttributePaths (packages/protocol/src/action/request/Read.ts:338-352)
 // is the matter.js collection that accumulates the attribute paths of a
 // batched Read, enforcing deduplication and insertion order. Our Go
-// ConcreteAttributePath exercises the same invariants:
-// the TLV round-trip preserves all Has* flags, wildcard predicates fire
-// correctly, and deduplication is the caller's responsibility (the decoder
-// accepts duplicates so application-layer dedup tests use direct struct equality).
+// ConcreteAttributePath exercises the same invariants: the TLV round-trip
+// preserves all Has* flags, wildcard predicates fire correctly, and
+// deduplication is the caller's responsibility (the decoder accepts duplicates
+// so application-layer dedup tests use direct struct equality).
 //
 // Secondary source for wildcard / command path shapes:
 //   packages/types/src/protocol/types/TlvAttributePath.ts:19-29

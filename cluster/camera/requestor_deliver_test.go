@@ -2,8 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // The order of a signal's delivery against its session's End, and a held
-// signal whose session is registered and removed again before it looks
-// (phase 9 P1-G repair, Fable findings F1 and F2).
+// signal whose session is registered and removed again before it looks.
 package camera_test
 
 import (
@@ -130,7 +129,7 @@ func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 
 // TestRequestorDropFabricWaitsForSignalAtPort: a fabric's removal while
 // an Offer of that fabric's session is at the port tells the port its End
-// after the Offer, as a peer's End does (review II, P10-conc-6601).
+// after the Offer, as a peer's End does.
 func TestRequestorDropFabricWaitsForSignalAtPort(t *testing.T) {
 	port := newGatedPort()
 	r := newRequestor(t, port)
@@ -190,11 +189,11 @@ func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	}
 }
 
-// TestRequestorDropFabricWithoutStateDoesNotWait (review II, P10S-conc-7401):
-// a fabric's removal — the node calls it at every fabric's addition too
-// (node/node.go:1046) — waits for the signals at the port only when the
-// fabric holds a session or a HoldUnknownSignals hold; a fabric with
-// neither returns while another fabric's Offer is at the port.
+// TestRequestorDropFabricWithoutStateDoesNotWait: a fabric's removal — the
+// node calls it at every fabric's addition too (node/node.go:1041) — waits
+// for the signals at the port only when the fabric holds a session or a
+// HoldUnknownSignals hold; a fabric with neither returns while another
+// fabric's Offer is at the port.
 func TestRequestorDropFabricWithoutStateDoesNotWait(t *testing.T) {
 	const fabric9, fabric5 = uint8(9), uint8(5)
 	port := newGatedPort()

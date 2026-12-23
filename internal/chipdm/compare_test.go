@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chipdm
 
@@ -465,8 +465,8 @@ func TestCompareRules(t *testing.T) {
 // TestCompareComposition: of a composed device type its component device types
 // are compared where CHIP lists them — every instance of the snapshot's, the
 // cluster requirements CHIP states, their conformance — and what the snapshot
-// states beyond CHIP is counted, not compared (R2-P6-test-2850). A key the
-// snapshot holds twice where one is meant is reported (R2-P6-test-2818).
+// states beyond CHIP is counted, not compared. A key the snapshot holds twice
+// where one is meant is reported.
 func TestCompareComposition(t *testing.T) {
 	t.Parallel()
 	m := func(text string) *Conf {
@@ -655,8 +655,7 @@ func TestComparerPanicsOnUnknownNames(t *testing.T) {
 
 // TestScopedGlobalIsAmbiguousWhenDefinedTwice: a CHIP global type that two
 // snapshot clusters define differently is reported, not compared with
-// whichever came first; the first is the one of the lower cluster id
-// (R2-P6-test-2854).
+// whichever came first; the first is the one of the lower cluster id.
 func TestScopedGlobalIsAmbiguousWhenDefinedTwice(t *testing.T) {
 	t.Parallel()
 	enum := func(names ...string) *Element {

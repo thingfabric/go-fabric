@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -213,8 +213,9 @@ func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 
 // TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange verifies
 // that MoveToColorTemperature crops the target to [MinMireds, MaxMireds] and
-// updates the in-process current value. Mirrors matter.js ColorControlServer.ts
-// :#cropColorTemperature (line 221) which is called from the setter at line 221.
+// updates the in-process current value. Mirrors matter.js
+// #cropColorTemperature (ColorControlServer.ts:1930-1936), called in the
+// setter mireds (ColorControlServer.ts:270-272).
 func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testing.T) {
 	t.Parallel()
 

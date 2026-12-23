@@ -32,7 +32,7 @@ type AttributeValue struct {
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
 // at effbe2151 (a write whose DataVersion differs from the cluster's answers
 // DataVersionMismatch before the write is dispatched), and chip
-// src/app/WriteHandler.cpp AttributeAccessInterface DataVersion verification.
+// src/app/WriteHandler.cpp:813-825 at 043d5633 (CheckWriteAllowed).
 type DataVersionReader interface {
 	// CurrentDataVersion returns the current DataVersion for the cluster at
 	// (endpoint, clusterID). Returns (0, false) when it has no version
@@ -50,12 +50,10 @@ type DataVersionReader interface {
 // RemoteActorContext.ts:86-87, packages/protocol/src/interaction/
 // FabricAccessControl.ts:186-205 at effbe2151). A node that means to run
 // without access control says so with a checker that grants —
-// endpoint.UnenforcedACL. Review II, R2-P6-sec-0560, owner decision 136;
-// it was permissive.
+// endpoint.UnenforcedACL.
 //
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
-// (Check, CheckACL) and the
-// access passes of matter.js at effbe2151 — a write's
+// (Check, CheckACL) and the access passes of matter.js at effbe2151 — a write's
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225,
 // :243-248) and an invoke's
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260,
@@ -76,8 +74,8 @@ type ACLChecker interface {
 	// not on a PASE session — a PASE session keeps its implicit grant by
 	// its auth mode ([datatype.AuthModePASE]) — and refuse a subject that
 	// is no peer, or has no accessing fabric, before the checker is asked
-	// ([HasAccessingFabric]; review II, R2-P6-doc-0561). An ACL entry with
-	// an empty Subjects list matches any subject on the fabric.
+	// ([HasAccessingFabric]). An ACL entry with an empty Subjects list
+	// matches any subject on the fabric.
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
@@ -198,18 +196,17 @@ type CommandPathChecker interface {
 // Dispatcher is the cluster-server-side surface the IM layer routes
 // Read / Write / Invoke requests through. Package endpoint's
 // TopologyDispatcher (endpoint.TopologyDispatcher), which the bridge
-// builds for its topology, is the one in this module (review II,
-// R2-P6-doc-0563).
+// builds for its topology, is the one in this module.
 //
 // Implementations:
 //
-//   - MUST return [contract.StatusUnsupportedEndpoint] for endpoints the bridge
+//   - must return [contract.StatusUnsupportedEndpoint] for endpoints the bridge
 //     does not advertise.
-//   - MUST return [contract.StatusUnsupportedCluster] when the endpoint exists
+//   - must return [contract.StatusUnsupportedCluster] when the endpoint exists
 //     but the requested cluster is absent.
-//   - MUST return [contract.StatusUnsupportedAttribute] / [contract.StatusUnsupportedCommand]
+//   - must return [contract.StatusUnsupportedAttribute] / [contract.StatusUnsupportedCommand]
 //     when the cluster exists but the requested ID is missing.
-//   - SHOULD return [contract.StatusBusy] when a transient backend condition
+//   - should return [contract.StatusBusy] when a transient backend condition
 //     prevents servicing the request.
 //
 // Wildcards: when a path field has its Has* flag false, the

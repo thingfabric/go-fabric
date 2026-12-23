@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation_test
 
@@ -275,7 +275,7 @@ func buildCD(t *testing.T, s cdSpec) []byte {
 }
 
 // elements encodes AttestationElements as the device does
-// (cluster/core/operational_credentials.go:1323-1343).
+// (cluster/core/operational_credentials.go:1313-1333).
 func elements(t *testing.T, cd, nonce []byte) []byte {
 	t.Helper()
 	e := tlv.NewEncoder()

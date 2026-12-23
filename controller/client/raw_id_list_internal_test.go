@@ -8,10 +8,9 @@ import (
 	"testing"
 )
 
-// TestRawIDListKeepsThePeersOrderWithoutDuplicates (review II,
-// R2-P6-bound-2358): the set that replaced the quadratic search keeps the
-// first occurrence of each id in the peer's order and skips an entry that
-// is no 32-bit id.
+// TestRawIDListKeepsThePeersOrderWithoutDuplicates: the set that replaced
+// the quadratic search keeps the first occurrence of each id in the
+// peer's order and skips an entry that is no 32-bit id.
 func TestRawIDListKeepsThePeersOrderWithoutDuplicates(t *testing.T) {
 	t.Parallel()
 	n := listNode(6, 0x1d, 6, 3, 0x1d, 1<<33, 3, 0)
@@ -25,8 +24,8 @@ func TestRawIDListKeepsThePeersOrderWithoutDuplicates(t *testing.T) {
 }
 
 // BenchmarkRawIDList is a ServerList of 100 000 distinct ids, the order
-// of what the image quota admits (R2-P6-bound-2358): linear, where the
-// former search was quadratic.
+// of what the image quota admits: linear, where the former search was
+// quadratic.
 func BenchmarkRawIDList(b *testing.B) {
 	ids := make([]uint64, 100_000)
 	for i := range ids {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package measurement_test
 
@@ -101,12 +101,12 @@ type sourcedServer interface {
 	SetEndpoint(datatype.EndpointNumber)
 }
 
-// TestSourcedServersEmitOncePerChange holds review #99 on the servers the
-// boolean measurement classes materialise: one server per cluster holds
-// the attribute, the source's readings are stored into it while it is
-// started, and its event follows the attribute — once per change, none
-// for a reading equal to the attribute (matter.js emits StateChange and
-// OccupancyChanged on the $Changed of the attribute,
+// TestSourcedServersEmitOncePerChange, on the servers the boolean measurement
+// classes materialise: one server per cluster holds the attribute, the source's
+// readings are stored into it while it is started, and its event follows the
+// attribute — once per change, none for a reading equal to the attribute
+// (matter.js emits StateChange and OccupancyChanged on the $Changed of the
+// attribute,
 // packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:20-28,
 // packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:68-69
 // and :88-90 at effbe2151). A reading the source does not observe is
@@ -191,7 +191,7 @@ func TestSourcedServersEmitOncePerChange(t *testing.T) {
 
 // TestSourcedBooleanStateStoresNothingAfterClose: a notification that
 // arrives after MatterClose — the reading true, the attribute false —
-// stores nothing and emits nothing (review C-M, Opus 2).
+// stores nothing and emits nothing.
 func TestSourcedBooleanStateStoresNothingAfterClose(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

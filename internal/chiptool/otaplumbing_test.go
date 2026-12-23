@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chiptool
 
@@ -172,11 +172,11 @@ func otaDownloadLinkCommand(work string) []string {
 // its store, in that order. The case starts the provider as its own child
 // (support_modules/su_support.py:238-299 at 043d5633, start_provider →
 // OTAProviderSubprocess) and stops it in its teardown; a case the runner
-// kills never gets there, and killing
-// `docker exec` does not reach the processes inside the container (the
-// same reason runYamlCase pkills the chip-tool server). The provider left
-// behind by TC-SU-2.2 would hold UDP 5541 and the store, which every SU
-// case's provider uses (TC_SU_2_2.py:316, :345, TC_SU_2_4.py:108-109).
+// kills never gets there, and killing `docker exec` does not reach the
+// processes inside the container (the same reason runYamlCase pkills the
+// chip-tool server). The provider left behind by TC-SU-2.2 would hold UDP 5541
+// and the store, which every SU case's provider uses (TC_SU_2_2.py:316, :345,
+// TC_SU_2_4.py:108-109).
 //
 // The store goes after the process is gone, not before: TC-SU-2.2's own
 // teardown removes the store first and terminates the provider second
@@ -202,7 +202,7 @@ func otaCleanupCommand() []string {
 
 // otaProviderLogsScript lists, one path per line, the provider logs an SU
 // case left in the container: the fixed /tmp/provider_*.log a case names
-// (TC_SU_2_4.py:108: provider_log_path default
+// (TC_SU_2_4.py:110: provider_log_path default
 // /tmp/provider_2_4.log) and the per-start logs TC-SU-2.2 writes under its
 // Mobly output directory (TC_SU_2_2.py:312: <output_path>/provider_logs).
 // class is the case's test class, TC_SU_2_2.
@@ -236,7 +236,7 @@ func TestOtaPlumbing(t *testing.T) {
 		return string(data)
 	}
 	// The identity and the node's BasicInformation are both main.go's: the
-	// daemon builds its node.Config there (brief R).
+	// daemon builds its node.Config there.
 	main := read("main.go")
 	for _, c := range []struct {
 		src, pattern string

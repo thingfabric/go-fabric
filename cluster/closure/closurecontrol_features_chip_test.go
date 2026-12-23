@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -107,10 +107,9 @@ func moveTo(pos *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.T
 }
 
 // TestClosureControlCapabilityRefusalNamesTheInterface: a declared LT, SP
-// or CL on a mover without the interface is ErrFeatures naming it — the
-// brief's port rule; Speed with Instantaneous is the definition's
-// conformance refusal (chip's constructor dies on it,
-// ClosureControlCluster.cpp:49-53).
+// or CL on a mover without the interface is ErrFeatures naming it; Speed
+// with Instantaneous is the definition's conformance refusal (chip's
+// constructor dies on it, ClosureControlCluster.cpp:49-53).
 func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 	t.Parallel()
 	for fm, iface := range map[closuredef.Feature]string{
@@ -162,7 +161,8 @@ func TestClosureControlFeatureLists(t *testing.T) {
 }
 
 // TestClosureControlHandleCalibrateChip ports TestHandleCalibrate and
-// TestHandleCalibrateDelegateFailure (ClosureControlCluster.cpp:642-665).
+// TestHandleCalibrateDelegateFailure (TestClosureControlCluster.cpp:495-519,
+// :521-529; HandleCalibrate, ClosureControlCluster.cpp:647-670).
 func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	t.Parallel()
 	if got := invokeStatus(t, newFeatured(t, fPS, &fullMover{}), closuredef.CmdCalibrate, nil); got != contract.StatusUnsupportedCommand {
@@ -265,7 +265,8 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 
 // TestClosureControlMoveToLatchedNeedsUnlatchChip ports
 // TestHandleMoveToLatchedPositionChangeRequiresUnlatch (chip
-// ClosureControlCluster.cpp:612-625).
+// TestClosureControlCluster.cpp:614-628); the rule is
+// ClosureControlCluster.cpp:612-625.
 func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{modes: bothLatchModes}
@@ -284,8 +285,9 @@ func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 
 // TestClosureControlMoveToRemoteLatchingChip ports
 // TestHandleMoveToRemoteLatchingConformanceChecks (chip
-// ClosureControlCluster.cpp:584-595): a Latch the LatchControlModes do not
-// allow remotely is INVALID_IN_STATE and reaches no mover.
+// TestClosureControlCluster.cpp:630-649): a Latch the LatchControlModes do not
+// allow remotely is INVALID_IN_STATE
+// (ClosureControlCluster.cpp:584-595) and reaches no mover.
 func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -311,8 +313,9 @@ func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 
 // TestClosureControlMoveToConstraintChip ports
 // TestHandleMoveToConstraintValidation (chip
-// ClosureControlCluster.cpp:577-602) and the rule that a field of an
-// unadvertised feature is ignored (chip :584, :597).
+// TestClosureControlCluster.cpp:659-673) and the rule that a field of an
+// unadvertised feature is ignored (chip
+// ClosureControlCluster.cpp:584, :597).
 func TestClosureControlMoveToConstraintChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
@@ -364,8 +367,8 @@ func TestClosureControlSecureStateWithLatchChip(t *testing.T) {
 
 // TestClosureControlSetAttributesLatchSpeedChip ports
 // TestSetOverallCurrentStateFeatureValidation (chip
-// ClosureControlCluster.cpp:347-365): the drive's report carries Latch and
-// Speed only with their features; a reached latch clears OverallTargetState's
+// TestClosureControlCluster.cpp:453-476): the drive's report carries Latch and
+// Speed only with their features (ClosureControlCluster.cpp:347-365); a reached latch clears OverallTargetState's
 // Latch.
 func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	t.Parallel()

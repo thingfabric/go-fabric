@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -44,8 +44,8 @@ var listAppendCluster = func() *spec.Cluster {
 // list of the type the definition decodes the whole list into, the type
 // a REPLACE stored and the dispatcher's appendListValue requires; an entry
 // the entry type refuses is refused. Before, it reached the dispatcher as
-// []any and every append answered CONSTRAINT_ERROR (P2b-F, TC-IDM-3.1
-// step 13). Mirrors matter.js
+// []any and every append answered CONSTRAINT_ERROR (TC-IDM-3.1 step 13).
+// Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
 // effbe2151 (an ADD decoded with the list schema's elementSchema, :455).
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
@@ -94,13 +94,13 @@ func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 // ListIndex) to a list of structures — the ACL and a LabelList, decoded
 // from a whole WriteRequest as the bridge receives it, after the REPLACE of
 // the list — is refused by the list's decoder as the wrong type: an
-// undecodable value, which ends the write interaction with FAILURE (owner
-// decision 161; im valueGateFor). matter.js's element schema throws a
-// non-status error for another TLV type (packages/types/src/tlv/TlvObject.ts:205-207
-// at effbe2151), which writeValue rethrows
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471).
-// Before P2b-F the entry reached the dispatcher as []any and answered
-// CONSTRAINT_ERROR on its path (measured over a node, P2b-F report).
+// undecodable value, which ends the write interaction with FAILURE (im
+// valueGateFor). matter.js's element schema throws a non-status error for another
+// TLV type (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), which
+// writeValue rethrows
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471). Earlier
+// the entry reached the dispatcher as []any and answered CONSTRAINT_ERROR on its
+// path (measured over a node).
 func TestScalarAppendedToAStructListEndsTheWrite(t *testing.T) {
 	t.Parallel()
 	for name, list := range map[string]im.ConcreteAttributePath{

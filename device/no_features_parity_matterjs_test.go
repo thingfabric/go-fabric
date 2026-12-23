@@ -22,8 +22,7 @@ import (
 //
 // In Go: a typed Declare with NoFeatures selects none, also for
 // BooleanState, whose default selection enables ChangeEvent; NoFeatures
-// beside a non-zero Features is refused at New (R2-P5-apidev-04,
-// N4-dec2b-2).
+// beside a non-zero Features is refused at New.
 func TestDeclareSelectsNoFeatureParityMatterJS(t *testing.T) {
 	t.Parallel()
 	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }

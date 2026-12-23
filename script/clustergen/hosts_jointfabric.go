@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
-// The Host interfaces of the Joint Fabric servers (brief 26-D): the
-// datastore's operations and setters, connectedhomeip's
-// JointFabricDatastore methods the administrator application calls, and
-// the administrator's state the host reads. What Get reads (the
-// attributes) and the node's wiring stay out.
+// The Host interfaces of the Joint Fabric servers: the datastore's
+// operations and setters, connectedhomeip's JointFabricDatastore
+// methods the administrator application calls, and the administrator's
+// state the host reads. What Get reads (the attributes) and the node's
+// wiring stay out.
 var jointFabricHosts = map[string]hostDecl{
 	"JointFabricDatastore": {
 		server: "cluster/jointfabric Datastore",

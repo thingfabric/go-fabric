@@ -16,8 +16,7 @@ import (
 // Two overlapping activations onto no dataset, both refused with a 4xx —
 // the first's answer held until the second's refusal has returned — wrote
 // nothing, so together they leave nothing armed: the dataset is configured,
-// and a network another writer forms afterwards survives the next revert
-// (review II, R5-fsm-5401).
+// and a network another writer forms afterwards survives the next revert.
 func TestTwoOverlappingRefusedActivationsLeaveNothingArmed(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)

@@ -11,10 +11,10 @@ type portWithInterfaceField struct {
 	v any
 }
 
-// TestSamePortAsksTheValuesNotTheType (Fable W7 C6 R1'): a port of a
-// comparable struct type whose interface field holds a slice is never the
-// same as another value — refused instead of panicking — while the same
-// type holding comparable values still compares.
+// TestSamePortAsksTheValuesNotTheType: a port of a comparable struct type
+// whose interface field holds a slice is never the same as another value
+// — refused instead of panicking — while the same type holding comparable
+// values still compares.
 func TestSamePortAsksTheValuesNotTheType(t *testing.T) {
 	t.Parallel()
 	slice := portWithInterfaceField{v: []int{1}}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package interaction_test
 
@@ -517,8 +517,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 // so the caller can tell; the entry is neither compared nor discarded.
 // connectedhomeip hands the response's path to the caller
 // (src/app/CommandSender.cpp:526-530 at 043d5633), and matter.js copies it
-// into its result (ClientInteraction.ts:596-600 at effbe2151) (review II,
-// R2-P6-wire-2153).
+// into its result (ClientInteraction.ts:596-600 at effbe2151).
 func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	t.Parallel()
 	for name, entry := range map[string]im.InvokeResponseEntry{

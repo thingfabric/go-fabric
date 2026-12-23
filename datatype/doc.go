@@ -10,16 +10,16 @@
 // Beside them stand the two access enums every layer names: [Privilege], the
 // level an access control entry grants and an element requires, and
 // [AuthMode], how a subject was authenticated. Each has one type in the
-// module (#33), here because the schema tables in the foundation layer, the
-// store and the contract all name it and only this package lies below all
-// three.
+// module, here because the schema tables in the foundation layer, the store and
+// the contract all name it and only this package lies below all three.
 //
 // The identifier types mirror matter.js packages/types/src/datatype, where
 // each of them is a branded number or bigint with its own TLV schema: the Go
 // name is the matter.js name with the Go initialism (ClusterId becomes
 // ClusterID; EndpointNumber and FabricIndex keep theirs), and the Go width is
 // the width of that TLV schema, which connectedhomeip's
-// src/lib/core/DataModelTypes.h states alike. With a value of the wrong kind —
+// src/lib/core/DataModelTypes.h and its includes NodeId.h, GroupId.h and
+// CHIPVendorIdentifiers.hpp state alike. With a value of the wrong kind —
 // an attribute id where a command id belongs — the code does not compile,
 // where a plain number would give a wrong path on the wire.
 //

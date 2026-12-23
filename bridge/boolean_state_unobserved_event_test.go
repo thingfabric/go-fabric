@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -62,10 +62,9 @@ func (s *observedContact) set(value, observed bool) {
 
 // TestBooleanStateChangeEventFollowsTheAttribute: StateChange follows
 // StateValue, the attribute the materialised server holds, and nothing
-// else (review #99). A reading equal to StateValue — the first observed
-// false included — emits nothing; a source that loses its observation
-// reads false, which changes StateValue from true and emits StateChange
-// like any other change. The source's reading is stored into the server,
+// else. A reading equal to StateValue — the first observed false included — emits nothing;
+// a source that loses its observation reads false, which changes StateValue from true and
+// emits StateChange like any other change. The source's reading is stored into the server,
 // whose change emits the event (matter.js BooleanStateServer emits on
 // stateValue$Changed, packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:20-28
 // at effbe2151). The same rule as OccupancyChanged's

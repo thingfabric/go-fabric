@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package endpoint_test
 
@@ -40,10 +40,9 @@ func TestUnresolvableFabricIsDenied(t *testing.T) {
 
 	// A dispatcher over a real topology: NewTopologyDispatcher(nil) is nil,
 	// SetACLLister on it does nothing, and CheckACL then denies every
-	// non-PASE call whatever the fabric (R2-P5-tmut-06). The ACL source
-	// grants every fabric, so the denial below comes from the guard on the
-	// unresolvable index and nothing else: an empty ACL would deny it on
-	// its own (R2-P5 DR5a-ci-07).
+	// non-PASE call whatever the fabric. The ACL source grants every
+	// fabric, so the denial below comes from the guard on the unresolvable
+	// index and nothing else: an empty ACL would deny it on its own.
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
 	d.SetACLLister(endpoint.UnenforcedACL{})
 	// Positive control: the same call on a real fabric is granted.
@@ -82,18 +81,18 @@ func TestPASEStillPassesTheAccessCheck(t *testing.T) {
 	}
 }
 
-// TestFabricZeroWithoutPASEIsDenied pins review 2026-11 W2-sec-03: the
-// implicit Administer is the PASE auth mode's, never a missing fabric's —
-// matter.js packages/protocol/src/interaction/FabricAccessControl.ts:189-191
-// grants it on `authMode === Pase && isCommissioning` only. A CASE session
-// whose fabric could not be resolved to a real one is denied.
+// TestFabricZeroWithoutPASEIsDenied: the implicit Administer is the PASE
+// auth mode's, never a missing fabric's — matter.js
+// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 grants it
+// on `authMode === Pase && isCommissioning` only. A CASE session whose
+// fabric could not be resolved to a real one is denied.
 func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 	t.Parallel()
 
 	// A dispatcher over a real topology, so the ACL source below is the
 	// one CheckACL consults: on NewTopologyDispatcher(nil) every non-PASE
 	// call is denied for want of a dispatcher, and the fabric-0 guard this
-	// test is named for held nothing (R2-P5-tmut-06).
+	// test is named for held nothing.
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
 	d.SetACLLister(emptyACLLister{})
 	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 1}, 1, 0x0006, 1); got != contract.StatusUnsupportedAccess {

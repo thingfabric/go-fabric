@@ -23,11 +23,11 @@ func (panickingRuntimeErrorP10) RuntimeError() {}
 
 func (panickingRuntimeErrorP10) Error() string { panic("Error panics") }
 
-// TestPanickingRuntimeErrorIsContainedP10 (P10F-err-6404): a host encoder
-// panics with a runtime.Error whose Error panics. Encode and
-// Scratch.Encode answer ErrPanic, and reportchunk.Split answers FAILURE
-// for that path only. Red at b728687e2: the panic of Error, called in
-// run's deferred func, left both entry points and Split.
+// TestPanickingRuntimeErrorIsContainedP10: a host encoder panics with a
+// runtime.Error whose Error panics. Encode and Scratch.Encode answer
+// ErrPanic, and reportchunk.Split answers FAILURE for that path only. Red
+// at b728687e2: the panic of Error, called in run's deferred func, left
+// both entry points and Split.
 func TestPanickingRuntimeErrorIsContainedP10(t *testing.T) {
 	valueenc.ExpectPanic(panickingRuntimeErrorP10{})
 	var s valueenc.Scratch

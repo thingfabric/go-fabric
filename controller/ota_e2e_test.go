@@ -251,10 +251,10 @@ func (r *otaRig) updateDone() bool {
 // a BDX download, the apply request and the applied notification — and the
 // device runs the new version (OtaTest.ts:273 at effbe2151, "Successfully
 // processes a software update", the download followed by the
-// applyUpdateRequest at :284 and :353). It is the end-to-end proof of brief
-// CM §1.4. The provider reports the states in their order: the final
-// BlockAckEof marks the download finished — WaitForApply — before the
-// ApplyUpdateRequest that follows it is served (issue 462).
+// applyUpdateRequest at :284 and :353). It is the end-to-end proof of the OTA
+// push. The provider reports the states in their order: the final BlockAckEof
+// marks the download finished — WaitForApply — before the ApplyUpdateRequest
+// that follows it is served (issue 462).
 func TestOTAPushFromTheController(t *testing.T) {
 	t.Parallel()
 	r := newOTARig(t, nil)

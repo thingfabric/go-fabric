@@ -60,9 +60,8 @@ func (p StepPhase) String() string {
 // module's own: [StepDiscovery] 2.1 (the controller's search for the
 // device over DNS-SD or BLE) and [StepPASE] 2.2 (the PASE session over
 // the commissioning channel), numbered after the "initial phase step 2"
-// matter.js's #expireFailsafe names (:1138-1140) — device discovery and
-// commissioning channel establishment in the specification's
-// commissioning flow. Reports arrive in execution order, so 2.x precedes 0.1.
+// matter.js's #expireFailsafe names (:1138-1140): it finds the device and
+// opens the PASE channel. Reports arrive in execution order, so 2.x precedes 0.1.
 // matter.js names no step for what runs after the flow either; the
 // module reports the node's start as [StepSubscribe] 21.1, its own
 // number after the flow's 20.1 (the initial read and the default

@@ -65,15 +65,15 @@ func surfacePaths() []im.ConcreteAttributePath {
 	}
 }
 
-// TestSubscriptionPassMaterialisesEachEndpointOnce pins review E17,
-// finding 138 on the subscription side (plan-pr-d.md §5.3 B8): the
-// Subscribe request with its priming report, every later attribute
-// report, every event report with the attribute changes due with it, and
-// the flush report are one request each — one materialisation of the
-// endpoint's cluster servers per pass, so the subject check, the access
-// verdicts and the data of one report come from the same instances — and
-// the next pass materialises afresh, so no surface outlives its report.
-// Before the fix every dispatcher call of a pass materialised again.
+// TestSubscriptionPassMaterialisesEachEndpointOnce, on the subscription
+// side: the Subscribe request with its priming report, every later
+// attribute report, every event report with the attribute changes due
+// with it, and the flush report are one request each — one
+// materialisation of the endpoint's cluster servers per pass, so the
+// subject check, the access verdicts and the data of one report come
+// from the same instances — and the next pass materialises afresh, so no
+// surface outlives its report. Before the fix every dispatcher call of a
+// pass materialised again.
 func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

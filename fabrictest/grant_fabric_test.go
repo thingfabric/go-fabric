@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestGrantRewritesThePairsFabricOnly (R2-P6-test-2514): a device that
-// has the same node id on two fabrics — two controllers that commission
-// it with an explicit NodeID — gets the ACL of the granting pair's fabric
-// rewritten, and the other fabric's left as it was.
+// TestGrantRewritesThePairsFabricOnly: a device that has the same node id
+// on two fabrics — two controllers that commission it with an explicit
+// NodeID — gets the ACL of the granting pair's fabric rewritten, and the
+// other fabric's left as it was.
 func TestGrantRewritesThePairsFabricOnly(t *testing.T) {
 	t.Parallel()
 	ctx := testContext(t)

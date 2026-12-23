@@ -121,8 +121,7 @@ type dataInfo struct {
 	bits   int
 	fields []*fieldInfo // struct fields
 	// alias is the package of the base cluster whose same-named type
-	// this one is (#103, [generator.sameAsBase]); empty for a type of its
-	// own.
+	// this one is ([generator.sameAsBase]); empty for a type of its own.
 	alias string
 	// def is the descriptor's expression when the type is a module-wide
 	// one ([moduleDatatypes]); empty for a declared type, whose
@@ -140,7 +139,7 @@ func (di *dataInfo) defName() string {
 
 // moduleDatatype is a global datatype of the snapshot the module types
 // once, outside every cluster package: a field of it is goType, its
-// descriptor def, and no cluster package declares it (WC-C6-GEN-1).
+// descriptor def, and no cluster package declares it.
 type moduleDatatype struct {
 	goType string
 	def    string
@@ -308,7 +307,7 @@ func (g *generator) crossClusterStruct(name string) *datatype {
 // its named values and its descriptor — as an enum or bitmap of its own
 // cluster is declared. The field keeps its integer type, as the reference
 // to another cluster's enum does ([generator.crossClusterStruct]); the
-// declaration only names the values (owner decision 633).
+// declaration only names the values.
 func (g *generator) declareDefinitionValues(v *value) error {
 	if (v.Metatype != "enum" && v.Metatype != "bitmap") || g.lookupDatatype(v.Type) != nil {
 		return nil
@@ -369,8 +368,8 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	}
 	di := &dataInfo{dt: d, goName: exportName(d.Name), kind: k, bits: primitiveBits(d.Primitive)}
 	if g.sameAsBase(d.Name, map[string]bool{}) {
-		// The base package declares it, under the one name (#103): the
-		// package names it there and declares nothing of it.
+		// The base package declares it, under the one name: the package names
+		// it there and declares nothing of it.
 		di.alias = packageName(g.base.Name)
 		di.goName = di.alias + "." + di.goName
 	} else if err := g.claim(di.goName, "datatype "+d.Name); err != nil {
@@ -395,12 +394,12 @@ func (g *generator) isGlobal(d *datatype) bool {
 }
 
 // sameAsBase reports whether the cluster's datatype name is its base
-// cluster's datatype of that name unchanged (#103): both stated in the
-// snapshot, their JSON objects equal key for key, and every datatype of
-// the cluster a field names — through list entries too — the same in turn.
-// Then the derivation did not redeclare it, and the package names the
-// base package's type instead of declaring a second one (fact note
-// F-103: OvenCavityOperationalState's four datatypes; RvcOperationalState
+// cluster's datatype of that name unchanged: both stated in the snapshot,
+// their JSON objects equal key for key, and every datatype of the cluster
+// a field names — through list entries too — the same in turn. Then the
+// derivation did not redeclare it, and the package names the base
+// package's type instead of declaring a second one
+// (OvenCavityOperationalState's four datatypes; RvcOperationalState
 // redeclares its enums, and so its structs differ through them). A name
 // alone decides nothing: RvcOperationalState's ErrorStateEnum shares the
 // base's name, not its values.
@@ -684,10 +683,10 @@ func (g *generator) resolveInteger(v *value, t typeInfo) (typeInfo, error) {
 }
 
 // identifierTypes maps the Matter identifier type names of the snapshot to
-// the package datatype type of the same identifier (wave v0.36.0, A1): a
-// field of one of them is that Go type, so an endpoint number cannot stand
-// where a node id belongs. The global FabricIndex field (0xFE) names its
-// type "FabricIndex", every other fabric index "fabric-idx".
+// the package datatype type of the same identifier: a field of one of them
+// is that Go type, so an endpoint number cannot stand where a node id
+// belongs. The global FabricIndex field (0xFE) names its type
+// "FabricIndex", every other fabric index "fabric-idx".
 var identifierTypes = map[string]string{
 	"cluster-id":  "datatype.ClusterID",
 	"attrib-id":   "datatype.AttributeID",
@@ -882,9 +881,8 @@ func (g *generator) source() ([]byte, error) {
 		w.p(")")
 		w.p("")
 	}
-	// Decision 548 (review II, R2-C2-test-2802): a cluster without
-	// features has no FeatureMap bit, no Feature constant and no
-	// Declare.Features field, so it has no Feature type either.
+	// A cluster without features has no FeatureMap bit, no Feature constant
+	// and no Declare.Features field, so it has no Feature type either.
 	if len(c.Features) > 0 {
 		w.p("// Feature is a %s FeatureMap bit.", c.Name)
 		w.p("type Feature uint32")
@@ -1076,7 +1074,7 @@ func qualityText(q map[string]bool) string {
 func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 	d := di.dt
 	if di.alias != "" {
-		return nil // the base package's (#103)
+		return nil // the base package's
 	}
 	switch di.kind {
 	case kindEnum:
@@ -1632,7 +1630,7 @@ func (g *generator) writeAttribute(w *writer, a *element) {
 
 // priorityLiteral renders an event priority. A priority other than
 // critical, info or debug — none included — fails the generation
-// ([renderError]) rather than reading as info (R2-P6-par-2705).
+// ([renderError]) rather than reading as info.
 func priorityLiteral(p string) string {
 	switch p {
 	case "critical":
@@ -1732,7 +1730,7 @@ var privilegeLiteral = map[string]string{
 }
 
 // rwLiteral and fabricLiteral are the spec.RW and spec.FabricAccess
-// constants of the snapshot's "rw" and "fabric" letters (#40).
+// constants of the snapshot's "rw" and "fabric" letters.
 var (
 	rwLiteral = map[string]string{
 		"R": "spec.RWRead", "W": "spec.RWWrite", "RW": "spec.RWReadWrite", "R[W]": "spec.RWReadOptionalWrite",
@@ -1757,7 +1755,7 @@ func accessConst(table map[string]string, what, letter string) string {
 // privilegeOf is a privilege letter's literal, "" for none. A letter it
 // does not know fails the generation ([renderError]): dropped, the
 // runtime would read the zero privilege as View or Operate, weaker than
-// any stated M or A (R2-P6-acl-2704).
+// any stated M or A.
 func privilegeOf(letter string) string {
 	if letter == "" {
 		return ""
@@ -1830,7 +1828,7 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 	if len(c.In) > 0 {
 		// Only a reference is carried; any other "in" fails the
 		// generation ([renderError]): dropped, the constraint would be
-		// Text alone, which admits every value (R2-P6-par-2706).
+		// Text alone, which admits every value.
 		ref := referenceOf(c.In)
 		if ref == "" {
 			panic(renderError{fmt.Errorf("constraint %q: in %s is no reference", c.Text, compactJSON(c.In))})
@@ -1872,8 +1870,8 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // A bound of any other shape fails the generation ([renderError], recovered
 // in generate): one without a number admits every value, so a snapshot that
 // states a bound in a new way must not turn a constrained element into an
-// unconstrained one unnoticed (R2-P0-par-B05, as confLiteral refuses an
-// unknown conformance node).
+// unconstrained one unnoticed (as confLiteral refuses an unknown
+// conformance node).
 func boundLiteral(raw json.RawMessage, typeName, metatype string) string {
 	if len(raw) == 0 {
 		return ""
@@ -2043,9 +2041,9 @@ func referenceOf(raw json.RawMessage) string {
 // defaultLiteral as a Go string it would never compare equal to the
 // number the runtime holds. No numeric default is a bigint at the pin,
 // so this fails the generation ([renderError]) the day one is, and the
-// extractor is then taught to tell the two apart (N6b-gen-1, R5). A
-// string default on an untyped element is no numeric type and stays as
-// it was: DoorLock SecurityLevel's "0", a string in matter.js
+// extractor is then taught to tell the two apart. A string default on an
+// untyped element is no numeric type and stays as it was: DoorLock
+// SecurityLevel's "0", a string in matter.js
 // packages/model/src/standard/elements/door-lock-cluster.element.ts:123
 // at effbe2151.
 func typedDefault(t typeInfo, v *value) string {
@@ -2073,15 +2071,13 @@ var numericKinds = map[kind]bool{
 // Any other stated default fails the generation ([renderError], recovered
 // in generate) — a unit the type name does not scale, a struct value
 // ("properties"), "none" and every other field value — rather than
-// rendering as no default: a stated default is told apart from none
-// (W3-clugen-07), and on a struct attribute "no default" would let
-// structDefault build a different one from the fields' own
-// (R2-P6-par-2703, wizard-6b §2 gen Q1). "none" is matter.js's "no
-// default" — FieldValue.cast answers undefined for it, so an override
-// can remove a default the specification states (FieldValue.ts:458-462 at
-// effbe2151; Fable fable-read-6b-gen) — and its rendering is then no
-// default (""); none occurs at the pin, so it is refused until one does
-// and that rendering is decided with it.
+// rendering as no default: a stated default is told apart from none, and
+// on a struct attribute "no default" would let structDefault build a
+// different one from the fields' own. "none" is matter.js's "no default"
+// — FieldValue.cast answers undefined for it, so an override can remove a
+// default the specification states (FieldValue.ts:458-462 at effbe2151) —
+// and its rendering is then no default (""); none occurs at the pin, so
+// it is refused until one does and that rendering is decided with it.
 func defaultLiteral(raw json.RawMessage, typeName, metatype string) string {
 	if len(raw) == 0 {
 		return ""
@@ -2109,7 +2105,7 @@ func defaultLiteral(raw json.RawMessage, typeName, metatype string) string {
 			return numberDefault(n)
 		}
 		// A field value the runtime does not resolve keeps a marker, so a
-		// stated default is told apart from none (W3-clugen-07).
+		// stated default is told apart from none.
 		switch x["type"] {
 		case "reference":
 			if name, ok := x["name"].(string); ok && name != "" {
@@ -2179,8 +2175,7 @@ func encodedUnit(fv map[string]any, typeName, metatype string) (float64, bool) {
 // into generate's error) rather than degrading to "desc": a pin lift that
 // adds a conformance node must not turn a mandatory or disallowed element
 // into a conditional one unnoticed, as script/generate_matter_schema.go
-// (schemaConformance, "unknown conformance node") refuses it
-// (W3-clugen-03).
+// (schemaConformance, "unknown conformance node") refuses it.
 func confLiteral(c *conformance) string {
 	if c == nil {
 		return "schema.Conformance{}"
@@ -2197,7 +2192,7 @@ func confLiteral(c *conformance) string {
 // privilege (privilegeOf), an event priority (priorityLiteral), an "in"
 // (constraintLiteral), a response (hullCommands) — out of the writers,
 // which return no error, to generate: every generator refuses a form it
-// does not render (wizard-6b §2 gen Q1).
+// does not render.
 type renderError struct{ err error }
 
 // within, deferred, prefixes a [renderError] raised below it with where
@@ -2216,8 +2211,8 @@ func within(where string) {
 
 // conformanceOps are schema.ConformanceOp's constants keyed by the
 // snapshot's node type, read from the constants themselves
-// (schema/conformance.go) so no second table restates them
-// (wave C, N1); a node type without a constant fails the generation.
+// (schema/conformance.go) so no second table restates them; a node type
+// without a constant fails the generation.
 var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
 	root, err := moduleRoot()
 	if err != nil {
@@ -2404,9 +2399,9 @@ func (g *generator) test() ([]byte, error) {
 	}
 	if clones := g.clones(); len(clones) > 0 {
 		w.p("")
-		w.p("// TestCloneIsDeep holds every generated Clone to a deep copy")
-		w.p("// (decision 142): spectest.CheckClone fills a value to every depth,")
-		w.p("// clones it and overwrites the clone through its lists and pointers.")
+		w.p("// TestCloneIsDeep holds every generated Clone to a deep copy:")
+		w.p("// spectest.CheckClone fills a value to every depth, clones it and")
+		w.p("// overwrites the clone through its lists and pointers.")
 		w.p("func TestCloneIsDeep(t *testing.T) {")
 		w.p("\tt.Parallel()")
 		w.p("\tfor _, check := range []func(testing.TB){")
@@ -2435,8 +2430,8 @@ func (g *generator) test() ([]byte, error) {
 // bitmap's constants against its descriptor, through the type the
 // constants are declared with. Definition is held against the snapshot by
 // TestDefinitionMatchesSnapshot, so a constant that drifted from its bit
-// fails here (R2-C2-test-2802: the types are reached by a test, not
-// annotated as reachable).
+// fails here (the types are reached by a test, not annotated as
+// reachable).
 func (g *generator) constantsTest(w *writer) {
 	w.p("")
 	w.p("// TestConstantsMatchTheDefinition holds the generated constants")
@@ -2465,7 +2460,7 @@ func (g *generator) constantsTest(w *writer) {
 	}
 	for _, di := range g.dataList {
 		if di.alias != "" {
-			continue // the base package's test holds it (#103)
+			continue // the base package's test holds it
 		}
 		args := []string{"t", di.goName + "Def"}
 		switch di.kind {
@@ -2489,8 +2484,8 @@ func (g *generator) constantsTest(w *writer) {
 
 // roundTrips is the body of the generated TestCodecsRoundTrip, one line
 // per struct, payload and struct-typed attribute. A cluster with none of
-// them gets no TestCodecsRoundTrip, rather than one whose body cannot fail
-// (review II, R2-P5-tassert-04).
+// them gets no TestCodecsRoundTrip, rather than one whose body cannot
+// fail.
 func (g *generator) roundTrips() []string {
 	var trips []string
 	var structs []*payload
@@ -2529,8 +2524,7 @@ func (g *generator) roundTrips() []string {
 
 // clones names every struct and payload writePayload gives a Clone, in
 // the order source() writes them, and the State every cluster's
-// stateClone gives one: the body of the generated TestCloneIsDeep
-// (decision 142).
+// stateClone gives one: the body of the generated TestCloneIsDeep.
 func (g *generator) clones() []string {
 	names := []string{"State"}
 	for _, di := range g.dataList {
@@ -2702,8 +2696,7 @@ func structDefault(t typeInfo) string {
 }
 
 // payloadNeedsClone reports whether a struct of fields holds a slice or a
-// pointer at any depth: the structs clustergen gives a deep Clone
-// (decision 142, review II, R2-P6-err-1460's adoption is the servers').
+// pointer at any depth: the structs clustergen gives a deep Clone.
 func payloadNeedsClone(fields []*fieldInfo) bool {
 	return slices.ContainsFunc(fields, fieldNeedsClone)
 }

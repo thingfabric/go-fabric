@@ -72,7 +72,7 @@ type VendorSeed struct {
 
 // StaticVendors are the vendors known without the ledger (staticVendors),
 // the one list the service's vendor list and controller/dcl/snapshot's
-// read (review C #87); each call returns a new slice.
+// read; each call returns a new slice.
 func StaticVendors() []VendorInfo { return staticVendors() }
 
 // staticVendors are the vendors known without the ledger — matter.js
@@ -94,7 +94,7 @@ func staticVendors() []VendorInfo {
 }
 
 // DefaultVendorUpdateInterval is the period of the vendor refresh —
-// matter.js's Days.one (DclVendorInfoService.ts:194-198).
+// matter.js's Days.one (DclVendorInfoService.ts:199-205).
 const DefaultVendorUpdateInterval = 24 * time.Hour
 
 // VendorInfoOptions configure a [VendorInfoService] — matter.js
@@ -146,7 +146,7 @@ type VendorInfoService struct {
 
 	// life ends with Close, by end. The periodic refresh runs under it, so
 	// that a shutdown waits for the request in flight, not for every page a
-	// ledger keeps answering (review II, R2-P6-conc-1906).
+	// ledger keeps answering.
 	life context.Context //nolint:containedctx // the service's own lifetime
 	end  context.CancelFunc
 	loop sync.WaitGroup
@@ -352,7 +352,7 @@ func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.Ven
 	}, true, nil
 }
 
-// loadVendors is #loadVendors (DclVendorInfoService.ts:344-356).
+// loadVendors is #loadVendors (DclVendorInfoService.ts:344-352).
 func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 	b, err := s.store.Load(ctx)
 	if err != nil {
@@ -363,8 +363,7 @@ func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 	}
 	var stored []VendorInfo
 	if err := json.Unmarshal(b, &stored); err != nil {
-		// A cache of ledger answers: read as empty, refetched (review II,
-		// R2-P6-store-1910).
+		// A cache of ledger answers: read as empty, refetched.
 		s.log.Warn("matter.controller.dcl.vendor_info.store_unreadable", slog.Any("err", err))
 		return nil
 	}
@@ -397,7 +396,7 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 	return nil
 }
 
-// addStaticVendors is #addStaticVendors (DclVendorInfoService.ts:358-367): a static vendor only
+// addStaticVendors is #addStaticVendors (DclVendorInfoService.ts:358-364): a static vendor only
 // for an id no record names. The static vendors are never stored.
 func (s *VendorInfoService) addStaticVendors() {
 	s.mu.Lock()

@@ -16,10 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 )
 
-// TestUpdateInfoFromURLReadsTheHeaderOnly (review II, R2-P6-bound-1903):
-// the image host sends the header and a few payload bytes and then never
-// ends the answer; UpdateInfoFromURL returns the update from the header
-// without waiting for the rest.
+// TestUpdateInfoFromURLReadsTheHeaderOnly: the image host sends the
+// header and a few payload bytes and then never ends the answer;
+// UpdateInfoFromURL returns the update from the header without waiting
+// for the rest.
 func TestUpdateInfoFromURLReadsTheHeaderOnly(t *testing.T) {
 	t.Parallel()
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)

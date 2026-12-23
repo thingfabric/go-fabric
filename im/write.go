@@ -69,7 +69,7 @@ type AttributeWrite struct {
 	Path  ConcreteAttributePath
 	Value AttributeValue
 	// DataVersion is optional per spec; when present (HasDataVersion,
-	// 0 included) the device MUST surface DataVersionMismatch if its
+	// 0 included) the device must surface DataVersionMismatch if its
 	// current version differs.
 	DataVersion    datatype.DataVersion
 	HasDataVersion bool
@@ -194,9 +194,9 @@ func readAttributeWrites(dec *tlv.Decoder, valueReader AttributeValueReader) ([]
 // members are taken by tag in any order, and the Data is decoded once the
 // structure has ended, against the final path: the bridge's value reader
 // picks its decoder by the path, so a Data member ahead of its Path used
-// to be decoded against the zero path (review II, R2-P6-wire-0505).
-// matter.js takes the fields by id and keeps the Data as raw TLV, decoded
-// later with the path (packages/types/src/tlv/TlvObject.ts:215-233,
+// to be decoded against the zero path. matter.js takes the fields by id and keeps the
+// Data as raw TLV, decoded later with the path
+// (packages/types/src/tlv/TlvObject.ts:215-233,
 // packages/types/src/protocol/types/TlvAttributeData.ts:19 TlvAny,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:436 at effbe2151). The
 // Data member is replayed from a copy of the decoder taken before it —
@@ -248,7 +248,7 @@ func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (Attr
 		}
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagAttributeDataDataVersion:
-			// TlvUInt32, never masked (review 2026-11 W2-wire-03).
+			// TlvUInt32, never masked.
 			v, err := idField[datatype.DataVersion](el)
 			if err != nil {
 				if err := later.keep(fmt.Errorf("%w: DataVersion: %w", ErrInvalidWriteRequest, err)); err != nil {
@@ -337,11 +337,10 @@ type WriteOutcome struct {
 // DataVersion mismatch check: mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
 // effbe2151 (the DataVersion check before the value is written), and chip
-// src/app/WriteHandler.cpp
-// AttributeAccessInterface DataVersion verification. When the caller
-// supplies a DataVersion in an AttributeDataIB (0 included) and d implements
-// [DataVersionReader], the cluster's current version is queried; a mismatch
-// returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
+// src/app/WriteHandler.cpp:765 at 043d5633 (CheckWriteAllowed; the comparison
+// is at :817-825). When the caller supplies a DataVersion in an
+// AttributeDataIB (0 included) and d implements [DataVersionReader], the
+// cluster's current version is queried; a mismatch returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
 // ACL gate: mirrors matter.js's access passes of a write,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the
 // View pass before existence) and :243-248 (the write privilege) at effbe2151,
@@ -538,16 +537,15 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
 		return elementDone
 	}
-	// A write path MUST name a concrete cluster and attribute. Matter
+	// A write path must name a concrete cluster and attribute. Matter
 	// reserves wildcards for Read/Subscribe; a wildcard-attribute write
 	// has no per-attribute privilege to gate on, so it would apply one
 	// value — under one flat Operate check — to every attribute the
 	// cluster exposes, AccessControl.ACL included. matter.js refuses
 	// such a path with a StatusResponse of INVALID_ACTION for the whole
 	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292,
-	// :318-319 at effbe2151); this
-	// side answers the path alone and goes on — an open finding
-	// (notes/parity/matter_behaviour_findings.md, brief BI).
+	// :318-319 at effbe2151); this side answers the path alone and goes on — an
+	// open finding (notes/parity/matter_behaviour_findings.md).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
 		return h.answer(w.Path, contract.StatusInvalidAction, pairsignal.OriginMessage)
 	}
@@ -614,9 +612,8 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// applied: a path the ACL or the accessing-fabric gate refuses
 	// holds nothing. matter.js takes the hold before the batch that
 	// checks access (InteractionServer.ts:541-548, :553 at effbe2151);
-	// this order departs from it (review II, owner decision 52;
-	// BD-chip-ChunkedWritesBounded). Another interaction that took the
-	// hold since busyBefore makes the path BUSY.
+	// this order departs from it (BD-chip-ChunkedWritesBounded). Another
+	// interaction that took the hold since busyBefore makes the path BUSY.
 	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
 		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
@@ -699,8 +696,7 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 		h.lastWritten = &p
 	}
 	for _, res := range results {
-		// When a cluster-specific status is conveyed, the outer global
-		// status MUST be FAILURE (not a more specific global code).
+		// With a code of the cluster's own the general part is FAILURE.
 		// Mirrors matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397
 		// at effbe2151 (#3988, Matter §7.10.7).
@@ -794,7 +790,7 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.S
 // DataVersion are judged at all: matter.js answers a path that does not
 // exist, an attribute that is not writable and a timed attribute outside a
 // timed interaction with their own statuses before it looks at either
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-257 —
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-264 —
 // existence, writable, write privilege, timed, then the accessing fabric and
 // the version), so the dispatcher's answer is left to those.
 // InteractionProtocolTest.ts:558-627 (WRITE_REQUEST: the read-only
@@ -858,8 +854,8 @@ func NewWriteTransaction(holds *WriteHolds) *WriteTransaction {
 // InteractionServer.ts:86-88 writePathKey) and, for an attribute whose
 // write is fabric-scoped, the accessing fabric: each fabric writes its own
 // entries of such an attribute, so one fabric's chunked write of it leaves
-// another fabric's write free (review II, owner decision 52; matter.js's
-// key carries no fabric, BD-chip-ChunkedWritesBounded).
+// another fabric's write free (matter.js's key carries no fabric,
+// BD-chip-ChunkedWritesBounded).
 type writeHoldKey struct {
 	fabric    datatype.FabricIndex
 	endpoint  datatype.EndpointNumber
@@ -964,7 +960,7 @@ func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.F
 	defer tx.holds.mu.Unlock()
 	// Another interaction's hold is checked first, for a write that takes
 	// none as well: one that took the hold since busyBefore makes the path
-	// BUSY however this write is chunked (R2-C2-conc-0554).
+	// BUSY however this write is chunked.
 	k := holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 	if holder, ok := tx.holds.held[k]; ok && holder != tx {
 		return false

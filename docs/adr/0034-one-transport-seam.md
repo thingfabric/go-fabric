@@ -1,8 +1,6 @@
 # ADR 0034 — One transport seam: one StatusReport, one handshake reply, one set of session intervals, one resolver, one carrier, a checking encoder, typed transport ids
 
-- **Status**: Accepted (owner, 2026-12-06; wave v0.36.0, PR A part 2 —
-  review findings E18 and A7, owner decisions O1–O3 of
-  `notes/review/plan-pr-a2.md` and O1, O2 of `notes/review/fact-resolver.md`)
+- **Status**: Accepted (owner, 2026-12-06)
 - **Date**: 2026-12-06
 - **Follows**: [ADR 0032 — the device side's peer path](./0032-the-device-sides-peer-path.md),
   whose direction (one session layer for both roles) it prepares and does
@@ -113,8 +111,8 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    `protocol/MessageExchange.ts:294`; `protocol/MessageCounter.ts:46`), so
    this is ahead of matter.js and a row of the register
    (`BD-Matter-Datatype-TransportIDsTyped`). One `SessionID` names the local
-   id and the peer's (O2): the wire has one field, and named fields keep the
-   two apart. The types live in `datatype` (O1), the one package `contract`
+   id and the peer's: the wire has one field, and named fields keep the
+   two apart. The types live in `datatype`, the one package `contract`
    may name, because a contract port carries session ids (decision 8). A
    cluster's WebRTC session id is a cluster field, not a transport id, and
    stays `uint16`.
@@ -187,7 +185,7 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   returned again until its record expires (`BD-Matter-OperationalResolveKnownFirst`);
   and the two stacks of ADR 0032 remain.
 - **Than connectedhomeip**: its resolver queries anew for every request
-  (`src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:201-214`), the
+  (`src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:203-216`), the
   ICD check-in included (`src/app/icd/server/ICDCheckInSender.cpp:106-111`);
   here a lookup the cache can answer costs no mDNS round. The CloseSession
   check is the same as its own.
@@ -196,9 +194,8 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   (the client stack's MRP timing value stays, below), one resolver where there were
   two, a carrier that is a value instead of a pointer's identity, an
   encoder that cannot emit a header matter.js refuses, and ids the
-  compiler tells apart. The removals are breaks (`CHANGELOG.md`, wave
-  v0.36.0), each with its migration; the four known consumers met few of
-  them (`notes/review/read-consumers-pr-a2.md`).
+  compiler tells apart. The removals are breaks (`CHANGELOG.md`), each with its migration; the four known consumers met few of
+  them.
 - **The cut**: `transport/route` is role-neutral and imports the standard
   library only, so the client stack carries it now and a device-side
   session can carry the same value later; `datatype` stays a leaf;
@@ -212,8 +209,7 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   and the client stack's (`client/exchange`) allocate their ids apart; the
   typed `SessionID` does not merge them.
 - **The bridge's carrier.** The bridge addresses its sessions through
-  `connRoute` (`bridge/conn.go`), not `route.Route` (O3: it moves with the
-  one session layer, review finding E4).
+  `connRoute` (`bridge/conn.go`), not `route.Route`; it moves with the one session layer.
 - **The MRP timing value.** `client/exchange.Intervals` stays the timing
   value of one side of a session inside the client stack;
   `sessionparams.Intervals` is the one type a role is configured with.
@@ -221,8 +217,7 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   re-establishment of former subscriptions.
 - **The long-lived resolver.** A service per peer with its reachability
   status, resolving beside the attempts, for the bridge's paths
-  (re-establishment, ICD check-in) through the peer stack — a later wave
-  (`notes/review/fact-resolver.md`, owner decision O1).
+  (re-establishment, ICD check-in) through the peer stack — later (owner decision).
 
 ## Consequences
 

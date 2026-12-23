@@ -264,7 +264,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequest(t *testing.T) {
 		}
 	}
 	if s, payload := gdPayload(t, g, gdEnableKey, 10, 0xab); s != contract.StatusSuccess || !bytes.Equal(payload, bytes.Repeat([]byte{0xab}, 10)) {
-		t.Errorf("answers with Count instances of the Value byte: %v %x", s, payload)
+		t.Errorf("the payload is not Count times Value: %v %x", s, payload)
 	}
 	if s, payload := gdPayload(t, g, gdEnableKey, 0, 0xab); s != contract.StatusSuccess || len(payload) != 0 {
 		t.Errorf("answers with an empty payload for a count of zero: %v %x", s, payload)

@@ -19,11 +19,11 @@ import (
 // ([Bridge.markSigma1Replied]) and the adapters of a
 // [PerExchangeCaseProvider]. Both are keyed by the initiator's
 // unauthenticated node id and exchange id, so the key no longer bounds
-// them (review II, R2-P3-dr-dev-03). Each handshake holds one unsecured
-// duplicate window as long as it holds its record, so the bound is the
-// windows' own, [maxUnsecuredWindows]; past it the oldest record and the
-// least recently used adapter lose their place, as the unsecured session's
-// oldest reliable message does ([unsecuredEntryLimit]).
+// them. Each handshake holds one unsecured duplicate window as long as it
+// holds its record, so the bound is the windows' own,
+// [maxUnsecuredWindows]; past it the oldest record and the least recently
+// used adapter lose their place, as the unsecured session's oldest
+// reliable message does ([unsecuredEntryLimit]).
 const maxCaseHandshakes = maxUnsecuredWindows
 
 // pasePairingTimeout bounds how long a single PASE handshake may hold
@@ -61,11 +61,10 @@ const (
 // matter.js runs the timer once per pairing (PaseServer.ts:129-138 at
 // effbe2151), ignores every new exchange while it runs (:86-92), and counts
 // every failed pairing it accepted against the open window (:98-120,
-// DeviceCommissioner.ts:181-198, :251); review II,
-// R2-P6-sec-0304.
+// DeviceCommissioner.ts:181-198, :251);
 //
-// A claim taken begins the handshake's span (matter.pase, concept v16 §E),
-// held with the claim; the span of a claim that ran out ends failed.
+// A claim taken begins the handshake's span (matter.pase), held with the
+// claim; the span of a claim that ran out ends failed.
 func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 	var window uint64
 	if w := b.gate.attemptWin(); w != nil {
@@ -110,7 +109,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 // (packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1229).
 //
 // A pairing that ended before its claim ran out holds no claim: what a
-// failing message left unacknowledged stays (owner decision 173).
+// failing message left unacknowledged stays.
 func (b *Bridge) dropExpiredPaseReplies(tracker *outboundReliableTracker, now time.Time) {
 	key, end, ok := b.sc.expiredPaseClaim(now)
 	if !ok {
@@ -126,7 +125,7 @@ func (b *Bridge) dropExpiredPaseReplies(tracker *outboundReliableTracker, now ti
 // firstBusyOfClaim reports whether a PBKDFParamRequest refused as
 // [paseClaimBusy] is the first of the current claim to reach the
 // diagnostics ring, and marks it so: the ring records one busy event per
-// claim, whatever the rate of the refused requests. R3-bound-3451.
+// claim, whatever the rate of the refused requests.
 func (b *Bridge) firstBusyOfClaim() bool {
 	return b.sc.firstBusyOfClaim()
 }
@@ -145,7 +144,7 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // next message, is an unexpected message (SecureChannelMessenger.ts:95-98),
 // the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
 // failure is counted against the window (:118-120,
-// DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
+// DeviceCommissioner.ts:251);
 func (b *Bridge) endRepeatedPairing(rx inbound) {
 	key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
 	t, ended := b.sc.releasePase(key)
@@ -179,26 +178,25 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 // the entry is fresh or the previous hash for the handshake differs
 // (new Sigma1 round).
 //
-// Hash comparison ensures a Sigma1 retry after a state reset (e.g.
-// Apple cancelled the first attempt and started a new one with a
-// fresh ephemeral) is not mistaken for a replay.
+// Hash comparison ensures a Sigma1 retry after a state reset (e.g. an initiator
+// that cancelled the first attempt and started a new one with a fresh
+// ephemeral) is not mistaken for a replay.
 //
 // The record is made before the Sigma1 is judged, so concurrent copies of
 // it are dropped; past [maxCaseHandshakes] records the oldest one loses
 // its place only once the Sigma1 began a handshake
 // ([Bridge.boundSigma1Records]), so a Sigma1 that begins nothing takes no
-// handshake's place (review II, R2-P3-rr-dev-04). Until then the records
-// exceed the bound by at most the Sigma1s being judged.
+// handshake's place. Until then the records exceed the bound by at most
+// the Sigma1s being judged.
 //
 // The record of a handshake the router holds already — in progress or
 // completed — stays while a Sigma1 of other bytes is judged: overRecord
 // reports it, and the record is replaced only once that Sigma1 began a
 // handshake ([Bridge.handleSigma1]). A Sigma1 that begins nothing ends no
 // handshake: a completed one's record keeps a Sigma3 of it from a handler
-// ([Bridge.dispatchSigma3]; review II, R2-P4-rr-sec-04, decision 284),
-// and one in progress still takes its initiator's Sigma3 (R2-P4-fr-sec-03).
-// The Sigma1 being judged is marked on the record, so its concurrent copies
-// are dropped as those of a first Sigma1 are.
+// ([Bridge.dispatchSigma3]), and one in progress still takes its
+// initiator's Sigma3. The Sigma1 being judged is marked on the record, so
+// its concurrent copies are dropped as those of a first Sigma1 are.
 //
 // A Sigma1 is held once across keys: bytes a record carries — answered, or
 // being judged — under another key are a replay too. A Sigma1 travels in
@@ -207,8 +205,8 @@ func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
 // send it again under [maxCaseHandshakes] other keys, begin a handshake
 // with each copy and take the place of every handshake in progress, the one
 // it was captured from included. Copies of one initiator's Sigma1 arrive
-// under its one key (Apple's multicast above) and stay a replay of that key
-// (review II, R2-P6-sec-0301).
+// under its one key (Apple's multicast above) and stay a replay of that
+// key.
 func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, overRecord bool) {
 	return b.sc.markSigma1(key, hash)
 }
@@ -270,7 +268,7 @@ func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, 
 // `replaced`, and its listeners are OperationalCredentialsServer.ts:597
 // (the Fabrics attribute and the commissioning state) and
 // DeviceAdvertiser.ts:80 (the operational advertisement).
-// Returns how many it ended. Review II, R2-P6-sec-2412.
+// Returns how many it ended.
 func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 	candidates := b.sc.pendingWithAdapter()
 	ended := 0
@@ -374,8 +372,7 @@ func oldestSigma1Record(records map[HandshakeKey]sigma1Record, except HandshakeK
 // record, as Sigma3 closes the CASE handshake on the wire. A completed one
 // keeps its record, marked completed: a Sigma3 of it
 // that arrives again is acknowledged by the router and reaches no handler
-// ([Bridge.dispatchSigma3]; review II, R2-P4-nw-01, phase 7, decision 284).
-// The record ends by the handshake's own events
+// ([Bridge.dispatchSigma3]). The record ends by the handshake's own events
 // ([Bridge.endSigma1RecordIfOver]): once its success report was
 // acknowledged or given up, at once when that report is not waiting for an
 // acknowledgement (sent over TCP, or not sent), and for a report evicted
@@ -587,7 +584,7 @@ func (b *Bridge) endSigma1RecordFor(key HandshakeKey, rec sigma1Record, cause er
 // session at its own deadline, which ends the record then
 // ([Bridge.awaitResume]); only the record's deadline stops. The span
 // of a handshake in progress ends failed, the PASE one's too, whose claim
-// stays (concept v16 §E).
+// stays.
 func (b *Bridge) endSigma1RecordsForStop() {
 	b.sc.takeAnyPaseTrace().end(errHandshakeStopped)
 	candidates := b.sc.records()
@@ -636,7 +633,7 @@ const (
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
 // effbe2151) as MessageExchange.nextMessage calls it for the CASE server's
 // read of Sigma3 (MessageExchange.ts:894-908 at effbe2151, MessageChannel.ts:231-249,
-// with expectedProcessingTime EXPECTED_CRYPTO_PROCESSING_TIME,
+// with the messenger's default expectedProcessingTime,
 // SecureChannelMessenger.ts:83-89): over UDP this node's own worst-case
 // retransmission time on its own intervals, counted active
 // (maxResponseTimeOf, MRP.ts:198-224, [maxScheduleTime]) with its fixed
@@ -644,9 +641,8 @@ const (
 // direction is left out (includeMaximumSendingTime undefined,
 // MessageChannel.ts:240), and the additional delay is zero as the
 // unsecured session's replies are tracked without a margin
-// ([outboundMessage]); over TCP the 30 s base or the
-// expected processing time, whichever is longer, plus the buffer
-// (MRP.ts:90-92).
+// ([outboundMessage]); over TCP the 30 s base or the expected processing time,
+// whichever is longer, plus the buffer (MRP.ts:90-92).
 func (b *Bridge) caseSigma3Wait(overConn bool) time.Duration {
 	if overConn {
 		return max(caseReliablePeerResponseTime, caseExpectedCryptoProcessingTime) + casePeerResponseTimeBuffer

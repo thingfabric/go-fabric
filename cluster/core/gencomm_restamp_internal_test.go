@@ -5,8 +5,7 @@ package core
 
 import "testing"
 
-// SetCurrentFabric while no fail-safe is armed writes nothing (review II,
-// R2-P6-fsm-1024).
+// SetCurrentFabric while no fail-safe is armed writes nothing.
 func TestSetCurrentFabricWhileDisarmedWritesNoIndex(t *testing.T) {
 	t.Parallel()
 	g := &GeneralCommissioning{}

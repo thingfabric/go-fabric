@@ -14,7 +14,7 @@ import (
 // SubscribeC2 passed its check but before the session started — the
 // subscribe reaching maybeStart on the pipe's goroutine — starts
 // no session: Serve is not called, so no session is left without its
-// closed hook (review II, R2-P6-conc-2053).
+// closed hook.
 func TestADroppedConnectionStartsNoSession(t *testing.T) {
 	t.Parallel()
 	var serves, closes atomic.Int32

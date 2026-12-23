@@ -55,7 +55,7 @@ func (c TestCertificates) or(byDefault bool) bool {
 
 // CertificateOptions configures a [CertificateStore] — the subset of
 // matter.js DclCertificateService.Options (DclCertificateService.ts:
-// 2016-2071) this port has.
+// 2131-2188) this port has.
 type CertificateOptions struct {
 	// Client asks the production ledger. With nil the store works from Store
 	// and AddCertificate alone, which is matter.js's offline
@@ -96,13 +96,14 @@ type CertificateOptions struct {
 	Logger *slog.Logger
 	// Revocations is revocation information from outside the DCL,
 	// installed before the first update as InstallRevocations does —
-	// matter.js's revocations option (DclCertificateService.ts:328-330).
+	// matter.js's revocations option (DclCertificateService.ts:336-338,
+	// :2175-2176).
 	Revocations []RevocationSetEntry
 }
 
 // CertificateMetadata is a stored certificate's record — matter.js
 // DclCertificateService.CertificateMetadata (DclCertificateService.ts:
-// 2094-2108).
+// 2208-2225).
 type CertificateMetadata struct {
 	Subject       string            `json:"subject,omitempty"`
 	SubjectAsText string            `json:"subjectAsText,omitempty"`
@@ -128,10 +129,10 @@ type storedCertificate struct {
 	DER []byte `json:"der"`
 	// ProductionLedger marks a production entry whose bytes the production
 	// ledger answered (a root it lists, a CD signer it serves). A production
-	// entry without it — one a store wrote before review II R2-P6-sec-1902,
-	// whose promotion may have kept a test source's bytes — is fetched again
-	// at the next update that sees it listed; until then (an offline store)
-	// it keeps its stored bytes.
+	// entry without it — one an earlier store wrote, whose promotion may have
+	// kept a test source's bytes — is fetched again at the next update that
+	// sees it listed; until then (an offline store) it keeps its stored
+	// bytes.
 	ProductionLedger bool `json:"productionLedger,omitempty"`
 }
 
@@ -160,7 +161,7 @@ type CertificateStore struct {
 	timer clock.Timer
 	// fetching holds the in-flight update (#fetchPromise,
 	// DclCertificateService.ts:314): a slot of one, taken by lockFetch, which
-	// a waiter leaves when its context ends (review II, R2-P6-bound-1911).
+	// a waiter leaves when its context ends.
 	fetching chan struct{}
 
 	revocations *revocationCache
@@ -168,7 +169,7 @@ type CertificateStore struct {
 	// life carries the values of the context the store was opened with and
 	// ends with Close, by end. The timer's updates run under it and a
 	// caller's under both (untilClosed), so a shutdown does not wait out a
-	// multi-minute update (W4-ctlint-12).
+	// multi-minute update.
 	life context.Context //nolint:containedctx // the store's own lifetime
 	end  context.CancelFunc
 
@@ -184,12 +185,11 @@ var _ attestation.PAAStore = (*CertificateStore)(nil)
 // OpenCertificateStore loads the stored trust store, runs the first update
 // and starts the periodic one — the service's construction
 // (DclCertificateService.ts:332-352). A failed update is logged, not
-// returned (update :952-972); a store that cannot be read is an error, one
+// returned (update :1062-1082); a store that cannot be read is an error, one
 // whose content does not parse is logged and read as empty. The first
 // update runs on ctx: it fetches up to maxRootsPerUpdate roots and
 // maxGitHubFilesPerUpdate files (1024 each), one request of at most
-// [DefaultTimeout] each, so a ctx with a deadline bounds the open
-// (U3-net-1).
+// [DefaultTimeout] each, so a ctx with a deadline bounds the open.
 func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*CertificateStore, error) {
 	return openCertificateStore(ctx, opts, attestation.VerifyCDSignerCertificate)
 }
@@ -368,9 +368,9 @@ func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PA
 // caller's context: the ledger request, and the wait for a running update
 // in front of PAA's self-heal — an update holds the slot for up to
 // maxRootsPerUpdate requests. Past it PAA answers with the stored bytes,
-// as when the re-fetch fails (review II, R2-C2-conc-1904); the validator
-// does not take an answer under an ended context. The value is
-// revocationLookupTimeout's, this module's judgement.
+// as when the re-fetch fails; the validator does not take an answer under
+// an ended context. The value is revocationLookupTimeout's, this module's
+// judgement.
 const attestationLookupTimeout = 10 * time.Second
 
 // ErrCertificateNotFound is matter.js's MatterDclError "Certificate not
@@ -434,7 +434,7 @@ func (s *CertificateStore) CertificatePEM(skid string, o GetCertificateOptions) 
 // [CertificateStore.CertificatePEM]. For a stored entry that is damaged the
 // ledger is asked once more; without a better answer the caller gets the
 // damaged bytes and its own validation fails.
-// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:449-480
+// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:457-488
 // (getCertificateAsDer).
 func (s *CertificateStore) CertificateDER(ctx context.Context, skid string, o GetCertificateOptions) ([]byte, error) {
 	e, err := s.healed(ctx, normalizeKeyID(skid), o)
@@ -481,7 +481,8 @@ type GetOrFetchCertificateOptions struct {
 // [ErrCertificateNotFound] is an answer — neither has it, or the trust
 // policy filters it out; any other error is a failed fetch or the end of
 // ctx. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:755-800 (getOrFetchCertificate).
+// DclCertificateService.ts:755-800 (getOrFetchCertificate), which logs
+// a failed fetch and answers undefined.
 func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, error) {
 	id := normalizeKeyID(skid)
 	if m, ok := s.Certificate(id, o.GetCertificateOptions); ok {
@@ -719,7 +720,7 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	id := hexUpper(c.X509.SubjectKeyId)
 	// The look-up and the store under one lock: a certificate another
 	// writer stores in between makes this add report false, not true over
-	// a store that kept the other (review II, R2-P6-sec-1902).
+	// a store that kept the other.
 	s.mu.Lock()
 	_, exists := s.index[id]
 	added := !exists && s.storeCertificateLocked(id, der, metadataOf(c, kind, production), false)
@@ -766,8 +767,7 @@ func (s *CertificateStore) loadIndex(ctx context.Context) error {
 	}
 	var idx storedIndex
 	if err := json.Unmarshal(data, &idx); err != nil {
-		// A cache of ledger answers: read as empty, refetched (review II,
-		// R2-P6-store-1910).
+		// A cache of ledger answers: read as empty, refetched.
 		s.log.WarnContext(ctx, "dcl.certificates.store_unreadable", slog.Any("err", err),
 			slog.String("message", "The stored trust store does not parse; it is read as empty and refetched"))
 		return nil
@@ -820,9 +820,9 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 // ledger's — for a store written before this rule, once an update has
 // fetched the entry again (storedCertificate.ProductionLedger). matter.js
 // keeps the production flag and stores the new bytes under it
-// (DclCertificateService.ts:1449-1452, :1460 at effbe2151); review II,
-// R2-P6-sec-1902, the Ahead-of-matter.js row of the promotion and of this
-// rule. fromLedger says the bytes are the production ledger's answer
+// (DclCertificateService.ts:1449-1452, :1460 at effbe2151); the promotion
+// and this rule are a row of the Ahead of matter.js register. fromLedger
+// says the bytes are the production ledger's answer
 // (storedCertificate.ProductionLedger).
 func (s *CertificateStore) storeCertificate(id string, der []byte, m CertificateMetadata, fromLedger bool) {
 	s.mu.Lock()
@@ -850,11 +850,10 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 
 // Update fetches the ledger's roots (and, with the options, the test ledger's
 // and GitHub's) — update (DclCertificateService.ts:1062-1082); force fetches
-// those the store holds as well. One update runs
-// at a time; an offline or closed store does nothing. A failed update is
-// logged and returned. One the end of ctx cuts short saves what it fetched and
-// returns ctx's error; one Close cuts short saves nothing and returns
-// [ErrStoreClosed].
+// those the store holds as well. One update runs at a time; an offline or
+// closed store does nothing. A failed update is logged and returned. One the
+// end of ctx cuts short saves what it fetched and returns ctx's error; one
+// Close cuts short saves nothing and returns [ErrStoreClosed].
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
 		return nil
@@ -941,12 +940,11 @@ func (u *certificateUpdate) fetchSources(ctx context.Context) error {
 // maxRootsPerUpdate and maxGitHubFilesPerUpdate bound the roots of one
 // ledger and the .der files of one GitHub directory an update fetches,
 // one request each, while it holds the update slot: past them the rest
-// is not fetched, logged once (review II, R2-P6-bound-1911; an
-// Ahead-of-matter.js row: matter.js loops every listed root and file,
-// DclCertificateService.ts:1144-1147, :1304-1307, :1335-1338 at
-// effbe2151). The value 1024 is this module's judgement, not a measured
-// figure: it is meant to sit well above both lists; the ledger's current
-// root count was not measured.
+// is not fetched, logged once (an Ahead-of-matter.js row: matter.js
+// loops every listed root and file, DclCertificateService.ts:1144-1147,
+// :1304-1307, :1335-1338 at effbe2151). The value 1024 is this module's
+// judgement, not a measured figure: it is meant to sit well above both
+// lists; the ledger's current root count was not measured.
 const (
 	maxRootsPerUpdate       = 1024
 	maxGitHubFilesPerUpdate = 1024
@@ -957,9 +955,8 @@ const (
 // the store: an answer is a handful, and the index and the blob saveIndex
 // writes at every update otherwise grow with whatever the ledger sends —
 // about 2·10⁴ certificates per answer within its body bound, per root.
-// Past the bound the rest is not stored, logged once per answer (review II,
-// R2-C2-bound-1903). The value 16 is this module's judgement, not a
-// measured figure.
+// Past the bound the rest is not stored, logged once per answer. The value
+// 16 is this module's judgement, not a measured figure.
 const maxCertificatesPerRootAnswer = 16
 
 // fetchLedger is #fetchDclCertificates
@@ -1001,10 +998,9 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, l ledge
 		// entry stays a test certificate when that fetch fails. matter.js
 		// sets the flag on the stored entry by key identifier alone and
 		// returns before the fetch (DclCertificateService.ts:1184-1188,
-		// :1199 at effbe2151); this is ahead of it (review II,
-		// R2-P6-sec-1902).
-		// A production entry the production ledger did not answer the bytes
-		// of (one a store wrote before that rule) is fetched again too.
+		// :1199 at effbe2151); this is ahead of it. A production entry the
+		// production ledger did not answer the bytes of (one a store wrote
+		// before that rule) is fetched again too.
 		upgrade := l.production && (!existing.IsProduction || !existing.ProductionLedger)
 		if ok && !upgrade {
 			return true
@@ -1151,9 +1147,9 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 	return ctx.Err()
 }
 
-// capGitHubFiles is files' .der entries that d accepts, up
-// to maxGitHubFilesPerUpdate — the cap counts only files that would be
-// fetched; the rest is logged once and dropped.
+// capGitHubFiles is files' .der entries that d accepts, up to
+// maxGitHubFilesPerUpdate — the cap counts only files that would be fetched;
+// the rest is logged once and dropped.
 func (s *CertificateStore) capGitHubFiles(files []githubEntry, d certificateDir) []githubEntry {
 	der := make([]githubEntry, 0, min(len(files), maxGitHubFilesPerUpdate))
 	skipped := 0

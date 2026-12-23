@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -59,11 +59,11 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 	return r
 }
 
-// TestNewInstanceStartsAFreshQuietThrottle (R5-par-5109): a quieter path
-// whose endpoint is served by a new instance after a reassembly (a
-// same-key Replace) does not take up the throttle the old instance's
-// wiring parked: a change within the old throttle's interval is reported
-// at once, and the change the old one held back is dropped with it. A
+// TestNewInstanceStartsAFreshQuietThrottle: a quieter path whose
+// endpoint is served by a new instance after a reassembly (a same-key
+// Replace) does not take up the throttle the old instance's wiring
+// parked: a change within the old throttle's interval is reported at
+// once, and the change the old one held back is dropped with it. A
 // re-wiring of the same instance keeps its throttle
 // (TestHeldQuieterChangeSurvivesReassemble).
 //

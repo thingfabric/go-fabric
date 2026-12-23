@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -76,6 +77,9 @@ type standing struct {
 	header    *fileheader.Unchecked
 	overlap   *fileheader.Unchecked
 	spec      map[string]specRow
+	// halfRead are the files whose row says that a part of them was not read,
+	// and where it says so.
+	halfRead map[string]string
 	// pages are the notices of each module of the tree, by its directory.
 	pages map[string]string
 }
@@ -110,6 +114,9 @@ func readStanding(root string) (*standing, error) {
 	if s.spec, err = readSpecRecord(root); err != nil {
 		return nil, err
 	}
+	if s.halfRead, err = readHalfRead(root); err != nil {
+		return nil, err
+	}
 	s.pages = map[string]string{}
 	for _, name := range s.names {
 		if base := path.Base(name); base != "NOTICE" && base != "THIRD-PARTY-NOTICES.md" {
@@ -122,6 +129,32 @@ func readStanding(root string) (*standing, error) {
 		s.pages[path.Dir(name)] += string(page)
 	}
 	return s, nil
+}
+
+// notRead is how a reason says that a part was left out of the read.
+var notRead = regexp.MustCompile(`(?i)\b(?:not|never)\b(?: \w+){0,2} (?:compared|read|looked at|checked)\b|\bun(?:read|compared)\b`)
+
+// readHalfRead collects the rows of the records of reads whose reason, the last
+// column, says that a part was not read. A row stands for the whole file, so
+// such a part would count as read.
+func readHalfRead(root string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, file := range []string{fileheader.ReadsFile, fileheader.DecidedFile, fileheader.ComparedFile} {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file))) //nolint:gosec // G304: a file of the checkout
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(string(raw)) {
+			cols := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
+			if strings.HasPrefix(line, "#") {
+				continue
+			}
+			if m := notRead.FindString(cols[len(cols)-1]); m != "" {
+				out[cols[0]] = fmt.Sprintf("its row of %s says %q: read that part and say what was found", file, m)
+			}
+		}
+	}
+	return out, nil
 }
 
 // module is the directory of the notices that go with name: those of the
@@ -165,6 +198,9 @@ func (s *standing) class(name string) fileheader.Class {
 
 // classCell holds what a file says of its origin to what a read found.
 func (s *standing) classCell(name string) (cell, error) {
+	if why, ok := s.halfRead[name]; ok {
+		return cell{open, why}, nil
+	}
 	class := s.class(name)
 	if class == "" {
 		return cell{open, "no head and no row of unchecked.tsv gives it a class"}, nil
@@ -262,7 +298,9 @@ func (s *standing) structure(name string) (cell, error) {
 	declared := s.tree.Declarations(name)
 	for _, d := range declared {
 		at := d.Source.String() + " " + d.File
-		if _, found := left[at]; !found && !slices.ContainsFunc(s.tree.Compared().Of(name, d.Source, d.File), isPortion) {
+		_, found := left[at]
+		found = found || slices.ContainsFunc(s.parallels[name], func(p parallel) bool { return p.place() == at })
+		if !found && !slices.ContainsFunc(s.tree.Compared().Of(name, d.Source, d.File), isPortion) {
 			return cell{open, fmt.Sprintf("line %d declares the structure of %s, and neither a measure nor a read finds it", d.Line, d.File)}, nil
 		}
 		if test := d.HeldBy(); test != "" && !s.tree.HasTest(test) {
@@ -270,13 +308,7 @@ func (s *standing) structure(name string) (cell, error) {
 		}
 		delete(left, at)
 	}
-	if s.class(name) == fileheader.ClassPortedTest { // the port says so
-		for at := range left {
-			if src, file, _ := strings.Cut(at, " "); s.tree.NamesFile(name, src, file) {
-				delete(left, at)
-			}
-		}
-	}
+	s.dropSaid(name, left, row, ok)
 	switch {
 	case len(left) == 0 && len(declared) > 0:
 		return cell{measured, "declared"}, nil
@@ -286,11 +318,36 @@ func (s *standing) structure(name string) (cell, error) {
 		return cell{read, "read as " + string(row.Class)}, nil
 	case len(left) == 0:
 		return cell{measured, "below the thresholds, not read"}, nil
-	case ok && row.Class != fileheader.ClassParallel && row.Reason != "":
+	case ok && row.Class != fileheader.ClassParallel && row.Reason != "" && !slices.ContainsFunc(sortedKeys(left), func(at string) bool { return strings.Contains(left[at], byOrder) }):
 		return cell{read, row.Reason}, nil
 	}
 	at := sortedKeys(left)[0]
 	return cell{open, fmt.Sprintf("it follows %s, %s, and does not say so. %s", at, left[at], ruleFour(at))}, nil
+}
+
+// dropSaid takes out of left what name says of itself: a test names the test
+// file whose cases it has, and the row of its read, when it is current, says of a
+// source file why name does not follow it.
+func (s *standing) dropSaid(name string, left map[string]string, row fileheader.ReadRow, current bool) {
+	ported := s.class(name) == fileheader.ClassPortedTest
+	for at, by := range left {
+		src, file, _ := strings.Cut(at, " ")
+		order := strings.Contains(by, byOrder)
+		if (ported && !order || isTestFile(name) && isTestSource(file)) && s.tree.NamesFile(name, src, file) ||
+			order && current && strings.Contains(row.Reason, path.Base(file)) {
+			delete(left, at)
+		}
+	}
+}
+
+// isTestFile reports whether a file of the module is a test, isTestSource
+// whether one of a source is.
+func isTestFile(name string) bool {
+	return strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/testdata/")
+}
+
+func isTestSource(name string) bool {
+	return isSourceTest(name) || strings.Contains(name, ".test.")
 }
 
 // shellStructure is the state of a shell script: only a read closes it.
@@ -357,6 +414,8 @@ func (s *standing) specification(name string) (cell, error) {
 	switch {
 	case !ok:
 		return cell{notApplicable, "no text of the module"}, nil
+	case len(capitals(texts)) > 0:
+		return cell{open, fmt.Sprintf("line %d has a keyword in capitals: %s", capitals(texts)[0], inLowerCase)}, nil
 	case !compared || held.hash != specHash(texts):
 		return cell{open, "its words were not compared: run `make spectext-report`"}, nil
 	case held.runs > 0:

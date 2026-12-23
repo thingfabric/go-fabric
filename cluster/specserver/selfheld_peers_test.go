@@ -26,7 +26,7 @@ type peerReq struct {
 // the attribute's current value — the server's peers — before the host's
 // handler and before the server's own logic. A level at the limit is
 // admitted, one above it refused without a handler call, and a raised
-// limit admits it (review II, N6a-test-3, R2-P6-test-3113).
+// limit admits it.
 func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 	t.Parallel()
 	def := &spec.Cluster{

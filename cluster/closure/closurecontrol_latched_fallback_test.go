@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -19,7 +19,7 @@ import (
 // latched closure without the unlatch chip's latched rule demands of a
 // Position change (ClosureControlCluster.cpp:612-625 at 043d5633). The
 // command answers SUCCESS and changes nothing, as it does without an
-// outstanding target (review II, R2-P1-clu-06).
+// outstanding target.
 func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	t.Parallel()
 	m := &reportingMover{}

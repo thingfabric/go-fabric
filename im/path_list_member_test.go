@@ -9,9 +9,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestPathListsRefuseANonContextMember is the standing guard of the path
-// lists' half of R2-P6-wire-0504 (review II; Fable's read of sub round 1,
-// H-5): AttributePathIB, EventPathIB, CommandPathIB and ClusterPathIB are
+// TestPathListsRefuseANonContextMember is a standing guard:
+// AttributePathIB, EventPathIB, CommandPathIB and ClusterPathIB are
 // tagged lists, and a member with a tag other than a context tag refuses
 // the path, as it refuses a structure ([contextMember]); a plain path
 // still decodes.

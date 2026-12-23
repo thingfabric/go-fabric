@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package sensing
 
 import (
@@ -74,8 +76,9 @@ var (
 // [AmbientContext]; the attribute-named fields are the values the host
 // persisted or fixed (the declaration's Initial).
 type AmbientContextConfig struct {
-	// Features is the FeatureMap: at least one of HA, OC, OI and AUD
-	// (chip AmbientContextSensingCluster.cpp:52-54).
+	// Features is the FeatureMap: at least one of HA, OC, OI and AUD.
+	// chip takes its SensorFusion alone too
+	// (AmbientContextSensingCluster.cpp:52-54), which the model lacks.
 	Features def.Feature
 	// ServeObjectCount serves the optional ObjectCount attribute (OC & OI;
 	// chip's OptionalAttributeSet, AmbientContextSensingCluster.h:76).
@@ -134,7 +137,7 @@ type acState struct {
 // clone is a deep copy of st: every list, pointer and nested value is the
 // copy's own, each generated value copied by its generated Clone, so a
 // mutation that works on the copy and is not committed leaves st as it
-// was (R2-P6-api-1461, decision 142).
+// was.
 func (st acState) clone() acState {
 	st.supported = deepcopy.Each(st.supported)
 	if st.detections != nil {
@@ -201,7 +204,7 @@ var sourced = []datatype.AttributeID{
 
 // NewAmbientContext builds an AmbientContextSensing server. Mirrors chip
 // AmbientContextSensingCluster.cpp:48-89 (the constructor and Startup) and
-// :161-188 (the attribute list, which the generated definition's
+// :181-208 (the attribute list, which the generated definition's
 // conformance yields).
 func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	f := cfg.Features
@@ -264,7 +267,8 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 // matter.js Conformance.ts computeApplicability) and the server opts in what
 // chip serves for the feature selection — the three mandatory ones, the
 // detection attributes of HA, OI and AUD, the counting ones of OC & OI
-// (ObjectCount when asked for), PredictedActivity of PRED.
+// (ObjectCount when asked for), PredictedActivity of PRED. chip's
+// SensorFusionSupported (:204) is not in the model.
 func servedAttributes(f def.Feature, objectCount bool) []datatype.AttributeID {
 	ha, oi, aud := f&def.FeatureHumanActivity != 0, f&def.FeatureObjectIdentification != 0, f&def.FeatureSoundIdentification != 0
 	counting := f&def.FeatureObjectCounting != 0 && oi
@@ -604,8 +608,8 @@ func (c *AmbientContext) mutateIn(ctx context.Context, tx *specserver.Tx, fn fun
 // rearmLocked arms the timer at the earliest end of a detection or of the
 // object count, or stops it when there is none (UpdateEventTimeout,
 // AmbientContextSensingCluster.cpp:669-701; FindEarliestEndTimestamp,
-// :842-862). The expiry runs under ctx entered (hostcall.Enter, concept v15
-// A15): the arming change's host values, none of its request's.
+// :842-862). The expiry runs under ctx entered (hostcall.Enter): the arming
+// change's host values, none of its request's.
 func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.gen++
 	if c.timer != nil {
@@ -816,7 +820,7 @@ func (c *AmbientContext) SetAttributes(ctx context.Context, patch specserver.Pat
 		}
 	}
 	// One set, one commit: the stores collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := c.srv.Begin(ctx)
 	defer tx.Commit()
 	return c.mutateIn(ctx, tx, func(st *acState, _ *[]event) error {

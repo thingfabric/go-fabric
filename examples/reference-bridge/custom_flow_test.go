@@ -23,7 +23,7 @@ func flowFlags(v uint) flags {
 	return flags{passcode: 20202021, discriminator: 3840, iterations: 1000, dcl: "off", customFlow: v}
 }
 
-// TestCustomFlowFlag (decision 96): --custom-flow 0..2 becomes the node's
+// TestCustomFlowFlag: --custom-flow 0..2 becomes the node's
 // Commissioning.Flow, and only 1 leaves the window to the host
 // (WindowOnDemand); any other value stops the daemon before the narrowing
 // to the node's uint8 could wrap it.
@@ -92,10 +92,10 @@ func awaitCommissionable(t *testing.T, adv *mdns.Noop, when string) {
 	t.Fatalf("%s: no commissionable record with CM=1 (published: %+v)", when, adv.Active())
 }
 
-// TestUserIntentFlowWaitsForThePipe (decision 96): under --custom-flow 1
-// the started daemon has no window open and no _matterc record; the app
-// pipe's UserIntentCommissioningStart opens its own window, announced
-// with CM=1, and is logged applied.
+// TestUserIntentFlowWaitsForThePipe: under --custom-flow 1 the started
+// daemon has no window open and no _matterc record; the app pipe's
+// UserIntentCommissioningStart opens its own window, announced with
+// CM=1, and is logged applied.
 func TestUserIntentFlowWaitsForThePipe(t *testing.T) {
 	t.Parallel()
 	n, devices, adv := flowNode(t, 1)

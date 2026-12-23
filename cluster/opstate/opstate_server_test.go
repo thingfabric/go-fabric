@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package opstate_test
 
@@ -622,8 +622,8 @@ func TestMatterWriteRefusesEveryWrite(t *testing.T) {
 	}
 }
 
-// TestOneEmitPathWhileUnmounted holds review finding #149: both public
-// ways to the OperationCompletion event answer an unmounted server with
+// TestOneEmitPathWhileUnmounted: both public ways to the
+// OperationCompletion event answer an unmounted server with
 // specserver.ErrNotMounted, and SetOperationalError — a setter — keeps its
 // attributes and drops the event it cannot emit yet, through the same
 // path. Once mounted, all three emit on the server's endpoint.

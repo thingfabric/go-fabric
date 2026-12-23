@@ -45,12 +45,12 @@ func sigma1ResumingWith(t *testing.T, secret []byte) (sigma1Bytes, rid []byte) {
 	return enc.bytes(), rid
 }
 
-// TestResumeRecordOfTheWrongShapeIsAMiss holds R2-P6-sec-0113 on the
-// responder: a record whose shared secret is not 32 bytes or whose id is
-// not 16 is treated as no record, and the Sigma1 gets a full Sigma2. With
-// an empty secret both resume MICs are computable from the public random
-// and resumption id, so resuming on it would hand anyone a session. The
-// control is the same Sigma1 against a 32-byte secret: it resumes.
+// TestResumeRecordOfTheWrongShapeIsAMiss, on the responder: a record
+// whose shared secret is not 32 bytes or whose id is not 16 is treated as
+// no record, and the Sigma1 gets a full Sigma2. With an empty secret both
+// resume MICs are computable from the public random and resumption id, so
+// resuming on it would hand anyone a session. The control is the same
+// Sigma1 against a 32-byte secret: it resumes.
 func TestResumeRecordOfTheWrongShapeIsAMiss(t *testing.T) {
 	t.Parallel()
 	resume := func(t *testing.T, secret []byte, recID func(rid []byte) []byte) bool {
@@ -59,8 +59,8 @@ func TestResumeRecordOfTheWrongShapeIsAMiss(t *testing.T) {
 		store := newStubStore()
 		store.records[string(rid)] = &ResumptionRecord{SharedSecret: secret, ResumptionID: recID(rid), FabricIndex: 1, PeerNodeID: 0xAAAA}
 		// The baseline carries the record's fabric index: a stamped record
-		// under an unstamped baseline is a miss of its own
-		// (R2-C2-sec-0101), which the control must not hit.
+		// under an unstamped baseline is a miss of its own, which the control
+		// must not hit.
 		id := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 		id.FabricIndex = 1
 		r := NewResponder(ResponderConfig{Identity: id, Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
@@ -96,10 +96,10 @@ func TestResumeRecordOfTheWrongShapeIsAMiss(t *testing.T) {
 	}
 }
 
-// TestPeerInitiatorIgnoresAResumptionRecordOfTheWrongShape holds
-// R2-P6-sec-0113 on the initiator: a record whose shared secret is not 32
-// bytes is not offered — the Sigma1 carries no resumption id — as one
-// whose id is not 16 bytes already was not.
+// TestPeerInitiatorIgnoresAResumptionRecordOfTheWrongShape, on the
+// initiator: a record whose shared secret is not 32 bytes is not offered
+// — the Sigma1 carries no resumption id — as one whose id is not 16 bytes
+// already was not.
 func TestPeerInitiatorIgnoresAResumptionRecordOfTheWrongShape(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package sigma
 
@@ -173,7 +173,7 @@ func (missingFabric) CommitResolution() {}
 // without a session id takes one from its renewer once a Sigma1 is
 // accepted, and a Sigma1 that is not — it does not parse, or addresses no
 // fabric the node holds — takes none, on a fresh responder and on one
-// that completed a handshake (review II, R2-P3-dr-dev-08).
+// that completed a handshake.
 func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

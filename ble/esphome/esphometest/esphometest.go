@@ -87,7 +87,7 @@ type Proxy struct {
 	peripherals []*bletest.Peripheral
 	rssi        map[string]int32
 	// conns are the API connections from accept on, the handshake
-	// included; sessions are those past it (R2-P6-err-2052).
+	// included; sessions are those past it.
 	conns      map[net.Conn]bool
 	sessions   map[*session]bool
 	subscriber *session
@@ -312,7 +312,7 @@ func (p *Proxy) accept(ln net.Listener) {
 
 // serve runs one API client. The connection is known from the accept on,
 // so DropClients and Close reach a client that stalls in the handshake,
-// which has no deadline of its own (R2-P6-err-2052).
+// which has no deadline of its own.
 func (p *Proxy) serve(nc net.Conn) {
 	defer p.wg.Done()
 	defer func() { _ = nc.Close() }()
@@ -492,7 +492,7 @@ func (p *Proxy) deviceRequest(m *wire.BluetoothDeviceRequest) {
 		// A connect for an address that holds a slot replaces it: the kit
 		// keeps one link per address and ends the earlier one, whose end
 		// then reports nothing (below). This case is the kit's own rule;
-		// the firmware's answer to it is not modelled (R2-P6-test-2055).
+		// the firmware's answer to it is not modelled.
 		sl := &slot{addr: m.Address, conn: conn}
 		p.mu.Lock()
 		old := p.slots[m.Address]
@@ -657,7 +657,7 @@ func (p *Proxy) advertise() {
 		case <-t.C:
 		}
 		// raw is read with the subscriber, under the lock a resubscribe
-		// writes it under (R2-P6-conc-2050).
+		// writes it under.
 		p.mu.Lock()
 		s := p.subscriber
 		var raw bool

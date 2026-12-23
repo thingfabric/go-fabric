@@ -11,7 +11,7 @@ name: release
 # v1.2.3, that tree is what every consumer gets forever; retracting it is a
 # follow-up release, never an edit.
 #
-# Three jobs (review II, R2-P5-sup-04, -12, -01):
+# Three jobs:
 #
 #   - verify (a root tag vX.Y.Z): where the tag points, the version, the
 #     tagged tree's build and tests, the changelog section. Read-only: the

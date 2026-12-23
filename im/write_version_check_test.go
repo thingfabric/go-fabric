@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -145,8 +145,7 @@ func TestWriteRequestDecodeRefusals(t *testing.T) {
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()
 		}, 0, false},
-		// A member without a context tag refuses the message
-		// (R2-P6-wire-0504).
+		// A member without a context tag refuses the message.
 		{"a member without a context tag", func(enc *tlv.Encoder) {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutBool(tlv.ContextTag(1), false)

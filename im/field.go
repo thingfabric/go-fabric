@@ -111,7 +111,7 @@ func requestBoolField(el tlv.Element, name string) (bool, error) {
 // (TlvNumber.ts:145-155), a ValidationError whose code is ConstraintError
 // (packages/types/src/common/ValidationError.ts:16-29). A request decoder
 // keeps that error for the end of its container, so a later type error
-// answers first ([laterErrors]; review II, 5a-2 A1-d).
+// answers first ([laterErrors]).
 func uintField(el tlv.Element, maxValue uint64) (uint64, error) {
 	switch el.Type {
 	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
@@ -182,8 +182,8 @@ var errNonContextMember = errors.New("im: structure member without a context tag
 // skips an unknown context tag as a whole element
 // (packages/types/src/tlv/TlvObject.ts:212-219 at effbe2151); a nested
 // container read field by field as the enclosing structure's used to end
-// that structure early (review II, R2-P6-wire-0504). The refusal is a plain
-// error: the request is answered FAILURE.
+// that structure early. The refusal is a plain error: the request is
+// answered FAILURE.
 func contextMember(el tlv.Element) error {
 	if el.Tag.Kind == tlv.TagKindContext {
 		return nil
@@ -197,8 +197,7 @@ func contextMember(el tlv.Element) error {
 // (packages/types/src/tlv/TlvArray.ts:73-78 at effbe2151), and
 // connectedhomeip's reader as CHIP_ERROR_INVALID_TLV_TAG
 // (src/lib/core/TLVReader.cpp:865-867 at 043d5633). Every array reader of
-// a message refuses it with its malformed error (review II,
-// F-db021da0-48).
+// a message refuses it with its malformed error.
 func taggedArrayElement(el tlv.Element) bool {
 	return !el.IsEndContainer && el.Tag.Kind != tlv.TagKindAnonymous
 }

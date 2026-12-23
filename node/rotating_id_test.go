@@ -34,7 +34,7 @@ func rotatingID(adv *mdns.Noop) (string, bool) {
 }
 
 // TestRotatingDeviceIDIsOffByDefault: a node configured without
-// Commissioning.RotatingDeviceID advertises no RI (R2-P6-sec-0207).
+// Commissioning.RotatingDeviceID advertises no RI.
 func TestRotatingDeviceIDIsOffByDefault(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
@@ -45,10 +45,10 @@ func TestRotatingDeviceIDIsOffByDefault(t *testing.T) {
 	}
 }
 
-// TestRotatingDeviceIDRotates holds R2-P6-sec-0207: with the option on,
-// the RI rotates — its lifetime counter advances with every commissioning
-// advertisement and survives a restart — and it is not the value the
-// node's public identity (vendor, product, serial number, label) yields.
+// TestRotatingDeviceIDRotates: with the option on, the RI rotates — its
+// lifetime counter advances with every commissioning advertisement and
+// survives a restart — and it is not the value the node's public identity
+// (vendor, product, serial number, label) yields.
 func TestRotatingDeviceIDRotates(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")

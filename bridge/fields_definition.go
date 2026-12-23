@@ -23,9 +23,9 @@ import (
 // (<cluster>def.<Command>Request) every server takes as its one form —
 // one decoder, from one source (ADR 0026 principle 3), the cluster/core
 // servers of the commissioning, security, group and scene clusters
-// included (O6; ScenesManagement's AddScene too since the review of PR A,
-// R4). The fields of a command no definition decodes reach the server as a map
-// by context tag ([wire.DecodeGenericTagMap]).
+// included (ScenesManagement's AddScene too). The fields of a command no
+// definition decodes reach the server as a map by context tag
+// ([wire.DecodeGenericTagMap]).
 //
 // Decode failures wrap with the cluster / command identifier so operator
 // triage stays specific.
@@ -104,17 +104,18 @@ type fallback struct {
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list
 // (notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders):
-// Google Home omits the mandatory-but-nullable TransitionTime (and Rate)
-// entirely, and an omitted OptionsMask / OptionsOverride reads as 0, as
-// the lenient decoders before read them.
+// connectedhomeip accepts a command without the mandatory-but-nullable
+// TransitionTime, and here it (and Rate) reads as null; no capture of a
+// controller that omits it is on record. An omitted OptionsMask /
+// OptionsOverride reads as 0, as the lenient decoders before read them.
 var requestFallbacks = map[commandKey][]fallback{
 	{lvldef.ClusterID, lvldef.CmdMoveToLevel}:          {{1, true}, {2, false}, {3, false}},
-	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMove}:                 {{1, true}, {2, false}, {3, false}},
-	{lvldef.ClusterID, lvldef.CmdMoveWithOnOff}:        {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdStep}:                 {{2, true}, {3, false}, {4, false}},
-	{lvldef.ClusterID, lvldef.CmdStepWithOnOff}:        {{2, true}, {3, false}, {4, false}},
 	{lvldef.ClusterID, lvldef.CmdStop}:                 {{0, false}, {1, false}},
+	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
+	{lvldef.ClusterID, lvldef.CmdMoveWithOnOff}:        {{1, true}, {2, false}, {3, false}},
+	{lvldef.ClusterID, lvldef.CmdStepWithOnOff}:        {{2, true}, {3, false}, {4, false}},
 	{lvldef.ClusterID, lvldef.CmdStopWithOnOff}:        {{0, false}, {1, false}},
 }
 

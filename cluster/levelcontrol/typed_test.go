@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -221,8 +221,8 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	if st := s.Get(context.Background()); st.OnLevel == nil || *st.OnLevel != 60 {
 		t.Errorf("OnLevel %v", st.OnLevel)
 	}
-	// A write of the held value calls no veto and changes nothing
-	// (R2-P5-apispec-02): the veto sits behind the comparison.
+	// A write of the held value calls no veto and changes nothing: the veto
+	// sits behind the comparison.
 	calls := 0
 	if err := s.OnWrite(func(context.Context, lvldef.State, datatype.AttributeID) error { calls++; return refusal }); err != nil {
 		t.Fatal(err)
@@ -254,9 +254,9 @@ func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 
 // TestSetAttributesReportsWhatChanged: a host set stores every attribute
 // it names and reports the ones it changed — in one change report, its
-// attributes ascending, CurrentLevel included (F-db91886c-10) — and
-// nothing when it changed none; an attribute set to the value it holds is
-// not reported. Mirrors matter.js
+// attributes ascending, CurrentLevel included — and nothing when it
+// changed none; an attribute set to the value it holds is not reported.
+// Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
 // effbe2151 (#noteIfChanged notes nothing for an equal value).
 func TestSetAttributesReportsWhatChanged(t *testing.T) {
@@ -290,8 +290,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 				{"CurrentLevel alone", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(20)}, 1, []datatype.AttributeID{lvldef.AttrCurrentLevel}},
 				{"OnLevel alone", map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(50)}, 1, []datatype.AttributeID{lvldef.AttrOnLevel}},
 				{
-					// One set, one commit (F-db91886c-10): one change,
-					// its attributes ascending.
+					// One set, one commit: one change, its attributes ascending.
 					"CurrentLevel and OnLevel",
 					map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)},
 					1,

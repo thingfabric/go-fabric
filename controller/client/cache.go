@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/storage/client/DatasourceCache.ts (matter.js) — pin lifts are followed function by function.
+
 package client
 
 import (
@@ -53,7 +55,7 @@ type cache struct {
 	forgets uint64
 }
 
-// newCache is a cache seeded with stored values (DatasourceCache.ts:38-49).
+// newCache is a cache seeded with stored values (DatasourceCache.ts:78-89).
 func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID]spec.Node, version *datatype.DataVersion) *cache {
 	c := &cache{p: p, ep: ep, cluster: cluster, values: values, sizes: map[datatype.AttributeID]int{}, dirty: map[datatype.AttributeID]struct{}{}}
 	if c.values == nil {
@@ -69,7 +71,7 @@ func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.Cluster
 }
 
 // externalSet applies what the peer reported — DatasourceCache.externalSet
-// and #applyExternal (DatasourceCache.ts:161-235): a nil value deletes the
+// and its #settle and #apply (DatasourceCache.ts:161-235): a nil value deletes the
 // key (EndpointStore.ts:86-87), a version replaces the cluster's
 // (DatasourceCache.ts:191-194); buffered, the keys are marked dirty and the node's flusher
 // armed (DatasourceCache.ts:198-204), else the write of them is returned, for
@@ -229,8 +231,8 @@ type saveJob struct {
 }
 
 // save is the write of the keys and the version, none when they do not encode,
-// which is logged (DatasourceCache.ts:297-303). The caller holds the node's
-// lock.
+// which is logged (the persist of DatasourceCache.ts:206-213). The caller
+// holds the node's lock.
 func (c *cache) save(keys []datatype.AttributeID) []saveJob {
 	values, err := c.encode(keys)
 	if err != nil {
@@ -255,11 +257,10 @@ func (p *persister) write(jobs []saveJob) {
 // the other fabric filter between a subscription report's apply and its
 // queued write — stores its values without the version: the version is the
 // old filter's, which the store must not hold under the new one, and
-// memory holds none either (review II, R2-P1-ctl-04). matter.js decides
-// the version when its deferred job runs, not when the report arrived: the
-// job sets it UNKNOWN when the epoch changed since the interaction began
-// (ClientStructure.ts:690-696 at effbe2151) and applies values and version
-// through the cache's externalSet (:717).
+// memory holds none either. matter.js decides the version when its deferred job
+// runs, not when the report arrived: the job sets it UNKNOWN when the epoch changed
+// since the interaction began (ClientStructure.ts:690-696 at effbe2151) and applies
+// values and version through the cache's externalSet (:717).
 func (p *persister) addLocked(jobs []saveJob) {
 	for _, j := range jobs {
 		if j.c.erased {
@@ -379,8 +380,7 @@ func (p *persister) flush() {
 // effbe2151): a cache whose write fails keeps its dirty keys for the next
 // one (ClientCacheBuffer.ts:129-137). The writes take their place
 // under the node's lock, so an older flush lands before a newer one, and
-// the erase of a cluster behind the flush that still wrote it (review II,
-// R2-P6-store-2307, W4-ctlim-06).
+// the erase of a cluster behind the flush that still wrote it.
 func (p *persister) addFlush() {
 	p.image.Lock()
 	defer p.image.Unlock()

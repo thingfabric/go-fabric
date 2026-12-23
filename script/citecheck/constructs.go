@@ -585,6 +585,11 @@ func (v *view) standOf(n *named, first, last int) stand {
 func (v *view) saysAll(text string, first, last int) bool {
 	lines := strings.Join(v.lower[max(0, first-2):min(len(v.lower), last+1)], " ")
 	words := wordRE.FindAllString(text, -1)
+	for i := range v.decls {
+		if d := &v.decls[i]; d.Doc <= last && first <= d.Hi && len(d.Name) >= 8 && slices.Contains(words, d.Name) {
+			return true // a call of what the lines declare
+		}
+	}
 	return len(words) > 1 && !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(lines, fold(w)) })
 }
 

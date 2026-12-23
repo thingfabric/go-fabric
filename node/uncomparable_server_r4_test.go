@@ -24,18 +24,17 @@ type valueServer struct {
 }
 
 // ifaceServer is a host cluster server whose type is comparable but whose
-// value is not when meta holds a slice: a map key or == on it panics
-// (review II, R4-api-4753, the Fable diff read's B1).
+// value is not when meta holds a slice: a map key or == on it panics.
 type ifaceServer struct {
 	*specserver.Server
 	meta any
 }
 
-// TestUncomparableRootServerIsServed (review II, R4-api-4753): a server
-// the host mounts on the root through Config.RootServers that is a value
-// that cannot be compared — with a writable nonvolatile attribute and a
-// setter — is served and written without a panic; it is the host's, so
-// nothing is stored for it.
+// TestUncomparableRootServerIsServed: a server the host mounts on the
+// root through Config.RootServers that is a value that cannot be
+// compared — with a writable nonvolatile attribute and a setter — is
+// served and written without a panic; it is the host's, so nothing is
+// stored for it.
 func TestUncomparableRootServerIsServed(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -169,11 +169,10 @@ func countInbound(m *Manager) int {
 // TestSigma1ReachesHandlerOnInboundSession: a Sigma1 on an unsecured
 // session the peer opens reaches the Secure Channel handler
 // (ExchangeManager.ts:307-311, :324-327, SecureChannelProtocol.ts:132-134
-// at effbe2151): the
-// session is keyed by the peer's source node id, our messages name it as
-// destination, a retransmitted Sigma1 is acknowledged on the same exchange,
-// the peer's next message reaches the handler's Next, and the session is
-// closed once the handler is done.
+// at effbe2151): the session is keyed by the peer's source node id, our
+// messages name it as destination, a retransmitted Sigma1 is acknowledged on
+// the same exchange, the peer's next message reaches the handler's Next, and
+// the session is closed once the handler is done.
 func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -278,8 +277,8 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 // which marks it closing — with an exchange of ours still open, so it
 // stays registered and the datagram reaches route. Setting peerLost alone
 // left it not closing: the handler ran on its goroutine and acknowledged,
-// and the assertions passed only when they ran before it (the flake of
-// phase 7, an ack on 0x7403). synctest.Wait lets that goroutine run first.
+// and the assertions passed only when they ran before it (a flake: an ack
+// on 0x7403). synctest.Wait lets that goroutine run first.
 func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -316,10 +315,9 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 }
 
 // TestCloseWaitsForTheHandlers pins the manager as the owner of its
-// handler goroutines (G1-14, ADR 0026 P5): Close returns only after a
-// running handler did, is bounded by its context while one still runs,
-// and a closed manager starts no handler for a message that arrives
-// later.
+// handler goroutines (ADR 0026 P5): Close returns only after a running
+// handler did, is bounded by its context while one still runs, and a
+// closed manager starts no handler for a message that arrives later.
 func TestCloseWaitsForTheHandlers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

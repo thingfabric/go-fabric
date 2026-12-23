@@ -31,8 +31,8 @@ const (
 // counterpart: this is the attribute's range arithmetic (CurrentLevel up to
 // MaxLevel, which is at most 254, level-control.element.ts:29-32, :38-41 at
 // effbe2151), rounded as matter.js rounds its 0..1 saturation
-// (ColorControlServer.ts:254-260 at effbe2151). A light
-// crops the result with cluster/levelcontrol.CropLevel to its MinLevel.
+// (ColorControlServer.ts:254-260 at effbe2151). A light crops the result with
+// cluster/levelcontrol.CropLevel to its MinLevel.
 func LevelFromUnit(u float64) uint8 {
 	if math.IsNaN(u) {
 		return 0

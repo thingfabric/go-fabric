@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -196,10 +196,9 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 }
 
 // TestDeviceReachableReachesSubscription: SetReachable, the one
-// reachability input (W5-api-02), reaches an active subscription to the
-// Reachable attribute without a re-read — matter.js's server reacts to
-// the reachable state's change (BridgedDeviceBasicInformationServer.ts:37,
-// :100-102).
+// reachability input, reaches an active subscription to the Reachable
+// attribute without a re-read — matter.js's server reacts to the reachable
+// state's change (BridgedDeviceBasicInformationServer.ts:37, :100-102).
 func TestDeviceReachableReachesSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

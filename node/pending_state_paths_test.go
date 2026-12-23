@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -19,9 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestEachPathClearsThePendingCredentialState (review II, N4-fixex-1,
-// N-sweep-1): OperationalCredentials' pending state — the CSR a
-// commissioning left — is cleared by three paths the node wires between
+// TestEachPathClearsThePendingCredentialState: OperationalCredentials' pending state
+// — the CSR a commissioning left — is cleared by three paths the node wires between
 // GeneralCommissioning and OperationalCredentials (root.go): P1
 // CommissioningComplete's commit (CommitFailSafe; on a Wi-Fi node after the
 // Wi-Fi server's PrepareCommit), P2 a fresh fail-safe's start (PrepareFreshFailSafe)

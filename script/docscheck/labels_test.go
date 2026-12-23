@@ -19,9 +19,8 @@ var v11Label = regexp.MustCompile(`\bv1\.1\b`)
 // TestNoV11LabelInGo: no non-test Go file of the module says "v1.1". The
 // label named the first release line of the code this module grew from;
 // a comment or an error string that still carries it describes a release
-// a reader cannot find — 17 such sites at the 5a review, 8 at the 6b one
-// (review II, N5-fxdocs-1, R2-P6-doc-3014), one of them the host-visible
-// text of wire.ErrSchedulesReadOnly. Say what the code does instead.
+// a reader cannot find.
+// Say what the code does instead.
 func TestNoV11LabelInGo(t *testing.T) {
 	files := 0
 	err := filepath.WalkDir(repoRoot, func(p string, d os.DirEntry, err error) error {
@@ -64,9 +63,9 @@ func TestNoV11LabelInGo(t *testing.T) {
 
 // TestStoreSeamPagesNameTheLastSchemaVersion: the pages a host that
 // carries the store's schema in its own migrations reads name the store's
-// last schema step, so a new step is not missing from them (review II,
-// R2-P6-doc-3053: advanced-seams stopped at v8 while the store was at
-// v11, and a host following it lacked matter_owed_fabric_events).
+// last schema step, so a new step is not missing from them
+// (advanced-seams stopped at v8 while the store was at v11, and a host
+// following it lacked matter_owed_fabric_events).
 func TestStoreSeamPagesNameTheLastSchemaVersion(t *testing.T) {
 	steps, err := filepath.Glob(filepath.Join(repoRoot, "store", "migrations", "v*.up.sql"))
 	if err != nil {

@@ -150,7 +150,7 @@ func (n imageName) String() string {
 }
 
 // filenamePattern is OTA_FILENAME_REGEX (DclOtaUpdateService.ts:61 at effbe2151),
-// case-insensitive as its `i` flag makes it (W4-ctlint-08).
+// case-insensitive as its `i` flag makes it.
 var filenamePattern = regexp.MustCompile(`(?i)^[0-9a-f]+[./][0-9a-f]+[./](?:prod|test|local)[./]\d+$`)
 
 // parseImageName reads the name of a stored image's file; false for the

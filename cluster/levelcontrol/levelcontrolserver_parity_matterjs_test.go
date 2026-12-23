@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// at 862ad75f: the cases the register listed as missing — the transition
+// at effbe2151: the cases the register listed as missing — the transition
 // timers stopping when the node closes, a LevelControl server of an
 // anonymous class with downlevel features. The other cases are ported in
 // cluster/transition (TestStepCadenceRoundingAndFinish,
@@ -38,7 +38,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// changeLevelRequest is changeLevel's MoveToLevel (LevelControlServerTest.ts:297-310).
+// changeLevelRequest is changeLevel's MoveToLevel (LevelControlServerTest.ts:1076-1094).
 var changeLevelRequest = lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(150))}
 
 func TestParityMatterJS_LevelControlServerTest(t *testing.T) {
@@ -81,7 +81,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 	}
 }
 
-// testAnonymousClass is LevelControlServerTest.ts:166-177: a DimmableLight
+// testAnonymousClass is LevelControlServerTest.ts:337-349: a DimmableLight
 // whose LevelControl server is an anonymous subclass with the Lighting
 // feature alone. The Go form of an anonymous subclass is an unnamed struct
 // type embedding the server; the Go server always serves OnOff (OO), so

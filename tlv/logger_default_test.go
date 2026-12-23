@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// TestLoggerFollowsSlogSetDefault holds R2-P6-api-0224: a host that calls
-// slog.SetDefault after the package initialised (the usual order) gets the
-// codec's diagnostics through its new default handler, at Warn — and a
-// Logger the host set explicitly still wins. Not parallel: it swaps the
-// process-wide slog default.
+// TestLoggerFollowsSlogSetDefault: a host that calls slog.SetDefault after
+// the package initialised (the usual order) gets the codec's diagnostics
+// through its new default handler, at Warn — and a Logger the host set
+// explicitly still wins. Not parallel: it swaps the process-wide slog
+// default.
 func TestLoggerFollowsSlogSetDefault(t *testing.T) {
 	prev := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(prev) })

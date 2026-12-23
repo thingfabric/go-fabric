@@ -11,9 +11,8 @@ import (
 // keySetWrite is the KeySetWrite request carrying gks as a controller
 // sends it: an absent key and a start time of 0 are null, so a test
 // written against the module's key-set struct keeps its meaning (#136:
-// the generated request is the server's one form).
-// keySet is a key set as a test states it: a nil key and a start time of 0
-// are null on the wire.
+// the generated request is the server's one form). keySet is a key set as a
+// test states it: a nil key and a start time of 0 are null on the wire.
 type keySet struct {
 	GroupKeySetID          uint16
 	GroupKeySecurityPolicy uint8

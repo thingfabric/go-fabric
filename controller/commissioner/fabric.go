@@ -90,7 +90,7 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 //
 // A Fabric must not be copied after first use: it holds the label's
 // locks. The zero value is usable for [Fabric.SetLabel] and
-// [Fabric.CurrentLabel] (review II, R2-P6-conc-1858).
+// [Fabric.CurrentLabel].
 type Fabric struct {
 	handshake.Fabric
 	FabricID     datatype.FabricID
@@ -108,7 +108,7 @@ type Fabric struct {
 	key *ecdsa.PrivateKey
 	// label is the fabric label ([Fabric.CurrentLabel]), guarded by labelMu,
 	// which no store call is made under: CurrentLabel, which the flow reads
-	// at step 98.1, never waits for one (review II, R2-P6-conc-1858).
+	// at step 98.1, never waits for one.
 	label   string
 	labelMu sync.RWMutex
 	// records is where the fabric is stored; nil without a store.
@@ -165,8 +165,7 @@ func (r *fabricRecords) save(ctx context.Context, rec ca.FabricRecord) error {
 // 043d5633) and this module's device side. matter.js's Fabric.setLabel
 // counts the label's UTF-8 bytes against the same 32 since #4995
 // (packages/protocol/src/fabric/Fabric.ts:194, Fabric.MAX_LABEL_BYTES
-// :727 at effbe2151): both count bytes. The module's choice (review II,
-// R2-P6-par-1854, decision 155).
+// :727 at effbe2151): both count bytes. The module's choice.
 const MaxLabelLength = 32
 
 // ErrLabel is a fabric label longer than [MaxLabelLength] bytes: refused
@@ -191,9 +190,9 @@ func validLabel(label string) error {
 // discards it), as
 // cluster/core BasicInformation.RestoreNodeLabel cuts a stored NodeLabel
 // (cluster/core/basic_information.go, shortenStored, by the cut
-// truncateUTF8 in cluster/core/utf8.go) (go-fabric #587, decision 557).
-// shortened reports whether it was cut; openFabric then saves the
-// record once with the cut label (decision 597).
+// truncateUTF8 in cluster/core/utf8.go) (go-fabric #587). shortened
+// reports whether it was cut; openFabric then saves the record once with
+// the cut label.
 //
 // Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:39-48
 // (shortenStoredLabel): the stored label truncated to
@@ -229,13 +228,12 @@ func (f *Fabric) CurrentLabel() string {
 // bytes (:194-198, Fabric.MAX_LABEL_BYTES :727); here the bound is
 // [MaxLabelLength] bytes, the same, and a
 // changed label is persisted before it takes effect (the module's own
-// rule, decision 155): a longer one is [ErrLabel], an unchanged one is
-// nothing. The stored record keeps everything but its label, so a key
-// rotated since f was loaded stays; when the store holds another fabric by
-// now, or none, that is [ErrFabricMismatch] and the store stays as it is. The
-// commissioner gives the new label to the nodes it commissions from then on;
-// a client.Registry reconciles it to the nodes commissioned before
-// (Registry.SetFabricLabel).
+// rule): a longer one is [ErrLabel], an unchanged one is nothing. The stored
+// record keeps everything but its label, so a key rotated since f was loaded
+// stays; when the store holds another fabric by now, or none, that is
+// [ErrFabricMismatch] and the store stays as it is. The commissioner gives
+// the new label to the nodes it commissions from then on; a client.Registry
+// reconciles it to the nodes commissioned before (Registry.SetFabricLabel).
 func (f *Fabric) SetLabel(ctx context.Context, label string) error {
 	if err := validLabel(label); err != nil {
 		return err
@@ -329,13 +327,12 @@ func openFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, records *fabric
 		}
 	case shortened:
 		// Every other field as stored, so the next load neither cuts nor
-		// warns again (R4-par-4403, decision 597). A failed save is warned
-		// and the load goes on with the cut label; the record keeps the
-		// stored one, cut again at the next load. Mirrors matter.js
-		// packages/protocol/src/fabric/FabricManager.ts:93-101: the
-		// shortened configs are written back at once when any changed, and a
-		// failed write is warned — "they are shortened again at the next
-		// start".
+		// warns again. A failed save is warned and the load goes on with the
+		// cut label; the record keeps the stored one, cut again at the next
+		// load. Mirrors matter.js
+		// packages/protocol/src/fabric/FabricManager.ts:93-101: the shortened
+		// configs are written back at once when any changed, and a failed write
+		// is warned — "they are shortened again at the next start".
 		stored.Label = rec.Label
 		if err := records.save(ctx, stored); err != nil && cfg.Logger != nil {
 			cfg.Logger.WarnContext(ctx, "matter.controller.fabric.stored_label_save_failed",
@@ -443,10 +440,10 @@ func checkRecord(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) error {
 // stored Fabric.Config). It writes nothing; renewed says that the record no
 // longer describes the fabric and is to be replaced.
 //
-// A stored operational key is never dropped (decision 191, Fable read F3): a
-// record with a key pair but no NOC, or a NOC but no key pair, and one whose
-// NOC is not the configured signer's are refused with [ca.ErrConfig]. A
-// record that keeps neither gets a NOC minted under its ids.
+// A stored operational key is never dropped: a record with a key pair but no
+// NOC, or a NOC but no key pair, and one whose NOC is not the configured
+// signer's are refused with [ca.ErrConfig]. A record that keeps neither gets
+// a NOC minted under its ids.
 func restoreFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (f *Fabric, renewed bool, err error) {
 	cfg.FabricID, cfg.RootNodeID, cfg.VendorID = rec.FabricID, rec.RootNodeID, rec.RootVendorID
 	cfg.Label, cfg.FabricIndex, cfg.IPK = rec.Label, max(rec.FabricIndex, 1), rec.IPK
@@ -483,8 +480,7 @@ func restoreFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.Fabri
 
 // checkSigner holds an operational signer to the stored certificate, as the
 // CA holds its signers (ca.Config.RootSigner): the NOC is for the signer's
-// key and passes checkStoredNOC (R2-C2-store-1801), or it is refused with
-// [ca.ErrConfig].
+// key and passes checkStoredNOC, or it is refused with [ca.ErrConfig].
 func checkSigner(c *ca.CA, signer crypto.Signer, rec ca.FabricRecord) error {
 	pub, err := ca.P256PublicKey(signer)
 	if err != nil {
@@ -507,8 +503,7 @@ func checkSigner(c *ca.CA, signer crypto.Signer, rec ca.FabricRecord) error {
 // checkStoredNOC holds a stored NOC to the record it is stored in: it
 // verifies under the CA (with the CA's ICAC), it is for the stored key,
 // and it names the record's node and fabric. A NOC that does not would
-// fail at the first CASE or AddNOC with an error that names nothing
-// (review II, R2-P6-store-1853 (c)).
+// fail at the first CASE or AddNOC with an error that names nothing.
 func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
 	peer, err := c.Verifier().Verify(rec.NOC, c.ICACCert())
 	if err != nil {

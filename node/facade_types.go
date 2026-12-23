@@ -22,7 +22,7 @@ import (
 // the facade owns (ADR 0025 principle 3): each is the same type as the one
 // in brackets, so a value moves between the facade and the seam without a
 // conversion. script/archcheck holds every exported signature of node to
-// its own types, these aliases, and the facade packages (wave v0.36.0, C7).
+// its own types, these aliases, and the facade packages.
 
 // The seams [Node] hands out.
 type (

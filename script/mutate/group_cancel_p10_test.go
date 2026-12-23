@@ -16,11 +16,10 @@ import (
 	"testing"
 )
 
-// TestOwnGroupCancelKillsTheGroupP10 (P10-conc-6901): a command started
-// through ownGroup and cancelled by its context takes its whole process
-// group down, not only its own pid — a child it spawned is gone once Wait
-// returns, as the go tool's compiler or test binary must be when goTest's
-// deadline fires.
+// TestOwnGroupCancelKillsTheGroupP10: a command started through ownGroup
+// and cancelled by its context takes its whole process group down, not
+// only its own pid — a child it spawned is gone once Wait returns, as the
+// go tool's compiler or test binary must be when goTest's deadline fires.
 func TestOwnGroupCancelKillsTheGroupP10(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

@@ -33,11 +33,10 @@ var unlistedCluster = &spec.Cluster{
 // declares (specserver.Selection.Commands) without a handler is refused at
 // construction, naming the command, unless the server is the generated
 // behavior (Config.Unimplemented) — before, it dropped out of
-// AcceptedCommandList with no word (review II, phase 5b). With
-// Unimplemented it is in neither AcceptedCommandList nor — its response —
-// GeneratedCommandList and answers UNSUPPORTED_COMMAND, until Handle
-// registers it; nil takes it out again. It is no unimplemented mandatory
-// command (R2-P5-apispec-04).
+// AcceptedCommandList with no word. With Unimplemented it is in neither
+// AcceptedCommandList nor — its response — GeneratedCommandList and
+// answers UNSUPPORTED_COMMAND, until Handle registers it; nil takes it out
+// again. It is no unimplemented mandatory command.
 func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	_, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []datatype.CommandID{1}}, specserver.Config{
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{0: noop},

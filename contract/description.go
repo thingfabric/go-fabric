@@ -160,8 +160,7 @@ type ClusterDescription struct {
 	// stays in the topology and its materialisation source is the same
 	// value. A removed endpoint drops it with the rest of its state; a new
 	// source (a different value under the same endpoint.SourceKey) gets a
-	// new instance, because the kept one reads the source it was built on
-	// (R2-C2-store-1453, decisions 526 and 540).
+	// new instance, because the kept one reads the source it was built on.
 	//
 	// Only the servers a measurement kind's materialiser builds are kept: an
 	// [EndpointSource]'s own servers are the source's to keep. A

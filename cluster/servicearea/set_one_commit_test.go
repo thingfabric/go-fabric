@@ -13,7 +13,7 @@ import (
 
 // TestSetIsOneCommit: one host SetAttributes that changes SelectedAreas,
 // CurrentArea and EstimatedEndTime is one commit — the change listeners
-// hear one Change (F-db91886c-10).
+// hear one Change.
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))

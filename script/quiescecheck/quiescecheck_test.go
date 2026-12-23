@@ -2,8 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package quiescecheck guards that a cluster server type which runs
-// timers can stop them (review II, R2-P1-clu-02, guard G5; per receiver
-// type since R2-P6-test-1508).
+// timers can stop them (per receiver type).
 //
 // A server that leaves the topology — a reassembly that drops its
 // endpoint, the bridge's Stop — is told so through
@@ -35,11 +34,11 @@
 // and no MatterClose fails, and so does an entry that no longer needs
 // one.
 //
-// A second rule holds over the whole module (decision A35): a cluster
-// server (a type with MatterDescribe) that wraps another — holds it by a
-// named field, a contract.ClusterServer or a server type with MatterClose
-// — has a MatterClose of its own, since the bridge finds a lifecycle by a
-// type assertion on the server it mounts. Embedding promotes the inner
+// A second rule holds over the whole module: a cluster server (a type
+// with MatterDescribe) that wraps another — holds it by a named field, a
+// contract.ClusterServer or a server type with MatterClose — has a
+// MatterClose of its own, since the bridge finds a lifecycle by a type
+// assertion on the server it mounts. Embedding promotes the inner
 // server's methods and passes. The exceptions are [wrapperExceptions].
 package quiescecheck
 
@@ -67,9 +66,9 @@ const modulePath = "thingfabric.dev/go-fabric/"
 // MatterClose, keyed "dir.Type" ("dir.(func)" for a package's functions
 // without a receiver), with the reason each may. The helper types arm the
 // timer for a holder, which the rule holds instead; the others are what
-// the per-type rule found on 2026-11-16 (R2-P6-test-1508) in the units
-// that own them, each a finding to fix or to record there — the reason
-// says what the timer is, not that it is safe.
+// the per-type rule found on 2026-11-16 in the units that own them, each
+// a finding to fix or to record there — the reason says what the timer
+// is, not that it is safe.
 var exceptions = map[string]string{
 	"cluster/energy.heldTimer": "a timer of DeviceEnergyManagementServer, whose MatterClose holds both it has",
 	// Helpers: each arms the timer of the type that holds it, which the
@@ -82,8 +81,8 @@ var exceptions = map[string]string{
 	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterClose closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",
 	"cluster/core.otaHTTPSWriter":     "holds otaIdleTimer: the OTA download's idle timeout",
-	// Found by the per-type rule (R2-P6-test-1508) and not read here for
-	// whether the timer outlives the server: each is its owner unit's.
+	// Found by the per-type rule and not read here for whether the timer
+	// outlives the server: each is its owner unit's.
 	"cluster/core.GeneralCommissioning":       "general_commissioning.go: the fail-safe watch timer (unit coresys)",
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
 	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer and the disconnect (unit coresec)",
@@ -389,15 +388,15 @@ var wrapperExceptions = map[string]string{
 	"cluster/core.Groupcast": "holds the root's GroupKeyManagement server (Config.GroupKeyManagement), a sibling the bridge mounts and closes itself, not a wrapped one",
 }
 
-// wrapperViolations holds the wrapper rule (review W4/B6, Fable L2,
-// decision A35): the bridge finds a server's lifecycle by a type
-// assertion on the server it mounts (bridge/bridge.go reconcileServer),
-// so a cluster server that wraps another — holds it by a named field, a
-// contract.ClusterServer or a server type with MatterClose — and has no
-// MatterClose of its own hides the inner one's: its timers run on after
-// the wrapper left the topology. Embedding promotes the methods and is not
-// flagged. Such a wrapper forwards contract.Lifecycle, or is an entry of
-// exceptions with the reason it need not; the list is exact.
+// wrapperViolations holds the wrapper rule: the bridge finds a server's
+// lifecycle by a type assertion on the server it mounts (bridge/bridge.go
+// reconcileServer), so a cluster server that wraps another — holds it by a
+// named field, a contract.ClusterServer or a server type with MatterClose
+// — and has no MatterClose of its own hides the inner one's: its timers
+// run on after the wrapper left the topology. Embedding promotes the
+// methods and is not flagged. Such a wrapper forwards contract.Lifecycle,
+// or is an entry of exceptions with the reason it need not; the list is
+// exact.
 func wrapperViolations(types map[string]*typeFacts, exceptions map[string]string) []string {
 	serves := func(f *typeFacts) bool { return f.serves }
 	closes := func(f *typeFacts) bool { return f.quiesce }
@@ -476,11 +475,11 @@ func TestTimerTypesQuiesce(t *testing.T) {
 }
 
 // TestTheGuardSeesEachGap holds the guard to the gaps the per-package
-// rule had (R2-P6-test-1508), on the fixture packages under testdata/: a
-// second type of a package whose other type quiesces, a type holding a
-// helper of another package that arms the timer, a goroutine waiting on
-// time.After; and it does not flag a type whose MatterClose is promoted
-// from an embedded one.
+// rule had, on the fixture packages under testdata/: a second type of a
+// package whose other type quiesces, a type holding a helper of another
+// package that arms the timer, a goroutine waiting on time.After; and it
+// does not flag a type whose MatterClose is promoted from an embedded
+// one.
 func TestTheGuardSeesEachGap(t *testing.T) {
 	t.Parallel()
 	types, err := analyze("testdata", filepath.Join("testdata", "gaps"), "fixture/")

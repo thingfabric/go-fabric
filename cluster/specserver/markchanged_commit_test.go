@@ -25,7 +25,7 @@ import (
 // marked one, and the marked attribute is told once the write left its
 // window — not before the write's own store. Before, MarkChanged advanced
 // the version and notified at once, outside the commit, so one write
-// advanced the version twice (review II, R2-P6-conc-1308).
+// advanced the version twice.
 func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	t.Parallel()
 	sink := &funcSink{}
@@ -80,7 +80,7 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 // TestMarkQuietChangedInsideAWriteJoinsItsCommit holds MarkQuietChanged to
 // the same open commit as MarkChanged: called from a write's Sink, the
 // quieter attribute's change listeners are told once the write left its
-// window, not inside it (review II, R2-P6-conc-1308).
+// window, not inside it.
 func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	t.Parallel()
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}

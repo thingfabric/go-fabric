@@ -34,10 +34,10 @@ func (f flakyEndpoint) Spec() endpoint.Spec {
 	return s
 }
 
-// TestFailedStartLeavesNothingBound (R2-P6-err-2510): a Start that fails
-// after the node was built — here the Aggregator refuses an endpoint —
-// stops that node, so its client socket on the site's network is free and
-// the next Start succeeds.
+// TestFailedStartLeavesNothingBound: a Start that fails after the node
+// was built — here the Aggregator refuses an endpoint — stops that node,
+// so its client socket on the site's network is free and the next Start
+// succeeds.
 func TestFailedStartLeavesNothingBound(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -81,11 +81,11 @@ func (s *stallingStore) ListFabrics(ctx context.Context) ([]store.FabricRecord, 
 	return s.Port.ListFabrics(ctx)
 }
 
-// TestFailedStartStopsTheNodeOnTheSitesClock (review II, R2-C2-test-2501):
-// a Start whose context ends while the node's own Start still waits on the
-// site's clock stops that node under the site's pacing, bounded: the
-// failed Start returns its error instead of waiting on a clock nobody
-// moves, and the next Start succeeds.
+// TestFailedStartStopsTheNodeOnTheSitesClock: a Start whose context ends
+// while the node's own Start still waits on the site's clock stops that
+// node under the site's pacing, bounded: the failed Start returns its
+// error instead of waiting on a clock nobody moves, and the next Start
+// succeeds.
 func TestFailedStartStopsTheNodeOnTheSitesClock(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -121,10 +121,9 @@ func TestFailedStartStopsTheNodeOnTheSitesClock(t *testing.T) {
 	}
 }
 
-// TestFailedStopIsFinishedByTheNext (review II, R2-C2-test-2502): a Stop
-// that fails — here its context ended before it began — leaves the device
-// running, so the next Stop (or the site's closer) stops the node, and a
-// Start after it succeeds.
+// TestFailedStopIsFinishedByTheNext: a Stop that fails — here its context
+// ended before it began — leaves the device running, so the next Stop (or
+// the site's closer) stops the node, and a Start after it succeeds.
 func TestFailedStopIsFinishedByTheNext(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -150,11 +149,10 @@ func TestFailedStopIsFinishedByTheNext(t *testing.T) {
 	}
 }
 
-// TestFailedFactoryResetIsFinishedByTheNext (review II, decision 532, the
-// class of R2-C2-test-2502): a FactoryReset of a running device that
-// fails — here its context ended before it began — leaves the device
-// running, so the next FactoryReset finishes the reset and brings the
-// device back, and a Stop after it stops the node.
+// TestFailedFactoryResetIsFinishedByTheNext: a FactoryReset of a running
+// device that fails — here its context ended before it began — leaves the
+// device running, so the next FactoryReset finishes the reset and brings
+// the device back, and a Stop after it stops the node.
 func TestFailedFactoryResetIsFinishedByTheNext(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -183,11 +181,11 @@ func TestFailedFactoryResetIsFinishedByTheNext(t *testing.T) {
 	}
 }
 
-// TestStartGivenUpLeavesTheBuildCountOnce (review II, R3-test-3802): a
-// Start whose context ends after the node was built, so Site.Run gives up
-// on the node's start before its callback ran, leaves the node.build count
-// once — by the failed Start or by the callback, never by both — and the
-// count is back at zero, not below it, once the callback ran.
+// TestStartGivenUpLeavesTheBuildCountOnce: a Start whose context ends
+// after the node was built, so Site.Run gives up on the node's start
+// before its callback ran, leaves the node.build count once — by the
+// failed Start or by the callback, never by both — and the count is back
+// at zero, not below it, once the callback ran.
 func TestStartGivenUpLeavesTheBuildCountOnce(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

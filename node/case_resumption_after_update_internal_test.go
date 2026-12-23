@@ -45,8 +45,8 @@ func (fx caseFabricFixture) updateWithRecords(t *testing.T, st store.Resumption,
 // land after a handshake admitted its session and before the handshake
 // stored its resumption record leaves no record made under the replaced
 // identity — in either role, and for the responder whether the update
-// lands before the session's establishment or after it, before the record
-// (F-b25ed960-37). The session itself is the update's sweep's.
+// lands before the session's establishment or after it, before the record.
+// The session itself is the update's sweep's.
 func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 	t.Parallel()
 	// responder runs a full handshake with update landing at the seam

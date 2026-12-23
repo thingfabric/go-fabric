@@ -301,8 +301,8 @@ func (c *connection) isDelayedFallback(att *attempt) bool {
 // attemptRoute is the route an attempt's handshake runs on: the UDP
 // route to the attempt's address, or — for a TCP attempt — the route the
 // manager names the connection by that the attempt opens first, which
-// binds the handshake's sessions to it. The zero
-// route without an error is a dial ctx ended.
+// binds the handshake's sessions to it. The zero route without an error is a
+// dial ctx ended.
 func (c *connection) attemptRoute(ctx context.Context, att *attempt) (route.Route, exchange.Channel, error) {
 	if !att.tcp {
 		return route.UDP(att.addr.AddrPort()), nil, nil
@@ -536,9 +536,8 @@ func busyDelayOf(err error) (time.Duration, bool) {
 }
 
 // deleteResumptionRecord forgets the peer's resumption record and reports
-// whether there was one. It runs on the
-// connection process's context without its cancellation: the record goes
-// also when the process is ending.
+// whether there was one. It runs on the connection process's context without
+// its cancellation: the record goes also when the process is ending.
 func (c *connection) deleteResumptionRecord() bool {
 	r := c.p.set.ctx.Resumption
 	if r == nil {

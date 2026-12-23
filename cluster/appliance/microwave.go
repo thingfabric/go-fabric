@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 // Package appliance contains the servers of the appliance control
 // clusters a device of the laundry, kitchen or oven families carries
@@ -169,7 +169,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 			// at 043d5633), and its example delegates start at kMaxPowerNum
 			// (chef-microwave-oven-control.h:96-98, microwave-oven-device.h:234,
 			// :248) — the start a zero takes here, as a zero CookTime takes
-			// DefaultCookTime (R2-P6-api-1592).
+			// DefaultCookTime.
 			_, power, _ = s.powerLimits()
 		}
 		if err := s.checkPower(power); err != nil {
@@ -431,10 +431,10 @@ func (l uintList[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] MicrowaveServer wraps, whose lifecycle a type assertion on MicrowaveServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *MicrowaveServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] MicrowaveServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *MicrowaveServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

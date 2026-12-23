@@ -55,8 +55,7 @@ type ProbeOptions struct {
 //
 // The probe does not run through [Interaction.Read], so with a tracer it
 // is a matter.im.read client span of its own: no paths, not
-// fabric-filtered, failed with the error behind every false (concept v16
-// §E).
+// fabric-filtered, failed with the error behind every false.
 func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMRead, contract.SpanClient)
 	var failure error

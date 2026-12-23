@@ -13,8 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// TestRemovedServerEmitsIntoNoEventLog (R2-P5-apispec-07 = R2-P5-apidev-07):
-// a specserver.Server mounted on endpoint 7 learns its endpoint and emits its
+// TestRemovedServerEmitsIntoNoEventLog: a specserver.Server mounted on endpoint 7 learns its endpoint and emits its
 // event there; after a reassembly that drops the endpoint the bridge has
 // withdrawn its emitter, so EmitEvent answers ErrNotMounted, the deprecated
 // Emit drops the event, and the event log stays as it was. A reassembly that brings it back gives the emitter back.

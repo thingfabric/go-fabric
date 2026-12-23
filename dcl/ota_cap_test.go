@@ -12,10 +12,9 @@ import (
 	"testing"
 )
 
-// TestOTAVersionsExaminedPerCheckAreBounded holds R2-C2-bound-1902: a
-// ledger that lists a long version series costs at most
-// maxOTAVersionsPerCheck version lookups per check — the highest ones —
-// and the cut is logged.
+// TestOTAVersionsExaminedPerCheckAreBounded: a ledger that lists a long
+// version series costs at most maxOTAVersionsPerCheck version lookups
+// per check — the highest ones — and the cut is logged.
 func TestOTAVersionsExaminedPerCheckAreBounded(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

@@ -12,7 +12,7 @@ import (
 
 // TestSemaphoreSlotTimeoutRacesNoGrant: a slot whose timeout fires before
 // the grant has returned releases it without a data race on the slot's
-// timer (review II, R2-P6-conc-2103); run under -race.
+// timer; run under -race.
 func TestSemaphoreSlotTimeoutRacesNoGrant(t *testing.T) {
 	t.Parallel()
 	s := NewSemaphore(nil, 4, 0, time.Nanosecond)

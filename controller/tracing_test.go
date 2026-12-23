@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -27,9 +27,9 @@ import (
 // commissioning's steps in the order Progress reports them, each named
 // by matter.js's step name with its result; the client stack's spans
 // (the PASE handshake, the Interaction Model requests) lie under the
-// step that ran them (concept v16 §E). Every span ends. The reconnect's
-// CASE is not asserted: the peer set's connection process runs it on a
-// context of its own (client/peer), not under step 18.1.
+// step that ran them. Every span ends. The reconnect's CASE is not
+// asserted: the peer set's connection process runs it on a context of
+// its own (client/peer), not under step 18.1.
 func TestPairTracing(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)
@@ -147,8 +147,8 @@ func TestPairTracingFailure(t *testing.T) {
 
 // TestPairTracingHostileTracer: a tracer that hands back
 // context.Background or nil in place of the module's context changes
-// nothing — the pairing reports the same steps and succeeds (concept v16
-// T1, T2); without recording, the spans carry no attribute (T5).
+// nothing — the pairing reports the same steps and succeeds; without
+// recording, the spans carry no attribute.
 func TestPairTracingHostileTracer(t *testing.T) {
 	t.Parallel()
 	for name, ret := range map[string]func(context.Context, context.Context) context.Context{

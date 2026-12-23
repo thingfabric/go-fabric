@@ -11,10 +11,10 @@ import (
 )
 
 // The handshake's secrets are overwritten once they have served or the
-// handshake has failed (review II, W1-sec-05). These cases hold the very
-// buffers — a struct field's slice, a scalar's words, or what secretHook
-// sees just before the overwrite — and read them afterwards. None is
-// parallel: they replace secretHook and randomScalarFn.
+// handshake has failed. These cases hold the very buffers — a struct
+// field's slice, a scalar's words, or what secretHook sees just before
+// the overwrite — and read them afterwards. None is parallel: they
+// replace secretHook and randomScalarFn.
 
 // held is one buffer the hook saw: the slice itself and what it held.
 type held struct {
@@ -323,7 +323,7 @@ func finishedHandshake(t *testing.T) (*VerifierContext, *Verifier, *Prover) {
 
 // TestCloseOverwritesKeAfterSuccess: Ke is the one thing a finished
 // handshake still holds, and Close is what ends it — the object's own
-// copy, not the one SharedSecret handed out (review II, R2-P0-rv-B03).
+// copy, not the one SharedSecret handed out.
 func TestCloseOverwritesKeAfterSuccess(t *testing.T) {
 	vc, verifier, prover := finishedHandshake(t)
 	w0Context := new(big.Int).Set(vc.W0)
@@ -435,8 +435,7 @@ func TestCloseOverwritesAnAbandonedHandshake(t *testing.T) {
 // on the left. It is written straight into the buffer the caller
 // overwrites (big.Int.FillBytes); that the copy big.Int.Bytes made on the
 // way is gone is not something a test can see — the compiler kept it on
-// the stack, so the allocation count was 1 before and after (review II,
-// R2-P0-rv-B08).
+// the stack, so the allocation count was 1 before and after.
 func TestScalarTo32Bytes(t *testing.T) {
 	if got := scalarTo32Bytes(someScalar(0x5A)); !bytes.Equal(got, bytes.Repeat([]byte{0x5A}, ScalarSize)) {
 		t.Errorf("scalarTo32Bytes = % x", got)

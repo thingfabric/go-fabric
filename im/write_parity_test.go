@@ -21,11 +21,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestWriteParity_Handler_TimedRequestMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1068 (TestWriteHandler).
+// TestWriteParity_Handler_TimedRequestMismatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1068 (TestWriteHandler).
 //
 // chip invariant: if the WriteRequestMessage's TimedRequest flag differs
-// from the handler's transactionIsTimed gate, the response MUST be
+// from the handler's transactionIsTimed gate, the response must be
 // Status::TimedRequestMismatch.
 //
 // In our model the bridge's timed gate compares the flag with the
@@ -65,8 +65,8 @@ func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_Success mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1551
+// TestWriteParity_Handler_Success mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1551
 // (TestWriteRoundtripWithClusterObjects) — the "success" path.
 //
 // Invariant: a well-formed WriteRequest with matching timed flags
@@ -96,12 +96,11 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_VersionMatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1644
+// TestWriteParity_Handler_VersionMatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1644
 // (TestWriteRoundtripWithClusterObjectsVersionMatch).
 //
-// Invariant: when a DataVersion is present in the AttributeDataIB and the
-// cluster's current version MATCHES the supplied version, the write succeeds
+// Invariant: a write that carries the cluster's own DataVersion succeeds
 // (Status::Success). Complement to the VersionMismatch test below.
 func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 	// Mirrors chip src/app/tests/TestWriteInteraction.cpp:1644
@@ -133,13 +132,12 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_VersionMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1689
+// TestWriteParity_Handler_VersionMismatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1689
 // (TestWriteRoundtripWithClusterObjectsVersionMismatch).
 //
-// Invariant: if a DataVersion is present in the AttributeDataIB and
-// the cluster's current version differs, the handler MUST respond
-// with DataVersionMismatch (0x92). We encode DataVersion in the
+// Invariant: a write that carries a DataVersion other than the cluster's
+// is answered DataVersionMismatch (0x92). We encode DataVersion in the
 // AttributeWrite and route through a dispatcher that returns
 // DataVersionMismatch.
 func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
@@ -201,7 +199,7 @@ func TestWriteParity_SuppressResponse(t *testing.T) {
 // TestWriteParity_MoreChunkedMessages_Preserved mirrors matter.js
 // packages/protocol/src/action/request/Write.ts moreChunkedMessages
 // field (Matter §10.7.6.2 tag 3): a WriteRequestMessage that sets tag 3
-// true MUST decode with MoreChunkedMessages==true so the dispatch
+// true must decode with MoreChunkedMessages==true so the dispatch
 // layer can enforce the chunked-write InvalidAction rules
 // (InteractionServer.ts:415-420, :424-429 at effbe2151).
 func TestWriteParity_MoreChunkedMessages_Preserved(t *testing.T) {
@@ -274,12 +272,12 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	}
 }
 
-// TestWriteParity_InvalidMessage_MalformedTLV mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
+// TestWriteParity_InvalidMessage_MalformedTLV mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
 //
 // Invariant: a buffer that is not a valid IM WriteRequestMessage TLV
-// structure returns an error from the decoder; the caller MUST NOT
-// crash and MUST surface a non-nil error.
+// structure returns an error from the decoder; the caller must not
+// crash and must surface a non-nil error.
 func TestWriteParity_InvalidMessage_MalformedTLV(t *testing.T) {
 	t.Parallel()
 	// Supply a garbage byte sequence that is not a valid TLV struct.
@@ -357,7 +355,7 @@ var _ Dispatcher = (*clusterStatusDispatcher)(nil)
 // TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure mirrors
 // matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397 at effbe2151
 // (#3988, Matter §7.10.7): when a WriteResult carries HasClusterStatus=true
-// alongside a non-Success global status, HandleWrite MUST clamp the
+// alongside a non-Success global status, HandleWrite must clamp the
 // outer Status to StatusFailure while preserving both HasClusterStatus and
 // the ClusterStatus byte.
 func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {

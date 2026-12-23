@@ -20,7 +20,7 @@ godbus/dbus	project	-	go.mod	linked	a dependency; its code is not in the tree
 golang.org/x	project	-	go.mod	linked	a dependency; its code is not in the tree
 golangci/golangci-lint	project	-	-	run	a program the workflows or the harness run
 google/uuid	project	-	go.mod	linked	a dependency; its code is not in the tree
-grandcat/zeroconf	project	-	-	open	cited
+grandcat/zeroconf	project	-	e4f60f8	read	the wildcard bind, the join and the interface list of mdns/socket.go
 GStreamer	project	-	-	run	a program the workflows or the harness run
 Home Assistant	project	-	-	open	cited
 home-assistant-matter-bridge	project	-	-	open	cited

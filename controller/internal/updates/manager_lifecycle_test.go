@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package updates
 
@@ -68,10 +68,10 @@ func startedManager(t *testing.T, log *slog.Logger, ledger ledgerTransport) (*Ma
 	return m, clk
 }
 
-// TestManagerCloseCancelsAndWaitsForTheTimersCheck (review II,
-// R2-P6-conc-1907): an update check a timer started runs under a context
-// Close cancels, and Close returns only after the check returned — so a
-// download the check runs stores nothing after Close.
+// TestManagerCloseCancelsAndWaitsForTheTimersCheck: an update check a
+// timer started runs under a context Close cancels, and Close returns
+// only after the check returned — so a download the check runs stores
+// nothing after Close.
 func TestManagerCloseCancelsAndWaitsForTheTimersCheck(t *testing.T) {
 	t.Parallel()
 	entered := make(chan struct{})
@@ -103,8 +103,8 @@ func TestManagerCloseCancelsAndWaitsForTheTimersCheck(t *testing.T) {
 	}
 }
 
-// TestManagerInitialCheckReportsItsFailures (review II, R2-P6-err-1912):
-// the failures of the first update check reach its log line.
+// TestManagerInitialCheckReportsItsFailures: the failures of the first
+// update check reach its log line.
 func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 	t.Parallel()
 	rec := &lineRecorder{}
@@ -122,9 +122,9 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 	}
 }
 
-// TestManagerForgetsNodesThatLeft (review II, R2-P6-bound-1914): a check of
-// every node drops what the manager keeps for a node the registry no
-// longer holds; a node with a queued update keeps it.
+// TestManagerForgetsNodesThatLeft: a check of every node drops what the
+// manager keeps for a node the registry no longer holds; a node with a
+// queued update keeps it.
 func TestManagerForgetsNodesThatLeft(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -157,12 +157,12 @@ func TestManagerForgetsNodesThatLeft(t *testing.T) {
 	}
 }
 
-// TestManagerSettersReadUnderTheLock (review II, R2-P6-conc-1913) is the
-// standing guard of the fields SetProvider and SetBDX write after New: no
-// function of the package but the setters and their two accessors reads
-// them from the manager's Config, and nothing copies the whole Config
-// (which reads them too). A new reader goes through provider() or
-// bdxResponder(), and under m.mu through bdxResponderLocked().
+// TestManagerSettersReadUnderTheLock is the standing guard of the fields
+// SetProvider and SetBDX write after New: no function of the package but
+// the setters and their two accessors reads them from the manager's
+// Config, and nothing copies the whole Config (which reads them too). A
+// new reader goes through provider() or bdxResponder(), and under m.mu
+// through bdxResponderLocked().
 func TestManagerSettersReadUnderTheLock(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]bool{"SetProvider": true, "SetBDX": true, "provider": true, "bdxResponderLocked": true}
@@ -222,10 +222,10 @@ func wholeCopy(body *ast.BlockStmt, sel *ast.SelectorExpr) bool {
 	return found
 }
 
-// TestQueryUpdatesReturnsTheProductFailures (review II, R2-P6-err-1912,
-// decision 217): QueryUpdates and CheckForUpdates return the joined
-// failures of the products whose check failed beside
-// the updates the other products found; nil only when all succeeded.
+// TestQueryUpdatesReturnsTheProductFailures: QueryUpdates and
+// CheckForUpdates return the joined failures of the products whose
+// check failed beside the updates the other products found; nil only
+// when all succeeded.
 func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, func(c *Config) { c.Images, c.AllowLocalImages = failingProducts(t, 0x8002), true })
@@ -252,12 +252,11 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	}
 }
 
-// TestManagerNodeDeleted (review II, R2-P6-bound-1914, decision 219): a
-// node that left the registry is forgotten at once — its consent and its
-// queued update go, the update without an event (#forgetPeer,
-// SoftwareUpdateManager.ts:312-342 at effbe2151; the contract :2319-2324),
-// and nothing of it stays for a later node at the same address; another
-// node keeps its state.
+// TestManagerNodeDeleted: a node that left the registry is forgotten at
+// once — its consent and its queued update go, the update without an event
+// (#forgetPeer, SoftwareUpdateManager.ts:312-342 at effbe2151; the
+// contract :2319-2324), and nothing of it stays for a later node at the
+// same address; another node keeps its state.
 func TestManagerNodeDeleted(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -295,10 +294,9 @@ func TestManagerNodeDeleted(t *testing.T) {
 	r.m.NodeDeleted(exchange.PeerAddress{FabricIndex: 9, NodeID: 9}) // never seen: no effect, no panic
 }
 
-// TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate (review II,
-// R2-P6-bound-1914): a node armed for its reboot is disarmed when it is
-// deleted although no update of it is queued — its return deadline then
-// recovers nothing.
+// TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate: a node armed for
+// its reboot is disarmed when it is deleted although no update of it is
+// queued — its return deadline then recovers nothing.
 func TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
@@ -314,7 +312,7 @@ func TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate(t *testing.T) {
 	}
 	t.Cleanup(m.Close)
 	m.mu.Lock()
-	m.suppress = false // online: NodeDeleted does nothing while updates are suppressed (C-15)
+	m.suppress = false // online: NodeDeleted does nothing while updates are suppressed
 	m.mu.Unlock()
 	armer.Arm(testPeer, 0)
 	m.NodeDeleted(testPeer)

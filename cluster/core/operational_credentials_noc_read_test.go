@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -51,9 +51,9 @@ func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 // TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet: an unfiltered read
 // of NOCs leaves out a fabric the store holds no identity for — the state
 // of a fabric between handleAddNOC's AddFabric and its UpsertIdentity — and
-// answers the others, the list as it was before that AddNOC (review II,
-// R2-P4-fr-sec-04). A store error other than "not found" fails the read:
-// endpoint's TestFabricScopedReadFailureAnswersFailure.
+// answers the others, the list as it was before that AddNOC. A store error
+// other than "not found" fails the read: endpoint's
+// TestFabricScopedReadFailureAnswersFailure.
 func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

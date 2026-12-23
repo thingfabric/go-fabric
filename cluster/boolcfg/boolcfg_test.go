@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package boolcfg_test
 
@@ -479,8 +479,8 @@ func TestNotificationsAndVersion(t *testing.T) {
 
 // TestDelegateStatusPassesThrough: a delegate's refusal that names its
 // status — a host's contract.StatusError — answers that status, not
-// FAILURE (docs/guides/ports.md; review II R2-P0-err-D01): the
-// CurrentSensitivityLevel write, EnableDisableAlarm and SuppressAlarm.
+// FAILURE (docs/guides/ports.md): the CurrentSensitivityLevel write,
+// EnableDisableAlarm and SuppressAlarm.
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

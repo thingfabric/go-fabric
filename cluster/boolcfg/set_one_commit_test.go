@@ -17,7 +17,7 @@ import (
 
 // TestSetAttributesIsOneCommit: one host set of CurrentSensitivityLevel,
 // AlarmsActive and SensorFault — stored, then the alarm state and the
-// fault told on their own paths — is one commit (F-db91886c-10).
+// fault told on their own paths — is one commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{

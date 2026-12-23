@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp (connectedhomeip) — the protocol fixes its steps.
 
 package node
 
@@ -147,8 +149,7 @@ func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcre
 // it went over (VendorIdVerificationClient.cpp:127-187). The invoke is
 // bound to one session, the peer's newest when it starts, and the
 // challenge is that session's: the peer's newest after the invoke may be
-// another one, whose challenge the commissioner did not sign (review II,
-// R2-P6-conc-2451).
+// another one, whose challenge the commissioner did not sign.
 func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Peer, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	pr, err := r.n.connectedPeer(ctx, p.FabricIndex, p.NodeID)
 	if err != nil {

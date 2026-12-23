@@ -14,15 +14,15 @@ import (
 	"time"
 )
 
-// TestGoTestDeadlineKillsTheGroupWithoutWatchdogP10S (P10S-sup-7502): with
-// the watchdog off (maxRSS 0), goTest's deadline still takes the run's
-// whole process group down, not only the go tool. The "go" here is a
-// script on PATH that starts a child holding the output pipe; the child,
-// left alive, would keep cmd.Wait blocked until it ends on its own and
-// leave its marker file. A timeout of -57s puts goTest's deadline
-// (timeout + 60s) three seconds out; the child's start marker proves it
-// ran before the deadline. Red at 6f8dcf61e: goTest returned only after
-// the child wrote its end marker.
+// TestGoTestDeadlineKillsTheGroupWithoutWatchdogP10S: with the watchdog
+// off (maxRSS 0), goTest's deadline still takes the run's whole process
+// group down, not only the go tool. The "go" here is a script on PATH that
+// starts a child holding the output pipe; the child, left alive, would
+// keep cmd.Wait blocked until it ends on its own and leave its marker
+// file. A timeout of -57s puts goTest's deadline (timeout + 60s) three
+// seconds out; the child's start marker proves it ran before the deadline.
+// Red at 6f8dcf61e: goTest returned only after the child wrote its end
+// marker.
 func TestGoTestDeadlineKillsTheGroupWithoutWatchdogP10S(t *testing.T) {
 	bin := t.TempDir()
 	dir := t.TempDir()

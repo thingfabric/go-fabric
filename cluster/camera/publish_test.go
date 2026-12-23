@@ -24,7 +24,7 @@ import (
 // MaxPresets is refused, and the server's presets and the attribute stay
 // as they were. Before, SetAttributes answered nil, Presets() held the
 // three presets and the attribute kept its old value — the publication's
-// error was dropped (review II, R2-P6-store-1608, R2-P6-err-1611).
+// error was dropped.
 func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
@@ -49,12 +49,11 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	}
 }
 
-// TestCameraTablesAreHandedOutAsDeepCopies is the package's guard of
-// decision 142: a caller that edits through a pointer or a list of an
-// entry a getter returned changes nothing the server serves. Before, the
-// getters returned slices.Clone of the tables, whose entries shared their
-// lists and optional fields with the server's (review II, R2-P6-err-1460's
-// class).
+// TestCameraTablesAreHandedOutAsDeepCopies is a guard: a caller that edits
+// through a pointer or a list of an entry a getter returned changes
+// nothing the server serves. Before, the getters returned slices.Clone of
+// the tables, whose entries shared their lists and optional fields with
+// the server's.
 func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
@@ -96,7 +95,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 // makes mandatory, a field conformance CheckSet does not judge — leaves
 // every attribute of the change and the server's own state as they were.
 // Before, the state took the change and the publication's error was
-// dropped (review II, R2-P6-err-1611, with R2-P6-par-1304's check).
+// dropped.
 func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t)
@@ -136,7 +135,7 @@ func (s streamlessProvider) ProvideOffer(ctx context.Context, args wpdef.OfferAr
 // is not stored — the command answers FAILURE and the table stays empty.
 // A request naming no stream is INVALID_COMMAND before the port runs
 // (TestSolicitOfferRules, "no stream field"), so the server builds no such
-// session itself (review II, R2-P6-par-1304 row 8, R2-P6-err-1611).
+// session itself.
 func TestProviderStoresNoStreamlessSession(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, cameraStreams(), func(c *camera.ProviderConfig) {
@@ -154,10 +153,10 @@ func TestProviderStoresNoStreamlessSession(t *testing.T) {
 	}
 }
 
-// TestProviderEndsTheSessionItCouldNotStore (R2-C2-err-1602): the port
-// created the session, the table refused it, so the server ends it at the
-// port before it answers FAILURE — no controller can end a session the
-// table does not hold.
+// TestProviderEndsTheSessionItCouldNotStore: the port created the
+// session, the table refused it, so the server ends it at the port before
+// it answers FAILURE — no controller can end a session the table does not
+// hold.
 func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 	t.Parallel()
 	u, ep := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)

@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReportsForgetDeletedNode (review II, R2-P6-bound-2209): a node that
-// leaves the registry leaves the reports' operational-id map too; a
-// decommission alone keeps it, since Deleted follows and names the node
-// by it. Before, the map kept every node ever seen.
+// TestReportsForgetDeletedNode: a node that leaves the registry leaves
+// the reports' operational-id map too; a decommission alone keeps it,
+// since Deleted follows and names the node by it. Before, the map kept
+// every node ever seen.
 func TestReportsForgetDeletedNode(t *testing.T) {
 	t.Parallel()
 	f := newPSFixture()
@@ -38,14 +38,14 @@ func TestReportsForgetDeletedNode(t *testing.T) {
 	}
 }
 
-// TestNewInEveryOrder (E16, review #83): the service observes the
-// controller's registry itself, so it gets its cameras' reports whichever
-// way New and the nodes' start are ordered — built after the nodes
-// started, before a node is paired, and on a ManualStart controller
-// before Registry().Start — and a New over a controller whose Close has
-// begun fails with ErrControllerClosed. Before, the service got no report
-// unless its Reports had been installed on the configuration before
-// controller.New, and a wrong order passed the check.
+// TestNewInEveryOrder: the service observes the controller's registry
+// itself, so it gets its cameras' reports whichever way New and the
+// nodes' start are ordered — built after the nodes started, before a node
+// is paired, and on a ManualStart controller before Registry().Start —
+// and a New over a controller whose Close has begun fails with
+// ErrControllerClosed. Before, the service got no report unless its
+// Reports had been installed on the configuration before controller.New,
+// and a wrong order passed the check.
 func TestNewInEveryOrder(t *testing.T) {
 	t.Parallel()
 	firstReport := func(d *devSite) {

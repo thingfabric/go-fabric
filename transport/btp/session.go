@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Copyright 2015-2017 Nest Labs, Inc, Apache-2.0.
 
 package btp
 
@@ -329,8 +329,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// after which Receive releases the connection, src/ble/BLEEndPoint.cpp:1162-1169, src/ble/BLEEndPoint.cpp:1294-1297).
 	// matter.js answers it with window 0
 	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at effbe2151); a
-	// peer that can never be sent a packet is no session (owner decision
-	// 2026-11-13, by_design).
+	// peer that can never be sent a packet is no session (by_design).
 	if req.ClientWindowSize == 0 {
 		return nil, protocolError("BTP handshake request states a window size of 0")
 	}
@@ -425,11 +424,11 @@ func (s *Session) WindowSize() int { return s.window.size }
 func (s *Session) Closed() <-chan struct{} { return s.closed }
 
 // OnStall gives a central's transport the chance to save a connection on which
-// the peer went silent right after the handshake. The usual cause is a segment
-// size it cannot take, so this is for sessions with more than the smallest. f
-// gets every message the peer has not acknowledged, in the order they were
-// sent, and the session is suspended: f may open another one on the
-// connection, or not. Without an f the session closes, as at any other timeout
+// the peer went silent right after the handshake. matter.js reports peripherals
+// that do so with large segments and names no cause (BtpSessionHandler.ts:73-74),
+// so this is for sessions with more than the smallest. f gets every message the
+// peer has not acknowledged, in the order they were sent, and the session is
+// suspended: f may open another one on the connection, or not. Without an f the session closes, as at any other timeout
 // (matter.js stalledAfterHandshake, BtpSessionHandler.ts:67-84).
 func (s *Session) OnStall(f func(replay [][]byte)) {
 	s.mu.Lock()
@@ -487,8 +486,10 @@ func (s *Session) receive(data []byte) (msg []byte, done bool, err error) {
 		return nil, false, nil
 	}
 	if len(data) > s.fragmentSize {
-		// Apple seems to read the ATT_MTU as the size of one ATT packet
-		// (BtpSessionHandler.ts:264-275): three bytes over are accepted.
+		// Apple seems to read the ATT_MTU as the size of one ATT packet, by
+		// matter.js's comment
+		// (packages/protocol/src/ble/BtpSessionHandler.ts:264-275 at
+		// effbe2151): three bytes over are accepted.
 		if len(data) > s.fragmentSize+3 {
 			return nil, false, protocolError(fmt.Sprintf("a packet of %d bytes, segments have %d at most", len(data), s.fragmentSize))
 		}
@@ -653,8 +654,7 @@ func (s *Session) written(segment bool) {
 		// watchBLEPASE) until a secure session runs; a session over
 		// BLE is a commissioning one (a node with a fabric is never
 		// on the radio, ADR 0031), bounded from then on by the
-		// commissioning window and its fail-safe (review II,
-		// R2-P6-fsm-0212).
+		// commissioning window and its fail-safe.
 		s.idle.start()
 	}
 	// A message holds its place in the queue until its last segment is out.

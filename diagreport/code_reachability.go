@@ -3,10 +3,8 @@
 
 package diagreport
 
-// The reachability codes of the device side (notes/reads/2026-12-14-fact-reachability-report.md
-// §3.1 with the final names of §7.7): why an ecosystem shows this node as
-// "No response". [CodeHostNoIPv6] and [CodeMDNSSelfUnresolvable] serve
-// both roles.
+// The reachability codes of the device side: why an ecosystem shows this node as "No response".
+// [CodeHostNoIPv6] and [CodeMDNSSelfUnresolvable] serve both roles.
 const (
 	CodeFabricRemoved                    Code = "fabric-removed"
 	CodeFabricRolledBack                 Code = "fabric-rolled-back"
@@ -25,8 +23,8 @@ const (
 	CodeMDNSSelfUnresolvable             Code = "mdns-self-unresolvable"
 )
 
-// The reachability codes of the controller (fact note §3.2, §7.7): why a
-// commissioned node is unreachable or its reconnect hangs.
+// The reachability codes of the controller: why a commissioned node is
+// unreachable or its reconnect hangs.
 const (
 	CodePeerLeftFabric           Code = "peer-left-fabric"
 	CodePeerNotOnFabric          Code = "peer-not-on-fabric"
@@ -49,7 +47,7 @@ const (
 )
 
 // The reachability findings ([Finding] codes, not diagnoses): probe
-// results that stand beside a diagnosis (fact note §7.7).
+// results that stand beside a diagnosis.
 var reachabilityFindings = []Code{CodeIPv6LinkLocalOnly, CodeClockImplausible, CodeMDNSQueriesNotObservable}
 
 // The reachability report's guided steps.
@@ -88,7 +86,7 @@ var (
 )
 
 // likelyCodes are the verdicts stated as likely ([Diagnosis].Likely): each
-// rests on a correlation its signal does not prove (fact note §3, §7.6).
+// rests on a correlation its signal does not prove.
 var likelyCodes = map[Code]bool{
 	CodeControllerResolvingNotConnecting: true,
 	CodePeerNotAdvertising:               true,
@@ -262,8 +260,8 @@ func reachabilityCodes() []Code {
 }
 
 // NodeReachabilityCodes and ControllerReachabilityCodes are the
-// diagnoses each role's reachability classifier returns (fact note §7.7:
-// 16 and 17, sharing [CodeHostNoIPv6] and [CodeMDNSSelfUnresolvable]).
+// diagnoses each role's reachability classifier returns (16 and 17,
+// sharing [CodeHostNoIPv6] and [CodeMDNSSelfUnresolvable]).
 func NodeReachabilityCodes() []Code {
 	return []Code{
 		CodeFabricRemoved, CodeFabricRolledBack, CodeFabricNOCUpdated, CodeSigma1UnknownFabric,
@@ -275,8 +273,8 @@ func NodeReachabilityCodes() []Code {
 }
 
 // ControllerReachabilityCodes are the controller-side reachability codes:
-// the 17 of the fact note's §7.7, [CodeHostNoIPv6] and
-// [CodeMDNSSelfUnresolvable] shared with the node.
+// 17 of their own, [CodeHostNoIPv6] and [CodeMDNSSelfUnresolvable] shared
+// with the node.
 func ControllerReachabilityCodes() []Code {
 	return []Code{
 		CodePeerLeftFabric, CodePeerNotOnFabric, CodePeerClosedSession, CodePeerNotAdvertising,
@@ -287,6 +285,5 @@ func ControllerReachabilityCodes() []Code {
 }
 
 // ReachabilityFindingCodes are the codes a reachability report's
-// [Finding]s carry beside the diagnosis and not as one: the three
-// findings of fact note §7.7.
+// [Finding]s carry beside the diagnosis and not as one: three findings.
 func ReachabilityFindingCodes() []Code { return append([]Code(nil), reachabilityFindings...) }

@@ -16,8 +16,8 @@ import (
 // speak of "the host" instead.
 var hostWords = regexp.MustCompile(`\b(CCU|HM|HmIP|Homematic)\b`)
 
-// TestNoHostWording (review II, R2-P6-api-1215): no non-test file of the
-// package names one host's devices.
+// TestNoHostWording: no non-test file of the package names one host's
+// devices.
 func TestNoHostWording(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")

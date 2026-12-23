@@ -21,15 +21,14 @@ import (
 var quieterExceptions = map[string]string{}
 
 // TestQuieterServersReportAndQuiesce guards the throttled report of a
-// quieter attribute (R2-P5-apispec-03, F-db021da0-22): every server the
-// device kit builds with its defaults that serves a Q attribute of its
-// cluster's definition and is a contract.AttributeChangeNotifier is also a
+// quieter attribute: every server the device kit builds with its defaults
+// that serves a Q attribute of its cluster's definition and is a
+// contract.AttributeChangeNotifier is also a
 // contract.AttributeReportNotifier — so the bridge reports the attribute
-// through its throttle, not at every change — and a
-// contract.Lifecycle, so the throttle's deferred report ends with
-// the server. Each type is built with the values New requires of it
-// (device.InitialFor, decision 17); the walk moved here from
-// script/quiescecheck for them.
+// through its throttle, not at every change — and a contract.Lifecycle, so
+// the throttle's deferred report ends with the server. Each type is built
+// with the values New requires of it (device.InitialFor); the walk moved
+// here from script/quiescecheck for them.
 func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	t.Parallel()
 	seen := map[string]string{}

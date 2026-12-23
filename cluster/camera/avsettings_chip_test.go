@@ -4,14 +4,15 @@
 // CameraAvSettingsUserLevelManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-settings-user-level-management-server/tests/
 // TestCameraAvSettingsUserLevelManagementCluster.cpp by meaning, the
-// line numbers at 043d5633. chip's
-// fixture (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature with five presets on a delegate that
-// accepts everything (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
+// line numbers at 043d5633. chip's fixture
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature
+// with five presets on a delegate that accepts everything
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
 // MockCameraAvSettingsUserLevelManagementDelegate, here mockPTZ); chip's
 // HandleMPTZ… calls are the server's MatterInvoke, chip's
 // OnPhysicalMovementComplete the server's PhysicalMovementComplete, and a
-// Shutdown and Startup over the same storage a new server built from the
-// state the host persisted (cluster/camera doc, Persistence).
+// Shutdown and Startup over the same storage a new server built from the state
+// the host persisted (cluster/camera doc, Persistence).
 //
 // Not ported: the four TestMigrateCameraAvSettingsUserLevelManagementMigration
 // cases (TestCameraAvSettingsUserLevelManagementCluster.cpp:1251-1448, MigratesMPTZPositionTlv, MigratesMPTZPresetsTlv,
@@ -356,7 +357,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 
 // TestAvSettingsRules holds chip's rules no case of that file reaches
 // (CameraAvSettingsUserLevelManagementLogic.cpp at 043d5633): the feature
-// gates and limits of MPTZSetPosition (CameraAvSettingsUserLevelManagementLogic.cpp:739-786), BUSY while a
+// gates and limits of MPTZSetPosition (CameraAvSettingsUserLevelManagementLogic.cpp:727-789), BUSY while a
 // movement runs (CameraAvSettingsUserLevelManagementLogic.cpp:794), the clamp of MPTZRelativeMove (CameraAvSettingsUserLevelManagementLogic.cpp:855-863), the
 // preset id range and RESOURCE_EXHAUSTED (CameraAvSettingsUserLevelManagementLogic.cpp:1054, CameraAvSettingsUserLevelManagementLogic.cpp:1078), the next free
 // preset id (CameraAvSettingsUserLevelManagementLogic.cpp:599-635) and its start past a restored preset
@@ -424,7 +425,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	})
 	t.Run("a restored preset holds the next id", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) {
-			// Tilt and Zoom are mandatory with MTILT and MZOOM (R2-P6-par-1304).
+			// Tilt and Zoom are mandatory with MTILT and MZOOM.
 			cfg.MptzPresets = []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		})
 		if id := a.NextPresetID(); id != 2 {
@@ -449,9 +450,9 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 
 func ptr[T any](v T) *T { return &v }
 
-// TestAvSettingsHostSettersReturnTheirRefusal holds review finding #15:
-// an input a host setter cannot serve is its error, and changes nothing —
-// a position without its feature, a stream the camera does not know.
+// TestAvSettingsHostSettersReturnTheirRefusal: an input a host setter
+// cannot serve is its error, and changes nothing — a position without its
+// feature, a stream the camera does not know.
 func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.Features = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan })
@@ -483,12 +484,12 @@ func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	}
 }
 
-// TestUpdateStreamDecidesFoundInTheEdit holds the review of finding #15:
-// UpdateMoveCapableVideoStream decides whether the stream is known inside
-// the edit, as RemoveMoveCapableVideoStream does, so against a concurrent
-// removal it answers nil (it set the viewport) or ErrStreamNotFound (the
-// stream was gone) and never sets a removed stream. The race itself is not
-// forced; the test runs the two against each other under -race.
+// TestUpdateStreamDecidesFoundInTheEdit: UpdateMoveCapableVideoStream
+// decides whether the stream is known inside the edit, as
+// RemoveMoveCapableVideoStream does, so against a concurrent removal it
+// answers nil (it set the viewport) or ErrStreamNotFound (the stream was
+// gone) and never sets a removed stream. The race itself is not forced;
+// the test runs the two against each other under -race.
 func TestUpdateStreamDecidesFoundInTheEdit(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t)

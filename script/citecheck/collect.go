@@ -43,14 +43,14 @@ type citation struct {
 	Shas []string
 	// Server is set when the sentence names matterjs-server: the
 	// citation is then checked against MATTERJS_SERVER_DIR at the
-	// sentence's `at <sha>`, never against matter.js (brief M9-module §1).
+	// sentence's `at <sha>`, never against matter.js.
 	Server bool
 	// Bare is set for a bare line part (":441-443") that the sentence
 	// binds to the .ts file it names last before it without a line part
 	// ("<file> at <sha>: :441-443, :481-488"): Path is that file's, Text
 	// the part as written. It is checked like any citation but counted on its own and
 	// kept out of drift.json, the hard errors and the off-pin ratchet
-	// (R2-P6-test-3202, decision 123: printed, not ratcheted).
+	// (printed, not ratcheted).
 	Bare bool
 	// Chip is set for a connectedhomeip citation checked at the harness
 	// commit (chipcheck.go): its drift row names that tree.
@@ -73,8 +73,7 @@ var citeRE = regexp.MustCompile(`((?:[A-Za-z0-9_.@-]+/)*[A-Za-z0-9_.@-]*[A-Za-z0
 // of that file, checked like one written with the path — at the pin, or at
 // the commit its sentence names. An alias is defined where it is used: the
 // package doc of controller/attestation binds DAV to
-// DeviceAttestationValidator.ts (review II, phase 6b, the wave-4 boundary
-// read).
+// DeviceAttestationValidator.ts.
 var citeAliases = map[string]string{
 	"DAV": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
 }
@@ -116,12 +115,11 @@ var (
 	otherFileRE = regexp.MustCompile(`[A-Za-z0-9_-]\.(?:go|cpp|h|hpp|cc|py|yaml|xml|zap|json|md|mts)\b`)
 )
 
-// The chip citations the summary counts (decision 123): a file of a chip
-// language, with or without a line part, bound to connectedhomeip per Go
-// file (certification wave F1): a Go file with a sentence that names chip
-// or connectedhomeip beside such a file binds every such file its prose
-// names (a comment or a string literal), whatever its own sentence says.
-// The forms are the cite unit's (review II, phase 6b).
+// The chip citations the summary counts: a file of a chip language, with
+// or without a line part, bound to connectedhomeip per Go file: a Go file
+// with a sentence that names chip or connectedhomeip beside such a file
+// binds every such file its prose names (a comment or a string literal),
+// whatever its own sentence says. The forms are the cite unit's.
 var (
 	chipWordRE = regexp.MustCompile(`(?i)\b(chip|connectedhomeip)\b`)
 	chipFileRE = regexp.MustCompile(`(?:[A-Za-z0-9_.@-]+/)*[A-Za-z0-9_@-]+\.(?:cpp|h|hpp|cc|c|mm|py|yaml|gni|gn|zapt|zap|xml|java|kt|sh|txt|json|matter|ipp)(?::\d+(?:[-–]\d+)?)?`)
@@ -134,10 +132,9 @@ const serverName = "matterjs-server"
 
 // shaRE matches the forms in which a sentence names a commit: `at <sha>`
 // (or `at` before a backticked sha), a sha opening a parenthesis
-// ("(0ceb202d, packages/…)"), "matter.js <sha>" (R2-P6-test-3202 (b)), a
-// sha closing a parenthesis after a comma or semicolon ("(packages/…/,
-// 0ceb202d)"), "pin <sha>" and "HEAD <sha>" (Fable's wave-4 read, F3). Each
-// alternative has one group, the sha.
+// ("(0ceb202d, packages/…)"), "matter.js <sha>", a sha closing a
+// parenthesis after a comma or semicolon ("(packages/…/, 0ceb202d)"), "pin
+// <sha>" and "HEAD <sha>". Each alternative has one group, the sha.
 var shaRE = regexp.MustCompile("\\bat\\s+`?([0-9a-f]{7,40})`?(?:[^0-9A-Za-z]|$)" +
 	"|\\(`?([0-9a-f]{7,40})`?[,;)]" +
 	"|\\bmatter\\.js\\s+`?([0-9a-f]{7,40})`?(?:[^0-9A-Za-z]|$)" +
@@ -169,7 +166,7 @@ func shaSpans(text string) [][2]int {
 
 // mention is a reference the summary counts but the checker does not
 // check line by line: a .ts path named without a line, a bare line part
-// bound to no .ts file, or a chip citation (decision 123).
+// bound to no .ts file, or a chip citation.
 type mention struct {
 	File string
 	Line int
@@ -218,9 +215,8 @@ var (
 
 // segment is a run of text a sentence cannot cross: one paragraph of
 // consecutive full-line comments, or one line of anything else. lines[i]
-// is the Go line of text byte i,
-// offs[i] the offset of byte i in the file, -1 for a separator the join
-// put in.
+// is the Go line of text byte i, offs[i] the offset of byte i in the file, -1
+// for a separator the join put in.
 type segment struct {
 	text  string
 	lines []int

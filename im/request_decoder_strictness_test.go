@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -99,9 +99,9 @@ func encodeRequest(t *testing.T, fields []requestField, asList bool, subst uint8
 // structure for an array, an integer for a boolean, a boolean or a
 // 17-bit value for a 16-bit integer — is refused with the decoder's
 // sentinel, never read as a zero value; a profile-tagged member numbered
-// like a field is not that field (R2-P5-tmut-13). The fields the
-// decoders deliberately tolerate (EventFilters of the wrong type is
-// skipped) are not in the table.
+// like a field is not that field. The fields the decoders deliberately
+// tolerate (EventFilters of the wrong type is skipped) are not in the
+// table.
 func TestRequestDecodersRefuseWrongTypes(t *testing.T) {
 	t.Parallel()
 	msgs := []struct {
@@ -161,9 +161,8 @@ func TestRequestDecodersRefuseWrongTypes(t *testing.T) {
 			t.Errorf("%s as a list: err = %v, want %v", m.name, err, m.sentinel)
 		}
 		// A member without a context tag refuses the structure, as
-		// matter.js TlvObject (TlvObject.ts:212-213 at effbe2151; review
-		// II, R2-P6-wire-0504) — it is never read as the field of its
-		// number.
+		// matter.js TlvObject (TlvObject.ts:212-213 at effbe2151) — it is never
+		// read as the field of its number.
 		if err := m.decode(encodeWithProfileShadows(t, m.fields)); !errors.Is(err, m.sentinel) || !errors.Is(err, errNonContextMember) {
 			t.Errorf("%s with profile-tagged members numbered like its fields: err = %v, want %v (a non-context member)", m.name, err, m.sentinel)
 		}

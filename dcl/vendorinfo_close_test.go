@@ -12,10 +12,9 @@ import (
 	"time"
 )
 
-// TestVendorInfoCloseCancelsThePeriodicRefresh (review II,
-// R2-P6-conc-1906): a periodic refresh whose page the ledger holds open (a
-// request timeout of an hour) is cancelled by Close, which returns with
-// the request rather than after it.
+// TestVendorInfoCloseCancelsThePeriodicRefresh: a periodic refresh whose
+// page the ledger holds open (a request timeout of an hour) is cancelled
+// by Close, which returns with the request rather than after it.
 func TestVendorInfoCloseCancelsThePeriodicRefresh(t *testing.T) {
 	t.Parallel()
 	var periodic atomic.Bool

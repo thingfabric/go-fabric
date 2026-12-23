@@ -6,8 +6,7 @@
 // slogcheck holds the other half (slog.Default() only as the default of
 // a logger left nil); a configuration built without its Logger satisfies
 // that rule and still logs past the host's handler, level and
-// attributes — the gap review finding W4-g found in seven servers the
-// device layer built without the device's logger.
+// attributes.
 //
 // The rule runs on the type-checked tree (go/packages) over the module's
 // non-test Go files outside examples/ and script/; package main is exempt

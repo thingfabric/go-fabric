@@ -14,11 +14,11 @@ type pfGenerated struct{ Level uint16 }
 
 type pfForeign struct{ Level uint16 } // the generated names, by coincidence
 
-// TestPayloadFormIsJudgedByConstructionNotByName (A3 of the P2-H
-// post-read): the request gate and the response check judge a payload in
-// the definition's own generated form — the type its decoder returns — or
-// in the generated form a [DefinitionFormer] gives; a foreign type is not
-// judged, even when its Go field names match the definition's.
+// TestPayloadFormIsJudgedByConstructionNotByName: the request gate and
+// the response check judge a payload in the definition's own generated
+// form — the type its decoder returns — or in the generated form a
+// [DefinitionFormer] gives; a foreign type is not judged, even when its
+// Go field names match the definition's.
 func TestPayloadFormIsJudgedByConstructionNotByName(t *testing.T) {
 	t.Parallel()
 	fields := []spec.Field{{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}}

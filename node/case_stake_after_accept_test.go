@@ -17,8 +17,7 @@ import (
 // TestAnUnacceptedSigma1ClosesNoLiveSession: with every session id held by
 // a live session, a Sigma1 that does not start a handshake — it does not
 // even parse — closes none of them: the CASE responder stakes its session
-// id once a Sigma1 is accepted, not when its adapter is built (review II,
-// R2-P3-dr-dev-08).
+// id once a Sigma1 is accepted, not when its adapter is built.
 func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 	t.Parallel()
 	sessions := operational.NewManager()

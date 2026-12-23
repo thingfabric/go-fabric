@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -104,15 +104,15 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 	return b
 }
 
-// TestDecodeRefusesAFieldOfAnotherTypeOrWidth holds R2-P6-wire-0103: every
-// member of the certificate's TLV form is read with its type and its
-// width. An integer member carried as a string or a container, an
-// integer wider than its field, an octet-string member of another type,
-// the extensions as anything but a list, a basic-constraints that is not
-// a structure, an extended-key-usage that is not an array and an
-// extension other than a future extension given twice are refused —
-// before, each decoded with its value masked, read as 0 or the last one
-// kept. The control is the same certificate with the member well formed.
+// TestDecodeRefusesAFieldOfAnotherTypeOrWidth: every member of the
+// certificate's TLV form is read with its type and its width. An integer
+// member carried as a string or a container, an integer wider than its
+// field, an octet-string member of another type, the extensions as
+// anything but a list, a basic-constraints that is not a structure, an
+// extended-key-usage that is not an array and an extension other than a
+// future extension given twice are refused — before, each decoded with its
+// value masked, read as 0 or the last one kept. The control is the same
+// certificate with the member well formed.
 func TestDecodeRefusesAFieldOfAnotherTypeOrWidth(t *testing.T) {
 	t.Parallel()
 	if _, err := Decode(shapeCert(t, nil)); err != nil {

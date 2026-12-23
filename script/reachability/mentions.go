@@ -14,8 +14,7 @@ import (
 
 // This file is the text search of the two manual tools beside the analyzer,
 // crosscheck.go and whitelist_audit.go (both //go:build ignore, run as
-// `go run <tool>.go mentions.go`), kept here so that a test holds it
-// (R2-P6-test-2807).
+// `go run <tool>.go mentions.go`), kept here so that a test holds it.
 
 // skipWalkDir reports whether a walk of the module skips a directory: every
 // dot-directory (.git, and .claude, whose worktrees hold copies of the module

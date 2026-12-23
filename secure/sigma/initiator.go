@@ -34,7 +34,7 @@ var ErrUnexpectedSigma2Resume = errors.New("sigma: unexpected Sigma2_Resume")
 // derives the destination id from the Sigma1 random as Matter
 // §4.14.2.4 requires, offers resumption when it holds a record, and
 // binds the responder's NOC to the node and fabric it meant to reach.
-// There is no initiator without that binding (review wave B, #74).
+// There is no initiator without that binding.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:pair.
 type Initiator struct {
@@ -481,8 +481,8 @@ func (i *Initiator) SessionKeys() (SessionKeys, bool) {
 
 // InitiatorResult is what a finished initiator hands to the session layer.
 type InitiatorResult struct {
-	// Keys are the session keys. The initiator encrypts with I2RKey and
-	// decrypts with R2IKey.
+	// Keys are the session keys. I2RKey is for what this side sends,
+	// R2IKey for what it receives.
 	Keys SessionKeys
 	// PeerSessionID is the responder's session id (Sigma2 tag 2 or
 	// Sigma2_Resume tag 3).

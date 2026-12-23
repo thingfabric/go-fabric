@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package groups
 
@@ -81,10 +81,9 @@ func TestSenderWriteListChunked(t *testing.T) {
 	}
 }
 
-// TestSenderWriteRefusesAValueOfNoElement (review C-G2 M1): a value whose
-// EncodeTLV writes no element — a spec.Nullable of a map — is
-// im.ErrUnencodableValue, never a WriteRequest whose AttributeDataIB has
-// no Data.
+// TestSenderWriteRefusesAValueOfNoElement: a value whose EncodeTLV writes
+// no element — a spec.Nullable of a map — is im.ErrUnencodableValue,
+// never a WriteRequest whose AttributeDataIB has no Data.
 func TestSenderWriteRefusesAValueOfNoElement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

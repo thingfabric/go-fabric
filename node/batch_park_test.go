@@ -96,10 +96,9 @@ func parkForgetB(t *testing.T, n *node.Node, labels *failingLabelReads) error {
 	})
 }
 
-// TestParkedErasureIsAForgetInProgress (decision 726; Opus H1's probe): a
-// Forget whose batch's reassembly failed is recorded as a forget in
-// progress; Stop runs it once nothing is served, and a node made over the
-// same stores finds it done.
+// TestParkedErasureIsAForgetInProgress: a Forget whose batch's reassembly
+// failed is recorded as a forget in progress; Stop runs it once nothing
+// is served, and a node made over the same stores finds it done.
 func TestParkedErasureIsAForgetInProgress(t *testing.T) {
 	s := newParkStores()
 	labels := &failingLabelReads{}
@@ -126,9 +125,9 @@ func TestParkedErasureIsAForgetInProgress(t *testing.T) {
 	}
 }
 
-// TestParkedErasureWhileTheBridgeStops (decision 726): the batch's
-// reassembly fails because the node stops during fn — no store fault —
-// and the Forget's erasure still runs.
+// TestParkedErasureWhileTheBridgeStops: the batch's reassembly fails
+// because the node stops during fn — no store fault — and the Forget's
+// erasure still runs.
 func TestParkedErasureWhileTheBridgeStops(t *testing.T) {
 	s := newParkStores()
 	n := s.node(t, &failingLabelReads{}, "a", "b")
@@ -151,11 +150,10 @@ func TestParkedErasureWhileTheBridgeStops(t *testing.T) {
 	}
 }
 
-// TestParkedErasureSkippedAgainFinishesAtNextNew (decision 726): the
-// later batch heals the topology but cannot read b's reservation, so the
-// erasure is skipped — its error in that batch's Store, the erasure
-// parked again, its record kept; Stop cannot read it either; the next
-// New finishes it.
+// TestParkedErasureSkippedAgainFinishesAtNextNew: the later batch heals
+// the topology but cannot read b's reservation, so the erasure is
+// skipped — its error in that batch's Store, the erasure parked again,
+// its record kept; Stop cannot read it either; the next New finishes it.
 func TestParkedErasureSkippedAgainFinishesAtNextNew(t *testing.T) {
 	s := newParkStores()
 	labels := &failingLabelReads{}
@@ -192,8 +190,8 @@ func TestParkedErasureSkippedAgainFinishesAtNextNew(t *testing.T) {
 	}
 }
 
-// TestParkedErasureRecordGoesWithTheHeal (decision 726): the next batch
-// heals, erases b and drops the record of its forget in progress.
+// TestParkedErasureRecordGoesWithTheHeal: the next batch heals, erases
+// b and drops the record of its forget in progress.
 func TestParkedErasureRecordGoesWithTheHeal(t *testing.T) {
 	s := newParkStores()
 	labels := &failingLabelReads{}
@@ -210,10 +208,9 @@ func TestParkedErasureRecordGoesWithTheHeal(t *testing.T) {
 	}
 }
 
-// TestParkedErasureUnrecordedNamesTheForget (decision 726): when the
-// record cannot be written at parking, the failing batch names the
-// Forget, applied — the host makes it again; the parked erasure still
-// runs at the heal.
+// TestParkedErasureUnrecordedNamesTheForget: when the record cannot be
+// written at parking, the failing batch names the Forget, applied — the
+// host makes it again; the parked erasure still runs at the heal.
 func TestParkedErasureUnrecordedNamesTheForget(t *testing.T) {
 	s := newParkStores()
 	labels := &failingLabelReads{}
@@ -233,11 +230,11 @@ func TestParkedErasureUnrecordedNamesTheForget(t *testing.T) {
 	}
 }
 
-// TestRestoredEndpointsKeepTheTopologyBehind (Fable F2, Opus L3): a
-// concurrent reassembly that succeeds between a batch's failed one and
-// its restore of the endpoints it held back clears the failure record;
-// the restore records the topology behind again, so the next empty batch
-// serves them even when the parked erasure cannot be judged.
+// TestRestoredEndpointsKeepTheTopologyBehind: a concurrent reassembly
+// that succeeds between a batch's failed one and its restore of the
+// endpoints it held back clears the failure record; the restore records
+// the topology behind again, so the next empty batch serves them even
+// when the parked erasure cannot be judged.
 func TestRestoredEndpointsKeepTheTopologyBehind(t *testing.T) {
 	s := newParkStores()
 	s.creds.readKey = "endpoint_number_reserved.k"
@@ -271,9 +268,9 @@ func TestRestoredEndpointsKeepTheTopologyBehind(t *testing.T) {
 	}
 }
 
-// TestSameInstanceAddedAgainBeforeTheHeal (decision 727): a device removed
-// in a batch whose reassembly failed is still served and bound, so adding
-// the same instance again in the next batch is refused at the call with
+// TestSameInstanceAddedAgainBeforeTheHeal: a device removed in a batch
+// whose reassembly failed is still served and bound, so adding the same
+// instance again in the next batch is refused at the call with
 // device.ErrAddedElsewhere; that batch heals and unbinds it, and the one
 // after it adds it.
 func TestSameInstanceAddedAgainBeforeTheHeal(t *testing.T) {
@@ -299,10 +296,10 @@ func TestSameInstanceAddedAgainBeforeTheHeal(t *testing.T) {
 	}
 }
 
-// TestRetirePartitionErrorsArePlain (decision 725; Opus L1): a failed
-// reassembly of RetirePartition itself is a plain error and the next
-// empty batch heals it; the work a failed batch left that fails in
-// RetirePartition is returned plain too, never a *BatchError.
+// TestRetirePartitionErrorsArePlain: a failed reassembly of
+// RetirePartition itself is a plain error and the next empty batch
+// heals it; the work a failed batch left that fails in RetirePartition
+// is returned plain too, never a *BatchError.
 func TestRetirePartitionErrorsArePlain(t *testing.T) {
 	t.Run("own reassembly", func(t *testing.T) {
 		ctx := t.Context()
@@ -334,9 +331,9 @@ func TestRetirePartitionErrorsArePlain(t *testing.T) {
 	})
 }
 
-// TestCancelForgetErrorIsStore (Opus L1): the cancel of a forget in
-// progress for a key forgotten and added again in the batch is no call's
-// store work: its error is BatchError.Store.
+// TestCancelForgetErrorIsStore: the cancel of a forget in progress for a
+// key forgotten and added again in the batch is no call's store work:
+// its error is BatchError.Store.
 func TestCancelForgetErrorIsStore(t *testing.T) {
 	ctx := t.Context()
 	creds := &failingReadA9{Port: memstore.New(), fail: "aggregator.forget_pending"}
@@ -363,14 +360,14 @@ func TestCancelForgetErrorIsStore(t *testing.T) {
 	}
 }
 
-// TestParkedErasureRunsEveryRecordedKey (Fable R1, unit level): the run
-// of a parked erasure covers every key its record names, even one whose
-// reservation under the forgotten key is gone by the run. The store is
-// written directly to make the case: b's reservation grows to x between
-// the Forget's call and the parking (in the field an undone take's joined
-// reserve, refuseLateCollisionsLocked) and is released before the run (in
-// the field an Add of b in the next batch). Without the record's keys in
-// the op the run erased b alone and cleared the record with x unerased.
+// TestParkedErasureRunsEveryRecordedKey: the run of a parked erasure
+// covers every key its record names, even one whose reservation under the
+// forgotten key is gone by the run. The store is written directly to make
+// the case: b's reservation grows to x between the Forget's call and the
+// parking (in the field an undone take's joined reserve,
+// refuseLateCollisionsLocked) and is released before the run (in the
+// field an Add of b in the next batch). Without the record's keys in the
+// op the run erased b alone and cleared the record with x unerased.
 func TestParkedErasureRunsEveryRecordedKey(t *testing.T) {
 	ctx := t.Context()
 	s := newParkStores()
@@ -409,14 +406,13 @@ func TestParkedErasureRunsEveryRecordedKey(t *testing.T) {
 	}
 }
 
-// TestDeferredErasureIsJudgedWhenItRuns (decision 729, Fable L4): a
-// deferred erasure is judged with the batch that runs it, as within one
-// batch (decision 575). y serves owner's part key owner/light when
-// Forget(owner)'s reassembly fails; the next batch removes y, so when the
-// parked erasure runs nobody serves owner/light and it is erased with its
-// record. y, added again, gets its own number back, its part a new one —
-// not the outcome without the failure, where the erasure spares the
-// served part and y's Remove keeps its number.
+// TestDeferredErasureIsJudgedWhenItRuns: a deferred erasure is judged
+// with the batch that runs it, as within one batch. y serves owner's part
+// key owner/light when Forget(owner)'s reassembly fails; the next batch
+// removes y, so when the parked erasure runs nobody serves owner/light
+// and it is erased with its record. y, added again, gets its own number
+// back, its part a new one — not the outcome without the failure, where
+// the erasure spares the served part and y's Remove keeps its number.
 func TestDeferredErasureIsJudgedWhenItRuns(t *testing.T) {
 	ctx := t.Context()
 	const partKey = "owner/light"

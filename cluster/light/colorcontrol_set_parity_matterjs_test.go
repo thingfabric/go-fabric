@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -180,8 +180,8 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 // TestSetDuringATransition: a device-side colour during a transition is
 // stored at once — a Read returns it — but the transition goes on, its
 // next step overwrites the value and RemainingTime does not move, as
-// matter.js's next step overwrites an external write (Transitions.ts:455-534,
-// :537-574). The value is reported by the "Q" quieter rules, which a
+// matter.js's next `step` overwrites an external write (Transitions.ts:657-749,
+// :755-777). The value is reported by the "Q" quieter rules, which a
 // running transition throttles to once a second.
 func TestSetDuringATransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -259,11 +259,11 @@ func within(t *testing.T, what string, fn func()) {
 	}
 }
 
-// TestSetFromInsideTheWriter: brief AA's rule — the writer may call Set on
-// its own goroutine before it returns, from a command and from a
-// transition step, without blocking; the device's colour wins over the
-// one being written (the command answers SUCCESS), and a Set of the
-// colour being written is the device confirming it.
+// TestSetFromInsideTheWriter: the writer may call Set on its own goroutine
+// before it returns, from a command and from a transition step, without
+// blocking; the device's colour wins over the one being written (the
+// command answers SUCCESS), and a Set of the colour being written is the
+// device confirming it.
 func TestSetFromInsideTheWriter(t *testing.T) {
 	t.Run("from a command", func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, false)

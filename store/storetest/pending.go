@@ -172,8 +172,8 @@ func fabricsUpdateRollback(ctx context.Context, t *testing.T, p store.Port) {
 // fabricsUpdateRollbackEmptyKey: the empty key of a host's operational
 // keystore goes through an update and its rollback, sealed or clear, in
 // every direction — empty to empty, empty to a key, a key to empty — and
-// comes back as it was (review W2 B1: under a sealer the opened empty key
-// was nil and its write back failed private_key NOT NULL).
+// comes back as it was (under a sealer the opened empty key was nil and
+// its write back failed private_key NOT NULL).
 func fabricsUpdateRollbackEmptyKey(ctx context.Context, t *testing.T, p store.Port) {
 	for n, step := range []struct{ before, after []byte }{
 		{before: []byte{}, after: []byte{}},

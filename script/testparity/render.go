@@ -74,7 +74,7 @@ func matterjsIntro(snap *Snapshot) string {
 	b.WriteString("Out of the roots, each for its reason: `packages/matter.js` (the umbrella package and its legacy controller API,\n")
 	b.WriteString("MatterController and PairedNode, whose behaviour the protocol and node roots hold), `packages/nodejs-ws` (a WebSocket\n")
 	b.WriteString("transport the module does not have), `packages/testing` (matter.js's test harness) and `support/codegen` (its TypeScript\n")
-	b.WriteString("tooling). `packages/nodejs-ble/test` is in the roots since phase 39: its channel's BTP renegotiation is ported.\n")
+	b.WriteString("tooling). `packages/nodejs-ble/test` is in the roots: its channel's BTP renegotiation is ported.\n")
 	return b.String()
 }
 
@@ -83,7 +83,8 @@ func serverIntro(snap *Snapshot) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "matterjs-server commit `%s` (`matterjsServerCommit`): the %d test files of the parts the module ports\n",
 		snap.Commit, len(snap.Files))
-	b.WriteString("from it ahead of matter.js — its camera stream management (phase 37). A test of its WebSocket server rather than\n")
+	b.WriteString("from it ahead of matter.js — its network topology (issue 380) and its camera stream management.\n")
+	b.WriteString("A test of its WebSocket server rather than\n")
 	b.WriteString("of the behaviour the module takes is `excluded` with class `host-server`: go-fabric-server's.\n")
 	return b.String()
 }

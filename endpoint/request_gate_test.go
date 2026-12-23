@@ -61,8 +61,8 @@ type fanState struct{}
 func (fanState) FanState(context.Context) fandef.State                { return fandef.State{} }
 func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
-// TestRequestGateReachesEveryServer (decision 339): the one request gate
-// sits in the dispatcher in front of every server a wire command reaches
+// TestRequestGateReachesEveryServer: the one request gate sits in the
+// dispatcher in front of every server a wire command reaches
 // ([requestHeld], matter.js ProtocolService.ts:340-343, :664-698 at
 // effbe2151), so the servers that ran no gate of their own before — the
 // specserver.HostHandlers-based self-held servers and the hand-written
@@ -71,7 +71,7 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // their handler runs. judged states whether the gate judges the payload
 // (refuses it or logs a warning): a request in the definition's generated
 // form is judged; a server's own form is not judged, whatever its Go field
-// names (A3 of the P2-H post-read: no judgement by matching names).
+// names (no judgement by matching names).
 func TestRequestGateReachesEveryServer(t *testing.T) {
 	newOr := func(srv contract.ClusterServer, err error) contract.ClusterServer {
 		t.Helper()

@@ -14,9 +14,9 @@ import (
 // view whose NetworkCommissioning FeatureMap has not arrived answers the
 // network-interface conditions as unknown, not false, so a requirement
 // whose conformance names one — here a synthetic server mandated by
-// "!Ethernet" — is not judged; once the FeatureMap arrives it is (review
-// II, R2-P6-err-0661). Before, Ethernet read as false and the requirement
-// was judged on data the view did not have.
+// "!Ethernet" — is not judged; once the FeatureMap arrives it is. Before,
+// Ethernet read as false and the requirement was judged on data the view
+// did not have.
 func TestUnknownNetworkCommissioningFeaturesLeaveInterfacesUnknown(t *testing.T) {
 	t.Parallel()
 	const wiredID, switchID uint32 = 0x7ff3, 0xfff1_0010

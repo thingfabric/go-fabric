@@ -180,11 +180,10 @@ func (r *attemptRig) entryStatus() (*mattercore.OTAUpdateStatus, bool) {
 	return q[0].LastProgressStatus, true
 }
 
-// TestManagerConsentRemovalEndsTheApplyRightParity is F-b25ed960-57 (C-24):
-// removeConsent takes the apply right of the offers of the peer
-// (SoftwareUpdateManager.ts:1670-1692 at effbe2151), so the apply under the
-// token is refused (:1967-1971 → :1952-1954) — unless the attempt already
-// applies (:1967).
+// TestManagerConsentRemovalEndsTheApplyRightParity: removeConsent takes the
+// apply right of the offers of the peer (SoftwareUpdateManager.ts:1670-1692
+// at effbe2151), so the apply under the token is refused (:1967-1971 →
+// :1952-1954) — unless the attempt already applies (:1967).
 func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses the version of its update token once the consent is removed without a queued update", func(t *testing.T) {
@@ -219,15 +218,15 @@ func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 	})
 }
 
-// TestManagerAdmissionFailsAnAppliedUpdateParity is admission row 2 (C-25): a
-// query without a transfer from a requestor whose answered attempt, linked to
-// its queued update, is Applying, reporting a version below the update's
-// target, fails the update (SoftwareUpdateManager.ts:1848-1862 at effbe2151);
-// a stale Applying attempt — past its apply delay and the progress timeout —
-// only ends and resets it (row 0, SoftwareUpdateManager.ts:1831-1838). Either
-// way the admitted query's offer of the target is answered and links the
-// update again: the failure took neither the consent nor the entry, and the
-// list shows the update as long as the node goes on by itself
+// TestManagerAdmissionFailsAnAppliedUpdateParity is admission row 2: a query
+// without a transfer from a requestor whose answered attempt, linked to its
+// queued update, is Applying, reporting a version below the update's target,
+// fails the update (SoftwareUpdateManager.ts:1848-1862 at effbe2151); a stale
+// Applying attempt — past its apply delay and the progress timeout — only
+// ends and resets it (row 0, SoftwareUpdateManager.ts:1831-1838). Either way
+// the admitted query's offer of the target is answered and links the update
+// again: the failure took neither the consent nor the entry, and the list
+// shows the update as long as the node goes on by itself
 // (SoftwareUpdateManager.ts:388-391, SoftwareUpdateManager.ts:2099-2103).
 func TestManagerAdmissionFailsAnAppliedUpdateParity(t *testing.T) {
 	t.Parallel()
@@ -265,7 +264,7 @@ func TestManagerAdmissionFailsAnAppliedUpdateParity(t *testing.T) {
 	}
 }
 
-// TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity (C-25): a query
+// TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity: a query
 // admitted for the requestor's restart — its transfer on an older session
 // cancelled — suppresses the node's next start-up report on the query's
 // session only while the peer has a queued update
@@ -361,13 +360,13 @@ func TestManagerUpdateAppliedBranchesParity(t *testing.T) {
 	})
 }
 
-// TestManagerAttemptsUnderTheManagerLock (decision 292 (b), W3): the
-// attempts have no lock of their own beyond their fields', so every path
-// that changes them holds the manager's lock. This runs the provider's
-// queries, applies and notifications, RemoveConsent and AddUpdateConsent,
-// the fabric removal, the node's removal and the queue's runs against each
-// other; the transfer listeners are not in the mix (no transfer runs — the
-// BDX listeners report outside the responder's lock, through the same
+// TestManagerAttemptsUnderTheManagerLock: the attempts have no lock of
+// their own beyond their fields', so every path that changes them holds
+// the manager's lock. This runs the provider's queries, applies and
+// notifications, RemoveConsent and AddUpdateConsent, the fabric removal,
+// the node's removal and the queue's runs against each other; the transfer
+// listeners are not in the mix (no transfer runs — the BDX listeners
+// report outside the responder's lock, through the same
 // ReportAttemptStatus the queries use). Run under -race, a path that does
 // not hold the lock is a reported race; the outcome of the interleaving is
 // not asserted.
@@ -406,10 +405,10 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 	wg.Wait()
 }
 
-// TestManagerQueueRunWithAnUpdateInProgress (F-b25ed960-C1): the queue run
-// reads the transfer of an entry in progress with m.mu held, so it reads
-// the BDX responder without taking m.mu again. Before, it called
-// bdxResponder, which locks m.mu whether or not SetBDX ran (5aaabb82
+// TestManagerQueueRunWithAnUpdateInProgress: the queue run reads the
+// transfer of an entry in progress with m.mu held, so it reads the BDX
+// responder without taking m.mu again. Before, it called bdxResponder,
+// which locks m.mu whether or not SetBDX ran (5aaabb82
 // manager.go:543-547), and the run deadlocked on the first entry in
 // progress whenever the bdxSession test seam was unset — every production
 // run.
@@ -482,10 +481,10 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 			t.Errorf("attempt %s ended %v, want Cancelled and ended", a.Status(), a.Ended())
 		}
 	})
-	// C-31: only an attempt that applies fails at a startUp below the
-	// target (SoftwareUpdateManager.ts:1063 at effbe2151); one that waits for
-	// its apply takes the reset path — the entry unlinked and kept queued,
-	// the attempt left running, no updateFailed (:1082-1087).
+	// Only an attempt that applies fails at a startUp below the target
+	// (SoftwareUpdateManager.ts:1063 at effbe2151); one that waits for its
+	// apply takes the reset path — the entry unlinked and kept queued, the
+	// attempt left running, no updateFailed (:1082-1087).
 	t.Run("keeps an update whose attempt waits for its apply at a startUp below the target", func(t *testing.T) {
 		t.Parallel()
 		r := newAttemptRig(t)
@@ -514,10 +513,10 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 	})
 }
 
-// TestManagerConsentRemovalKeepsAnApplyingUpdate (C-23, review M2): an
-// update whose attempt applies is not cancelled by the removal of its
-// consent (SoftwareUpdateManager.ts:1700 at effbe2151 reads the status the
-// entry shows).
+// TestManagerConsentRemovalKeepsAnApplyingUpdate: an update whose attempt
+// applies is not cancelled by the removal of its consent
+// (SoftwareUpdateManager.ts:1700 at effbe2151 reads the status the entry
+// shows).
 func TestManagerConsentRemovalKeepsAnApplyingUpdate(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

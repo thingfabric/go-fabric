@@ -18,7 +18,7 @@ import (
 // authenticates no group message. Its keys are the CASE destination
 // identifier's: the responder matches a Sigma1 against every key of key
 // set 0 (Fabric.ts:403-408 destinationIdsFor), the initiator uses the
-// second-newest of three, else the only one (KeySets.ts:113-121
+// second-newest of three, else the first (KeySets.ts:113-121
 // currentKeyForId). The Go manager holds it apart from the
 // operational key sets, as fabricGroups.ipk.
 
@@ -75,7 +75,7 @@ func (m *Manager) IPKKeys(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 // CurrentIPK returns the operational key of key set 0 an initiator uses
 // for the CASE destination identifier: the second-newest of three, else
-// the only one (matter.js Fabric.currentDestinationIdFor, Fabric.ts:395-397,
+// the first (matter.js Fabric.currentDestinationIdFor, Fabric.ts:395-397,
 // KeySets.ts:113-121). [ErrNoKey] when the fabric has no key set 0,
 // [ErrNoFabric] for an unknown fabric.
 func (m *Manager) CurrentIPK(ctx context.Context, fabricIndex datatype.FabricIndex) ([]byte, error) {

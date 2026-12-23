@@ -222,7 +222,7 @@ var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selec
 // change events, served with a fault port: matter.js serves the three
 // optional attributes once they are enabled and emits each list's change
 // event from its $Changed reactor (GeneralDiagnosticsServer.ts:173-177,
-// :296-411 at effbe2151).
+// :300-412 at effbe2151).
 var (
 	gendiagFaultAttrs = []datatype.AttributeID{
 		gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults,
@@ -516,7 +516,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// [GeneralDiagnosticsConfig].RebootCount; 0 when persistence is
 		// not wired, as matter.js starts an unset RebootCount at 0 and
 		// counts the later boots (GeneralDiagnosticsServer.ts:159-163 at
-		// effbe2151; W3-clucore-11).
+		// effbe2151).
 		return g.rebootCount, true
 	case gendiagAttrUpTime:
 		return uint64(g.upTime().Seconds()), true
@@ -528,14 +528,12 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		return uint32(total / time.Hour), true //nolint:gosec // 2^32 hours is ~490,000 years
 	// BootReason / ActiveHardwareFaults / ActiveRadioFaults /
 	// ActiveNetworkFaults are OPTIONAL on GeneralDiagnostics. matter.js's
-	// `examples/device-bridge-onoff` Sample (Apple-pair-success byte-
-	// dump) does NOT emit these four — Apple's MTRDevice-
-	// Cache appears to treat the presence of empty fault-list arrays
-	// as "unexpected schema" and refuses to persist the cluster.
-	// BootReason still surfaces via the §11.12.8.4 BootReason event
-	// (id 0x0000) on Subscribe-Initial, which Apple parses into
-	// `estimated start time forward to ...`. The attribute itself is
-	// not needed when the event flows.
+	// `examples/device-bridge-onoff` sample does NOT emit these four, and in 21
+	// logged pairings Apple Home did not ask for the BootReason attribute
+	// (notes/parity/by_design.md, L1-D06). That empty fault lists keep it from
+	// storing the cluster is assumed. BootReason still surfaces via the
+	// §11.12.8.4 BootReason event (id 0x0000) on Subscribe-Initial. The
+	// attribute itself is not needed when the event flows.
 	case gendiagAttrBootReason:
 		return nil, false
 	case gendiagAttrActiveHardwareFaults, gendiagAttrActiveRadioFaults, gendiagAttrActiveNetworkFaults:
@@ -883,7 +881,7 @@ func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, com
 //
 // The description's Reportable returns the attributes that move: UpTime,
 // RebootCount and TotalOperationalHours. BootReason was listed although
-// MatterRead does not serve it (W3-clucore-11).
+// MatterRead does not serve it.
 func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
 	d := g.def().MatterDescribe()
 	d.ID = gendiagClusterID
@@ -1239,7 +1237,7 @@ func (g *GeneralDiagnostics) attachFaults(ctx context.Context, src contract.Faul
 	g.mu.Unlock()
 	// Subscribe, then read: a change before the read is in the read, one
 	// after it signals the worker — read first, a change between the two
-	// would be neither (review II, R2-P1-core-09).
+	// would be neither.
 	w := &faultsWorker{signal: make(chan struct{}, 1), done: make(chan struct{}), exited: make(chan struct{})}
 	off := src.OnMatterValueChanged(w.notify)
 	lists := g.faultListsOf(src.MatterActiveFaults(ctx))

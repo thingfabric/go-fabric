@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -140,7 +140,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 		t.Fatalf("MaxNetworks written: %v, want UNSUPPORTED_WRITE", err)
 	}
 	// A refusal the definition does not judge is still the server's
-	// "read-only" (G2-10): UNSUPPORTED_WRITE, never FAILURE.
+	// "read-only": UNSUPPORTED_WRITE, never FAILURE.
 	if got := specserver.StatusOf(refusedWrite(errors.New("core: read-only"), nil)); got != contract.StatusUnsupportedWrite {
 		t.Fatalf("an unjudged refusal answers %v, want UNSUPPORTED_WRITE", got)
 	}

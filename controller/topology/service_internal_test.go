@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package topology
 
@@ -145,11 +145,11 @@ func TestServiceDebounce(t *testing.T) {
 	h.want(1, "an identical graph")
 }
 
-// TestServiceDebounceBoundsABurst (review II, R2-P6-fsm-2314): changes
-// that keep coming faster than the debounce do not hold the rebuild off:
-// it runs at the latest maxDebounceBursts debounces after the burst's
-// first change, and the next change starts a new burst. Before, every
-// change restarted the debounce, and only the periodic rebuild ran.
+// TestServiceDebounceBoundsABurst: changes that keep coming faster than
+// the debounce do not hold the rebuild off: it runs at the latest
+// maxDebounceBursts debounces after the burst's first change, and the
+// next change starts a new burst. Before, every change restarted the
+// debounce, and only the periodic rebuild ran.
 func TestServiceDebounceBoundsABurst(t *testing.T) {
 	h := newHarness(t, Config{Debounce: 10 * time.Millisecond}, router(1, 1024))
 	for range 7 { // 0, 8, … 48 ms: every change within the debounce of the one before
@@ -804,13 +804,13 @@ func (m *gateMember) image() (Image, bool) {
 
 func (*gateMember) read(context.Context, []client.AttributePath) error { return nil }
 
-// TestServiceOverlappingRebuildsKeepTheNewerGraph (go-fabric#676,
-// adpt-43): a rebuild whose build began before a change cannot announce
-// its older graph after a newer rebuild: every build runs under the emit
-// lock, so the newer rebuild builds after the older one emitted, and the
-// graph told last is the newer one. Before, the build ran outside the
-// lock, and the older rebuild, released after the newer one emitted, set
-// the gate back to the older graph.
+// TestServiceOverlappingRebuildsKeepTheNewerGraph (go-fabric#676): a
+// rebuild whose build began before a change cannot announce its older
+// graph after a newer rebuild: every build runs under the emit lock, so
+// the newer rebuild builds after the older one emitted, and the graph
+// told last is the newer one. Before, the build ran outside the lock,
+// and the older rebuild, released after the newer one emitted, set the
+// gate back to the older graph.
 func TestServiceOverlappingRebuildsKeepTheNewerGraph(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
 	old := &gateMember{img: router(1, 1024), reached: make(chan struct{}), hold: make(chan struct{})}

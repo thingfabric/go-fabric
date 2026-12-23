@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -317,7 +317,7 @@ func TestEventReport_Marshal_DataIB(t *testing.T) {
 //	tag 7  Data                       (TlvAny, optional)
 //
 // The test feeds an EventReport with a non-null payload and walks the
-// inner EventDataIB; every tag we encounter MUST be in the spec set.
+// inner EventDataIB; every tag we encounter must be in the spec set.
 // Specifically:
 //   - tag 7 carries the data — never 5 (DeltaEpoch).
 //   - EventNumber and EpochTimestamp go out at the smallest fitting
@@ -499,7 +499,7 @@ func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 
 // TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath mirrors matter.js
 // packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at effbe2151
-// (#3988, Matter §8.9.3.4): an EventDataIB path MUST NOT carry
+// (#3988, Matter §8.9.3.4): an EventDataIB path must not carry
 // tagEventPathIsUrgent (context tag 4) even when Path.IsUrgent=true on the
 // EventReport. IsUrgent is a SubscribeRequest path qualifier; it is deleted
 // before the data path is encoded so the controller's EventDataIB decoder

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -172,14 +172,13 @@ func TestRingLogs(t *testing.T) {
 	}
 }
 
-// TestRingLogsCarryNoPeerDetail (review II, R2-C2-sec-2451): the log a
-// controller retrieves with RetrieveLogsRequest — Operate on any fabric —
-// carries no peer address and no session id. The ring records every
-// fabric's and every PASE peer's sessions and pairing attempts and its
-// events name no fabric, so those details would show one fabric's
-// subject another fabric's controllers and commissioners on no fabric.
-// The event's time, kind and message stay, and so do the node-scoped
-// details (the PASE lockout's).
+// TestRingLogsCarryNoPeerDetail: the log a controller retrieves with
+// RetrieveLogsRequest — Operate on any fabric — carries no peer address
+// and no session id. The ring records every fabric's and every PASE
+// peer's sessions and pairing attempts and its events name no fabric, so
+// those details would show one fabric's subject another fabric's
+// controllers and commissioners on no fabric. The event's time, kind and
+// message stay, and so do the node-scoped details (the PASE lockout's).
 func TestRingLogsCarryNoPeerDetail(t *testing.T) {
 	t.Parallel()
 	ring := diagevent.NewRing(8)
@@ -206,12 +205,12 @@ func TestRingLogsCarryNoPeerDetail(t *testing.T) {
 	}
 }
 
-// TestRingLogsServeTheAccessingFabricsOwnSessions (review II,
-// R2-C2-sec-2451, owner decision 524): a session event the bridge stamped
-// with its fabric ("fabric_index") shows the accessing fabric's own
-// controller its peer address and session id; another fabric's event, an
-// event with no fabric (a PASE commissioner's) and every event read with
-// no accessing fabric or fabric 0 (a PASE session) keep them out.
+// TestRingLogsServeTheAccessingFabricsOwnSessions: a session event the
+// bridge stamped with its fabric ("fabric_index") shows the accessing
+// fabric's own controller its peer address and session id; another
+// fabric's event, an event with no fabric (a PASE commissioner's) and
+// every event read with no accessing fabric or fabric 0 (a PASE session)
+// keep them out.
 func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 	t.Parallel()
 	ring := diagevent.NewRing(8)

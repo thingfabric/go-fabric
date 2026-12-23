@@ -26,10 +26,10 @@ const (
 )
 
 // cameraClassifier reads [KindCamera] reports: a pure mapping from the
-// module's typed start failures and end causes (fact note §E: every
-// failure class the reference distinguishes has a typed counterpart),
-// the recorder's own signalling timer, and the host's section for ICE and
-// media, which the module does not see (§B.4).
+// module's typed start failures and end causes (every failure class the
+// reference distinguishes has a typed counterpart), the recorder's own
+// signalling timer, and the host's section for ICE and media, which the
+// module does not see (§B.4).
 type cameraClassifier struct{}
 
 func (cameraClassifier) Kind() Kind { return KindCamera }

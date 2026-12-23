@@ -78,11 +78,10 @@ func (in ReportInput) Render() string {
 		p("| %s | %d | %s |\n", k, in.Result.NotCompared[k], esc(notCarried[k]))
 	}
 
-	p("\n### Provisional clusters\n\nCHIP marks these cluster ids provisional. A certification run rejects a provisional " +
-		"cluster on a device under test (`device_conformance_tests.py` `check_conformance`), whatever the snapshot says.\n\n")
-	for _, name := range in.Result.Provisional {
-		p("- %s\n", name)
-	}
+	p("\n### Provisional clusters\n\nCHIP marks %d cluster ids provisional. A certification run rejects a provisional "+
+		"cluster on a device under test (`device_conformance_tests.py` `check_conformance`), whatever the snapshot says. "+
+		"The names are CHIP's list and are not repeated here; `TestChipDataModelCrosscheck` logs them.\n",
+		len(in.Result.Provisional))
 
 	for _, ct := range classTitles {
 		var rows []int

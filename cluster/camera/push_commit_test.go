@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestPushDeallocatesTheConnectionItCouldNotStore (R2-C2-err-1602): the
-// port allocated the transport, CurrentConnections refused the entry, so
-// the server deallocates it at the port before it answers FAILURE — no
-// controller can deallocate a connection the table does not hold.
+// TestPushDeallocatesTheConnectionItCouldNotStore: the port allocated
+// the transport, CurrentConnections refused the entry, so the server
+// deallocates it at the port before it answers FAILURE — no controller
+// can deallocate a connection the table does not hold.
 func TestPushDeallocatesTheConnectionItCouldNotStore(t *testing.T) {
 	t.Parallel()
 	p, m := newPush(t)

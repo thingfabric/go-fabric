@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
 // White-box reproducers for the wrong-passcode PASE brute-force gap: a
 // Pake3 key-confirmation mismatch (the on-wire symptom of a wrong
-// setup passcode) MUST count toward the PASE brute-force cap, exactly
+// setup passcode) must count toward the PASE brute-force cap, exactly
 // as matter.js counts every PASE pairing failure that established no session
 // toward the cap of the window (packages/protocol/src/session/pase/
 // PaseServer.ts:102-103, :118-120, :185-188 at effbe2151). Previously the
@@ -249,8 +249,8 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 // TestPaseAdapter_TheCallbackOwnsKe: the shared secret the adapter hands
 // its callback is the callback's to overwrite — the adapter does not read
 // it again, and a later handshake on the same adapter is not built on the
-// overwritten bytes (review II, W1-sec-05: the node facade overwrites Ke
-// once the session's keys are derived).
+// overwritten bytes (the node facade overwrites Ke once the session's
+// keys are derived).
 func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})

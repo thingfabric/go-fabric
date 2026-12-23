@@ -28,8 +28,8 @@ func (a *slowReannouncer) ServiceDisconnected(string, string) {
 }
 
 // TestStopWaitsForTheSessionReannounce pins the bridge as the owner of
-// the session re-announce goroutine (G1-14, ADR 0026 P5): Stop returns
-// only after the event returned, before the advertiser closes.
+// the session re-announce goroutine (ADR 0026 P5): Stop returns only
+// after the event returned, before the advertiser closes.
 func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

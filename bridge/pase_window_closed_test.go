@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -19,9 +19,8 @@ import (
 // without one, or none attached — is answered with a failure report
 // (GeneralFailure, InvalidParameter) and begins nothing: no claim, no
 // counted failure. matter.js sends InvalidParam when no PASE server is set
-// (SecureChannelProtocol.ts:122-128 at effbe2151; review II, owner decision
-// 97). The control: an acceptor attached while the window is closed runs the
-// handshake.
+// (SecureChannelProtocol.ts:122-128 at effbe2151). The control: an acceptor
+// attached while the window is closed runs the handshake.
 func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 	t.Parallel()
 	request := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, 32))

@@ -122,7 +122,7 @@ func (w WriteStatuses) Err() error {
 // ErrMalformedRequest is a request matter.js refuses to formulate —
 // MalformedRequestError (action/request/MalformedRequestError.ts) — and a
 // timed request with a negative TimedTimeout, which this module refuses
-// the same way (review II, R2-P6-err-2154).
+// the same way.
 var ErrMalformedRequest = errors.New("interaction: malformed request")
 
 // Write writes attributes on a fresh exchange. Mirrors matter.js
@@ -162,7 +162,7 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     an empty result (ClientInteraction.ts:455-457).
 //
 // With a tracer the write is a matter.im.write client span; its paths are
-// the caller's writes (concept v16 §E).
+// the caller's writes.
 func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (_ WriteStatuses, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMWrite, contract.SpanClient)
 	defer func() { endClient(sp, err) }()
@@ -181,10 +181,9 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 	// TCP session takes larger messages — chosen by the exchange, not the
 	// provider's newest session. Mirrors matter.js
 	// InteractionMessenger.ts:1444 (`const { maxPayloadSize } =
-	// this.exchange`) (W4-ctlim-08).
-	// The flags are decided once, before the write is chunked: the chunk
-	// sizes and every chunk's bytes use the same encoding (matter.js
-	// InteractionMessenger.ts:1348-1349 at effbe2151).
+	// this.exchange`). The flags are decided once, before the write is
+	// chunked: the chunk sizes and every chunk's bytes use the same
+	// encoding (matter.js InteractionMessenger.ts:1348-1349 at effbe2151).
 	how := m.requestEncoding(opts.OmitFalseFlags)
 	chunks, err := chunkWrite(req, m.x.Session().MaxPayloadSize(), how)
 	if err != nil {
@@ -316,7 +315,7 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 		}
 		// An attribute with the timed access quality makes the write timed.
 		// Mirrors matter.js Write.ts:195 (result.timedRequest ||=
-		// attribute.schema.effectiveAccess.timed === true) (W4-ctlim-02).
+		// attribute.schema.effectiveAccess.timed === true).
 		if isTimedWrite(w.Path.Cluster, w.Path.Attribute) {
 			req.TimedRequest = true
 		}

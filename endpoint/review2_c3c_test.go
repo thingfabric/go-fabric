@@ -51,13 +51,12 @@ func endpointByKey(t *testing.T, topo *Topology, key SourceKey) *Endpoint {
 	return nil
 }
 
-// TestSoilLastReadingSurvivesAMaterialisation (R2-C2-store-1453, decision
-// 526): SoilMeasurement's last reading inside the limits lives in the
-// server instance, and the endpoint keeps that instance across every
-// ClusterServers call and reassembly for as long as the endpoint and its
-// source stay — a reading outside the limits then reads the previous one,
-// not null. The kept instance goes with the endpoint, and a new source gets
-// a new one.
+// TestSoilLastReadingSurvivesAMaterialisation: SoilMeasurement's last
+// reading inside the limits lives in the server instance, and the endpoint
+// keeps that instance across every ClusterServers call and reassembly for
+// as long as the endpoint and its source stay — a reading outside the
+// limits then reads the previous one, not null. The kept instance goes with
+// the endpoint, and a new source gets a new one.
 func TestSoilLastReadingSurvivesAMaterialisation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

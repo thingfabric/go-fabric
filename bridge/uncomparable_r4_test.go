@@ -13,16 +13,16 @@ import (
 
 // ifaceNotifier is a notifier and quiescing server whose type is
 // comparable but whose value is not when meta holds a slice: == on it, or
-// a map key, panics (review II, R4-api-4753, decision 618).
+// a map key, panics.
 type ifaceNotifier struct {
 	meta any
 }
 
 func (ifaceNotifier) OnMatterValueChanged(func(context.Context)) func() { return func() {} }
 
-// TestSameNotifierJudgesTheValue (review II, R4-api-4753, decision 618):
-// a notifier of a comparable type whose value cannot be compared is never
-// the same as another, and judging it does not panic.
+// TestSameNotifierJudgesTheValue: a notifier of a comparable type whose
+// value cannot be compared is never the same as another, and judging it
+// does not panic.
 func TestSameNotifierJudgesTheValue(t *testing.T) {
 	t.Parallel()
 	a := ifaceNotifier{meta: []string{"host"}}
@@ -43,9 +43,9 @@ func TestSameNotifierJudgesTheValue(t *testing.T) {
 	}
 }
 
-// TestReconciledLeavesOutAValueThatCannotBeCompared (review II,
-// R4-api-4753, decision 618): reconciled lists no server whose value
-// cannot be a map key, so reconcileQuiescers does not panic on it.
+// TestReconciledLeavesOutAValueThatCannotBeCompared: reconciled lists
+// no server whose value cannot be a map key, so reconcileQuiescers does
+// not panic on it.
 func TestReconciledLeavesOutAValueThatCannotBeCompared(t *testing.T) {
 	t.Parallel()
 	root := &endpoint.Endpoint{ID: 0}

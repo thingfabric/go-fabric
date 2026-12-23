@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -556,7 +556,7 @@ func (r *rtcRun) connects(offers bool) func(context.Context, string) (promptAnsw
 // connect trades descriptions and candidates until the connection stands.
 // settled reports that the camera's answer had to be given a DTLS role: an
 // answer may not leave it open (RFC 8842 §5.3), chip's camera does, and
-// libdatachannel refuses such an answer (webrtc-peer.ts:93-115, which names
+// libdatachannel refuses such an answer (webrtc-peer.ts:87-97, which names
 // connectedhomeip issue 74310).
 func (r *rtcRun) connect(ctx context.Context, s *camera.Session, offers bool) (settled bool, err error) {
 	var early []wrdef.ICECandidateStruct

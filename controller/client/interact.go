@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/node/client/ClientNodeInteraction.ts (matter.js) — pin lifts are followed function by function.
+
 package client
 
 import (
@@ -107,7 +109,7 @@ func (n *Node) holdICD(ctx context.Context) error {
 	return n.icd.hold(ctx)
 }
 
-// noteICDActive records the peer's answer (NodeSession.ts:278-283).
+// noteICDActive records the peer's answer (NodeSession.ts:367-372).
 func (n *Node) noteICDActive() {
 	if n.icd != nil {
 		n.icd.noteActive()
@@ -123,9 +125,10 @@ func (n *Node) noteICDActive() {
 // report is applied to the image before req.Updated sees it (:147-159),
 // its store writes and hooks on the node's job queue, off the report's
 // exchange (ClientStructure.ts:431-453); a sustained subscription's
-// re-subscriptions send the versions then current (:161-168) and the
-// event minimum past the highest event it delivered itself, the
-// request's own event filters until then (SustainedSubscription.ts:379-384).
+// re-subscriptions send the versions then current
+// (ClientNodeInteraction.ts:161-168) and the event minimum past the highest
+// event it delivered itself, the request's own event filters until then
+// (SustainedSubscription.ts:379-384).
 //
 // A sustained subscription's re-subscription starts from the caller's own
 // filters, runs the caller's RefreshRequest on them, then injects the
@@ -171,9 +174,9 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sentMu.Unlock()
 		// The image changes now and the caller's Updated sees it; the
 		// store writes and the hooks run on the node's job queue, so the
-		// report's final StatusResponse waits for neither (W4-ctlim-04,
-		// ClientStructure.ts:417-439; the caller's updated iterates the
-		// mutate inline, ClientNodeInteraction.ts:147-158).
+		// report's final StatusResponse waits for neither
+		// (ClientStructure.ts:417-439; the caller's updated iterates the mutate
+		// inline, ClientNodeInteraction.ts:147-158).
 		n.applyDeferred(ctx, sc, rep, emitEvents != nil && emitEvents(), in)
 		if req.Updated != nil {
 			return req.Updated(ctx, rep)
@@ -191,8 +194,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		// itself (requestNewEvents). Mirrors matter.js
 		// ClientNodeInteraction.ts:162-168 (refresh touches the version
 		// filters only) and SustainedSubscription.ts:379-384; the
-		// node-wide cursor here replaced a host's own filters
-		// (W4-ctlim-05).
+		// node-wide cursor here replaced a host's own filters.
 		n.mu.RLock()
 		in := n.s.epoch
 		x.DataVersionFilters = withKnownVersions(sc, x.DataVersionFilters)

@@ -283,7 +283,6 @@ func TestResumption_PeerNodeIDMSBRoundTrip(t *testing.T) {
 
 // TestResumption_CASEAuthTagsRoundTrip verifies that CASEAuthTags
 // survive an upsert → get cycle for both the by-ID and by-peer paths.
-// This covers the L7-1 acceptance criterion (migration 010).
 func TestResumption_CASEAuthTagsRoundTrip(t *testing.T) {
 	t.Parallel()
 	db := openTestDB(t)
@@ -467,11 +466,11 @@ func TestResumption_NilCASEAuthTagsRoundTrip(t *testing.T) {
 	}
 }
 
-// TestResumptionCapIgnoresTheClock (Fable read R1): the per-fabric cap
-// evicts by the store's own write sequence, not by last_used_at: with the
-// fabric's records stamped in the future (a clock that stepped back) and
-// the file vacuumed (Scrub, which may renumber rowids), the record just
-// written stays and the first one written goes.
+// TestResumptionCapIgnoresTheClock: the per-fabric cap evicts by the
+// store's own write sequence, not by last_used_at: with the fabric's
+// records stamped in the future (a clock that stepped back) and the file
+// vacuumed (Scrub, which may renumber rowids), the record just written
+// stays and the first one written goes.
 func TestResumptionCapIgnoresTheClock(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

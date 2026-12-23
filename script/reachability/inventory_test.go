@@ -30,109 +30,19 @@ import (
 // be justified in the commit that raises it; a DROP has to be locked in by
 // lowering it, so ground gained cannot be handed back later under a ceiling
 // that was never tightened.
-//
-// Set to 11 by the first measurement on this module, at the tree where the
-// analyzer landed. All eleven were verified by hand: no file in the module
-// other than the declaring one so much as spells the name. Six functions
-// (cluster/measurement.CelsiusToInt16 — since v0.10.2 thermostatdef.CelsiusToInt16, reached through the TemperatureMeasurement server —, contract.DeviceTypeName,
-// endpoint.ComposeNodeLabel, mdns.DeriveUniqueIDFromIdentity,
-// schema.DeviceTypeAllowsServerCluster, secure/setup.IsValidSetupPIN), one
-// type (cluster/core.SignVidVerificationResponse, named only inside two
-// t.Error strings) and four package-level vars — three sentinel errors no code
-// path returns (secure/channel.ErrCounterReplayed,
-// secure/sigma.ErrResumptionMICInvalid, and schema.DeviceTypeServerClusters,
-// read only by the untested DeviceTypeAllowsServerCluster) plus one unused test
-// fixture key (secure/attestation.TestPAANoVIDPrivateKey).
-//
-// The number was NOT tuned to look good and nothing was annotated to bring it
-// down: the module carried zero fabric:reachable annotations then, so every one
-// of the 11 was a measurement rather than an unrefuted assertion. Writing a
-// test that reaches any of them lowers this constant by one. (Annotations came
-// later, with the generated cluster definitions and the hand-wired seams; their
-// count is held exactly by reachabilityWhitelistRatchet below.)
-// Lowered 11 -> 10 when secure/setup gained a fuzz target: IsValidSetupPIN
-// had no test caller at all, which is a thing worth knowing about a function
-// that classifies a setup passcode.
-// Lowered 9 -> 6 with the application cluster servers: their device-type
-// tests read contract.DeviceTypeName and schema.DeviceTypeAllowsServerCluster
-// (and with it the server-cluster table it consults), which no test had
-// reached before.
-// Lowered 5 -> 4 when CelsiusToInt16 moved to cluster/spec/thermostat
-// (brief BV-1): the TemperatureMeasurement server calls it there, so the
-// tests that read a temperature reach it.
-// Lowered 3 -> 0 (W6-test-09): the three left were sentinel errors no code
-// returned — secure/channel.ErrCounterReplayed, secure/mattercert.ErrExpired
-// and secure/sigma.ErrResumptionMICInvalid — whose docs promised behaviour
-// the module does not have. They were deleted, not tested: a test naming a
-// dead sentinel would have "reached" it and protected nothing.
-// Raised 0 -> 24 (R2-P6-test-2805, R2-P6-test-2806, owner decision: counted and
-// ratcheted, their fixes in phase 7) when the population gained the exported
-// methods of exported types (8 218 of them) and the root set the package
-// initializers of the test packages. All 24 are methods no test's call path
-// calls: bdx.ServerSession.InitType and .Scope, bridge.Bridge.ControllerRTT and
-// .SubscriptionFlushReporter, bridge.OperationalSessionLookup.WithRetransmitIntervalResolver,
-// client/exchange.Manager.LocalFixedMrpBackoff,
-// cluster/core.OperationalCredentials.RolledBackUpdates,
-// cluster/core.ScenesState.ForgetFabric, cluster/jointfabric.Datastore's
-// ForceAddNodeKeySetEntry, FriendlyName, SetAnchorVendorID and Status,
-// cluster/measurement.HeldBooleanState.Set, controller/client.ICDClient's
-// OnAvailableChanged and OnRegistered, icd.ModeState.IsActive,
-// icd.PeerTable.NotePeerActive, icd.Registrations.Clear,
-// node.ICD.OnModeChangeAsync, node.Node.OTAProviderEndpoint and
-// .OnOTAProviderStatusAsync, secure/operational.Entry.PeerMRPIntervals,
-// secure/sigma.Initiator.PeerNodeID, transport/tcp.Dialer.OnPanicRecovered.
-// Lowered 24 -> 23 (F-db021da0-13): bridge/chunk_timeout_test.go wires
-// bridge.OperationalSessionLookup.WithRetransmitIntervalResolver.
-// Lowered 22 -> 20 (issue 682): the cleanup wave removed two of the
-// unreached methods with the rest of the marked surface,
-// bridge.Bridge.SubscriptionFlushReporter and
-// cluster/core.AccessControl.NotifyLocalEntryInstalled.
-// 18: Datastore.ForceAddNodeKeySetEntry is reached by the ported sync tests.
 const reachabilityUnreachedRatchet = 16
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its
-// declaration is (R2-P6-test-2804): an annotation with any reason, or a name
-// that begins with mock/fake/stub/dummy. Each one hides an identifier from the
-// unreached count, so it is exact in both directions, as the unreached
-// ratchet: a commit that adds an annotation raises its class here and says
-// why; one that drops an annotation lowers it. Declarations in _test.go files
-// and type aliases are not counted: neither is exported API a test could reach.
+// declaration is: an annotation with any reason, or a name that begins with
+// mock/fake/stub/dummy. Each one hides an identifier from the unreached count,
+// so it is exact in both directions, as the unreached ratchet: a commit that
+// adds an annotation raises its class here and says why; one that drops an
+// annotation lowers it. Declarations in _test.go files and type aliases are not
+// counted: neither is exported API a test could reach.
 //
-// Set at the tree that introduced it: 1 101 generated annotations (every one
-// "generated: referenced from Definition and the generated test", written by
-// script/clustergen), 55 written by hand, 20 identifiers of the mock/fake
-// pattern (clock/clocktest.Fake and its methods, endpoint/endpointtest.FakeStore
-// and its methods, among others). By hand 57 since review II, phase 7
-// (decision 269): internal/exchangeseam's NewEstablishingSecureSession and
-// ActivateSecureSession, installed at init and called by client/handshake.
-// By hand 59 since pin lift b25ed960 unit P1-A: the CASE responder's
-// CompleteSecureSessionEstablishment and SendNotifyingTransmission, the
-// same kind of seam. By hand 61 since pin lift b25ed960 unit P2-J:
-// internal/sessionseam's OpenEstablishing and CompleteEstablishment, installed
-// by secure/operational at init and called by node/security.go.
-// The mock-fake-stub class 21 since phase 7: clock/clocktest's
-// Fake.AdvanceToNext, test support that production code never calls.
-// The mock-fake-stub class 15 since wave v0.36.0, C7: endpointtest.FakeStore
-// and its five methods are gone; tests use
-// endpoint/memstore.Store, which its own tests reach.
-// By hand 4 since decision 549 (review II, R2-C2-test-2802): the 57 hand
-// annotations a test reaches all the same are dropped; the 4 left are the
-// ones no test reaches: the constraint interfaces cluster/spec.Signed,
-// Unsigned and StateReader, and store.Eraser, the method set store.Port
-// embeds.
-// By hand 2 since issue 748: the analyzer reaches a constraint through the
-// generic function a test instantiates, so cluster/spec.Signed and Unsigned
-// are reached and their annotations dropped; StateReader and store.Eraser
-// stay.
-// Generated 0 since the clustergen half of R2-C2-test-2802 (decision R3-3):
-// script/clustergen writes no annotation; the 52 generated types that only
-// it had covered — the empty Feature of a cluster without features and the
-// enums and bitmaps no field of their cluster has as its type — are reached
-// by the generated TestConstantsMatchTheDefinition. The class stays at 0,
-// so a generated annotation that returns is a visible change.
-// The mock/fake pattern 15 -> 16: clocktest.Fake.Unread, which TestUnread
-// and every fabrictest site call.
+// The class of the generated annotations stays at 0, so one that returns is
+// a visible change: script/clustergen writes none.
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
 	whitelistClassHand:              2,
@@ -140,19 +50,12 @@ var reachabilityWhitelistRatchet = map[string]int{
 }
 
 // reachabilityRedundantRatchet is the number of annotated identifiers a test
-// reaches all the same (R2-C2-test-2802): an exemption whose reason the
-// analyzer does not need — most of them generated by script/clustergen with
-// the reason "a package-level initializer, which RTA does not follow", which
-// is no longer true since the analyzer seeds the test binaries' initializers
-// (R2-P6-test-2805). Exact in both directions: dropping such an annotation
-// lowers it, and adding one a test already reaches is refused. Its goal is 0.
-//
-// Set at the tree that introduced it, measured at 009e8b790 with the
-// analyzer of this change: 1 106 (1 049 generated, 57 by hand). 57 since
-// the clustergen half of R2-C2-test-2802 (decision R3-3) dropped the
-// generated annotation: what is left is the 57 written by hand. 0 since
-// decision 549 dropped those 57; at its goal, and exact, so an annotation a
-// test already reaches is refused.
+// reaches all the same: an exemption whose reason the analyzer does not need
+// — most of them generated by script/clustergen with the reason "a
+// package-level initializer, which RTA does not follow", which is no longer
+// true since the analyzer seeds the test binaries' initializers. Exact in
+// both directions: dropping such an annotation lowers it, and adding one a
+// test already reaches is refused. Its goal is 0.
 const reachabilityRedundantRatchet = 0
 
 const (
@@ -176,8 +79,8 @@ func whitelistClass(reason string) string {
 }
 
 // TestReachabilityWhitelistOnItsRatchet holds the exemptions per class
-// exactly (R2-P6-test-2804): an annotation with any reason took an identifier
-// out of the unreached count unseen, since only that count was ratcheted.
+// exactly: an annotation with any reason took an identifier out of the
+// unreached count unseen, since only that count was ratcheted.
 func TestReachabilityWhitelistOnItsRatchet(t *testing.T) {
 	t.Parallel()
 	inv := loadReachabilityInventory(t)
@@ -204,11 +107,10 @@ func TestReachabilityWhitelistOnItsRatchet(t *testing.T) {
 }
 
 // TestReachabilityRedundantAnnotationsOnTheirRatchet holds the annotations a
-// test reaches all the same exactly (R2-C2-test-2802): each one states a
-// reason the measure does not need, and a false one — the generated
-// initializer reason on an identifier no test reaches — hides an unreached
-// export; the list is where the generator's and the hand annotations are
-// dropped from.
+// test reaches all the same exactly: each one states a reason the measure
+// does not need, and a false one — the generated initializer reason on an
+// identifier no test reaches — hides an unreached export; the list is where
+// the generator's and the hand annotations are dropped from.
 func TestReachabilityRedundantAnnotationsOnTheirRatchet(t *testing.T) {
 	t.Parallel()
 	inv := loadReachabilityInventory(t)

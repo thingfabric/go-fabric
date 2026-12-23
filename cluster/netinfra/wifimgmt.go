@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2026 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h (connectedhomeip) — pin lifts are followed function by function.
+
 package netinfra
 
 import (
@@ -71,11 +73,11 @@ type WiFiManagementServer struct {
 	// each takes the new credentials under mu and stores them into a
 	// [specserver.Tx] after mu is released (the values are checked first,
 	// so the store refuses none), since the generated server runs a change
-	// callback inline and a callback may read the credentials back
-	// (R2-P6-conc-1118). The Tx commits — tells the callbacks — after
-	// change is released too, so a callback may change the credentials
-	// again (reentry): the store under change keeps the attributes in
-	// change's order, and a [contract.Change] names attributes, not values.
+	// callback inline and a callback may read the credentials back. The Tx
+	// commits — tells the callbacks — after change is released too, so a
+	// callback may change the credentials again (reentry): the store under
+	// change keeps the attributes in change's order, and a
+	// [contract.Change] names attributes, not values.
 	change sync.Mutex
 	// mu guards ssid, passphrase and surrogate.
 	mu         sync.Mutex
@@ -320,15 +322,15 @@ func (s *WiFiManagementServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ wdef.Host = (*WiFiManagementServer)(nil)
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] WiFiManagementServer wraps, whose lifecycle a type assertion on WiFiManagementServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *WiFiManagementServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] WiFiManagementServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *WiFiManagementServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

@@ -10,12 +10,12 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 )
 
-// TestRangeFieldsNeverTruncate (review II, R2-P6-wire-1909) is the
-// standing guard of every message with a range field — the Init (start
-// offset, length) and the ReceiveAccept (length): a value above 2³²−1
-// takes the 64-bit form whatever WideRange says, and decodes to itself; a
-// value that fits keeps the 32-bit form unless WideRange asks otherwise. A
-// new message with a range field joins the table.
+// TestRangeFieldsNeverTruncate is the standing guard of every message with
+// a range field — the Init (start offset, length) and the ReceiveAccept
+// (length): a value above 2³²−1 takes the 64-bit form whatever WideRange
+// says, and decodes to itself; a value that fits keeps the 32-bit form
+// unless WideRange asks otherwise. A new message with a range field joins
+// the table.
 func TestRangeFieldsNeverTruncate(t *testing.T) {
 	t.Parallel()
 	big, edge := uint64(math.MaxUint32)+1, uint64(math.MaxUint32)

@@ -261,21 +261,16 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		// matter.js HEAD `packages/model/src/common/Specification.ts`:
 		// `DATA_MODEL_REVISION = 21` (Matter 1.6.x), applied as the
 		// default by BasicInformationServer.ts:initialize
-		// (`setDefault("dataModelRevision", …)`). It must move in
-		// lock-step with SpecificationVersion: a pre-publication Apple
-		// Home build flagged a mismatch as `BasicInformation.
-		// DataModelRevision != SpecificationVersion's implied
-		// DataModelRevision` in some HAP-service mapper paths.
+		// (`setDefault("dataModelRevision", …)`). It must move in lock-step
+		// with SpecificationVersion, which implies it.
 		dmr = 21
 	}
 	maxPaths := cfg.MaxPathsPerInvoke
 	if maxPaths == 0 {
 		// matter.js HEAD `packages/types/src/protocol/definitions/
 		// interaction.ts:13` `DEFAULT_MAX_PATHS_PER_INVOKE = 10`.
-		// Apple Home and chip-tool never batch invokes in practice, so
-		// the previous default of 1 had no live symptom; matter.js
-		// parity makes the bridge robust against a future commissioner
-		// that DOES batch (Matter Spec §11.1.5.23 allows 1..65535).
+		// matter.js parity lets a commissioner batch its invokes (Matter Spec
+		// §11.1.5.23 allows 1..65535).
 		// im.DefaultMaxPathsPerInvoke is the single source of truth so
 		// this advertisement and im.ValidateInvokeBatch's enforcement
 		// ceiling cannot drift apart.
@@ -289,10 +284,8 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	cfgVer := max(cfg.ConfigurationVersion, 1)
 	// matter.js basic-information.element.ts: HardwareVersionString +
 	// SoftwareVersionString carry `constraint: "1 to 64"` — empty
-	// strings violate the spec's lower bound. Apple Home's HAP service
-	// mapper enforces the constraint silently and aborts pair after
-	// Subscribe-Initial. The default is the decimal rendering of the
-	// numeric version, one byte even for 0. Mirrors matter.js
+	// strings violate the spec's lower bound. The default is the decimal
+	// rendering of the numeric version, one byte even for 0. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/BasicInformationServer.ts:70
 	// at effbe2151 — setDefault("hardwareVersionString",
 	// state.hardwareVersion.toString()).
@@ -364,14 +357,14 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	return bi, nil
 }
 
-// instanceOptions declares the optional elements this instance serves:
-// the revision-gated attributes, Reachable (Apple's HMAccessory.Reachable signal depends on it),
-// SerialNumber, the four optional strings and ProductAppearance when the
-// host set them (ProductLabel
-// defaulted to the ProductName), and the ShutDown, Leave and
-// ReachableChanged events the server emits. LocalConfigDisabled is not
-// listed — matter.js's bridge sample does not emit it — so a write to it is
-// refused with the definition's status, UNSUPPORTED_ATTRIBUTE.
+// instanceOptions declares the optional elements this instance serves: the
+// revision-gated attributes, Reachable (served for Apple Home, see the note at
+// its read), SerialNumber, the four optional strings and ProductAppearance when
+// the host set them (ProductLabel defaulted to the ProductName), and the
+// ShutDown, Leave and ReachableChanged events the server emits.
+// LocalConfigDisabled is not listed — matter.js's bridge sample does not emit
+// it — so a write to it is refused with the definition's status,
+// UNSUPPORTED_ATTRIBUTE.
 func (b *BasicInformation) instanceOptions() specserver.Selection {
 	opts := specserver.Selection{
 		// UniqueID ("Rev >= v4, O"), SpecificationVersion and
@@ -431,16 +424,14 @@ func (b *BasicInformation) inst() *specserver.Elements {
 // 1_002_003). The encoding is monotonic only inside the domain 0-999 per
 // component: past it distinct versions collapse onto one number
 // ("0.999.0" and "0.1000.0" both 999_000), so a release whose component
-// passes 999 advertises no newer SoftwareVersion; a clamp is logged
-// (review II, R2-P6-api-1269). Semver pre-release / build-metadata suffixes are dropped
-// before parsing ("0.32.0-rc.1" → 32_000): a uint32 cannot express
-// pre-release ordering and controllers only compare the numeric for
-// update detection. A leading "v"/"V" is tolerated. Strings without a
-// leading numeric major component ("dev", "") map deterministically to
-// 1, and the result is floored at 1: SoftwareVersion is mandatory on
-// the Root endpoint, and 0 is matter.js's development default
-// (BasicInformationServer.ts:59) that its initializer warns about — a
-// production bridge never advertises it.
+// passes 999 advertises no newer SoftwareVersion; a clamp is logged. Semver pre-release
+// / build-metadata suffixes are dropped before parsing ("0.32.0-rc.1" → 32_000): a
+// uint32 cannot express pre-release ordering and controllers only compare the numeric
+// for update detection. A leading "v"/"V" is tolerated. Strings without a leading
+// numeric major component ("dev", "") map deterministically to 1, and the result is
+// floored at 1: SoftwareVersion is mandatory on the Root endpoint, and 0 is matter.js's
+// development default (BasicInformationServer.ts:59) that its initializer warns about —
+// a production bridge never advertises it.
 func SoftwareVersionFromString(version string) uint32 {
 	v := strings.TrimSpace(version)
 	v = strings.TrimPrefix(v, "v")
@@ -492,8 +483,7 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 	if cfg.SerialNumber != "" && cfg.SerialNumber == fmt.Sprintf("%04X-%04X", cfg.VendorID, cfg.ProductID) {
 		// The check compares SerialNumber with the VendorID-ProductID
 		// class identifier, not with UniqueID: a serial number that names
-		// the product class is the same for every unit (review II,
-		// R2-P6-doc-1265).
+		// the product class is the same for every unit.
 		log.Debug("matter.basic_information.validate",
 			slog.String("field", "SerialNumber"),
 			slog.String("reason", "SerialNumber looks like a class identifier (VendorID-ProductID) — it should name the unit"))
@@ -519,9 +509,8 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 // SubscriptionsPerFabric at the Matter §11.1.5.20 minimum of 3, as matter.js
 // packages/model/src/standard/elements/basic-information.element.ts:164-171
 // at effbe2151 constrains them (default 3), and gives the four revision-6
-// minima their default. Without the floor, the zero value `{0, 0}` reaches the wire and controllers
-// that interpret 0 strictly (e.g. Apple Home) refuse to establish any
-// subscription against the bridge even after a clean CASE handshake.
+// minima their default. Without the floor, the zero value `{0, 0}` reaches the
+// wire: a node that states it holds no session and no subscription.
 func defaultCapabilityMinima(in CapabilityMinimaStruct) CapabilityMinimaStruct {
 	out := in
 	if out.CaseSessionsPerFabric < 3 {
@@ -611,12 +600,11 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	case basicInfoAttrSoftwareVersionStr:
 		// matter.js basic-information.element.ts: SoftwareVersionString constraint "1 to 64".
 		return tlv.BoundedString{Value: b.softwareString, MaxBytes: 64}, true
-	// Optional attributes — return UnsupportedAttribute when unset so
-	// matter.js / Apple Home don't see a constraint-violating empty
-	// string (ManufacturingDate has min=8, PartNumber/ProductURL/
-	// ProductLabel/SerialNumber are conformance="O" but their max-N
-	// constraint is enforced by the HAP service mapper even when the
-	// value is "").
+	// Optional attributes — return UnsupportedAttribute when unset so a
+	// controller doesn't see a constraint-violating empty string
+	// (ManufacturingDate has min=8). On a bridged endpoint, empty fields were
+	// observed to fail Apple Home's service build with HAPErrorDomain Code=24
+	// (docs/matter-ecosystem-observations.md).
 	case basicInfoAttrManufacturingDate:
 		if b.manufacturingDate == "" {
 			return nil, false
@@ -642,7 +630,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 		// BasicInformationServer defaults no serialNumber
 		// (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an
 		// unset optional attribute is not listed (ValidatedElements.ts:252,
-		// :270-278). No value is derived from UniqueID (owner decision 166).
+		// :270-278). No value is derived from UniqueID.
 		if b.serialNumber == "" {
 			return nil, false
 		}
@@ -651,12 +639,11 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	// (basic-information.element.ts:79) and matter.js's
 	// BasicInformationServer sets no value for it
 	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
-	// none. Reachable (0x11) IS
-	// emitted as `true` — verified empirically (Run 15 vs Run 16):
-	// omitting Reachable on Root flips Apple's HMAccessory
-	// back to Reachable=NO + Controllable=NO. Apple consults the Root
-	// Reachable attribute even when bridged endpoints also carry the
-	// attribute on BridgedDeviceBasicInformation.
+	// none. Reachable (0x11) IS emitted as `true`: in this project's pairing
+	// runs 15 and 16 omitting Reachable on the root turned Apple's HMAccessory
+	// to Reachable=NO + Controllable=NO, although the bridged endpoints carry
+	// the attribute on BridgedDeviceBasicInformation (observed with Apple Home;
+	// no public source, the runs' logs are not in the repository).
 	case basicInfoAttrLocalConfigDisabled:
 		return nil, false
 	case basicInfoAttrReachable:
@@ -695,11 +682,10 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 // derives instead of randomising so a caller without a persistence layer
 // still gets the same value on every boot. The previous
 // `"%04X-%04X" % (vendorID, productID)` form (≤ 9 chars, identical across
-// every go-fabric instance running the same test VendorID+ProductID)
-// looked like a class identifier to Apple's HAP-Service mapper —
-// MTRDevice rejects the topology silently and the bridge surfaces as
-// "added but not supported". The hex output also satisfies the Matter
-// Core Spec §11.1.5.19 32-byte UTF-8 ceiling.
+// every go-fabric instance running the same test VendorID+ProductID) identified
+// the product, not the device; that Apple Home refused the bridge for it is
+// assumed. The hex output also satisfies the Matter Core Spec §11.1.5.19
+// 32-byte UTF-8 ceiling.
 //
 // Exported so a caller that migrates to a persisted UniqueID
 // ([Config.UniqueID]) can seed the store with the value the same
@@ -761,8 +747,8 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 // the optional attribute off the root as well, BasicInformationServer.ts
 // sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
 // the fall-through below, as the dispatcher answers it for an unlisted
-// attribute before this method runs (review 2026-11 W3-clucore-10: the
-// arm that accepted and discarded the value was unreachable).
+// attribute before this method runs (the arm that accepted and discarded
+// the value was unreachable).
 //
 // A write that moves the value is stored through the persistence hook,
 // then served with its DataVersion advanced, and then reported to
@@ -971,7 +957,7 @@ func (b *BasicInformation) OTANodeInformation() OTANodeInformation {
 // only for changesOmitted and quieter, :233-246; SoftwareVersion is
 // neither, basic-information.element.ts:51-52), and a value equal to the
 // held one advances nothing and names nothing (Datasource.ts:1672-1673,
-// :1692-1697 at effbe2151; N-flake-1). ctx is the host's, entered as
+// :1692-1697 at effbe2151). ctx is the host's, entered as
 // [BasicInformation.SetNodeLabel] enters it; the listeners see it.
 func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint32, versionString string) error {
 	ctx = hostcall.Enter(ctx)

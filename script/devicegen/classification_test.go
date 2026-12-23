@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestBodyRefusesAnUnknownClassification (#125): a device type's
+// TestBodyRefusesAnUnknownClassification: a device type's
 // classification is stated as its schema.DeviceClass constant; one the
 // generator does not know stops the generation rather than slipping
 // through as a string.
@@ -38,8 +38,8 @@ func TestBodyRefusesAnUnknownClassification(t *testing.T) {
 	}
 }
 
-// TestBodyRefusesAConditionWithoutConstant (wave C, N2): a declared
-// condition is stated as the schema.Condition constant
+// TestBodyRefusesAConditionWithoutConstant: a declared condition is
+// stated as the schema.Condition constant
 // script/generate_matter_schema.go wrote for it; one schema has no
 // constant for stops the generation rather than leaving a name the
 // generated file would not compile with.

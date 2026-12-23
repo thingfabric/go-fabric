@@ -108,13 +108,13 @@ func (b *boundFixture) overflowed(t *testing.T) {
 	}
 }
 
-// TestSignalMailboxIsBounded (review II, R2-P1-cam-b-06): a camera that
-// keeps signalling a session whose host does not read its Signals ends
-// the session at the mailbox's bound — EndSession to the camera, the end
-// announced as EndSignalOverflow, Signals closed — and leaves no goroutine
-// and no registry entry. A burst at the bound is delivered in order.
-// Before, the mailbox grew with every signal for as long as the camera
-// kept the session.
+// TestSignalMailboxIsBounded: a camera that keeps signalling a session
+// whose host does not read its Signals ends the session at the mailbox's
+// bound — EndSession to the camera, the end announced as
+// EndSignalOverflow, Signals closed — and leaves no goroutine and no
+// registry entry. A burst at the bound is delivered in order. Before, the
+// mailbox grew with every signal for as long as the camera kept the
+// session.
 func TestSignalMailboxIsBounded(t *testing.T) {
 	t.Parallel()
 	t.Run("a flood of candidates ends the session at the count bound", func(t *testing.T) {

@@ -40,9 +40,8 @@ type HeldBooleanStateConfig struct {
 // change of StateValue queues its StateChange in the hold that stores it,
 // so the events go out in the order of the stores and each carries the
 // value its own store stored, also when two host goroutines set
-// StateValue at once (R2-P6-conc-1462). No lock is held across the store:
-// a change listener that sets StateValue again runs its own store
-// (review PR 2, C-1).
+// StateValue at once. No lock is held across the store: a change listener
+// that sets StateValue again runs its own store.
 //
 // With a [HeldBooleanStateConfig].Source the server is the one the
 // measurement classes Contact and Leak materialise: StateValue starts at

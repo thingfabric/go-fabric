@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package controller_test
 
@@ -53,7 +53,7 @@ func config(db *sql.DB) controller.Config {
 
 // TestNewKeepsTheFabric opens the controller twice on one database: the
 // second run loads the fabric the first created, with its operational key
-// rotated (matter.js MatterController's defaultFabric with rotateNoc,
+// rotated (matter.js MatterController's defaultFabric call,
 // packages/matter.js/src/MatterController.ts:402-415 at effbe2151), and no
 // node is paired.
 func TestNewKeepsTheFabric(t *testing.T) {

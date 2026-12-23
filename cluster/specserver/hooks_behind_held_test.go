@@ -16,13 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestHostHandlersBehindInvokeHeldAdmitOnce (decision 177, superseded by
-// decision 339): a server that runs a second set of host handlers from its
-// own logic, behind [specserver.InvokeHeld], lets a handler registered there
-// answer. The request is held once, by the gate in front of the server
-// ([specserver.CheckRequest], endpoint.TopologyDispatcher): a misfit of a command
-// that states no refusal is logged once, a stated refusal is answered
-// there; InvokeHeld, HostHandlers.Invoke and MatterInvoke themselves are
+// TestHostHandlersBehindInvokeHeldAdmitOnce: a server that runs a second set of
+// host handlers from its own logic, behind [specserver.InvokeHeld], lets a
+// handler registered there answer. The request is held once, by the gate in front
+// of the server ([specserver.CheckRequest], endpoint.TopologyDispatcher): a
+// misfit of a command that states no refusal is logged once, a stated refusal is
+// answered there; InvokeHeld, HostHandlers.Invoke and MatterInvoke themselves are
 // local calls and neither log nor refuse.
 func TestHostHandlersBehindInvokeHeldAdmitOnce(t *testing.T) {
 	var hooks specserver.HostHandlers

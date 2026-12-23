@@ -14,10 +14,9 @@ import (
 
 // TestSetupPINErrorsDoNotRenderThePasscode: no passcode check of this
 // package renders the passcode it refuses — the error names the rule
-// (review II, R2-P0-sec-E04; the encoders' half is
-// secure/setup TestErrorsDoNotRenderThePasscode). An error text is logged
-// by the host and a passcode on the disallowed list is still the passcode
-// of the device that was given it.
+// (the encoders' half is secure/setup TestErrorsDoNotRenderThePasscode).
+// An error text is logged by the host and a passcode on the disallowed
+// list is still the passcode of the device that was given it.
 func TestSetupPINErrorsDoNotRenderThePasscode(t *testing.T) {
 	t.Parallel()
 	for _, pin := range []uint32{11111111, 12345678, 87654321, 99999999, 123456789} {

@@ -179,7 +179,7 @@ func (m *Messenger) MaxPayloadSize() int { return m.ex.MaxPayloadSize() }
 //
 // Mirrors BdxMessenger.ts:114-147 (nextMessage, at effbe2151). A message of
 // another protocol is dropped as matter.js's exchange drops it
-// (MessageExchange.ts:505-511).
+// (MessageExchange.ts:505-509).
 func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageType, Body, error) {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)

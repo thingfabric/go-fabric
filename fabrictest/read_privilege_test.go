@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -63,7 +63,7 @@ func readPrivilegesAboveView(t *testing.T) map[[2]uint32]string {
 // no attribute whose read privilege is Operate, Manage or Administer,
 // neither by a concrete path (UNSUPPORTED_ACCESS) nor inside a wildcard —
 // ICDManagement's RegisteredClients and ICDCounter and GeneralCommissioning's
-// terms-and-conditions attributes among them (review II, R2-P3-admin-02).
+// terms-and-conditions attributes among them.
 func TestViewSubjectReadsNoAttributeAboveItsReadPrivilege(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

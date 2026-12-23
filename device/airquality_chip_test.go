@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 package device_test
 
-// The host-value check of AirQuality (brief 27-B §6), by meaning a
-// port of connectedhomeip's src/app/clusters/air-quality-server/tests/
+// The host-value check of AirQuality, by meaning a port of
+// connectedhomeip's src/app/clusters/air-quality-server/tests/
 // TestAirQualityCluster.cpp at 043d5633 against the kit's AirQuality
 // server: chip's SetAirQuality (AirQualityCluster.cpp:63-90) refuses Fair,
 // Moderate, VeryPoor and ExtremelyPoor with ConstraintError when their

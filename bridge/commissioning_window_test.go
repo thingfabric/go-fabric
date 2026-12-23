@@ -134,8 +134,8 @@ func TestCommissioningWindow_OpenWindow_DurationTooLong_ReturnsInvalid(t *testin
 // TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand
 // verifies that ErrCommissioningWindowDurationInvalid implements
 // im.StatusCodeError returning InvalidCommand (0x85). Mirrors matter.js
-// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
-// (lines 199-209) which throws Status.InvalidCommand for out-of-range timeouts.
+// AdministratorCommissioningServer.ts:229-239 (#windowTimeout), which throws
+// Status.InvalidCommand for out-of-range timeouts.
 func TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand(t *testing.T) {
 	t.Parallel()
 
@@ -252,8 +252,8 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 
 // TestCommissioningWindow_RevokeWindow_DisarmsFailSafe: RevokeWindow
 // expires the PASE-armed fail-safe through the expirer (Matter §11.19.8.3
-// step 1; owner decision 42), unconditionally and before the window-state
-// check, and never through a zero-second arm.
+// step 1), unconditionally and before the window-state check, and never
+// through a zero-second arm.
 func TestCommissioningWindow_RevokeWindow_DisarmsFailSafe(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()

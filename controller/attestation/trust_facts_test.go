@@ -14,7 +14,7 @@ import (
 // TestResultCarriesTheTrustFacts: two facts of a Result say that test material
 // was involved, TestPAA for the root and TestCDSigner for the CD — the two
 // facts the commissioner records the attested pair on. They do not change the
-// findings (review II, R2-P6-sec-1803, owner decisions 192 and 214).
+// findings.
 func TestResultCarriesTheTrustFacts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

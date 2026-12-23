@@ -56,8 +56,8 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 	}
 }
 
-// TestInvokeParity_HandlerEncodeSimpleStatusCode mirrors
-// chip src/app/tests/TestCommandInteraction.cpp:1527
+// TestInvokeParity_HandlerEncodeSimpleStatusCode mirrors chip
+// src/app/tests/TestCommandInteraction.cpp:1527
 // (TestCommandHandlerEncodeSimpleStatusCode).
 //
 // Invariant: a status-only command (dispatcher returns nil response +
@@ -83,8 +83,8 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 	}
 }
 
-// TestInvokeParity_HandlerNotExistCommand mirrors
-// chip src/app/tests/TestCommandInteraction.cpp:1579
+// TestInvokeParity_HandlerNotExistCommand mirrors chip
+// src/app/tests/TestCommandInteraction.cpp:1579
 // (TestCommandHandler_WithOnInvokeReceivedNotExistCommand).
 //
 // chip uses endpoint=0xDE, cluster=0xADBE, command=0xEF and expects
@@ -186,9 +186,8 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 	})
 }
 
-// TestInvokeParity_CommandSender_InvalidMessage mirrors
-// chip src/app/tests/TestCommandInteraction.cpp:926
-// (TestCommandInvalidMessage1).
+// TestInvokeParity_CommandSender_InvalidMessage mirrors chip
+// src/app/tests/TestCommandInteraction.cpp:926 (TestCommandInvalidMessage1).
 //
 // Invariant: a garbage byte sequence returns ErrInvalidInvokeRequest.
 func TestInvokeParity_CommandSender_InvalidMessage(t *testing.T) {
@@ -206,7 +205,7 @@ func TestInvokeParity_CommandSender_InvalidMessage(t *testing.T) {
 // (TestCommandSender_ExtendableCallbackBuildingBatchCommandSuccess).
 //
 // Invariant: when CommandRef is present in the InvokeRequest entry, the
-// same CommandRef MUST be echoed in the InvokeResponseIB (both
+// same CommandRef must be echoed in the InvokeResponseIB (both
 // CommandData and CommandStatus branches).
 func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *testing.T) {
 	t.Parallel()
@@ -249,7 +248,7 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 // does NOT set a CommandRef on the outgoing CommandDataIB.
 //
 // Invariant: when HasCommandRef=false on the CommandInvocation, the
-// response entry MUST also have HasCommandRef=false — the bridge must not
+// response entry must also have HasCommandRef=false — the bridge must not
 // fabricate a CommandRef that was not present in the request.
 func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 	// Mirrors chip src/app/tests/TestCommandInteraction.cpp:1450

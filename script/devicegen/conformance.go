@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/model/src/aspects/Conformance.ts (matter.js) — pin lifts are followed function by function.
+
 package main
 
 import (
@@ -35,7 +37,7 @@ const (
 // shape of their parameter — the set script/clustergen renders (its
 // opLiteral). checkAST refuses any other node, and a parameter that does
 // not decode, before the evaluators below read the tree: they would read
-// one as false or as permit (R2-P6-par-2707, wizard-6b §2 gen Q1).
+// one as false or as permit.
 var astNodes = map[string]string{
 	astMandatory: "flag", astOptional: "flag", astProvisional: "flag", astDeprecated: "flag",
 	astDisallowed: "flag", astObsolete: "flag", astEmpty: "flag", astDesc: "flag",
@@ -311,12 +313,11 @@ func dispositionOfTerms(terms []*ast, clusterMandates bool) disposition {
 // mandatory where exactly the conditions in conds hold — the question
 // matter.js's DeviceTypeConformance.missingBaseServersOf answers with a
 // requirement judged "missing" (packages/model/src/logic/device-types/
-// DeviceTypeConformance.ts:104-144). A name is a condition; an otherwise
+// DeviceTypeConformance.ts:109-156). A name is a condition; an otherwise
 // list applies its first term that applies; an optional or provisional
 // term mandates nothing. Any other node — a description, a choice, a
 // value, a comparison, a revision, an empty or deprecated conformance —
-// is an error rather than false: the judgement does not evaluate it
-// (R2-P6-par-2707).
+// is an error rather than false: the judgement does not evaluate it.
 func mandatedUnder(a *ast, conds map[string]bool) (bool, error) {
 	switch a.Type {
 	case astMandatory:
@@ -346,7 +347,7 @@ func mandatedUnder(a *ast, conds map[string]bool) (bool, error) {
 }
 
 // holds evaluates a boolean conformance expression over conds: a name,
-// "&", "|" and "!". Any other node is an error (R2-P6-par-2707).
+// "&", "|" and "!". Any other node is an error.
 func holds(a *ast, conds map[string]bool) (bool, error) {
 	switch a.Type {
 	case astName:

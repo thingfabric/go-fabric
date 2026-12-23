@@ -182,8 +182,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 		fs.StringVar(&code, "code", "", "the QR code (MT:…) or the manual code (11 or 21 digits)")
 		// The passcode is parsed as text and converted below: package
 		// flag reports a value its own parser refuses as `invalid value
-		// "<value>"`, the passcode in the text that reaches a log
-		// (R2-C2-sec-2601).
+		// "<value>"`, the passcode in the text that reaches a log.
 		fs.StringVar(&passcodeArg, "passcode", "", "the setup passcode (with --discriminator, instead of --code)")
 		fs.UintVar(&discriminator, "discriminator", 0, "the 12-bit long discriminator")
 		fs.StringVar(&nodeIDArg, "node-id", "", "the node id to assign (default random)")

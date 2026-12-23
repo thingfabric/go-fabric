@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package sessionparams_test
 
@@ -80,7 +80,7 @@ func TestMaxTCPMessageSizeOnlyWithTCP(t *testing.T) {
 	if !bytes.Contains(withTCP, []byte{0x26, 0x09, 0xDC, 0x05, 0x00, 0x00}) {
 		t.Fatalf("tag 9 missing with TCP: % X", withTCP)
 	}
-	// The bitmap is stated always, 0 without TCP (R2-P6-par-2905).
+	// The bitmap is stated always, 0 without TCP.
 	if got := encode(sessionparams.Parameters{}); !bytes.Equal(got, []byte{0x35, 0x05, 0x25, 0x08, 0x00, 0x00, 0x18}) {
 		t.Fatalf("empty structure = % X", got)
 	}
@@ -252,7 +252,7 @@ func TestDecodeIsStrict(t *testing.T) {
 
 // TestClampUnauthenticated: an unauthenticated peer's intervals above one
 // hour are reduced to one hour; values within the bound, a field not
-// stated and every other field are kept (review II, owner decision 45).
+// stated and every other field are kept.
 func TestClampUnauthenticated(t *testing.T) {
 	t.Parallel()
 	in := sessionparams.Parameters{

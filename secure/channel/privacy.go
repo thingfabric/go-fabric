@@ -126,8 +126,7 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 		return nil, fmt.Errorf("channel: privacy keystream length %d is negative", n)
 	}
 	// The block counter is 16 bits and starts at 1: it covers 0xFFFF
-	// blocks. A longer keystream would repeat after the counter wraps
-	// (R2-P6-api-0115).
+	// blocks. A longer keystream would repeat after the counter wraps.
 	if n > maxPrivacyKeystreamLen {
 		return nil, fmt.Errorf("channel: privacy keystream length %d exceeds %d", n, maxPrivacyKeystreamLen)
 	}
@@ -165,7 +164,8 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 //
 // The caller selects the region: the header from byte 4 to its end. That
 // is the counter and whichever node ids or group id follow it; the two
-// flag bytes and the session id before it stay clear (matter.js packages/protocol/src/session/GroupSession.ts:322-324;
+// flag bytes and the session id before it stay clear
+// (matter.js packages/protocol/src/session/GroupSession.ts:322-324;
 // connectedhomeip src/transport/raw/MessageHeader.h:232-233).
 //
 // Privacy mode is XOR-symmetric: the same call recovers the

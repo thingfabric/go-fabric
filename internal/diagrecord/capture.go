@@ -296,7 +296,7 @@ func FlattenAttr(dst []slog.Attr, prefix string, a slog.Attr) []slog.Attr {
 }
 
 // SecretAttr reports a log attribute key whose value is a secret: never in
-// a report, in either variant (concept v14 §D.3).
+// a report, in either variant.
 func SecretAttr(key string) bool {
 	k := strings.ToLower(key)
 	if i := strings.LastIndexByte(k, '.'); i >= 0 {
@@ -308,7 +308,7 @@ func SecretAttr(key string) bool {
 		"pake_verifier", "salt_verifier", "w0", "w1", "ke", "secret", "shared_secret", "resumption_secret",
 		"challenge", "attestation_challenge", "private_key", "symmetric_key", "verification_key",
 		// An OTA update token authorises ApplyUpdateRequest for the offered
-		// version (fact note notes/reads/2026-12-14-fact-ota-camera-report.md §C).
+		// version.
 		"token", "update_token":
 		return true
 	}

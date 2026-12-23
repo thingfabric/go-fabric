@@ -13,9 +13,9 @@ import (
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 )
 
-// TestZeroPowerSettingStartsAtTheMaximum (R2-P6-api-1592): a zero
-// PowerSetting starts at the maximum power, as a zero CookTime starts at
-// DefaultCookTime, instead of failing the limits check.
+// TestZeroPowerSettingStartsAtTheMaximum: a zero PowerSetting starts at
+// the maximum power, as a zero CookTime starts at DefaultCookTime,
+// instead of failing the limits check.
 func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

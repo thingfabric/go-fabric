@@ -30,11 +30,11 @@ func cancelledChangeContext() context.Context {
 	return ctx
 }
 
-// TestChangeContextReachesTheHooksAndAbortsNothing pins the bridge's half
-// of concept v15 §D (issue #811): a change's context reaches the host's
-// attribute-change hook without its cancellation and with its values, and
-// a cancelled one aborts none of the module's work — the DataVersion
-// advance and the dirty mark happen as for any change.
+// TestChangeContextReachesTheHooksAndAbortsNothing, at the bridge (issue
+// #811): a change's context reaches the host's attribute-change hook
+// without its cancellation and with its values, and a cancelled one
+// aborts none of the module's work — the DataVersion advance and the
+// dirty mark happen as for any change.
 func TestChangeContextReachesTheHooksAndAbortsNothing(t *testing.T) {
 	t.Parallel()
 	const cluster = datatype.ClusterID(0xFFF1)

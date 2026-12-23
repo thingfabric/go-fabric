@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from cie-rgb-converter, Copyright 2017 www.usolved.net, MIT.
 
+// Structure: parallel to packages/node/src/behaviors/color-control/ColorConversionUtils.ts (matter.js) — pin lifts are followed function by function.
+
 package colorcontrol
 
 import (

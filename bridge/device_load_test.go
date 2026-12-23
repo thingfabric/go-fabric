@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -93,10 +93,10 @@ func contains[T ~uint32](ids []T, id T) bool {
 	return false
 }
 
-// TestDeviceLoadCountsPerFabric holds CurrentSubscriptionsForFabric
-// (R2-P6-test-0816): it counts the subscriptions whose session resolves to
-// the accessing fabric, CurrentSubscriptions counts all of them, and a read
-// without an accessing fabric (index 0) counts none for the fabric.
+// TestDeviceLoadCountsPerFabric holds CurrentSubscriptionsForFabric: it
+// counts the subscriptions whose session resolves to the accessing fabric,
+// CurrentSubscriptions counts all of them, and a read without an accessing
+// fabric (index 0) counts none for the fabric.
 func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
@@ -127,8 +127,8 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 }
 
 // TestDeviceLoadClamps holds the saturation of DeviceLoadStatus's counts at
-// their fields' maxima (R2-P6-test-0816): a count past the maximum reads as
-// the maximum, not as its truncated low bits.
+// their fields' maxima: a count past the maximum reads as the maximum, not
+// as its truncated low bits.
 func TestDeviceLoadClamps(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

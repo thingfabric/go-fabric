@@ -23,8 +23,7 @@ type acReadings struct{ specReadings }
 
 func (acReadings) MatterElectricalCurrent() contract.WiredCurrent { return contract.WiredCurrentAC }
 
-// TestElectricalPowerCurrentKind holds R2-P6-doc-1465's ElectricalReadings
-// half (decision 163): a source that states direct current
+// TestElectricalPowerCurrentKind: a source that states direct current
 // (contract.ElectricalCurrentSource) is served with the DIRC feature and
 // PowerMode DC, without the "[ALTC]" Frequency and its Accuracy entry; a
 // source that states none, or alternating current, keeps ALTC and PowerMode

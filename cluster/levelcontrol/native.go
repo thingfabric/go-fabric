@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/level-control/LevelControlServer.ts (matter.js) — pin lifts are followed function by function.
+
 package levelcontrol
 
 import (
@@ -80,9 +82,9 @@ type NativeSource struct {
 // pendingOff is a switch-off owed by one ramp: armed until the level
 // reaches the minimum or a later command replaces the ramp.
 type pendingOff struct {
-	ctx context.Context // the ramp's call's, entered (hostcall.Enter, concept v15 A15)
-	// deadline pays the switch-off when the ramp is due to end, for a
-	// device that does not notify or report the level it reached.
+	ctx context.Context // the ramp's call's, entered (hostcall.Enter) deadline pays the
+	// switch-off when the ramp is due to end, for a device that does not
+	// notify or report the level it reached.
 	deadline clock.Timer
 }
 
@@ -145,8 +147,7 @@ func (n *NativeSource) subscribe() {
 // ([contract.Lifecycle]): an owed switch-off is dropped with its
 // deadline, and the subscription to the device's notifier is released,
 // so neither outlives the server and a rebuilt source does not add to
-// the device's subscriptions (R2-P6-fsm-1406). A later ramp subscribes
-// again.
+// the device's subscriptions. A later ramp subscribes again.
 func (n *NativeSource) quiesce() {
 	n.cancelOff()
 	n.subMu.Lock()
@@ -444,12 +445,12 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 // (#coupleOnCommit, LevelControlServer.ts:722-757). matter.js changes both
 // clusters' state in one transaction, and the switch is the level command's
 // own: no OnLevel applies to it (#reactToOnOffChange,
-// LevelControlServer.ts:279-282). Here the
-// device gets both as the one call of [lvldef.NativeRamp].Ramp
-// ([onoffseam.Joiner]): it is asked in the place of the On/Off cluster's sink,
-// so a refusal leaves both clusters as they are. An On/Off port that cannot
-// join is switched through its SetOnOff, on before the ramp and off after it,
-// and the ramp is then a plain one, as on an endpoint without the cluster.
+// LevelControlServer.ts:279-282). Here the device gets both as the one call of
+// [lvldef.NativeRamp].Ramp ([onoffseam.Joiner]): it is asked in the place of
+// the On/Off cluster's sink, so a refusal leaves both clusters as they are. An
+// On/Off port that cannot join is switched through its SetOnOff, on before the
+// ramp and off after it, and the ramp is then a plain one, as on an endpoint
+// without the cluster.
 //
 // The arrival is where matter.js's last step commits the minimum
 // (LevelControlServer.ts:633-635). The device's ramp has no steps this side
@@ -548,9 +549,9 @@ func (n *NativeSource) offAfter(ctx context.Context, d time.Duration) error {
 		// Transitions.ts:377-380 at effbe2151) and switches off in the same
 		// transaction's preCommit once currentLevel is the minimum
 		// (#turnOffAtMinLevel, LevelControlServer.ts:744-757; preCommit,
-		// LevelControlServer.ts:820 at effbe2151),
-		// so OnOff is false when the command returns. The device's later
-		// report still corrects the level; it is not waited for.
+		// LevelControlServer.ts:820 at effbe2151), so OnOff is false when the
+		// command returns. The device's later report still corrects the level;
+		// it is not waited for.
 		return n.switchOff(ctx)
 	}
 	n.subscribe()
@@ -590,7 +591,7 @@ func (n *NativeSource) switchOff(ctx context.Context) error {
 // It runs on the device's notification and at a ramp's deadline, where an
 // error has no caller to reach. ctx is the notification's, its
 // cancellation stripped: a host's ended ctx does not turn the level read
-// into "unknown" and leave the switch-off owed (concept v15 invariant I).
+// into "unknown" and leave the switch-off owed.
 //
 //nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (n *NativeSource) settleOff(ctx context.Context) {

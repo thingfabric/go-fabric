@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -46,8 +46,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 
 // TestSessionSubscriptionsChangedHookOnRestore: a former subscription
 // restored on a session after a restart is a subscription added on it —
-// the hook fires for it as for one Subscribe admits (review II,
-// R2-P2-sess-08).
+// the hook fires for it as for one Subscribe admits.
 func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})

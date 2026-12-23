@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller
 
@@ -31,11 +31,10 @@ import (
 // at [OTAProviderEndpoint] of the controller's endpoint tree (serve.go)
 // and gives the manager the fabric's root node id and that endpoint as
 // the provider it announces; the provider's BDX responder serves the
-// downloads on the controller's own exchanges (ota_provider.go). Until
-// phase 37 the provider ran on a second node the controller commissioned
-// into its fabric; a database of that time is migrated on its next start
-// (retireOwnNode), with or without OTAConfig. The provider is one implementation, the device-side
-// one.
+// downloads on the controller's own exchanges (ota_provider.go). Earlier the provider ran on a
+// second node the controller commissioned into its fabric; a database of that time is migrated on
+// its next start (retireOwnNode), with or without OTAConfig. The provider is one implementation,
+// the device-side one.
 //
 // The manager's consents are kept in [Config].DB under the settings key
 // "controller.ota.consents" and restored when the controller comes back
@@ -229,7 +228,7 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 		},
 		// The armer's timers run on the clock's goroutines, which Close does
 		// not wait for: each reads the component it reaches from live and
-		// skips once Close cleared it (review II, R2-P6-conc-2305).
+		// skips once Close cleared it.
 		PeerLost: func(p client.PeerAddress) {
 			if mgr := c.live.mgr.Load(); mgr != nil {
 				mgr.HandlePeerLossBefore(p, errRebootReturnTimeout, nil)
@@ -244,7 +243,7 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 }
 
 // initiated reports whether we initiated s's session, false once Close
-// cleared the peer set (review II, R2-P6-conc-2305).
+// cleared the peer set.
 func (c *Controller) initiated(s *exchange.Session) bool {
 	peers := c.live.peers.Load()
 	return peers != nil && peers.Initiated(s)
@@ -321,14 +320,13 @@ func (c *Controller) observeOTA(r *client.Registry) {
 		}
 	})
 	// The manager forgets a node that left the registry at once — its
-	// consent and its queued update, the update without an event (review
-	// II, R2-P6-bound-1914, decision 219; C-17). Deleted can run inside
-	// the registry's fabric operation (Erase, a peer's leave), and
-	// NodeDeleted's queue run may call the host's OnUpdateFailed for
-	// another node: it runs on its own goroutine, after the observer
-	// returned, so a host callback that starts a fabric operation does
-	// not wait for the one running. Close waits for it within its ctx
-	// (otaHandoffs).
+	// consent and its queued update, the update without an event. Deleted
+	// can run inside the registry's fabric operation (Erase, a peer's
+	// leave), and NodeDeleted's queue run may call the host's
+	// OnUpdateFailed for another node: it runs on its own goroutine, after
+	// the observer returned, so a host callback that starts a fabric
+	// operation does not wait for the one running. Close waits for it
+	// within its ctx (otaHandoffs).
 	r.OnNodeDeleted(func(_ context.Context, n *client.Node) {
 		if p := c.otaHandoffs.take(n.ID()); p != nil {
 			c.otaNodeDeleted(*p)

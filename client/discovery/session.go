@@ -40,7 +40,7 @@ const (
 
 // Transport is one way a discovery searches — a matter.js Scanner of the
 // node's ScannerSet, its findCommissionableDevicesContinuously
-// (Discovery.ts:279-289).
+// (Discovery.ts:285-296).
 type Transport interface {
 	// Kind is the transport's kind.
 	Kind() TransportKind
@@ -372,9 +372,8 @@ func (s *Session[T]) run(transports []Transport) {
 	s.stopFn()
 	// The caller's hook is released before the outcome is visible: a hook
 	// already running finishes first, so once Wait returns nothing of
-	// this discovery runs or logs any more (review W6-test-02 — the hook
-	// used to be released after done, and logged into a caller that had
-	// moved on).
+	// this discovery runs or logs any more (the hook used to be released
+	// after done, and logged into a caller that had moved on).
 	if !s.callerStopHook() {
 		<-s.callerHookDone
 	}
@@ -385,8 +384,8 @@ func (s *Session[T]) run(transports []Transport) {
 // prepares and hands to its kind at once. A sender announcing ever-new
 // matching devices would otherwise start a goroutine and a Prepare call
 // for each; past the bound the transport's found callback waits, so the
-// backlog stays with the transport. This module's own bound (review II,
-// R3-bound-3552, owner decision 563), at the race's number of places.
+// backlog stays with the transport. This module's own bound, at the
+// race's number of places.
 const maxConcurrentPreparations = 16
 
 // prepare readies a found device, then hands it to the kind (#prepare,
@@ -396,10 +395,10 @@ const maxConcurrentPreparations = 16
 // search stops is not prepared — a transport may hand over a batch after
 // the search ended (Scanner.find's deliver), and a backlog held to the
 // slots would otherwise outlast Timeout, Stop and Cancel by its length
-// times the Prepare time (review II, R3-bound-3552, Fable diff read). A
-// device handed over after the stop while a slot is free is still
-// prepared, as the ported DiscoveryCancelTest case "does not start an
-// attempt for a device that is handed over after the cancel" expects.
+// times the Prepare time. A device handed over after the stop while a
+// slot is free is still prepared, as the ported DiscoveryCancelTest case
+// "does not start an attempt for a device that is handed over after the
+// cancel" expects.
 func (s *Session[T]) prepare(c Candidate) {
 	select {
 	case s.prepareSlots <- struct{}{}:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -13,16 +13,14 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
-// TestHeldChangeAdvancesOncePerAttributeData (review II, F-db021da0-56,
-// owner decision 146): a host's change held while a write message is
-// applied advances its cluster once for the attribute data it arrived
-// in — not at all when that attribute data changed the cluster itself, as
-// the dispatcher advanced it then, and once more when only another
-// attribute data of the message did. matter.js commits each attribute
-// data on its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
-// :454-461 at effbe2151) and a commit advances the version once if it
-// changed anything (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
-// :1692-1697).
+// TestHeldChangeAdvancesOncePerAttributeData: a host's change held while a write message
+// is applied advances its cluster once for the attribute data it arrived in — not at all
+// when that attribute data changed the cluster itself, as the dispatcher advanced it
+// then, and once more when only another attribute data of the message did. matter.js
+// commits each attribute data on its own
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445, :454-461 at
+// effbe2151) and a commit advances the version once if it changed anything
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673, :1692-1697).
 func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -65,11 +63,11 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 	})
 }
 
-// TestHoldOutsideAnAttributeDataFollowsTheRecord (review II, Fable's read
-// of sub round 2, F56-1): a change held while no attribute data is open —
-// a group write, which numbers none — is settled against the write's whole
-// record, also after an earlier write numbered its attribute data: the
-// record changed the cluster, so the change advances nothing more.
+// TestHoldOutsideAnAttributeDataFollowsTheRecord: a change held while no
+// attribute data is open — a group write, which numbers none — is settled
+// against the write's whole record, also after an earlier write numbered
+// its attribute data: the record changed the cluster, so the change
+// advances nothing more.
 func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -102,11 +100,10 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 	})
 }
 
-// TestPhasedClustersEndWithTheirEndpointsHold (review II, Fable's read of
-// sub round 2, F56-2): the clusters an attribute data changed are dropped
-// once no write holds their endpoint, not only when no write is applied at
-// all — writes that overlap pairwise on two endpoints keep the table
-// bounded.
+// TestPhasedClustersEndWithTheirEndpointsHold: the clusters an attribute
+// data changed are dropped once no write holds their endpoint, not only
+// when no write is applied at all — writes that overlap pairwise on two
+// endpoints keep the table bounded.
 func TestPhasedClustersEndWithTheirEndpointsHold(t *testing.T) {
 	t.Parallel()
 	var tbl writeHoldTable
@@ -128,10 +125,10 @@ func TestPhasedClustersEndWithTheirEndpointsHold(t *testing.T) {
 	}
 }
 
-// TestQuieterHeldInTwoAttributeDataAdvancesOnce (review II, Fable's read
-// of sub round 2, F56-3): a quieter path notified in two attribute data of
-// a write, the first of which changed its cluster, is checked once, against
-// the one that did not — its change advances the cluster once.
+// TestQuieterHeldInTwoAttributeDataAdvancesOnce: a quieter path notified in
+// two attribute data of a write, the first of which changed its cluster, is
+// checked once, against the one that did not — its change advances the
+// cluster once.
 func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -155,11 +152,11 @@ func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 	})
 }
 
-// TestConcurrentWritesStampTheirOwnAttributeData (review II, R2-P7-req-02):
-// the attribute data of two sessions' writes are open at once; a change
-// held on an endpoint is stamped with the one that names it, a write that
-// closes its attribute data leaves the other's open, and a change no open
-// attribute data can be told apart for is unattributed.
+// TestConcurrentWritesStampTheirOwnAttributeData: the attribute data of two
+// sessions' writes are open at once; a change held on an endpoint is
+// stamped with the one that names it, a write that closes its attribute
+// data leaves the other's open, and a change no open attribute data can be
+// told apart for is unattributed.
 func TestConcurrentWritesStampTheirOwnAttributeData(t *testing.T) {
 	t.Parallel()
 	var tbl writeHoldTable
@@ -200,11 +197,11 @@ func TestConcurrentWritesStampTheirOwnAttributeData(t *testing.T) {
 	}
 }
 
-// TestUnattributedHeldChangeAdvancesOnce (review II, R2-P7-req-02): a
-// change held while two writes' attribute data are open on its endpoint
-// advances its cluster once though the record changed the cluster — the
-// change may have followed the other write's advance, and a subscriber
-// filtering on that version would miss it.
+// TestUnattributedHeldChangeAdvancesOnce: a change held while two
+// writes' attribute data are open on its endpoint advances its cluster
+// once though the record changed the cluster — the change may have
+// followed the other write's advance, and a subscriber filtering on
+// that version would miss it.
 func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -18,33 +18,33 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// wifiLink is a WiFiReporter test double: every value known or none, and
+// wifiLink is a WiFiReporter test double: every value known, or none with err, and
 // the ResetCounts calls counted.
 type wifiLink struct {
-	known  bool
+	err    error
 	bssid  []byte
 	resets int
 }
 
-func (w *wifiLink) BSSID(context.Context) ([]byte, bool) { return w.bssid, w.known }
-func (w *wifiLink) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
-	return wifidiagdef.SecurityTypeWpa2, w.known
+func (w *wifiLink) BSSID(context.Context) ([]byte, error) { return w.bssid, w.err }
+func (w *wifiLink) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, error) {
+	return wifidiagdef.SecurityTypeWpa2, w.err
 }
 
-func (w *wifiLink) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
-	return wifidiagdef.WiFiVersionAx, w.known
+func (w *wifiLink) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, error) {
+	return wifidiagdef.WiFiVersionAx, w.err
 }
-func (w *wifiLink) ChannelNumber(context.Context) (uint16, bool)          { return 36, w.known }
-func (w *wifiLink) RSSI(context.Context) (int8, bool)                     { return -55, w.known }
-func (w *wifiLink) BeaconLostCount(context.Context) (uint32, bool)        { return 1, w.known }
-func (w *wifiLink) BeaconRxCount(context.Context) (uint32, bool)          { return 2, w.known }
-func (w *wifiLink) PacketMulticastRxCount(context.Context) (uint32, bool) { return 3, w.known }
-func (w *wifiLink) PacketMulticastTxCount(context.Context) (uint32, bool) { return 4, w.known }
-func (w *wifiLink) PacketUnicastRxCount(context.Context) (uint32, bool)   { return 5, w.known }
-func (w *wifiLink) PacketUnicastTxCount(context.Context) (uint32, bool)   { return 6, w.known }
-func (w *wifiLink) CurrentMaxRate(context.Context) (uint64, bool)         { return 7, w.known }
-func (w *wifiLink) OverrunCount(context.Context) (uint64, bool)           { return 8, w.known }
-func (w *wifiLink) ResetCounts(context.Context)                           { w.resets++ }
+func (w *wifiLink) ChannelNumber(context.Context) (uint16, error)          { return 36, w.err }
+func (w *wifiLink) RSSI(context.Context) (int8, error)                     { return -55, w.err }
+func (w *wifiLink) BeaconLostCount(context.Context) (uint32, error)        { return 1, w.err }
+func (w *wifiLink) BeaconRxCount(context.Context) (uint32, error)          { return 2, w.err }
+func (w *wifiLink) PacketMulticastRxCount(context.Context) (uint32, error) { return 3, w.err }
+func (w *wifiLink) PacketMulticastTxCount(context.Context) (uint32, error) { return 4, w.err }
+func (w *wifiLink) PacketUnicastRxCount(context.Context) (uint32, error)   { return 5, w.err }
+func (w *wifiLink) PacketUnicastTxCount(context.Context) (uint32, error)   { return 6, w.err }
+func (w *wifiLink) CurrentMaxRate(context.Context) (uint64, error)         { return 7, w.err }
+func (w *wifiLink) OverrunCount(context.Context) (uint64, error)           { return 8, w.err }
+func (w *wifiLink) ResetCounts(context.Context)                            { w.resets++ }
 
 var wifiBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 
@@ -125,7 +125,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{}})
+	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{err: errors.ErrUnsupported}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		}
 	}
 
-	link := &wifiLink{known: true, bssid: wifiBSSID}
+	link := &wifiLink{bssid: wifiBSSID}
 	features := wifidiagdef.FeaturePacketCounts | wifidiagdef.FeatureErrorCounts
 	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{
 		Reporter: link, Features: features, Attributes: []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate},
@@ -186,7 +186,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || v != nil {
 		t.Errorf("empty Bssid = %v (%v), want null", v, ok)
 	}
-	link.known = false
+	link.err = errors.ErrUnsupported
 	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate, wifidiagdef.AttrRssi}) {
 		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want null", id, v, ok)

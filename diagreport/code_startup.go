@@ -3,12 +3,12 @@
 
 package diagreport
 
-// The startup codes (notes/reads/2026-12-14-fact-startup-report.md §3):
-// why a start failed (the store, the socket, the host's wiring, the
-// attestation files) or started degraded (IPv6, multicast, DNS-SD, the
-// fabrics). [CodeHostNoIPv6], [CodeMDNSSendFailed],
-// [CodeMDNSSelfUnresolvable] and [CodeClockImplausible] are shared with
-// the pairing and reachability reports.
+// The startup codes: why a start failed (the store, the socket, the
+// host's wiring, the attestation files) or started degraded (IPv6,
+// multicast, DNS-SD, the fabrics). [CodeHostNoIPv6],
+// [CodeMDNSSendFailed], [CodeMDNSSelfUnresolvable] and
+// [CodeClockImplausible] are shared with the pairing and reachability
+// reports.
 const (
 	CodeStoreLocked                Code = "store-locked"
 	CodeStoreSchemaNewer           Code = "store-schema-newer"

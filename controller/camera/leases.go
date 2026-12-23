@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/camera/CameraStreamManager.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -169,9 +171,10 @@ func (l *leases) dropLease(t target, lease *streamLease) {
 
 // forgetNode drops every lease of a node that left the fabric: they are
 // dead state, which a camera commissioned later under the same node id
-// would inherit as this controller's allocations (review II,
-// R2-P1-cam-a-02). Whether matterjs-server drops them was not read; this
-// is the module's own rule.
+// would inherit as this controller's allocations. matterjs-server drops
+// such a node's sessions only (CameraStreamManager.ts:2297-2300 at
+// 0bd06f2) and keeps its leases; dropping them is the module's own
+// rule.
 func (l *leases) forgetNode(nodeID datatype.NodeID) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

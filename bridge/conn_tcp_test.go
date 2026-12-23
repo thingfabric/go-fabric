@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -434,8 +434,7 @@ func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 
 // TestBindSessionRouteNeverSwitchesTransport: matter.js replaces a
 // session's channel only UDP-for-UDP (MessageChannel.ts:155-164 at
-// effbe2151); a
-// reused session id binds afresh.
+// effbe2151); a reused session id binds afresh.
 func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
@@ -548,7 +547,7 @@ func TestRouteHelpers(t *testing.T) {
 // TestReboundSessionMovesItsConnectionCount: a session id a new session
 // reuses binds afresh, and the binding moves from the connection the old
 // session's entry named to the new one — the new connection counts the
-// session, the old one no longer does (R2-P6-test-0819).
+// session, the old one no longer does.
 func TestReboundSessionMovesItsConnectionCount(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
@@ -588,8 +587,7 @@ func TestReboundSessionMovesItsConnectionCount(t *testing.T) {
 }
 
 // TestHandshakeHoldNeedsAConnection: a route without a connection, or a
-// nil route, takes no handshake hold — nothing is held open on it
-// (R2-P6-test-0819).
+// nil route, takes no handshake hold — nothing is held open on it.
 func TestHandshakeHoldNeedsAConnection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

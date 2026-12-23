@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -201,7 +201,7 @@ type paseProbe struct {
 // effbe2151): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
 // is out. The bridge deferred the close past the response for every
-// interaction (F-b25ed960-54).
+// interaction.
 func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.T) {
 	t.Parallel()
 	// probeAfterResponse arms the rig so that, when the rollback runs, a

@@ -216,8 +216,7 @@ func NewService(names *Names, qname string) *Service {
 
 // newService. Mirrors matter.js effbe2151 IpService.ts:36-52. resolves
 // marks a caller's resolution (NewService): the cache evicts the records
-// of its names last (U3-ctl-lan-1); a browse's or a scanner's services
-// do not.
+// of its names last; a browse's or a scanner's services do not.
 func newService(names *Names, qname string, resolves bool) *Service {
 	s := &Service{
 		names:     names,
@@ -550,7 +549,7 @@ func (s *Service) targets() string {
 // updateService tracks one SRV target. Mirrors matter.js effbe2151
 // IpService.ts:249-277; a new target past maxServiceTargets first
 // displaces the one discovered or refreshed longest ago (this module's
-// own bound, R2-C2-bound-2152).
+// own bound).
 func (s *Service) updateService(ttl time.Duration, target string, port, priority, weight uint16) {
 	key := hostKey(target, port)
 	if e, ok := s.services.get(key); ok {

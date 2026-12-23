@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint_test
 
@@ -19,9 +19,9 @@ import (
 // TestParityMatterJS_BridgedVendorNameComesFromTheHost pins where a bridged
 // endpoint's BridgedDeviceBasicInformation VendorName (0x0001) comes from:
 // the host's Spec.VendorName, and nothing else: without it the attribute is
-// not served (review E17, finding 128, W2-D5a). matter.js's bridged server
-// backfills uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45
-// at effbe2151), and validateBasicInfoAttributes sets nothing
+// not served. matter.js's bridged server backfills uniqueId alone
+// (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151), and
+// validateBasicInfoAttributes sets nothing
 // (basic-information-validators.ts:29-57).
 func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 	t.Parallel()
@@ -71,7 +71,7 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 		t.Errorf("VendorName with neither = %v, want the attribute not served", v)
 	}
 	// A VendorName beyond the constraint refuses the assembly rather than
-	// being served cut (R2-P6-wire-2502, decision 201).
+	// being served cut.
 	a, err := endpoint.New(memstore.New(), base, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package thermo_test
 
@@ -107,7 +107,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 			t.Errorf("OccupiedCoolingSetpoint = %d, want 2700 (2500 + deadband)", got)
 		}
 		// One change from the write: the written OccupiedHeatingSetpoint
-		// and the pushed OccupiedCoolingSetpoint (gate-2 consumer, defect 3).
+		// and the pushed OccupiedCoolingSetpoint.
 		if len(reported) != 1 || !slices.Equal(reported[0], []datatype.AttributeID{attrOccupiedCooling, attrOccupiedHeating}) {
 			t.Errorf("reported %v, want the written OccupiedHeatingSetpoint and the pushed OccupiedCoolingSetpoint once", reported)
 		}

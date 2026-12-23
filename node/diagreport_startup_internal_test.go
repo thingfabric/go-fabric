@@ -24,8 +24,7 @@ import (
 
 // The device side's startup report (diagreport_startup.go): one per start,
 // carried by a failed New's or Start's error and kept by a node that has
-// its keeper; the sites are the ones of
-// notes/reads/2026-12-14-fact-startup-report.md §3.
+// its keeper.
 
 // startupTestConfig is a node configuration with its own database file and
 // no advertiser on the network.

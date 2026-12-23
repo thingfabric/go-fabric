@@ -11,9 +11,9 @@ File: `packages/protocol/src/mdns/CommissionableMdnsScanner.ts`.
   again for every known name at each search start (`:172-174`). When the TXT
   becomes valid each pending observer caches (`:371-372`, `:395` overwrites);
   only the cached service is closed (`:132-135`, `:381-389`).
-- **Evidence kind:** code reading. matter.js-only repro possible ([fact note](../reads/2026-12-21-upstream-candidates-fact.md)); the observable cost is not measured.
+- **Evidence kind:** code reading. matter.js-only repro possible; the observable cost is not measured.
 - **Duplicates:** none (nearest PR #3405, #3562, #3695).
-- **Source spots:** `notes/parity/by_design.md` (the commissionable-scanner entry pinned by `TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache`; report AE, question 1); `client/discovery/scanner.go:366`, `:739-776`.
+- **Source spots:** `notes/parity/by_design.md` (the commissionable-scanner entry pinned by `TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache`); `client/discovery/scanner.go:366`, `:737-774`.
 
 ## Raw data: links at the commits read
 

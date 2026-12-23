@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver_test
 
@@ -162,11 +162,10 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 	return r
 }
 
-// TestDoorLockRefusalKindsParityMatterJS (F-db021da0-20): DoorLock's
-// refusal commands answer INVALID_COMMAND for a value over its bound and a
-// missing mandatory field, as matter.js answers the fifteen's validation
-// errors with StatusResponseError("Invalid field value",
-// Status.InvalidCommand)
+// TestDoorLockRefusalKindsParityMatterJS: DoorLock's refusal commands
+// answer INVALID_COMMAND for a value over its bound and a missing
+// mandatory field, as matter.js answers the fifteen's validation errors
+// with StatusResponseError("Invalid field value", Status.InvalidCommand)
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
 // effbe2151). Compared kind by kind with matter.js's validator; a
 // per-field run against matter.js was not made.
@@ -194,22 +193,20 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestDoorLockRequestGateRefusalKindsParityMatterJS (F-db021da0-20): the
-// three kinds matter.js's model validator refuses before the handler — an
-// enum value that is no member
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:174-181),
-// a member outside the field's member list (OperationType "add, modify",
+// TestDoorLockRequestGateRefusalKindsParityMatterJS: the three kinds matter.js's model
+// validator refuses before the handler — an enum value that is no member
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:174-181), a member
+// outside the field's member list (OperationType "add, modify",
 // door-lock-cluster.element.ts:428; the names become member ids,
-// EncodedConstraint.ts:205-212, :238-241, and a list constraint fails when
-// every part fails, Constraint.ts:172-191, :207-209), and a bit no member
-// defines
+// EncodedConstraint.ts:205-212, :238-241, and a list constraint fails when every part
+// fails, Constraint.ts:172-191, :207-209), and a bit no member defines
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:211-227, :306-310;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
-// fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The
-// decoder passes them (decision 64's split: types and constraints at the
-// decoder, conformance and enums at the gate); the server's request gate
-// (Elements.CheckRequest, answered with the command's stated Refusal)
-// refuses them before any handler. A valid request of each command passes.
+// fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The decoder
+// passes them (the split: types and constraints at the decoder, conformance and enums at
+// the gate); the server's request gate (Elements.CheckRequest, answered with the
+// command's stated Refusal) refuses them before any handler. A valid request of each
+// command passes.
 func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(lockdef.Definition, specserver.Selection{
@@ -272,8 +269,7 @@ func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 
 // TestRelaxedAttributeIsHeldToItsWidth: a written value of an attribute
 // the relaxation table relaxes is held to its type's width only — the
-// server judges the rest (LaundryWasherControls NumberOfRinses, owner
-// decision 69).
+// server judges the rest (LaundryWasherControls NumberOfRinses).
 func TestRelaxedAttributeIsHeldToItsWidth(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(lwc.Definition, specserver.Selection{Features: uint32(lwc.FeatureRinse)})

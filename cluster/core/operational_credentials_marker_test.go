@@ -33,13 +33,12 @@ func (s *listFailingStore) ListFabrics(ctx context.Context) ([]mstore.FabricReco
 	return s.restartStore.ListFabrics(ctx)
 }
 
-// TestOpcreds_RefusedAddNOCMarkerNeverRemovesACommittedFabric pins
-// R2-P1-dr-sec-01 on the fabric row (owner decision 36): an AddNOC for a
-// committed fabric's (FabricID, root) pair whose fabric list cannot be
-// read is refused before it writes anything (R2-P2-comm-10). Whatever a
-// crash at any write leaves, the next start keeps the committed fabric
-// and finds no row left pending: a start rolls back pending rows only,
-// never a fabric by its pair.
+// TestOpcreds_RefusedAddNOCMarkerNeverRemovesACommittedFabric, on the
+// fabric row: an AddNOC for a committed fabric's (FabricID, root) pair
+// whose fabric list cannot be read is refused before it writes anything.
+// Whatever a crash at any write leaves, the next start keeps the
+// committed fabric and finds no row left pending: a start rolls back
+// pending rows only, never a fabric by its pair.
 func TestOpcreds_RefusedAddNOCMarkerNeverRemovesACommittedFabric(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {
@@ -130,12 +129,11 @@ func (s *nodeIDFailingStore) UpdateFabricCredentials(ctx context.Context, fabric
 	return s.restartStore.UpdateFabricCredentials(ctx, fabricIndex, c)
 }
 
-// TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth pins
-// R2-P1-dr-sec-04 on the fabric row (owner decision 36): an UpdateNOC
-// whose one write fails writes nothing and does not count as the
-// fail-safe's NOC command, so an AddNOC in the same fail-safe is admitted.
-// A node that goes down then keeps the updated fabric's credentials and
-// removes the added fabric, whose row is pending.
+// TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth, on the
+// fabric row: an UpdateNOC whose one write fails writes nothing and does
+// not count as the fail-safe's NOC command, so an AddNOC in the same
+// fail-safe is admitted. A node that goes down then keeps the updated
+// fabric's credentials and removes the added fabric, whose row is pending.
 func TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {

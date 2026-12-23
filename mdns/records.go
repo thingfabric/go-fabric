@@ -17,8 +17,8 @@ const (
 	// seconds: matter.js builds each one with DEFAULT_MDNS_TTL (matter.js
 	// packages/general/src/codec/DnsCodec.ts:20 at effbe2151) — PTR, SRV,
 	// TXT, A and AAAA alike, the TXT record included where chip keeps 4500 s
-	// (concept v12 §D.2: matter.js before chip). A node that vanishes without
-	// its goodbyes leaves a commissioner's cache within two minutes.
+	// (matter.js before chip). A node that vanishes without its goodbyes
+	// leaves a commissioner's cache within two minutes.
 	recordTTL = 120
 	// classCacheFlush is the top bit of the class field: cache-flush in a
 	// response record (RFC 6762 §10.2), unicast-response in a question

@@ -230,10 +230,10 @@ func (e Extensions) missing() error {
 // --- TLV ---
 
 // decodeExtensions reads the members of the extensions list d has just entered,
-// each at its own type and, but for a future one, at most once
-// (R2-P6-wire-0103); a member with another tag is passed over. Mirrors
-// matter.js's list, which keeps the order and refuses a member given twice
-// (packages/types/src/tlv/TlvObject.ts:230-232 at effbe2151).
+// each at its own type and, but for a future one, at most once; a member with
+// another tag is passed over. Mirrors matter.js's list, which keeps the order
+// and refuses a member given twice (packages/types/src/tlv/TlvObject.ts:230-232
+// at effbe2151).
 func decodeExtensions(d *tlv.Decoder) (Extensions, error) {
 	var ext Extensions
 	for {
@@ -500,8 +500,9 @@ type x509Extension struct {
 
 // buildExtensions is ext as the X.509 extensions, as it is listed: the order is
 // part of the signed bytes, and a list in tag order fails the signatures of
-// Amazon's and SmartThings' roots. matter.js walks its object in the order it
-// was read as well
+// Amazon's and SmartThings' roots (matter.js's fixtures,
+// packages/protocol/test/certificate/TestCertificates.ts:86-128 at effbe2151).
+// matter.js walks its object in the order it was read as well
 // (packages/protocol/src/certificate/kinds/Certificate.ts:199 at effbe2151).
 func buildExtensions(ext Extensions) ([]asn1.RawValue, error) {
 	if err := ext.check(); err != nil {
@@ -568,10 +569,18 @@ func (bc BasicConstraints) derValue() ([]byte, error) {
 	}{bc.IsCA})
 }
 
+// keyUsageFromDER reads the BIT STRING of a key usage. One without an octet of
+// bits is no extension, so the certificate lacks the key usage it must have; one
+// with an octet and no bit set is a key usage without a flag
+// (packages/protocol/src/certificate/kinds/Certificate.ts:518-523 and
+// Certificate.ts:589-593 at effbe2151).
 func keyUsageFromDER(value []byte) (Extension, error) {
 	var bits asn1.BitString
 	if _, err := asn1.Unmarshal(value, &bits); err != nil {
 		return nil, err
+	}
+	if len(bits.Bytes) == 0 {
+		return nil, nil //nolint:nilnil // it states no usage: nothing to list, and nothing wrong in itself
 	}
 	var usage KeyUsage
 	for i := range 9 { // the usages RFC 5280 §4.2.1.3 names

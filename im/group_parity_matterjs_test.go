@@ -135,7 +135,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	concrete.Path = WildcardCommandPath{Cluster: 6, Command: 2}.At(2)
 	// "#processWildcard: clusterId and commandId are required" is the
 	// decoder's: a CommandPathIB without its command never decodes
-	// (TestCommandPathDecodesIntoItsType, review #104).
+	// (TestCommandPathDecodesIntoItsType).
 
 	cases := []struct {
 		name    string

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -107,8 +107,7 @@ func (m *fakeMeter) notify() {
 // (packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62),
 // connectedhomeip when a snapshot changes the attribute
 // (src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469
-// at 043d5633). A notification that does not move the value emits nothing
-// (review II, R2-P4-nv-05a).
+// at 043d5633). A notification that does not move the value emits nothing.
 func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

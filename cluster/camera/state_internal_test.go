@@ -17,7 +17,7 @@ import (
 
 // TestAfterOpClosedTellsAtOnce: a change made under a holder's ctx after
 // the holder told — a ctx kept past its tell — joins no afterOp nobody
-// commits; it is told when its own tell runs (review #811, F4).
+// commits; it is told when its own tell runs.
 func TestAfterOpClosedTellsAtOnce(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(chimedef.Definition, specserver.Selection{}, specserver.Config{

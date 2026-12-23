@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
 // One EventFilterIB applies: the first without a NodeID or with this
 // node's id; a filter addressed to another node does not lower the floor.
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts:68-77,
-// packages/protocol/src/events/OccurrenceManager.ts:250-254. Review 2026-11
-// W2-wire-05.
+// packages/protocol/src/events/OccurrenceManager.ts:250-254.
 
 import (
 	"testing"

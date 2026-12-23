@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -25,8 +25,7 @@ import (
 // when the bridge starts the server (MatterStart), and their events reach
 // the bridge's event log — the bridge gives the server its emitter while
 // it assembles the topology, before it starts the servers. chip emits them
-// at the first LocalTime read after its start
-// (notes/review/fact-w4-b6.md, N2).
+// at the first LocalTime read after its start.
 func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

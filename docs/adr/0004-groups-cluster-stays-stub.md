@@ -41,9 +41,9 @@ recorded in `by_design.md` and stands:
    the surface matter.js's default `GroupsServer` /  `GroupsBehavior`
    exposes when no membership provider is wired
    (`packages/node/src/behaviors/groups/GroupsServer.ts`, cited in
-   `by_design.md` L00-BD-Groups). Apple Home, Google Home, and chip-tool
-   all tolerate it — the stub satisfies the device-type conformance
-   requirement without exposing broken functionality.
+   `by_design.md` L00-BD-Groups). Apple Home pairs with it
+   (`by_design.md` L2-D04, 2026-05-12) — the stub satisfies the device-type
+   conformance requirement without exposing broken functionality.
 
 2. **There is no HomeMatic primitive to map a group table onto.**
    HomeMatic has no group concept. A populated Groups cluster would

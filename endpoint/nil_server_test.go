@@ -24,9 +24,9 @@ func (s nilListingSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv, nil}
 }
 
-// TestNilClusterServerIsDroppedEverywhere (R2-P6-err-0403) holds the
-// class: a nil entry in a source's MatterClusterServers or in a published
-// set reaches no dispatcher entry point. Every exported entry point of
+// TestNilClusterServerIsDroppedEverywhere holds the class: a nil entry in
+// a source's MatterClusterServers or in a published set reaches no
+// dispatcher entry point. Every exported entry point of
 // [TopologyDispatcher] that walks an endpoint's servers is called once
 // with a path the nil entry would be asked for; none may panic, and the
 // drop is logged once per endpoint, not once per dispatch.

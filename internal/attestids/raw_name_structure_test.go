@@ -9,8 +9,7 @@ import "testing"
 // RDNSequence, an RDN set or an attribute does not parse, and rawAttributes
 // skips an RDN that is not a set, an attribute that is not constructed, one
 // whose elements do not parse and one whose first element is not an OBJECT
-// IDENTIFIER ([FromRawName]'s doc states which rule is whose). Review II,
-// R2-P6-par-2904.
+// IDENTIFIER ([FromRawName]'s doc states which rule is whose).
 func TestFromRawNameStructure(t *testing.T) {
 	t.Parallel()
 	refused := []struct {

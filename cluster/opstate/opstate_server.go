@@ -170,7 +170,7 @@ const (
 // [specserver.ErrInvalidValue] — the OperationalStateLabel conformance
 // "OperationalStateID >= 128 & OperationalStateID <= 191" (matter.js
 // operational-state.element.ts:94-97 at effbe2151), where it was dropped
-// silently (R2-P6-par-1567).
+// silently.
 type StateEntry struct {
 	ID    State
 	Label string
@@ -421,8 +421,8 @@ func rvcdefErrorState(e ErrorState) rvcdef.ErrorStateStruct {
 
 // ovenGenerated builds the OvenCavityOperationalState values from its generated definition
 // (cluster/spec/ovencavityoperationalstate): the state list and the error
-// state are OperationalState's types, which the derivation does not change
-// (#103); the response and the events are its own.
+// state are OperationalState's types, which the derivation does not change; the response
+// and the events are its own.
 var ovenGenerated = generated{
 	errorState: opGenerated.errorState,
 	stateList:  opGenerated.stateList,
@@ -550,7 +550,7 @@ var (
 // MatterClose implements [contract.Lifecycle]: it disarms the
 // CountdownTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
-// the server go (R2-P6-conc-1506).
+// the server go.
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil
@@ -758,16 +758,14 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 
 // reportCountdown is the wire report of CountdownTime when its throttle
 // emits: the report listeners are told, with the origin of the value's last
-// change. The DataVersion advanced, and the
-// change listeners were told, when the change happened
-// ([Server.SetCountdownTime]): CountdownTime is ordinary state in
-// matter.js, whose commit advances the version
+// change. The DataVersion advanced, and the change listeners were told, when
+// the change happened ([Server.SetCountdownTime]): CountdownTime is ordinary
+// state in matter.js, whose commit advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
-// calls advanceVersionFor, Datasource.ts:845-854), which
-// OperationalStateServer declares none of. ctx is the reported change's
-// ([cluster.Quieter.Report]).
+// effbe2151), and the quiet emit adds an advance only for a dynamic property
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264 calls
+// advanceVersionFor, Datasource.ts:845-854), which OperationalStateServer
+// declares none of. ctx is the reported change's ([cluster.Quieter.Report]).
 func (s *Server) reportCountdown(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.countOrigin
@@ -847,7 +845,7 @@ func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, val
 // OperationalCommandResponse. Each command is first checked against the
 // current state as matter.js OperationalStateUtils checks it; a command
 // that finds the device in its target state already answers NoError and
-// "take[s] no further action" (operational-state.resource.ts: Pause :176,
+// does nothing (operational-state.resource.ts: Pause :176,
 // Stop :213, Start :241, Resume :266; rvc-operational-state.resource.ts
 // GoHome); every other one is the handler's. A host handler registered
 // with [Server.Handle] takes the command instead.
@@ -949,8 +947,7 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // while the server is not in the topology (no endpoint or no emitter) is
 // [specserver.ErrNotMounted]. It is the one emit path:
 // [Server.EmitOperationCompletion] and [Server.SetOperationalError] go
-// through it (review finding #149), the setter dropping the event it
-// cannot emit yet.
+// through it, the setter dropping the event it cannot emit yet.
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) and the
 // event emitter gets the entered context. The call is not abortable.

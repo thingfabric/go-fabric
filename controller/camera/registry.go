@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/camera/sessionRegistry.ts (matterjs-server) — pin lifts are followed function by function.
+
+// Structure: parallel to packages/ws-controller/src/controller/webRtcSessionTracking.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -133,8 +137,7 @@ const (
 
 // lifecycle is one session, from the start of the call that establishes it
 // until it ended, and its identity: a callback delivered late acts on the
-// session it names, not on the id, which may name a newer one by then
-// (review II, R2-P1-cam-b-02).
+// session it names, not on the id, which may name a newer one by then.
 //
 // The scope never changes, and the id not once it is known; the other
 // fields are the registry's, guarded by its lock.
@@ -286,7 +289,7 @@ type sessionRegistry struct {
 	starts  []*lifecycle
 	outbox  outbox.Queue
 	// closed: the Service's Close claimed every session; a start that
-	// registers later is refused (review II, R2-P1-cam-b-04).
+	// registers later is refused.
 	closed bool
 }
 
@@ -392,11 +395,10 @@ func (r *sessionRegistry) free(k sessionKey, to *lifecycle) {
 
 // begin registers a session being established; the caller finishes it, however
 // its call ends. The key check and the registration are one step under the
-// lock, so two concurrent starts of a connection cannot both register one key
-// (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It refuses a key (non-empty)
-// that already names a session of the connection, whatever node that is on —
-// commands and events carry the key without the node —, and every start once
-// the registry is closed.
+// lock, so two concurrent starts of a connection cannot both register one key.
+// It refuses a key (non-empty) that already names a session of the connection,
+// whatever node that is on — commands and events carry the key without the
+// node —, and every start once the registry is closed.
 func (r *sessionRegistry) begin(scope sessionScope) (*lifecycle, error) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -574,8 +576,8 @@ func (r *sessionRegistry) stop(ctx context.Context, k sessionKey, end sessionEnd
 
 // stopOf is stop for this session: when its id no longer names it — the
 // camera ended it and handed the id to a newer session — it sends nothing
-// and reports named false, so the newer session is not ended in its place
-// (review II, R2-P1-dr-rest-05).
+// and reports named false, so the newer session is not ended in its
+// place.
 func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
 	if s == nil {
 		return false, false, nil
@@ -706,8 +708,7 @@ func (r *sessionRegistry) forgetNode(nodeID datatype.NodeID) {
 
 // abandon ends a session here whose EndSession failed: an open one is
 // announced with end, one still being established is over, so its start gives
-// it up. A session that already ended stays as it is (review II,
-// R2-P1-cam-b-06).
+// it up. A session that already ended stays as it is.
 func (r *sessionRegistry) abandon(s *lifecycle, end sessionEnd) {
 	r.mu.Lock()
 	defer r.unlock()

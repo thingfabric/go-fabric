@@ -32,8 +32,7 @@ func (r activityRegistry) NewestSessionForPeer(_ datatype.FabricIndex, _ datatyp
 // TestPeerSessionAddressIsTheNewestSessions: when the peer holds several
 // sessions, the Check-In address is the UDP address of the session it was
 // active on last, whatever the order of the address table; a newer session
-// without a UDP address (a TCP route) hides no older UDP one (review II,
-// R2-C2-par-0353).
+// without a UDP address (a TCP route) hides no older UDP one.
 func TestPeerSessionAddressIsTheNewestSessions(t *testing.T) {
 	t.Parallel()
 	const node = 0x1122_3344

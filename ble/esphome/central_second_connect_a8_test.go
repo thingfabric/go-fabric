@@ -17,7 +17,7 @@ import (
 // TestSecondConnectForOneAddressIsRefused: a Connect for an address the
 // proxy holds a connection for — open, or still connecting — is refused:
 // the first connection stays up and no second CONNECT reaches the proxy,
-// as the BlueZ central refuses it (review II, R4-conc-4352, decision 659).
+// as the BlueZ central refuses it.
 func TestSecondConnectForOneAddressIsRefused(t *testing.T) {
 	const addr = "C0:FF:EE:00:43:52"
 	connects := func(events []string) int {

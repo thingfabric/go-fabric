@@ -37,8 +37,8 @@ const epochStartTime0 = 1_110_000
 // It carries no key: the epoch key lives once, in the controller's own key
 // set (Controller.SetGroupKey, table matter_group_keys), which
 // Config.Sealer seals; a copy here, under a setting key the sealed store
-// does not seal, would keep the secret in clear beside it
-// (R2-P6-store-2603). groupEpochKey reads it from there.
+// does not seal, would keep the secret in clear beside it. groupEpochKey
+// reads it from there.
 type groupRecord struct {
 	GroupID   datatype.GroupID          `json:"groupId"`
 	KeySetID  uint16                    `json:"keySetId"`
@@ -46,9 +46,8 @@ type groupRecord struct {
 	Endpoints []datatype.EndpointNumber `json:"endpoints"`
 }
 
-// legacyEpochKeyField is the field a record written before
-// R2-P6-store-2603 carried the epoch key in; loadGroup rewrites such a
-// record without it.
+// legacyEpochKeyField is the field a record written earlier carried the
+// epoch key in; loadGroup rewrites such a record without it.
 const legacyEpochKeyField = "epochKey"
 
 func groupKey(id datatype.GroupID) string { return groupKeyPref + strconv.Itoa(int(id)) }
@@ -87,7 +86,7 @@ func saveGroup(ctx context.Context, s *stack, g groupRecord) error {
 }
 
 // groupEpochKey is the epoch key of g's key set, read from the
-// controller's own key set, the one copy (R2-P6-store-2603).
+// controller's own key set, the one copy.
 func groupEpochKey(ctx context.Context, s *stack, g groupRecord) ([]byte, error) {
 	ks, err := s.settings.GetGroupKeySet(ctx, s.fabric.FabricIndex, g.KeySetID)
 	if err != nil {
@@ -330,8 +329,8 @@ func servesGroupcast(ctx context.Context, n *client.Node) (bool, error) {
 
 // addGroupOK judges an AddGroup answer: an AddGroupResponse whose Status
 // (context tag 0) is Success, for the group asked — decoded by tag
-// (groupsdef.AddGroupResponse.DecodeTLV), not by the members' position
-// (R2-P6-wire-2609); TestGroupMessaging.yaml:145-150 expects Status 0.
+// (groupsdef.AddGroupResponse.DecodeTLV), not by the members' position;
+// TestGroupMessaging.yaml:145-150 expects Status 0.
 func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 	if !res.HasFields || res.Command != groupsdef.CmdAddGroupResponse {
 		return fmt.Errorf("no AddGroupResponse (status %s, command 0x%02X)", res.Status, res.Command)

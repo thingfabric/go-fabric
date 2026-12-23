@@ -18,10 +18,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestPartMovesBeforeTheNodeRuns (R2-P6-fsm-2501, decision 225): on a node
-// that has not started, a part moves between two bridged nodes the
-// Aggregator holds and the started node serves it under its new owner;
-// on the running node the move is refused and changes nothing.
+// TestPartMovesBeforeTheNodeRuns: on a node that has not started, a part
+// moves between two bridged nodes the Aggregator holds and the started
+// node serves it under its new owner; on the running node the move is
+// refused and changes nothing.
 func TestPartMovesBeforeTheNodeRuns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -97,10 +97,10 @@ func (s snapshotProbe) Spec() endpoint.Spec {
 	return s.plug.Spec()
 }
 
-// TestPartDoesNotMoveDuringTheStartsSnapshot (decision 225, round 3): the
-// node counts as running before the bridge's start takes its snapshot, so
-// a move attempted while that snapshot is read is refused and the started
-// node serves the part where the snapshot found it.
+// TestPartDoesNotMoveDuringTheStartsSnapshot: the node counts as running
+// before the bridge's start takes its snapshot, so a move attempted while
+// that snapshot is read is refused and the started node serves the part
+// where the snapshot found it.
 func TestPartDoesNotMoveDuringTheStartsSnapshot(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -143,8 +143,8 @@ func TestPartDoesNotMoveDuringTheStartsSnapshot(t *testing.T) {
 	}
 }
 
-// TestFailedStartLetsPartsMoveAgain (decision 225, round 3): a Start whose
-// bridge fails to start leaves the node not running, so its parts move.
+// TestFailedStartLetsPartsMoveAgain: a Start whose bridge fails to start
+// leaves the node not running, so its parts move.
 func TestFailedStartLetsPartsMoveAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

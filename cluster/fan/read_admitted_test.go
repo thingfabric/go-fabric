@@ -13,11 +13,10 @@ import (
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 )
 
-// TestReadServesOnlyAdmittedFanModeAndAirflow (R2-P6-wire-1564): a
-// FanMode or AirflowDirection the host reports that the selection does not
-// admit — outside the enum, or Auto without the Auto feature — is not put
-// on the wire; the last admitted value is served, Off and Forward before
-// any.
+// TestReadServesOnlyAdmittedFanModeAndAirflow: a FanMode or
+// AirflowDirection the host reports that the selection does not admit —
+// outside the enum, or Auto without the Auto feature — is not put on the
+// wire; the last admitted value is served, Off and Forward before any.
 func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 	t.Parallel()
 	d := &device{}

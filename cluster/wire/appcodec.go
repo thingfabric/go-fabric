@@ -29,11 +29,10 @@ import (
 
 // AttributeValueWriter is an [im.AttributeValueWriter] over the scalars,
 // [spec.Encodable] values and lists of either, and a named scalar type
-// as the value of its kind (A5, [valueenc.PutScalarKind]). A value of no
-// such kind is
-// [im.ErrUnencodableValue], as the bridge's writer answers a value it does
-// not know (bridge/reply.go defaultAttributeValueWriter): the path answers
-// FAILURE, never a null in the value's place.
+// as the value of its kind ([valueenc.PutScalarKind]). A value of no such
+// kind is [im.ErrUnencodableValue], as the bridge's writer answers a value
+// it does not know (bridge/reply.go defaultAttributeValueWriter): the path
+// answers FAILURE, never a null in the value's place.
 func AttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
 		// A nil *T of a generated struct is a null value too, as the

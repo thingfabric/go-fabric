@@ -167,7 +167,7 @@ func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, 
 // that is malformed or there twice is a [*profileError], matter.js's
 // CertificateProfileError; a malformed commonName fallback is an ordinary
 // error. The values are read from their content bytes whatever their string
-// tag (review II, R2-P6-par-2904).
+// tag.
 func matterIDsOfRaw(raw []byte) (vid *datatype.VendorID, pid *uint16, err error) {
 	vid, pid, err = attestids.FromRawName(raw, false)
 	if errors.Is(err, attestids.ErrMalformedAttribute) {

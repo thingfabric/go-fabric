@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package device
 
@@ -14,9 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
-// TestSensingValueErrorIsAConfigurationError (R2-P6-err-2516): a value
-// the kit's sensing server refuses under a selection it serves is the
-// host's configuration error, not "the selection is not served".
+// TestSensingValueErrorIsAConfigurationError: a value the kit's sensing
+// server refuses under a selection it serves is the host's
+// configuration error, not "the selection is not served".
 func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	t.Parallel()
 	hold := uint16(5)
@@ -31,7 +31,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 
 	// 200 fits the config field and the server refuses it (chip's limit is
 	// 10). A value the field cannot hold is left to the declaration's
-	// Initial instead (R2-C2-api-1351, TestConfigFromLeavesAValueItsFieldCannotHold).
+	// Initial instead (TestConfigFromLeavesAValueItsFieldCannotHold).
 	sdl := uint8(200)
 	b := defaultBuild{
 		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
@@ -46,11 +46,10 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	}
 }
 
-// TestConfigFillLeavesAValueItsFieldCannotHold (R2-C2-api-1351): a host
-// Initial out of range for its configuration field is left alone, as
-// take's doc says — not stored wrapped and consumed. Before,
-// SimultaneousDetectionLimit 0xFFFF became 255 in a uint8 field and was
-// deleted from Initial.
+// TestConfigFillLeavesAValueItsFieldCannotHold: a host Initial out of
+// range for its configuration field is left alone, as take's doc says —
+// not stored wrapped and consumed. Before, SimultaneousDetectionLimit
+// 0xFFFF became 255 in a uint8 field and was deleted from Initial.
 func TestConfigFillLeavesAValueItsFieldCannotHold(t *testing.T) {
 	t.Parallel()
 	var cfg struct{ SimultaneousDetectionLimit uint8 }

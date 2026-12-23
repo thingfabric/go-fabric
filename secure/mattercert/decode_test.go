@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -383,7 +383,7 @@ func TestDecode_SerialNumber21OctetsAccepted(t *testing.T) {
 }
 
 // TestDecode_SerialNumber22OctetsRejected mirrors matter.js
-// OperationalBase.ts:48-52 generalVerify(), which throws once the
+// OperationalBase.ts:61-107 generalVerify(), which throws once the
 // serial number exceeds 21 octets.
 func TestDecode_SerialNumber22OctetsRejected(t *testing.T) {
 	t.Parallel()
@@ -495,8 +495,7 @@ func TestDecode_PublicKeyAbsentOrEmptyRejected(t *testing.T) {
 
 // A validity time beyond 32 bits is refused: the TLV schema carries
 // notBefore and notAfter as TlvUInt32 (operational.ts:138-139 at
-// effbe2151), which matter.js's Schema.decode validates (review II,
-// R2-P1-sec-04).
+// effbe2151), which matter.js's Schema.decode validates.
 func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -524,7 +523,7 @@ func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 
 // A basic-constraints pathLen that does not fit its TlvUInt8 is refused,
 // not cut to its low byte (operational.ts:42 at effbe2151, as
-// TestDecode_ValidityBeyond32BitsRejected; review II, core2 item 3).
+// TestDecode_ValidityBeyond32BitsRejected).
 func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint64{256, 0x101, math.MaxUint64} {

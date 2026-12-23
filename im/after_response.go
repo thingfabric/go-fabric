@@ -10,7 +10,8 @@ import (
 
 // AfterResponse collects work a command defers until its interaction's
 // response has been sent — matter.js NodeSession.initiateClose, which
-// defers a session close "until exchanges end" (deferredClose), so a
+// defers a session close while exchanges are active (deferredClose,
+// packages/protocol/src/session/NodeSession.ts:438-463 at effbe2151), so a
 // RevokeCommissioning received over the PASE session it closes still
 // answers on it. The transport creates one per interaction, attaches it
 // with [WithAfterResponse] and calls [AfterResponse.Run] once the
@@ -42,8 +43,8 @@ func WithAfterResponse(ctx context.Context, a *AfterResponse) context.Context {
 // the work at once. A context outlives its interaction wherever a command
 // starts something that fires later with it — the fail-safe timer an
 // ArmFailSafe starts hands its expiry hooks that command's context — and
-// work registered then would never run (review II, R2-P0-sec-A03: the PASE
-// close on the fail-safe's timer).
+// work registered then would never run (the PASE close on the fail-safe's
+// timer).
 func DeferAfterResponse(ctx context.Context, fn func()) bool {
 	a, ok := ctx.Value(afterResponseKey{}).(*AfterResponse)
 	if !ok || a == nil {

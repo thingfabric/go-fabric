@@ -68,9 +68,8 @@ func (m *reportingMover) Latch(context.Context, bool) error {
 // the mover returned. A MainState the drive reported stays (Stopped after
 // a fast motion or calibration, Error); a target the drive reported
 // reaching is not outstanding. Without a report MainState becomes Moving
-// or Calibrating, as before; Stop keeps a report as they do
-// (R2-C2-fsm-1550). The command still answers SUCCESS (review II,
-// R2-P1-clu-01).
+// or Calibrating, as before; Stop keeps a report as they do. The command
+// still answers SUCCESS.
 func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 	t.Parallel()
 	for _, async := range []bool{false, true} {
@@ -133,8 +132,8 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 					t.Errorf("MainState %d, want Error (3) as the drive reported", got)
 				}
 			})
-			// Every host writer of MainState is a report (R2-P6-fsm-1580):
-			// ReportError and SetEngaged as SetMainState.
+			// Every host writer of MainState is a report: ReportError and
+			// SetEngaged as SetMainState.
 			for _, rc := range []struct {
 				name     string
 				cmd      datatype.CommandID
@@ -218,9 +217,8 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				m.report = nil
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen})
 			})
-			// Stop keeps the report too (R2-C2-fsm-1550): a drive that
-			// reports Error while it handles the Stop reads Error, not
-			// Stopped.
+			// Stop keeps the report too: a drive that reports Error while it
+			// handles the Stop reads Error, not Stopped.
 			t.Run("Stop: Error", func(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, 0)

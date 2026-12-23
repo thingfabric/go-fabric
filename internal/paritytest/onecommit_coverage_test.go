@@ -24,11 +24,11 @@ var setIsOneCommitNotPerformable = map[string]string{
 	"*fan.Server":                    "SetAttributes refuses every attribute: the state is the source's or the Config's (cluster/fan/fancontrol_server.go)",
 	"*core.EcosystemInformation":     "SetAttributes refuses every attribute: the EcosystemDirectory's (cluster/core/ecosystem_information.go:286-288)",
 	"*core.NetworkCommissioning":     "SetAttributes is the restore only and tells no change listener: it stores InterfaceEnabled under the mutex and returns (cluster/core/network_commissioning.go:277-290); measured with a one-attribute set, the guard heard 0 Changes",
-	"*core.WiFiNetworkCommissioning": "SetAttributes is the restore only, as NetworkCommissioning's (cluster/core/network_commissioning_wifi.go:869-886) and tells no change listener; measured with a one-attribute set, the guard heard 0 Changes",
+	"*core.WiFiNetworkCommissioning": "SetAttributes is the restore only, as NetworkCommissioning's (cluster/core/network_commissioning_wifi.go:862-879) and tells no change listener; measured with a one-attribute set, the guard heard 0 Changes",
 	"*netinfra.WiFiManagementServer": "SetAttributes refuses every change: the values follow the credentials (cluster/netinfra/wifimgmt.go:243-251)",
 	"*pump.Server":                   "SetAttributes refuses every attribute: the state is the StateSource's or the Config's (cluster/pump/pump_server.go)",
 	"*specserver.SelfHeld":           "SelfHeld has no read or listener of its own; its SetAttributes forwards to the Server's (cluster/specserver/selfheld.go:201), held as *specserver.Server",
-	"*threadbr.DiagnosticsServer":    "SetAttributes refuses every change: the values follow the border router (cluster/threadbr/diagnostics.go:444-452)",
+	"*threadbr.DiagnosticsServer":    "SetAttributes refuses every change: the values follow the border router (cluster/threadbr/diagnostics.go:443-451)",
 	"*threadbr.ManagementServer":     "SetAttributes refuses every change: the values follow the border router (cluster/threadbr/management.go:501-509)",
 	"*modeselect.Server":             "SetAttributes refuses every attribute: the state is the ModeSource's (cluster/modeselect/modeselect_server.go)",
 	"*valve.Server":                  "SetAttributes refuses every attribute: the state is the StateSource's (cluster/valve/typed.go)",
@@ -170,10 +170,9 @@ func litValue(lit *ast.BasicLit, ok bool) string {
 
 // TestEverySetterIsHeldToOneCommit holds every cluster server under
 // cluster/ that declares SetAttributes (specserver.AttributeSetter) to
-// the one-commit guard (F-db91886c-10): a test of its package calls
-// SetIsOneCommit with its type name as the call's argument, or
-// setIsOneCommitNotPerformable says why no set can be measured. A server that has SetAttributes only by
-// embedding forwards to the one it embeds, which is held itself.
+// the one-commit guard: a test of its package calls SetIsOneCommit with its type name as the call's
+// argument, or setIsOneCommitNotPerformable says why no set can be measured. A server that has
+// SetAttributes only by embedding forwards to the one it embeds, which is held itself.
 func TestEverySetterIsHeldToOneCommit(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "cluster")

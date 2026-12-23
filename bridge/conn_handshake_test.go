@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -250,9 +250,8 @@ func TestPASEStepNamesTheSessionItEstablished(t *testing.T) {
 
 // TestSuccessStatusReportKeepsTheHandshakeHold: on the unsecured session
 // only a failure StatusReport ends the TCP hold of the handshake it names
-// (R2-P6-test-0821) — a success report (the initiator's after Sigma2_Resume
-// or Sigma3 is answered) is no end of the peer's interest in the
-// connection.
+// — a success report (the initiator's after Sigma2_Resume or Sigma3 is
+// answered) is no end of the peer's interest in the connection.
 func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -281,8 +280,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 }
 
 // TestPASEHoldCountsUntilItsTimeoutPasses: a PASE handshake's TCP hold
-// still counts at exactly pasePairingTimeout and lapses only past it
-// (R2-P6-bound-0813).
+// still counts at exactly pasePairingTimeout and lapses only past it.
 func TestPASEHoldCountsUntilItsTimeoutPasses(t *testing.T) {
 	t.Parallel()
 	since := time.Unix(1_700_000_000, 0)

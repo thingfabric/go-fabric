@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
-// TestGuardDropsTheHostsDots (review II, 5b-dcl R7): a host is judged
-// without its leading and trailing dots, so a dotted spelling of
-// localhost or of a refused literal is refused as the plain one is.
+// TestGuardDropsTheHostsDots: a host is judged without its leading and
+// trailing dots, so a dotted spelling of localhost or of a refused
+// literal is refused as the plain one is.
 func TestGuardDropsTheHostsDots(t *testing.T) {
 	t.Parallel()
 	g := &destinationGuard{}
@@ -31,7 +31,8 @@ func TestGuardDropsTheHostsDots(t *testing.T) {
 	}
 }
 
-// TestHeld5bDclF6Retry (review II, 5b-dcl F6).
+// TestHeld5bDclF6Retry: the proxy recorded for a request goes when a retry of
+// it is answered with no proxy.
 func TestHeld5bDclF6Retry(t *testing.T) {
 	t.Parallel()
 	answers := []*url.URL{{Scheme: "http", Host: "proxy.example:3128"}, nil}

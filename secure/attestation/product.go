@@ -69,7 +69,7 @@ func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, e
 		return nil, nil, err
 	}
 	// The values are read from their content bytes, whatever their string
-	// tag ([attestids.FromRawName]; review II, R2-P6-par-2904).
+	// tag ([attestids.FromRawName]).
 	return attestids.FromRawName(c.RawSubject, true)
 }
 

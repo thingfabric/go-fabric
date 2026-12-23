@@ -15,7 +15,7 @@ const InteractionModelProtocolID uint16 = 0x0001
 // [HandleReadRequest] / [HandleWrite] / [HandleInvokeRequest]; a
 // SubscribeRequest is decoded here ([UnmarshalSubscribeRequestTLV]) and
 // served by the bridge through the subscription manager
-// (im/subscription.Manager; review II, R2-P6-doc-0563).
+// (im/subscription.Manager).
 const (
 	OpcodeStatusResponse    uint8 = 0x01
 	OpcodeReadRequest       uint8 = 0x02

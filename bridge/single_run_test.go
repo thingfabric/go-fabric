@@ -12,11 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 )
 
-// TestStartAfterStopIsRefused (review II, R2-P2-stop-05): a bridge is
-// single-run, as a node is — Start after Stop returns ErrStopped, whether
-// the bridge ran or not, and a second Stop stays a no-op. Before, a
-// second Start brought the bridge up again over the advertiser its Stop
-// had closed.
+// TestStartAfterStopIsRefused: a bridge is single-run, as a node is —
+// Start after Stop returns ErrStopped, whether the bridge ran or not, and
+// a second Stop stays a no-op. Before, a second Start brought the bridge
+// up again over the advertiser its Stop had closed.
 func TestStartAfterStopIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

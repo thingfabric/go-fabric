@@ -35,7 +35,7 @@ type configFill struct {
 // entry of [configs] that takes each listed field's attribute from the
 // initial values (device's take), so the device maps Initial onto a kit
 // server's configuration by a table the generator checks against the
-// snapshot, not by matching names at run time (review finding #124).
+// snapshot, not by matching names at run time.
 func (g *generator) generateConfigFills() (*output, error) { return g.renderConfigFills(configs) }
 
 // renderConfigFills renders the fill functions of table.

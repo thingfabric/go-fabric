@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -161,16 +161,14 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 
 // TestBridgedNodeRevisionFromSchema asserts that bridged endpoints
 // emit `BridgedNode` (0x0013) with the revision sourced from the
-// codegen'd schema table, NOT a hardcoded constant. Mirrors the V3.1
-// audit P1-6 fix: previously `materialize.go` had `Revision: 3`
-// hardcoded, which would silently desync the next time matter.js
-// bumps the bridged-node revision and the schema is regenerated.
+// generated schema table and not from a constant, so that a regenerated
+// schema with another revision changes what is served.
 // The lookup goes via `deviceTypeRevision(0x0013)` →
 // `schema.DeviceTypeRevision(0x13)`.
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js HEAD `bridged-node.element.ts` defaults revision = 3
-	// at Matter 1.5.1. The codegen'd schema lookup MUST match.
+	// at Matter 1.5.1. The codegen'd schema lookup must match.
 	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
 	if got == 1 {
 		// `deviceTypeRevision` falls back to 1 when the schema entry

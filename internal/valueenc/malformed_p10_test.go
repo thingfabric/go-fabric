@@ -28,12 +28,12 @@ var malformedWritersP10 = map[string]func(*tlv.Encoder, tlv.Tag) error{
 	},
 }
 
-// TestMalformedElementIsRefusedP10 (P10-wire-6402): an element that
-// passes the one-element check but breaks the tag rules of its containers
-// is refused by Encode and by Scratch.Encode ([valueenc.ErrMalformed],
-// wrapping tlv's error), so it costs its own path instead of reaching the
-// message. Red at d1ab4e970: both elements were returned with a nil error.
-// The elements are declared to the tripwire (P10S-test-7202).
+// TestMalformedElementIsRefusedP10: an element that passes the one-element
+// check but breaks the tag rules of its containers is refused by Encode
+// and by Scratch.Encode ([valueenc.ErrMalformed], wrapping tlv's error),
+// so it costs its own path instead of reaching the message. Red at
+// d1ab4e970: both elements were returned with a nil error. The elements
+// are declared to the tripwire.
 func TestMalformedElementIsRefusedP10(t *testing.T) {
 	var s valueenc.Scratch
 	for name, write := range malformedWritersP10 {
@@ -63,11 +63,11 @@ func TestMalformedElementIsRefusedP10(t *testing.T) {
 	}
 }
 
-// TestUndeclaredMalformedElementIsCountedP10S (P10S-test-7202): a refused
-// element no test declared with [valueenc.ExpectMalformed] counts on the
-// tripwire as an undeclared panic does, by Encode and by Scratch.Encode,
-// so a malformed element one of this module's encoders writes fails the
-// package's TestMain. Red at 6f8dcf61e: ErrMalformed was not counted.
+// TestUndeclaredMalformedElementIsCountedP10S: a refused element no test
+// declared with [valueenc.ExpectMalformed] counts on the tripwire as an
+// undeclared panic does, by Encode and by Scratch.Encode, so a malformed
+// element one of this module's encoders writes fails the package's
+// TestMain. Red at 6f8dcf61e: ErrMalformed was not counted.
 func TestUndeclaredMalformedElementIsCountedP10S(t *testing.T) {
 	// Structure { anonymous uint8 2 } — bytes no other test declares.
 	write := func(enc *tlv.Encoder, tag tlv.Tag) error {

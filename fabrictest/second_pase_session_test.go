@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -17,7 +17,7 @@ import (
 // (packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151);
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
 // session is established (src/app/server/CommissioningWindowManager.cpp:263
-// and CommissioningWindowManager.cpp:603-613 at 043d5633); review II, R2-P3-pase-01.
+// and CommissioningWindowManager.cpp:603-613 at 043d5633);
 func TestSecondPASESessionRefusedWhileOneExists(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

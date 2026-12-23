@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -12,10 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestReadParity_DataVersionFilterOnEveryVersion (review II, decision 46,
-// R2-P2-ctr-05): a cluster whose version is 1 or 0 is left out for a filter
-// that names it, as any other version is; a result without a version is
-// never left out.
+// TestReadParity_DataVersionFilterOnEveryVersion: a cluster whose version
+// is 1 or 0 is left out for a filter that names it, as any other version
+// is; a result without a version is never left out.
 func TestReadParity_DataVersionFilterOnEveryVersion(t *testing.T) {
 	t.Parallel()
 	path := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}

@@ -29,11 +29,11 @@ func (s *hookOnOff) MatterInvoke(ctx context.Context, cmd datatype.CommandID, f 
 	return s.sceneOnOff.MatterInvoke(ctx, cmd, f)
 }
 
-// TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid
-// (R2-C2-conc-1205): a scene removed while its recall applies the values
-// does not become the current, valid scene afterwards — FabricSceneInfo
-// does not name a scene the table no longer holds — for RecallScene and
-// for the OnOff-driven RecallGlobalScene.
+// TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid: a scene
+// removed while its recall applies the values does not become the
+// current, valid scene afterwards — FabricSceneInfo does not name a
+// scene the table no longer holds — for RecallScene and for the
+// OnOff-driven RecallGlobalScene.
 func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {

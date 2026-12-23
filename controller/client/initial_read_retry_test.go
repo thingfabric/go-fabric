@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestNewlyCommissionedReadIsMadeAgainAfterAFailure (review II,
-// R2-P6-err-2363): a newly commissioned node whose initial read fails
-// makes that read again on the next start — the same call again — before
-// it subscribes. Before, the flag was cleared ahead of the read, so the
-// next start went straight to the subscription's bootstrap.
+// TestNewlyCommissionedReadIsMadeAgainAfterAFailure: a newly
+// commissioned node whose initial read fails makes that read again on
+// the next start — the same call again — before it subscribes. Before,
+// the flag was cleared ahead of the read, so the next start went
+// straight to the subscription's bootstrap.
 func TestNewlyCommissionedReadIsMadeAgainAfterAFailure(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

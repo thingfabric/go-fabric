@@ -13,7 +13,7 @@ import (
 
 // everyFabricSource lists every fabric index: the package's tests whose
 // Binding is not about the fabric check take it (a Binding without a
-// source refuses every request write, decision 158).
+// source refuses every request write).
 type everyFabricSource struct{}
 
 func (everyFabricSource) ListFabrics(context.Context) ([]store.FabricRecord, error) {

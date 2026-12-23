@@ -18,10 +18,9 @@ import (
 
 // streamOnlyBlobs is a backend that opts in to [BlobStreamer] on its own
 // type and refuses every whole-slice Put or Get of an image, so a download
-// that buffers the image fails (R2-P5-port-14). A record (.meta) and a
-// provenance record (.origin) are small and still go through Put and Get. Its files live in the embedded
-// MemoryBlobs; it counts its writers' Commits and Aborts, and runs onVerify
-// on the first OpenBlob of a name after its Commit.
+// that buffers the image fails. A record (.meta) and a provenance record (.origin) are small and still
+// go through Put and Get. Its files live in the embedded MemoryBlobs; it counts its writers' Commits and
+// Aborts, and runs onVerify on the first OpenBlob of a name after its Commit.
 type streamOnlyBlobs struct {
 	MemoryBlobs
 	mu              sync.Mutex

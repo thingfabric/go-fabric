@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -225,8 +225,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		acldef.ChangeTypeRemoved,
 	}
 	// LatestValue is the entry written, or for a removal the entry removed
-	// (R2-P5-tmut-18: the selection of the entry by change type was held
-	// by nothing).
+	// (the selection of the entry by change type was held by nothing).
 	wantLatest := [][]byte{data, other, other}
 	if len(got) != len(wantChangeTypes) {
 		t.Fatalf("expected %d emitted events, got %d", len(wantChangeTypes), len(got))

@@ -17,7 +17,7 @@ import (
 // initial or maximum interval, a negative jitter — never yields an
 // interval below the first one nor one of 0 s or less, so work
 // repeated without a timeout or count never repeats without a pause
-// (review II, R3-api-3580; a hardening beyond matter.js).
+// (a hardening beyond matter.js).
 func TestRetrySchedule_NeverShrinksBelowItsFirstInterval(t *testing.T) {
 	t.Parallel()
 	defaults := clock.RetrySchedule{InitialInterval: time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.2}

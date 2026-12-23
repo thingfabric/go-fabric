@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package diagrecord
 
@@ -172,7 +172,7 @@ func TestOTABookProviderPeersApart(t *testing.T) {
 
 // TestOTAImageURIKeepsNoCredential: a signed download URL keeps its
 // scheme, host and path; its user info, query and fragment are never
-// recorded, in either variant (wave E review M4).
+// recorded, in either variant.
 func TestOTAImageURIKeepsNoCredential(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://user:pa55@cdn.example.org/fw/v2.bin?X-Amz-Signature=deadbeef&X-Amz-Credential=AKIA#frag": "https://cdn.example.org/fw/v2.bin",
@@ -197,8 +197,7 @@ func TestOTAImageURIKeepsNoCredential(t *testing.T) {
 
 // TestOTABookRequestorForgetsItsProviderFabric: the requestor's one
 // record names its provider's fabric in the record, not in its key; a
-// removed fabric drops it, another fabric's removal keeps it (wave E
-// review L6).
+// removed fabric drops it, another fabric's removal keeps it.
 func TestOTABookRequestorForgetsItsProviderFabric(t *testing.T) {
 	b := NewOTABook(diagreport.OTASideRequestor, time.Now, nil)
 	b.Sink(pairsignal.Event{Kind: pairsignal.OTARequestorQuery, PeerNodeID: 0x55, FabricIndex: 2, HasStatus: true, Status: 2, Version: 1})

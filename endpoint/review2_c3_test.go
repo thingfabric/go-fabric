@@ -31,11 +31,11 @@ func flowSpec(key SourceKey, name string) Spec {
 	return Spec{StableKey: key, DeviceType: 0x0306, FriendlyName: name, Measurement: measurementSource{class: contract.MeasurementFlow}}
 }
 
-// TestFailedAssemblyLeavesTheLiveStateAlone (R2-C2-fsm-0451): the state a
-// spec restores — the host name cleared, the restored NodeLabel, the
-// ConfigurationVersion — is shared with the live topology's endpoint, so it
-// is written only once the whole assembly succeeded. A failed Assemble
-// leaves what the live endpoint serves unchanged.
+// TestFailedAssemblyLeavesTheLiveStateAlone: the state a spec restores —
+// the host name cleared, the restored NodeLabel, the ConfigurationVersion —
+// is shared with the live topology's endpoint, so it is written only once
+// the whole assembly succeeded. A failed Assemble leaves what the live
+// endpoint serves unchanged.
 func TestFailedAssemblyLeavesTheLiveStateAlone(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -77,11 +77,11 @@ func TestFailedAssemblyLeavesTheLiveStateAlone(t *testing.T) {
 	}
 }
 
-// TestAssembleRefusesASharedOrMissingKey (R2-C2-err-0452) holds the
-// contract of [Spec.StableKey] ("Two specs must never share one key"): two
-// specs with one key, across scopes too, and a spec whose key is nil or
-// renders empty refuse the assembly with an error naming the key — no
-// topology with two endpoints on one id and one state.
+// TestAssembleRefusesASharedOrMissingKey holds the contract of
+// [Spec.StableKey] ("Two specs must never share one key"): two specs with
+// one key, across scopes too, and a spec whose key is nil or renders empty
+// refuse the assembly with an error naming the key — no topology with two
+// endpoints on one id and one state.
 func TestAssembleRefusesASharedOrMissingKey(t *testing.T) {
 	t.Parallel()
 	cases := map[string][]Snapshot{
@@ -134,12 +134,11 @@ func TestAssembleRefusesASharedOrMissingKey(t *testing.T) {
 	}
 }
 
-// TestUniqueIDOfAnUnrenderableKeyNamesNoAddress (R2-C2-err-0452): the
-// fallback for a key that renders empty hashed a "%p" of it, which for a nil
-// interface — or any non-pointer — is one constant, not the uniqueness its
-// comment promised. The assembler refuses such a key now; a hand-built
-// endpoint that carries one hashes the empty rendering and no fmt error
-// verb.
+// TestUniqueIDOfAnUnrenderableKeyNamesNoAddress: the fallback for a key that
+// renders empty hashed a "%p" of it, which for a nil interface — or any
+// non-pointer — is one constant, not the uniqueness its comment promised.
+// The assembler refuses such a key now; a hand-built endpoint that carries
+// one hashes the empty rendering and no fmt error verb.
 func TestUniqueIDOfAnUnrenderableKeyNamesNoAddress(t *testing.T) {
 	t.Parallel()
 	if uniqueIDSalted([16]byte{}, nil) != uniqueIDSalted([16]byte{}, SourceKey(nil)) || uniqueIDSalted([16]byte{}, nil) != uniqueIDSalted([16]byte{}, StringKey("")) {
@@ -169,11 +168,11 @@ func (s valueSubject) ServerClusterShape(datatype.ClusterID) (ClusterShape, bool
 func (s valueSubject) StatedConditions() []string             { return nil }
 func (s valueSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 
-// TestValidateTakesUncomparableSubjects (R2-C2-api-0651): the tree tells the
-// first subject of an endpoint number from a later duplicate by its
-// position, never by comparing interface values, so a subject of an
-// uncomparable dynamic type is judged instead of panicking — and the first
-// of a duplicate number is the one judged.
+// TestValidateTakesUncomparableSubjects: the tree tells the first subject of
+// an endpoint number from a later duplicate by its position, never by
+// comparing interface values, so a subject of an uncomparable dynamic type
+// is judged instead of panicking — and the first of a duplicate number is
+// the one judged.
 func TestValidateTakesUncomparableSubjects(t *testing.T) {
 	t.Parallel()
 	tree := DeviceTypeTree{Endpoints: []DeviceTypeSubject{
@@ -211,8 +210,7 @@ var c3NilServerClass = func() contract.MeasurementClass {
 	return class
 }()
 
-// TestNilMeasurementServerIsDropped (R2-C2-err-0450, the half of
-// R2-P6-err-0403 its fix did not reach): a nil entry in what a measurement
+// TestNilMeasurementServerIsDropped: a nil entry in what a measurement
 // kind's materialiser returns is dropped like one in a source's set, so the
 // endpoint's server list holds no nil and a read of it answers.
 func TestNilMeasurementServerIsDropped(t *testing.T) {
@@ -245,10 +243,10 @@ func TestNilMeasurementServerIsDropped(t *testing.T) {
 	}()
 }
 
-// TestAssembleRefusesAnEndpointThatServesNothing (R2-C2-err-0453): a spec
-// with no Source whose measurement class nothing materialises would be an
-// endpoint of the topology — listed in the PartsList — with no cluster, not
-// even a Descriptor. The assembly refuses it, naming the key.
+// TestAssembleRefusesAnEndpointThatServesNothing: a spec with no Source
+// whose measurement class nothing materialises would be an endpoint of the
+// topology — listed in the PartsList — with no cluster, not even a
+// Descriptor. The assembly refuses it, naming the key.
 func TestAssembleRefusesAnEndpointThatServesNothing(t *testing.T) {
 	t.Parallel()
 	unknown := Spec{StableKey: StringKey("u"), DeviceType: 0x0306, FriendlyName: "u", Measurement: measurementSource{class: contract.MeasurementClass(60000)}}
@@ -274,11 +272,11 @@ func (failingFabricsStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 	return nil, errors.New("store read fault")
 }
 
-// TestFabricSceneInfoOnAFabricListFault (R2-C2-err-0455, decision 527): a
-// store error while listing the node's fabrics is not answered as a node
-// without fabrics (Success with an empty FabricSceneInfo), nor as one
-// holding only the accessing fabric: the read answers FAILURE, as on a
-// scene table the store cannot load.
+// TestFabricSceneInfoOnAFabricListFault: a store error while listing the
+// node's fabrics is not answered as a node without fabrics (Success with
+// an empty FabricSceneInfo), nor as one holding only the accessing
+// fabric: the read answers FAILURE, as on a scene table the store cannot
+// load.
 func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 	t.Parallel()
 	mgr, err := groups.NewManager(failingFabricsStore{}, nil)
@@ -305,11 +303,11 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 	}
 }
 
-// TestIdentifyOnEveryBridgedEndpointNotOnEveryPart (R2-C2-par-0454) pins
-// the recorded departure: a bridged endpoint that is no part serves
-// Identify whatever its device type — ElectricalSensor (0x0510) mandates
-// none — for Apple Home's HAP-service rebuild; a part serves it only where
-// its device type mandates it.
+// TestIdentifyOnEveryBridgedEndpointNotOnEveryPart pins the recorded
+// departure: a bridged endpoint that is no part serves Identify whatever
+// its device type — ElectricalSensor (0x0510) mandates none — for Apple
+// Home's HAP-service rebuild; a part serves it only where its device type
+// mandates it.
 func TestIdentifyOnEveryBridgedEndpointNotOnEveryPart(t *testing.T) {
 	t.Parallel()
 	serves := func(ep *Endpoint) bool {

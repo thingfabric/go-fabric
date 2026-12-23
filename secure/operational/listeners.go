@@ -68,9 +68,8 @@ type Owner struct {
 	// KeepsIdle is asked by the idle reaper ([Manager.StartReaper]) before it
 	// closes an idle session: true spares it for this sweep. The bridge spares
 	// a session that carries a live subscription, whose MinIntervalFloor may
-	// keep it silent for longer than [SessionIdleTimeout] (review II,
-	// R2-P2-sess-02, owner decision 43). matter.js has no idle reaper
-	// (BD-Matter-IdleSessionReaper).
+	// keep it silent for longer than [SessionIdleTimeout]. matter.js has no
+	// idle reaper (BD-Matter-IdleSessionReaper).
 	KeepsIdle func(sessionID datatype.SessionID) bool
 }
 
@@ -162,12 +161,11 @@ func (c PeerGoneCause) String() string {
 
 // OnPeerGone registers fn, called with each peer a close left without a live
 // session and why, and returns the function that removes it. It is called where
-// [Owner].Reannounce is, after it; a closed PASE session
-// is not reported here. A session a newer one supersedes leaves that one, so
-// its peer is not gone. The node ends a camera's WebRTC sessions of a lost peer
-// on it (#590 item 2, owner decisions 611, 612). fn may call back into the
-// manager; one that panics is logged, and the others still run. A nil fn
-// registers nothing.
+// [Owner].Reannounce is, after it; a closed PASE session is not reported here.
+// A session a newer one supersedes leaves that one, so its peer is not gone.
+// The node ends a camera's WebRTC sessions of a lost peer on it (#590 item 2).
+// fn may call back into the manager; one that panics is logged, and the others
+// still run. A nil fn registers nothing.
 func (m *Manager) OnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)) (stop func()) {
 	if fn == nil {
 		return func() {}
@@ -228,10 +226,10 @@ func (m *Manager) OnSessionEvicted(fn func(sessionID datatype.SessionID, cause E
 // The calls of one establishment come before the sessions it evicts are
 // closed, so a subscription fn moves has left its session by then, and before
 // the calls of the next establishment ([Manager.establishMu]), so it is not
-// moved to a session that is superseded already (F-b25ed960-40). Hence fn
-// must not open or complete a session on this manager, a caller must not
-// establish one while it holds a lock fn takes, and an fn that blocks holds
-// up every establishment.
+// moved to a session that is superseded already. Hence fn must not open or
+// complete a session on this manager, a caller must not establish one while
+// it holds a lock fn takes, and an fn that blocks holds up every
+// establishment.
 //
 // matter.js: packages/protocol/src/session/SessionManager.ts:750-769 and
 // :1233-1250 at effbe2151; connectedhomeip:

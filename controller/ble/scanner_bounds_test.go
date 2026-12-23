@@ -16,8 +16,7 @@ import (
 
 // TestScanner_RecordsAreBoundedDuringADiscovery: the scanner holds at most
 // maxScannerRecords records while a discovery runs, however many distinct
-// addresses advertise; past it the record seen longest ago goes (review
-// II, R2-P3-ble-02).
+// addresses advertise; past it the record seen longest ago goes.
 func TestScanner_RecordsAreBoundedDuringADiscovery(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
@@ -56,12 +55,12 @@ func TestScanner_RecordsAreBoundedDuringADiscovery(t *testing.T) {
 // TestScanner_ContinuousDiscoveryForgetsWithItsRecords: the peripherals a
 // continuous discovery has reported are bounded as the records are — one
 // whose record the scanner forgot is dropped from them, and reported again
-// when it advertises again (review II, R2-P6-bound-2029). The callback
-// holds the discovery at one report while the forgotten peripheral
-// advertises again, so its new record is stored inside the round, at the
-// two points that once hid it: before the round's drop, which kept the
-// address because a record of it was held again, and before the round
-// read the devices, which passed the new record over as reported.
+// when it advertises again. The callback holds the discovery at one report
+// while the forgotten peripheral advertises again, so its new record is
+// stored inside the round, at the two points that once hid it: before the
+// round's drop, which kept the address because a record of it was held
+// again, and before the round read the devices, which passed the new
+// record over as reported.
 func TestScanner_ContinuousDiscoveryForgetsWithItsRecords(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

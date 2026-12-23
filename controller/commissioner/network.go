@@ -605,10 +605,11 @@ func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.
 	return nets[index], nil
 }
 
-// scanNetworks is #scanNetworks (ControllerCommissioningFlow.ts:2073-2112): the failsafe armed for the
-// scan, ScanNetworks with the scan time as processing time. A refusal
-// with a status, a missing response or none in time is no failure: the
-// reason is returned instead of the response. Any other error is.
+// scanNetworks is #scanNetworks (ControllerCommissioningFlow.ts:2073-2104):
+// the failsafe armed for the scan, ScanNetworks with the scan time as
+// processing time. A refusal with a status, a missing response or none in time
+// is no failure: the reason is returned instead of the response. Any other
+// error is.
 func (f *flow) scanNetworks(ctx context.Context, req netcomm.ScanNetworksRequest, scanTime time.Duration) (*netcomm.ScanNetworksResponse, string, error) {
 	if err := f.ensureFailsafeTimerFor(ctx, scanTime); err != nil {
 		return nil, "", err
@@ -714,11 +715,9 @@ func (f *flow) absorbChannelDrop(err error) bool {
 // cumulative failsafe has room. The JCM consent wait runs it on IP too
 // (keepFailsafeArmed).
 //
-// Beyond matter.js (review II, R2-P6-fsm-1860, Fable read F5, F6): the
-// period is BTPIdleAliveInterval, or half the default failsafe when that
-// is shorter, so a short FailSafeExpiryLengthSeconds does not lapse
-// between two re-arms; each re-arm runs on a context [flow.stopArmInterval]
-// cancels, and stopArmInterval awaits a re-arm in flight, so none
+// Beyond matter.js: the period is BTPIdleAliveInterval, or half the default failsafe when that is
+// shorter, so a short FailSafeExpiryLengthSeconds does not lapse between two re-arms; each re-arm runs
+// on a context [flow.stopArmInterval] cancels, and stopArmInterval awaits a re-arm in flight, so none
 // overlaps the expiry after a failure or a cancel (expireFailsafe
 // detaches the timer and awaits or cancels the re-arm) or outlives the consent
 // wait; and the timer that ends on its own — the cumulative limit, a closed session, a failed re-arm —
@@ -832,7 +831,7 @@ func (f *flow) startArmInterval(ctx context.Context) *armInterval {
 }
 
 // armPeriod is the re-arm period: BTPIdleAliveInterval, or half the
-// default failsafe when that is shorter (F5).
+// default failsafe when that is shorter.
 func (f *flow) armPeriod() time.Duration {
 	if half := f.defaultFailSafe / 2; half > 0 && half < BTPIdleAliveInterval {
 		return half

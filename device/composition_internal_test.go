@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -20,9 +20,8 @@ func newTestHost(numbers map[string]uint16) *fakeHost {
 	return &fakeHost{clk: clock.System{}, numbers: numbers}
 }
 
-// TestAddPartMovesThePart (R2-P6-fsm-2501, decision 225): a part bound to
-// no running node, added to another owner, moves — out of the former
-// owner's parts (the bookkeeping of matter.js's owner setter,
+// TestAddPartMovesThePart: a part bound to no running node, added to another owner, moves — out of
+// the former owner's parts (the bookkeeping of matter.js's owner setter,
 // packages/node/src/endpoint/Endpoint.ts:710-729), unbound from the former owner's node, and bound
 // with the new owner to its node. Neither node has started here, the case
 // in which matter.js moves too.
@@ -84,11 +83,11 @@ func TestAddPartMovesThePart(t *testing.T) {
 	}
 }
 
-// TestAddPartRefusesALivePart (R2-P6-fsm-2501, decision 225): a part bound
-// to a running node does not move — AddPart answers ErrComposition and the
-// part stays its former owner's, bound and numbered as before; matter.js
-// refuses the move of a live endpoint too (Parts.ts:64-70,
-// Construction.ts:284-287). Unbound from it, the part moves again.
+// TestAddPartRefusesALivePart: a part bound to a running node does not
+// move — AddPart answers ErrComposition and the part stays its former
+// owner's, bound and numbered as before; matter.js refuses the move of a
+// live endpoint too (Parts.ts:64-70, Construction.ts:284-287). Unbound
+// from it, the part moves again.
 func TestAddPartRefusesALivePart(t *testing.T) {
 	t.Parallel()
 	live := newTestHost(map[string]uint16{"test:a": 2, "test:p": 3})
@@ -122,9 +121,9 @@ func TestAddPartRefusesALivePart(t *testing.T) {
 	}
 }
 
-// TestFailedAttachLeavesForeignDevicesBound (R2-P6-fsm-2501): an attach
-// that is refused binds nothing and unbinds nothing — the probe of the
-// report, a part another node holds, as an assertion.
+// TestFailedAttachLeavesForeignDevicesBound: an attach that is refused
+// binds nothing and unbinds nothing — the probe of the report, a part
+// another node holds, as an assertion.
 func TestFailedAttachLeavesForeignDevicesBound(t *testing.T) {
 	t.Parallel()
 	h1 := newTestHost(map[string]uint16{"test:d": 2, "test:p": 3})
@@ -149,9 +148,9 @@ func TestFailedAttachLeavesForeignDevicesBound(t *testing.T) {
 	}
 }
 
-// TestAddPartRefusesADeviceANodeHolds (R2-P6-fsm-2501): a bridged device a
-// node holds directly is the Aggregator's; AddPart refuses it and changes
-// nothing, and a part is not added to a node on its own.
+// TestAddPartRefusesADeviceANodeHolds: a bridged device a node holds
+// directly is the Aggregator's; AddPart refuses it and changes nothing,
+// and a part is not added to a node on its own.
 func TestAddPartRefusesADeviceANodeHolds(t *testing.T) {
 	t.Parallel()
 	h := newTestHost(map[string]uint16{"test:p": 3})
@@ -180,9 +179,8 @@ func TestAddPartRefusesADeviceANodeHolds(t *testing.T) {
 	}
 }
 
-// TestConcurrentAddPartNeverFormsACycle (R2-P6-conc-2521): two devices that
-// add each other at once never both succeed — the cycle check and the
-// append are one step.
+// TestConcurrentAddPartNeverFormsACycle: two devices that add each other at
+// once never both succeed — the cycle check and the append are one step.
 func TestConcurrentAddPartNeverFormsACycle(t *testing.T) {
 	t.Parallel()
 	for i := range 200 {
@@ -198,8 +196,8 @@ func TestConcurrentAddPartNeverFormsACycle(t *testing.T) {
 	}
 }
 
-// TestUpdateFnMayAskTheDevice (R2-P6-conc-2504): Update calls fn without
-// the device's lock, so fn may ask the device anything.
+// TestUpdateFnMayAskTheDevice: Update calls fn without the device's
+// lock, so fn may ask the device anything.
 func TestUpdateFnMayAskTheDevice(t *testing.T) {
 	t.Parallel()
 	d := mustOnOff(t, "u")
@@ -218,9 +216,8 @@ func TestUpdateFnMayAskTheDevice(t *testing.T) {
 	}
 }
 
-// TestUpdateKeepsAConcurrentRename (R2-P6-conc-2504): fields fn leaves
-// unchanged are not written back, so a Rename that lands while fn runs is
-// kept.
+// TestUpdateKeepsAConcurrentRename: fields fn leaves unchanged are not
+// written back, so a Rename that lands while fn runs is kept.
 func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 	t.Parallel()
 	d := mustOnOff(t, "keep")
@@ -238,10 +235,10 @@ func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 	}
 }
 
-// TestLifecycleMethodsOnAPartAreRefused (R2-P6-api-2503, step 12): a part
-// has no BridgedDeviceBasicInformation of its own; SetReachable, Rename
-// and Update answer ErrNotBridged, change nothing and tell the host
-// nothing — before and after the node.
+// TestLifecycleMethodsOnAPartAreRefused: a part has no
+// BridgedDeviceBasicInformation of its own; SetReachable, Rename and
+// Update answer ErrNotBridged, change nothing and tell the host nothing —
+// before and after the node.
 func TestLifecycleMethodsOnAPartAreRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -278,9 +275,8 @@ func TestLifecycleMethodsOnAPartAreRefused(t *testing.T) {
 	}
 }
 
-// TestRenameReturnsTheHostsRefusal (R2-P5-apidev-16, step 12): the store's
-// refusal of the label reaches the caller, and the device keeps the name
-// it had.
+// TestRenameReturnsTheHostsRefusal: the store's refusal of the label
+// reaches the caller, and the device keeps the name it had.
 func TestRenameReturnsTheHostsRefusal(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("store refused")
@@ -325,10 +321,10 @@ func mustBridgedNode(t *testing.T, name string) *BridgedNode {
 	return d
 }
 
-// TestAddPartWaitingOnTheFlipSeesIt (decision 225, round 3): the node flips
-// Running under deviceseam.Composing, the lock AddPart holds from its
-// checks to its last change; an AddPart that has to wait for the flip
-// sees the node running and is refused.
+// TestAddPartWaitingOnTheFlipSeesIt: the node flips Running under
+// deviceseam.Composing, the lock AddPart holds from its checks to its last
+// change; an AddPart that has to wait for the flip sees the node running
+// and is refused.
 func TestAddPartWaitingOnTheFlipSeesIt(t *testing.T) {
 	t.Parallel()
 	host := newTestHost(map[string]uint16{"test:a": 2, "test:p": 3})

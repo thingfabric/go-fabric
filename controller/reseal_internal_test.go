@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestEraseDropsTheRegistrysSealMark (R2-P6-store-2304, decision 194): the
-// controller's factory reset is the way back to an unsealed registry, as
-// store.Store.Erase is for the store — after Erase neither store carries a
-// seal mark, so a controller under another key opens the database and one
-// without a sealer writes a kept onboarding code into the registry again.
+// TestEraseDropsTheRegistrysSealMark: the controller's factory reset is
+// the way back to an unsealed registry, as store.Store.Erase is for the
+// store — after Erase neither store carries a seal mark, so a controller
+// under another key opens the database and one without a sealer writes a
+// kept onboarding code into the registry again.
 func TestEraseDropsTheRegistrysSealMark(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -50,10 +50,10 @@ func TestEraseDropsTheRegistrysSealMark(t *testing.T) {
 	}
 }
 
-// TestNewOpensWithAnOwedRegistryScrub (R2-P6-store-2303, decision 132):
-// a registry whose owed scrub cannot be closed out — here its mark will not
-// go — no longer fails New: the controller opens sealed, the registry
-// reports the scrub owed, and the kept code reads back.
+// TestNewOpensWithAnOwedRegistryScrub: a registry whose owed scrub cannot
+// be closed out — here its mark will not go — no longer fails New: the
+// controller opens sealed, the registry reports the scrub owed, and the
+// kept code reads back.
 func TestNewOpensWithAnOwedRegistryScrub(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -86,15 +86,15 @@ WHEN OLD.key = 'sqlstore.seal_scrub_owed' BEGIN SELECT RAISE(ABORT, 'kept'); END
 	}
 }
 
-// TestResealMovesTheControllersDatabase (R2-P6-store-2302, decision 195):
-// controller.Reseal moves both stores of a controller's database — the CA,
-// the fabric and the resumption records of store, the kept codes of the
-// node registry — to the new sealer in one transaction and scrubs once:
-// New under the new key opens it and reads everything back, New under the
-// old key fails with store.ErrUnseal, and no value sealed under the old
-// key is left in the files. A registry value that does not open under the
-// old key fails Reseal and rolls back store's half too, so New under the
-// old key still opens.
+// TestResealMovesTheControllersDatabase: controller.Reseal moves both
+// stores of a controller's database — the CA, the fabric and the
+// resumption records of store, the kept codes of the node registry — to
+// the new sealer in one transaction and scrubs once: New under the new key
+// opens it and reads everything back, New under the old key fails with
+// store.ErrUnseal, and no value sealed under the old key is left in the
+// files. A registry value that does not open under the old key fails
+// Reseal and rolls back store's half too, so New under the old key still
+// opens.
 func TestResealMovesTheControllersDatabase(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

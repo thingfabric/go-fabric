@@ -20,8 +20,7 @@
 // reason matter.js's message; FabricManager.replaceFabric is UpdateNOC with
 // the same fabric ID and node ID, committed by CommissioningComplete over a
 // new CASE session (UpdateNOC closes the fabric's sessions, as matter.js
-// Fabric.replaced does — bridge.CloseFabricSessionsAfterUpdate), as brief
-// BP ported "fabric is replaced".
+// Fabric.replaced does — bridge.CloseFabricSessionsAfterUpdate).
 package node_test
 
 import (

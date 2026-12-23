@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im_test
 
@@ -26,15 +26,14 @@ func absentFieldsRequest(t *testing.T) []byte {
 	return wire
 }
 
-// TestAbsentCommandFieldsReadAsAnEmptyStructure (decision 334): a
-// CommandDataIB without CommandFields reaches the fields reader as an empty
-// structure, the way an explicit {} does, so absent and empty take one
-// decode path: a reader's typed refusal is the command's DecodeStatus, its
-// value the command's fields. Without a reader nothing is read. Mirrors
-// matter.js's reading of an absent request as {}
-// (packages/node/src/node/integration/ProtocolService.ts:617-618 at
-// effbe2151) and its answer to an explicit {} lacking a mandatory field,
-// INVALID_COMMAND (packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535).
+// TestAbsentCommandFieldsReadAsAnEmptyStructure: a CommandDataIB without CommandFields
+// reaches the fields reader as an empty structure, the way an explicit {} does, so absent
+// and empty take one decode path: a reader's typed refusal is the command's DecodeStatus,
+// its value the command's fields. Without a reader nothing is read. Mirrors matter.js's
+// reading of an absent request as {}
+// (packages/node/src/node/integration/ProtocolService.ts:617-618 at effbe2151) and its
+// answer to an explicit {} lacking a mandatory field, INVALID_COMMAND
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535).
 func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 	t.Parallel()
 	wire := absentFieldsRequest(t)

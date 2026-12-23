@@ -18,8 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a (C4,
-// pase_close.go closePASESessionsOnCommissioningComplete): a
+// TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a
+// (pase_close.go closePASESessionsOnCommissioningComplete): a
 // CommissioningComplete answered OK when no PASE session is open any more
 // — or the registry lists none — closes nothing and does not fail.
 func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T) {
@@ -88,10 +88,10 @@ func invokeRequestLenW2B2a(t *testing.T, fields octetsW2B2a) int {
 	return len(raw)
 }
 
-// TestInvokeRefusesARequestLargerThanOneMessageW2B2a (C4,
-// ota_provider_link.go PeerSession.Invoke): a request larger than one
-// message of the session is [camera.ErrPayloadTooLarge] and not sent; one of
-// exactly the session's payload size is sent.
+// TestInvokeRefusesARequestLargerThanOneMessageW2B2a (ota_provider_link.go
+// PeerSession.Invoke): a request larger than one message of the session is
+// [camera.ErrPayloadTooLarge] and not sent; one of exactly the session's
+// payload size is sent.
 func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 	t.Parallel()
 	limit := exchangeMaxPayloadSize
@@ -123,8 +123,8 @@ func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 	})
 }
 
-// TestReceiveTimeoutOnAClosedExchangeDeclaresNothingW2B2a (C4,
-// ota_provider_link.go receiveTimedOut): a receive timeout reported for an
+// TestReceiveTimeoutOnAClosedExchangeDeclaresNothingW2B2a
+// (ota_provider_link.go receiveTimedOut): a receive timeout reported for an
 // exchange already closed and dropped declares no peer loss, while the
 // same report for the open exchange does. Deterministic: receiveTimedOut is
 // called directly, where a Receive on a closed exchange with an expired

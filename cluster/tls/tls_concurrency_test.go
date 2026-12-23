@@ -72,10 +72,10 @@ func freshCSR(ctx context.Context, c *tls.CertificateManagement) (tcmdef.ClientC
 	return r, nil
 }
 
-// TestProvisionRootReplaceRacesRemove (R2-P6-conc-1101): a
-// RemoveRootCertificate of the CAID that lands while
-// ProvisionRootCertificate(CAID) is in the port answers the replace
-// NOT_FOUND — no panic, and the lock is free for the next read.
+// TestProvisionRootReplaceRacesRemove: a RemoveRootCertificate of the
+// CAID that lands while ProvisionRootCertificate(CAID) is in the port
+// answers the replace NOT_FOUND — no panic, and the lock is free for
+// the next read.
 func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 	keys := newHookKeys()
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Port = keys })
@@ -100,10 +100,9 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 	c.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates)
 }
 
-// TestProvisionRootRechecksAfterThePort (R2-P6-conc-1109): a second
-// session's ProvisionRootCertificate inside the first one's port call
-// cannot carry the fabric past MaxRootCertificates or a certificate in
-// twice.
+// TestProvisionRootRechecksAfterThePort: a second session's
+// ProvisionRootCertificate inside the first one's port call cannot
+// carry the fabric past MaxRootCertificates or a certificate in twice.
 func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 	keys := newHookKeys()
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) {
@@ -131,11 +130,11 @@ func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 	wantStatus(t, "the certificate provisioned during the port call", err, contract.StatusAlreadyExists)
 }
 
-// TestClientCSRReservesItsSlot (R2-P6-conc-1109): a fresh ClientCSR holds
-// its slot and its CCDID while the port makes the key: a second one in
-// that window counts it against MaxClientCertificates, and an id given
-// back by a failed CSR is never handed to a third while another CSR in
-// flight holds the id after it.
+// TestClientCSRReservesItsSlot: a fresh ClientCSR holds its slot and its
+// CCDID while the port makes the key: a second one in that window counts
+// it against MaxClientCertificates, and an id given back by a failed CSR
+// is never handed to a third while another CSR in flight holds the id
+// after it.
 func TestClientCSRReservesItsSlot(t *testing.T) {
 	keys := newHookKeys()
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) {
@@ -215,8 +214,8 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	}
 }
 
-// TestClientCSRFailedSaveDropsTheKey (R2-P6-err-1110): a fresh ClientCSR
-// whose save fails drops the key the port made.
+// TestClientCSRFailedSaveDropsTheKey: a fresh ClientCSR whose save fails
+// drops the key the port made.
 func TestClientCSRFailedSaveDropsTheKey(t *testing.T) {
 	st := &mapStore{}
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Store, cfg.Key = st, "k" })
@@ -291,9 +290,9 @@ func danglingEndpoints(m *tls.ClientManagement, c *tls.CertificateManagement) []
 	return out
 }
 
-// TestRemoveRootAndProvisionEndpointInterleave (R2-P6-conc-1109): neither
-// order of RemoveRootCertificate and ProvisionEndpoint leaves an endpoint
-// naming a removed root certificate.
+// TestRemoveRootAndProvisionEndpointInterleave: neither order of
+// RemoveRootCertificate and ProvisionEndpoint leaves an endpoint naming a
+// removed root certificate.
 func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 	t.Run("provision inside the remove's window", func(t *testing.T) {
 		c, _ := newCerts(t)
@@ -344,10 +343,10 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 	})
 }
 
-// TestEveryLockIsDeferred is the standing guard of R2-P6-conc-1101's
-// class: in this package every mu.Lock() is followed by its deferred
-// Unlock, so a panic in a locked section cannot strand the lock (the
-// UDP listener recovers a handler's panic and the process lives on).
+// TestEveryLockIsDeferred is a standing guard: in this package every
+// mu.Lock() is followed by its deferred Unlock, so a panic in a locked
+// section cannot strand the lock (the UDP listener recovers a handler's
+// panic and the process lives on).
 func TestEveryLockIsDeferred(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -430,20 +429,20 @@ func callRecv(call *ast.CallExpr, method string) (string, bool) {
 	return b.String(), true
 }
 
-// TestPublishKeepsTheLatestList holds review finding #12: publish takes
-// its snapshot and stores it as one step, so concurrent commands never
-// leave an earlier list served after a later one. Run with -race.
-// uncomparableChecker is a DependencyChecker of an uncomparable dynamic
-// type: comparing two with == panics.
+// TestPublishKeepsTheLatestList: publish takes its snapshot and stores
+// it as one step, so concurrent commands never leave an earlier list
+// served after a later one. Run with -race. uncomparableChecker is a
+// DependencyChecker of an uncomparable dynamic type: comparing two with
+// == panics.
 type uncomparableChecker struct{ _ []bool }
 
 func (uncomparableChecker) RootCertificateInUse(datatype.FabricIndex, uint16) bool { return false }
 
 func (uncomparableChecker) ClientCertificateInUse(datatype.FabricIndex, uint16) bool { return false }
 
-// TestSecondUncomparableCheckerIsRefused holds the review of #94: a second
-// checker of an uncomparable type is refused with ErrDependencyChecker,
-// not compared into a panic; the first install of such a checker is taken.
+// TestSecondUncomparableCheckerIsRefused: a second checker of an
+// uncomparable type is refused with ErrDependencyChecker, not compared
+// into a panic; the first install of such a checker is taken.
 func TestSecondUncomparableCheckerIsRefused(t *testing.T) {
 	t.Parallel()
 	certs, _ := newCerts(t)

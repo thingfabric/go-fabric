@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package sigma
 
@@ -29,8 +29,8 @@ var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match r
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
 // (Matter Core §4.14.2.6 / §4.14.2.3). Without the IPK prefix the
-// responder derives a different S2K than the initiator and Apple
-// surfaces SecureChannel/INVALID_PARAMETER on Sigma2.
+// responder derives a different S2K than the initiator, which then cannot open
+// Sigma2.
 func sigma2Salt(ipk, responderRandom, responderEphPub, sigma1Bytes []byte) []byte {
 	var buf bytes.Buffer
 	buf.Grow(len(ipk) + len(responderRandom) + len(responderEphPub) + sha256.Size)
@@ -137,13 +137,12 @@ type ResumptionStore interface {
 	GetByID(resumptionID []byte) (*ResumptionRecord, error)
 	// ClaimResumptionID claims resumptionID for the resume about to be
 	// accepted, false when another resume holds it, which then takes the
-	// full handshake: a record goes to one resume at a time (review II,
-	// R2-P6-sec-3320, owner decision 231). The responder asks only for a
-	// Sigma1 whose resume MIC it verified, and reads the record again under
-	// the claim. release gives the id back when this resume does not take
-	// place; a claim that is not released ends with the record the resume
-	// replaces, which the store's owner drops. A store that wraps another
-	// passes the claim on.
+	// full handshake: a record goes to one resume at a time. The responder
+	// asks only for a Sigma1 whose resume MIC it verified, and reads the
+	// record again under the claim. release gives the id back when this
+	// resume does not take place; a claim that is not released ends with
+	// the record the resume replaces, which the store's owner drops. A
+	// store that wraps another passes the claim on.
 	ClaimResumptionID(resumptionID []byte) (release func(), ok bool)
 }
 
@@ -163,10 +162,9 @@ type Sigma1ProcessResult struct {
 	// the resume — it re-announces a session the caller holds already —
 	// releases it ([ResumeClaim.Release]), so the record may resume again;
 	// a caller that installs one leaves the claim to the store's owner,
-	// who ends it with the record the resume replaces (review II,
-	// R2-P6-sec-3320, decision 243). When the caller's install fails
-	// (bridge's established-callback returns an error), the bridge
-	// releases nothing: the callback that failed releases the claim
+	// who ends it with the record the resume replaces. When the caller's
+	// install fails (bridge's established-callback returns an error), the
+	// bridge releases nothing: the callback that failed releases the claim
 	// itself, as node's does, or the id stays claimed. nil on a full
 	// handshake.
 	Claim *ResumeClaim
@@ -185,8 +183,7 @@ type Sigma1ProcessResult struct {
 // no accessors for it, because a later Sigma1 on the same responder —
 // a resume is accepted on a responder that finished its handshake —
 // replaces what they would return, and the session would be installed
-// with one handshake's keys under another's identity (review II,
-// R5-sec-5101).
+// with one handshake's keys under another's identity.
 type Established struct {
 	// Keys are the session keys.
 	Keys SessionKeys
@@ -195,8 +192,8 @@ type Established struct {
 	// PeerSessionID is the initiator's session id from its Sigma1. CASE
 	// callers route it into [channel.Config.PeerSessionID] so outbound
 	// packets stamp the SessionID the commissioner expects in its lookup
-	// table; without it Apple Home / chip-tool drops every reply on the
-	// encrypted path with `secure session not found`.
+	// packets stamp the SessionID the commissioner expects in its lookup table;
+	// without it the commissioner finds no session for the reply.
 	PeerSessionID datatype.SessionID
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
@@ -211,8 +208,7 @@ type Established struct {
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
-	// under; IdentityOK is false when the
-	// responder held none.
+	// under; IdentityOK is false when the responder held none.
 	FabricIndex datatype.FabricIndex
 	LocalNodeID datatype.NodeID
 	IdentityOK  bool
@@ -264,15 +260,16 @@ func (r Sigma1ProcessResult) IsResume() bool { return r.Sigma2Resume != nil }
 // to finalise. A [ResponderConfig.Resumption] enables the Sigma2_Resume
 // fast path.
 type Responder struct {
-	// mu serialises every state-mutating method on Responder. Apple
-	// iOS sends Sigma1 as a multicast on every interface (IPv4,
-	// IPv6-Link-Local, IPv6-Global), so the bridge UDP listener
-	// receives identical Sigma1 datagrams in parallel. Without the
-	// mutex, all parallel ProcessSigma1 invocations race past the
-	// state==responderStateInit check, each generates fresh ECDH key
-	// material, and emits a different Sigma2 wire payload. The
-	// initiator picks the first received and drops the rest with
-	// `Dropping message without piggyback ack` (Bug A).
+	// mu serialises every state-mutating method on Responder. In this project's
+	// pairing runs an iOS commissioner sent one Sigma1 to several addresses at
+	// once (bridge, sigma1Replied), so the bridge UDP listener receives
+	// identical Sigma1 datagrams in parallel. Without the mutex, all parallel
+	// ProcessSigma1 invocations race past the state==responderStateInit check,
+	// each generates fresh ECDH key material, and emits a different Sigma2 wire
+	// payload. The initiator takes the first and drops the rest;
+	// connectedhomeip logs `Dropping message without piggyback ack when we are
+	// waiting for an ack` (src/messaging/ExchangeContext.cpp:585-594 at
+	// 043d5633).
 	//
 	// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:
 	// the per-exchange CaseHandler lives behind a single async-await
@@ -490,25 +487,24 @@ func (r *Responder) SessionParameters() *sessionparams.Parameters {
 // (SCOpcodeSigma2Resume vs SCOpcodeSigma2). After a resume the session
 // is fully established — no Sigma3 is expected.
 //
-// Idempotency of the full handshake: Apple Home retransmits Sigma1 over
-// the post-Commissioning CASE channel (same ExchangeID, same Sigma1 payload) when its
-// MRP-layer has not yet seen our Sigma2 ACK. Without idempotency,
-// allocating fresh ephemeral keys + random + Sigma2 on every
-// retransmit yields a NEW Sigma2 each time — Apple sticks with the
-// FIRST Sigma2 it received, derives session keys against that
-// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our
-// last-generated Responder state then fails to AES-CCM-decrypt the
-// Sigma3 payload (`encrypted payload authentication failed`) and
-// Apple logs `still not subscribed, marking the device as
-// unreachable` ~16 s later. The cache holds while the handshake is in
-// progress ([Responder.processSigma1Locked]) and is this module's own:
-// matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:104-143 at
+// Idempotency of the full handshake: an initiator retransmits Sigma1 (same
+// ExchangeID, same Sigma1 payload) while its MRP layer has not yet seen our
+// Sigma2. Without idempotency, allocating fresh ephemeral keys + random +
+// Sigma2 on every retransmit yields a NEW Sigma2 each time — the initiator
+// sticks with the FIRST Sigma2 it received, derives session keys against that
+// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our last-generated
+// Responder state then fails to AES-CCM-decrypt the Sigma3 payload (`encrypted
+// payload authentication failed`), and the public Matter.framework reports
+// `still not subscribed, marking the device as unreachable`
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:2064 at 043d5633). The cache
+// holds while the handshake is in progress ([Responder.processSigma1Locked])
+// and is this module's own: matter.js's CASE server keeps no Sigma2 to send
+// again (packages/protocol/src/session/case/CaseServer.ts:104-143 at
 // effbe2151); its exchange layer acknowledges a duplicate
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
-// retransmission it sends in the acknowledgement's place is for BDX
-// alone, :593-596), and answers a message whose id the pending reply
-// acknowledges with that reply again (:525-533).
+// retransmission it sends in the acknowledgement's place is for BDX alone,
+// :593-596), and answers a message whose id the pending reply acknowledges with
+// that reply again (:525-533).
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#resume.
 func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, error) {
@@ -576,17 +572,16 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	if err != nil || rec == nil {
 		// Unknown id — or a store lookup that failed — both fall
 		// through to Full Sigma; the store logs a failed lookup (node's
-		// resumptionLookup, WB-7d). A lookup failure is deliberately not
-		// distinguished from a miss here: the fall-through is always safe
-		// (the peer completes a Full Sigma handshake), while
-		// propagating would turn a transient store error into a failed
-		// CASE establishment.
+		// resumptionLookup). A lookup failure is deliberately not distinguished
+		// from a miss here: the fall-through is always safe (the peer completes
+		// a Full Sigma handshake), while propagating would turn a transient
+		// store error into a failed CASE establishment.
 		return Sigma1ProcessResult{}, false, nil //nolint:nilerr // miss is non-fatal; caller retries with full Sigma
 	}
 	// A record of another shape is no record: with an empty or short
 	// secret the resume MICs are computable from the public random and
 	// resumption id. The module's store checks the shape on write and
-	// read; a [ResumptionStore] of another kind may not (R2-P6-sec-0113).
+	// read; a [ResumptionStore] of another kind may not.
 	if !rec.wellFormed() {
 		return Sigma1ProcessResult{}, false, nil
 	}
@@ -629,10 +624,9 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 		}
 	} else if rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
 		// Without a resolver the responder's own identity takes only a record
-		// of its own fabric, or it would resume another fabric's peer under it
-		// (R2-C2-sec-0101). One without a fabric index proves none, and is a
-		// miss for a record that names a fabric; only a record that names
-		// none is not compared (decision 517).
+		// of its own fabric, or it would resume another fabric's peer under it.
+		// One without a fabric index proves none, and is a miss for a record
+		// that names a fabric; only a record that names none is not compared.
 		return Sigma1ProcessResult{}, false, nil
 	}
 
@@ -681,7 +675,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// The record goes to one resume: its id is claimed now, and a Sigma1
 	// whose id another resume holds falls through to Full Sigma, as a miss
-	// does (review II, R2-P6-sec-3320).
+	// does.
 	release, claimed := r.cfg.Resumption.ClaimResumptionID(sigma1.ResumptionID)
 	if !claimed {
 		return Sigma1ProcessResult{}, false, nil
@@ -809,10 +803,9 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // and the responder's state is committed only once nothing can refuse
 // it any more: a Sigma1 that is refused, or whose step fails, leaves
 // the responder exactly as it was, the state, the cached Sigma2 and the
-// keys of a handshake in progress or finished included (review II,
-// R2-P4-fr-sec-03). In matter.js such a message changes nothing about a
-// handshake whose Sigma2 is unacknowledged: it never reaches the CASE
-// server on the handshake's live exchange
+// keys of a handshake in progress or finished included. In matter.js such a
+// message changes nothing about a handshake whose Sigma2 is unacknowledged:
+// it never reaches the CASE server on the handshake's live exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
 // effbe2151), and a Sigma1 that opens an exchange runs a CASE server of
 // its own (packages/protocol/src/session/case/CaseServer.ts:62-64).
@@ -824,8 +817,8 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // the module's own rule (BD-Matter-CASE-Sigma1OverCompletedAcknowledgedOnly).
 func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error) { //nolint:funlen // single-purpose SIGMA-1 processing with many crypto/validation branches
 	if r.state == responderStateSigma2Sent && bytes.Equal(r.sigma1Bytes, sigma1Bytes) && r.sigma2Bytes != nil {
-		// Idempotent replay while the handshake is in progress: Apple
-		// Home retransmits Sigma1 over MRP when its layer hasn't yet
+		// Idempotent replay while the handshake is in progress: an initiator
+		// retransmits Sigma1 over MRP when its layer hasn't yet
 		// observed our Sigma2 ACK. Same Sigma1 bytes → same Sigma2 wire
 		// reply. Returning a freshly-derived Sigma2 here would hand the
 		// initiator new ephemerals; its first-received Sigma2 wins so
@@ -843,15 +836,13 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// finished or failed — is taken as a new handshake on this slot. A
 	// finished handshake's Sigma1 again is taken as any other: its
 	// Sigma2 is not sent again, since its Sigma3 can complete nothing
-	// any more (review II, R2-P4-fr-sec-01). matter.js never sends the
-	// first Sigma2 again: on the handshake's live exchange the message
-	// is a duplicate or a flow error (MessageExchange.ts:514-524,
-	// :534-547 at effbe2151), and once that exchange is gone
-	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
+	// any more. matter.js never sends the first Sigma2 again: on the handshake's
+	// live exchange the message is a duplicate or a flow error
+	// (MessageExchange.ts:514-524, :534-547 at effbe2151), and once that exchange
+	// is gone (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
-	// :104-143, :243, :249). Apple Home opens new CASE sessions on the
-	// SAME ExchangeID after CommissioningComplete (the iCloud Hub
-	// Companion fabric grafts onto the existing exchange).
+	// :104-143, :243, :249). Apple Home was seen to open a new CASE session on
+	// an ExchangeID it had already used (OpenCCU-Loom's CHANGELOG, 0.59.1).
 	//
 	// S2K and its salt, which carries the IPK, end with this step; so
 	// does the new shared secret when the step fails or the host's signer
@@ -871,20 +862,21 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	if err != nil {
 		return Sigma2{}, err
 	}
-	// Multi-fabric identity resolution. Apple Home Multi-Admin keeps
-	// two fabrics live concurrently; Sigma1's DestinationID =
-	// HMAC(opIPK, random||rootPub||fabricID||nodeID) tells us which
-	// fabric the initiator is addressing. The daemon-side resolver
-	// iterates every persisted fabric, computes the candidate
-	// destinationID, and returns the matching identity. A miss is a
-	// refusal: the initiator addressed a fabric this node does not
-	// hold, so no Sigma2 it could decrypt exists, and answering one
-	// under the constructor-time identity costs a full ECDH/ECDSA/AES
-	// round per datagram for a reply the peer only ever fails to open.
-	// Mirrors matter.js CaseServer.ts:246 (findFabricFromDestinationId
-	// throws before any key generation) and :90-92 (StatusReport
-	// NoSharedTrustRoots). A responder without a resolver keeps its
-	// single constructor-time identity (single-fabric / test path).
+	// Multi-fabric identity resolution. Two fabrics can be live at once — Apple
+	// adds a management fabric beside the user's (matter.js
+	// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-38 at
+	// effbe2151); Sigma1's DestinationID = HMAC(opIPK,
+	// random||rootPub||fabricID||nodeID) tells us which fabric the initiator is
+	// addressing. The daemon-side resolver iterates every persisted fabric,
+	// computes the candidate destinationID, and returns the matching identity.
+	// A miss is a refusal: the initiator addressed a fabric this node does not
+	// hold, so no Sigma2 it could decrypt exists, and answering one under the
+	// constructor-time identity costs a full ECDH/ECDSA/AES round per datagram
+	// for a reply the peer only ever fails to open. Mirrors matter.js
+	// CaseServer.ts:246 (findFabricFromDestinationId throws before any key
+	// generation) and :90-92 (StatusReport NoSharedTrustRoots). A responder
+	// without a resolver keeps its single constructor-time identity
+	// (single-fabric / test path).
 	identity, verifier := r.identity, r.verifier
 	if r.cfg.Resolver != nil {
 		id, ver, ok := r.cfg.Resolver.ResolveSigma1Destination(sigma1.DestinationID, sigma1.InitiatorRandom)
@@ -1043,27 +1035,27 @@ func (r *Responder) establishedLocked() *Established {
 // ProcessSigma3 verifies the initiator's Sigma3 envelope, validates
 // the operational signature, and finalises the session keys.
 //
-// Idempotency: Apple Home retransmits Sigma3 over MRP when its layer
-// has not yet observed our Sigma3-Success StatusReport ACK. A
-// retransmit lands here with `state == Finished`; refusing it ended
-// the handshake the initiator had completed, and Apple's pair timed out
-// 9 s later with `HMMTRErrorDomain Code=9`. A retransmit of the same
-// Sigma3 bytes is accepted and answered with [ErrSigma3Retransmitted]
-// and no session: the caller only acknowledges the message (MRP), sends
-// no reply — the StatusReport(Success) went out for the first Sigma3 and
-// is not sent again — and installs nothing. The convergence is this
-// module's own: matter.js's CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151),
-// and a retransmission meets its exchange layer, where a duplicate is
-// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:514-524;
-// the retransmission sent in the acknowledgement's place is for BDX
-// alone, :593-596), and a message whose id the pending reply
-// acknowledges gets that reply again (:525-533).
+// Idempotency: Apple Home was observed to retransmit Sigma3 over MRP
+// (docs/matter-ecosystem-observations.md), when its layer has not yet seen the
+// acknowledgement of our Sigma3-Success StatusReport. A retransmit lands here
+// with `state == Finished`; refusing it ended the handshake the initiator had
+// completed, and the pairing timed out 9 s later with `HMMTRErrorDomain
+// Code=9`. A retransmit of the same Sigma3 bytes is accepted and answered with
+// [ErrSigma3Retransmitted] and no session: the caller only acknowledges the
+// message (MRP), sends no reply — the StatusReport(Success) went out for the
+// first Sigma3 and is not sent again — and installs nothing. The convergence is
+// this module's own: matter.js's CASE server reads Sigma3 once
+// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151), and a
+// retransmission meets its exchange layer, where a duplicate is acknowledged
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
+// retransmission sent in the acknowledgement's place is for BDX alone,
+// :593-596), and a message whose id the pending reply acknowledges gets that
+// reply again (:525-533).
 //
 // Once the handshake finished, only the bytes of the Sigma3 that finished
 // it are accepted again; any other Sigma3 — and every Sigma3 after a
 // resumption, which had none — is refused with [ErrSessionState] and
-// changes nothing (review II, phase 4 fr-sec).
+// changes nothing.
 //
 // The call that finishes the handshake returns the session it
 // established ([Established]), built under the responder's lock in this

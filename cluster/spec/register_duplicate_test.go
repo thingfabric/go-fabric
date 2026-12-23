@@ -16,8 +16,7 @@ import (
 // registered is a programming error and panics, so a vendor definition
 // can no longer replace a generated one for the whole process unnoticed.
 // Registering the definition already held is a no-op. Before, the later
-// registration silently replaced the earlier one (review II,
-// R2-P6-api-1311).
+// registration silently replaced the earlier one.
 func TestRegisterPanicsOnADuplicate(t *testing.T) {
 	t.Parallel()
 	spec.Register(rvcrunmode.Definition) // the one its init registered

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/server/startingSessionSignalling.ts (matterjs-server) — pin lifts are followed function by function.
+
+// Structure: parallel to packages/ws-controller/src/camera/cameraCommands.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -243,7 +247,7 @@ type Session struct {
 	box *mailbox
 	// life is the session's identity in the manager's registry: an end
 	// announced for another session that had the same id leaves this one
-	// alone (review II, R2-P1-cam-b-02).
+	// alone.
 	life *lifecycle
 }
 
@@ -254,16 +258,16 @@ type Session struct {
 // without the signals it held, and the end is announced as
 // [EndSignalOverflow] after an EndSession to the camera. Once the session
 // ended otherwise, what the host has not read within ten seconds of the
-// end — the camera's End among it — is discarded and Signals closes
-// (review II, R2-P6-bound-2206): a host that reads its Signals gets every
-// signal, and one that dropped its Session holds nothing past the grace.
+// end — the camera's End among it — is discarded and Signals closes: a
+// host that reads its Signals gets every signal, and one that dropped its
+// Session holds nothing past the grace.
 func (s *Session) Signals() <-chan controller.CameraSignal { return s.box.out }
 
 // ProvideAnswer sends the host's SDP answer to a camera's Offer
 // (ModeSolicitOffer); it travels over TCP (the command's Large Message
 // quality). The request is held to the cluster's model first, as
 // [Provider.ProvideAnswer] holds it. After the service's Close it is
-// [ErrClosed] (review II, R2-P6-api-2207).
+// [ErrClosed].
 func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	if s.svc.isClosed() {
 		return ErrClosed
@@ -282,7 +286,7 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 // least one candidate; ICECandidateStruct: a non-null sdpMid of at least
 // one character), as [Provider.ProvideICECandidates] holds them; a refusal
 // matches [ErrInvalidArgument] and sends nothing.
-// After the service's Close it is [ErrClosed] (review II, R2-P6-api-2207).
+// After the service's Close it is [ErrClosed].
 func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct) error {
 	if s.svc.isClosed() {
 		return ErrClosed
@@ -298,7 +302,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 // provideCandidates sends the candidates in sends that fit the byte
 // budget, each with provide, and answers with the first failure, else
 // success. Mirrors matterjs-server
-// packages/ws-controller/src/server/startingSessionSignalling.ts:181-226
+// packages/ws-controller/src/server/startingSessionSignalling.ts:178-228
 // at 0bd06f2.
 func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
 	var first error
@@ -314,8 +318,8 @@ func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruc
 // later start. ended false: the camera no longer held it (NOT_FOUND). A
 // refused EndSession is returned; the session stays open then, and Stop
 // again is the retry. After the service's Close, which ended its
-// sessions, it is [ErrClosed] and sends nothing (review II,
-// R2-P6-api-2207); [Service.Release] retries an end Close could not make.
+// sessions, it is [ErrClosed] and sends nothing; [Service.Release]
+// retries an end Close could not make.
 func (s *Session) Stop(ctx context.Context) (ended bool, err error) {
 	if s.svc.isClosed() {
 		return false, ErrClosed
@@ -393,7 +397,7 @@ const (
 // the End itself, typically — within milliseconds; ten seconds is the
 // device cleanup budget, the time this module gives any teardown. A host
 // that dropped its Session costs one goroutine and its held signals for
-// that long, not until the service closes (review II, R2-P6-bound-2206).
+// that long, not until the service closes.
 const endedSignalsGrace = deviceCleanupBudget
 
 // signalBytes is a signal's size against signalMailboxBytes: its SDP, its
@@ -430,7 +434,7 @@ func signalBytes(sig controller.CameraSignal) int {
 // host — up to signalMailboxLimit signals and signalMailboxBytes bytes
 // held. A signal past either bound overflows the box: it drops what it
 // holds, closes out and refuses everything after; the Service ends the
-// session (review II, R2-P1-cam-b-06).
+// session.
 type mailbox struct {
 	mu     sync.Mutex
 	queue  []controller.CameraSignal
@@ -509,7 +513,7 @@ func (b *mailbox) close() {
 
 // discard ends a mailbox whose Session never reached the host: the queued
 // signals go and the pump ends at once, where close would have it wait for
-// a reader of out that never comes (review II, R2-P1-cam-b-01).
+// a reader of out that never comes.
 func (b *mailbox) discard() {
 	b.mu.Lock()
 	b.closed = true
@@ -739,8 +743,7 @@ func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) 
 	if n := int64(*v); n < r.min || n > r.max {
 		return 0, invalidArguments("%s must be %s", field, rangeText(r))
 	}
-	// Saturated on a 32-bit build, as the camera's values are (review II,
-	// R2-P6-bound-2250).
+	// Saturated on a 32-bit build, as the camera's values are.
 	return saturatedInt(uint32(*v), math.MaxInt), nil
 }
 
@@ -821,10 +824,9 @@ func validateICEServers(servers []wpdef.ICEServerStruct) error {
 }
 
 // validateICEServer holds one ICE server, named name in a refusal, to the
-// struct's ceilings, counted in UTF-8 bytes (spec.StringLength,
-// R3-err-3651), and this controller's floor of one character. Both routes
-// run it: a start's ICEServers and the ICE servers of a raw offer
-// (checkFor).
+// struct's ceilings, counted in UTF-8 bytes (spec.StringLength), and this
+// controller's floor of one character. Both routes run it: a start's
+// ICEServers and the ICE servers of a raw offer (checkFor).
 func validateICEServer(s wpdef.ICEServerStruct, name string) error {
 	l := iceServerLimits
 	if len(s.Urls) == 0 || len(s.Urls) > l.maxUrls {
@@ -880,7 +882,7 @@ type Snapshot struct {
 
 // Snapshot returns one picture. The first call may allocate a stream for it,
 // which later calls find again and [Service.ReleaseStream] frees. After Close
-// it is [ErrClosed] and allocates nothing (review II, R2-P1-cam-b-04).
+// it is [ErrClosed] and allocates nothing.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649
 // at 0bd06f2.

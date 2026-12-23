@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
@@ -20,8 +20,9 @@ import (
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts at effbe2151):
 // powerCycle 0, customInstruction 4, deviceManual 5, pressResetButton 6,
 // pressResetButtonForNumberOfSeconds 8, pressSetupButtonForNumberOfSeconds
-// 15. The throw for a hint object with every flag false (:110-112) has no
-// form in Go, where Hints 0 means "no hint given".
+// 15. The throw for a hint object with every flag false
+// (CommissionableMdnsAdvertisement.ts:110-112) has no form in Go, where Hints 0
+// means "no hint given".
 func TestPairingInstructionsParity(t *testing.T) {
 	t.Parallel()
 	const (

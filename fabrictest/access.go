@@ -35,7 +35,7 @@ func (p *Pair) Grant(ctx context.Context, privilege datatype.Privilege) error {
 		return fmt.Errorf("fabrictest: device fabrics: %w", err)
 	}
 	// The pair's fabric is its controller's: the node id alone is not
-	// unique across a device's fabrics (R2-P6-test-2514).
+	// unique across a device's fabrics.
 	cfid := p.Controller.Fabric().Identity.CompressedFabricID
 	for _, f := range fabrics {
 		if f.NodeID != p.Address.NodeID || f.CompressedFabricID != cfid {

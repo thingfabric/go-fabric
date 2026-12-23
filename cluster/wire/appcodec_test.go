@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package wire_test
 
@@ -94,9 +94,8 @@ func TestAppCodecNullAttributeRoundTrip(t *testing.T) {
 
 // TestAppCodecOctetsListAndEmptyAnyList: a list of octet strings is a TLV
 // array of them, and an empty []any an empty array, as the bridge's writer
-// wrote both before it handed them to this one (review finding #26, plan
-// decision WC-E3-N9); a non-empty []any is unencodable
-// (TestAppCodecUnencodableValue).
+// wrote both before it handed them to this one; a non-empty []any is
+// unencodable (TestAppCodecUnencodableValue).
 func TestAppCodecOctetsListAndEmptyAnyList(t *testing.T) {
 	for name, tc := range map[string]struct {
 		v    any
@@ -116,8 +115,8 @@ func TestAppCodecOctetsListAndEmptyAnyList(t *testing.T) {
 	}
 }
 
-// TestAppCodecUnencodableValue (E6): a value of no kind the writer knows
-// is im.ErrUnencodableValue and nothing is written — never a null.
+// TestAppCodecUnencodableValue: a value of no kind the writer knows is
+// im.ErrUnencodableValue and nothing is written — never a null.
 func TestAppCodecUnencodableValue(t *testing.T) {
 	for name, v := range map[string]im.AttributeValue{
 		"unknown":    {Value: struct{ X int }{1}},
@@ -440,8 +439,8 @@ func TestAppCodecDrainContainer(t *testing.T) {
 // namedMode is a host's named scalar without EncodeTLV.
 type namedMode uint8
 
-// TestAppCodecNamedScalar (A5): a named scalar is written as the value of
-// its kind and reads back as that value.
+// TestAppCodecNamedScalar: a named scalar is written as the value of its
+// kind and reads back as that value.
 func TestAppCodecNamedScalar(t *testing.T) {
 	got := writeRead(t, modeSelectAttr(modeselect.AttrStartUpMode), im.AttributeValue{Value: namedMode(4)})
 	if got.IsNull || fmt.Sprint(got.Value) != "4" {
@@ -449,10 +448,10 @@ func TestAppCodecNamedScalar(t *testing.T) {
 	}
 }
 
-// TestTypedNilPointerIsNullNotAPanic (review of PR A, M1 of reviewer 3):
-// the client stack's writers answer a typed nil pointer of a generated
-// struct as the bridge's do — a null attribute value, an absent (empty)
-// command response — instead of panicking in its value-receiver EncodeTLV.
+// TestTypedNilPointerIsNullNotAPanic: the client stack's writers answer a
+// typed nil pointer of a generated struct as the bridge's do — a null
+// attribute value, an absent (empty) command response — instead of
+// panicking in its value-receiver EncodeTLV.
 func TestTypedNilPointerIsNullNotAPanic(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()

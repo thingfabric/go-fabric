@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -184,8 +184,8 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 	}
 }
 
-// TestOpcredsKeystore_DisarmDrawsANewPair is W2-D6c: the pair belongs to
-// one fail-safe context. A repeated CSRRequest in it answers over the same
+// TestOpcredsKeystore_DisarmDrawsANewPair: the pair belongs to one
+// fail-safe context. A repeated CSRRequest in it answers over the same
 // pair (matter.js FailsafeContext.ts:185 at effbe2151); after ArmFailSafe
 // with ExpiryLengthSeconds 0 — which runs OperationalCredentials' rollback
 // — and a new arm, the next CSRRequest draws another, and an AddNOC with a
@@ -451,12 +451,12 @@ func (k *opaqueKeystore) pendingTarget() (datatype.FabricIndex, bool) {
 	return k.pending.fabric, true
 }
 
-// TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair is W2-D6g: in one
-// fail-safe context a CSRRequest for the same target answers over the
-// pending pair, one for another target (UpdateNOC's accessing fabric,
-// AddNOC's NoFabric) reverts the pending key and draws a new pair bound to
-// the new target. The host keystore refuses New while a key for another
-// target is pending (connectedhomeip's default keystore does too,
+// TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair: in one fail-safe
+// context a CSRRequest for the same target answers over the pending pair,
+// one for another target (UpdateNOC's accessing fabric, AddNOC's NoFabric)
+// reverts the pending key and draws a new pair bound to the new target.
+// The host keystore refuses New while a key for another target is pending
+// (connectedhomeip's default keystore does too,
 // PersistentStorageOperationalKeystore.cpp:205-209 at 043d5633), so the
 // requests succeed only because the server reverts first; the UpdateNOC
 // over the last pair activates it for the fabric. This module's own
@@ -521,10 +521,10 @@ func (k *refusingKeystore) Commit(ctx context.Context, fabric datatype.FabricInd
 	return k.opaqueKeystore.Commit(ctx, fabric)
 }
 
-// TestOpcredsKeystore_CommitRefusedDeletesTheFabric is W2-D6d: a keystore
-// that refuses to commit the key after the store committed the row leaves
-// no fabric — not after AddNOC, not after UpdateNOC — and the commit fails,
-// as connectedhomeip deletes the fabric when the commit of its pending data
+// TestOpcredsKeystore_CommitRefusedDeletesTheFabric: a keystore that
+// refuses to commit the key after the store committed the row leaves no
+// fabric — not after AddNOC, not after UpdateNOC — and the commit fails, as
+// connectedhomeip deletes the fabric when the commit of its pending data
 // fails, on an update as well (FabricTable.cpp:2064-2071 at 043d5633). A
 // restart finds no fabric either.
 func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
@@ -543,7 +543,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				removed := 0
 				oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { removed++ })
 				// The fabric leaves before its row goes, as RemoveFabric's
-				// does (review W2 B4): the hook still finds the row.
+				// does: the hook still finds the row.
 				left, rowWhileLeaving := 0, false
 				oc.OnFabricLeaving(func(ctx context.Context, f datatype.FabricIndex) {
 					left++
@@ -586,10 +586,10 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 	}
 }
 
-// TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow is W2-D6e: a
-// committed row whose stored key is empty (a host keystore's), short or
-// zero loads no key into the default keystore — the start goes on — and
-// its signer never signs: no panic, no zero key.
+// TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow: a committed
+// row whose stored key is empty (a host keystore's), short or zero loads
+// no key into the default keystore — the start goes on — and its signer
+// never signs: no panic, no zero key.
 func TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {
@@ -645,10 +645,10 @@ func sealedSQLite(t *testing.T) restartStore {
 	return st
 }
 
-// TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore is review W2
-// B1 on the server: with a host keystore the identity's key is empty, and
-// under a sealer the fail-safe's end after an UpdateNOC rolls the row back
-// — it does not stay pending — and the node starts again afterwards.
+// TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore: with a host
+// keystore the identity's key is empty, and under a sealer the fail-safe's
+// end after an UpdateNOC rolls the row back — it does not stay pending —
+// and the node starts again afterwards.
 func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -701,11 +701,11 @@ func (s *stuckStore) RollbackFabric(ctx context.Context, fabricIndex datatype.Fa
 	return s.restartStore.RollbackFabric(ctx, fabricIndex)
 }
 
-// TestOpcredsKeystore_KeyCommittedWithItsRow is review W2 B2: when
-// CommissioningComplete commits the fail-safe's row and then fails on a
-// second row (the accessing fabric's, left pending by an earlier end), the
-// first row's key is committed with it — it does not stay pending, and the
-// fail-safe's end that follows does not take it away.
+// TestOpcredsKeystore_KeyCommittedWithItsRow: when CommissioningComplete
+// commits the fail-safe's row and then fails on a second row (the
+// accessing fabric's, left pending by an earlier end), the first row's key
+// is committed with it — it does not stay pending, and the fail-safe's end
+// that follows does not take it away.
 func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 	t.Parallel()
 	for name, keys := range map[string]func() contract.OperationalKeystore{
@@ -758,10 +758,10 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 	}
 }
 
-// TestOpcredsKeystore_NoCommitWithoutAKey is review W2 B5 (i): a keystore
-// that holds no key for the fail-safe's fabric fails CommissioningComplete
-// before the store commits the row (FabricTable.cpp:1905-1912 at
-// 043d5633): the row stays pending for the fail-safe's end.
+// TestOpcredsKeystore_NoCommitWithoutAKey: a keystore that holds no key
+// for the fail-safe's fabric fails CommissioningComplete before the store
+// commits the row (FabricTable.cpp:1905-1912 at 043d5633): the row stays
+// pending for the fail-safe's end.
 func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -793,9 +793,9 @@ func (k *activateFailingKeystore) Activate(context.Context, datatype.FabricIndex
 	return k.err
 }
 
-// TestOpcredsKeystore_ActivateErrorsMapAsChip is review W2 B3: a keystore's
-// Activate error answers AddNOC with the NOCResponse status
-// connectedhomeip's ConvertToNOCResponseStatus gives it
+// TestOpcredsKeystore_ActivateErrorsMapAsChip: a keystore's Activate error
+// answers AddNOC with the NOCResponse status connectedhomeip's
+// ConvertToNOCResponseStatus gives it
 // (OperationalCredentialsCluster.cpp:133-177 at 043d5633), and the row the
 // command wrote goes.
 func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {

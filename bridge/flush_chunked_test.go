@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -30,7 +30,7 @@ import (
 // chunk waits for that chunk the same way. matter.js waits for the
 // Success to every chunk sendDataReportMessage sends, 500 ms for a closed
 // subscription's report (InteractionMessenger.ts:813-858, :858 at
-// effbe2151) (issue 473, review M1 of #474).
+// effbe2151) (issue 473).
 func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

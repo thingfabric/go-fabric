@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -137,12 +137,11 @@ func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 	}
 }
 
-// TestTimeSyncDropBeforeStartRemovesTheStoredSource (decision A41): the
-// node reconciles the fabric state while it assembles a topology, before
-// the bridge starts the servers (node/client.go:586, client.go:598). A drop of the
-// stored trusted time source's fabric before any start or command loads
-// the store first, so the source is removed — in the store too, and still
-// after a later MatterStart.
+// TestTimeSyncDropBeforeStartRemovesTheStoredSource: the node reconciles the
+// fabric state while it assembles a topology, before the bridge starts the servers
+// (node/client.go:582, client.go:598). A drop of the stored trusted time source's
+// fabric before any start or command loads the store first, so the source is
+// removed — in the store too, and still after a later MatterStart.
 func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

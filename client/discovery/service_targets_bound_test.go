@@ -18,8 +18,7 @@ import (
 // maxServiceTargets SRV targets, whatever a sender answers its instance
 // with; past it the target discovered longest ago goes, so the service's
 // addresses — every one a peer's connection target — stay at most
-// maxServiceTargets × maxCachedAddressesPerHost (review II,
-// R2-C2-bound-2152).
+// maxServiceTargets × maxCachedAddressesPerHost.
 func TestService_SRVTargetsAreBounded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

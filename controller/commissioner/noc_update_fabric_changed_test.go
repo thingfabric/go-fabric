@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner_test
 
@@ -18,12 +18,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestCertificateUpdateForceCloseCauseIsErrFabricChanged holds
-// F-b25ed960-C5 (a Go case, not a port): a host's read pending on the
-// peer while the certificate update force-closes the peer's sessions
-// fails with an error a host can match as commissioner.ErrFabricChanged —
-// matter.js's FabricChangedError, exported from @matter/protocol — and
-// not as transient, as matter.js's class extends PeerCommunicationError
+// TestCertificateUpdateForceCloseCauseIsErrFabricChanged (a Go case, not
+// a port): a host's read pending on the peer while the certificate update
+// force-closes the peer's sessions fails with an error a host can match
+// as commissioner.ErrFabricChanged — matter.js's FabricChangedError,
+// exported from @matter/protocol — and not as transient, as matter.js's
+// class extends PeerCommunicationError
 // (packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at
 // effbe2151). The read is held pending by dropping the device's datagrams
 // from its request on until the disconnect has run.

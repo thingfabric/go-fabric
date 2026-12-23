@@ -107,10 +107,10 @@ func (e *Encoder) PutUint16(tag Tag, v uint16) {
 // PutUint32 writes an explicit 4-byte unsigned-int element regardless
 // of v's magnitude. Use for Matter `TlvUInt32` fields (e.g. DataVersion
 // in AttributeDataIB §10.6.4.1, SubscriptionId in ReportData §10.6.4).
-// Apple Home's MTRDevice IM-decoder is strict on element width and
-// rejects the entire AttributeDataIB when DataVersion arrives as
-// `TypeUnsignedInt1` — even though the magnitude (always 1 in v1.x
-// without per-cluster version tracking) fits in one byte.
+// Apple Home was observed to drop a message whose SubscriptionId rode as
+// `TypeUnsignedInt1` (notes/parity/by_design.md L5-Apple-Width; no public
+// source: chip's reader takes any width, src/lib/core/TLVReader.cpp:219-262 at
+// 043d5633).
 func (e *Encoder) PutUint32(tag Tag, v uint32) {
 	e.writeControlAndTag(TypeUnsignedInt4, tag)
 	e.buf = binary.LittleEndian.AppendUint32(e.buf, v)
@@ -313,11 +313,11 @@ func (e *Encoder) EndContainer() error {
 // For Location (exact=2) callers validate length separately and should
 // not rely on trimming.
 //
-// maxBytes ≤ 0 imposes no bound: the value
-// comes from a [BoundedString] any cluster server — a host's behind
-// contract/ included — may return, and a negative one must not panic the
-// encoder. matter.js refuses a negative maxLength once, at schema
-// construction (TlvString.ts:54 at effbe2151), never per encode.
+// maxBytes ≤ 0 imposes no bound: the value comes from a [BoundedString] any
+// cluster server — a host's behind contract/ included — may return, and a
+// negative one must not panic the encoder. matter.js refuses a negative
+// maxLength once, at schema construction (TlvString.ts:54 at effbe2151), never
+// per encode.
 func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 	b := []byte(validUTF8(s))
 	if maxBytes <= 0 || len(b) <= maxBytes {
@@ -349,8 +349,9 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 // semantic is "no value"; passing the sentinel as a regular value would
 // cause the commissioner to interpret the field as null on read.
 //
-// Mirrors the boundary value documented in matter.js
-// packages/types/src/tlv/TlvNumber.ts (TlvInt8 nullable min sentinel).
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 — NullableSchema raises min to baseTypeMin+1 for nullable
+// signed types.
 func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 	if v == -128 {
 		return fmt.Errorf("%w: int8 sentinel −128 must be encoded as null, not as a value", ErrInt8NullableSentinel)
@@ -367,8 +368,8 @@ func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 // nullable-int16 sentinel (−32768 / 0x8000). See [Encoder.PutInt8Bounded]
 // for the encoding rationale.
 //
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt16
-// nullable sentinel.
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 (the nullable int16's min is -32767).
 func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 	if v == -32768 {
 		return fmt.Errorf("%w: int16 sentinel −32768 must be encoded as null", ErrInt16NullableSentinel)
@@ -385,8 +386,8 @@ func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 // nullable-int32 sentinel (−2147483648 / 0x80000000). See
 // [Encoder.PutInt8Bounded] for the encoding rationale.
 //
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt32
-// nullable sentinel.
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 (the nullable int32's min is -2147483647).
 func (e *Encoder) PutInt32Bounded(tag Tag, v int32) error {
 	if v == -2147483648 {
 		return fmt.Errorf("%w: int32 sentinel −2147483648 must be encoded as null", ErrInt32NullableSentinel)
@@ -532,8 +533,8 @@ func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 	// Note: chip TLVReader.cpp:857-863 (at 043d5633) enforces two strictness rules
 	// (no context tag at top level; no anonymous tag inside a
 	// Structure except EndOfContainer). chip's reader enforces both
-	// (and its writer too, TLVWriter.cpp:702-705, :712-714) — Apple's
-	// MTRDevice drops the whole IM message when either rule fires. go-fabric's writer stays permissive
+	// (and its writer too, TLVWriter.cpp:702-705, :712-714), and a message that
+	// breaks one is refused with it. go-fabric's writer stays permissive
 	// so codec-level tests can construct malformed fixtures to
 	// validate the decoder rejection path; the strict rules are
 	// checked by [Validate] (decode.go).

@@ -75,7 +75,7 @@ type PASEOptions struct {
 // packages/protocol/src/session/NodeSession.ts:81-101).
 //
 // With a tracer on mgr the handshake is a matter.pase span, failed when
-// no session results (concept v16 §E).
+// no session results.
 func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode uint32, opts PASEOptions) (s *exchange.Session, err error) {
 	ctx, sp := managerTracer(mgr).Start(ctx, contract.SpanPASE, contract.SpanClient)
 	defer func() { endHandshake(sp, s, err) }()
@@ -149,7 +149,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 	}
 	// The prover has served on every way out of here: w0, w1 and x when
 	// the handshake ends before Pake2, its own Ke once the session keys
-	// are derived below (review II, R2-P0-rv-B03).
+	// are derived below.
 	defer prover.Close()
 	pA, err := prover.GeneratePake1()
 	if err != nil {
@@ -217,8 +217,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 // on every way out, the prover's own by its Close in [pairPASE] — best
 // effort, within Go's limits (secure/sigma/zero.go); connectedhomeip
 // clears the same (src/crypto/CHIPCryptoPALOpenSSL.cpp:1152 at 043d5633,
-// `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision 6,
-// R2-P0-rv-B03).
+// `ClearSecretData(Kae)`).
 func paseKeyBlock(prover *spake2.Prover) ([]byte, error) {
 	ke := prover.SharedSecret()
 	defer clear(ke)

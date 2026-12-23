@@ -1,4 +1,4 @@
-# The paths the `long` family group exercises (owner, 2026-12-15).
+# The paths the `long` family group exercises.
 #
 # A release pull request that changes documentation only takes `long`'s
 # verdict from a nightly or dispatched chiptool.yml run (job long-on-base).
@@ -21,7 +21,7 @@
 # group: long=DGGEN
 #
 # The DGGEN family at the harness image's CHIP commit (connectedhomeip
-# 6170af84, CHIP_TEST_IMAGE_COMMIT in the Makefile), read with
+# 043d5633, CHIP_TEST_IMAGE_COMMIT in the Makefile), read with
 # `git show <pin>:<path>`; 2.1 is
 # src/app/tests/suites/certification/Test_TC_DGGEN_2_1.yaml, 2_5.py is
 # src/python_testing/TC_DGGEN_2_5.py, and so on.
@@ -36,17 +36,17 @@
 #     (:573-580). NetworkInterfaces (:123) is a UserPrompt step
 #     (PICS_USER_PROMPT, :271-273), and BootReason (:373-376) and the fault
 #     lists (:382-435) are skipped by PICS in the harness run
-#     (testdata/pics/ep0.txt:666-669): not read here.
+#     (testdata/pics/ep0.txt has none of their codes): not read here.
 #   2.2: manual, every step disabled (:38-186; chip-cases.golden.json:4024).
 #   2.3: TestEventTriggersEnabled (:38-42), TestEventTrigger (:64-105),
 #     PayloadTestRequest (:107-155).
 #   3.1: AttributeList (:34-36).
-#   2_4.py: Descriptor ServerList on the root (:93), Time Synchronization
-#     AttributeList (:100), SetUTCTime (:69), UTCTime (:115), TimeSnapshot
-#     (:83), UpTime (:122).
+#   2_4.py: Descriptor ServerList on the root (:105), Time Synchronization
+#     AttributeList (:112), SetUTCTime (:81), UTCTime (:127), TimeSnapshot
+#     (:95), UpTime (:134).
 #   2_5.py: runs on every endpoint with General Diagnostics
 #     (run_if_endpoint_matches :88) and reads, through attribute_guard
-#     (:166 → decorators.py:277, matter_testing.py:2285-2287), Descriptor
+#     (:166 → decorators.py:291, matter_testing.py:2349-2351), Descriptor
 #     and the AttributeList / FeatureMap / AcceptedCommandList of every
 #     cluster on every endpoint — the bridged endpoints included;
 #     ClusterRevision (:98-99); opens a commissioning window (:117) and

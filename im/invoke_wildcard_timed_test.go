@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -62,8 +62,8 @@ func (d *plainWildcardDispatcher) CommandTargets(p WildcardCommandPath, authoriz
 // and the dispatch-endpoint set is empty. Inside a timed interaction it
 // runs on every endpoint. Without the check a wildcard path would run a
 // timed-only command (AdministratorCommissioning, DoorLock) untimed on
-// every endpoint (R2-P5-tmut-02). The group path has its own authorizer
-// and is covered in group_parity_matterjs_test.go.
+// every endpoint. The group path has its own authorizer and is covered in
+// group_parity_matterjs_test.go.
 func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 	t.Parallel()
 	const (

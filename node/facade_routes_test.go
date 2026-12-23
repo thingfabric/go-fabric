@@ -47,10 +47,10 @@ func TestFacadeErrorsAreTheBridges(t *testing.T) {
 	}
 }
 
-// node.NewAESGCMSealer is the store's sealer (decision 551, #584): what it
-// seals the store's own sealer opens, a key of the wrong size is refused,
-// and a node store sealed through the facade route reopens with it and
-// refuses another key with node.ErrUnseal.
+// node.NewAESGCMSealer is the store's sealer (#584): what it seals the
+// store's own sealer opens, a key of the wrong size is refused, and a node
+// store sealed through the facade route reopens with it and refuses
+// another key with node.ErrUnseal.
 func TestFacadeAESGCMSealerIsTheStores(t *testing.T) {
 	key := bytes.Repeat([]byte{7}, 32)
 	s, err := node.NewAESGCMSealer(key)
@@ -99,7 +99,7 @@ func TestFacadeAESGCMSealerIsTheStores(t *testing.T) {
 	}
 }
 
-// The OTA download bound is the ledger client's (R2-P5-apinode-08).
+// The OTA download bound is the ledger client's.
 func TestFacadeDCLBound(t *testing.T) {
 	if node.DCLDefaultMaxImageSize != dcl.DefaultMaxImageSize {
 		t.Fatalf("node.DCLDefaultMaxImageSize %d, want dcl's %d", node.DCLDefaultMaxImageSize, dcl.DefaultMaxImageSize)

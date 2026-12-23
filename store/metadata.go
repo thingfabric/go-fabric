@@ -44,17 +44,8 @@ var errFabricCounterRange = errors.New("store: next_fabric_index out of range")
 // lowest free index, one just removed included. The table row must already exist (inserted by
 // migration 013).
 //
-// A failing update is skipped: the fabric insert stands, and the next
-// AddFabric skips occupied slots from whatever the counter holds. (The
-// table itself cannot be absent here: AddFabric's first statement writes
-// it, review II, R2-P7-sec-03.)
-func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricIndex, occupied []datatype.FabricIndex) error {
-	// Build lookup set of occupied indices.
-	occupiedSet := make(map[datatype.FabricIndex]struct{}, len(occupied))
-	for _, idx := range occupied {
-		occupiedSet[idx] = struct{}{}
-	}
-
+// A read or a write that fails is the error, and AddFabric's.
+func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricIndex, occupied map[datatype.FabricIndex]struct{}) error {
 	current, err := getNextFabricIndexFromMetadata(ctx, tx)
 	if errors.Is(err, errFabricCounterRange) {
 		current, err = added, nil
@@ -73,14 +64,14 @@ func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricI
 		} else {
 			next++
 		}
-		if _, taken := occupiedSet[next]; !taken {
+		if _, taken := occupied[next]; !taken {
 			break
 		}
 	}
 
 	// If we wrapped all the way around, fall back — caller already
 	// checked capacity.
-	if _, taken := occupiedSet[next]; taken {
+	if _, taken := occupied[next]; taken {
 		// Table full; do not update the counter. AddFabric's capacity
 		// check will have already returned ErrFabricExhausted.
 		return nil
@@ -92,8 +83,7 @@ func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricI
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
 		metadataKeyNextFabricIndex, int64(next),
 	); err != nil {
-		// Best-effort, as AddFabric's caller of it states.
-		return nil //nolint:nilerr // intentional: the counter is advisory
+		return fmt.Errorf("advance next_fabric_index: %w", err)
 	}
 	return nil
 }

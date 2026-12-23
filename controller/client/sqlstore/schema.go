@@ -153,11 +153,10 @@ type Migration struct {
 
 // migrationVersions are the steps, in order:
 //
-//   - v1 — matter_client_values and matter_client_versions (brief AL §8).
+//   - v1 — matter_client_values and matter_client_versions.
 //   - v2 — the seal mark of matter_client_values and matter_client_metadata
 //     ([NewSealed]).
-//   - v3 — matter_client_metadata's data column, the seal canary's
-//     (R2-P6-store-2304).
+//   - v3 — matter_client_metadata's data column, the seal canary's.
 //   - v4 — matter_client_entries, the node's own entries in a key space
 //     of their own (issues 36 and 165).
 var migrationVersions = []string{"v1", "v2", "v3", "v4"}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 // MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
@@ -8,14 +8,13 @@
 // since matter.js implements the feature, released since #5044). They are the attributes
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
-// sizes, and a second peer's write. chip's fixture
-// (:38-98) is a HEAT+MSCH thermostat with NumberOfSchedules 2,
-// NumberOfScheduleTransitions 4, NumberOfScheduleTransitionPerDay 2 and
-// one schedule type, Heat, of two schedules supporting names and
-// setpoints; its delegate is the SchedulePort, its SeedBuiltInSchedule a
-// configured schedule — with one transition, which the Schedules
-// attribute's "1 to numberOfScheduleTransitions" requires of a schedule
-// the device supplies.
+// sizes, and a second peer's write. chip's fixture (:38-98) is a HEAT+MSCH
+// thermostat with NumberOfSchedules 2, NumberOfScheduleTransitions 4,
+// NumberOfScheduleTransitionPerDay 2 and one schedule type, Heat, of two
+// schedules supporting names and setpoints; its delegate is the SchedulePort,
+// its SeedBuiltInSchedule a configured schedule — with one transition, which
+// the Schedules attribute's "1 to numberOfScheduleTransitions" requires of a
+// schedule the device supplies.
 //
 // Not ported: SetActiveScheduleRequestPropagatesDelegateGetError
 // (TestThermostatClusterSchedules.cpp:796) — the active handle is the

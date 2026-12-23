@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Copyright (C) 2026 The go-fabric Authors.
 --
--- Migration v6 (brief BM, milestone 3 phase 17d): the DoorLock server's
+-- Migration v6: the DoorLock server's
 -- users, credentials and schedules (cluster/lock AuthStore), nonvolatile as
 -- matter.js keeps them (DoorLockServer.ts State :1538-1574). The statements
 -- are store/schema.sql's.

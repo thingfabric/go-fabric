@@ -99,8 +99,8 @@ func nvServer(t *testing.T, n *node.Node, ep datatype.EndpointNumber, cluster da
 // TestNonVolatileUnwritableSurvivesARestart: a nonvolatile attribute
 // without write access the module holds — the camera's stream priorities
 // and push transports, a light's OnOff — is served after a restart as it
-// was before it, as every nonvolatile attribute is (PR D #51); the
-// Chime's selection with it.
+// was before it, as every nonvolatile attribute is; the Chime's
+// selection with it.
 func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	camera := func(t *testing.T, key string) node.Endpoint { t.Helper(); return nvCamera(t, key) }
@@ -206,7 +206,7 @@ func TestNonVolatileUnwritableSurvivesARestart(t *testing.T) {
 // nonvolatile attribute without write access that no longer decodes, or
 // that the server refuses, is not restored — the server starts from its
 // declaration and the node starts — and the list of a server that keeps
-// it in its own form comes back typed (PR D #51).
+// it in its own form comes back typed.
 func TestNonVolatileUnwritableBadStoredValue(t *testing.T) {
 	t.Parallel()
 	camera := nvCase{key: "cam", build: func(t *testing.T, key string) node.Endpoint { t.Helper(); return nvCamera(t, key) }}

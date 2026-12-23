@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -29,15 +29,14 @@ type (
 func (v uint16Value) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.PutUint(tag, uint64(v)) }
 func (v uint8Value) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag)  { enc.PutUint(tag, uint64(v)) }
 
-// TestWriteAdvancesDataVersionOnce answers BY-1's first question: a
-// controller's write advances the cluster's DataVersion once — the
-// dispatcher's advance (endpoint/dispatcher.go WriteAuthorized); the
-// bridge's change listener does not advance it again for the change the
-// write itself reports (OriginControllerWrite). matter.js advances the
-// version once per commit (packages/node/src/behavior/state/managed/
-// Datasource.ts:1662-1673 at effbe2151, advanceVersion), and a write is one
-// commit.
-// Checked for a specserver.Server store (OnOff's OnTime), a self-held server
+// TestWriteAdvancesDataVersionOnce: a controller's write advances the
+// cluster's DataVersion once — the dispatcher's advance
+// (endpoint/dispatcher.go WriteAuthorized); the bridge's change listener
+// does not advance it again for the change the write itself reports
+// (OriginControllerWrite). matter.js advances the version once per commit
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// effbe2151, advanceVersion), and a write is one commit. Checked for a
+// specserver.Server store (OnOff's OnTime), a self-held server
 // (LevelControl's OnLevel) and a write that moves companions with it (the
 // thermostat's heating setpoint).
 func TestWriteAdvancesDataVersionOnce(t *testing.T) {

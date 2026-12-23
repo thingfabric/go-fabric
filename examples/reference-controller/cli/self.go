@@ -18,9 +18,8 @@ import (
 // The controller's own identity serves what a node of the fabric serves:
 // the group and ota commands send group messages and serve OTA images as
 // RootNodeID through controller.New's own tree (controller.Config.OTA,
-// Controller.Groups) — matter.js's one controller node. Until phase 37 the
-// tool ran a second node for both (the "own node"); its record migrates
-// below.
+// Controller.Groups) — matter.js's one controller node. Earlier the tool
+// ran a second node for both (the "own node"); its record migrates below.
 
 // selfHooks are the seams a test replaces.
 var selfHooks struct {

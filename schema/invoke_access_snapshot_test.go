@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package schema_test
 
@@ -82,9 +82,8 @@ func snapshotRequestCommands(t *testing.T) []snapshotRequestAccess {
 // effective access in parity/schema.json is fabric-scoped ("F"), across
 // every cluster of the snapshot, and false for every other command id of a
 // cluster. Before, the table was hand-written for ten clusters and missed
-// 28 "F" commands (review II, R2-P6-acl-1301): TlsCertificateManagement's
-// ProvisionRootCertificate ran on a PASE session and stored its root under
-// fabric 0.
+// 28 "F" commands: TlsCertificateManagement's ProvisionRootCertificate ran
+// on a PASE session and stored its root under fabric 0.
 func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	want := map[uint32]map[uint32]string{}
@@ -122,7 +121,7 @@ func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 // Administer, "M" Manage, "O" the Operate default — across every cluster of
 // the snapshot. Before, the table was hand-written for 21 clusters and held
 // only against a sibling matter.js checkout, so 83 Manage or Administer
-// commands answered Operate (review II, R2-P6-acl-1302).
+// commands answered Operate.
 func TestInvokePrivilegeMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	levels := map[string]datatype.Privilege{"O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}

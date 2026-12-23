@@ -13,8 +13,8 @@ import (
 
 // TestZoneTickBlindDurationZero: a trigger whose BlindDuration is 0, which
 // the schema allows, leaves the zone manager at its first blind tick — it
-// is neither blind for 2^32 s nor keeps the 1-s timer running (review II,
-// R2-P1-misc-04). A BlindDuration of 2 keeps it blind for one more tick.
+// is neither blind for 2^32 s nor keeps the 1-s timer running. A
+// BlindDuration of 2 keeps it blind for one more tick.
 func TestZoneTickBlindDurationZero(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

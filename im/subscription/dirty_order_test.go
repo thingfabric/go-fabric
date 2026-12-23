@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -11,15 +11,15 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestTakeDirtyOrderFollowsThePrimingReport (review II, R2-P4-imread-10):
-// the changed paths of one report come in the priming report's order —
-// by the first request path that selects them, then ascending endpoint
-// and cluster, then a cluster's attribute order ([im.CompareAttributeIDs]) —
-// every time, whatever order they changed in. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:898-906 at effbe2151,
-// which runs the subscription's request through AttributeSubscriptionResponse
-// with the changed paths as a filter: the request's paths in order
-// (AttributeReadResponse.ts:88-100), each walked as the priming report walks it.
+// TestTakeDirtyOrderFollowsThePrimingReport: the changed paths of one report
+// come in the priming report's order — by the first request path that selects
+// them, then ascending endpoint and cluster, then a cluster's attribute order
+// ([im.CompareAttributeIDs]) — every time, whatever order they changed in.
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:898-906
+// at effbe2151, which runs the subscription's request through
+// AttributeSubscriptionResponse with the changed paths as a filter: the
+// request's paths in order (AttributeReadResponse.ts:88-100), each walked as the
+// priming report walks it.
 func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 	t.Parallel()
 	at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
@@ -52,11 +52,11 @@ func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 	}
 }
 
-// BenchmarkTakeDirtyOfALargeSubscription is the cost guard of review II
-// R2-P6-bound-0507: 200 changed paths of a subscription with 10 000
-// concrete request paths are sorted under s.mu, which every markDirty
-// waits on. Each path's request-path index is taken once per drain; a
-// scan per comparison cost about 28 ms a drain.
+// BenchmarkTakeDirtyOfALargeSubscription is a cost guard: 200 changed
+// paths of a subscription with 10 000 concrete request paths are sorted
+// under s.mu, which every markDirty waits on. Each path's request-path
+// index is taken once per drain; a scan per comparison cost about 28 ms
+// a drain.
 func BenchmarkTakeDirtyOfALargeSubscription(b *testing.B) {
 	paths := make([]im.ConcreteAttributePath, 10_000)
 	for i := range paths {

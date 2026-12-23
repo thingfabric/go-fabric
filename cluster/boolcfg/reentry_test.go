@@ -61,12 +61,12 @@ func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 	return srv
 }
 
-// TestDelegateSetterListenerCommandCompletes (R5-conc-5501): a device-side
-// setter the Delegate calls inside a command publishes once the command
-// released cmd, so a change listener that invokes a command on the
-// goroutine that tells it is not held by the outer command. Before the fix
-// the setter published on the spot, the listener's command waited for cmd
-// until its context ended, and the outer command waited on the listener.
+// TestDelegateSetterListenerCommandCompletes: a device-side setter the
+// Delegate calls inside a command publishes once the command released cmd,
+// so a change listener that invokes a command on the goroutine that tells
+// it is not held by the outer command. Before the fix the setter published
+// on the spot, the listener's command waited for cmd until its context
+// ended, and the outer command waited on the listener.
 func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 	t.Parallel()
 	setters := map[string]func(*boolcfg.Server) error{
@@ -127,8 +127,8 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 	}
 }
 
-// TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns (R5-err-5507):
-// a SuppressAlarm naming a mode outside AlarmsSupported answers
+// TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns: a
+// SuppressAlarm naming a mode outside AlarmsSupported answers
 // CONSTRAINT_ERROR at once, as EnableDisableAlarm does, also while another
 // command holds cmd; before the fix it waited for cmd and answered with its
 // context's end.

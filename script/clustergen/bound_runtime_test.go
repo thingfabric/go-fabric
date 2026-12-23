@@ -23,7 +23,7 @@ import (
 // each node type a "max" bound stated with it refuses the value above what
 // it computes. A node the runtime does not know has no number and admits
 // every value, so a type accepted here without the runtime's half fails
-// this test (R2-P0-par-B05).
+// this test.
 func TestBoundNodeTypesAreComputed(t *testing.T) {
 	t.Parallel()
 	const ref = `{"type":"reference","name":"peer"}`

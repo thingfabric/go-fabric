@@ -18,7 +18,7 @@ import (
 // same id each keep their own; a peer's next message reaches its exchange,
 // not a new handler. Mirrors matter.js ExchangeManager.ts:102 (#exchanges,
 // a map per session) and :400 (the lookup by session and index) at
-// effbe2151 (review II, R2-P2-ctr-01).
+// effbe2151.
 func TestExchangesAreKeyedBySession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -52,7 +52,7 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 // TestInitiateSkipsAnIDInUseOnTheSession: while an exchange the manager
 // opened on a session is open, the next one there gets another id; one on
 // another session may have the same. Mirrors matter.js ExchangeManager.ts:188-198
-// (#freeExchangeIdFor) at effbe2151 (review II, R2-P2-ctr-01).
+// (#freeExchangeIdFor) at effbe2151.
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})
@@ -92,9 +92,9 @@ func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 // session after its close took the snapshot of the exchanges it aborts
 // is not registered — not in the manager's table, not on the session —
 // so it can neither outlive the session nor wait in Next without a
-// deadline (review II, R2-P6-conc-1809). The accept path is driven on a
-// closed session directly; Initiate is raced against Close, and
-// afterwards no exchange of a closed session is left in the table.
+// deadline. The accept path is driven on a closed session directly;
+// Initiate is raced against Close, and afterwards no exchange of a
+// closed session is left in the table.
 func TestNoExchangeRegistersOnAClosedSession(t *testing.T) {
 	t.Parallel()
 	t.Run("accept", func(t *testing.T) {

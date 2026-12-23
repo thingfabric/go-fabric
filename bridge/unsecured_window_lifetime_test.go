@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -150,12 +150,12 @@ func TestUnsecuredWindowEndsWithItsHandshake(t *testing.T) {
 	})
 }
 
-// TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource (review II,
-// R2-P2-dr-req-02): a datagram that names a handshake's source node id —
-// clear text in every unsecured header — and another exchange leaves the
-// handshake's window in place while the handshake holds state, so the
-// handshake's retransmission stays a duplicate: acknowledged, not run
-// again, not counted towards the PASE lockout.
+// TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource: a datagram that
+// names a handshake's source node id — clear text in every unsecured
+// header — and another exchange leaves the handshake's window in place
+// while the handshake holds state, so the handshake's retransmission
+// stays a duplicate: acknowledged, not run again, not counted towards
+// the PASE lockout.
 func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -195,12 +195,12 @@ func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	})
 }
 
-// TestUnsecuredWindowExchangesAreBounded (review II, R2-P2-rr-dev-02): while
-// one message of an unsecured source is in dispatch its window is not
-// pruned, and every new message of that source on another exchange used to
-// add the exchange to the window's set — up to every exchange id, each
-// further message then scanning and cloning the whole set under the
-// table's lock. The set holds at most maxUnsecuredWindowExchanges.
+// TestUnsecuredWindowExchangesAreBounded: while one message of an unsecured
+// source is in dispatch its window is not pruned, and every new message of
+// that source on another exchange used to add the exchange to the window's
+// set — up to every exchange id, each further message then scanning and
+// cloning the whole set under the table's lock. The set holds at most
+// maxUnsecuredWindowExchanges.
 func TestUnsecuredWindowExchangesAreBounded(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

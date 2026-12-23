@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Command levelgen generates the specification-level table (concept v11
-// §C.5, brief S3 part 2) from parity/levels/*.json: schema/levels_gen.go,
-// then the generated block of docs/reference/spec-levels.md. It fails when
-// the last level is not the pin's revision or does not know an element of
-// the pin (parity/schema.json), naming the element.
+// Command levelgen generates the specification-level table from
+// parity/levels/*.json: schema/levels_gen.go, then the generated block of
+// docs/reference/spec-levels.md. It fails when the last level is not the
+// pin's revision or does not know an element of the pin
+// (parity/schema.json), naming the element.
 //
 // The doc's server-internal section is measured on the reference daemon:
 // levelgen builds examples/reference-bridge (after writing levels_gen.go,
@@ -13,7 +13,7 @@
 // <level> for every level below the pin. It imports neither schema nor
 // surface itself, so it runs while levels_gen.go is missing or stale. When
 // the measurement or the doc fails, levels_gen.go is put back as it was:
-// a failed run leaves both files as they were (R2-P6-err-2709).
+// a failed run leaves both files as they were.
 //
 //	go run ./script/levelgen          # from the module root
 //	go run ./script/levelgen -doc=false
@@ -132,7 +132,7 @@ func measureInternal(files []leveltable.File) (map[string][]leveltable.Internal,
 	bin := filepath.Join(dir, "reference-bridge")
 	// Each child runs under a deadline: a build or a dump that hangs fails
 	// the run, naming the step, instead of hanging make
-	// generate-level(s) without a message (R2-P6-err-2717).
+	// generate-level(s) without a message.
 	buildCtx, cancelBuild := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancelBuild()
 	build := exec.CommandContext(buildCtx, goTool, "build", "-o", bin, "./examples/reference-bridge") //nolint:gosec // G204: the go tool the Makefile names
@@ -239,8 +239,8 @@ func writeIfChanged(path string, content []byte) error {
 
 // writeAtomic replaces path with content through a temporary file beside
 // it and a rename, so an interrupted write leaves the old file or the new
-// one, never a truncated one (R2-P6-err-2709). The file keeps the mode of
-// the one it replaces, 0o644 for a new one.
+// one, never a truncated one. The file keeps the mode of the one it
+// replaces, 0o644 for a new one.
 func writeAtomic(path string, content []byte) error {
 	mode := os.FileMode(0o644)
 	if fi, err := os.Stat(path); err == nil {

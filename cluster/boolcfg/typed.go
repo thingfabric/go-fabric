@@ -30,10 +30,11 @@ var (
 // all or nothing — every value is checked against its attribute's type and
 // the server's rules before any is applied — and no Delegate is asked.
 //   - CurrentSensitivityLevel is [Server.SetCurrentSensitivityLevel]'s:
-//     below SupportedSensitivityLevels (chip .cpp:324).
+//     below SupportedSensitivityLevels (connectedhomeip
+//     BooleanStateConfigurationCluster.cpp:324, the file of the lines below).
 //   - AlarmsEnabled is a subset of AlarmsSupported; an alarm it disables
 //     leaves AlarmsActive and AlarmsSuppressed, as EnableDisableAlarm's
-//     state change does without its delegate calls (.cpp:155-206).
+//     state change does without its delegate calls (.cpp:156-211).
 //   - AlarmsActive is [Server.SetAlarmsActive]'s: enabled alarms only
 //     (.cpp:339-357); AlarmsSuppressed is a subset of AlarmsActive, with
 //     SPRS.

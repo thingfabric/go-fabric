@@ -39,14 +39,13 @@ const otaBDXScope = "ota"
 // sections take at most diagrecord's own bound within it.
 const otaCutLimit = 10 * time.Second
 
-// otaRecorder is the controller's ota recorder (concept v14 §H row
-// `ota`, controller side): per requestor the provider's answers with the
-// reason it decided each — its own and the update manager's (no
-// candidate, no consent, peer details that do not match) — the ledger's
-// lookups of the requestor's product, the BDX transfers the provider
-// served, the applies, the announcements and the manager's events. An
-// attempt's status Done or Cancelled cuts its report off the producer's
-// goroutine.
+// otaRecorder is the controller's ota recorder (controller side): per
+// requestor the provider's answers with the reason it decided each — its
+// own and the update manager's (no candidate, no consent, peer details
+// that do not match) — the ledger's lookups of the requestor's product,
+// the BDX transfers the provider served, the applies, the announcements
+// and the manager's events. An attempt's status Done or Cancelled cuts
+// its report off the producer's goroutine.
 type otaRecorder struct {
 	c    *Controller
 	clk  Clock // the controller's clock, which bounds a cut; nil is the system clock

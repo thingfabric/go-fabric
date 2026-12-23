@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/thread/OperationalDataset.ts (matter.js) — pin lifts are followed function by function.
+
 package thread
 
 import (
@@ -154,8 +156,10 @@ func fieldOf(typ TLVType) *datasetField {
 	return nil
 }
 
-// decodeChannel accepts the three-byte CHANNEL (page:1, channel:2) and the
-// one-byte form real OpenThread datasets carry.
+// decodeChannel accepts the three-byte CHANNEL (page:1, channel:2),
+// below whose size OpenThread refuses a dataset (src/core/meshcop/dataset.cpp:159-161 at
+// bc967cb5ef3f), and the one-byte form matter.js reads as well
+// (packages/protocol/src/thread/OperationalDataset.ts:314-327 at effbe2151).
 func decodeChannel(v []byte) (uint16, error) {
 	switch len(v) {
 	case 1:
@@ -266,8 +270,7 @@ func (ds *OperationalDataset) Encode() ([]byte, error) {
 //
 // matter.js's redact (packages/protocol/src/thread/OperationalDataset.ts:100-102
 // at effbe2151) keeps raw, the source bytes and both keys with them; here Raw
-// goes too (review II, R2-P6-sec-2022, notes/parity/by_design.md
-// BD-Matter-OperationalDataset-RedactDropsRaw).
+// goes too.
 func (ds *OperationalDataset) Redact() *OperationalDataset {
 	c := *ds
 	c.PSKc, c.NetworkKey, c.Raw, c.original = nil, nil, nil, nil

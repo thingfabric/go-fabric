@@ -166,10 +166,9 @@ the peer stated — is refused with `camera.ErrPayloadTooLarge` and not sent
 camera host needs `cluster/camera` alone). connectedhomeip's session setup takes TCP for a
 session asked for with `TransportPayloadCapability::kLargePayload` when the
 peer advertises a TCP server (`src/transport/SessionManager.h:72-74`,
-`src/app/OperationalSessionSetup.cpp:324-329` at `6170af84`), and its
+`EstablishConnection` `src/app/OperationalSessionSetup.cpp:324-329` at `043d5633`), and its
 camera app asks for such a session for these signals
-(`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:860-861`,
-`:887-888`, `:914-915`, `:941-942`). A
+(`EstablishCaseSession`, `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:1040-1042`). A
 controller that reached the camera over TCP leaves the session the signals
 need.
 
@@ -587,9 +586,9 @@ servers' `Store`.
 
 ## The controller side
 
-Since phase 37 the controller role streams from a Matter camera itself
-(issue 410): `controller.Config.Camera` makes the controller serve a Camera
-Controller endpoint (`controller.CameraControllerEndpoint`) with a
+the controller role streams from a Matter camera itself (issue 410):
+`controller.Config.Camera` makes the controller serve a Camera Controller
+endpoint (`controller.CameraControllerEndpoint`) with a
 WebRtcTransportRequestor under its one operational identity — the camera
 stores RootNodeID as the session's peer and calls the controller back over
 the session the controller opened, or over a CASE session of its own to the
@@ -699,24 +698,17 @@ and `cam.End` inside `Site.Run` — no import of `cluster/camera`.
 
 ## The ecosystem gate
 
-Concept v10 §D (owner decision, 2026-10-27), verbatim:
-
-> **Ökosystem:** Kamera-Cluster erscheinen in keinem Host-Gerät, bevor ein
-> Livetest mit Apple Home (das einzige Ökosystem mit Matter-Kamera-Support
-> 2026) bestanden ist — dieselbe Regel wie MSCH.
-
-In English: no host device carries a camera cluster until a live test
-with Apple Home has passed. Apple Home is the only ecosystem with Matter
-camera support in 2026. The same rule applies to MSCH. The reference
+No host device carries a camera cluster until a live test with Apple Home has
+passed. The same rule applies to MSCH. The reference
 bridge's default composition carries none of these clusters;
 `--camera-sim` adds a simulated Camera and Chime for the camera
 certification families only.
 
-Reworded for the controller side (owner decision 2026-11-05, issue 410
-decision 5): the gate keeps applying to host devices that show themselves
-as a camera. The controller's requestor (`controller.Config.Camera`, the
-Camera Controller endpoint the controller serves under its own identity)
-is excepted: it is the controller role, not a device an ecosystem sees,
-and passes a live test instead — a stream from a camera that go-ha2fabric
-relays with its opt-in `CAMERA` (default off), and chip's camera-app in the
-harness as the independent counterpart.
+For the controller side (issue 410): the gate keeps
+applying to host devices that show themselves as a camera. The controller's
+requestor (`controller.Config.Camera`, the Camera Controller endpoint the
+controller serves under its own identity) is excepted: it is the controller
+role, not a device an ecosystem sees, and passes a live test instead — a
+stream from a camera that go-ha2fabric relays with its opt-in `CAMERA`
+(default off), and chip's camera-app in the harness as the independent
+counterpart.

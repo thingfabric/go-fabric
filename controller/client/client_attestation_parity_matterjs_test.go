@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientAttestationTest.ts at
-// 862ad75f: device attestation while the controller's registry commissions
+// effbe2151: device attestation while the controller's registry commissions
 // a device — without a trust store, with the device's PAA trusted, trusted
 // as a test root only, or another PAA trusted, under each form of
 // onAttestationFailure (undefined, true, false, a callback that accepts,
@@ -56,7 +56,7 @@ func attestationStore(acceptTest bool, roots ...[]byte) *attestation.StaticStore
 	return s
 }
 
-// attestationRun is ClientAttestationTest.ts:172-318 runAttestationTest:
+// attestationRun is ClientAttestationTest.ts:227-382 runAttestationTest:
 // an uncommissioned pair whose controller uses store (nil: no store),
 // the device commissioned through the registry under policy, the findings
 // a Decide saw.
@@ -209,9 +209,8 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
 		// ClientAttestationTest.ts:558-569 at effbe2151: the message names the
-		// error finding (P2-D, #4939, :563); two TrustedAsTestCertificate
-		// findings, both errors (:565-566), one naming the test CD signer
-		// (:567).
+		// error finding (#4939, :563); two TrustedAsTestCertificate findings,
+		// both errors (:565-566), one naming the test CD signer (:567).
 		r.expectRejected(t, `Device attestation rejected by policy: The root .* is one for tests`)
 		var levels []attestation.Level
 		cdSigner := false

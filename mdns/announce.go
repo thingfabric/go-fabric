@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/mdns/MdnsServer.ts (matter.js) — pin lifts are followed function by function.
+
 package mdns
 
 import (
@@ -162,7 +164,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 
 // sendAnnouncementLocked publishes the pending announcement on every
 // listed interface (#sendAnnouncement and #publishOnListedInterfaces,
-// MdnsServer.ts:243-282 at effbe2151); nothing after Close. Caller holds r.mu.
+// MdnsServer.ts:254-291 at effbe2151); nothing after Close. Caller holds r.mu.
 func (r *Responder) sendAnnouncementLocked(p *pendingAnnouncement) {
 	if r.pending == p {
 		r.pending = nil

@@ -10,8 +10,7 @@
   deprecated identifier removed, pre-1.0 policy) and
   [#683](https://github.com/thingfabric/go-fabric/issues/683) (the move)
 
-The measurements below come from the decision brief
-`notes/briefs/678-cluster-spec-split.md`, read at go-fabric `45d819500` and
+The measurements below come from the tree, read at go-fabric `45d819500` and
 matter.js `db91886cb` (parity/schema.json:7 at 45d819500). Consumers were read at
 openccu-loom `299ca47b` (main), go-ha2fabric `c6a2ad7` (branch
 `lift/go-hamapping-v0.11.2`), go-fabric-ui `0eb60f8` (main) and
@@ -33,7 +32,7 @@ over the 35 non-test files; the 77 test files were not analysed.
   `internal/specseam` (`server.go:16-19`, `payload_form.go:12`,
   `specseam.go:9-10`).
 
-With the assignment of the brief's §1.1 the type-checking script reports
+With the assignment of the proposal the type-checking script reports
 **zero** references from the vocabulary to the runtime: the cut exists in
 the code already, only the import path does not say it.
 
@@ -53,7 +52,7 @@ guard cannot allow the vocabulary and refuse the runtime: go-fabric-server
 carries an exception for `cluster/spec` for exactly that reason
 (`internal/arch/arch_test.go:100-110` at `aade69a`).
 
-Two placements in the issue's own list were off (brief §1.2):
+Two placements in the issue's own list were off:
 `ClusterDeclaration` is runtime — it carries a `contract.ClusterServer`, an
 `Options` and an `Attach func(srv)` (`declaration.go:33-60`) and is "the
 kit's form, not one a host writes" (`:26-27`); `DecodeAttribute`, `Stored`
@@ -100,7 +99,7 @@ was not read for this decision.
    the table below, the change of the runtime's error-text prefix from
    `"spec: "` to `"specserver: "`, and the generator rebuild. No forwarding
    package, no deprecated old names in `cluster/spec`. That also settles the
-   constraint the brief's §5 worked around: the runtime imports the
+   constraint the proposal worked around: the runtime imports the
    vocabulary, so `cluster/spec` could never have forwarded to
    `cluster/specserver` (import cycle), and a forwarder in the other
    direction is no longer needed.
@@ -112,7 +111,7 @@ was not read for this decision.
    `specjson`, the clients and a host's handler off the runtime and follows
    matter.js's placement (`FeatureSelectionErrors` in `@matter/model`,
    `StatusResponseError` in `@matter/types`). The full assignment is the
-   brief's §1.1: from `instance.go` the `Attr*` (6), `Context`,
+   proposal: from `instance.go` the `Attr*` (6), `Context`,
    `CheckFeatures`, `EnumSupported`, `ErrUnknownFeature`,
    `ErrFeatureSelection`, `Cluster.ResponseOf` (`:104`, `:112`, `:345`,
    `:505`); from `write.go` `StatusError`, `Errorf`, `CarriesStatus`,
@@ -126,7 +125,7 @@ was not read for this decision.
    runtime and live in `cluster/specserver`. They recognise a host's
    `contract.StatusError` (`hostStatus`, cluster/spec/write.go:96-104 at
    45d819500), which would pull `contract` into the vocabulary; the
-   brief's import measurement (`im`, `tlv`, `schema` only) missed it.
+   proposal's import measurement (`im`, `tlv`, `schema` only) missed it.
    `StatusError` and `Errorf` stay vocabulary. The non-test callers of the
    two moved functions are runtime-side only (`cluster/<family>`,
    `endpoint/dispatcher.go`, `examples/reference-bridge`). The
@@ -153,7 +152,7 @@ was not read for this decision.
    `schema.Conformance`'s, one type for the cluster definitions and the
    device-type tables, and `arg`, `lhsOf` and `rhsOf` no longer cross.
 7. **The names are cleaned up at the move**, after the table below — with
-   one addition against the brief's recommendation: **`Instance` becomes
+   one addition against the proposal's recommendation: **`Instance` becomes
    `specserver.Elements`**, matter.js's name being `ValidatedElements`
    (`packages/node/src/behavior/cluster/ValidatedElements.ts:60`). See
    §Instance.
@@ -177,7 +176,7 @@ doc.go:28-34 at 45d819500).
 
 ### Why the renames cost nothing extra in a move
 
-The brief's §10.1 judged the renames under a forwarder, where an alias can
+The proposal judged the renames under a forwarder, where an alias can
 rename a type, a wrapper a function and a variable copy an error, but
 nothing can rename a method, a struct field or the promoted field of an
 embedded type. That was its reason to keep `Instance`. With the move in one
@@ -192,7 +191,7 @@ records what a forwarder could not have carried:
 | Method, struct field | — | Not renamable: an alias has its target's methods and fields. Outside the cleanup |
 | Embedded field | follows the name written at the embedding site | Renaming an embedded type renames the promoted field of every struct that embeds it — public API of *that* package; in the move simply part of the break |
 
-Measured for the last row (brief §10.1): `spec.Instance` is embedded in 37
+Measured for the last row: `spec.Instance` is embedded in 37
 exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 31, and every generated typed server is `type Server struct{ spec.Wrapper }`
 (script/clustergen/hull.go:193 at 45d819500, 132 packages).
@@ -258,23 +257,22 @@ exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 | `ErrFabricScoped`, `ErrNotServed`, `ErrInvalidValue`, `ErrNotEmitted`, `ErrMissingHandler`, `ErrNotMounted` | unchanged | — |
 | `ErrNotSettable`, `ErrNoHandlers`, `ErrNoEvents`, `ErrNoWriteVeto` | unchanged | — |
 
-None of the 14 new names of the brief's table is declared in `cluster/spec`
-today (grep of the top-level declarations, brief §10.2), so the body can
+None of the 14 new names of the proposal's table is declared in `cluster/spec`
+today (grep of the top-level declarations), so the body can
 move in under them; `Elements` is not declared there either (0 top-level
 declarations at 45d819500). Fields and methods (`ClusterDeclaration.Elements` of type
 `Options`, then `Selection`; `ServerConfig`'s fields) keep their names; the
-brief's table does not cover them.
+proposal's table does not cover them.
 
 ### `Instance`
 
-The brief recommended keeping `Instance` (§10.4 point 1): under a forwarder
+The proposal recommended keeping `Instance`: under a forwarder
 the clean name costs a field rename in 37 exported server types that no
 alias forwards. The owner chose `Elements`; with the move in one release it
 is part of the same break, not a special case:
 
 - The 37 server structs embed `*specserver.Elements` (all 37 embed the pointer); their promoted field
-  becomes **`.Elements`** (in-repo `.Instance` is selected 87 times, brief
-  §10.1, 72 of them in non-test files, measured at 45d819500). The CHANGELOG names it in the move's migration note.
+  becomes **`.Elements`** (in-repo `.Instance` is selected 87 times, 72 of them in non-test files, measured at 45d819500). The CHANGELOG names it in the move's migration note.
 - **Migration:** a selector `srv.Instance` becomes `srv.Elements`; a
   composite literal key `Instance:` becomes `Elements:`. Methods promoted
   through the embedded value (`srv.Foo()`) are unaffected.
@@ -283,7 +281,7 @@ is part of the same break, not a special case:
   `host HostHandlers` (cluster/spec/selfheld.go:190-193 at 45d819500), `Wrapper` holds
   `srv contract.ClusterServer` and `queue Queue`
   (cluster/spec/wrapper.go:14-17 at 45d819500) — read at `45d819500` for this ADR, not
-  in the brief. `Hooks`, which names the type in an unexported field, is
+  in the proposal. `Hooks`, which names the type in an unexported field, is
   removed by the cleanup wave ([#682](https://github.com/thingfabric/go-fabric/issues/682)).
 - Measured at 45d819500: none of the 37 embedding files declares a field or
   method `Elements`; test files add one embedding each (`*spec.Instance` 1,
@@ -299,7 +297,7 @@ consumers migrate in the same wave.
 | Step | What happens |
 | --- | --- |
 | 1. Cleanup wave ([#682](https://github.com/thingfabric/go-fabric/issues/682)) | every deprecated identifier removed, among them `EmitOn`, `Hooks` and the generated `Emit<Event>` of 44 packages (`hull.go:286-293`); the base the move starts from |
-| 2. The move ([#683](https://github.com/thingfabric/go-fabric/issues/683)), one release | the 68 runtime identifiers leave `cluster/spec` and arrive in `cluster/specserver` under the names of the table; the 13 helpers cross through the one-way seam; error texts `"spec: "` → `"specserver: "`; the 37 structs' promoted field `.Instance` → `.Elements`; `layers.json:7` gains the package; the generator and every in-repo importer switch; CHANGELOG with the migration note (apidiff lists each removal, `Makefile:132-134`; its report is unverified, brief §8); reachability, cover and test snapshots regenerate where they move |
+| 2. The move ([#683](https://github.com/thingfabric/go-fabric/issues/683)), one release | the 68 runtime identifiers leave `cluster/spec` and arrive in `cluster/specserver` under the names of the table; the 13 helpers cross through the one-way seam; error texts `"spec: "` → `"specserver: "`; the 37 structs' promoted field `.Instance` → `.Elements`; `layers.json:7` gains the package; the generator and every in-repo importer switch; CHANGELOG with the migration note (apidiff lists each removal, `Makefile:132-134`; its report is unverified); reachability, cover and test snapshots regenerate where they move |
 | 3. Consumers, same wave | the four consumers migrate to the release (impact below) |
 
 **The generator** is rebuilt in the move. `server_gen.go` is written by
@@ -378,15 +376,10 @@ measures the migration; it decides nothing.
   imports the runtime through `server_gen.go`, so importing
   `cluster/spec/onoff` still links it; and no guard against `onoff.Server`,
   which is host API by design.
-- **Is it the best architecture?** The cut, the name, the borderline
-  placement, the generated packages and the seam are the brief's
-  recommendations. The renames were decided against the brief's
-  recommendation (one change per release), and `Instance` → `Elements`
-  against its recommendation to keep the name; the brief weighed both under
-  a forwarder. With the pre-1.0 policy the move is one announced break, so
-  the cost the brief named — an unforwardable field rename in 37 exported
-  structs — becomes one more line in the same migration note. The owner
-  decided; the reasons are on record here.
+- **The renames in the same release.** One change per release was the
+  alternative, with a forwarder for each name. With the pre-1.0 policy the
+  move is one announced break, and a field rename in 37 exported structs,
+  which nothing can forward, is one more line in the same migration note.
 
 ## Consequences
 
@@ -399,7 +392,7 @@ measures the migration; it decides nothing.
 - The move's release carries the renames, the `.Instance` → `.Elements`
   promoted field and the error-text prefix as one announced break; the four
   consumers migrate in the same wave.
-- Unverified (brief §8): apidiff's report of the move; the cut for the 77 test files and
+- Unverified: apidiff's report of the move; the cut for the 77 test files and
   `export_test.go`, and coupling the type checker does not record
   (structural interface satisfaction, reflection); how
   `script/coverfloor/floors.go`, `script/citecheck` and `script/testparity`
@@ -408,7 +401,7 @@ measures the migration; it decides nothing.
 
 ## Amendment of 2026-12-07 — the keep step is public API
 
-Owner decision (wizard of 2026-12-07, wave v0.36.0 B8): the step "stored,
+Owner decision: the step "stored,
 then the server's own copy, then the listeners" is public API of
 `cluster/specserver` — `Server.SetAttributesKept(origin, patch, keep)` and
 `Tx.SetAttributesKept(origin, patch, keep)`, beside `SetAttributes`,
@@ -419,7 +412,7 @@ and before any listener is told — an open controller write's commit, which
 a Set joins and tells from its own goroutine, included; a refused Set runs
 nothing; `keep` must not call the server or block. This reverses the
 seam's earlier rule that a store callback is no affordance of the public
-server (decision 682). Reason: a third party's server that keeps its own
+server. Reason: a third party's server that keeps its own
 copy of a stored attribute has the camera's need, and a step only the
 module's own servers can reach makes a two-class API. The Tx form is
 needed because "store through a Tx, keep the copy, commit" does not hold
@@ -429,7 +422,7 @@ there by measurement (`kept_window_test.go`).
 
 ## Amendment of 2026-12-07 — the transaction and the store reaction are public API
 
-Wave v0.36.0, PR B (B4) and W8c (decision A78). Two more steps of the
+Two more steps of the
 runtime leave `internal/`:
 
 - **The host set as a transaction.** `(*specserver.Server).Begin() *Tx`

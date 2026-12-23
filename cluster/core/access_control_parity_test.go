@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 // Package core — AccessControl cluster-server parity tests against
 // matter.js HEAD.
@@ -97,7 +97,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix pins the
-// Bug M fix: ACL reads MUST be filtered by the FabricFilter from the
+// Bug M fix: ACL reads must be filtered by the FabricFilter from the
 // IM context, not the locally-stamped currentFabric. An unscoped read
 // returns entries for all fabrics, causing Apple's commissioner to
 // reject the subscription with "no Administer privilege for this
@@ -127,9 +127,9 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	if !ok {
 		t.Fatalf("ACL type = %T, want []AccessControlEntryStruct", v)
 	}
-	// Bug-M guard: list must be non-empty for the requesting fabric.
+	// Guard: list must be non-empty for the requesting fabric.
 	if len(list) == 0 {
-		t.Fatal("Bug-M regression: fabric-scoped ACL read returned empty list — Apple rejects fabric after CASE")
+		t.Fatal("regression: fabric-scoped ACL read returned empty list — Apple rejects fabric after CASE")
 	}
 }
 
@@ -256,8 +256,8 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts (acl write → emit entryChanged at priority Info).
-// Matches the audit item and matter.js
-// access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
+// The event is
+// packages/model/src/standard/elements/access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControlWithStore(t, &seededACLStore{})

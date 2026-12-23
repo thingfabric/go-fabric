@@ -192,7 +192,7 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 				ActiveTextTrack:      new(spec.NullOf[mpdef.TrackStruct]()),
 			},
 		},
-		// tv-app.matter:4515 (KeypadInput featureMap 0x0007).
+		// tv-app.matter:4546-4547 (KeypadInput featureMap 0x0007).
 		keypaddef.Declare{
 			Keypad:   tvKeys{},
 			Features: keypaddef.FeatureNavigationKeyCodes | keypaddef.FeatureLocationKeys | keypaddef.FeatureNumberKeys,
@@ -387,8 +387,7 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 // SkipForward is HandleSkipForward (MediaPlaybackManager.cpp:264-276): up to the duration. Unlike
 // that handler, whose uint64 add wraps (MediaPlaybackManager.cpp:268-269), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
-// without one, to the largest position — never backward
-// (R2-P6-wire-2654).
+// without one, to the largest position — never backward.
 func (playerTransport) SkipForward(_ context.Context, st *mpdef.State, req mpdef.SkipForwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	next := saturatingAdd(positionOf(st), req.DeltaPositionMilliseconds)
 	if st.Duration != nil {
@@ -543,8 +542,8 @@ func (tvLauncher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef
 // AppNotAvailable (:256-267, :350-361, :439-450), the app's status moved
 // (ActiveVisibleFocus on launch through the platform's current app :269,
 // Stopped on stop :366, ActiveHidden on hide :452 — in chip only while it
-// is the current app), the launcher manager's response
-// with data "data" (ApplicationLauncherManager.cpp:37-74).
+// is the current app), the launcher manager's response with data "data"
+// (ApplicationLauncherManager.cpp:37-74).
 type tvPlatform struct{ media *demoMedia }
 
 func (p *tvPlatform) known(a *launcherdef.ApplicationStruct) bool {
@@ -659,10 +658,11 @@ func tvChannels() []channeldef.ChannelInfoStruct {
 }
 
 // tvTuner is ChannelManager.cpp: ChangeChannel by name, call sign or
-// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed channel
-// (ChannelManager.cpp:199-219; FAILURE otherwise,
-// channel-server/ChannelCluster.cpp:45-48, ChannelCluster.cpp:97-101), SkipChannel wrapping around the list (ChannelManager.cpp:221-237
-// at 043d5633).
+// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed
+// channel (ChannelManager.cpp:199-219; FAILURE otherwise,
+// channel-server/ChannelCluster.cpp:45-48, :97-101 — there also for the
+// current channel, here Success), SkipChannel wrapping around the list
+// (ChannelManager.cpp:221-237 at 043d5633).
 type tvTuner struct{}
 
 func (tvTuner) ChangeChannel(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {

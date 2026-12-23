@@ -149,10 +149,9 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 			// contend with each other for the database's lock, and
 			// SQLite's busy timeout is not fair between them either —
 			// under load one starved the other, which is no claim about
-			// a snapshot (review C-M). The writer that adds the fabrics
-			// rewrites the label after each, so every write the claim
-			// names still runs while snapshots are taken. Under the
-			// write-ahead log the label writer runs beside it.
+			// a snapshot. The writer that adds the fabrics rewrites the label after
+			// each, so every write the claim names still runs while snapshots are
+			// taken. Under the write-ahead log the label writer runs beside it.
 			concurrentLabels := mode == "wal"
 			progress := make(chan struct{}, 1)
 			wg.Add(1)

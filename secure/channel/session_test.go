@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package channel
 
@@ -82,8 +82,8 @@ func TestRoundTripAliceToBob(t *testing.T) {
 // TestNewKeepsItsOwnKeys: a session copies the keys it is built from, so the
 // caller may overwrite its buffers once New returned — which the PASE
 // initiator does with the bytes it derived the keys from
-// (client/handshake/pase.go; review II, W1-sec-05). A session that aliased
-// them would go on encrypting under an all-zero key.
+// (client/handshake/pase.go). A session that aliased them would go on
+// encrypting under an all-zero key.
 func TestNewKeepsItsOwnKeys(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
 	// The fixture's two configs share their key slices: give Alice her own.

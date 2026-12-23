@@ -106,9 +106,9 @@ func WithICDAwaitTimeout(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{timeout: d})
 }
 
-// withoutICDHold sends the interaction ctx carries without a hold —
-// matter.js's icdAwaitTimeout false (ClientInteraction.ts:213), for the
-// ICD client's own interactions.
+// withoutICDHold sends the interaction ctx carries without a hold,
+// for the ICD client's own interactions. This module's: matter.js holds
+// every read, write and invoke (ClientNodeInteraction.ts:87, :194, :219).
 func withoutICDHold(ctx context.Context) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{skip: true})
 }

@@ -386,10 +386,9 @@ func (r *Registry) reserveLocked(c *creation) (release func(), err error) {
 		return nil, fmt.Errorf("%w: id %q is taken", ErrConfig, c.id)
 	default:
 		// A caller-chosen id is reserved as a stored one is, so the
-		// counter never hands it to a second node (review II,
-		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:976 takes
-		// options.id and whose ClientNodeStores.ts:77-81 allocateId
-		// reserves no preassigned id, at effbe2151; by_design
+		// counter never hands it to a second node (ahead of matter.js, whose
+		// Peers.ts:976 takes options.id and whose ClientNodeStores.ts:77-81
+		// allocateId reserves no preassigned id, at effbe2151; by_design
 		// BD-Matter-ReservedLocalIDs).
 		r.reserveID(c.id)
 	}

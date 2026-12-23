@@ -390,13 +390,13 @@ func TestControllerICDWatchAndGaugeLifecycle(t *testing.T) {
 	}
 }
 
-// TestControllerICDWatchEndsWithTheNodesDeletion (review II, R2-P1-ctl-05):
-// a commissioned node deleted through the registry without a
-// decommission — Forget, or Erase — is no longer watched. The watch is
-// the controller's only per-node state of the trace: two observers on the
-// node's ICD client, no timer and no goroutine; it goes with the node.
-// Before, only the Decommissioned hook ended it, which neither path fires,
-// so the controller kept the node and its observers until Close.
+// TestControllerICDWatchEndsWithTheNodesDeletion: a commissioned node
+// deleted through the registry without a decommission — Forget, or Erase —
+// is no longer watched. The watch is the controller's only per-node state
+// of the trace: two observers on the node's ICD client, no timer and no
+// goroutine; it goes with the node. Before, only the Decommissioned hook
+// ended it, which neither path fires, so the controller kept the node and
+// its observers until Close.
 func TestControllerICDWatchEndsWithTheNodesDeletion(t *testing.T) {
 	t.Parallel()
 	for name, remove := range map[string]func(context.Context, *controller.Controller, *client.Node) error{

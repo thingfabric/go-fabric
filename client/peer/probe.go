@@ -26,7 +26,7 @@ const probeMaxRetransmissions = 2
 // it fails: a peer that keeps answering with more to come would otherwise
 // hold the probe, and its network slot, for as long as it streams. A read
 // without paths has nothing to report, so one report answers it; the
-// bound is this module's own (review II, R2-C2-bound-2159).
+// bound is this module's own.
 const probeMaxReportChunks = 4
 
 // errProbeChunks is a probe read that reached probeMaxReportChunks reports

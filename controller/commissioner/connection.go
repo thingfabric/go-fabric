@@ -98,8 +98,7 @@ type connection struct {
 	winner  *connectionResult
 	holding int
 	// holdSince is when the latest attempt began to hold its responder:
-	// a hold stops the scheduler for at most the delay from then
-	// (R2-P6-fsm-1806).
+	// a hold stops the scheduler for at most the delay from then.
 	holdSince        time.Time
 	latest           *attemptState
 	timer            clock.Timer
@@ -132,8 +131,7 @@ type connection struct {
 //     the budget, a PairRetransmissionLimitReachedError, else that error
 //     around the last retryable one.
 //
-// Two rules are this module's, ahead of matter.js (review II,
-// R2-P6-fsm-1806, owner decision 207). A wrong passcode — the key
+// Two rules are this module's, ahead of matter.js. A wrong passcode — the key
 // confirmation failing — ends that address only, not the device: the
 // device's next address is tried, and the mismatch is the result only
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
@@ -179,9 +177,8 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	// one look under c.mu: the winner's attempt records itself and aborts the
 	// others with errWon under it, so a look at the winner before and at the
 	// abort after that instant read the winner's own abort as the run's
-	// failure (the errWon flake, brief CG §3) — matter.js reads both in one
-	// turn of its event loop (CommissioningConnection.ts:212-216 at
-	// effbe2151).
+	// failure (the errWon flake) — matter.js reads both in one turn of its
+	// event loop (CommissioningConnection.ts:212-216 at effbe2151).
 	for {
 		c.mu.Lock()
 		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil
@@ -310,8 +307,7 @@ func (c *connection) launch(q queued) {
 		if loser != nil {
 			// The losing session is given up before the attempt stops
 			// counting as pending, so a run without a winner, which waits
-			// for every attempt, returns only once its devices are free
-			// (review II).
+			// for every attempt, returns only once its devices are free.
 			c.mu.Unlock()
 			if c.cfg.giveUp != nil {
 				c.cfg.giveUp(loser, loserCause)
@@ -333,7 +329,7 @@ func (c *connection) launch(q queued) {
 var errWon = errors.New("commissioner: another PASE attempt won")
 
 // classify records an attempt's error (CommissioningConnection.ts:165-194); c.mu is held. A wrong
-// passcode ends the address, not the device (R2-P6-fsm-1806).
+// passcode ends the address, not the device.
 func (c *connection) classify(q queued, err error) {
 	switch {
 	case errors.Is(err, handshake.ErrPasscodeMismatch):

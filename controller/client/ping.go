@@ -46,14 +46,14 @@ const pingMaxRetransmissions = 2
 // measures each address of [Record].Addresses with it. addr must be one of
 // them: any other is refused with [ErrConfig] and nothing is sent, so a
 // host that takes the address from outside — a UI client's request —
-// cannot make the controller send session traffic to any host:port (review
-// II, R2-P6-sec-2361, owner decision 236; the references' callers probe
-// only a peer's discovered addresses — a module rule, not a mirrored one).
-// An address that does not answer is [ErrUnreachable], naming addr; a node
-// not yet commissioned is [ErrNotCommissioned], one without a session
-// [ErrNoSession], a closed one [ErrClosed]; the end of ctx is ctx's error.
-// A ping waits for no ICD to wake: it is matter.js's protocol-level probe,
-// not a ClientNodeInteraction call, and a sleeping LIT ICD fails it.
+// cannot make the controller send session traffic to any host:port (the
+// references' callers probe only a peer's discovered addresses — a module
+// rule, not a mirrored one). An address that does not answer is
+// [ErrUnreachable], naming addr; a node not yet commissioned is
+// [ErrNotCommissioned], one without a session [ErrNoSession], a closed one
+// [ErrClosed]; the end of ctx is ctx's error. A ping waits for no ICD to
+// wake: it is matter.js's protocol-level probe, not a
+// ClientNodeInteraction call, and a sleeping LIT ICD fails it.
 func (n *Node) PingAddress(ctx context.Context, addr netip.AddrPort) (time.Duration, error) {
 	if n.isClosing() {
 		return 0, ErrClosed

@@ -34,7 +34,7 @@ func (s *refusingCounterStore) SaveICDCounter(ctx context.Context, v uint32) err
 // TestICDCheckInCounterCoveredByTheStore: a Check-In goes out only with a
 // counter the stored value covers — one a restart's boot bump does not
 // hand out again — so a counter that ran past it while the store refused
-// its writes sends no Check-In until a write lands (R2-P2-store-11).
+// its writes sends no Check-In until a write lands.
 func TestICDCheckInCounterCoveredByTheStore(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -27,7 +27,7 @@ import (
 
 // The settings keys the node keeps its state under. They are the
 // reference daemon's (examples/reference-bridge/persist.go:72-78 at b4ea1f96^,
-// wiring.go:944-976 at b4ea1f96^), so a database the daemon wrote keeps its labels,
+// wiring.go:950-987 at b4ea1f96^), so a database the daemon wrote keeps its labels,
 // configuration versions, scene tables and counters under the facade.
 const (
 	rootNodeLabelKey              = "basic_information.node_label"
@@ -135,8 +135,8 @@ func keyString(key device.SourceKey) (string, bool) {
 // loadUint32 reads the version stored under key, 0 for none. The store's
 // error is returned: a version read as 0 after a failed read would be
 // served lower and stored lower at the next raise, against "a version
-// never decreases" (review II, R2-P6-store-2403). A value that does not
-// decode is logged and read as none.
+// never decreases". A value that does not decode is logged and read as
+// none.
 func (p persisted) loadUint32(ctx context.Context, key string) (uint32, error) {
 	v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
@@ -235,8 +235,7 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 // ConfigurationVersion and wires their persistence. A store that fails a
 // read fails it, and New with it, as countBoot's does: the default served
 // in the stored value's place would be stored over it at the next write
-// — one write stores both labels — and a version read as 0 would go down
-// (review II, R2-P6-store-2403).
+// — one write stores both labels — and a version read as 0 would go down.
 func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) error {
 	v, ok, err := p.st.GetSetting(ctx, store.Setting(rootNodeLabelKey))
 	if err != nil {
@@ -259,11 +258,11 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 	// A store failure fails the write (mattercore.BasicInformation
 	// SetOnPersistentWrite): the host's SetNodeLabel returns it, a
 	// controller's write answers FAILURE. The store gets the write's
-	// context with its cancellation (a port with a result, concept v15
-	// A3): a host's SetNodeLabel hands an entered one, which nothing
-	// cancels; a controller's write ends with its request. Both keys go in one write
-	// (store.Settings.SetSettings): a refused write leaves neither changed,
-	// so a label that answered FAILURE is not served after a restart.
+	// context with its cancellation (a port with a result): a host's SetNodeLabel
+	// hands an entered one, which nothing cancels; a controller's write ends with
+	// its request. Both keys go in one write (store.Settings.SetSettings): a refused
+	// write leaves neither changed, so a label that answered FAILURE is not served
+	// after a restart.
 	b.SetOnPersistentWrite(func(ctx context.Context, nodeLabel, location string) error {
 		err := p.st.SetSettings(ctx, map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
@@ -361,7 +360,7 @@ func rotatedUniqueID(salt [16]byte, derived string) string {
 // countBoot returns this boot's RebootCount and persists it: 0 on the
 // first boot of a database, one more on every boot after — matter.js
 // GeneralDiagnosticsServer.ts initialize(), as the daemon's countBoot
-// (wiring.go:951-971 at b4ea1f96^).
+// (wiring.go:954-976 at b4ea1f96^).
 func countBoot(ctx context.Context, st Settings) (uint16, error) {
 	raw, ok, err := st.GetSetting(ctx, store.Setting(rebootCountSetting))
 	if err != nil {
@@ -383,7 +382,7 @@ func countBoot(ctx context.Context, st Settings) (uint16, error) {
 
 // loadOperationalTime is the operational time earlier boots accumulated,
 // in milliseconds, or in whole hours under the legacy key
-// (wiring.go:984-1010 at b4ea1f96^).
+// (wiring.go:989-1013 at b4ea1f96^).
 func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error) {
 	raw, ok, err := st.GetSetting(ctx, store.Setting(operationalTimeSetting))
 	if err != nil {
@@ -414,7 +413,7 @@ func storeOperationalTime(ctx context.Context, st Settings, g *GeneralDiagnostic
 }
 
 // keepOperationalTime persists the operational time every interval until
-// ctx ends (wiring.go:1019-1036 at b4ea1f96^); Stop stores it once more.
+// ctx ends (wiring.go:1022-1039 at b4ea1f96^); Stop stores it once more.
 func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *GeneralDiagnosticsServer, interval time.Duration, logger *slog.Logger) {
 	tick := clock.Or(clk).NewTicker(interval)
 	defer tick.Stop()
@@ -509,8 +508,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	// The node's fabric list, the source AccessControl checks a write's
 	// fabric against: the node's store.Port lists its fabrics. A settings
 	// store without the list leaves Fabrics nil, the persisted Binding
-	// refuses every request write (fail closed), and the log says why
-	// (review II, R2-P6-store-1010, decision 158).
+	// refuses every request write (fail closed), and the log says why.
 	fabrics, ok := p.st.(mattercore.FabricSource)
 	if !ok {
 		p.logger.WarnContext(ctx, "binding.no_fabric_source", slog.String("key", key),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package cover_test
 
@@ -82,7 +82,7 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 		"nil typed pointer": (*wcdef.GoToLiftPercentageRequest)(nil),
 		"the Tilt request":  wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 5000},
 		// The tag map, the "percent" map and the bare value are no
-		// longer read: the generated request is the one shape (E8).
+		// longer read: the generated request is the one shape.
 		"tag map":         map[uint8]any{0: uint64(5000)},
 		"string map":      map[string]any{"percent": uint16(5000)},
 		"bare uint16":     uint16(5000),

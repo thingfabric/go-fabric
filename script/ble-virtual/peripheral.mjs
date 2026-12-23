@@ -7,10 +7,10 @@
 // btvirt controller, and a Wi-Fi NetworkCommissioning server that accepts
 // the credentials the commissioner sends and "connects".
 //
-// It ports parts of matter.js's own BLE example at the pin 0ceb202d,
+// It ports parts of matter.js's own BLE example at 0ceb202d,
 // examples/device-onoff-advanced/src/DeviceNodeFull.ts (the ServerNode with
-// discoveryCapabilities.ble, ble.enable, the Wi-Fi variant behind
-// --ble-fake-wifi) and its cluster/DummyWifiNetworkCommissioningServer.ts
+// discoveryCapabilities.ble, ble.enable, the Wi-Fi variant behind the
+// variable ble.wifi.fake) and its cluster/DummyWifiNetworkCommissioningServer.ts
 // (the Wi-Fi server below follows it command for command). matter.js is
 // Apache-2.0, as this module is; this script only uses the published
 // packages (package.json pins them, package-lock.json locks them) and
@@ -65,7 +65,7 @@ function breadcrumb(behavior, value) {
     if (value !== undefined) behavior.agent.get(GeneralCommissioningBehavior).state.breadcrumb = value;
 }
 
-// DummyWifiNetworkCommissioningServer.ts at the pin, without the console
+// DummyWifiNetworkCommissioningServer.ts at 0ceb202d, without the console
 // noise: every command succeeds, ConnectNetwork marks the network connected
 // and restarts the advertisement so the node announces itself on IP.
 class WifiNetworkCommissioningServer extends NetworkCommissioningBehavior.with(

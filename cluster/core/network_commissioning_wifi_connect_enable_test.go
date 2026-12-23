@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -18,10 +18,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestWiFiConnectNetworkSwitchesADisabledInterfaceOn (N4-d4wifi-1): a
-// ConnectNetwork on a switched-off interface switches it on before the
-// join, whatever the network id — as connectedhomeip's Thread driver
-// resets InterfaceEnabled to true at the start of its ConnectNetwork
+// TestWiFiConnectNetworkSwitchesADisabledInterfaceOn: a ConnectNetwork on
+// a switched-off interface switches it on before the join, whatever the
+// network id — as connectedhomeip's Thread driver resets InterfaceEnabled
+// to true at the start of its ConnectNetwork
 // (GenericNetworkCommissioningThreadDriver.cpp:205-213 at 043d5633) — and
 // the attribute reads true with the version advanced; the command's join
 // is the only join. A driver that does not switch on fails the command,
@@ -100,11 +100,11 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	}
 }
 
-// TestWiFiConnectNetworkReportsTheSwitchOn (R2-C2-store-1001): the
-// switch-on of a disabled interface by ConnectNetwork is reported through
-// OnAttributeChange naming InterfaceEnabled — the route a persister stores
-// a change by that is not a controller's write — so the stored false of
-// the earlier write does not outlive it across a restart.
+// TestWiFiConnectNetworkReportsTheSwitchOn: the switch-on of a disabled
+// interface by ConnectNetwork is reported through OnAttributeChange naming
+// InterfaceEnabled — the route a persister stores a change by that is not
+// a controller's write — so the stored false of the earlier write does not
+// outlive it across a restart.
 func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})

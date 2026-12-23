@@ -123,8 +123,7 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 	})
 }
 
-// TestTheSessionLookupDescribesSessions pins decision A55 and
-// finding A-1 of the PR 2 review (#719): the session lookup must
+// TestTheSessionLookupDescribesSessions (#719): the session lookup must
 // describe a session, which [bridge.SessionLookup] makes a condition of the
 // attach. An OperationalSessionLookup without a session table is refused there,
 // with ErrSessionLookupMissing, and leaves no lookup attached, so Start refuses
@@ -195,11 +194,10 @@ func (l describedAs) DescriptorFor(id datatype.SessionID) (bridge.SessionDescrip
 	return l.d, id == l.id
 }
 
-// TestSessionSubjectRefusesAnUnresolvableFabric pins the other half of
-// A-1: a session whose descriptor names FabricIndexUnresolvable has no
-// subject, PASE or not — not a PASE subject on FabricIndexUnresolvable,
-// which the fail-safe would take as its owner and every fabric-scoped
-// server as a fabric.
+// TestSessionSubjectRefusesAnUnresolvableFabric: a session whose
+// descriptor names FabricIndexUnresolvable has no subject, PASE or not
+// — not a PASE subject on FabricIndexUnresolvable, which the fail-safe
+// would take as its owner and every fabric-scoped server as a fabric.
 func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE} {
@@ -219,9 +217,8 @@ func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 }
 
 // TestSessionSubjectRefusesASessionTheResolverDoesNotKnow pins the low of
-// the F1 read (notes/review/fact-f1-f3.md §2) on the one descriptor: a
-// session the resolver does not know has no subject — not the PASE
-// subject of a session before AddNOC.
+// the F1 read on the one descriptor: a session the resolver does not know
+// has no subject — not the PASE subject of a session before AddNOC.
 func TestSessionSubjectRefusesASessionTheResolverDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
@@ -335,11 +332,11 @@ func TestARefusedStartLeavesThePortsAttachable(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindowIsFixedFromStart (Fable W6 H2): the commissioning
-// window is optional, but from Start on it is fixed as a required port
-// is — neither detached nor replaced — so GeneralCommissioning's CASE-steal
-// guard, the end of the window after CommissioningComplete and the
-// attempt count keep reading the window the node wired.
+// TestCommissioningWindowIsFixedFromStart: the commissioning window is
+// optional, but from Start on it is fixed as a required port is — neither
+// detached nor replaced — so GeneralCommissioning's CASE-steal guard, the
+// end of the window after CommissioningComplete and the attempt count keep
+// reading the window the node wired.
 func TestCommissioningWindowIsFixedFromStart(t *testing.T) {
 	t.Parallel()
 	r := newPortRig(t)
@@ -360,13 +357,13 @@ func TestCommissioningWindowIsFixedFromStart(t *testing.T) {
 	}
 }
 
-// TestStartRefusesARootGeneralCommissioningTheSnapshotPublished pins
-// finding A-3 of the PR 2 review: a GeneralCommissioning server the
-// snapshot puts on the root, not AttachRootClusters, holds no
-// commissioning-sessions port of the bridge — its fail-safe would close no
-// PASE session — and Start refuses the topology with
-// ErrRootGeneralCommissioningUnattached, an ErrPortMissing, before it binds
-// a socket. The same server attached through AttachRootClusters starts.
+// TestStartRefusesARootGeneralCommissioningTheSnapshotPublished: a
+// GeneralCommissioning server the snapshot puts on the root, not
+// AttachRootClusters, holds no commissioning-sessions port of the bridge —
+// its fail-safe would close no PASE session — and Start refuses the
+// topology with ErrRootGeneralCommissioningUnattached, an ErrPortMissing,
+// before it binds a socket. The same server attached through
+// AttachRootClusters starts.
 func TestStartRefusesARootGeneralCommissioningTheSnapshotPublished(t *testing.T) {
 	t.Parallel()
 	for _, attach := range []bool{false, true} {

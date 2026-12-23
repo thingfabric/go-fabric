@@ -63,7 +63,7 @@ func TestReferenceNodeChain(t *testing.T) {
 // TestNoStore: with the Unchecked store the checks on the response run, the
 // CD's signer is one of the built-in ones or unknown, and the warning of
 // DeviceAttestationValidator.ts:359-366 at effbe2151 precedes the CD content's
-// finding. A nil store is refused before any check (K10).
+// finding. A nil store is refused before any check.
 func TestNoStore(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, defaultSpec(), defaultCD())
@@ -250,7 +250,7 @@ func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, []byte) (bool, e
 // TestEndedContextIsNeverNotRevoked: a validation whose context ended
 // fails with the context's error — with a store that heeds it
 // (NoRevocationCheck) and with one that answers "not revoked" regardless;
-// an answer under an ended context is never taken as "not revoked" (E7).
+// an answer under an ended context is never taken as "not revoked".
 func TestEndedContextIsNeverNotRevoked(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())

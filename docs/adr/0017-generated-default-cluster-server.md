@@ -1,7 +1,6 @@
 # ADR 0017 — A generated default cluster server, so that a cluster without matter.js logic costs no hand-written server
 
-- **Status**: Accepted — implemented in #40 (2026-10-10): `cluster/spec.Server`, `cluster/filter` on it, FixedLabel as the second proof; the schema tables stay as decided (phase 0 of
-  [`../concept-matter-1.6.1-and-device-layer.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-matter-1.6.1-and-device-layer.md))
+- **Status**: Accepted — implemented in #40 (2026-10-10): `cluster/spec.Server`, `cluster/filter` on it, FixedLabel as the second proof; the schema tables stay as decided
 - **Date**: 2026-10-08
 - **Related**:
   [ADR 0013 — generated cluster definitions](./0013-generated-cluster-definitions.md),
@@ -125,7 +124,7 @@ either.
 
 ## Amendment of 2026-12-07 — one contract instead of the optional interfaces
 
-Wave v0.36.0, review finding E11 and [ADR 0036](./0036-the-server-contract.md).
+[ADR 0036](./0036-the-server-contract.md).
 The Decision's "every optional contract interface the dispatcher consults"
 (`ClusterAttributeLister`, `ClusterCommandLister`, `ClusterEventLister`,
 the three privilege interfaces, `FabricScopedReader`) is gone: a server
@@ -134,7 +133,7 @@ contract.ClusterDescription`, and reads by its reader's context
 (`MatterRead(ctx, attrID)`). The default server keeps its role:
 `cluster/specserver.Server` derives the description from its generated
 definition and feature selection at run time
-(`specserver.Elements`, decision A17 of the wave), every list of which is
+(`specserver.Elements`), every list of which is
 authoritative. Its writes name what they changed (`MatterWrite` returns
 `changed []datatype.AttributeID`); `AttributeChangeNotifier` and
 `ClusterDataVersion` stay named capabilities, because their absence fails

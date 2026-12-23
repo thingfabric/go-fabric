@@ -31,13 +31,13 @@ func (h *gkmHeard) take() []datatype.AttributeID {
 	return out
 }
 
-// TestGroupKeyManagementFabricDropReportsWhatShrank (R4-par-4051a,
-// decision 614): a fabric's removal whose cascade takes its GroupKeyMap
-// rows or its GroupTable entries out of the attributes advances the
-// DataVersion once and reports the attributes that shrank; the fabric is
-// listed as held before; a drop that removes nothing — a second drop, the
-// drop at an index whose rows the store still holds, a fabric that never
-// held rows — moves and reports nothing.
+// TestGroupKeyManagementFabricDropReportsWhatShrank: a fabric's removal
+// whose cascade takes its GroupKeyMap rows or its GroupTable entries out
+// of the attributes advances the DataVersion once and reports the
+// attributes that shrank; the fabric is listed as held before; a drop
+// that removes nothing — a second drop, the drop at an index whose rows
+// the store still holds, a fabric that never held rows — moves and
+// reports nothing.
 func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 	ctx := context.Background()
 	const (

@@ -38,7 +38,7 @@ func sessionStateCounts(b *Bridge, sessionID datatype.SessionID) (outbound, time
 // its outbound reliable entries (nothing it sent is retransmitted any
 // more), its timed deadlines, its exchange reply
 // routes and the ack obligations they route. Another session's state
-// stays. Review II, R2-P2-sess-06 and R2-P2-sess-10 (S-21).
+// stays.
 func TestSessionClosedPurgesTheSessionsState(t *testing.T) {
 	t.Parallel()
 	const closing, other uint16 = 7, 8

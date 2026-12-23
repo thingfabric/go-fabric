@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo_test
 
@@ -30,10 +30,10 @@ func (d *droppingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleS
 	return nil
 }
 
-// TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile
-// (R2-P6-conc-1510): a schedule the host's SetSchedules dropped while the
-// port switched the device is not stored as the active one; the command
-// answers INVALID_COMMAND, as it does for a handle unknown at the start.
+// TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile: a
+// schedule the host's SetSchedules dropped while the port switched the
+// device is not stored as the active one; the command answers
+// INVALID_COMMAND, as it does for a handle unknown at the start.
 func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.T) {
 	t.Parallel()
 	port := &droppingSchedulePort{keep: []tdef.ScheduleStruct{builtInSchedule(2)}}

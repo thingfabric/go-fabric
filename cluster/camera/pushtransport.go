@@ -163,7 +163,7 @@ var (
 
 // NewPushTransport builds a PushAvStreamTransport server on cfg.Port with
 // the connections the host persisted; SupportedFormats is chip's CMAF over
-// CMAF ingest (Logic.cpp:88-95).
+// CMAF ingest (PushAVStreamTransportLogic.cpp:88-92).
 func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoPushTransportPort
@@ -250,7 +250,7 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 // transports it was built or restored with, in place of what it held before.
 // An endpoint's ReferenceCount is the sum over the servers that use it (Core
 // §14.5.4.2). chip raises the stored count to each server's own number instead
-// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384 at
+// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:317-384 at
 // 043d5633). A share that cannot be stated stays the stored one.
 func (p *PushTransport) holdEndpoints(ctx context.Context) {
 	p.mu.Lock()
@@ -349,8 +349,7 @@ func (p *PushTransport) Close() {
 // timer stops, so none reaches the port or changes CurrentConnections
 // afterwards; the deadlines are kept, and the [PushTransport.SetEndpoint]
 // of a reassembly that puts the same server back arms each again for the
-// time left — at once for one that passed meanwhile — as EvseServer does
-// (review II, R2-P6-conc-1606).
+// time left — at once for one that passed meanwhile — as EvseServer does.
 func (p *PushTransport) MatterClose(ctx context.Context) error {
 	p.Close()
 	return p.srv.MatterClose(ctx)
@@ -362,9 +361,8 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 
 // change applies edit to a copy of the connection table and, when edit
 // reports a change, publishes the result (a command's change, as each one
-// is) and keeps it — both under pub; a
-// table the schema refuses is neither published nor kept (review II,
-// R2-P6-err-1611). The table is published under ctx.
+// is) and keeps it — both under pub; a table the schema refuses is neither
+// published nor kept. The table is published under ctx.
 func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
 	type connections = []padef.TransportConfigurationStruct
 	table := kept[connections]{pub: &p.pub, mu: &p.mu, state: &p.conns, clone: deepcopy.Each[padef.TransportConfigurationStruct]}
@@ -530,15 +528,15 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 }
 
 // validateStreams is chip's ValidateStreamParameters
-// (PushAVStreamTransportLogic.cpp:849-1061): the stream
-// lists or the deprecated ids, never both and one at least; the lists free of duplicate
-// names and ids and naming allocated streams; a null deprecated id selects
-// the usage's stream (INVALID_IN_STATE without one), an id must be allocated
-// (InvalidStream). It returns the options to store: the deprecated ids become
-// one-stream lists named "video" and "audio", and an empty list is stored
-// absent (push-av-stream-transport-storage.h:430-457, :495-506, :539-550:
-// TransportOptionsStorage copies a list stream by stream and clears one with
-// no stream).
+// (PushAVStreamTransportLogic.cpp:849-1061): the stream lists or the deprecated
+// ids, never both and one at least; the lists free of duplicate names and ids
+// and naming allocated streams; a null deprecated id selects the usage's stream
+// (INVALID_IN_STATE without one), an id must be allocated (InvalidStream). It
+// returns the options to store: the deprecated ids become one-stream lists
+// named "video" and "audio", and an empty list is stored absent
+// (push-av-stream-transport-storage.h:430-457, :495-506, :539-550:
+// TransportOptionsStorage copies a list stream by stream and clears one with no
+// stream).
 func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.TransportOptionsStruct, error) {
 	out := o
 	if out.VideoStreams != nil && len(*out.VideoStreams) == 0 {
@@ -742,7 +740,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 // segmentDuration is the camera app's ValidateSegmentDuration
 // (push-av-stream-manager.cpp:592-629): the segment duration a multiple
 // of the deprecated video stream's key-frame interval (InvalidOptions,
-// Logic.cpp:1256-1269).
+// PushAVStreamTransportLogic.cpp:1257-1270).
 func (p *PushTransport) segmentDuration(o padef.TransportOptionsStruct) error {
 	if o.VideoStreamId == nil || o.VideoStreamId.Null {
 		return nil
@@ -861,8 +859,7 @@ func (p *PushTransport) allocateAtPort(ctx context.Context, conn padef.Transport
 // (PushAVStreamTransportLogic.cpp:1344-1370). A connection CurrentConnections
 // refuses is deallocated at the port before the command answers FAILURE: the
 // port allocated it, and no controller could deallocate a connection the
-// table does not hold (R2-C2-err-1602). The port's error, if any, joins the
-// FAILURE's message.
+// table does not hold. The port's error, if any, joins the FAILURE's message.
 func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.TransportConfigurationStruct, expirySeconds *uint32) error {
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
@@ -901,9 +898,9 @@ func (p *PushTransport) generateID() (uint16, bool) {
 // scheduleLocked arms the expiry of a connection. chip's
 // ScheduleTransportDeallocate (PushAVStreamTransportLogic.cpp:541-569) takes
 // ExpiryTime as the seconds until the deallocation (:1369); the timer runs on
-// the server's clock, under ctx as a host call enters it (concept v15 A15):
-// the arming call's host values, none of its request's — the expiry decides
-// nothing by the subject, and the command's afterOp is no longer its to join.
+// the server's clock, under ctx as a host call enters it: the arming call's
+// host values, none of its request's — the expiry decides nothing by the
+// subject, and the command's afterOp is no longer its to join.
 func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after time.Duration) {
 	if e, ok := p.timers[id]; ok && e.timer != nil {
 		e.timer.Stop()
@@ -912,8 +909,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	p.timers[id] = e
 	if p.quiesced {
 		// A command in flight across MatterClose: the deadline is kept,
-		// and SetEndpoint arms it for the time left (R2-P6-conc-1606
-		// follow-on).
+		// and SetEndpoint arms it for the time left.
 		return
 	}
 	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
@@ -1216,10 +1212,9 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 // (PushAVStreamTransportLogic.cpp:2197-2230, :2125-2154 at 043d5633): the
 // ActivationReason of a Command trigger — CONSTRAINT_ERROR without one, and
 // none in any other trigger's event —, the container type, and for CMAF the
-// session number.
-// ctx is the host's: entered (internal/hostcall.Enter); the port's
-// session number is asked and the event emitted under it, and the call is
-// not abortable.
+// session number. ctx is the host's: entered (internal/hostcall.Enter); the
+// port's session number is asked and the event emitted under it, and the call
+// is not abortable.
 func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum, cmafSessionNumber *uint64) error {
 	ctx = hostcall.Enter(ctx)
 	container, number, err := p.eventFields(ctx, connectionID, cmafSessionNumber)
@@ -1370,10 +1365,10 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
 // [PushTransport.MatterClose] stopped comes back here, and each kept
-// expiry is armed again for the time left (review II, R2-P6-conc-1606).
+// expiry is armed again for the time left.
 func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at
-	// once publishes on the new endpoint (review II, appinfra round 3).
+	// once publishes on the new endpoint.
 	p.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	p.mu.Lock()
 	p.endpoint = endpoint

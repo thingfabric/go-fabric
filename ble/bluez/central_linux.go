@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to packages/nodejs-ble/src/NobleBleClient.ts (matter.js) — pin lifts are followed function by function.
+
 //go:build linux
 
 package bluez
@@ -28,13 +30,14 @@ var writeTimeout = 30 * time.Second
 // (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
-	// of two minutes (NobleBleClient.ts:203).
+	// of two minutes (NobleBleChannel.ts:203).
 	connectTimeout = 2 * time.Minute
 	// interviewTimeout bounds the wait for the resolved GATT database —
-	// the "BLE interview timeout" of one minute (NobleBleClient.ts:220).
+	// the "BLE interview timeout" of one minute (NobleBleChannel.ts:220).
 	interviewTimeout = time.Minute
 	// disconnectTimeout bounds StopNotify and Disconnect, which wait on a
-	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleClient.ts:38).
+	// peripheral that may have vanished. matter.js has the same bound,
+	// BLE_DISCONNECT_TIMEOUT (NobleBleChannel.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 
@@ -57,10 +60,11 @@ const matterServiceDataLength = 8
 // system bus, which it does not interrupt, and bounds the signal
 // subscriptions and the read of BlueZ's objects (which objectsTimeout
 // bounds as well); it does not bound the central, which lives until its
-// Close. A ctx found ended fails NewCentral with ctx's error. Reaching org.bluez needs system-bus rights:
-// membership in the bluetooth group on most distributions, or a polkit
-// rule; without them the first call fails with
-// org.freedesktop.DBus.Error.AccessDenied.
+// Close. A ctx found ended fails NewCentral with ctx's error. The system bus's policy
+// decides who may call org.bluez: the one BlueZ installs admits every local
+// user (src/bluetooth.conf, policy context "default", at 5.88), a
+// distribution can narrow it. Where it refuses the caller the first call fails
+// with org.freedesktop.DBus.Error.AccessDenied.
 func NewCentral(ctx context.Context, adapter string) (*Central, error) {
 	if adapter == "" {
 		adapter = DefaultAdapter
@@ -91,9 +95,8 @@ type central struct {
 	// work counts the goroutines the signal loop starts for a connection —
 	// a C2 delivery (deliver) and the Disconnect of a peripheral past
 	// maxC2Queue (enqueue); Close waits for them once the loop returned,
-	// so no subscriber runs after Close (review #16, the form of
-	// ble/esphome's Central.wg). Only the loop adds, so every Go happens
-	// before Close's Wait.
+	// so no subscriber runs after Close. Only the loop adds, so every Go
+	// happens before Close's Wait.
 	work sync.WaitGroup
 
 	// mu guards the fields below.
@@ -141,7 +144,7 @@ func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, 
 			c.learnAddress(path, props)
 		}
 	}
-	// The signal loop lives until Close, past the constructor's ctx (WB-24a).
+	// The signal loop lives until Close, past the constructor's ctx.
 	go c.dispatch() //nolint:contextcheck // the loop outlives NewCentral's ctx; each disconnect runs on a fresh bounded one
 	return c, nil
 }
@@ -223,8 +226,7 @@ func (c *central) learnAddress(path dbus.ObjectPath, props map[string]dbus.Varia
 
 // forgetDeviceLocked drops what the central keeps of a device object
 // BlueZ removed: its address and its last advertisement, which a later
-// discovery callback is no longer handed (review II, R2-P3-ble-04). The
-// caller holds c.mu.
+// discovery callback is no longer handed. The caller holds c.mu.
 func (c *central) forgetDeviceLocked(path dbus.ObjectPath) {
 	addr, ok := c.addresses[path]
 	if !ok {
@@ -435,7 +437,7 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 
 // serviceData reports the Matter service data in a device's ServiceData
 // (org.bluez.Device.rst, Properties, "dict ServiceData": UUID → bytes) —
-// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:172-209), which ignores data of
+// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:164-201), which ignores data of
 // any length but eight.
 func (c *central) serviceData(addr string, props map[string]dbus.Variant) {
 	sd, ok := variantAs[map[string]dbus.Variant](props["ServiceData"], hasKey(props, "ServiceData"))
@@ -506,8 +508,7 @@ func (c *central) devicePath(address string) dbus.ObjectPath {
 func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	path := c.devicePath(p.Address)
 	// The path is reserved before the bus call, so a second Connect for
-	// the same peripheral is refused while the first one connects
-	// (review II, R2-P6-conc-2016).
+	// the same peripheral is refused while the first one connects.
 	c.mu.Lock()
 	closed := c.closed
 	_, connecting := c.connecting[path]
@@ -534,9 +535,8 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	if err != nil && dbusName(err) != "org.bluez.Error.AlreadyConnected" {
 		// A Connect that ended without BlueZ's answer — the timeout, the
 		// caller's context, the bus daemon giving up — may still be
-		// carried out: the device is dropped as after a failed interview
-		// (review II, R2-P6-err-2017). A refusal BlueZ answered connected
-		// nothing.
+		// carried out: the device is dropped as after a failed interview. A
+		// refusal BlueZ answered connected nothing.
 		if name := dbusName(err); name == "" || name == "org.freedesktop.DBus.Error.NoReply" {
 			c.disconnectDevice(ctx, path)
 		}
@@ -764,7 +764,7 @@ func (k *connection) ATTMTUExchanged() <-chan struct{} { return k.mtuExchanged }
 // operations: the BTP session writes under a context that is never
 // cancelled (controller/ble/channel.go), so a WriteValue BlueZ never
 // answers would block its send path for good. An overrun is a lost link:
-// it wraps btp.ErrDisconnected and the session closes (W4-ctlint-04).
+// it wraps btp.ErrDisconnected and the session closes.
 func (k *connection) WriteC1(ctx context.Context, data []byte) error {
 	if k.isGone() {
 		return fmt.Errorf("bluez: write C1: %w", btp.ErrDisconnected)
@@ -897,7 +897,7 @@ func (k *connection) markGone() {
 // maxC2Queue bounds the C2 values queued for a subscriber: a peripheral
 // keeps at most the receive window the session announced unacknowledged,
 // and no window is larger than btp.MaximumWindowSize, so a queue past it
-// is a peripheral that ignores the window (review II, R2-P6-bound-2005).
+// is a peripheral that ignores the window.
 const maxC2Queue = btp.MaximumWindowSize
 
 // enqueue hands a C2 value to the delivery goroutine, starting it. A

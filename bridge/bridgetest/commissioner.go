@@ -42,7 +42,7 @@ const (
 
 	// DefaultAdminVendorID is the test vendor id chip-tool commissions
 	// with, which AddNOC accepts as an AdminVendorID
-	// (cluster/core/operational_credentials.go:2366-2384).
+	// (cluster/core/operational_credentials.go:2353-2371).
 	DefaultAdminVendorID datatype.VendorID = 0xFFF1
 
 	// DefaultFailSafeSeconds is chip's kDefaultFailsafeTimeout
@@ -548,8 +548,8 @@ func (r identityFabrics) FabricByIndex(fabricIndex datatype.FabricIndex) (handsh
 
 // onSession takes a session the device opened to the commissioner. One
 // beyond the unconsumed ones Accept holds is dropped, and logged: a test
-// that waits for it would otherwise wait out Accept's timeout with no hint
-// (review II, R2-P6-test-0613).
+// that waits for it would otherwise wait out Accept's timeout with no
+// hint.
 func (c *Commissioner) onSession(s *exchange.Session, _ datatype.FabricIndex) {
 	w := c.wrap(s)
 	select {
@@ -598,8 +598,7 @@ func (c *Commissioner) route(s *exchange.Session, report *Report) {
 	case c.wrap(s).reports <- report:
 	default:
 		// A full queue drops the report, and says so: a test waiting for
-		// it would otherwise wait out NextReport's timeout with no hint
-		// (review II, R2-P6-test-0613).
+		// it would otherwise wait out NextReport's timeout with no hint.
 		c.tb.Logf("bridgetest: a report of subscription %d dropped: its session holds %d unconsumed reports (call NextReport)", report.SubscriptionID, cap(c.wrap(s).reports))
 	}
 }

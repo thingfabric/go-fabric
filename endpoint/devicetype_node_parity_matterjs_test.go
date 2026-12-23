@@ -49,7 +49,7 @@ func rainSensor(f *fakeTree, parent *fakeEP, name string, withStateChange bool) 
 }
 
 // lightSwitch is an OnOffLightSwitch carrying Descriptor, the given
-// servers and clients (validation/DeviceTypeConformanceTest.ts:91-98 switchWith).
+// servers and clients (validation/DeviceTypeConformanceTest.ts:95-103 switchWith).
 func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []datatype.ClusterID) *fakeEP {
 	ep := f.add(name, parent, dtOnOffLightSwch).server(clDescriptor)
 	for _, s := range servers {
@@ -98,7 +98,7 @@ func singletonModel(rootIsNode, bridgedNodeIsNode bool) *dtLookups {
 	)
 }
 
-// singletonsOf is validation/DeviceTypeConformanceTest.ts:173-177
+// singletonsOf is validation/DeviceTypeConformanceTest.ts:180-184
 // singletonViolationsOf: the misplaced singletons as [deviceType,
 // requirement].
 func singletonsOf(vs []DeviceTypeViolation) []string {

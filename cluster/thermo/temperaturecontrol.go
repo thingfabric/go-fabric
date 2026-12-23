@@ -85,9 +85,9 @@ var (
 // ErrTemperatureRefused is what a [tc.TemperatureSetter] returns (or wraps)
 // when the device cannot accept a temperature change at the time, such as
 // one built not to change its setting while it runs (Application Cluster
-// §8.2.6.1.3). The server answers
-// INVALID_IN_STATE, as connectedhomeip's HandleSetTemperature does
-// (TemperatureControlCluster.cpp:191, :215 at 043d5633).
+// §8.2.6.1.3). The server answers INVALID_IN_STATE, as connectedhomeip's
+// HandleSetTemperature does (TemperatureControlCluster.cpp:191, :215 at
+// 043d5633).
 var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the change now")
 
 // TemperatureControlServer implements [contract.ClusterServer] for
@@ -100,7 +100,7 @@ type TemperatureControlServer struct {
 	// checked with the server's attributes (the request's model check is
 	// the endpoint dispatcher's, [specserver.CheckRequest]), a
 	// host handler ([TemperatureControlServer.Handle]) ahead of the
-	// server's own logic (decision 154); events and veto are the server's.
+	// server's own logic; events and veto are the server's.
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
@@ -109,9 +109,9 @@ type TemperatureControlServer struct {
 	cfg      TemperatureControlConfig
 
 	// op serialises SetTemperature from the Setter's call to the store,
-	// so the attribute ends at the value the Setter heard last
-	// (R3-conc-3252); a one-slot channel, so a waiter can leave with its
-	// request context. The change is reported after op is released.
+	// so the attribute ends at the value the Setter heard last; a one-slot
+	// channel, so a waiter can leave with its request context. The change
+	// is reported after op is released.
 	op chan struct{}
 
 	// mu guards level and setpoint.
@@ -298,8 +298,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 		return nil, err
 	}
 	// One command at a time from the Setter's call to the store: two
-	// controllers' SetTemperature store in the order the Setter heard them
-	// (R3-conc-3252).
+	// controllers' SetTemperature store in the order the Setter heard them.
 	select {
 	case s.op <- struct{}{}:
 	case <-ctx.Done():

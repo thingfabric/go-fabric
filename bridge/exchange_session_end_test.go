@@ -92,8 +92,8 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 
 // reuseSessionID installs a new session of another peer under the closed
 // session's id, as the id allocator hands it out again once it walked the
-// id space. No stake install takes a chosen id (decision 159), so the
-// session goes in through the test seam.
+// id space. No stake install takes a chosen id, so the session goes in
+// through the test seam.
 func (r *exchangeSessionRig) reuseSessionID(t *testing.T) {
 	t.Helper()
 	if _, err := openAt(r.dev.sessions, r.sid, false, 0, 0, 0x9999, 0x0777, nil, peerLossKeys(t)); err != nil {
@@ -126,8 +126,7 @@ func (r *exchangeSessionRig) responderEnded(t *testing.T) {
 // node opened end when their session closes — the session's close reaches
 // the bridge through SessionClosed — and a later session that is given the
 // same id inherits neither: its message on the exchange id goes to the
-// ordinary dispatch, and the old exchange sends nothing on it (review II,
-// R2-P6-sec-0302).
+// ordinary dispatch, and the old exchange sends nothing on it.
 func TestExchangesEndWithTheirSession(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -159,7 +158,7 @@ func TestExchangesEndWithTheirSession(t *testing.T) {
 // TestExchangesRefuseASessionTheyWereNotOpenedOn: a host that does not call
 // SessionClosed from its registry's close hook still keeps an exchange from
 // passing to the session that takes its id over — the exchange is bound to
-// the session object it was opened on (review II, R2-P6-sec-0302).
+// the session object it was opened on.
 func TestExchangesRefuseASessionTheyWereNotOpenedOn(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -191,8 +190,7 @@ func exchangeIDOf(t *testing.T, ex bdx.Exchange) uint16 {
 // TestOpenedExchangeSkipsAnIDALiveExchangeHolds: the id of an exchange this
 // node opens on a session skips one an open exchange of that session holds,
 // so a counter that came round never hands one exchange's id to another,
-// and the older one's Close leaves the newer one in place (review II,
-// R2-P2-ctr-03).
+// and the older one's Close leaves the newer one in place.
 func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -216,8 +214,7 @@ func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
 // to an exchange this node opened or answers takes only a message of that
 // exchange's direction — a peer-initiated message whose exchange id equals
 // a node-opened exchange's is a new exchange of the peer, and a message
-// sent as the responder never reaches an exchange the peer opened
-// (review II, R2-P6-test-0801).
+// sent as the responder never reaches an exchange the peer opened.
 func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
@@ -258,8 +255,7 @@ func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 
 // TestSessionExchangesAreBounded: a session holds at most
 // maxExchangesPerSession open exchanges in the bridge's tables; the one
-// least recently active ends when a newer one would exceed it (review II,
-// R2-P6-bound-0307).
+// least recently active ends when a newer one would exceed it.
 func TestSessionExchangesAreBounded(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -288,7 +284,7 @@ func TestSessionExchangesAreBounded(t *testing.T) {
 // TestRespondedExchangeEndsWhenItsMessageIsGivenUp: a reply on an exchange
 // the peer opened whose retransmissions ran out ends that exchange — its
 // responder's Receive returns ErrExchangeClosed — as one on an exchange this
-// node opened does (review II, R2-P6-bound-0307).
+// node opened does.
 func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -305,10 +301,10 @@ func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
 	})
 }
 
-// TestGivenUpInitiatedMessageLeavesTheRespondedExchange (review II,
-// phase 7, R2-P7-req-04): exchange ids are the initiator's, so a message
-// of an exchange this node opened that shares its id with the peer's BDX
-// exchange is given up without ending the peer's exchange.
+// TestGivenUpInitiatedMessageLeavesTheRespondedExchange: exchange ids
+// are the initiator's, so a message of an exchange this node opened that
+// shares its id with the peer's BDX exchange is given up without ending
+// the peer's exchange.
 func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
@@ -337,8 +333,7 @@ func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
 // session id the lookup does not hold at the delivery's first look opens no
 // exchange, even when a later look — the peer's resolution — finds a
 // session under the id: an exchange without the session object it belongs
-// to would take any later session's messages (review II, R2-P6-sec-0302,
-// round 2).
+// to would take any later session's messages.
 func TestRespondedExchangeIsNeverStoredUnbound(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
@@ -372,8 +367,7 @@ func TestRespondedExchangeIsNeverStoredUnbound(t *testing.T) {
 // between its check and the tracking of its message — the purge's drop of
 // the session's entries ran in between — takes its entry back and ends the
 // exchange, so no entry of the closed session stays under the bare id to be
-// retransmitted and to take a place of the next session given the id
-// (review II, R2-P6-sec-0302 round 2, Fable read row 5).
+// retransmitted and to take a place of the next session given the id.
 func TestSendRacingTheSessionCloseLeavesNoEntry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

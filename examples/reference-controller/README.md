@@ -221,10 +221,11 @@ module never pulls its D-Bus dependency; its `cmd/reference-controller` is
 this command line with `cli.Options.Central` set to `bluez.NewCentral`. It
 speaks BlueZ over the D-Bus system bus, without cgo, on Linux only.
 
-- **Rights.** BlueZ answers callers its D-Bus policy admits: root and, on
-  most distributions, members of the `bluetooth` group
-  (`sudo usermod -aG bluetooth $USER`, then log in again); elsewhere a
-  polkit rule or a D-Bus policy file for `org.bluez`. Without the right
+- **Rights.** The system bus's policy decides who may call BlueZ. The one
+  BlueZ installs admits every local user; where a distribution narrows it to
+  a group such as `bluetooth`, join that (`sudo usermod -aG bluetooth $USER`,
+  then log in again) or add a D-Bus policy file for `org.bluez`. Without the
+  right
   `pair --ble` fails with `org.freedesktop.DBus.Error.AccessDenied` in the
   message; an adapter that is off fails with `org.bluez.Error.NotReady`
   (`bluetoothctl power on`).

@@ -23,7 +23,7 @@ func sigma1From(nodeID datatype.NodeID) *message.Header {
 
 // TestSigma1RecordsAreBounded: the records of the Sigma1 the bridge
 // answered are held for at most maxCaseHandshakes handshakes, the newest;
-// a record that loses its place is the oldest (review II, R2-P3-dr-dev-03).
+// a record that loses its place is the oldest.
 func TestSigma1RecordsAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -52,8 +52,7 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 // TestCaseAdaptersAreBounded: a PerExchangeCaseProvider holds at most
 // maxCaseHandshakes adapters whose Sigma1 began a handshake; the one that loses its place for a new
 // handshake is the least recently used, and it goes as a reaped one goes —
-// its eviction is reported and its staked session id released (review II,
-// R2-P3-dr-dev-03).
+// its eviction is reported and its staked session id released.
 func TestCaseAdaptersAreBounded(t *testing.T) {
 	t.Parallel()
 	var released atomic.Int32
@@ -90,7 +89,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 // TestSigma1WithoutHandshakeStateLeavesNoRecord: a Sigma1 whose handling
 // left no handshake behind — the handler failed it, no handler is
 // wired, or an adapter outside a provider answered it with a failure
-// report — leaves no Sigma1 record (review II, R2-P3-dr-dev-03).
+// report — leaves no Sigma1 record.
 func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -123,7 +122,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 // TestSigma1ThatBeginsNothingTakesNoRecordsPlace: at the bound of the
 // Sigma1 records, a Sigma1 that leaves no handshake behind takes no
 // record's place — the oldest handshake keeps its record; one that begins
-// a handshake takes the oldest's (review II, R2-P3-rr-dev-04).
+// a handshake takes the oldest's.
 func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -165,7 +164,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 }
 
 // distinctSigma1 is a Sigma1 payload of its own for the i-th handshake: the
-// router holds a Sigma1's bytes once across keys (R2-P6-sec-0301).
+// router holds a Sigma1's bytes once across keys.
 func distinctSigma1(i int) []byte {
 	return []byte{0x01, byte(i), byte(i >> 8)}
 }

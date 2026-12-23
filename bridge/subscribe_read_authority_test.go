@@ -13,11 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestDeniedSubscriberDrivesNoServerRead (decision 162, the gate's
-// hand-over to wave 3): the priming report and every report read under
-// the subscriber's read check, so a subject without the grant on a
-// cluster drives no read of its server — for a concrete and a wildcard
-// path alike — while its granted path is reported.
+// TestDeniedSubscriberDrivesNoServerRead: the priming report and every
+// report read under the subscriber's read check, so a subject without
+// the grant on a cluster drives no read of its server — for a concrete
+// and a wildcard path alike — while its granted path is reported.
 func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		aclCluster := datatype.ClusterID(0x001F)
@@ -52,12 +51,12 @@ func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 	})
 }
 
-// TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead (Fable's read of
-// sub round 1, A-1): the check whether the subject still reads any of its
-// paths walks them before a report, and it judges a location without
-// reading the server there — with the denied paths ahead of the granted
-// one, neither the walk of the first report nor that of a second
-// subscription of the same subject reads the denied server.
+// TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead: the check whether
+// the subject still reads any of its paths walks them before a report,
+// and it judges a location without reading the server there — with the
+// denied paths ahead of the granted one, neither the walk of the first
+// report nor that of a second subscription of the same subject reads the
+// denied server.
 func TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		aclCluster := datatype.ClusterID(0x001F)

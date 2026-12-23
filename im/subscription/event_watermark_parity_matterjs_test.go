@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -7,7 +7,6 @@ package subscription
 // packages/node/src/node/server/ServerSubscription.ts:393-397
 // (#handleAddedEvents keeps #outstandingEventsMinNumber) and :541-555
 // (#sendUpdate reads the occurrences from the log at send time).
-// Review 2026-11 W2-conc-02, W2-conc-03.
 
 import (
 	"testing"

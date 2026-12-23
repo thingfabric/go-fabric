@@ -30,12 +30,12 @@ func (quiesceCollectorP10) StartLogCollection(context.Context, diaglogsdef.Inten
 	return nil, LogTimestamps{}, errors.New("no collection")
 }
 
-// TestDiagLogsRequestWhileQuiescingIsBusy (review II, P10-test-6802): a
-// RetrieveLogsRequest for BDX that arrives while MatterClose waits — the
-// transfer it cancelled has ended (the slot is free) but the quiesce has not
-// returned — answers Busy and starts no transfer behind the quiesce's
-// cancel (R4-conc-4155). The transfer's end is set without its signal, so
-// the quiesce stays parked while the request is served.
+// TestDiagLogsRequestWhileQuiescingIsBusy: a RetrieveLogsRequest for BDX
+// that arrives while MatterClose waits — the transfer it cancelled has ended
+// (the slot is free) but the quiesce has not returned — answers Busy and
+// starts no transfer behind the quiesce's cancel. The transfer's end is set
+// without its signal, so the quiesce stays parked while the request is
+// served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
 	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, BDX: true}))

@@ -84,7 +84,7 @@ func twice(fn func(i int)) {
 
 // TestCreateFabricAtOnceMakesOne: of two CreateFabric calls on one empty
 // store one makes the fabric and the other finds it; what the store holds is
-// the fabric that was returned (owner decision 191).
+// the fabric that was returned.
 func TestCreateFabricAtOnceMakesOne(t *testing.T) {
 	t.Parallel()
 	st := &meetingFabricStore{}

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
 // The Wi-Fi server keeps the node on its committed network: a join of it
 // that fails is tried again with a backoff on the node's clock, and a
-// fail-safe expiry brings the radio back to it (review II, R2-P3-net-01,
-// R2-P3-net-02).
+// fail-safe expiry brings the radio back to it.
 
 import (
 	"bytes"

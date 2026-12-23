@@ -95,7 +95,7 @@ func (p *scopedPlug) MatterClusterServers() []contract.ClusterServer {
 
 // TestRemoveFabricDropsTheFabricStateOfEveryEndpoint: a fabric's removal
 // reaches the removal contract of a bridged endpoint's server
-// (decision 37: the node calls it for every server).
+// (the node calls it for every server).
 func TestRemoveFabricDropsTheFabricStateOfEveryEndpoint(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -122,9 +122,9 @@ func TestRemoveFabricDropsTheFabricStateOfEveryEndpoint(t *testing.T) {
 }
 
 // TestRemoveFabricDropsTheExtensionEntry: a removed fabric's
-// AccessControl Extension entry leaves memory and the store
-// (review II, R2-P2-fabric-03): another fabric's unfiltered read lists
-// none, and a restart on the same store restores none.
+// AccessControl Extension entry leaves memory and the store: another
+// fabric's unfiltered read lists none, and a restart on the same store
+// restores none.
 func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -156,7 +156,7 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 // TestStartReconcilesFabricStateAgainstTheTable: state a server holds for
 // a fabric index the table does not hold is dropped before the topology
 // is served, at start and when an endpoint joins a running node; state of
-// a fabric the table holds stays (decision 37, R2-P2-fabric-06).
+// a fabric the table holds stays.
 func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -199,7 +199,7 @@ func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 // TestStartDropsAnExtensionWhoseFabricIsGone: an Extension entry stored
 // for a fabric the table does not hold — a run that stopped between the
 // store's removal and the fan-out — is dropped from memory and from its
-// setting at start (R2-P2-fabric-06, findings-store design note 5).
+// setting at start.
 func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -231,7 +231,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 
 // TestRemoveFabricReachesTheAggregatorsServers: the removal contract runs
 // on a server mounted on the Aggregator too, which the bridge's own
-// removal observers skip (R2-P2-fabric-04), and the start reconciles it.
+// removal observers skip, and the start reconciles it.
 func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -247,7 +247,7 @@ func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 	n, c, _ := commissioned(t, cfg)
 	fi := c.FabricIndex()
 	// The start's reconcile, then the commissioned fabric's add, which
-	// clears its index before announcing it (R2-P5-port-13).
+	// clears its index before announcing it.
 	if got := agg.drops(); !slices.Equal(got, []datatype.FabricIndex{stale, fi}) {
 		t.Fatalf("drops at start and add %v, want [%d %d]", got, stale, fi)
 	}
@@ -259,11 +259,11 @@ func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 	}
 }
 
-// TestReusedFabricIndexStartsWithoutTheRemovedFabricsState pins review II
-// R2-P5-port-13: a fabric index handed out again does not inherit state a
-// server kept for the removed fabric of that index — here a drop the
-// server refused at the removal — because the node drops every server's
-// state for the index before it announces the new fabric.
+// TestReusedFabricIndexStartsWithoutTheRemovedFabricsState: a fabric
+// index handed out again does not inherit state a server kept for the
+// removed fabric of that index — here a drop the server refused at the
+// removal — because the node drops every server's state for the index
+// before it announces the new fabric.
 func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)

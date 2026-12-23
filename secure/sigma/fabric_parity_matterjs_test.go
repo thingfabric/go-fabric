@@ -4,7 +4,7 @@
 package sigma_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricTest.ts at
-// 862ad75f: the CASE destination id of a fabric against the matter.js
+// effbe2151: the CASE destination id of a fabric against the matter.js
 // vectors.
 //
 // matter.js computes it with Fabric.currentDestinationIdFor; the Go

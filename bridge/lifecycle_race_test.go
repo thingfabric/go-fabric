@@ -63,10 +63,10 @@ func (b *Bridge) isStarted() bool {
 	return b.started
 }
 
-// TestStopDuringStartWaitsForIt (review II, R2-P1-req2-05): a Stop that
-// arrives while a Start is still running waits for it and then stops the
-// run — it neither returns at once and lets the bridge come up after it,
-// nor tears down a run whose ACK pump and radio Start goes on to start.
+// TestStopDuringStartWaitsForIt: a Stop that arrives while a Start is
+// still running waits for it and then stops the run — it neither returns
+// at once and lets the bridge come up after it, nor tears down a run
+// whose ACK pump and radio Start goes on to start.
 func TestStopDuringStartWaitsForIt(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -114,9 +114,9 @@ func TestStopDuringStartWaitsForIt(t *testing.T) {
 	})
 }
 
-// TestFailedStartLeavesNoHostListeners (review II, R2-P1-req2-06): a Start
-// that fails after its initial assembly wired the host's listeners
-// detaches them again — Stop on the bridge that never started does not.
+// TestFailedStartLeavesNoHostListeners: a Start that fails after its
+// initial assembly wired the host's listeners detaches them again — Stop
+// on the bridge that never started does not.
 func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 	t.Parallel()
 	busy, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -139,10 +139,10 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 	}
 }
 
-// TestReassembleOverlappingStopLeavesNoHostListeners (review II,
-// R2-P1-req2-06): a Reassemble that passed its started check before a Stop
-// ran to its end does not wire the host's listeners on the stopped bridge
-// afterwards; it returns ErrNotStarted.
+// TestReassembleOverlappingStopLeavesNoHostListeners: a Reassemble that
+// passed its started check before a Stop ran to its end does not wire the
+// host's listeners on the stopped bridge afterwards; it returns
+// ErrNotStarted.
 func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -170,16 +170,11 @@ func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 	})
 }
 
-// TestStopWithDoneContextTearsDown (review II, R2-P1-dr-req-01): a Stop
-// whose context is already done when no Start or Stop is running still
-// tears the run down, answering nil or ErrStopIncomplete and nothing else — only its waits are bounded by ctx — on every call,
-// not on the half of them a select between the free lifecycle slot and
-// ctx.Done() picks the slot. A bridge is single-run (R2-P2-stop-05), so
-// every run is a new bridge, each on a socket of its own that the test
-// hands it (openUDP) and sees closed when Stop returns; the last one's
-// address is bound again once. Before review II, phase 5 every run bound
-// one probed port, and another process could take it between two runs
-// (F-db021da0-37).
+// TestStopWithDoneContextTearsDown: a Stop whose context is already done when no Start or Stop is running still tears the run
+// down, answering nil or ErrStopIncomplete and nothing else — only its waits are bounded by ctx — on every call, not on the
+// half of them a select between the free lifecycle slot and ctx.Done() picks the slot. A bridge is single-run, so every run is
+// a new bridge, each on a socket of its own that the test hands it (openUDP) and sees closed when Stop returns; the last one's
+// address is bound again once. Earlier every run bound one probed port, and another process could take it between two runs.
 func TestStopWithDoneContextTearsDown(t *testing.T) {
 	t.Parallel()
 	snap := newHeldSnapshotter(t, 0)
@@ -200,7 +195,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 		}
 		sock := socket()
 		// The done context cuts the waits short, which Stop reports as
-		// ErrStopIncomplete (review #109); the teardown runs all the same.
+		// ErrStopIncomplete; the teardown runs all the same.
 		if err := b.Stop(done); err != nil && !errors.Is(err, ErrStopIncomplete) {
 			t.Fatalf("run %d: Stop with a done context: %v", i, err)
 		}
@@ -236,16 +231,14 @@ func (s *gatedContact) OnMatterValueChanged(fn func(context.Context)) func() {
 	return s.countingSensor.OnMatterValueChanged(fn)
 }
 
-// TestReassembleStraddlingARestartKeepsTheNewRunsListeners (review II,
-// R2-P1-dr-req-05): a Reassemble that blocks in a host notifier's
-// registration while the bridge is stopped, and resumes to find its run
-// over, leaves no listener behind — it removes what it wired itself. A
-// bridge is single-run since R2-P2-stop-05: the Start attempted in
-// between is refused with ErrStopped, so no new run's listeners exist
-// for the resumed Reassemble to keep. Before R2-P1-dr-req-05 it detached
-// whatever the bridge held, and a new run served without its value
-// listeners until the next Reassemble (the state R2-P0-rv-A06 was fixed
-// for).
+// TestReassembleStraddlingARestartKeepsTheNewRunsListeners: a Reassemble
+// that blocks in a host notifier's registration while the bridge is
+// stopped, and resumes to find its run over, leaves no listener behind —
+// it removes what it wired itself. A bridge is single-run: the Start
+// attempted in between is refused with ErrStopped, so no new run's
+// listeners exist for the resumed Reassemble to keep. Earlier it
+// detached whatever the bridge held, and a new run served without its
+// value listeners until the next Reassemble.
 func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -291,11 +284,11 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 	})
 }
 
-// TestAttachSubscriptionManagerAfterStopWiresNoHostListeners (review II,
-// R2-P2-sess-09, N-bridge2-4): a subscription manager attached to a
-// stopped bridge is stored and nothing else — the host's notifiers, whose
-// listeners Stop detached, are not wired to the stopped bridge again.
-// Attached to a running bridge, it is wired.
+// TestAttachSubscriptionManagerAfterStopWiresNoHostListeners: a
+// subscription manager attached to a stopped bridge is stored and nothing
+// else — the host's notifiers, whose listeners Stop detached, are not
+// wired to the stopped bridge again. Attached to a running bridge, it is
+// wired.
 func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -344,12 +337,11 @@ func (s *heldLoadStore) LoadServerSubscriptions(ctx context.Context) ([][]byte, 
 	return s.memSubscriptionStore.LoadServerSubscriptions(ctx)
 }
 
-// TestAttachSubscriptionManagerDuringStartIsWired (review II,
-// R2-P2-dr-req-05): a subscription manager attached while Start runs —
-// after its initial assembly wired the host's listeners without a
-// manager, before the run counts as started — is wired once Start
-// completes, so the host's value changes mark the subscriptions dirty
-// without waiting for the next Reassemble.
+// TestAttachSubscriptionManagerDuringStartIsWired: a subscription
+// manager attached while Start runs — after its initial assembly wired
+// the host's listeners without a manager, before the run counts as
+// started — is wired once Start completes, so the host's value changes
+// mark the subscriptions dirty without waiting for the next Reassemble.
 func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -380,10 +372,10 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 	})
 }
 
-// TestStopReportsAWaitCutShort (review #109): a goroutine of the run that
-// outlives Stop's bounded wait — here a BDX responder that ignores the
-// handler context — makes Stop return ErrStopIncomplete joined with the
-// wait's error, after the teardown ran: the bridge is stopped, its socket
+// TestStopReportsAWaitCutShort: a goroutine of the run that outlives
+// Stop's bounded wait — here a BDX responder that ignores the handler
+// context — makes Stop return ErrStopIncomplete joined with the wait's
+// error, after the teardown ran: the bridge is stopped, its socket
 // closed. With the responder gone a Stop reports nil.
 func TestStopReportsAWaitCutShort(t *testing.T) {
 	t.Parallel()

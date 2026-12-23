@@ -21,7 +21,7 @@ import (
 // TestStoredFabricIdentityIsChecked: a stored fabric record whose NOC is
 // not for its key, names another node or fabric, or does not verify under
 // the CA is ErrFabricMismatch, not an identity that fails at the first
-// CASE or AddNOC (review II, R2-P6-store-1853 (c)).
+// CASE or AddNOC.
 func TestStoredFabricIdentityIsChecked(t *testing.T) {
 	t.Parallel()
 	otherPub := func(t *testing.T) []byte {
@@ -89,9 +89,8 @@ func mustNOC(t *testing.T, c *ca.CA, pub []byte, fabricID datatype.FabricID, nod
 
 // TestFabricLabelIsBoundInBytes: the controller's fabric label is at most
 // 32 bytes of UTF-8 — the bound a device enforces — at creation and in
-// SetLabel, and a stored one is cut to it at load (review II,
-// R2-P6-par-1854, decision 155; go-fabric #587, decision 557). Before,
-// only SetLabel checked it, in code points.
+// SetLabel, and a stored one is cut to it at load (go-fabric #587).
+// Before, only SetLabel checked it, in code points.
 func TestFabricLabelIsBoundInBytes(t *testing.T) {
 	t.Parallel()
 	tooLong := []string{strings.Repeat("x", 33), strings.Repeat("ä", 17), strings.Repeat("😀", 9)}
@@ -122,8 +121,8 @@ func TestFabricLabelIsBoundInBytes(t *testing.T) {
 		rec, _, _ := st.LoadFabric(context.Background())
 		rec.Label = l
 		_ = st.SaveFabric(context.Background(), rec)
-		// A stored label is cut at load, not refused (go-fabric #587,
-		// decision 557; TestStoredFabricLabelOverTheBoundIsCutAtLoad).
+		// A stored label is cut at load, not refused (go-fabric #587;
+		// TestStoredFabricLabelOverTheBoundIsCutAtLoad).
 		if f, err := NewFabric(context.Background(), c, cfg); err != nil || len(f.CurrentLabel()) > MaxLabelLength {
 			t.Errorf("a stored label of %d bytes: %v, want it loaded and cut to %d bytes", len(l), err, MaxLabelLength)
 		}
@@ -141,8 +140,7 @@ func TestFabricLabelIsBoundInBytes(t *testing.T) {
 
 // TestZeroFabricLabelIsSafe: SetLabel and CurrentLabel on a Fabric the
 // package did not build — the zero value — do not race, and CurrentLabel
-// does not wait for SetLabel's store (review II, R2-P6-conc-1858 (a)(b)).
-// Run under -race.
+// does not wait for SetLabel's store. Run under -race.
 func TestZeroFabricLabelIsSafe(t *testing.T) {
 	t.Parallel()
 	f := &Fabric{}
@@ -186,7 +184,7 @@ func (s *blockingFabricStore) SaveFabric(context.Context, ca.FabricRecord) error
 // TestCreateFabricNeverReplacesAStoredFabric: CreateFabric on a store that
 // holds a fabric fails and leaves the record — its key, NOC and IPK — as
 // it was; replacing the fabric would orphan every node commissioned under
-// the old IPK (review II, R2-P6-api-1859, owner decision 191).
+// the old IPK.
 func TestCreateFabricNeverReplacesAStoredFabric(t *testing.T) {
 	t.Parallel()
 	st := &ca.MemoryStore{}
@@ -211,7 +209,7 @@ func TestCreateFabricNeverReplacesAStoredFabric(t *testing.T) {
 // TestRotationDoesNotHoldTheObserverLock: while DefaultFabric's rotation
 // waits for the store, OnFabricAdded and its unsubscribe return — the
 // authority's lock is not held across the CA's signer or the store
-// (review II, R2-P6-conc-1858 (c), ADR 0026 P6).
+// (ADR 0026 P6).
 func TestRotationDoesNotHoldTheObserverLock(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}
@@ -254,8 +252,7 @@ func (s *onceBlockingStore) SaveFabric(ctx context.Context, r ca.FabricRecord) e
 // key pair or NOC is missing, and an OperationalSigner whose key is not
 // the stored NOC's, are refused with ca.ErrConfig and the record stays as
 // it was — before, a new identity or NOC was minted and saved over it,
-// the stored private key gone (review II, R2-P6-store-1851 class, owner
-// decision 191, Fable read F3).
+// the stored private key gone.
 func TestStoredOperationalKeyIsNeverDropped(t *testing.T) {
 	t.Parallel()
 	setup := func(t *testing.T) (*ca.CA, *ca.MemoryStore, FabricConfig) {

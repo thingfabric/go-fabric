@@ -86,8 +86,7 @@ func TestFlags(t *testing.T) {
 			t.Errorf("parseFlags(%v) accepted", args)
 		}
 	}
-	// The refusal names the bound, not the value (review II,
-	// R2-P0-sec-E04): the text reaches a log.
+	// The refusal names the bound, not the value: the text reaches a log.
 	if _, err := parseFlags([]string{"--passcode", "202020211"}); err == nil || strings.Contains(err.Error(), "202020211") || !strings.Contains(err.Error(), "--passcode") {
 		t.Errorf("parseFlags(--passcode 202020211) = %v, want a refusal that names the flag and not the value", err)
 	}
@@ -121,10 +120,10 @@ func TestNodeWithoutWiFi(t *testing.T) {
 	}
 }
 
-// TestMalformedPasscodeIsNotEchoed holds R2-C2-sec-2601: a --passcode
-// that is not a decimal number is refused with a message that names the
-// flag and not the value — package flag, which prints a failing value,
-// parses it as text.
+// TestMalformedPasscodeIsNotEchoed: a --passcode that is not a decimal
+// number is refused with a message that names the flag and not the
+// value — package flag, which prints a failing value, parses it as
+// text.
 func TestMalformedPasscodeIsNotEchoed(t *testing.T) {
 	const secret = "2468135x"
 	if _, err := parseFlags([]string{"--passcode", secret}); err == nil || strings.Contains(err.Error(), secret) || !strings.Contains(err.Error(), "--passcode") {

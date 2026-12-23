@@ -6,7 +6,7 @@
 > module's root; the decision itself is unchanged.
 
 
-- **Status**: accepted. Note (2026-11-18, review II, R2-P6-doc-3012): the
+- **Status**: accepted. Note (2026-11-18): the
   style template it names was OpenCCU-Loom's ADR 0031, which is
   [ADR 0002](./0002-im-opcode-dispatch-seam.md) here. Note (2026-12-22):
   helpers 1 and 3 are gone; a priming report is generated and sent chunk by
@@ -41,7 +41,7 @@ handler. It chains four coherent concerns in one function:
    ack counter refresh (`LookupAndDischarge`), `sendReplyReliable`,
    `TouchLastReport`, final diagnostic log.
 
-*Note, 2026-12-10:* since v0.38 (review #163) `LookupAndDischarge`, here
+*Note, 2026-12-10:* since v0.38 `LookupAndDischarge`, here
 and in section 4, is `AckTracker.Discharge(key mrp.ExchangeKey)`; the ADR
 keeps the name it was decided under.
 

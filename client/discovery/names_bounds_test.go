@@ -14,7 +14,7 @@ import (
 )
 
 // TestNames_TTLHasACeiling: a record is cached for at most the ceiling,
-// whatever TTL its sender states (review II, R2-P2-alloc-03).
+// whatever TTL its sender states.
 func TestNames_TTLHasACeiling(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -31,8 +31,7 @@ func TestNames_TTLHasACeiling(t *testing.T) {
 
 // TestNames_CachedRecordsAreBounded: the cache holds at most
 // maxCachedRecords records; past it the record installed or refreshed
-// longest ago goes, with its name once nothing keeps it (review II,
-// R2-P2-alloc-03).
+// longest ago goes, with its name once nothing keeps it.
 func TestNames_CachedRecordsAreBounded(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
@@ -75,8 +74,7 @@ func stagedAddresses(t *testing.T, n *Names) (total int) {
 // TestNames_StagedAddressesAreWithinTheCacheBound: addresses staged for
 // hosts not in the cache count against maxCachedRecords together with the
 // cached records, and one host stages at most maxStagedAddressesPerHost —
-// whether a sender spreads them over one host or many (review II,
-// R2-P3-ctl-lan-01).
+// whether a sender spreads them over one host or many.
 func TestNames_StagedAddressesAreWithinTheCacheBound(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -121,8 +119,7 @@ func TestNames_StagedAddressesAreWithinTheCacheBound(t *testing.T) {
 
 // TestNames_StagedHostReplaysAtMostItsBound: an SRV that names a host with
 // staged addresses brings at most maxStagedAddressesPerHost of them into
-// the cache, so the records discovered before stay discovered (review II,
-// R2-P3-ctl-lan-01).
+// the cache, so the records discovered before stay discovered.
 func TestNames_StagedHostReplaysAtMostItsBound(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
@@ -152,8 +149,8 @@ func TestNames_StagedHostReplaysAtMostItsBound(t *testing.T) {
 }
 
 // TestNames_StagedAddressGoesWhenACachedRecordWould: a staged address is
-// dropped at its graced TTL, as a cached record is, not at the next prune
-// (review II, R2-P3-ctl-lan-01).
+// dropped at its graced TTL, as a cached record is, not at the next
+// prune.
 func TestNames_StagedAddressGoesWhenACachedRecordWould(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -170,7 +167,7 @@ func TestNames_StagedAddressGoesWhenACachedRecordWould(t *testing.T) {
 // TestNames_CachedAddressesPerHostAreBounded: a host in the cache holds at
 // most maxCachedAddressesPerHost A/AAAA records, whatever a sender
 // announces for it; past it the address installed longest ago goes, as the
-// staging drops its oldest (review II, R2-P6-bound-2101).
+// staging drops its oldest.
 func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -214,7 +211,7 @@ func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 // cache evicts the records of names no resolution observes before those
 // of names one does: a resolving service keeps its service and host
 // records through an overflow of other names, and without the resolution
-// the same overflow evicts them (U3-ctl-lan-1, owner decision 240).
+// the same overflow evicts them.
 func TestNames_FloodEvictsUnresolvedNamesFirst(t *testing.T) {
 	t.Parallel()
 	for _, resolving := range []bool{true, false} {

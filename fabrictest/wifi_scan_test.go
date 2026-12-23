@@ -35,7 +35,7 @@ func (crowdedWiFi) ConnectNetwork(context.Context, []byte, []byte) (status uint8
 // TestScanNetworksAnswersInACrowdedBand: ScanNetworks is answered with a
 // ScanNetworksResponse whatever the number of access points in range —
 // the response carries a bounded number of results, so it fits its
-// message (review II, R2-P3-net-04).
+// message.
 func TestScanNetworksAnswersInACrowdedBand(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {

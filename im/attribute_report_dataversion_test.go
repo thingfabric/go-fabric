@@ -68,7 +68,7 @@ func TestAttributeReport_DataVersionPresent(t *testing.T) {
 	//     [1] Array AttributeReports
 	//       Structure (anonymous)            ← AttributeReportIB
 	//         [1] Structure AttributeDataIB  ← tagAttributeReportData == 1
-	//           [0] uint DataVersion         ← tagAttributeDataDataVersion == 0  ← MUST exist
+	//           [0] uint DataVersion         ← tagAttributeDataDataVersion == 0  ← must exist
 	//           [1] List AttributePathIB
 	//           [2] value
 	//         EndContainer

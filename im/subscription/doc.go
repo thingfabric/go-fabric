@@ -8,7 +8,7 @@
 //
 //   - A commissioner sends SubscribeRequest with a path list, a
 //     MinIntervalFloor (lower-bound seconds between reports) and a
-//     MaxIntervalCeiling (upper-bound; the bridge MUST report at
+//     MaxIntervalCeiling (upper-bound; the bridge must report at
 //     least this often as a keep-alive).
 //   - The bridge accepts or rejects the subscription. On accept it
 //     allocates a SubscriptionID and emits an initial ReportData
@@ -33,8 +33,7 @@
 // Subscriptions survive a restart the way matter.js keeps them
 // (docs/adr/0008): [Subscription.PeerSubscription] captures the persisted
 // form, [Manager.Restore] re-creates a former subscription under its old
-// id, and [State.Ended] tells a subscription that
-// ended for good apart from one that merely lost its session. The bridge
-// drives the rest — the store, the CASE session to the controller, the
-// priming report.
+// id, and [State.Ended] tells a subscription that ended for good apart from one
+// that merely lost its session. The bridge drives the rest — the store, the
+// CASE session to the controller, the priming report.
 package subscription

@@ -36,8 +36,7 @@ type bus interface {
 // BSS's and every network's property change over the bus connection into
 // the run loop, only to be dropped by path there — in bulk during a scan
 // in a dense environment, the moment the hand-over's drain by length
-// relies on the signal channel not overflowing ([Driver.run]; review II,
-// R2-P6-bound-2020).
+// relies on the signal channel not overflowing ([Driver.run]).
 func watchRules(iface dbus.ObjectPath) []string {
 	return []string{
 		"type='signal',sender='" + service + "',interface='" + ifaceInterface + "',member='ScanDone',path='" + string(iface) + "'",

@@ -217,10 +217,10 @@ func (l priorityList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] PreferenceServer wraps, whose lifecycle a type assertion on PreferenceServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *PreferenceServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] PreferenceServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *PreferenceServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

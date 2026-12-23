@@ -47,10 +47,9 @@ func TestResolveSessionFabric_ZeroSessionID_ReturnsZero(t *testing.T) {
 	})
 }
 
-// TestResolveSessionFabric_NoResolver_IsUnresolvable pins review 2026-11
-// W2-sec-03: a session whose fabric the bridge cannot name is
-// FabricIndexUnresolvable — denied by the ACL gates — whether or not an ACL
-// lister is attached, never 0.
+// TestResolveSessionFabric_NoResolver_IsUnresolvable: a session whose
+// fabric the bridge cannot name is FabricIndexUnresolvable — denied by the
+// ACL gates — whether or not an ACL lister is attached, never 0.
 func TestResolveSessionFabric_NoResolver_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -76,10 +75,9 @@ func TestResolveSessionFabric_WithResolver_ReturnsCorrectFabric(t *testing.T) {
 }
 
 // TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable pins
-// the low of the F1 read (notes/review/fact-f1-f3.md §2): a wired resolver
-// that does not know the session leaves its fabric unknown,
-// FabricIndexUnresolvable, not 0 — which would read as "PASE before
-// AddNOC".
+// the low of the F1 read: a wired resolver that does not know the session
+// leaves its fabric unknown, FabricIndexUnresolvable, not 0 — which would
+// read as "PASE before AddNOC".
 func TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

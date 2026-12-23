@@ -26,7 +26,7 @@ import (
 )
 
 // The SoftwareUpdateManager cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) that run a
+// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that run a
 // device: the transfer options of a consent, the queued path and the
 // cancel by removing the consent. The cases that set the queue's state
 // directly are the manager's (controller/softwareupdate).

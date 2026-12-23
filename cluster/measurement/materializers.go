@@ -8,8 +8,8 @@ package measurement
 // the dependency runs one way: contract declares the classes and keeps
 // the host kinds' registry, this package owns the constructors that turn
 // a source into cluster servers, and contract must not learn about them.
-// A host cannot replace a built-in projection (review 2026-11
-// W5-api-12); it registers a kind of its own.
+// A host cannot replace a built-in projection; it registers a kind of
+// its own.
 //
 // Each entry below is the arm the FromMeasurementClass switch used to
 // carry, moved verbatim so a built-in class materialises exactly what it
@@ -95,8 +95,8 @@ func init() {
 	concentrationMaterializers() // the seven further concentration kinds (concentration.go)
 
 	// The boolean classes materialise the one server of their cluster,
-	// which holds the attribute and emits its event on a change of it
-	// (review #99): the source's readings are stored into it
+	// which holds the attribute and emits its event on a change of it: the
+	// source's readings are stored into it
 	// ([HeldBooleanStateConfig].Source, [sensing.OccupancyConfig].Source),
 	// and the endpoint keeps the instance.
 	booleanState := boolServer(func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
@@ -179,7 +179,7 @@ func sourcedOccupancy(b contract.BoolMeasurementSource) (*sensing.Occupancy, err
 // airQualityServers pairs the mandatory AirQualityServer with a
 // concentration cluster, AirQuality first: the ServerList the assembler
 // derives preserves the order, and the AirQuality cluster is the one the
-// device type requires (R2-P6-doc-1464: the comment named the reverse).
+// device type requires (the comment named the reverse).
 func airQualityServers(class contract.MeasurementClass, build func(f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
 	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
 		f, ok := src.(contract.FloatMeasurementSource)

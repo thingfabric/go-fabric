@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/camera/devicePolicy.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -211,7 +213,7 @@ func videoStreamOf(v csdef.VideoStreamStruct) allocatedVideoStream {
 // int ceiling: on a 32-bit build (make build-32bit compiles the module
 // for linux/armv7) an int holds 2^31−1 at most, and a plain conversion
 // of a larger value turns negative — a bit rate floor below zero spun the
-// window search under the endpoint lock (review II, R2-P6-bound-2250).
+// window search under the endpoint lock.
 func intOf(v uint32) int { return saturatedInt(v, math.MaxInt) }
 
 // saturatedInt is v, or ceiling when v is above it; ceiling is at most
@@ -345,7 +347,7 @@ func snapshotPrivacyModes(p privacyState) []PrivacyMode {
 
 // deviceStatusOf is the Matter status a device answered a command with, ok
 // false for any other failure (a timeout, a local error). Mirrors
-// matterjs-server packages/ws-controller/src/camera/deviceStatus.ts:9-15 at
+// matterjs-server packages/ws-controller/src/camera/deviceStatus.ts:9-19 at
 // 0bd06f2.
 func deviceStatusOf(err error) (contract.Status, bool) {
 	var se *interaction.StatusError

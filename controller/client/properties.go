@@ -82,8 +82,7 @@ func networkInterface(supported bool, active *bool) peer.NetworkInterface {
 }
 
 // Cluster and attribute ids the properties read: the generated
-// definitions' (ADR 0013), so a regeneration carries them (review II,
-// R2-P6-par-2360).
+// definitions' (ADR 0013), so a regeneration carries them.
 const (
 	threadDiagnostics            = threadnetworkdiagnostics.ClusterID
 	threadAttrChannel            = threadnetworkdiagnostics.AttrChannel
@@ -307,8 +306,7 @@ func uintOf(c *Cluster, attr datatype.AttributeID) (uint64, bool) {
 // uintWithin is uintOf for an attribute of an unsigned type no wider than
 // limit: a value beyond its type is absent. The ICD timings are multiplied
 // into a time.Duration, and a peer's value wider than the attribute's type
-// would overflow it — a negative idle window, a subscription ceiling of 0
-// (review II, R2-P6-bound-2352).
+// would overflow it — a negative idle window, a subscription ceiling of 0.
 func uintWithin(c *Cluster, attr datatype.AttributeID, limit uint64) (uint64, bool) {
 	v, ok := uintOf(c, attr)
 	if !ok || v > limit {
@@ -346,8 +344,8 @@ const (
 // intervalBounds fills in the reporting interval a subscription asks for; a
 // bound the caller gave is kept, a ceiling at least at the floor. The default
 // floor is 0, but 1 s for a Thread node older than Matter 1.3 without a
-// Generic Switch. An ICD's floor is 0 in any case, and is sent only when the
-// caller gave one. The default ceiling follows from how the node is powered
+// Generic Switch. An ICD's floor is 0 in any case; replacing a floor the
+// caller gave is logged. The default ceiling follows from how the node is powered
 // and connected, or is an ICD's IdleModeDuration when that is no shorter; the
 // former is spread by a random share, a tenth of it or 10 s if that is more,
 // in whole seconds. No ceiling is above 65535 s. Mirrors matter.js

@@ -9,9 +9,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAccessEnumsReadAsTheSnapshot (#40): spec.RW and spec.FabricAccess
-// print the snapshot's letters, the zero values print nothing, and only
-// the two scopings scope an element to a fabric.
+// TestAccessEnumsReadAsTheSnapshot: spec.RW and spec.FabricAccess print
+// the snapshot's letters, the zero values print nothing, and only the
+// two scopings scope an element to a fabric.
 func TestAccessEnumsReadAsTheSnapshot(t *testing.T) {
 	t.Parallel()
 	for rw, want := range map[RW]string{

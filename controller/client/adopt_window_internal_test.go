@@ -32,15 +32,15 @@ func storedOnOffVersion(t *testing.T, st Store, id string) (version *datatype.Da
 	return nil, false
 }
 
-// TestReportWriteQueuedBeforeAnAdoption (review II, R2-P1-ctl-04): a
-// subscription report applied just before the cache adopts the other
-// fabric filter — its store write collected under the node's lock, the
-// adoption's drain finding the queue empty because the write is not queued
-// yet — is written after the adoption forgot every version. It stores its
-// values, as they are in memory, without its version: the store keeps the
-// version unknown under the new filter, as memory does. Before, the write
-// stored the old filter's version over the one the adoption cleared, and
-// a restart sent it as a known version under the new filter.
+// TestReportWriteQueuedBeforeAnAdoption: a subscription report applied
+// just before the cache adopts the other fabric filter — its store write
+// collected under the node's lock, the adoption's drain finding the queue
+// empty because the write is not queued yet — is written after the
+// adoption forgot every version. It stores its values, as they are in
+// memory, without its version: the store keeps the version unknown under
+// the new filter, as memory does. Before, the write stored the old
+// filter's version over the one the adoption cleared, and a restart sent
+// it as a known version under the new filter.
 //
 // The interleaving is applyWith's own, split where the window lies: the
 // report is mutated with the write collected (applyWith under the lock),

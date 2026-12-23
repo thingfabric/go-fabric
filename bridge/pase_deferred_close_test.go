@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -130,11 +130,10 @@ func (r *deferredRevokeRig) assertOpenAndQuiet(t *testing.T, when string) {
 	}
 }
 
-// TestRevokeClosesThePASESessionWhenItIsIdle: F-b25ed960-56 (iv)(v) — a
-// revoked PASE session closes, with its CloseSession, once it has no
-// exchange in flight: revoked over the PASE session itself, after the
-// RevokeCommissioning's response is acknowledged or its retransmissions
-// are spent; revoked over CASE while the PASE session waits for an
+// TestRevokeClosesThePASESessionWhenItIsIdle: a revoked PASE session closes, with
+// its CloseSession, once it has no exchange in flight: revoked over the PASE session
+// itself, after the RevokeCommissioning's response is acknowledged or its
+// retransmissions are spent; revoked over CASE while the PASE session waits for an
 // acknowledgement, after that acknowledgement. Mirrors matter.js
 // packages/protocol/src/session/Session.ts:304-320 at effbe2151
 // (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at effbe2151

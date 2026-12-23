@@ -19,7 +19,7 @@ import (
 // passcodeEnv is the environment variable the setup passcode comes from
 // when --passcode is not given, so it need not be on the command line,
 // where ps and the shell history show it — as the reference controller
-// takes its network secrets (R2-P6-sec-2615).
+// takes its network secrets.
 const passcodeEnv = "GOFABRIC_PASSCODE" //nolint:gosec // G101: the variable's name, not a credential
 
 // secretValue is a secret flag's value: read from the file it names when
@@ -40,9 +40,9 @@ func secretValue(flagName, value string) (string, error) {
 //
 // Set does not fail on a value that is not a decimal number: package flag
 // reports a failing Set as `invalid value "<value>" for flag -passcode`,
-// the passcode itself in the text that reaches a log (R2-C2-sec-2601). It
-// records the value-free errPasscodeNotDecimal in err instead, which
-// checkFlags reports after the parse.
+// the passcode itself in the text that reaches a log. It records the
+// value-free errPasscodeNotDecimal in err instead, which checkFlags
+// reports after the parse.
 type passcodeValue struct {
 	v   *uint
 	err *error
@@ -113,7 +113,7 @@ func enableKeyBytes(arg string) ([]byte, error) {
 // constant every copy of the daemon shares: matter.js draws its salt at
 // random (packages/protocol/src/protocol/DeviceCommissioner.ts:133 at
 // db91886c), and the salt reaches a commissioner inside PASE only, so
-// nothing needs it kept (R2-P6-sec-2615).
+// nothing needs it kept.
 func pbkdfSalt(arg string) []byte {
 	if arg != "" {
 		return []byte(arg)

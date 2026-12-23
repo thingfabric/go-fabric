@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts (matter.js) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -46,7 +48,7 @@ type RequestorConfig struct {
 // host registered for the peer's fabric and node, tracks the sessions in
 // CurrentSessions, and hands the signalling to the [wrdef.RequestorPort].
 // This file ports parts of matter.js
-// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:26-48.
+// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:48-389.
 //
 // CurrentSessions is the host's to keep: [Requestor.UpsertSession],
 // [Requestor.RemoveSession]; only the peer's End and the removal of its
@@ -62,7 +64,7 @@ type RequestorConfig struct {
 // node installs the Operate entry the peer needs in the fabrics its host
 // grants (node.WebRTCRequestorConfig.GrantFabric,
 // node/webrtc_requestor_acl.go; matter.js
-// WebRtcTransportRequestorServer.ts:118-129 and :142-180 write it into the
+// WebRtcTransportRequestorServer.ts:117-128 and :142-180 write it into the
 // first fabric its own controller administers).
 type Requestor struct {
 	*specserver.Elements
@@ -80,8 +82,8 @@ type Requestor struct {
 	// through the port call, End and MatterDropFabric hold it exclusively
 	// while they remove sessions, so the port never sees a signal for a
 	// session after its End (matter.js holds the behaviour lock from the lookup through the
-	// event, #lockSession WebRtcTransportRequestorServer.ts:317-318, and
-	// End removes under the same lock, :294-296). It is not pub: a port
+	// event, #lockSession WebRtcTransportRequestorServer.ts:316-317, and
+	// End removes under the same lock, :293-295). It is not pub: a port
 	// may call UpsertSession or RemoveSession from inside a signal. The
 	// lock order is deliver, pub, the spec server's, mu.
 	deliver sync.RWMutex
@@ -105,7 +107,7 @@ type Requestor struct {
 	// recheck is closed, and replaced, when a held signal's wait may have
 	// ended: a committed change of the table, a released hold, a quiesce
 	// (matter.js internal.recheck,
-	// WebRtcTransportRequestorServer.ts:418-422).
+	// WebRtcTransportRequestorServer.ts:417-421).
 	recheck chan struct{}
 	// heldForTests, nil in production, runs under pub once a change is
 	// stored: a test that blocks in it holds the table as a transaction
@@ -172,9 +174,9 @@ func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 
 // UpsertSession stores a session in CurrentSessions, in place of the one with
 // its [wrdef.SessionKey] if there is one, and then delivers the signals held
-// for it ([Requestor.HoldUnknownSignals]). The deprecated VideoStreamId and
-// AudioStreamId carry the first entry of VideoStreams and AudioStreams, null
-// without one. The table is held to the attribute's schema; a session it
+// for it ([Requestor.HoldUnknownSignals]). A client of cluster revision 1 reads
+// VideoStreamId and AudioStreamId: each repeats element 0 of VideoStreams and
+// AudioStreams, null for an empty list. The table is held to the attribute's schema; a session it
 // refuses is an error and changes nothing. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:193-207.
 //
@@ -317,15 +319,14 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 //
 // The table is kept between the store and the notification
 // ([specserver.Server.SetAttributesKept]): a change listener, and whatever
-// it wakes, reads through Sessions() the table it is told about (PR 1
-// review M1, decision 682). keep runs under the spec server's lock
-// (decision 689), so it takes only mu, and no holder of mu calls the
-// spec server: the lock order is pub, then the server's, then mu.
-// Mirrors matter.js Datasource.ts at effbe2151:
-// commit2 makes the committed values canonical (:1475-1489, the
-// assignment :1488) before postCommit emits the change events (:1520),
-// and a refused commit's values never become canonical (rollback,
-// :1539-1540). The table is published under ctx.
+// it wakes, reads through Sessions() the table it is told about. keep runs
+// under the spec server's lock, so it takes only mu, and no holder of mu
+// calls the spec server: the lock order is pub, then the server's, then
+// mu. Mirrors matter.js Datasource.ts at effbe2151: commit2 makes the
+// committed values canonical (:1475-1489, the assignment :1488) before
+// postCommit emits the change events (:1520), and a refused commit's
+// values never become canonical (rollback, :1539-1540). The table is
+// published under ctx.
 func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
 	tx, tell := begin(ctx, r.srv)
 	defer tell() // after pub's release, or op's: see begin
@@ -600,8 +601,8 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 // ([Requestor.awaitSession]). An unknown session is reported to the
 // port's [wrdef.RequestorRefusals] and answered NOT_FOUND. The caller holds
 // deliver shared. Mirrors matter.js WebRtcTransportRequestorServer.ts:305-336
-// (#lockSession and #sessionOrRefuse: the lookup after the wait :317-318,
-// :327, the refusal :328-335).
+// (#lockSession and #sessionOrRefuse: the lookup after the wait :316-317,
+// :326, the refusal :327-334).
 func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) (wrdef.WebRTCSessionStruct, error) {
 	r.mu.Lock()
 	idx := slices.IndexFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
@@ -618,8 +619,8 @@ func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, 
 
 // refuse reports a signal for an unknown session to the port's
 // [wrdef.RequestorRefusals] and returns its NOT_FOUND. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:328-335 (refused.emit :333; the
-// debug line's wait outcome :329-332 has no Go counterpart, see
+// WebRtcTransportRequestorServer.ts:327-334 (refused.emit :332; the
+// debug line's wait outcome :328-331 has no Go counterpart, see
 // notes/parity/by_design.md).
 func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) error {
 	if obs, ok := r.port.(wrdef.RequestorRefusals); ok {
@@ -632,7 +633,7 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // peer, after the signal's wait for its registration: a command without a
 // remote node session behind it (a local call, a group message) fails, as
 // matter.js's assertRemoteActor and NodeSession.assert throw (#peer,
-// WebRtcTransportRequestorServer.ts:339-343). A signal for an untracked
+// WebRtcTransportRequestorServer.ts:338-342). A signal for an untracked
 // session of a held peer waits — at most [EarlySignalHoldTime] from its
 // arrival, a timer started once and not restarted — until its session is
 // tracked (a committed change tracked it, even if a later one removed it
@@ -690,5 +691,5 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	}
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ wrdef.Host = (*Requestor)(nil)

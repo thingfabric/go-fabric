@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
-// The proof of brief BA item 4: the module's commissioner commissions the
-// module's node with the simulated Wi-Fi interface — over the in-memory
-// BTP pair and over IP — including the network steps (AddOrUpdateWiFiNetwork,
-// ConnectNetwork), and the node is then reachable over CASE.
+// The proof: the module's commissioner commissions the module's node with the
+// simulated Wi-Fi interface — over the in-memory BTP pair and over IP —
+// including the network steps (AddOrUpdateWiFiNetwork, ConnectNetwork), and
+// the node is then reachable over CASE.
 
 import (
 	"bytes"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mrp
 
@@ -39,7 +39,7 @@ const maxCounter32 = int64(0xFFFFFFFF)
 //     no-rollover variant, mirroring matter.js
 //     MessageReceptionStateEncryptedWithoutRollover. Diffs are plain
 //     subtraction: a counter that appears to roll over is rejected as a
-//     duplicate, because a secure session MUST re-establish before its
+//     duplicate, because a secure session must re-establish before its
 //     counter wraps rather than reuse a nonce. A secure unicast session
 //     uses [NewWindowNoRolloverAt] with counter 0, as matter.js
 //     constructs it (packages/protocol/src/session/NodeSession.ts:133
@@ -78,7 +78,7 @@ func NewWindow() *Window { return &Window{rollover: true, initialBitmap: 0} }
 // counter with the full bitmap — matter.js
 // MessageReceptionStateEncryptedWithoutRollover constructed with a
 // counter. A secure unicast session starts it at 0, as both references
-// do (matter.js packages/protocol/src/session/NodeSession.ts:124;
+// do (matter.js packages/protocol/src/session/NodeSession.ts:133;
 // connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50,
 // `SetCounter(Transport::PeerMessageCounter::kInitialSyncValue)`): the
 // peer's first counter, drawn well above 32, then clears the bitmap, so

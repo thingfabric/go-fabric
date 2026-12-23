@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -24,10 +24,9 @@ import (
 
 // writerEncodes reports whether the bridge's attribute value writer
 // (bridge/reply.go defaultAttributeValueWriter, over
-// cluster/wire.AttributeValueWriter) encodes a
-// non-null value of v's type as itself, through the exported predicate
-// bridge.EncodesAttributeValue. A value of a type no writer knows is
-// unencodable, and its path answers FAILURE.
+// cluster/wire.AttributeValueWriter) encodes a non-null value of v's type as
+// itself, through the exported predicate bridge.EncodesAttributeValue. A value
+// of a type no writer knows is unencodable, and its path answers FAILURE.
 func writerEncodes(v any) bool { return matterbridge.EncodesAttributeValue(v) }
 
 // schemaNullable maps cluster id → attribute id → the attribute's
@@ -69,9 +68,9 @@ func schemaNullable(t *testing.T) map[uint32]map[uint32]bool {
 // (a plain Go slice of a struct without an EncodeTLV — a plain slice of
 // generated structs was the defect class of the #47 fix-up,
 // cluster/energy/commodity_wire.go, until the writer's general
-// Encodable-slice rule, issue #388 G-N4), or a null where the snapshot
-// says the attribute is not nullable. It extends
-// TestEnergyMarketWireShapes from the energy-market clusters to the fleet.
+// Encodable-slice rule, issue #388), or a null where the snapshot says the
+// attribute is not nullable. It extends TestEnergyMarketWireShapes from
+// the energy-market clusters to the fleet.
 func TestFleetWireShapes(t *testing.T) {
 	// The mechanism: a plain slice of generated structs and its spec.List
 	// both encode (the writer's Encodable-slice rule); a slice of a struct

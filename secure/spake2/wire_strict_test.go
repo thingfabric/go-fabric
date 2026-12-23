@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spake2_test
 
@@ -78,20 +78,18 @@ func encodeWire(t *testing.T, asList bool, members ...wireMember) []byte {
 // Pake1, Pake3 — and of Pake2 and PBKDFParamResponse: the top level must
 // be a structure (a list with the same members is refused); a context
 // member of a tag the message does not declare is skipped rather than
-// merged into a field (R2-P5-tmut-16); and a member whose tag is not
-// context-specific — anonymous, common-profile or fully-qualified,
-// numbered like a field or not, before or after the declared members, at
-// the top level or inside the nested PBKDFParameters — is refused, as
-// matter.js's TlvObject decode throws for it
-// (packages/types/src/tlv/TlvObject.ts:212-214 at effbe2151; an implicit
-// tag matter.js's codec already throws for, TlvCodec.ts:169-171), while inside
-// a skipped unknown member the tag forms are not looked at
-// (packages/types/src/tlv/TlvAny.ts:87-90; an implicit-profile tag is
-// refused by the tlv decoder wherever it stands) (R2-P5 Fable F1). A
-// PBKDFParamRequest needs all four of its mandatory members — matter.js's
-// TlvPbkdfParamRequest declares tags 1-4 TlvFields
-// (packages/protocol/src/session/pase/PaseMessages.ts:70-73 at effbe2151) —
-// so one without PasscodeID or HasPBKDFParameters is refused.
+// merged into a field; and a member whose tag is not context-specific —
+// anonymous, common-profile or fully-qualified, numbered like a field or not,
+// before or after the declared members, at the top level or inside the nested
+// PBKDFParameters — is refused, as matter.js's TlvObject decode throws for it
+// (packages/types/src/tlv/TlvObject.ts:212-214 at effbe2151; an implicit tag
+// matter.js's codec already throws for, TlvCodec.ts:169-171), while inside a
+// skipped unknown member the tag forms are not looked at
+// (packages/types/src/tlv/TlvAny.ts:87-90; an implicit-profile tag is refused
+// by the tlv decoder wherever it stands). A PBKDFParamRequest needs all four
+// of its mandatory members — matter.js's TlvPbkdfParamRequest declares tags
+// 1-4 TlvFields (packages/protocol/src/session/pase/PaseMessages.ts:70-73 at
+// effbe2151) — so one without PasscodeID or HasPBKDFParameters is refused.
 func TestPASEDecodersAreStrictAboutShape(t *testing.T) {
 	t.Parallel()
 	b := func(n int) []byte { return bytes.Repeat([]byte{0x5A}, n) }
@@ -131,7 +129,7 @@ func TestPASEDecodersAreStrictAboutShape(t *testing.T) {
 	}
 
 	// Every tag form other than context-specific, at every declared
-	// position (R2-P5 Fable F1).
+	// position.
 	pbkdfParams := func(nested ...wireMember) wireMember {
 		return wireMember{tag: ctx(4), structure: true, nested: nested}
 	}
@@ -262,8 +260,7 @@ func TestPBKDFParamResponseFieldsAreTyped(t *testing.T) {
 // member is decoded through its type as it is read (:222), so a mistyped
 // first occurrence is refused even when a later one is well formed.
 // PBKDFParamResponse's PBKDFParameters (tag 4) and ResponderSessionParams
-// (tag 5) are structures, as the request's tag 5 (R2-P5 DR5a-code-01,
-// DR5a-code-05, Fable D2).
+// (tag 5) are structures, as the request's tag 5.
 func TestPASEDecodersSkipUnknownMembersWholeAndKeepTheLast(t *testing.T) {
 	t.Parallel()
 	b := func(n int, v byte) []byte { return bytes.Repeat([]byte{v}, n) }
@@ -322,7 +319,7 @@ func TestPASEDecodersSkipUnknownMembersWholeAndKeepTheLast(t *testing.T) {
 		members []wireMember
 		want    string // "" when the message is refused
 	}{
-		// DR5a-code-01 / Fable F1: an unknown container is skipped whole.
+		// An unknown container is skipped whole.
 		{
 			"request: tags 2-4 only inside an unknown tag-9 structure", request,
 			[]wireMember{random, {tag: ctx(9), structure: true, nested: inner}},
@@ -344,7 +341,7 @@ func TestPASEDecodersSkipUnknownMembersWholeAndKeepTheLast(t *testing.T) {
 			"request: a profile-tagged structure holding tag 2", request,
 			with(wellFormed, wireMember{tag: profile, structure: true, nested: inner[:1]}), "",
 		},
-		// Fable D2: a repeated member keeps its last occurrence.
+		// A repeated member keeps its last occurrence.
 		{
 			"request: two 16-byte InitiatorRandom members", request,
 			with([]wireMember{{tag: ctx(1), octets: b(16, 0x5A)}, {tag: ctx(1), octets: b(16, 0xA5)}}, session42, passcode, hasParams), "",

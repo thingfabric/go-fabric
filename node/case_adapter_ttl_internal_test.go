@@ -10,10 +10,10 @@ import (
 
 // TestCaseAdapterTTLIsABackstop: the CASE provider's reaper TTL lies above
 // the longest the node's bridge holds a CASE handshake by its own events,
-// so the reaper never ends a handshake those events still hold (#692,
-// owner decision D2), and it is never below handshakeAdapterTTL. The
-// TTL is read when the reaper starts, so an ICD's MRP pad set after New —
-// which lengthens the handshake lifetime — is above it too.
+// so the reaper never ends a handshake those events still hold (#692), and
+// it is never below handshakeAdapterTTL. The TTL is read when the reaper
+// starts, so an ICD's MRP pad set after New — which lengthens the
+// handshake lifetime — is above it too.
 func TestCaseAdapterTTLIsABackstop(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)

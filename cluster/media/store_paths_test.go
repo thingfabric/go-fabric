@@ -16,7 +16,7 @@ import (
 // TestEveryStorePathIsTheState: a store through a promoted path of the
 // embedded server — SetAttributesFrom, a Tx — is the state State returns
 // and the next command is handed, so the command's commit keeps it
-// (review #91, issue #768).
+// (issue #768).
 func TestEveryStorePathIsTheState(t *testing.T) {
 	t.Parallel()
 	t.Run("SetAttributesFrom", func(t *testing.T) {

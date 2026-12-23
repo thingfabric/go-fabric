@@ -40,13 +40,13 @@ func batchNode(t *testing.T, eps ...node.Endpoint) *node.Node {
 	return n
 }
 
-// TestBatchOwnKeyIsJudgedAtCommit (decision 585 (1), completing 582): an
-// Add of a key the set holds is judged against the batch's end state like
-// a part key another endpoint serves (decision 580): a Remove or Forget of
-// the held key in the same batch, before or after the Add, lets the new
-// device in; a Replace of the key, before or after, leaves it refused with
-// [node.ErrDuplicateKey]. Before, the Add was refused at the call, so
-// Add-then-Remove lost the new device while Remove-then-Add served it.
+// TestBatchOwnKeyIsJudgedAtCommit: an Add of a key the set holds is judged
+// against the batch's end state like a part key another endpoint serves: a
+// Remove or Forget of the held key in the same batch, before or after the
+// Add, lets the new device in; a Replace of the key, before or after,
+// leaves it refused with [node.ErrDuplicateKey]. Before, the Add was
+// refused at the call, so Add-then-Remove lost the new device while
+// Remove-then-Add served it.
 func TestBatchOwnKeyIsJudgedAtCommit(t *testing.T) {
 	t.Parallel()
 	const key = "k"
@@ -107,13 +107,13 @@ func TestBatchOwnKeyIsJudgedAtCommit(t *testing.T) {
 	}
 }
 
-// TestBatchForgetOfAServedPartKeyIsJudgedAtCommit (decision 585 (2),
-// completing 582 for 567): a Forget of a part key another endpoint serves
-// is judged against the batch's end state: a Remove or Forget of the
-// owner in the same batch, before or after, lets it through; a Remove of
-// a bystander leaves it refused with [node.ErrUnknownKey] and the owner
-// serving its part at its number. Before, Forget(owner/light) then
-// Remove(owner) was refused at the call, the reverse order allowed.
+// TestBatchForgetOfAServedPartKeyIsJudgedAtCommit: a Forget of a part key
+// another endpoint serves is judged against the batch's end state: a
+// Remove or Forget of the owner in the same batch, before or after, lets
+// it through; a Remove of a bystander leaves it refused with
+// [node.ErrUnknownKey] and the owner serving its part at its number.
+// Before, Forget(owner/light) then Remove(owner) was refused at the call,
+// the reverse order allowed.
 func TestBatchForgetOfAServedPartKeyIsJudgedAtCommit(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"
@@ -180,13 +180,12 @@ func TestBatchForgetOfAServedPartKeyIsJudgedAtCommit(t *testing.T) {
 	}
 }
 
-// TestBatchCommitJudgesTheDeviceAsItIs (decision 585 (3), fable-diff-g5f
-// N1, probe P1): a held Add is judged at commit by the device as it is
-// then, not by its surface at the call — a part added to the still
-// unbound device during fn under a key another endpoint serves refuses it
-// with [node.ErrDuplicateKey], and the set is not wedged. Before, the
-// commit used the call's entries, took the device in, and every later
-// reassembly failed on two Specs under one key.
+// TestBatchCommitJudgesTheDeviceAsItIs: a held Add is judged at commit by
+// the device as it is then, not by its surface at the call — a part added
+// to the still unbound device during fn under a key another endpoint
+// serves refuses it with [node.ErrDuplicateKey], and the set is not
+// wedged. Before, the commit used the call's entries, took the device in,
+// and every later reassembly failed on two Specs under one key.
 func TestBatchCommitJudgesTheDeviceAsItIs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -217,11 +216,11 @@ func TestBatchCommitJudgesTheDeviceAsItIs(t *testing.T) {
 	}
 }
 
-// TestBatchUsedAfterFnIsRefused (decision 585 (4), fable-diff-g5f N2,
-// probe P4): a Batch kept past its fn refuses every call with
-// [node.ErrBatchDone] and changes nothing. Before, a colliding Add
-// returned nil and was never judged, and a plain Add entered the set
-// unreassembled, served by whichever reassembly came next.
+// TestBatchUsedAfterFnIsRefused: a Batch kept past its fn refuses every
+// call with [node.ErrBatchDone] and changes nothing. Before, a
+// colliding Add returned nil and was never judged, and a plain Add
+// entered the set unreassembled, served by whichever reassembly came
+// next.
 func TestBatchUsedAfterFnIsRefused(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -261,10 +260,10 @@ func TestBatchUsedAfterFnIsRefused(t *testing.T) {
 	}
 }
 
-// TestBatchRemoveOfAHeldAddDropsItsWithheldRecord (decision 585 (5),
-// fable-diff-g5f N5): a Remove of an Add the batch holds drops a withheld
-// record of the key from before the batch, as it does after an applied
-// Add (whose served declaration clears the record) and as Forget does.
+// TestBatchRemoveOfAHeldAddDropsItsWithheldRecord: a Remove of an Add the
+// batch holds drops a withheld record of the key from before the batch,
+// as it does after an applied Add (whose served declaration clears the
+// record) and as Forget does.
 func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
 	low := surface.Policies{Level: "1.4.2"}
 	const key = "k"

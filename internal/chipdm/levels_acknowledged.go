@@ -25,20 +25,19 @@ var LevelAcknowledged = []Acknowledgement{
 	},
 	{
 		Class: ClassMatterJS, Path: "*.deviceType.0x0091", Property: "presence", Chip: present, Ours: absent,
-		Reason: "Measured: ThreadBorderRouter (0x0091) is in CHIP's data_model/1.4, 1.4.1 and 1.4.2 and not in " +
-			"matter.js's model at v0.13.0, v0.14.0 and v0.16.0 (parity/levels). The level table is matter.js's " +
+		Reason: "Measured: at some of the levels compared, CHIP's data model has ThreadBorderRouter (0x0091) and " +
+			"matter.js's model (parity/levels) does not. The level table is matter.js's " +
 			"release history by decision, so a ThreadBorderRouter device is withheld below 1.5.1; whether that " +
-			"should change is an open question of brief S3",
+			"should change is open",
 		Source: "docs/adr/0030-the-served-surface-is-a-value-under-policies.md decision 5; parity/levels/1.4.json, " +
 			"1.4.1.json, 1.4.2.json",
 	},
 	{
-		// Seen once the cross-check compared the directions apart
-		// (R2-P6-test-2853); classified by fable-6b-w3-items.md D4.
+		// Seen once the cross-check compared the directions apart.
 		Class: ClassCHIP, Path: "*.cluster.0x0201.response.0x01", Property: "presence", Chip: absent, Ours: present,
 		Reason: "GetRelayStatusLogResponse (0x01): matter.js's model at v0.13.0, v0.14.0 and v0.16.0 keeps the " +
 			"response while its request GetRelayStatusLog (0x04) is not in the model — the response's conformance " +
-			"names a command the model does not hold; CHIP's data_model/1.4, 1.4.1 and 1.4.2 hold neither. " +
+			"names a command the model does not hold; CHIP's data model has no such response at these levels. " +
 			"matter.js's model drops it from v0.17.0",
 		Source: "matter.js packages/model/src/standard/elements/Thermostat.ts:1229-1235 at e812bd07 (v0.13.0). " +
 			"thermostat-cluster.element.ts:338 at d87d1de4 (v0.14.0). thermostat-cluster.element.ts:335 at " +
@@ -50,6 +49,6 @@ var LevelAcknowledged = []Acknowledgement{
 
 // LevelsWithoutDataModel are the levels the cross-check does not compare,
 // with the reason. None: 1.6.0 is compared with data_model/1.6
-// (DataModelVersion; owner decision 2026-10-30, brief S4 carry-over), and
-// its two differences are the Thermostat entries above.
+// (DataModelVersion), and its two differences are the Thermostat entries
+// above.
 var LevelsWithoutDataModel = map[string]string{}

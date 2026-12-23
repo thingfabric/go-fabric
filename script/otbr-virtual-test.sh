@@ -4,7 +4,8 @@
 #
 # The virtual OTBR of ADR 0027 decision 7: an otbr-agent with its REST API
 # on the simulation RCP, built as connectedhomeip's CI builds it
-# (.github/workflows/tests.yaml:327-359 at 6170af84, plus -DOTBR_REST=ON),
+# (.github/workflows/tests.yaml:327-359 at 6170af84, plus -DOTBR_REST=ON
+# and -DOTBR_WEB=OFF),
 # then thread/otbr's live test against it. UNVERIFIED until a dispatched
 # run has passed: that the simulation RCP runs on the ubuntu-24.04 runner,
 # and the agent's REST flags at OTBR_REF.
@@ -36,15 +37,17 @@ git -C "$repo" checkout --quiet "$OTBR_REF" || environment "checkout $OTBR_REF"
 git -C "$repo" submodule update --init --recursive --depth 1 >"$LOG_DIR/submodules.log" 2>&1 || environment "submodules"
 
 (cd "$repo" && ./script/bootstrap) >"$LOG_DIR/bootstrap.log" 2>&1 || environment "bootstrap"
+# The agent: first what the test needs of it, then what it leaves out.
 (cd "$repo" && PLATFORM=Linux ./script/cmake-build \
-	-DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug \
-	-DOTBR_REST=ON -DOTBR_WEB=OFF -DOTBR_BORDER_ROUTING=ON -DOTBR_MDNS=openthread \
-	-DOTBR_VENDOR_NAME=GoFabricTest -DOTBR_PRODUCT_NAME=GoFabricTest \
-	-DOT_POSIX_SETTINGS_PATH='"tmp"' -DOT_FIREWALL=OFF -DOT_LOG_LEVEL=INFO -DOT_TREL=OFF) \
+	-DOTBR_BORDER_ROUTING=ON -DOTBR_MDNS=openthread -DOTBR_REST=ON \
+	-DOTBR_PRODUCT_NAME=GoFabricTest -DOTBR_VENDOR_NAME=GoFabricTest \
+	-DOT_LOG_LEVEL=INFO -DOT_POSIX_SETTINGS_PATH='"tmp"' -DCMAKE_BUILD_TYPE=Debug \
+	-DOTBR_WEB=OFF -DOT_FIREWALL=OFF -DOT_TREL=OFF -DBUILD_TESTING=OFF) \
 	>"$LOG_DIR/agent-build.log" 2>&1 || environment "otbr-agent build"
+# The radio: the co-processor and its program alone.
 (cd "$repo/third_party/openthread/repo" && ./script/cmake-build simulation \
-	-DBUILD_TESTING=OFF -DOT_BUILD_GTEST=OFF -DOT_FTD=OFF -DOT_MTD=OFF -DOT_RCP=ON \
-	-DOT_APP_CLI=OFF -DOT_APP_NCP=OFF -DOT_APP_RCP=ON) \
+	-DOT_RCP=ON -DOT_APP_RCP=ON \
+	-DOT_APP_CLI=OFF -DOT_APP_NCP=OFF -DOT_FTD=OFF -DOT_MTD=OFF -DBUILD_TESTING=OFF -DOT_BUILD_GTEST=OFF) \
 	>"$LOG_DIR/rcp-build.log" 2>&1 || environment "simulation RCP build"
 
 agent="$repo/build/otbr/src/agent/otbr-agent"

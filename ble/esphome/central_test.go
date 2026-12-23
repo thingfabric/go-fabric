@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package esphome_test
 
@@ -209,10 +209,10 @@ func TestConnectAndGATT(t *testing.T) {
 	}
 }
 
-// TestCancelledWriteEndsTheConnection (W4-ctlint-05): a GATT write whose
-// context ends while its reply is outstanding ends the connection, so the
-// late reply — the API carries no request id — cannot be taken for the
-// next write's on the same handle.
+// TestCancelledWriteEndsTheConnection: a GATT write whose context ends
+// while its reply is outstanding ends the connection, so the late reply —
+// the API carries no request id — cannot be taken for the next write's on
+// the same handle.
 func TestCancelledWriteEndsTheConnection(t *testing.T) {
 	p := peripheral("C0:FF:EE:00:0B:1E")
 	f := fake(t, esphometest.Options{}, p)
@@ -242,8 +242,7 @@ func TestCancelledWriteEndsTheConnection(t *testing.T) {
 			t.Fatalf("write after the cancel: %v", err)
 		}
 		// The proxy is told to drop the link too, although the central
-		// still scans: its slot is free for the next attempt (review II,
-		// R2-P1-drv-01).
+		// still scans: its slot is free for the next attempt.
 		eventually(t, "the proxy to drop the cancelled connection", func() bool { return f.Connections() == 0 })
 		_ = conn.Disconnect()
 		return
@@ -251,7 +250,7 @@ func TestCancelledWriteEndsTheConnection(t *testing.T) {
 	// do() selects among ready cases at random, so a reply that is already
 	// in when the select runs may win over the cancelled context once in a
 	// while; twenty times in a row means WriteC1 ignores a context that
-	// ended before the call (review II, R2-P5-tassert-10).
+	// ended before the call.
 	t.Fatal("WriteC1 succeeded on an already-cancelled context 20 times in a row")
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -36,9 +36,9 @@ import (
 // the local description is there (:607-608, HandleLocalDescription
 // :1267-1299, ScheduleAnswerSend :966-985, SendAnswerCommand :1322-1352);
 // a session's end releases the streams (CleanupSession :1131-1163); soft
-// livestream privacy turned on ends every session with End reason
-// PrivacyMode (PrivacyModesChanged :1176-1205;
-// camera-device.cpp:2628-2640).
+// livestream privacy turned on ends every session of the usage LiveView
+// with End reason PrivacyMode (PrivacyModesChanged :1176-1205;
+// camera-device.cpp:2628-2640; camera-avstream-controller.h:61-85).
 //
 // The camera-app has a media stack that describes its sessions; this
 // simulation has none and writes the descriptions itself, by the rules

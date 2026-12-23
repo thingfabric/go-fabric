@@ -66,8 +66,7 @@ func SubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCAT
 		// src/access/AccessControl.cpp:475, AccessControl.cpp:484, AccessControl.cpp:493 (and, for a
 		// subject that is no IsGroupId either, AccessControl.cpp:500-504) at 043d5633 returns an error out of CheckACL,
 		// so no later entry is consulted; the subject grants nothing in
-		// either (R2-P6-doc-0445). The ACL write validation should never
-		// store such an entry.
+		// either. The ACL write validation should never store such an entry.
 		if aclsubject.Covers(s, subjectNodeID, subjectCATs) {
 			return true
 		}
@@ -109,7 +108,7 @@ type Privileges uint8
 // GrantedBy returns the privileges an entry of privilege p grants: each
 // one the privileges it subsumes, as a set rather than a rank because
 // ProxyView sits beside the hierarchy — it brings View, and Operate,
-// Manage and Administer do not bring it (R2-P6-acl-0408; matter.js
+// Manage and Administer do not bring it (matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:148-173,
 // #addGrantedPrivilege). An unknown value grants nothing.
 func GrantedBy(p datatype.Privilege) Privileges {

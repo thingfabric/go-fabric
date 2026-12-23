@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
@@ -42,8 +42,7 @@ func TestAttestedPairWithheld(t *testing.T) {
 
 // TestAttestedPairStrictFindingsWithhold: the error findings the validator
 // raises beyond matter.js on the device's own certificates withhold the
-// attested pair like any other (review II, R2-P6-par-1804,
-// R2-P6-par-1805, owner decisions 119 and 193).
+// attested pair like any other.
 func TestAttestedPairStrictFindingsWithhold(t *testing.T) {
 	t.Parallel()
 	for _, c := range []attestation.Check{attestation.DacFormatInvalid, attestation.CertificateChainInvalid, attestation.CertificateExpired} {
@@ -56,8 +55,8 @@ func TestAttestedPairStrictFindingsWithhold(t *testing.T) {
 // TestAttestationStepClearsAnEarlierPair: the attestation step clears the
 // pair an earlier run of it recorded before it does anything else, so a
 // run that fails — or withholds the pair — never leaves the earlier run's
-// pair standing (review II, R2-P6-fsm-1811). A step runs once per flow
-// today; the test holds the rule for a retry added later.
+// pair standing. A step runs once per flow today; the test holds the rule
+// for a retry added later.
 func TestAttestationStepClearsAnEarlierPair(t *testing.T) {
 	t.Parallel()
 	m, err := exchange.NewManager(refusingConn{}, exchange.Config{})
@@ -86,7 +85,7 @@ func (refusingConn) Send(*net.UDPAddr, []byte) error { return errors.New("refuse
 // chain ends in a production root and the Certification Declaration is not
 // the test CD signer's — under a store that accepts test certificates both
 // raise no finding, and their keys are public, so such a pair is anyone's
-// to claim (review II, R2-P6-sec-1803, owner decisions 192 and 214).
+// to claim.
 func TestAttestedPairNeedsProductionTrust(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

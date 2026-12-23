@@ -51,8 +51,7 @@ var commandNames = map[commandKey]string{
 
 // commandOf is the record of an answered commissioning command: its name
 // and answer, and of the request only scalars that are no secret
-// (notes/reads/2026-12-14-fact-pairing-report-node.md §5: of AddNOC the
-// AdminVendorID, the lengths and whether an ICAC came; of
+// (of AddNOC the AdminVendorID, the lengths and whether an ICAC came; of
 // AddOrUpdateWiFiNetwork the SSID and the credential's length; of
 // OpenCommissioningWindow nothing — its verifier and salt never). secrets
 // receives the request's secret values so the capture scrubs them from

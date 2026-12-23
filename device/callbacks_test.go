@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device_test
 
@@ -46,8 +46,8 @@ func (o *origins) get() []contract.Origin {
 // TestOnChangedReportsTheOrigin: the typed OnChanged and Device.OnChanged
 // report a controller's write, a command and the host's Set each with its
 // origin, inline — the callback ran before the controller's request
-// returned (brief BU §3; matter.js hands each $Changed observer the
-// session of the change, Datasource.ts:1702-1708 at effbe2151).
+// returned (matter.js hands each $Changed observer the session of the
+// change, Datasource.ts:1702-1708 at effbe2151).
 func TestOnChangedReportsTheOrigin(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -49,10 +49,9 @@ var (
 // holds it. The call is one change: each value's constraint is judged
 // against the call's own values ahead of the stored ones, and the limits
 // are applied before the setpoints, so a lower limit and a setpoint inside
-// it may come together (R2-P6-err-1561). A combination the reconcile
-// cannot fit is refused and nothing is stored. A changed occupied (unoccupied) setpoint ends the active
-// preset in effect, as a local direct change does (ThermostatServer.ts:753-773
-// at effbe2151).
+// it may come together. A combination the reconcile cannot fit is refused and nothing is stored. A changed occupied
+// (unoccupied) setpoint ends the active preset in effect, as a local direct change does (ThermostatServer.ts:753-773 at
+// effbe2151).
 //
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
@@ -101,8 +100,7 @@ func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.P
 		return err
 	}
 	// One set, one commit: every setter the set runs collects in tx, and
-	// the set is told once when it closes tx, after s.mu is released
-	// (F-db91886c-10).
+	// the set is told once when it closes tx, after s.mu is released.
 	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {
@@ -402,7 +400,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 	var presets presetValues
 	checked := make(map[datatype.AttributeID]any, len(values))
 	// A constraint naming a sibling reads the call's own value of it first:
-	// the call is one change (R2-P6-err-1561).
+	// the call is one change.
 	peers := func(id datatype.AttributeID) (any, bool) {
 		if v, ok := values[id]; ok {
 			return v, true
@@ -465,8 +463,8 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 // write is (#assertSetpointWithinLimits, #assertLimitWithinAbs) and
 // reconciled, the absolute limits held to the user limits
 // (#assertUserSetpointLimits). The limits go before the setpoints, so a
-// setpoint is held to the limits of the same call (R2-P6-err-1561).
-// setpoints reports whether a setpoint or user limit was given.
+// setpoint is held to the limits of the same call. setpoints reports
+// whether a setpoint or user limit was given.
 func (st *setpointState) applySet(checked map[datatype.AttributeID]any) (setpoints bool, err error) {
 	ids := slices.DeleteFunc(slices.Clone(setpointAttrs), func(id datatype.AttributeID) bool {
 		_, isInt := checked[id].(int16)

@@ -16,8 +16,7 @@ import (
 // TestOTAProviderNeverLogsTheUpdateToken: the update token authorises
 // ApplyUpdateRequest for the offered version, so neither the consent's log
 // line nor an attempt's String — which the busy and reset lines log —
-// carries it; the length does (fact note
-// notes/reads/2026-12-14-fact-ota-camera-report.md §C, §D.4).
+// carries it; the length does.
 func TestOTAProviderNeverLogsTheUpdateToken(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer

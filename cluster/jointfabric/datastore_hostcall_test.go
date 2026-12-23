@@ -28,8 +28,8 @@ func (s *subjectStore) SetSetting(ctx context.Context, key store.SettingKey, val
 // TestDatastoreSetterEntersTheHostsContext: a Datastore operation enters
 // its context like every host setter (internal/hostcall.Enter) — a
 // context a host hands back from a request's observer reaches the save
-// without that request's module values, the accessing subject among them
-// (review #811 Fable L2).
+// without that request's module values, the accessing subject among
+// them.
 func TestDatastoreSetterEntersTheHostsContext(t *testing.T) {
 	st := &subjectStore{}
 	d, err := NewDatastore(t.Context(), DatastoreConfig{Store: st, Key: "ep"})

@@ -19,8 +19,8 @@ import (
 // package whose tests encode through Encode fails the run when the count
 // is not zero ([UnexpectedPanics]). An element refused as [ErrMalformed]
 // is the same mistake without a panic and counts the same, unless a test
-// declared its bytes with [ExpectMalformed] (P10S-test-7202). Production
-// code never calls either; nothing here changes what Encode returns.
+// declared its bytes with [ExpectMalformed]. Production code never calls
+// either; nothing here changes what Encode returns.
 //
 // Declaring by value rather than by count: the bridge also encodes a
 // value for change detection and for logging, so how often a test's
@@ -90,8 +90,8 @@ func noteMalformed(element []byte, err error) {
 
 // declared reports whether a test declared r. A value of a comparable type
 // can still be unhashable — a struct whose interface field holds a slice —
-// and the lookup panics hashing it (P10-err-6401); such a value cannot
-// have been declared, so the panic is recovered here and answers false.
+// and the lookup panics hashing it; such a value cannot have been
+// declared, so the panic is recovered here and answers false.
 func declared(r any) (ok bool) {
 	defer func() {
 		if recover() != nil {

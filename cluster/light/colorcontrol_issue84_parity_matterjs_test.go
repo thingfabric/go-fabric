@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -19,9 +19,8 @@ import (
 // committed state sees both at once (moveToColorLogic,
 // ColorControlServer.ts:857-861; Transitions.start and
 // transitionImmediately, Transitions.ts:150-173, :274, :377-380, at
-// effbe2151). Without a
-// transition engine (the hand-off path) the writer saw the target x with
-// the old y first (#84).
+// effbe2151). Without a transition engine (the hand-off path) the writer saw
+// the target x with the old y first (#84).
 func TestIssue84_OneWritePerCommand(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

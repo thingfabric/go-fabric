@@ -833,7 +833,7 @@ func (s *ColorControlServer) SetScenes(sc onoff.Scenes) {
 // MatterInvalidatesScenes implements cluster/core's SceneInvalidator: with
 // a scenes port the server invalidates the current scene itself, from the
 // five commands matter.js invalidates it from and only after the
-// ExecuteIfOff gate (W3-club1-03).
+// ExecuteIfOff gate.
 func (s *ColorControlServer) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes

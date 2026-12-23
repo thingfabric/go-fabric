@@ -18,8 +18,7 @@ import (
 // garbage Sigma3 racing the one that completed it, before the router marked
 // the record completed — is acknowledged and not answered, and it leaves
 // the reply still waiting for its acknowledgement tracked: the replies are
-// abandoned only for a Sigma3 the handler took (review II, N3-fixrrdev-1,
-// N4-rwsub-3).
+// abandoned only for a Sigma3 the handler took.
 func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

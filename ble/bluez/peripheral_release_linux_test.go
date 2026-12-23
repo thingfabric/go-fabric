@@ -50,10 +50,10 @@ func advertised(p *peripheral, b *fakeBus) bool {
 	return adv != nil && registered && b.exported(p.advPath())
 }
 
-// TestPeripheralReleasedAdvertisementIsRegisteredAgain holds
-// R2-C2-fsm-2001: an advertisement BlueZ releases is registered again by
-// the peripheral, with the properties of the last Advertise, until
-// StopAdvertising; a registration that fails is retried.
+// TestPeripheralReleasedAdvertisementIsRegisteredAgain: an advertisement
+// BlueZ releases is registered again by the peripheral, with the
+// properties of the last Advertise, until StopAdvertising; a
+// registration that fails is retried.
 func TestPeripheralReleasedAdvertisementIsRegisteredAgain(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	ctx := context.Background()
@@ -90,7 +90,7 @@ func TestPeripheralReleasedAdvertisementIsRegisteredAgain(t *testing.T) {
 // TestPeripheralReleaseDuringAdvertise: a Release that lands while an
 // Advertise updates the running advertisement — after it read the
 // registration, before its PropertiesChanged — leaves the advertisement
-// registered once both returned (R2-C2-fsm-2001, the race half).
+// registered once both returned.
 func TestPeripheralReleaseDuringAdvertise(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	ctx := context.Background()
@@ -107,10 +107,10 @@ func TestPeripheralReleaseDuringAdvertise(t *testing.T) {
 	waitUntil(t, "the advertisement registered after the Release", func() bool { return advertised(p, b) })
 }
 
-// TestPeripheralCloseDisconnectsServedCentrals holds R2-C2-err-2002: Close
-// of a peripheral whose service is served ends the serving first — the
-// central gets Device1.Disconnect and the application is unregistered —
-// before the bus is released, as Serve's doc states.
+// TestPeripheralCloseDisconnectsServedCentrals: Close of a peripheral
+// whose service is served ends the serving first — the central gets
+// Device1.Disconnect and the application is unregistered — before the bus
+// is released, as Serve's doc states.
 func TestPeripheralCloseDisconnectsServedCentrals(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	a := &acceptedConn{}
@@ -142,7 +142,7 @@ func TestPeripheralCloseDisconnectsServedCentrals(t *testing.T) {
 // follows a StopAdvertising whose UnregisterAdvertisement went unanswered
 // does not register the advertisement again — the host asked for silence,
 // and BlueZ releasing the advertisement settles the owed unregister. A
-// later Advertise registers afresh (Fable diff read of C3-A, B2).
+// later Advertise registers afresh.
 func TestPeripheralReleaseAfterOwedUnregisterStaysSilent(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	ctx := context.Background()
@@ -179,9 +179,8 @@ func TestPeripheralReleaseAfterOwedUnregisterStaysSilent(t *testing.T) {
 	}
 }
 
-// TestPeripheralStaleReleaseLeavesTheNewRegistration holds the generation
-// check of R2-C2-fsm-2001's re-registration (R3-test-3304): a Release of
-// an earlier registration that reaches readvertise only after a
+// TestPeripheralStaleReleaseLeavesTheNewRegistration: a Release of an
+// earlier registration that reaches readvertise only after a
 // StopAdvertising and an Advertise registered the advertisement again
 // leaves that registration alone — no unexport, no third
 // RegisterAdvertisement.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -16,9 +16,9 @@ import (
 )
 
 // TestDemoThermostatServesSuggestions: the demo thermostat serves
-// ThermostatSuggestions by default, without --extensions (owner decision
-// 336), and a suggestion of one of its presets is taken and followed on
-// the device's clock, the system clock here, as matter.js's default
+// ThermostatSuggestions by default, without --extensions, and a
+// suggestion of one of its presets is taken and followed on the device's
+// clock, the system clock here, as matter.js's default
 // hasSynchronizedTime reads the host clock.
 func TestDemoThermostatServesSuggestions(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2014-2017 Nest Labs, Inc, Apache-2.0.
 
 package ble_test
 
@@ -348,7 +348,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 // the disconnect without awaiting them
 // (packages/nodejs-ble/src/NobleBleChannel.ts:790-807 at effbe2151), so
 // the channel reports its loss and a send in that window reads as
-// channel loss, not as a bare BTP flow error (review II, R2-P1-sec-05).
+// channel loss, not as a bare BTP flow error.
 func TestSessionCloseEndsTheChannelBeforeTheGATTRelease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clock := clocktest.New(time.Unix(0, 0))

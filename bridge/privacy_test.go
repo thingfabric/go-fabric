@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -20,8 +20,7 @@ import (
 
 // TestRefuseUnicastPrivacy: a frame without the P bit, or too short to
 // carry the Security Flags, passes untouched; one with the P bit is
-// refused on the unsecured session and on any other unicast session
-// (review II, R2-P6-err-0312).
+// refused on the unsecured session and on any other unicast session.
 func TestRefuseUnicastPrivacy(t *testing.T) {
 	t.Parallel()
 	plain := append(headerBytes(message.Header{SessionID: 7, MessageCounter: 0xCAFE}), bytes.Repeat([]byte{0x42}, 32)...)
@@ -46,7 +45,7 @@ func TestRefuseUnicastPrivacy(t *testing.T) {
 // carrying the P bit that reaches the receive pipeline is dropped there
 // before its header is read, though its session is held — privacy is
 // defined for group messages only, and a group datagram takes its own path
-// first (review II, R2-P6-err-0312, R2-P6-err-0810).
+// first.
 func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -69,8 +68,7 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // (MessageExchange.ts:748) and refuses a unicast message that carries
 // the flag (hasPrivacyEnhancements, MessageCodec.ts:252-255), as the bridge's inbound
 // gate does, so a P-flagged request never reaches the reply path; the
-// test calls sendReply directly to pin that the echo is gone
-// (review 2026-11 W6-reg-07).
+// test calls sendReply directly to pin that the echo is gone.
 func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

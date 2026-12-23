@@ -17,10 +17,10 @@ import (
 // OS assigns it may be one another socket holds on 127.0.0.1: measured on
 // macOS, 562 of 3000 wildcard binds got a port among 3000 held on
 // 127.0.0.1, and a datagram to 127.0.0.1:<port> then reaches the
-// 127.0.0.1 socket, not the bridge (review II, F-db021da0-37). A test
-// that counts what the bridge sends counts at the bridge's own socket; the
-// bridges of the harnesses serve an in-memory network
-// (memnet_bubble_test.go), where no other socket shares an address.
+// 127.0.0.1 socket, not the bridge. A test that counts what the bridge
+// sends counts at the bridge's own socket; the bridges of the harnesses
+// serve an in-memory network (memnet_bubble_test.go), where no other
+// socket shares an address.
 
 // ownedSocket is a socket a test hands the bridge through its listener
 // seam (openUDP) — a kernel one on 127.0.0.1 ([useOwnedSocket]) or one on

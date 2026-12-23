@@ -34,7 +34,7 @@ set -euo pipefail
 # files the extract is actually derived from. Those are, from
 # script/extract-from-matter-js.ts:
 #
-#   packages/model/src/standard/          — MatterDefinition and the 365
+#   packages/model/src/standard/          — MatterDefinition and the
 #       generated *.element.ts files that register into it. Every deviceType
 #       and cluster row in the extract, with its revision, featureMap,
 #       attributes, commands, events and features, comes from here.
@@ -54,19 +54,19 @@ set -euo pipefail
 # The deliberate limit of this measurement: the pin governs the *extract*, and
 # the remedy this script prints regenerates the extract. It does not govern
 # the hand-written code that follows matter.js — packages/protocol/src/
-# session, packages/node/src/behaviors and the rest — which carries no
-# recorded pin at all. Commits there are reported below as context and are
+# session, packages/node/src/behaviors and the rest — whose citations
+# script/citecheck holds to the same commit. Commits there are reported below as context and are
 # never counted toward the threshold, because failing on them would demand an
 # action that does not address them.
 EXTRACT_INPUTS=(
     "packages/model/src/standard/"
     "packages/model/src/common/Specification.ts"
     "packages/model/src/elements/"
-    # The extractor does not read this directory, it REIMPLEMENTS it:
-    # script/extract-from-matter-js.ts:206-213 restates matter.js's
-    # member-identity, response-naming and requirement-keying rules and cite
-    # models/Model.ts:195, models/CommandModel.ts:64 and
-    # models/RequirementModel.ts:24 for them. A hand-copied rule is exactly
+    # The extractor's "effective" layer reads these models. Its raw layer
+    # REIMPLEMENTS them: script/extract-from-matter-js.ts:206-224 restates
+    # matter.js's member-identity, response-naming and requirement-keying
+    # rules (models/Model.ts:202-212, models/CommandModel.ts:64-75 and
+    # models/RequirementModel.ts:25-27). A hand-copied rule is exactly
     # the kind that drifts without anything failing: upstream changes how a
     # command's direction is decided, the extract keeps deriving the old
     # answer, and every downstream parity test agrees with itself. Counted

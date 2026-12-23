@@ -88,11 +88,10 @@ type clientStack struct {
 // responder states (responderSessionParams): the MRP intervals of
 // [Config].Sessions, [Limits].MaxPathsPerInvoke and the TCP roles of
 // [Config].Network — so a peer learns one set of parameters for this node
-// whichever side opened the session (review II, R2-P5-peer-02). With
-// Network.TCP.Outgoing it dials TCP for a connection that requires it, a
-// Large Message invoke above all (R2-P5-peer-01); the connections hand
-// their messages to the stack's exchanges, as the controller's do
-// (controller/tcp.go).
+// whichever side opened the session. With Network.TCP.Outgoing it dials
+// TCP for a connection that requires it, a Large Message invoke above
+// all; the connections hand their messages to the stack's exchanges, as
+// the controller's do (controller/tcp.go).
 func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	listen := cfg.Listen
 	if listen == "" {
@@ -140,12 +139,12 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// subscription); the reports reach the environment's subscriptions.
 	// Every exchange a peer opens on it — a report it pushes, a request
 	// it sends — runs under the node's handler base, the host's values
-	// of Config.HandlerContext (concept v15 §D).
+	// of Config.HandlerContext.
 	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger, BaseContext: n.handlers})
 	// The node's endpoint tree is served on the sessions this stack opens by
 	// the bridge's server, as on the bridge's: a peer sends its next request on the session it
-	// last received on, which may be one we opened (review II, Fable P-9).
-	// The server hands the reports on to the registry.
+	// last received on, which may be one we opened. The server hands the reports on to the
+	// registry.
 	srv, err := interaction.NewServer(cs.subs, interaction.ServerConfig{Serve: n.serveClientSession})
 	if err != nil {
 		return fail(fmt.Errorf("node: client server: %w", err))
@@ -165,9 +164,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		cs.ownNames = true
 	}
 	// One resumption record per peer for both roles: the store's, which
-	// the CASE responder reads and writes (review II, R2-P5-port-06,
-	// F-db021da0-19; matter.js SessionManager.ts:263, :988-1000 at
-	// effbe2151). A node restarted resumes with a bound peer.
+	// the CASE responder reads and writes (matter.js SessionManager.ts:263,
+	// :988-1000 at effbe2151). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
@@ -207,9 +205,9 @@ func dialTCP(mgr *exchange.Manager, logger *slog.Logger) peer.DialTCP {
 }
 
 // peerClient is the client stack a node builds for its own peer path when
-// [Config].Client is nil (review II, wizard-2 peer Q2): built at the first
-// call that needs it, closed with the node. [Node.Peers] does not return
-// it and the binding manager does not use it.
+// [Config].Client is nil: built at the first call that needs it, closed
+// with the node. [Node.Peers] does not return it and the binding manager
+// does not use it.
 type peerClient struct {
 	mu     sync.Mutex
 	cs     *clientStack
@@ -426,7 +424,7 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out
 // ([im.DeferAfterResponse]), as the bridge closes its invoking session
-// after the response (review II, Fable R2-1).
+// after the response.
 func (n *Node) forgetClientPeers(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {
@@ -464,7 +462,7 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // the sessions are closed by the command itself, all but the one its
 // response goes out on
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at effbe2151; review II, R2-P6-doc-2910).
+// at effbe2151).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {
@@ -483,8 +481,7 @@ func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex dataty
 			p.Disconnect(context.WithoutCancel(ctx), nil)
 			for _, s := range cs.exchanges.SessionsFor(addr) {
 				// The UpdateNOC's own session closes once its response is
-				// out, as the bridge's invoking session does (review II,
-				// Fable R2-1).
+				// out, as the bridge's invoking session does.
 				if s == invoking {
 					mgr, later := cs.exchanges, context.WithoutCancel(ctx)
 					if im.DeferAfterResponse(ctx, func() { mgr.CloseSession(later, s) }) {
@@ -518,8 +515,8 @@ func (n *Node) Bindings() *BindingManager { return n.bindings }
 // newBindings builds the binding manager over the node.
 func (n *Node) newBindings() (*BindingManager, error) {
 	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
-	// A group entry resolves through the node's group sender (brief AN):
-	// the target invokes without an endpoint, suppressResponse forced.
+	// A group entry resolves through the node's group sender: the target
+	// invokes without an endpoint, suppressResponse forced.
 	cfg.Groups = binding.GroupSenderFunc(func(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (binding.GroupTarget, error) {
 		s, err := n.groups.Sender(ctx, fabricIndex, groupID)
 		if err != nil {
@@ -550,8 +547,7 @@ type bindingSync struct {
 	topo    *endpoint.Topology
 	running bool
 	// syncMu serialises the syncs to the binding manager; each reads topo
-	// under it, so the last sync is of the newest topology (review II,
-	// R3-conc-3752).
+	// under it, so the last sync is of the newest topology.
 	syncMu sync.Mutex
 
 	// persistMu guards persisted: the Binding servers whose list the store
@@ -584,7 +580,7 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		}
 		// A store that fails a restore read fails the topology: a server
 		// is never served without its stored state, and the topology
-		// before stays served (review II, R2-P6-store-2403, -2404).
+		// before stays served.
 		if err := n.persistBindings(ctx, t); err != nil {
 			return nil, err
 		}
@@ -604,8 +600,8 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// Once more, now that a removal's fan-out walks t: a fabric
 		// removed after the reconcile above read the table had its
 		// fan-out walk the topology before t, and only this second read
-		// of the table finds it gone (review II, R2-P2-dr-node-03). A
-		// removal whose row goes after this read fans out over t.
+		// of the table finds it gone. A removal whose row goes after this read
+		// fans out over t.
 		n.reconcileFabricState(ctx, t)
 		n.syncNewestBindings()
 		return t, nil
@@ -628,7 +624,7 @@ func (n *Node) startBindings() {
 // the sync runs (startBindings). The syncs run one at a time, each on the
 // topology read under syncMu: of a reassembly's sync and Start's, the one
 // that runs last syncs the newest topology, never an older one read
-// before the other's (review II, R3-conc-3752).
+// before the other's.
 func (n *Node) syncNewestBindings() {
 	n.bindSync.syncMu.Lock()
 	defer n.bindSync.syncMu.Unlock()
@@ -655,9 +651,8 @@ func (n *Node) syncNewestBindings() {
 // the stored one, since every change is saved). One that left the topology
 // is forgotten. A restore that fails fails the topology, so the server is
 // never served without its Save hook (a write answering SUCCESS that is
-// not stored) and never restored over a list it served (review II,
-// R2-P6-store-2404); the servers restored before it are kept with the
-// ones the node met already.
+// not stored) and never restored over a list it served; the servers
+// restored before it are kept with the ones the node met already.
 func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error {
 	n.bindSync.persistMu.Lock()
 	defer n.bindSync.persistMu.Unlock()

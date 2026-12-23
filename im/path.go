@@ -85,10 +85,10 @@ func (p ConcreteAttributePath) IsWildcardAttribute() bool { return !p.HasAttribu
 // (inside an Array) or context-tagged (inside an enclosing Structure).
 //
 // Field widths are deliberately magnitude-driven via [tlv.Encoder.PutUint]:
-// Apple Home's MTRDevice IM-decoder accepts the narrow-encoded path
-// fields (verified empirically — Apple parses 35 reports when paths
-// ride as TypeUnsignedInt1 for sub-256 values), and the matter.js
-// reference behaviour collapses to the same wire shape. The strict-
+// the matter.js reference behaviour has the same wire shape, connectedhomeip
+// reads any width that fits (src/lib/core/TLVReader.cpp:219-262 at 043d5633),
+// and in this project's pairing runs Apple Home read 35 reports whose paths
+// rode as TypeUnsignedInt1 (no log of them is in the repository). The strict-
 // width treatment is reserved for the AttributeData fields
 // `DataVersion` (Matter §10.6.4.1 TlvUInt32) and the ReportData
 // `SubscriptionId` (§10.6.4.1 TlvUInt32) — see read.go for those.
@@ -249,7 +249,8 @@ func (listAppendWriteKey) ModuleRequestKey() {}
 // list with one element appended, and only that element is new. A server
 // that reports per-element changes (AccessControl's
 // AccessControlEntryChanged) reports just the appended one, as chip's list
-// append (AccessControlAttribute CreateEntry) does.
+// append does (src/app/clusters/access-control-server/access-control-cluster.cpp:151-160
+// at 043d5633, WriteAcl: CreateEntry).
 func WithListAppendWrite(ctx context.Context) context.Context {
 	return context.WithValue(ctx, listAppendWriteKey{}, true)
 }

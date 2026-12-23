@@ -6,14 +6,14 @@
 // host adds its bridged endpoints to (ADR 0018 decision 5).
 //
 // It mirrors matter.js ServerNode (packages/node/src/node/ServerNode.ts:
-// 107-127 create, :276-311 the root endpoint composition) and Node
+// 108-128 create, :276-311 the root endpoint composition) and Node
 // (Node.ts:114-132 start, :183-186 run, :193 stop): a node is configured
 // by behaviour ids — `network`, `commissioning`, `productDescription`,
 // `basicInformation` — and its root carries the system servers without
 // the host composing them.
 //
 // What the facade performs is the reference daemon's bring-up
-// (examples/reference-bridge/main.go:84-497 at b4ea1f96^), in the order
+// (examples/reference-bridge/main.go:76-500 at b4ea1f96^), in the order
 // bridge/bridge.go's package doc lists the ports, with every port wired:
 //
 //   - New: the stores (schemas applied on the StorePath or StoreDB database), the group
@@ -41,7 +41,7 @@
 //
 // The citations of examples/reference-bridge files and lines in this
 // package name the daemon as it stood before it moved onto the facade
-// (commit 30fe7f1; brief R): the code they cite is the facade's now.
+// (commit b4ea1f96^): the code they cite is the facade's now.
 //
 // A host that assembles its own topology — its own endpoint.Assembler
 // over its own device model — hands the bridge its Snapshotter through

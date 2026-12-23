@@ -21,7 +21,7 @@ import (
 
 // WithCommissioningEdit is opts with edit adjusting the commissioner's
 // options last, after Pair set them: a package test's seam in place of a
-// field of the API (review C #82).
+// field of the API.
 func WithCommissioningEdit(opts PairOptions, edit func(*CommissioningOptions)) PairOptions {
 	opts.editForTest = edit
 	return opts

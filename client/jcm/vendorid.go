@@ -69,10 +69,9 @@ type TrustAnchorLookup func(ctx context.Context, vendorID datatype.VendorID, sub
 // named itself — so step 12b checks the NOC chain against that root a
 // second time and the device vouches for its own vendor id. It verifies
 // nothing about the vendor: an explicit opt-in for tests and the example
-// controller, never a default (review II, R2-P6-sec-1850, owner decision
-// 190). It works inside [VerifyVendorID] and [Verify], which carry the
-// administrator's RCAC to it in their context; anywhere else it finds no
-// anchor ([ErrNoTrustAnchor]).
+// controller, never a default. It works inside [VerifyVendorID] and
+// [Verify], which carry the administrator's RCAC to it in their context;
+// anywhere else it finds no anchor ([ErrNoTrustAnchor]).
 func SelfAnchored(ctx context.Context, _ datatype.VendorID, _ []byte) ([]byte, error) {
 	if rcac, ok := ctx.Value(adminRCACKey{}).([]byte); ok && len(rcac) > 0 {
 		return rcac, nil
@@ -125,17 +124,17 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallenge []byte, resp opcreds.SignVidVerificationResponse, lookup TrustAnchorLookup) error {
 	// The administrator's RCAC travels to SelfAnchored in the context.
 	ctx = context.WithValue(ctx, adminRCACKey{}, info.AdminRCAC)
-	rcac, err := mattercert.Decode(info.AdminRCAC) // CHIPCryptoPAL.cpp:64-66
+	rcac, err := mattercert.Decode(info.AdminRCAC) // VendorIdVerificationClient.cpp:63-66
 	if err != nil {
 		return fmt.Errorf("jcm: RCAC: %w", err)
 	}
 	statement := info.AdminVIDVerificationStatement
 	binding := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: info.AdminFabricID, VendorID: info.AdminVendorID}
-	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // CHIPCryptoPAL.cpp:68-82
+	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // VendorIdVerificationClient.cpp:68-82
 	if err != nil {
 		return fmt.Errorf("jcm: %w", err)
 	}
-	noc, err := mattercert.Decode(info.AdminNOC) // CHIPCryptoPAL.cpp:84-87
+	noc, err := mattercert.Decode(info.AdminNOC) // VendorIdVerificationClient.cpp:84-87
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
@@ -143,10 +142,10 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
-	if !verifyRaw(nocKey, tbs, resp.Signature) { // CHIPCryptoPAL.cpp:89-96
+	if !verifyRaw(nocKey, tbs, resp.Signature) { // VendorIdVerificationClient.cpp:89-96
 		return ErrSignature
 	}
-	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // CHIPCryptoPAL.cpp:98-101
+	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // VendorIdVerificationClient.cpp:98-101
 		return err
 	}
 	if len(statement) > 0 {
@@ -155,7 +154,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID()) // CHIPCryptoPAL.cpp:110-114
+	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID()) // VendorIdVerificationClient.cpp:110-114
 	if err != nil {
 		return err
 	}
@@ -163,7 +162,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: globally trusted root: %w", err)
 	}
-	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // CHIPCryptoPAL.cpp:116-120
+	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // VendorIdVerificationClient.cpp:116-120
 }
 
 // verifyStatement is step 12a, the VID Verification Statement path: the

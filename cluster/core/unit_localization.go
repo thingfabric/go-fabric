@@ -42,12 +42,11 @@ type UnitLocalizationConfig struct {
 // unset (:18-23), keeps a TemperatureUnit that is set and supported
 // (:24-27), and otherwise starts at Celsius when the list holds it, else
 // at the list's first unit (:29-31, :37). One rule departs, the same for
-// the three localization servers (decisions 289, 296): matter.js
-// replaces a set unit the list lacks, with a warning (:32-36); here a
-// configured TemperatureUnit is the host's explicit statement, and one
-// the list lacks is refused with [ErrLocalizationConfig] — this layer
-// holds no stored value of its own that could have gone stale
-// (notes/parity/by_design.md
+// the three localization servers: matter.js replaces a set unit the list
+// lacks, with a warning (:32-36); here a configured TemperatureUnit is the
+// host's explicit statement, and one the list lacks is refused with
+// [ErrLocalizationConfig] — this layer holds no stored value of its own
+// that could have gone stale (notes/parity/by_design.md
 // BD-Matter-Localization-ConfiguredStartValueRefused).
 //
 // A written TemperatureUnit that SupportedTemperatureUnits does not hold
@@ -66,7 +65,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 	// at effbe2151); neither matter.js's constraint ("2 to 3",
 	// unit-localization.element.ts:29-35 at effbe2151) nor connectedhomeip
 	// (UnitLocalizationCluster.cpp:52-66 at 043d5633, the size alone)
-	// checks it (review II, R2-P6-err-1268).
+	// checks it.
 	if sorted := slices.Sorted(slices.Values(supported)); len(slices.Compact(sorted)) != len(supported) {
 		return nil, fmt.Errorf("%w: UnitLocalization: SupportedTemperatureUnits %v lists a unit twice", ErrLocalizationConfig, supported)
 	}

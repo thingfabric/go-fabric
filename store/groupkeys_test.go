@@ -378,7 +378,7 @@ func TestGroupKeyMapping_Remove(t *testing.T) {
 	}
 }
 
-// TestGroupKeyMapping_ListInWrittenOrder verifies ListGroupKeyMappings reads the order SetGroupKeyMapping wrote (decision 148).
+// TestGroupKeyMapping_ListInWrittenOrder verifies ListGroupKeyMappings reads the order SetGroupKeyMapping wrote.
 func TestGroupKeyMapping_ListInWrittenOrder(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -408,7 +408,7 @@ func TestGroupKeyMapping_ListInWrittenOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListGroupKeyMappings: %v", err)
 	}
-	expected := []uint16{9, 3, 7, 1, 5} // the written order (decision 148)
+	expected := []uint16{9, 3, 7, 1, 5} // the written order
 	for i, m := range list {
 		if m.GroupID != datatype.GroupID(expected[i]) {
 			t.Errorf("list[%d].GroupID=%d want %d", i, m.GroupID, expected[i])

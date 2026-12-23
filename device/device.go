@@ -165,11 +165,11 @@ var assemblerMounted = map[datatype.ClusterID]string{
 // decides what to show.
 //
 // New reads the servers it built: the attributes a value is required of
-// (decision 17) and the ones that start at their select default are read
-// through each server's MatterRead. A kit server backed by a declared host
-// port (a valve's or a fan's state source, …) answers that read from the
-// port, so a port the host declares is called from New and must answer
-// then, without blocking (R2-P6-api-2517).
+// and the ones that start at their select default are read through each
+// server's MatterRead. A kit server backed by a declared host port (a
+// valve's or a fan's state source, …) answers that read from the port, so
+// a port the host declares is called from New and must answer then,
+// without blocking.
 //
 // Mirrors matter.js's construction of an Endpoint from its generated
 // MutableEndpoint type (packages/node/src/devices/dimmable-light.ts:103-116,
@@ -179,7 +179,7 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 		return nil, fmt.Errorf("%w: no device type", ErrConfiguration)
 	}
 	// The device keeps a copy: a later change of the Type the host passed
-	// in changes nothing here (R2-P5-apidev-03).
+	// in changes nothing here.
 	t = t.clone()
 	if opts.StableKey == nil {
 		return nil, fmt.Errorf("%w: %s needs a StableKey", ErrConfiguration, t.Name)
@@ -282,7 +282,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	}
 	// An attribute matter.js requires a value of when the server
 	// initialises, which neither the model nor the kit gives one, is the
-	// host's to state (decision 17, R2-P5-apidev-10).
+	// host's to state.
 	if refused := d.refusedInitial(ctx); len(refused) > 0 && !s.skipInitialCheck {
 		return nil, initialError(t, refused)
 	}
@@ -421,8 +421,8 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	// The default selection is the device type's mandated features and the
 	// features the cluster itself marks mandatory ("M"), which
 	// spec.CheckFeatures demands of every selection — EnergyEvse's PREF
-	// (owner's decision, 2026-10-11) — and the ones matter.js's default
-	// server enables ([serverEnabledFeatures]).
+	// — and the ones matter.js's default server enables
+	// ([serverEnabledFeatures]).
 	c := s.at(r.ID)
 	features, err := selection(t, r, s)
 	if err != nil {
@@ -460,8 +460,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	if factory, held := selfHeldDefaults[r.ID]; held {
 		// The self-held server consumes the values it takes; a server
 		// that then declines the selection leaves the generated one the
-		// whole Initial (review II, R2-P5-apidev-10: the media and camera
-		// kit servers dropped it before).
+		// whole Initial (the media and camera kit servers dropped it before).
 		heldInitial := maps.Clone(initial)
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
@@ -599,7 +598,7 @@ func powerSource(cfg *specserver.Config, features uint32, self func() (datatype.
 }
 
 // powerSourceDefaults fills what matter.js's PowerSourceServer.initialize
-// sets when the state leaves it unset (packages/node/src/behaviors/power-source/PowerSourceServer.ts:37-62
+// sets when the state leaves it unset (packages/node/src/behaviors/power-source/PowerSourceServer.ts:36-62
 // at effbe2151): Status Unspecified; Description "Mains power" with WIRED,
 // else "Battery power" with BAT; with BAT, BatChargeLevel Ok and
 // BatReplaceability Unspecified; with WIRED, WiredCurrentType AC.
@@ -771,8 +770,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // construction (Parts.ts:64-70), which an active one refuses
 // (packages/general/src/util/Construction.ts:284-287) — and Go keeps the
 // state clean where matter.js's owner setter leaves the endpoint without
-// an owner (packages/node/src/endpoint/Endpoint.ts:723-727; R2-P6-fsm-2501,
-// decision 225). The node counts as running from before its first
+// an owner (packages/node/src/endpoint/Endpoint.ts:723-727). The node counts as running from before its first
 // snapshot (deviceseam.Composing), so no move lands between that snapshot and the node's start. Every refusal comes
 // before the move, so a refused AddPart leaves p with its former owner, as
 // matter.js's parts.add checks before it adds (Parts.ts:45-59); nothing
@@ -786,9 +784,8 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // parts — another endpoint of that node serves is refused with the node's
 // node.ErrDuplicateKey, nothing moved: the node would assemble two Specs
 // under one key, and every later change of its set would fail until the
-// host removed one (decision 599, as an Add of the key is refused,
-// decision 580; review II, R4-err-4704). The check and the move are one
-// step against the node's set.
+// host removed one (as an Add of the key is refused). The check and the
+// move are one step against the node's set.
 func (d *Device) AddPart(p *Device) error { return d.addParts(p) }
 
 // errRebound is addParts' retry: the device was bound or unbound between
@@ -799,8 +796,8 @@ var errRebound = errors.New("device: rebound during AddPart")
 // refusal is checked for every part before any moves, under one hold of
 // composeMu, so a refused call leaves each part with its former owner. A
 // generated composite constructor adds its components with it
-// (R2-C2-fsm-2506: one AddPart per component moved the earlier
-// components into a device the constructor then discarded).
+// (one AddPart per component moved the earlier components into a device
+// the constructor then discarded).
 func (d *Device) addParts(parts ...*Device) error {
 	if err := d.partTypeRefusal(parts); err != nil {
 		return err
@@ -936,8 +933,8 @@ func (d *Device) composeLocked(parts []*Device, via deviceseam.Host, check func(
 }
 
 // keyRefusalLocked is check's refusal of a key of a part's tree that
-// d's node, via, serves already (R4-err-4704); a part of d's already, or
-// one via holds, serves its keys as itself. composeMu is held.
+// d's node, via, serves already; a part of d's already, or one via
+// holds, serves its keys as itself. composeMu is held.
 func (d *Device) keyRefusalLocked(parts []*Device, via deviceseam.Host, check func(endpoint.SourceKey) error) error {
 	for _, p := range parts {
 		if p.owner.Load() == d || p.hostOf() == via {
@@ -1033,7 +1030,7 @@ func (d *Device) Spec() endpoint.Spec {
 	name := d.opts.Name
 	d.mu.Unlock()
 	// A declared NodeLabel is the name while no Rename gave another
-	// (Options.Name is refused beside it, R2-P5-apidev-02).
+	// (Options.Name is refused beside it).
 	if name == "" && d.bridgedInfo.NodeLabel != nil {
 		name = endpoint.ComposeNodeLabel(*d.bridgedInfo.NodeLabel, "")
 	}

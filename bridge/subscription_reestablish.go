@@ -185,7 +185,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	// order: the loop stops at the first record the peer refuses, and the
 	// chance that it still knows one falls with the record's age. As matter.js
 	// SubscriptionsServer.ts:323-325 at effbe2151
-	// (`peerSubscriptions.reverse()`); review II, R2-P2-sess-01.
+	// (`peerSubscriptions.reverse()`);
 	for _, rec := range slices.Backward(recs) {
 		if block.has(k) {
 			b.logger.DebugContext(ctx, "matter.subscription.reestablish.skip",
@@ -243,8 +243,7 @@ func (e *chunkStatusError) Error() string {
 // records it again.
 func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscription.PeerSubscription, link peerLink) error {
 	m := b.subscriptionManagerLocked()
-	// The re-established subscription's priming report is one request
-	// (review E17, finding 138).
+	// The re-established subscription's priming report is one request.
 	dispatcher := b.requestDispatcher()
 	if m == nil || dispatcher == nil {
 		return errors.New("bridge: no subscription manager or dispatcher")
@@ -263,10 +262,8 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 
 	// A record written before a subscription's paths were cleared of
 	// this node's id restores as Subscribe admits one: a path naming this
-	// node names none, a path naming another node is left out (review
-	// II, R2-P6-store-0506, N4-im2-2; as handleSubscribeRequest,
-	// R2-P2-alloc-07, R2-P4-imread-07). The priming report reads the
-	// same paths.
+	// node names none, a path naming another node is left out (as
+	// handleSubscribeRequest). The priming report reads the same paths.
 	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
@@ -313,10 +310,9 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		return &chunkStatusError{status: contract.StatusInvalidAction}
 	}
 	// The report is generated chunk by chunk, as a Subscribe's priming
-	// report (review II, decision 44). `suppressStatusReports`:
-	// re-establishment simulates a subscription that never went away, so
-	// per-path errors are not reported again — the event paths' as the
-	// attribute paths' (R2-P6-wire-0510).
+	// report. `suppressStatusReports`: re-establishment simulates a
+	// subscription that never went away, so per-path errors are not
+	// reported again — the event paths' as the attribute paths'.
 	attributes := b.newPrimingSource(readCtx, dispatcher, primingReq)
 	attributes.suppressStatuses = true
 	var report im.ReportData
@@ -335,7 +331,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	// The priming ends as a SubscribeRequest's does (sendSubscribeResponse):
 	// the events the report carried are not owed again, and the engine
-	// reports from now on (review II, R2-P1-dr-req-06).
+	// reports from now on.
 	if latest, ok := latestEventNumber(report.EventReports); ok {
 		sub.PrimedEvents(latest)
 	}

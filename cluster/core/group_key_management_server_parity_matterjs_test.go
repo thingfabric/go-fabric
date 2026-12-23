@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/group-key-management/GroupKeyManagementServerTest.ts
-// at 862ad75f: the provisional Groupcast feature and GroupcastAdoption
+// at effbe2151: the provisional Groupcast feature and GroupcastAdoption
 // attribute, the key-count limit, and the multicast policy KeySetWrite
 // ignores and KeySetRead reports as PerGroupID.
 //
@@ -45,7 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The test's key material (GroupKeyManagementServerTest.ts:51-58).
+// The test's key material (GroupKeyManagementServerTest.ts:53-60).
 var (
 	gkmEpochKey0 = []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 	gkmEpochKey1 = []byte{0xd1, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}

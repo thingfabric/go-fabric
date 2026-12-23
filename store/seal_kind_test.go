@@ -22,13 +22,13 @@ func settingRow(t *testing.T, db *sql.DB, key string) (value string, sealed bool
 }
 
 // hostSecret is a key a host declares a secret: the store knows it only
-// by its kind (#50).
+// by its kind.
 const hostSecret store.SecretSetting = "host.signing_key"
 
-// TestHostSecretSettingIsSealed (#50): a host's SecretSetting is sealed by
-// a sealed store as the module's are — the row sealed, the value not in
-// it — read back opened, refused to a store without the sealer, and kept
-// as it is by a store without one on a database no sealer marked.
+// TestHostSecretSettingIsSealed: a host's SecretSetting is sealed by a
+// sealed store as the module's are — the row sealed, the value not in it —
+// read back opened, refused to a store without the sealer, and kept as it
+// is by a store without one on a database no sealer marked.
 func TestHostSecretSettingIsSealed(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -64,10 +64,10 @@ func TestHostSecretSettingIsSealed(t *testing.T) {
 	}
 }
 
-// TestSettingRowIsTheTruth (#50, A-E14b): a sealed row read through a
-// Setting is ErrSettingKind and never returned; a Setting written over it
-// — alone, in a SetSettings or a CreateSetting — is refused with nothing
-// changed; a SecretSetting a store without the sealer writes over it is
+// TestSettingRowIsTheTruth: a sealed row read through a Setting is
+// ErrSettingKind and never returned; a Setting written over it — alone,
+// in a SetSettings or a CreateSetting — is refused with nothing changed;
+// a SecretSetting a store without the sealer writes over it is
 // ErrNoSealer. The AAD still binds the key: a sealed value moved to
 // another key does not open.
 func TestSettingRowIsTheTruth(t *testing.T) {
@@ -114,13 +114,13 @@ func TestSettingRowIsTheTruth(t *testing.T) {
 	}
 }
 
-// TestSealingAnOldDatabaseWithClearSecrets (#50): a database a store
-// without a sealer wrote — a secret the store once sealed by name and a
-// host's secret, both in clear — opens under NewSealed: the first is
-// sealed by the upgrade step, the host's stays in clear and a
-// SecretSetting read of it is ErrUnseal, until its owner reads it as the
-// Setting it was and writes it back as the SecretSetting it is
-// (store.AdoptSecretSetting does it once).
+// TestSealingAnOldDatabaseWithClearSecrets: a database a store without a
+// sealer wrote — a secret the store once sealed by name and a host's
+// secret, both in clear — opens under NewSealed: the first is sealed by
+// the upgrade step, the host's stays in clear and a SecretSetting read
+// of it is ErrUnseal, until its owner reads it as the Setting it was and
+// writes it back as the SecretSetting it is (store.AdoptSecretSetting
+// does it once).
 func TestSealingAnOldDatabaseWithClearSecrets(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

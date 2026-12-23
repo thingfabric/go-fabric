@@ -3,7 +3,7 @@
 # Copyright (C) 2026 The go-fabric Authors.
 #
 # Extracts one specification level from one matter.js release tag into
-# parity/levels/<level>.json (concept v11 §C.5, brief S3 part 1).
+# parity/levels/<level>.json (ADR 0030 decision 5).
 #
 #   script/generate-level.sh <tag> <matterjs-clone> <out-dir>
 #
@@ -39,7 +39,7 @@ tmp="$out/.level-$tag.json.tmp"
 git -C "$matterjs" worktree add --quiet --detach "$wt" "$tag"
 # The exit trap removes the worktree and the extract's temporary files in
 # out/: a refusal after the extract (the tag check below, under set -e)
-# must not leave a .tmp in the tracked parity/levels (R2-P6-sup-2710).
+# must not leave a .tmp in the tracked parity/levels.
 cleanup() {
 	rm -f "$tmp" "$tmp.err"
 	git -C "$matterjs" worktree remove --force "$wt" || true

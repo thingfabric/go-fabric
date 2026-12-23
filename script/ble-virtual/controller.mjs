@@ -8,7 +8,7 @@
 // operational session. When this fails as well as our central, the virtual
 // stack is at fault, not go-fabric (the chiptool-control pattern).
 //
-// It ports parts of matter.js's controller example at the pin 0ceb202d,
+// It ports parts of matter.js's controller example at 0ceb202d,
 // examples/controller/src/ControllerNode.ts (CommissioningController,
 // discoveryCapabilities.ble, commissioning.wifiNetwork from
 // ble.wifi.ssid / ble.wifi.credentials). matter.js is Apache-2.0, as this

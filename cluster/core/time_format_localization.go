@@ -21,7 +21,7 @@ type TimeFormatLocalizationConfig struct {
 	// HourFormat is the hour format the node starts with: the host's
 	// detected one, or the one it persisted. Required: nil is refused
 	// with [ErrLocalizationConfig] — matter.js takes its detected hour
-	// format there, and detection is the host's (decision 358).
+	// format there, and detection is the host's.
 	HourFormat *tfldef.HourFormatEnum
 	// ActiveCalendarType is the calendar the node starts with: the
 	// host's detected one, or the one it persisted. nil is unset: the
@@ -60,8 +60,7 @@ type TimeFormatLocalizationConfig struct {
 // detected values are the host's here — matter.js's detectedHourFormat /
 // detectedCalendarType getters are override points (:44-96) — and arrive
 // as HourFormat and ActiveCalendarType. These rules depart, on the
-// principle of LocalizationConfiguration's (decisions 289, 296, 358, 359;
-// notes/parity/by_design.md
+// principle of LocalizationConfiguration's (notes/parity/by_design.md
 // BD-Matter-Localization-ConfiguredStartValueRefused): matter.js prefers
 // its detected calendar for an unset one when the list holds it (:34-35),
 // where the list's first is taken here; matter.js replaces a
@@ -77,14 +76,13 @@ type TimeFormatLocalizationConfig struct {
 // is CONSTRAINT_ERROR: the model constraint is "in
 // supportedCalendarTypes", enforced by matter.js's validator
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// effbe2151) — and
-// by the generated runtime before the sink sees the value
-// (specserver.Elements.ValidateWrite) — and
-// by connectedhomeip (src/app/clusters/time-format-localization-server/
-// TimeFormatLocalizationCluster.cpp WriteImpl TimeFormatLocalizationCluster.cpp:133-141,
-// IsSupportedCalendarType TimeFormatLocalizationCluster.cpp:30-52, at the harness pin
-// 043d5633caf595cf69465d9fe9ae69d58b729ab9). HourFormat takes any value
-// of its enum (TimeFormatLocalizationCluster.cpp:127-131).
+// effbe2151) — and by the generated runtime before the sink sees the value
+// (specserver.Elements.ValidateWrite) — and by connectedhomeip
+// (src/app/clusters/time-format-localization-server/TimeFormatLocalizationCluster.cpp
+// WriteImpl TimeFormatLocalizationCluster.cpp:133-141, IsSupportedCalendarType
+// TimeFormatLocalizationCluster.cpp:30-52, at the harness pin
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9). HourFormat takes any value of its
+// enum (TimeFormatLocalizationCluster.cpp:127-131).
 func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Server, error) {
 	if cfg.HourFormat == nil {
 		return nil, fmt.Errorf("%w: TimeFormatLocalization: no HourFormat", ErrLocalizationConfig)

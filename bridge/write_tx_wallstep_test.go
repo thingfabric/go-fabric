@@ -50,7 +50,7 @@ func (c *steppedClock) advance(elapsed, step time.Duration) {
 // measured on the monotonic reading. A forward wall step of more than
 // [writeTxTTL] between two chunks does not sweep the write's own
 // transaction, and after a backward step an abandoned write is swept once
-// writeTxTTL of monotonic time passed (review II, R2-C2-fsm-0350).
+// writeTxTTL of monotonic time passed.
 func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	t.Parallel()
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
@@ -81,7 +81,7 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 
 // TestTimedSweepIntervalIsMonotonic: the sweep of timed deadlines is
 // amortised on the monotonic reading; a backward wall step does not
-// postpone it (review II, R2-C2-fsm-0350).
+// postpone it.
 func TestTimedSweepIntervalIsMonotonic(t *testing.T) {
 	t.Parallel()
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
@@ -106,11 +106,11 @@ func (b *Bridge) sweepTimedDeadlines() int {
 // clock without one: its offset from the Unix epoch.
 func monoOf(t time.Time) time.Duration { return t.Sub(time.Unix(0, 0)) }
 
-// TestNoWallClockIntervalsInBridge is the standing guard of
-// R2-C2-fsm-0350's class: an interval kept as Unix nanoseconds and
-// compared with time.Unix(0, …) loses the monotonic reading, so a
-// wall-clock step moves it. The package's intervals use
-// [clock.MonotonicOf] or a time.Time that keeps its reading.
+// TestNoWallClockIntervalsInBridge is a standing guard: an interval
+// kept as Unix nanoseconds and compared with time.Unix(0, …) loses the
+// monotonic reading, so a wall-clock step moves it. The package's
+// intervals use [clock.MonotonicOf] or a time.Time that keeps its
+// reading.
 func TestNoWallClockIntervalsInBridge(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")

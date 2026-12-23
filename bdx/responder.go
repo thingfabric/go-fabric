@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/bdx/BdxSession.ts (matter.js) — pin lifts are followed function by function.
+
 package bdx
 
 import (
@@ -69,8 +71,9 @@ type SinkStorage interface {
 // messages and files the peer may use.
 type ScopeConfig struct {
 	// AllowedInitMessages lists the messages by which the peer may open a
-	// transfer. An empty list is a read-only scope, [MessageReceiveInit] alone
-	// (BdxProtocol.ts:355-362, default :204).
+	// transfer. nil is a read-only scope, [MessageReceiveInit] alone; an
+	// empty list that is not nil allows none (BdxProtocol.ts:355-362, default
+	// :204).
 	AllowedInitMessages []MessageType
 	// FileDesignators, unless nil, is the list a requested file has to be on,
 	// in the form of [FileDesignator.Text]; the answer to any other is
@@ -214,8 +217,7 @@ func (r *Responder) mrpDelayFor(cfg ScopeConfig) *time.Duration {
 	return r.mrpDelay
 }
 
-// sessionClock is the clock a session is built with, read under mu
-// (review II, R2-C2-conc-1905).
+// sessionClock is the clock a session is built with, read under mu.
 func (r *Responder) sessionClock() clock.Clock {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -721,7 +723,7 @@ func (s *ServerSession) OnCancelled(fn func(ctx context.Context)) {
 }
 
 // OnClosed registers fn for the session's end, success or not
-// (BdxSession.closed, BdxSession.ts:235-237).
+// (BdxSession.closed, BdxSession.ts:242-244).
 func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 	s.onClosed.Add(func(ctx context.Context, _ struct{}) { fn(ctx) })
 }

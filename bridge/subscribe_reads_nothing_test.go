@@ -5,12 +5,11 @@ package bridge
 
 // White-box tests for Bridge.subjectReadsNothing (subscribe.go), the
 // decision that ends a subscription whose subject may read none of its
-// paths (review II, R2-P3-admin-03, owner decision 53): it is reached on
-// two consecutive observations of one unchanged ACL, a path that does not
-// exist is no refusal, a failed read of the ACL decides nothing, and the
-// walk over the paths runs only when the fabric's ACL or the served
-// topology changed since the subscription last passed it (review II,
-// R2-P3-dr-dev-01, -04, -05, -06).
+// paths: it is reached on two consecutive observations of one unchanged
+// ACL, a path that does not exist is no refusal, a failed read of the ACL
+// decides nothing, and the walk over the paths runs only when the
+// fabric's ACL or the served topology changed since the subscription last
+// passed it.
 
 import (
 	"context"
@@ -280,8 +279,7 @@ func (c *countingLevel) MatterDescribe() contract.ClusterDescription {
 // paths the node serves, not the count of reassemblies: a host that
 // reassembles an unchanged topology between two observations does not keep
 // a subject that reads nothing subscribed, and a reassembly that makes one
-// more of the subscription's paths served starts the count again (review
-// II, R2-P3-rr-dev-03).
+// more of the subscription's paths served starts the count again.
 func TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly(t *testing.T) {
 	t.Parallel()
 	t.Run("an unchanged topology", func(t *testing.T) {

@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestValidateRefusesBasicInformationBeyondItsConstraint (review II,
-// R2-P6-api-2407, decision 201): Config.Validate refuses each
-// BasicInformation string one byte beyond the maximum length of its
-// attribute's constraint in the generated definition, with
-// ErrInvalidConfig naming the attribute; the maximum itself is valid.
+// TestValidateRefusesBasicInformationBeyondItsConstraint:
+// Config.Validate refuses each BasicInformation string one byte beyond
+// the maximum length of its attribute's constraint in the generated
+// definition, with ErrInvalidConfig naming the attribute; the maximum
+// itself is valid.
 func TestValidateRefusesBasicInformationBeyondItsConstraint(t *testing.T) {
 	t.Parallel()
 	for attr, set := range map[uint32]func(*node.BasicInformation, string){

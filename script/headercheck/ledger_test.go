@@ -208,6 +208,49 @@ func TestLedgerStates(t *testing.T) {
 	check()
 }
 
+// TestHalfRead: a row that says that a part of its file was not read leaves the
+// file open, in each of the three records of reads.
+func TestHalfRead(t *testing.T) {
+	t.Parallel()
+	for reason, half := range map[string]bool{
+		"lines 1-9; load and store not compared":                               true,
+		"lines 1-9; the table was never read":                                  true,
+		"lines 1-9; not yet been read, the rest is own":                        true,
+		"lines 1-9, the table unread":                                          true,
+		"lines 1-9: the names are the protocol's, read whole":                  false,
+		"lines 1-9: the steps do not follow it":                                false,
+		"lines 1-9: a value that cannot be read is an error there, a nil here": false,
+	} {
+		for _, file := range []string{fileheader.ReadsFile, fileheader.DecidedFile, fileheader.ComparedFile} {
+			root := t.TempDir()
+			for _, name := range []string{fileheader.ReadsFile, fileheader.DecidedFile, fileheader.ComparedFile} {
+				text := "# path\tnot read\n"
+				if name == file {
+					text += "a/x.go\tkey\t" + reason + "\n"
+				}
+				p := filepath.Join(root, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := readHalfRead(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, found := got["a/x.go"]; found != half || len(got) > 1 {
+				t.Errorf("%s: %q: %v, want found %v", file, reason, got, half)
+			}
+		}
+	}
+	cell, err := (&standing{halfRead: map[string]string{"a/x.go": "why"}}).classCell("a/x.go")
+	if err != nil || cell.state != open {
+		t.Errorf("the cell is %v, %v", cell, err)
+	}
+}
+
 // TestParallelsEndToEnd: a file closely parallel to a source file has its row
 // in the record, and a new one a declaration or a read.
 func TestParallelsEndToEnd(t *testing.T) {
@@ -246,14 +289,19 @@ func TestParallelsEndToEnd(t *testing.T) {
 	run("a new pair", overlapMode{}, "the measured pairs of a/p.go are", undeclared)
 	run("recorded", overlapMode{update: true}, undeclared)
 	raw, err := os.ReadFile(filepath.Join(root, parallelFile))
-	if err != nil || !strings.Contains(string(raw), "a/p.go\tmatter.js\tpackages/x/src/P.ts\tnames\n") {
+	if err != nil || !strings.Contains(string(raw), "a/p.go\tmatter.js\tpackages/x/src/P.ts\tnames, order\n") {
 		t.Fatalf("the record is %q (%v)", raw, err)
 	}
 	file("// Structure: parallel to packages/x/src/P.ts (matter.js) — pin lifts are followed function by function.\n\n")
 	run("declared", overlapMode{})
 	file("")
 	text := goHead + "package a\n\n// See matter.js P." + "ts:1.\n\n" + src.String()
-	put(fileheader.ReadsFile, "a/p.go\t"+fileheader.CodeHash("a/p.go", []byte(text))+"\town\tmatter.js\tpackages/x/src/P.ts\twhole\tthe names are the commands of the cluster\n")
+	read := func(why string) {
+		put(fileheader.ReadsFile, "a/p.go\t"+fileheader.CodeHash("a/p.go", []byte(text))+"\town\tmatter.js\tpackages/x/src/P.ts\twhole\t"+why+"\n")
+	}
+	read("the names are the commands of the cluster") // of which source file, for the order
+	run("read, the source file not named", overlapMode{}, undeclared)
+	read("P.ts: the names are the commands of the cluster")
 	run("read", overlapMode{})
 	put(fileheader.ReadsFile, "")
 	put("a/p.go", goHead+"package a\n")

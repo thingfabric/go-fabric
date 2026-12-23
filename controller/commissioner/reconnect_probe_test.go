@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package commissioner
 
@@ -356,15 +356,15 @@ func interfacesReportFor(t *testing.T, ifaces []gendiag.NetworkInterface, proven
 	return r
 }
 
-// TestReconnectProbeBoundsReportedAddresses (review II, R2-P0-bound-E01):
-// the probe takes what one NetworkInterfaces attribute may hold and no
-// more — 8 interfaces of 8 IPv6 and 4 IPv4 addresses, the numbers of the
-// generated definition, which peer.MaxHintedAddresses multiplies out. A
-// device that lists more interfaces (connectedhomeip encodes its whole
-// interface list, GeneralDiagnosticsCluster.cpp:437-446 at 043d5633) has
-// its first 8 usable ones taken (TestReconnectProbeJudgesBeforeItBounds);
-// an interface with more addresses than its lists allow does not decode,
-// and the attribute is left out.
+// TestReconnectProbeBoundsReportedAddresses: the probe takes what one
+// NetworkInterfaces attribute may hold and no more — 8 interfaces of 8
+// IPv6 and 4 IPv4 addresses, the numbers of the generated definition,
+// which peer.MaxHintedAddresses multiplies out. A device that lists more
+// interfaces (connectedhomeip encodes its whole interface list,
+// GeneralDiagnosticsCluster.cpp:437-446 at 043d5633) has its first 8
+// usable ones taken (TestReconnectProbeJudgesBeforeItBounds); an
+// interface with more addresses than its lists allow does not decode, and
+// the attribute is left out.
 func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 	t.Parallel()
 	def := gendiag.Definition.Attribute(gendiag.AttrNetworkInterfaces)
@@ -423,13 +423,13 @@ func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 	}
 }
 
-// TestReconnectProbeJudgesBeforeItBounds (review II, R2-P0-rv-C08): the
-// interface bound counts interfaces the connection can use — operational,
-// with an address that is routable and not mesh-local — before any other,
-// so a device that lists more than 8 interfaces (connectedhomeip encodes
-// its platform's whole list, GeneralDiagnosticsCluster.cpp:437-446 at
-// 043d5633), loopback and virtual ones among them, does not lose its
-// routable one to its position in the list.
+// TestReconnectProbeJudgesBeforeItBounds: the interface bound counts
+// interfaces the connection can use — operational, with an address that
+// is routable and not mesh-local — before any other, so a device that
+// lists more than 8 interfaces (connectedhomeip encodes its platform's
+// whole list, GeneralDiagnosticsCluster.cpp:437-446 at 043d5633),
+// loopback and virtual ones among them, does not lose its routable one to
+// its position in the list.
 func TestReconnectProbeJudgesBeforeItBounds(t *testing.T) {
 	t.Parallel()
 	const proven = "fd00::2" // deviceAddr, the commissioning session's
@@ -556,11 +556,10 @@ func TestReconnectProbeJudgesBeforeItBounds(t *testing.T) {
 	})
 }
 
-// TestReconnectProbeRoutableIsUnicast (review II, R2-P0-bound-E01): what
-// is not a unicast address of another host is not handed to the
-// connection — beside link-local, loopback, unspecified and multicast,
-// the IPv4 limited broadcast with the reserved range around it and IPv4
-// "this network".
+// TestReconnectProbeRoutableIsUnicast: what is not a unicast address of
+// another host is not handed to the connection — beside link-local,
+// loopback, unspecified and multicast, the IPv4 limited broadcast with
+// the reserved range around it and IPv4 "this network".
 func TestReconnectProbeRoutableIsUnicast(t *testing.T) {
 	t.Parallel()
 	r := interfacesReport(t, []gendiag.NetworkInterface{iface(gendiag.InterfaceTypeWiFi, true,
@@ -572,9 +571,9 @@ func TestReconnectProbeRoutableIsUnicast(t *testing.T) {
 	}
 }
 
-// TestRoutableAddr holds routableAddr's classes one by one (review II,
-// item 5): net/netip's where it has them, RFC 1122 §3.2.1.3 for 0.0.0.0/8
-// and RFC 1112 §4 for 240.0.0.0/4.
+// TestRoutableAddr holds routableAddr's classes one by one: net/netip's
+// where it has them, RFC 1122 §3.2.1.3 for 0.0.0.0/8 and RFC 1112 §4 for
+// 240.0.0.0/4.
 func TestRoutableAddr(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -643,9 +642,8 @@ func TestReconnectProbeFailureNamesReport(t *testing.T) {
 
 // TestReconnectProbeStateIsData (#831): the last probe's state is the
 // step's data — the Thread role, the channel, the routable addresses and the
-// number of the mesh-local ones — so the
-// diagnosis reads a Leader without a routable address from data, not
-// from its words.
+// number of the mesh-local ones — so the diagnosis reads a Leader without a
+// routable address from data, not from its words.
 func TestReconnectProbeStateIsData(t *testing.T) {
 	t.Parallel()
 	dev := &probedDevice{states: []probeState{{

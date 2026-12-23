@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package im
 
-// A mandatory IM field that is absent is InvalidAction (review 2026-11
-// W2-wire-04): matter.js packages/types/src/tlv/TlvObject.ts:261 throws
+// A mandatory IM field that is absent is InvalidAction: matter.js
+// packages/types/src/tlv/TlvObject.ts:261 throws
 // ValidationMandatoryFieldMissingError for a TlvField, chip's parsers
 // return CHIP_END_OF_TLV and src/app/ReadHandler.cpp:208-214 answers it
 // InvalidAction.

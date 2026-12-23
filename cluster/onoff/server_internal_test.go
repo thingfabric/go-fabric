@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package onoff
 
@@ -51,8 +51,8 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	var st state
 	_ = s.queued(false, func() error {
 		s.timedOn.running, s.delayedOff.running = true, true
-		s.timedOnTick(context.Background())
-		s.delayedOffTick(context.Background())
+		s.timedOnTick(context.Background(), 1)
+		s.delayedOffTick(context.Background(), 1)
 		running = s.timedOn.running || s.delayedOff.running
 		st = s.load()
 		return nil

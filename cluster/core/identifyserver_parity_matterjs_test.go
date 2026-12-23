@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
-// at 862ad75f, its lines here at effbe2151: TriggerEffect support on an endpoint, following its device
+// at effbe2151: TriggerEffect support on an endpoint, following its device
 // type's requirement, its withdrawal and its explicit enablement.
 //
 // matter.js adds the device to a MockServerNode and invokes over a mocked

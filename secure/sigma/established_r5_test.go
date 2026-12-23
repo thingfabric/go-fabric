@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-// TestProcessSigma3EstablishedReturnsTheStepsSession (R5-sec-5101): the
-// Sigma3 that finishes the handshake returns its session as a value of its
-// own — the keys, ids, peer and record material the accessors report at
-// that step, copies a caller may keep — and the accepted retransmission of
-// that Sigma3 returns none, with [ErrSigma3Retransmitted].
+// TestProcessSigma3EstablishedReturnsTheStepsSession: the Sigma3 that
+// finishes the handshake returns its session as a value of its own — the
+// keys, ids, peer and record material the accessors report at that step,
+// copies a caller may keep — and the accepted retransmission of that
+// Sigma3 returns none, with [ErrSigma3Retransmitted].
 func TestProcessSigma3EstablishedReturnsTheStepsSession(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
@@ -57,11 +57,11 @@ func TestProcessSigma3EstablishedReturnsTheStepsSession(t *testing.T) {
 	}
 }
 
-// TestSigma3RetransmissionIsTheSentinelAndChangesNothing (review finding
-// #73): every repeat of the bytes of the Sigma3 that finished the handshake
-// is accepted with [ErrSigma3Retransmitted] and no session value — not as a
-// success with none — and leaves the finished handshake as it was, so a
-// caller acknowledges each repeat again and installs nothing.
+// TestSigma3RetransmissionIsTheSentinelAndChangesNothing: every repeat of
+// the bytes of the Sigma3 that finished the handshake is accepted with
+// [ErrSigma3Retransmitted] and no session value — not as a success with
+// none — and leaves the finished handshake as it was, so a caller
+// acknowledges each repeat again and installs nothing.
 func TestSigma3RetransmissionIsTheSentinelAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)

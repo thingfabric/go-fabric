@@ -46,8 +46,7 @@ type Context struct {
 	Store PAAStore
 	// Clock is the current time a DAC past its notAfter is judged at (an
 	// error finding, [CertificateExpired]); nil judges no certificate at
-	// the current time. Go only, ahead of matter.js (review II,
-	// R2-P6-par-1805, owner decision 193; see the package doc).
+	// the current time. Go only, ahead of matter.js (see the package doc).
 	Clock clock.Clock
 }
 
@@ -84,8 +83,8 @@ type Result struct {
 	//
 	// Both are Go only: a store that accepts test certificates raises no
 	// finding for either, and the test keys are public, so the commissioner
-	// records the attested pair only when both are false (review II,
-	// R2-P6-sec-1803, owner decision 214). The findings stay matter.js's.
+	// records the attested pair only when both are false. The findings stay
+	// matter.js's.
 	TestCDSigner bool
 }
 
@@ -177,8 +176,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// carries a ProductID, a PAI ProductID is the DAC's, and the DAC has
 	// not expired at the Context's clock. Each is an error finding, not a
 	// hard failure, so the policy decides and the attested pair is
-	// withheld (review II, R2-P6-par-1804, R2-P6-par-1805, owner decision
-	// 193; ahead of matter.js).
+	// withheld (ahead of matter.js).
 	*findings = append(*findings, deviceCertificateFindings(vc.Clock, dac, pai)...)
 
 	// === DCL-dependent checks (only with a store), DAV:355 ===
@@ -386,7 +384,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	// Step 5: revocation of the DAC, then the PAI, keyed by (AKID, serial,
 	// issuer DN) (DAV:477-498). A store with no revocation information
 	// says so by embedding NoRevocationCheck. "Not revoked" counts only
-	// from a lookup ctx did not end, whatever the store answered (E7).
+	// from a lookup ctx did not end, whatever the store answered.
 	revoked, err := store.IsRevoked(ctx, dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), dac.x509.RawIssuer)
 	if err == nil && !revoked {
 		err = ctx.Err()
@@ -439,9 +437,9 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	case CertificationOfficial:
 	}
 
-	// The declaration's vendor id is BasicInformation's VendorID, and its
-	// product ids include BasicInformation's ProductID: an error finding
-	// for each that is not so, not a hard failure, also when the device did not
+	// The declaration's vendor id is held against BasicInformation's
+	// VendorID and its list of product ids against the ProductID (Core
+	// §6.2.3.1): an error finding each, not a hard failure, also when the device did not
 	// report the value, so the policy decides and the checks after them
 	// still run. Mirrors matter.js
 	// packages/protocol/src/certificate/DeviceAttestationValidator.ts:

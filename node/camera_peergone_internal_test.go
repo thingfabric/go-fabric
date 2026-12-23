@@ -3,11 +3,11 @@
 
 package node
 
-// #590 item 2 (owner decisions 611, 612): a camera's WebRTC sessions of a
-// requestor end when the node has proven the requestor lost — an exchange
-// it opened went unanswered — and holds no session with it in either
-// stack; every other close (the idle reaper's cause, a TCP eviction, the
-// peer's CloseSession) ends nothing.
+// #590 item 2: a camera's WebRTC sessions of a requestor end when the
+// node has proven the requestor lost — an exchange it opened went
+// unanswered — and holds no session with it in either stack; every other
+// close (the idle reaper's cause, a TCP eviction, the peer's
+// CloseSession) ends nothing.
 
 import (
 	"context"
@@ -395,12 +395,12 @@ func TestCameraPeerLossWaitsForACommandInFlight(t *testing.T) {
 	}
 }
 
-// TestCameraNewSessionWhilePeerGoneWaitsCancels (fable-diff-h13 N1, owner
-// decision 632): a command holds the provider when A is lost; the queue
-// passes the provider's turn and waits on the provider's serialisation;
-// A establishes a new CASE session during that wait. The check of "no
-// session in either stack" runs under the serialisation, after the
-// command, so it sees A's new session and A's WebRTC sessions stay.
+// TestCameraNewSessionWhilePeerGoneWaitsCancels: a command holds the
+// provider when A is lost; the queue passes the provider's turn and waits
+// on the provider's serialisation; A establishes a new CASE session
+// during that wait. The check of "no session in either stack" runs under
+// the serialisation, after the command, so it sees A's new session and
+// A's WebRTC sessions stay.
 func TestCameraNewSessionWhilePeerGoneWaitsCancels(t *testing.T) {
 	t.Parallel()
 	g := newPGNode(t)
@@ -484,10 +484,10 @@ func TestCameraFabricRemovalEndsOnce(t *testing.T) {
 	}
 }
 
-// TestCameraPeerLossWithoutSessionsLogsNothing (review II, R5-doc-5304):
-// a lost pair the camera holds no session of ends nothing and logs no
-// matter.camera.peer_gone at Info, though the provider ran; a lost pair
-// with sessions logs it once, naming how many ended.
+// TestCameraPeerLossWithoutSessionsLogsNothing: a lost pair the camera
+// holds no session of ends nothing and logs no matter.camera.peer_gone
+// at Info, though the provider ran; a lost pair with sessions logs it
+// once, naming how many ended.
 func TestCameraPeerLossWithoutSessionsLogsNothing(t *testing.T) {
 	t.Parallel()
 	logs := &recordedLogs{}

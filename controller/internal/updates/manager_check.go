@@ -38,16 +38,15 @@ func (m *Manager) validatePeerDetails(p exchange.PeerAddress, version uint32, vi
 
 // noteAttestedIdentity logs, as one Warn line, a QueryImage whose vendor
 // and product id differ from the ids the node's attestation validated when
-// it was commissioned (client.Record.AttestedVendorID/AttestedProductID,
-// review II decision 105). A query the manager answers carries the node's
-// BasicInformation ids, so the line means the node reports another
-// identity than the one its Certification Declaration was checked
-// against. Nothing is refused on it. A node whose attested ids are
-// unknown is not judged. A white-label product is not flagged for its
-// DAC's ids: the attested ids are its BasicInformation ones, which the
-// declaration lists. A product id the same declaration also lists, other
-// than the attested one, is flagged: the declaration's product list is not
-// kept.
+// it was commissioned (client.Record.AttestedVendorID/AttestedProductID).
+// A query the manager answers carries the node's BasicInformation ids, so
+// the line means the node reports another identity than the one its
+// Certification Declaration was checked against. Nothing is refused on it.
+// A node whose attested ids are unknown is not judged. A white-label
+// product is not flagged for its DAC's ids: the attested ids are its
+// BasicInformation ones, which the declaration lists. A product id the
+// same declaration also lists, other than the attested one, is flagged:
+// the declaration's product list is not kept.
 func (m *Manager) noteAttestedIdentity(p exchange.PeerAddress, rec client.Record, vid datatype.VendorID, pid uint16) {
 	av, ap := rec.AttestedVendorID, rec.AttestedProductID
 	if av == nil || ap == nil || (*av == vid && *ap == pid) {
@@ -313,8 +312,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 // (SoftwareUpdateManager.ts:312-342 at effbe2151) and #dequeueIfGone
 // (SoftwareUpdateManager.ts:1342-1353 at effbe2151). A check of every node
 // runs it, so what a node that left the registry without NodeDeleted
-// leaves behind lasts until the next check or queue run (review II,
-// R2-P6-bound-1914).
+// leaves behind lasts until the next check or queue run.
 func (m *Manager) forgetGone() {
 	m.mu.Lock()
 	gone := m.readPresenceLocked()
@@ -423,9 +421,9 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		m.touchLocked(t.peer)
 		if m.suppress {
 			// The check began unsuppressed (suppressed above), so this is
-			// Close: the withdrawal's pending event and knownKept.dirty may stay
-			// behind, harmless, since the closed observers drop every later
-			// event and knownKept.takeSaveLocked saves nothing once closed.
+			// Close: the withdrawal's pending event may stay behind, as the closed
+			// observers drop every later one, and what changed is saved once Close
+			// has waited for this check (knownKept.saveLast).
 			m.mu.Unlock()
 			break
 		}

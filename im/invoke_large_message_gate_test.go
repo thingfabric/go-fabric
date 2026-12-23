@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
-// The Large Message gate of the invoke path (review II, R2-P4-imwrite-01 =
-// F-db021da0-29): a command with the Large Message quality ("L") on a
-// session that carries no large messages answers InvalidTransportType for
-// its concrete path and is left out of a wildcard path's targets — matter.js
+// The Large Message gate of the invoke path: a command with the Large
+// Message quality ("L") on a session that carries no large messages answers
+// InvalidTransportType for its concrete path and is left out of a wildcard
+// path's targets — matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285 and
 // :378-386 at effbe2151, connectedhomeip CheckCommandFlags
 // (src/app/InteractionModelEngine.cpp:1886-1895 at 043d5633). No matter.js
@@ -181,9 +181,9 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 // TestGroupInvokeLeavesALargeMessageCommandOut: a group session carries no
 // large messages, so a group invoke of a Large Message command runs on no
 // member endpoint, after the authority check; a command without the
-// quality runs on every member (review II, Fable P-1; matter.js runs a
-// group invoke through the wildcard expansion, CommandInvokeResponse.ts
-// :136-160 at effbe2151, and #wildcardTargetOf leaves it out, :384-386).
+// quality runs on every member (matter.js runs a group invoke through the
+// wildcard expansion, CommandInvokeResponse.ts :136-160 at effbe2151, and
+// #wildcardTargetOf leaves it out, :384-386).
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}

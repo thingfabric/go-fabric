@@ -127,13 +127,12 @@ type Result struct {
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
 	// (src/app/CommandSender.cpp:526-530 at 043d5633), as matter.js copies
-	// it into its result (ClientInteraction.ts:596-600 at effbe2151)
-	// (review II, R2-P6-wire-2153).
+	// it into its result (ClientInteraction.ts:596-600 at effbe2151).
 	Path im.ConcreteCommandPath
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
 	// went in a batch that failed: the batch's error, and no answer — its
 	// Status and fields mean nothing. A Result with Err nil is the peer's
-	// answer (review #144).
+	// answer.
 	Err error
 }
 
@@ -174,7 +173,7 @@ type Result struct {
 //
 // With a tracer the invoke is a matter.im.invoke client span; a batched
 // one leaves the exchange's attributes off, as its exchange carries other
-// callers' commands too (concept v16 §E).
+// callers' commands too.
 func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (_ Result, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMInvoke, contract.SpanClient)
 	defer func() { endClient(sp, err) }()
@@ -308,7 +307,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	// matter.js packages/protocol/src/action/request/Invoke.ts:118
 	// (timedRequest = !!options.timed || !!timeout) and :140-143
 	// (timedRequest ||= !!cmdData.timed, cmdData.timed from
-	// effectiveAccess.timed, :229) (W4-ctlim-02).
+	// effectiveAccess.timed, :229).
 	timed := opts.timedFor(invokes...)
 	if sp.Recording() {
 		sp.SetAttributes(slog.Bool(contract.TraceTimed, timed))
@@ -425,8 +424,8 @@ func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error)
 //
 // A negative timeout is [ErrMalformedRequest] before anything is sent: the
 // TimedRequest's field is unsigned, and the conversion would wrap it to a
-// window of about a minute (review II, R2-P6-err-2154). Every timed write
-// and invoke comes through here.
+// window of about a minute. Every timed write and invoke comes through
+// here.
 func (m *messenger) timed(ctx context.Context, timeout time.Duration) error {
 	if timeout < 0 {
 		return fmt.Errorf("%w: TimedTimeout %v is negative", ErrMalformedRequest, timeout)

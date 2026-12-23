@@ -4,10 +4,9 @@
 package operational
 
 // Ports of matter.js at effbe2151 for the CASE responder's establishing
-// session on the device side (#4882; findings F-b25ed960-23): the
-// establishing cases of packages/protocol/test/session/SessionManagerTest.ts
-// (describe "session supersession", the rows without supersession, which is
-// P2b-B's) and the device-side rows of
+// session on the device side (#4882): the establishing cases of
+// packages/protocol/test/session/SessionManagerTest.ts (describe "session
+// supersession", the rows without supersession) and the device-side rows of
 // packages/node/test/node/SessionViewsTest.ts that this table answers. The
 // controller's table has its own ports in client/exchange.
 

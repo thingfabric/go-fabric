@@ -36,8 +36,7 @@ import (
 //
 // The context a sender receives ends when the engine does — with ctx or
 // with [Manager.Stop] — so a report that waits on its peer can end its
-// wait instead of holding Stop for the length of it (review II,
-// W2-conc-06).
+// wait instead of holding Stop for the length of it.
 //
 // The ticker rests (internal/restticker) until the first subscription has
 // something due, and without a subscription until one is admitted
@@ -105,8 +104,7 @@ func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 	send := m.reportSender()
 	if send == nil {
 		// Nothing is drained without a way to send it: what the
-		// subscriptions owe stays with them for the sender set next
-		// (review II, R2-P6-api-0508).
+		// subscriptions owe stays with them for the sender set next.
 		if m.Active() > 0 {
 			m.logNoSenderOnce("ongoing")
 		}
@@ -149,7 +147,7 @@ func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 // change or send interval; the deferred bookkeeping of the goroutine
 // (endReport, the inflight count, the wait groups)
 // runs after it as on a normal return. Without it, the panic ended the
-// process (review II, phase 8 decision 694).
+// process.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
 // :530-532 at effbe2151: #triggerSendUpdate ends #sendUpdate's promise in
@@ -188,12 +186,13 @@ func (m *Manager) recoverReport(sub *Subscription) {
 // #sendUpdateMessage once). When to send is [Subscription.drainDue]'s.
 // The keep-alive, when the send interval has elapsed, rides in the same
 // [Report]. The send interval is the matter.js-style cadence of
-// [Subscription.sendIntervalLocked], not MaxIntervalCeiling: Apple Home's
-// MTRDevice and chip-tool's ReadClient both drop a subscription on a
-// timer that fires well before the ceiling.
+// [Subscription.sendIntervalLocked], not MaxIntervalCeiling: connectedhomeip's
+// ReadClient ends a subscription it has heard nothing of for the MaxInterval
+// and one round trip (src/app/ReadClient.cpp:1048-1084 at 043d5633), so a
+// report sent only at the ceiling leaves no time for a retransmission.
 //
 // A pass whose data the sender finds is not for this subscriber is a report all
-// the same (review II, R2-P0-rv-A03; owner decision 169).
+// the same.
 func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Time, send ReportSender) func() {
 	work, due := sub.drainDue(now, m.eventSourceOf(), false)
 	if !due {

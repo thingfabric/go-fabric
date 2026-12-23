@@ -16,14 +16,14 @@ import (
 // from (cluster/core otaScope, matter.js ScopedStorage.ts:14).
 const otaBDXScope = "ota"
 
-// otaRecorder is the node's ota recorder (concept v14 §H row `ota`,
-// brief diagreport E): one book for the node as a requestor — its
-// queries with the provider's answers, its download attempts with their
-// BDX status and bytes, its UpdateState transitions and events — and one
-// for the node's own provider — per requestor the answers with the
-// reason the provider decided them, the BDX transfers it served and the
-// applies. A book cuts a report when an update attempt ends; the cut
-// runs on the recorder's queue, never on the protocol's goroutine.
+// otaRecorder is the node's ota recorder: one book for the node as a
+// requestor — its queries with the provider's answers, its download
+// attempts with their BDX status and bytes, its UpdateState transitions
+// and events — and one for the node's own provider — per requestor the
+// answers with the reason the provider decided them, the BDX transfers
+// it served and the applies. A book cuts a report when an update attempt
+// ends; the cut runs on the recorder's queue, never on the protocol's
+// goroutine.
 type otaRecorder struct {
 	n     *Node
 	keep  *diagrecord.Keeper

@@ -16,10 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestMatterCloseStopsTheCountdownThrottle (R2-P6-conc-1506): the
-// bridge's MatterClose disarms the CountdownTime throttle's deferred
-// report, the server's one timer, so nothing is reported after the server
-// left the topology.
+// TestMatterCloseStopsTheCountdownThrottle: the bridge's MatterClose
+// disarms the CountdownTime throttle's deferred report, the server's one
+// timer, so nothing is reported after the server left the topology.
 func TestMatterCloseStopsTheCountdownThrottle(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(5000, 0))

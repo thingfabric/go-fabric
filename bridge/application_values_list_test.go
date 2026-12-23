@@ -82,7 +82,7 @@ func TestAPlainEnumListIsAnArray(t *testing.T) {
 	if got, _ := callAttributeWriter(im.AttributeValue{Value: []flag{true}}).Bytes(); len(got) < 2 || got[0] != 0x16 {
 		t.Fatalf("[]flag = %x, want an array", got)
 	}
-	// A list of a type no rule covers is unencodable (E6), not a null.
+	// A list of a type no rule covers is unencodable, not a null.
 	if err := defaultAttributeValueWriter(tlv.NewEncoder(), tlv.AnonymousTag(), im.AttributeValue{Value: []struct{}{{}}}); !errors.Is(err, im.ErrUnencodableValue) {
 		t.Fatalf("[]struct{}: %v, want ErrUnencodableValue (no rule)", err)
 	}

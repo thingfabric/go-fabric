@@ -105,11 +105,10 @@ func appendAADPart(b, p []byte) []byte {
 }
 
 // metadataKeySealCanary is the reserved matter_client_metadata row that
-// marks a sealed registry, its seal canary (decision 194, the shape of
-// store's decision 130): one known value sealed under the sealer in the
-// row's data column (migration v3), with the aad of that row. The first
-// [NewSealed] writes it, NewSealed opens it first, [Reseal] moves it last.
-// The row's value is 1.
+// marks a sealed registry, its seal canary (as the node store's): one
+// known value sealed under the sealer in the row's data column (migration
+// v3), with the aad of that row. The first [NewSealed] writes it,
+// NewSealed opens it first, [Reseal] moves it last. The row's value is 1.
 const metadataKeySealCanary = "sqlstore.seal_canary"
 
 // sealCanaryPlain is the canary's value before sealing.
@@ -282,10 +281,9 @@ func checkSchema(ctx context.Context, q querier, op string) error {
 // replaced may remain in the file's free pages, its -wal or a kept
 // -journal until a [store.Scrub] of the file finishes — a full disk or a
 // reader holding the -wal stops one. [NewSealed] retries the scrub on
-// every open while it is owed and opens the store either way (decision
-// 132, as [store.Store.ScrubOwed]); a host that wants to fail closed
-// checks ScrubOwed after NewSealed and stops, and one that does not logs
-// it.
+// every open while it is owed and opens the store either way (as
+// [store.Store.ScrubOwed]); a host that wants to fail closed checks
+// ScrubOwed after NewSealed and stops, and one that does not logs it.
 func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {
 	var owed int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_metadata WHERE key = ?`, metadataKeySealScrubOwed).Scan(&owed); err != nil {
@@ -300,12 +298,12 @@ func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {
 // and sealed under next, the canary last; then the [store.Scrub] that
 // removes the values sealed under old from the file, with the mark of an
 // owed scrub until it finished — [store.Reseal]'s shape on the registry's
-// tables (decision 195). A wrong old key or a value that does not open
-// under it is [store.ErrUnseal], and so is a secret value in clear (the
-// host opens the registry with [NewSealed] under old first, which seals
-// it); either leaves the registry as it was. A registry the release before
-// schema v3 sealed carries no canary: every sealed value opening under old
-// is the key check, and Reseal marks it. Every error after the commit is
+// tables. A wrong old key or a value that does not open under it is
+// [store.ErrUnseal], and so is a secret value in clear (the host opens the
+// registry with [NewSealed] under old first, which seals it); either
+// leaves the registry as it was. A registry the release before schema v3
+// sealed carries no canary: every sealed value opening under old is the
+// key check, and Reseal marks it. Every error after the commit is
 // [store.ErrScrubIncomplete]: the values are sealed under next, the scrub
 // stays marked as owed ([Store.ScrubOwed]) and the next NewSealed runs it
 // again.

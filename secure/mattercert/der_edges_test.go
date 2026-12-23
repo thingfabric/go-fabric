@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Copyright 2019 Google LLC, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package mattercert
 
@@ -185,8 +185,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	}{
 		{"trailing byte", append(slices.Clone(rcac), 0), "not a DER certificate", ErrMalformed},
 		// The version [0] holds an INTEGER with content (matter.js
-		// Certificate.ts:698-706, derUnsignedInteger :399-406 at effbe2151;
-		// review II, R2-P6-par-3208).
+		// Certificate.ts:698-706, derUnsignedInteger :399-406 at effbe2151).
 		{"version not an INTEGER", withVersion(derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{2})), "invalid certificate version structure", ErrMalformed},
 		{"version empty", withVersion(nil), "invalid certificate version structure", ErrMalformed},
 		{"version an INTEGER without content", withVersion([]byte{0x02, 0x00}), "INTEGER without content", ErrMalformed},
@@ -231,14 +230,13 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"signature not a bit string", derSeq(t, p.tbs(t), p.alg, derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1})), "signature: ", ErrMalformed},
 		{"signature not an ECDSA-Sig-Value", derSeq(t, p.tbs(t), p.alg, derMust(t, asn1.BitString{Bytes: []byte{0xff}, BitLength: 8})), "not an ECDSA-Sig-Value", ErrMalformed},
 		// r or s wider than 32 bytes: a certificate arrives before it is
-		// trusted, so this is an error and never a panic (review II,
-		// R2-P1-sec-01).
+		// trusted, so this is an error and never a panic.
 		{"signature r wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, wide, one)), "longer than 32 bytes", ErrMalformed},
 		{"signature s wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, one, wide)), "longer than 32 bytes", ErrMalformed},
 		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "longer than 32 bytes", ErrMalformed},
 		// Values the TLV form cannot carry: pathLen is a TlvUInt8, the
 		// validity times TlvUInt32 (operational.ts:42, :138-139 at
-		// effbe2151; review II, R2-P1-sec-04).
+		// effbe2151).
 		{"pathLen 256", p.with(6, exts(derExt(t, kindOf(extTagBasicConstraints).oid, derSeq(t, derMust(t, true), derMust(t, 256))))).cert(t), "pathLenConstraint 256", ErrMalformed},
 		{"notAfter beyond 32 bits", p.with(3, derSeq(t, derUTC(t, "210101000000Z"), derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("22000101000000Z")))).cert(t), "exceeds 32 bits", ErrMalformed},
 		{"notBefore beyond 32 bits", p.with(3, derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("21370101000000Z")), derUTC(t, "301230000000Z"))).cert(t), "exceeds 32 bits", ErrMalformed},
@@ -272,7 +270,7 @@ func derSigValue(t *testing.T, r, s *big.Int) []byte {
 // INTEGER's content bytes, 32 of them, 33 with a leading zero, fewer
 // padded to 32 (EcdsaSignature.ts:28-29, DerCodec.ts:303-318 at
 // effbe2151) — so a negative INTEGER is its two's-complement bytes, not
-// its magnitude (review II, R2-P1-sec-01).
+// its magnitude.
 func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 	t.Parallel()
 	p := derPartsOf(t, certificatesExternalDER(t, "RCAC"))
@@ -305,8 +303,7 @@ func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 // the INTEGER's content bytes as an unsigned number (derUnsignedInteger,
 // Certificate.ts:400-406, called at :505-509 at effbe2151) — so a negative
 // INTEGER is its two's-complement bytes, never "absent" — and a value
-// that does not fit the TLV form's TlvUInt8 is refused (review II, core2
-// item 3).
+// that does not fit the TLV form's TlvUInt8 is refused.
 func TestDecodeDERReadsPathLenAsItsBytes(t *testing.T) {
 	t.Parallel()
 	p := derPartsOf(t, certificatesExternalDER(t, "RCAC"))
@@ -434,7 +431,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	// The Matter ids are exactly 16 uppercase hex digits, a CAT exactly 8
 	// with a version other than 0 — parseMatterRdnHex and
 	// CaseAuthenticatedTag.isValid (Certificate.ts:242-249, :331-339,
-	// :354-358 at effbe2151; review II, R2-P1-sec-03).
+	// :354-358 at effbe2151).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		for _, v := range []string{"zz", "ab", "AB", "00000000000000ab", "000000000000000AB", "0x000000000000AB", "+00000000000000A"} {
 			if _, err := derDN(name(attr(oid, asn1.TagUTF8String, v))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expected exactly 16 uppercase hexadecimal digits") {
@@ -723,7 +720,7 @@ func TestValidateRCACRefusals(t *testing.T) {
 		{"CATs in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNCASEAuthTag, 0x0001_0001) }, "CASE Authenticated Tags"},
 		// SKID and AKID present and 20 bytes each: matter.js Rcac.ts:112-126
 		// and chip (CHIPCert.cpp:143-144, TLVReader.h:481, CHIPCert.h:50)
-		// share the refusal (R2-C2-par-0150, decision 523).
+		// share the refusal.
 		{"no subject key id", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagSubjectKeyID) }, "subjectKeyIdentifier absent"},
 		{"no authority key id", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagAuthorityKeyID) }, "authorityKeyIdentifier absent"},
 		{"key ids of 19 bytes", func(c *Certificate) {

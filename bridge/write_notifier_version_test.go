@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -438,8 +438,7 @@ func TestWriteHoldScope(t *testing.T) {
 // while both run. The first write's end hands out nothing; the second's
 // settles the held change against both writes' records, so the cluster's
 // DataVersion advances once — the dispatcher's advance for the write that
-// changed it — and the held path is not marked again (review II,
-// R2-P5-write-05).
+// changed it — and the held path is not marked again.
 func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	t.Parallel()
 	ep := &endpoint.Endpoint{ID: 3}

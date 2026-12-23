@@ -8,7 +8,7 @@ File: `packages/protocol/src/thread/OperationalDataset.ts`.
 - **Evidence:** `raw` on the interface (`:41`), set in `decode` (`:60`); the doc says "secret material is removed" (`:94`); `redact` returns `{ ...ds, pskc: undefined, networkKey: undefined }` (`:100-102`), so `raw` — the undecoded dataset with both keys — stays. The tests use an empty `raw` (`test/thread/OperationalDatasetTest.ts:156-200`). No caller in `packages/**/src` today.
 - **Evidence kind:** code reading; a three-line script shows it, no log can.
 - **Duplicates:** none; nearest #4827 / PR #4931 (another redaction path).
-- **Source spots:** `thread/dataset.go:160-176` (we drop `raw`); `notes/briefs/reports/BH.md:360-362` (outdated).
+- **Source spots:** `thread/dataset.go:160-176` (we drop `raw`):360-362` (outdated).
 
 ## Raw data: links at the commits read
 

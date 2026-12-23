@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-// TestFailedAssemblyAdoptsNoInstance (issue #605, R5-fsm-5108): an
-// endpoint served without an Instance adopts the first one set quietly —
-// but only once the assembly that set it succeeded. A failed assembly with
-// instance 1 leaves the key without one, so instance 2 is adopted quietly
-// too, not judged a new instance against the never-served 1.
+// TestFailedAssemblyAdoptsNoInstance (issue #605): an endpoint served
+// without an Instance adopts the first one set quietly — but only once the
+// assembly that set it succeeded. A failed assembly with instance 1 leaves
+// the key without one, so instance 2 is adopted quietly too, not judged a
+// new instance against the never-served 1.
 func TestFailedAssemblyAdoptsNoInstance(t *testing.T) {
 	t.Parallel()
 	type inst struct{ n int }
@@ -34,10 +34,10 @@ func TestFailedAssemblyAdoptsNoInstance(t *testing.T) {
 	}
 }
 
-// TestFailedFirstAssemblyLeavesNoState (issue #605, R5-fsm-5108): the
-// first use of a key is written to the registry only once the assembly
-// succeeded, so a failed first assembly with instance 1 leaves nothing
-// for the next one, with instance 2, to be judged against.
+// TestFailedFirstAssemblyLeavesNoState (issue #605): the first use of a
+// key is written to the registry only once the assembly succeeded, so a
+// failed first assembly with instance 1 leaves nothing for the next
+// one, with instance 2, to be judged against.
 func TestFailedFirstAssemblyLeavesNoState(t *testing.T) {
 	t.Parallel()
 	type inst struct{ n int }

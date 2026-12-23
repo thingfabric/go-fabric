@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -19,18 +19,17 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestRequestWithAnIncorrectAckIsNotProcessed (review II, phase 7,
-// decision 276): a message on an exchange whose reliable message from this
-// node still waits for its acknowledgement, and whose acknowledgement names
-// another counter, is refused on receive — not acknowledged, not
-// processed, the outstanding message kept — and the peer's retransmission
-// of it is acknowledged as a duplicate and not processed either; a
-// standalone acknowledgement that names another counter is ignored and
-// clears nothing. Mirrors matter.js
+// TestRequestWithAnIncorrectAckIsNotProcessed: a message on an exchange
+// whose reliable message from this node still waits for its
+// acknowledgement, and whose acknowledgement names another counter, is
+// refused on receive — not acknowledged, not processed, the outstanding
+// message kept — and the peer's retransmission of it is acknowledged as a
+// duplicate and not processed either; a standalone acknowledgement that
+// names another counter is ignored and clears nothing. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:539-546 at effbe2151
 // ("Incorrect ack received", the standalone ack excepted at :541-542), the
-// duplicate branch at :514-524; matter.js has no test of it (Fable's note,
-// Q4), so the case is this module's own.
+// duplicate branch at :514-524; matter.js has no test of it, so the case is
+// this module's own.
 func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -106,13 +105,13 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 	})
 }
 
-// TestAckClearsOnlyItsExchangesMessage (review II, phase 7, decision 278):
-// an acknowledgement received on one exchange clears this node's message
-// of that exchange only. A standalone acknowledgement on an exchange with
-// nothing outstanding that names the counter of another exchange's
-// outstanding message leaves that message in retransmission. Mirrors
-// matter.js packages/protocol/src/protocol/MessageExchange.ts:534-555 at
-// effbe2151: the acknowledgement is evaluated inside its exchange.
+// TestAckClearsOnlyItsExchangesMessage: an acknowledgement received on one
+// exchange clears this node's message of that exchange only. A standalone
+// acknowledgement on an exchange with nothing outstanding that names the
+// counter of another exchange's outstanding message leaves that message in
+// retransmission. Mirrors matter.js
+// packages/protocol/src/protocol/MessageExchange.ts:534-555 at effbe2151:
+// the acknowledgement is evaluated inside its exchange.
 func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -158,9 +157,9 @@ func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	})
 }
 
-// TestAckOnExchangeIsExchangeScoped is decision 278 at the tracker: an
-// acknowledgement clears the entry of its counter only on the exchange
-// it went out on, this node's role in it included.
+// TestAckOnExchangeIsExchangeScoped, at the tracker: an acknowledgement
+// clears the entry of its counter only on the exchange it went out on,
+// this node's role in it included.
 func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, clock.System{})
@@ -180,15 +179,14 @@ func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 	}
 }
 
-// TestHandshakeMessageWithAnIncorrectAckIsRefused (review II, phase 7,
-// decision 277): the receive rules hold on the unsecured session too. A
-// Pake1 whose acknowledgement names another counter than the
-// PBKDFParamResponse waiting for one is refused — not acknowledged, not
-// answered, the response kept; a standalone acknowledgement of another
-// counter is ignored. matter.js runs PASE and CASE exchanges through the
-// same MessageExchange.onMessageReceived
+// TestHandshakeMessageWithAnIncorrectAckIsRefused: the receive rules hold
+// on the unsecured session too. A Pake1 whose acknowledgement names
+// another counter than the PBKDFParamResponse waiting for one is refused —
+// not acknowledged, not answered, the response kept; a standalone
+// acknowledgement of another counter is ignored. matter.js runs PASE and
+// CASE exchanges through the same MessageExchange.onMessageReceived
 // (packages/protocol/src/protocol/MessageExchange.ts:488-576 at effbe2151,
-// the rules at :534-547; Fable's note, Q1).
+// the rules at :534-547).
 func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

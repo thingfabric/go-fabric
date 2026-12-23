@@ -331,7 +331,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	}
 	// A mark the database will not delete after the scrub keeps the scrub
 	// owed for the next NewSealed, as an unfinished scrub does, and opens
-	// the store (decision 132).
+	// the store.
 	kept := openTestDB(t)
 	if err := sqlstore.New(kept).SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 		t.Fatal(err)
@@ -402,14 +402,13 @@ func fileHolds(t *testing.T, path string, plain []byte) bool {
 	return false
 }
 
-// TestNewSealedScrubsAScrubItOwes (R2-P6-store-2303, decision 132): the
-// scrub a sealing owes is recorded with the sealing and run by every
-// NewSealed until it finished, as store.NewSealed does for the device's
-// store. A process that ends after the sealing committed and before the
-// scrub leaves the clear code in the file; the next NewSealed scrubs it.
-// A scrub a reader blocks does not fail NewSealed: the store opens sealed
-// and strict, ScrubOwed says the scrub is owed, and the next NewSealed,
-// the reader gone, scrubs.
+// TestNewSealedScrubsAScrubItOwes: the scrub a sealing owes is recorded
+// with the sealing and run by every NewSealed until it finished, as
+// store.NewSealed does for the device's store. A process that ends after
+// the sealing committed and before the scrub leaves the clear code in the
+// file; the next NewSealed scrubs it. A scrub a reader blocks does not
+// fail NewSealed: the store opens sealed and strict, ScrubOwed says the
+// scrub is owed, and the next NewSealed, the reader gone, scrubs.
 func TestNewSealedScrubsAScrubItOwes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -483,7 +482,7 @@ func TestNewSealedScrubsAScrubItOwes(t *testing.T) {
 		}
 		s, err := sqlstore.NewSealed(ctx, db, sealerOf(t, 7))
 		if err != nil || s == nil {
-			t.Fatalf("NewSealed while a reader held the -wal = %v, %v; want the sealed store and no error (decision 132)", s, err)
+			t.Fatalf("NewSealed while a reader held the -wal = %v, %v; want the sealed store and no error", s, err)
 		}
 		if owed, err := s.ScrubOwed(ctx); err != nil || !owed {
 			t.Errorf("ScrubOwed with the reader there = %v, %v; want true", owed, err)

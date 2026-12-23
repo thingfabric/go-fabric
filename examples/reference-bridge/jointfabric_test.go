@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -89,9 +89,8 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 		t.Fatalf("the CSR after a restart = %v; want the kept key", err)
 	}
 
-	// A broken setting is refused, not replaced by a new key
-	// (R2-C2-store-2605), and without settings the key lives as long as
-	// the daemon.
+	// A broken setting is refused, not replaced by a new key, and without
+	// settings the key lives as long as the daemon.
 	if err := st.SetSetting(ctx, jfKeySetting, "not base64"); err != nil {
 		t.Fatal(err)
 	}
@@ -125,9 +124,9 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	ds := j.dev.JointFabricDatastore().Underlying()
-	// A request reaches the datastore from its anchor fabric only (owner
-	// decision 129); the demo is commissioned by no anchor, so the test
-	// records fabric 1 as the host would.
+	// A request reaches the datastore from its anchor fabric only; the demo
+	// is commissioned by no anchor, so the test records fabric 1 as the
+	// host would.
 	if d, ok := ds.(*jointfabric.Datastore); !ok {
 		t.Fatalf("the datastore server is %T", ds)
 	} else {

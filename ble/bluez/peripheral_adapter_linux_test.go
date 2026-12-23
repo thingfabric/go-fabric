@@ -95,10 +95,10 @@ const (
 	regAdv = ifaceAdvertising + ".RegisterAdvertisement"
 )
 
-// TestPeripheralFollowsTheAdapter holds R3-fsm-3301: the adapter object
-// leaves and comes back (a re-plugged controller, a bluetoothd restart)
-// while the peripheral advertises and serves. The peripheral registers
-// the application again, then the advertisement.
+// TestPeripheralFollowsTheAdapter: the adapter object leaves and comes
+// back (a re-plugged controller, a bluetoothd restart) while the
+// peripheral advertises and serves. The peripheral registers the
+// application again, then the advertisement.
 func TestPeripheralFollowsTheAdapter(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -132,7 +132,7 @@ func TestPeripheralFollowsTheAdapter(t *testing.T) {
 // TestPeripheralAdapterAddedAlone: a bluetoothd that ended without
 // InterfacesRemoved (a crash) and came back says only InterfacesAdded;
 // the peripheral, which still believes both registered, registers them
-// again (R3-fsm-3301).
+// again.
 func TestPeripheralAdapterAddedAlone(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -154,7 +154,7 @@ func TestPeripheralAdapterAddedAlone(t *testing.T) {
 // goes down, the peripheral registers the advertisement again (on the
 // daemon that comes back), and the application is gone. The adapter's
 // InterfacesAdded brings the application back, and the advertisement is
-// registered after it (R3-fsm-3301, the second facet).
+// registered after it.
 func TestPeripheralReleaseThenAdapterAdded(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -179,8 +179,7 @@ func TestPeripheralReleaseThenAdapterAdded(t *testing.T) {
 // TestPeripheralAdvertisementWaitsForTheApplication: while the
 // application's registration on the returned adapter fails, the
 // advertisement stays unregistered — a commissioner would find a node
-// without the Matter service — and both follow once it holds
-// (R3-fsm-3301).
+// without the Matter service — and both follow once it holds.
 func TestPeripheralAdvertisementWaitsForTheApplication(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -201,7 +200,7 @@ func TestPeripheralAdvertisementWaitsForTheApplication(t *testing.T) {
 
 // TestPeripheralAdapterRemovedMarksUnregistered: after the adapter left,
 // the next Advertise registers the advertisement afresh instead of
-// changing one BlueZ no longer holds (R3-fsm-3301).
+// changing one BlueZ no longer holds.
 func TestPeripheralAdapterRemovedMarksUnregistered(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -268,11 +267,10 @@ func lostWithTheAdapter(b *fakeBus) {
 	b.mu.Unlock()
 }
 
-// TestPeripheralAdvertisingOnlySignalKeepsTheApplicationOwed holds
-// R4-fsm-4301 (a): a full InterfacesAdded, then one that names
-// LEAdvertisingManager1 alone before the first one's work ran. The
-// application owed by the first is registered all the same, before the
-// advertisement.
+// TestPeripheralAdvertisingOnlySignalKeepsTheApplicationOwed: a full
+// InterfacesAdded, then one that names LEAdvertisingManager1 alone
+// before the first one's work ran. The application owed by the first is
+// registered all the same, before the advertisement.
 func TestPeripheralAdvertisingOnlySignalKeepsTheApplicationOwed(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -298,11 +296,10 @@ func TestPeripheralAdvertisingOnlySignalKeepsTheApplicationOwed(t *testing.T) {
 	}
 }
 
-// TestPeripheralGattOnlySignalKeepsTheAdvertisementOwed holds
-// R4-fsm-4301 (b): a full InterfacesAdded that followed no
-// InterfacesRemoved, then one that names GattManager1 alone. The
-// advertisement owed by the first is registered again, after the
-// application.
+// TestPeripheralGattOnlySignalKeepsTheAdvertisementOwed: a full
+// InterfacesAdded that followed no InterfacesRemoved, then one that
+// names GattManager1 alone. The advertisement owed by the first is
+// registered again, after the application.
 func TestPeripheralGattOnlySignalKeepsTheAdvertisementOwed(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -344,11 +341,11 @@ func TestPeripheralTwoFullAdapterSignals(t *testing.T) {
 	}
 }
 
-// TestPeripheralAdvertisingOnlySignalDuringTheRetry holds R4-fsm-4301 in
-// the retry case: the first RegisterApplication on the returned adapter
-// fails, a signal naming LEAdvertisingManager1 alone arrives during the
-// pause, and no advertisement is registered before the application, which
-// is registered once bluetoothd accepts it.
+// TestPeripheralAdvertisingOnlySignalDuringTheRetry is the same during a
+// retry: the first RegisterApplication on the returned adapter fails, a
+// signal naming LEAdvertisingManager1 alone arrives during the pause, and
+// no advertisement is registered before the application, which is
+// registered once bluetoothd accepts it.
 func TestPeripheralAdvertisingOnlySignalDuringTheRetry(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	advertiseAndServe(t, p, b)
@@ -372,8 +369,8 @@ func TestPeripheralAdvertisingOnlySignalDuringTheRetry(t *testing.T) {
 	}
 }
 
-// TestPeripheralGattSignalDuringRegisterApplication holds R5-fsm-5502: a
-// signal naming GattManager1 alone arrives while the first addition's
+// TestPeripheralGattSignalDuringRegisterApplication: a signal naming
+// GattManager1 alone arrives while the first addition's
 // RegisterApplication is in flight. The registration that answers after
 // the signal belongs to the superseded work, so the application stays
 // owed: the superseding work registers it again, and the advertisement
@@ -405,13 +402,13 @@ func TestPeripheralGattSignalDuringRegisterApplication(t *testing.T) {
 	}
 }
 
-// TestPeripheralGattRemovalDuringTheAdvertisementDropP10 holds
-// P10-fsm-6301: an addition of the adapter finds the advertisement it
-// believes registered and drops it; while that UnregisterAdvertisement is
-// in flight, a removal naming GattManager1 alone supersedes the work. No
-// service is live, and the removal's work registers nothing, so the
-// superseded work registers the advertisement: no other work owes it.
-// Whether bluetoothd ever sends that removal alone is not verified.
+// TestPeripheralGattRemovalDuringTheAdvertisementDropP10: an addition of
+// the adapter finds the advertisement it believes registered and drops
+// it; while that UnregisterAdvertisement is in flight, a removal naming
+// GattManager1 alone supersedes the work. No service is live, and the
+// removal's work registers nothing, so the superseded work registers the
+// advertisement: no other work owes it. Whether bluetoothd ever sends
+// that removal alone is not verified.
 func TestPeripheralGattRemovalDuringTheAdvertisementDropP10(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	data := btp.EncodeAdvertisementData(3840, 0xFFF1, 0x8001, false, false)

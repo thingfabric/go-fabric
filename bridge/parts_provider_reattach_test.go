@@ -18,9 +18,8 @@ import (
 
 // TestReattachedDescriptorServesTheLivePartsList: a later
 // AttachRootClusters / AttachAggregatorClusters on a running bridge hands
-// the fresh Descriptor the bridge's live PartsList — before review II it
-// served its static list (R2-C2-api-0601); the list has no host override
-// since review K6.
+// the fresh Descriptor the bridge's live PartsList — earlier it served
+// its static list; the list has no host override.
 func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	for _, ep := range []struct {

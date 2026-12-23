@@ -121,7 +121,7 @@ type Server struct {
 
 	// fanMode and airflow are the last FanMode and AirflowDirection the
 	// host reported that the selection admits, served in place of one it
-	// does not (R2-P6-wire-1564); zero is Off and Forward, both mandatory.
+	// does not; zero is Off and Forward, both mandatory.
 	fanMode, airflow atomic.Uint32
 }
 
@@ -196,7 +196,7 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 // to the Support bitmaps, and a FanMode or AirflowDirection the selection
 // does not admit (a value outside the enum, Auto without the Auto
 // feature) is logged and the last admitted one served instead — Off and
-// Forward before the host reported one (R2-P6-wire-1564).
+// Forward before the host reported one.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
@@ -280,8 +280,7 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // matter.js: a commit names a property only when its value differs and
 // advances once (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
 // :1672-1673, the list handed on at :1527, at effbe2151); the sibling
-// movement itself is connectedhomeip's (percentSettings, speedSettings;
-// F-db021da0-57).
+// movement itself is connectedhomeip's (percentSettings, speedSettings).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	patch, stored, err := s.resolveWrite(attrID, value)
 	if err != nil {
@@ -565,7 +564,7 @@ func sameFanState(a, b fandef.State) bool {
 // stepValue moves current one unit along [lowest, ceiling]. An Increase from
 // below lowest (0 without LowestOff) lands on lowest, the first speed above
 // Off, as connectedhomeip's fan delegate steps 0 to 1 whatever LowestOff is
-// (LoggingFanDelegate.cpp:116-125 at 043d5633; TC_FAN_3_5_provisional.py:973
+// (LoggingFanDelegate.cpp:116-133 at 043d5633; TC_FAN_3_5_provisional.py:973
 // expects it).
 func stepValue(current uint8, req fandef.StepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)

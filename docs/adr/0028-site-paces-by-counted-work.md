@@ -1,12 +1,10 @@
 # ADR 0028 — The test site paces the stack by its counted in-flight work, and paced code holds no wall-clock deadline
 
-- **Status**: Accepted (2026-10-25; brief CG, pull request 262)
+- **Status**: Accepted (2026-10-25; pull request 262)
 - **Date**: 2026-10-25
 - **Related**: [ADR 0026 — architecture principles](./0026-architecture-principles.md)
-  (clock ownership, the logger rule), concept v4 (the test foundation,
-  `docs/history/concept-v4-test-foundation.md`), `docs/guides/testing-in-process.md`
-  (the pacing model as a host reads it), `notes/briefs/2026-10-24-CG-m4-flake-sweep.md`
-  and its report, `notes/parity/by_design.md` entries
+  (clock ownership, the logger rule), `docs/guides/testing-in-process.md`
+  (the pacing model as a host reads it), `notes/parity/by_design.md` entries
   `BD-Matter-SitePacingByCountedWork`, `BD-Matter-SiteBuildWithoutBudget`,
   `BD-Matter-MdnsSocketReadDeadline`, `BD-Matter-BridgetestWallClock`.
 
@@ -15,8 +13,7 @@
 `fabrictest` runs a device and a controller of this module in one process
 on a fake clock and advances that clock only when the stack is quiet, the
 way matter.js's `MockTime.resolve` moves time only when no task is ready
-(`packages/testing/src/mocks/time.ts` at `862ad75f`). Until brief CG the
-site judged "quiet" by the process: ten milliseconds with no datagram sent,
+(`packages/testing/src/mocks/time.ts` at `862ad75f`). Before, the site judged "quiet" by the process: ten milliseconds with no datagram sent,
 nothing pending in the in-memory network and no runnable or running
 goroutine beyond a standing count read from the Go runtime's scheduler
 metrics. Two things were wrong with that on a loaded CI runner.

@@ -67,6 +67,7 @@ type specDocument struct {
 	words       []string
 	// section is the section each word stands in.
 	section []string
+	text    string
 }
 
 // heading is a line that opens a section; one of a table of contents ends in
@@ -78,7 +79,7 @@ var (
 
 func readDocument(raw []byte) specDocument {
 	sum := sha256.Sum256(raw)
-	d := specDocument{hash: hex.EncodeToString(sum[:])}
+	d := specDocument{hash: hex.EncodeToString(sum[:]), text: string(raw)}
 	head := string(raw[:min(len(raw), titleWithin)])
 	for _, t := range specDocuments {
 		if strings.Contains(head, t) {
@@ -183,16 +184,14 @@ func readSpecRecord(root string) (map[string]specRow, error) {
 			continue
 		}
 		cols := strings.Split(line, "\t")
-		n := -1
-		if len(cols) == 3 {
-			if n, err = strconv.Atoi(cols[2]); err != nil {
-				n = -1
-			}
-		}
-		if n < 0 {
+		if len(cols) != 3 {
 			return nil, fmt.Errorf("%s:%d: want path, hash and the number of runs, separated by tabs", specFile, i+1)
 		}
-		out[cols[0]] = specRow{cols[1], n}
+		n, err := strconv.ParseUint(cols[2], 10, 31)
+		if err != nil {
+			return nil, fmt.Errorf("%s:%d: %w", specFile, i+1, err)
+		}
+		out[cols[0]] = specRow{cols[1], int(n)}
 	}
 	return out, nil
 }
@@ -267,6 +266,8 @@ type specOutcome struct {
 	row  *specRow
 	runs []specRun
 	used []exemption
+	// capitals are the lines with a keyword in capitals.
+	capitals []int
 }
 
 // compareSpec compares every file.
@@ -290,6 +291,7 @@ func compareSpec(x *specIndex, root string, names []string, tree *fileheader.Tre
 				all[i].runs = append(all[i].runs, r)
 			}
 		}
+		all[i].capitals = capitals(texts)
 		all[i].row = &specRow{specHash(texts), len(all[i].runs)}
 	})
 	return all, cmpErr(errs)
@@ -297,7 +299,8 @@ func compareSpec(x *specIndex, root string, names []string, tree *fileheader.Tre
 
 // runSpecText compares the tracked text below root with the documents in dir.
 // A write takes a lower number of runs into the record, never a higher one: one
-// that has to stay has its row in exempt.tsv.
+// that has to stay has its row in exempt.tsv. A keyword in capitals is no matter
+// of the record.
 func runSpecText(w *bytes.Buffer, root, dir string, write bool) error {
 	docs, err := readDocuments(dir)
 	if err != nil {
@@ -328,46 +331,67 @@ func runSpecText(w *bytes.Buffer, root, dir string, write bool) error {
 	if err != nil {
 		return err
 	}
-	var text strings.Builder
-	text.WriteString("# path\thash of its words\truns\n")
+	r := specReport{w: w, was: was}
+	r.text.WriteString("# path\thash of its words\truns\n")
 	for _, d := range docs {
-		fmt.Fprintf(&text, "# %s\t%s\n", d.title, d.hash)
+		fmt.Fprintf(&r.text, "# %s\t%s\n", d.title, d.hash)
 	}
-	var used []exemption
-	files, runs, failed, stale := 0, 0, 0, 0
-	for i, o := range all {
-		used = append(used, o.used...)
-		if o.row == nil {
-			continue
-		}
-		files, runs = files+1, runs+o.row.runs
-		fmt.Fprintf(&text, "%s\t%s\t%d\n", names[i], o.row.hash, o.row.runs)
-		before := was[names[i]]
-		if before != *o.row {
-			stale++
-		}
-		for _, r := range o.runs {
-			fmt.Fprintf(w, "%s:%d: %d words of the %s, %s (%s)\n", names[i], r.line, r.words, r.title, r.number, r.hash)
-		}
-		if o.row.runs > before.runs {
-			failed++
-			fmt.Fprintf(w, "%s has %d runs, the record %d: state the section and the obligation in own words\n", names[i], o.row.runs, before.runs)
+	for i := range all {
+		if all[i].row != nil {
+			r.add(names[i], &all[i])
 		}
 	}
-	for _, e := range exempt {
-		if e.source == specSource && !slices.Contains(used, e) {
-			failed++
-			fmt.Fprintf(w, "exempt.tsv: %s has no run %s of the specification's %s\n", e.file, e.hash, e.from)
-		}
-	}
-	fmt.Fprintf(w, "spectext: %d of %d tracked files are text; %d runs of %d words or more of the specification\n", files, len(names), runs, specWords)
+	r.unused(exempt)
+	fmt.Fprintf(w, "spectext: %d of %d tracked files are text; %d runs of %d words or more of the specification\n", r.files, len(names), r.runs, specWords)
 	switch {
-	case write && (failed == 0 || len(was) == 0): // empty: its introduction
-		return os.WriteFile(filepath.Join(root, filepath.FromSlash(specFile)), []byte(text.String()), 0o644) //nolint:gosec // G306: a committed file
-	case failed > 0:
-		return fmt.Errorf("%d findings", failed)
-	case stale > 0 || len(was) != files:
-		return fmt.Errorf("%s holds the words of other texts for %d files: run `make spectext-report` and commit it", specFile, max(stale, len(was)-files))
+	case write && (r.failed == 0 || len(was) == 0): // empty: its introduction
+		return os.WriteFile(filepath.Join(root, filepath.FromSlash(specFile)), []byte(r.text.String()), 0o644) //nolint:gosec // G306: a committed file
+	case r.failed+r.capitals > 0:
+		return fmt.Errorf("%d findings", r.failed+r.capitals)
+	case r.stale > 0 || len(was) != r.files:
+		return fmt.Errorf("%s holds the words of other texts for %d files: run `make spectext-report` and commit it", specFile, max(r.stale, len(was)-r.files))
 	}
 	return nil
+}
+
+// specReport is what a run says of the files, and the record it would write.
+type specReport struct {
+	w    *bytes.Buffer
+	was  map[string]specRow
+	text strings.Builder
+	// used are the rows of [exemptFile] a text has the run of.
+	used []exemption
+
+	files, runs, failed, stale, capitals int
+}
+
+// add reports the outcome of the file called name.
+func (r *specReport) add(name string, o *specOutcome) {
+	r.used = append(r.used, o.used...)
+	r.files, r.runs, r.capitals = r.files+1, r.runs+o.row.runs, r.capitals+len(o.capitals)
+	fmt.Fprintf(&r.text, "%s\t%s\t%d\n", name, o.row.hash, o.row.runs)
+	before := r.was[name]
+	if before != *o.row {
+		r.stale++
+	}
+	for _, run := range o.runs {
+		fmt.Fprintf(r.w, "%s:%d: %d words of the %s, %s (%s)\n", name, run.line, run.words, run.title, run.number, run.hash)
+	}
+	if o.row.runs > before.runs {
+		r.failed++
+		fmt.Fprintf(r.w, "%s has %d runs, the record %d: state the section and the obligation in own words\n", name, o.row.runs, before.runs)
+	}
+	for _, l := range o.capitals {
+		fmt.Fprintf(r.w, "%s:%d: a keyword in capitals: %s\n", name, l, inLowerCase)
+	}
+}
+
+// unused reports the rows of [exemptFile] that no text needs.
+func (r *specReport) unused(exempt []exemption) {
+	for _, e := range exempt {
+		if e.source == specSource && !slices.Contains(r.used, e) {
+			r.failed++
+			fmt.Fprintf(r.w, "exempt.tsv: %s has no run %s of the specification's %s\n", e.file, e.hash, e.from)
+		}
+	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -273,12 +273,12 @@ func laterCases() []laterCase {
 	return cases
 }
 
-// TestValidationErrorsYieldToALaterTypeError (review II, 5a-2 A1-d): a
-// request decoder keeps an out-of-range integer or a missing mandatory
-// field for the end of the decode and goes on, so a mistyped member after
-// it — at any depth — answers FAILURE; without one the request answers the
-// kept error's status. matter.js throws every type error while it decodes
-// and validates bounds and mandatory fields afterwards
+// TestValidationErrorsYieldToALaterTypeError: a request decoder keeps an
+// out-of-range integer or a missing mandatory field for the end of the
+// decode and goes on, so a mistyped member after it — at any depth —
+// answers FAILURE; without one the request answers the kept error's
+// status. matter.js throws every type error while it decodes and validates
+// bounds and mandatory fields afterwards
 // (packages/types/src/schema/Schema.ts:18-24 at effbe2151). Every request
 // decoder loop of this package is reached: the Read, Subscribe, Write,
 // Invoke and Timed requests, the StatusResponse, the attribute, event,

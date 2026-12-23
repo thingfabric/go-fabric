@@ -87,8 +87,7 @@ type msg struct {
 // scriptedHangBound only names a hang: the registry runs on a fake clock
 // and sends at once, so a wait for its message is a wait for the
 // scheduler, which a loaded machine under -race can stretch past the
-// 5 s and 10 s this replaced (TestRegistryDecommission, a named flake of
-// gate 1).
+// 5 s and 10 s this replaced (TestRegistryDecommission, a named flake).
 const scriptedHangBound = time.Minute
 
 // waitSignal waits for one signal on ch, failing with what after

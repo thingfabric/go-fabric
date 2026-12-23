@@ -16,10 +16,10 @@ import (
 )
 
 // TestTxKeepsTheCopyBeforeTheListeners: a server that keeps its own copy
-// of a stored attribute (the camera's session tables, PR 1 review M1,
-// decision 682) and stores through a Tx — store, keep the copy, commit —
-// has the copy in place before a change listener is told, as long as no
-// controller write's commit is open: the Tx tells nothing before Commit.
+// of a stored attribute (the camera's session tables) and stores through
+// a Tx — store, keep the copy, commit — has the copy in place before a
+// change listener is told, as long as no controller write's commit is
+// open: the Tx tells nothing before Commit.
 func TestTxKeepsTheCopyBeforeTheListeners(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
@@ -46,16 +46,15 @@ func TestTxKeepsTheCopyBeforeTheListeners(t *testing.T) {
 	}
 }
 
-// TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow pins the [U] of brief B4
-// (notes/review/plan-pr-b.md), which made the keep step public (owner,
-// 2026-12-07): the clause of SetAttributesKept — keep runs under the
-// server's lock, so no listener is told of the change before it ran, not
-// by an open controller write's commit either (N1, decision 689) — does
-// not carry over to the form "store through a Tx, keep the copy, commit".
-// A Set through a Tx while a write's window is open joins the write's
-// commit, and the write tells it once it left its window, from its own
-// goroutine: before the caller kept its copy. That form is the unfit one;
-// Tx.SetAttributesKept holds the order (kept_window_test.go).
+// TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow pins the clause of
+// SetAttributesKept — keep runs under the server's lock, so no listener is
+// told of the change before it ran, not by an open controller write's
+// commit either — does not carry over to the form "store through a Tx,
+// keep the copy, commit". A Set through a Tx while a write's window is
+// open joins the write's commit, and the write tells it once it left its
+// window, from its own goroutine: before the caller kept its copy. That
+// form is the unfit one; Tx.SetAttributesKept holds the order
+// (kept_window_test.go).
 func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	t.Parallel()
 	sink := &funcSink{}

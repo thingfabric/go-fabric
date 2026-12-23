@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
+// Structure: parallel to packages/ws-controller/src/camera/CameraStreamManager.ts (matterjs-server) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -21,15 +23,16 @@ import (
 
 // deviceCleanupBudget bounds every give-back and end a request leaves
 // behind, so one silent camera cannot hold its caller. Mirrors
-// matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:13
+// matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:18
 // at 0bd06f2.
 const deviceCleanupBudget = 10 * time.Second
 
 // The WebRTCEndReasonEnum values the controller sends (§11.4.5.2):
 // UserHangup when a client stops watching, OutOfResources for a session it
 // cannot track, UnknownReason for a leftover. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:234-235 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:234-235,
+// packages/ws-controller/src/controller/webRtcSessionStreams.ts:204 and
+// WebRtcProviderSessions.ts:118-119 at 0bd06f2.
 const (
 	endReasonUserHangup     = uint8(wpdef.WebRTCEndReasonUserHangup)
 	endReasonOutOfResources = uint8(wpdef.WebRTCEndReasonOutOfResources)
@@ -176,7 +179,7 @@ func withEndpointLock[T any](ctx context.Context, m *manager, t target, work fun
 
 // cleanupContext is the context a give-back runs under: detached from the
 // request, bounded by deviceCleanupBudget on clk. Mirrors
-// matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:15-24
+// matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:31-40
 // at 0bd06f2.
 func cleanupContext(ctx context.Context, clk clock.Clock) (context.Context, context.CancelFunc) {
 	return clock.WithTimeout(context.WithoutCancel(ctx), clk, deviceCleanupBudget)
@@ -225,11 +228,10 @@ func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (s
 // (packages/ws-controller/src/util/deviceCleanupBudget.ts:24-26) — Go's
 // client invoke returns at its context's deadline
 // (client/interaction/invoke_batcher.go, the ctx.Done case), so the chain
-// is bounded here, a divergence (review II, R2-P6-conc-2210, decision
-// 207). A cut invoke's exchange stops retransmitting once every command of
-// its exchange is abandoned; what it already sent can still reach the
-// camera after the lock is released, so the late-effect window is narrowed
-// to the command in flight, not closed.
+// is bounded here, a divergence. A cut invoke's exchange stops
+// retransmitting once every command of its exchange is abandoned; what it
+// already sent can still reach the camera after the lock is released, so
+// the late-effect window is narrowed to the command in flight, not closed.
 func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool) {
 	var due []*scopedReturn
 	for _, r := range slices.Backward(s.returns) {
@@ -434,7 +436,7 @@ func exhausted(st *cameraState, allocated []OccupyingStream) *ExhaustedError {
 		e.MaxEncoders = &v
 	}
 	if st.maxEncodedPixelRate.set {
-		// Saturated on a 32-bit build (review II, R2-P6-bound-2250).
+		// Saturated on a 32-bit build.
 		v := floorInt(st.maxEncodedPixelRate.value)
 		e.MaxPixelRate = &v
 	}

@@ -5,8 +5,7 @@ release for. A host selects one with `surface.Policies.Level` (the
 reference daemon: `--spec-level`); the built-in level policy then composes
 every device as that revision's model knows it — while the behaviour, and
 every `ClusterRevision`, stay the pin's
-([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md),
-decision 5). The zero value of `Level` is the pin's level and changes
+([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md)). The zero value of `Level` is the pin's level and changes
 nothing.
 
 What exists at each level is generated from matter.js's tagged releases,
@@ -133,11 +132,11 @@ Clusters it does not know (0): none.
 
 Kept, mandatory at the pin: none.
 
-## The hand exception (concept v11 D.9)
+## The hand exception
 
 | Cluster | Element | Rule |
 | --- | --- | --- |
-| BridgedDeviceBasicInformation `0x0039` | attribute ConfigurationVersion `0x0018` | never removed by the level: reason `surface-change-signal` ("kept: surface-change signal (concept v11 D.9)") |
+| BridgedDeviceBasicInformation `0x0039` | attribute ConfigurationVersion `0x0018` | never removed by the level: reason `surface-change-signal` ("kept: surface-change signal") |
 
 ## Server-internal elements the level does not control
 

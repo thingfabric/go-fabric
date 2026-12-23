@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// TestDefaultSubscriptionKeepsItsOwnIntervals (review II, R2-P6-api-2356):
-// the node keeps a copy of the interval bounds it is given and hands out a
-// copy, so neither a write to the caller's options nor one to the returned
-// changes the node's setting.
+// TestDefaultSubscriptionKeepsItsOwnIntervals: the node keeps a copy of
+// the interval bounds it is given and hands out a copy, so neither a write
+// to the caller's options nor one to the returned changes the node's
+// setting.
 func TestDefaultSubscriptionKeepsItsOwnIntervals(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})

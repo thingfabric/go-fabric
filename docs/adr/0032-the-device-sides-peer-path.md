@@ -1,6 +1,6 @@
 # ADR 0032 — The device side's peer path: established on `client/`, reused where the session lives, composed in `node`
 
-- **Status**: Accepted (owner, 2026-11-15; Review II decision 115, wave B of phase 5b)
+- **Status**: Accepted (owner, 2026-11-15)
 - **Date**: 2026-11-15
 - **Supersedes in part**: [ADR 0019](./0019-tcp-bdx-and-the-ota-requestor.md),
   Consequences bullet 1 — the OTA requestor no longer "initiates CASE to a
@@ -49,22 +49,22 @@ of this module.
 
 The client side already has the rule, in `client/`: matter.js infers
 `largeMessage` from the command's schema when the caller left it open and
-then requires TCP (`packages/protocol/src/action/client/ClientInteraction.ts:111-125`,
-`:716-719`, `:1235`, `:1255`); a required transport is the only one tried
+then requires TCP (`packages/protocol/src/action/client/ClientInteraction.ts:130-146`,
+`:726-729`, `:1260`, `:1281`); a required transport is the only one tried
 and `Peer.connect` first reuses the newest live session of it
-(`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest
+(`packages/protocol/src/peer/Peer.ts:374-381`, `:430-438`, `:439-450`), newest
 meaning the highest `activeTimestamp` among the sessions neither closing nor
-peer-lost (`:582-602`), a stamp that moves only on a received message
+peer-lost (`:572-592`), a stamp that moves only on a received message
 (`session/Session.ts:142-147`). The peer's session set holds every fabric
 session whoever opened it (`peer/PeerSet.ts:104`, `:108-110`, `:116-125`).
 connectedhomeip's camera sends its signals with
 `TransportPayloadCapability::kLargePayload`
 (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:860-861`,
-`:887-888`, `:914-915`, `:941-942`), attaching first to an existing CASE
+`:887-888`, `:914-915`, `:941-942` at `6170af84`), attaching first to an existing CASE
 session with that capability (`src/app/OperationalSessionSetup.cpp:75-94`).
 matter.js's OTA requestor reaches its provider through the node's peers
 (`OtaSoftwareUpdateRequestorServer.ts:553-565`), and keeps one resumption
-record per peer for both roles (`session/SessionManager.ts:261`, `:896-908`;
+record per peer for both roles (`session/SessionManager.ts:263`, `:988-1000`;
 read by the client `case/CaseClient.ts:128` and the responder
 `case/CaseServer.ts:115`, saved by both `CaseClient.ts:379`,
 `CaseServer.ts:219`, `:344`).
@@ -117,8 +117,7 @@ a gap recorded in the findings register, not a deliberate divergence.
 
 **The direction.** The end state is one session layer and one exchange
 layer for both roles, as matter.js has: "the peer's sessions" one set, the
-re-establishment on the one path, `bridge/case_initiator.go` gone. It is
-decided after Review II under its own ADR; the next step towards it is the
+re-establishment on the one path, `bridge/case_initiator.go` gone. It is decided later under its own ADR; the next step towards it is the
 client manager on the bridge's socket with one session-id space (design
 note `peer`, Shape 2).
 
@@ -129,12 +128,12 @@ note `peer`, Shape 2).
   one record per peer — and a session the node opens serves the node's
   endpoint tree under the same gates as one the peer opened, as matter.js
   serves every session of the node whoever opened it
-  (`packages/protocol/src/protocol/ExchangeManager.ts:331`, `:446`,
-  `:463-467`; `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:375-378`).
+  (`packages/protocol/src/protocol/ExchangeManager.ts:330`, `:440`,
+  `:457-461`; `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:375-378`).
   Except: on such a session a SubscribeRequest is refused, a read reports no
   events, and a request names no session to the clusters (the client stack
   does not share the bridge's session-id space). Behind it in structure:
-  two stacks composed, where matter.js has one. No claim of better.
+  two stacks composed, where matter.js has one.
 - **Than connectedhomeip's camera app**: equal on the camera path (attach
   to a large-payload session, else establish with the capability); the
   quality is inferred from the schema in one place rather than passed by
@@ -180,13 +179,13 @@ note `peer`, Shape 2).
 - A node serves its endpoint tree on the sessions its client stacks open —
   a peer sends its next request on the session it last received on
   (`packages/protocol/src/peer/PeerExchangeProvider.ts:103-115`,
-  `Peer.ts:440-448`) — with the bridge's dispatcher, gates and request
+  `Peer.ts:430-450`, `newestSession`) — with the bridge's dispatcher, gates and request
   facts. The remainder (no subscription, no events in a read, no session id)
   is an open point of this shape; the single session layer closes it.
 
 ## Amendment of 2026-12-07 — the request facts are one subject
 
-Wave v0.36.0, review finding E10, [ADR 0036](./0036-the-server-contract.md)
+[ADR 0036](./0036-the-server-contract.md)
 decision 5. The request facts this ADR found in the context — the
 accessing fabric, the fabric filter, timed, the Large Message session —
 are fields of one value, `contract.Subject`, an explicit parameter of
@@ -199,7 +198,7 @@ The two stacks of decision 1 state the same subject.
 
 ## Amendment of 2026-12-09 — `ConnectPeer` and `ConnectOtaProvider` are removed
 
-PR D, review K8. The Context and the decision describe
+The Context and the decision describe
 `bridge.Bridge.ConnectPeer` and `ConnectOtaProvider` as deprecated and
 working until their removal. Both were removed in `v0.34.0` by the cleanup
 wave of issue 682 (`CHANGELOG.md` [0.34.0], `### Removed`): a node reaches

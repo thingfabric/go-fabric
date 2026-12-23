@@ -41,10 +41,10 @@ func (s *countingServer) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-// TestDeniedReadDoesNotReadTheServer (owner decision 162,
-// R2-P6-bound-0405): a subject without a grant drives no read of a server —
-// the dispatcher authorises each resolved location before it reads there,
-// for a concrete and a wildcard path alike; a granted subject reads.
+// TestDeniedReadDoesNotReadTheServer: a subject without a grant drives no
+// read of a server — the dispatcher authorises each resolved location
+// before it reads there, for a concrete and a wildcard path alike; a
+// granted subject reads.
 func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	t.Parallel()
 	srv := &countingServer{}

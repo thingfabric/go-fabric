@@ -13,11 +13,11 @@ import (
 )
 
 // TestZeroSubjectIsRefusedByTheDispatcher: the zero contract.Subject is no
-// one (B7, owner decision B-O4), and neither is a subject whose AuthMode
-// the contract does not name. Every entry of the dispatcher refuses it
-// before a server is reached — a concrete path answers UnsupportedAccess,
-// a wildcard selects nothing — and the access check grants it nothing,
-// even with an entry that grants every CASE subject of the fabric.
+// one, and neither is a subject whose AuthMode the contract does not name.
+// Every entry of the dispatcher refuses it before a server is reached — a
+// concrete path answers UnsupportedAccess, a wildcard selects nothing —
+// and the access check grants it nothing, even with an entry that grants
+// every CASE subject of the fabric.
 func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: true, readOK: true}
@@ -28,7 +28,7 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
 	ctx := context.Background()
 	// The zero subject, and a subject whose AuthMode is none the contract
-	// names (A-5 of the PR 2 review: before, only AuthModeNone was refused).
+	// names (before, only AuthModeNone was refused).
 	for name, zero := range map[string]contract.Subject{
 		"zero":                   {},
 		"out-of-range auth mode": {AuthMode: datatype.AuthMode(9), Fabric: 1, NodeID: 0x1234},

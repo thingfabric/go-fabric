@@ -197,7 +197,7 @@ type WiFiNetworkCommissioningConfig struct {
 	// its DNS-SD records from it. The server asks Driver itself for its
 	// optional ports (contract.WiFiLinkWatcher, WiFiDisconnector,
 	// WiFiLinkReporter, WiFiInterfaceSwitcher), so a host's driver goes
-	// in unwrapped and keeps every one of them (review II, R2-P6-api-2450).
+	// in unwrapped and keeps every one of them.
 	OnConnected func(ctx context.Context)
 }
 
@@ -262,13 +262,10 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 // (store.ErrNoSealer), an I/O error — is its error: the server then
 // starts with no network in force and refuses to store a list
 // ([WiFiNetworkCommissioning.PrepareCommit]), so the stored value is
-// never overwritten with one built over a list it could not read (review
-// II, seal F5). That refusal fails a commissioning closed only where
-// PrepareCommit runs inside the fail-safe's durable commit
-// ([FailSafeContext].FailSafeCommit, as the node plays it):
-// without that wiring OnCommissioningComplete's own save refuses the same
-// way, but its failure is only logged and the commissioning completes
-// with the networks in force in memory alone (review II, DR5b-F-04).
+// never overwritten with one built over a list it could not read. That refusal fails a commissioning closed
+// only where PrepareCommit runs inside the fail-safe's durable commit ([FailSafeContext].FailSafeCommit, as
+// the node plays it): without that wiring OnCommissioningComplete's own save refuses the same way, but its
+// failure is only logged and the commissioning completes with the networks in force in memory alone.
 func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNetwork, error) {
 	if w.store == nil {
 		return nil, nil
@@ -340,10 +337,10 @@ func (w *WiFiNetworkCommissioning) saveCommitted(ctx context.Context) {
 // CommissioningComplete with nothing committed, and the window that
 // remains — a crash after this write and before the fabric's — leaves a
 // node on its network whose fabric the next start rolls back, not a
-// fabric on a node without a stored network (review II, R2-P2-store-01;
-// connectedhomeip commits the network after the fabric and ignores the
-// result, NetworkCommissioningCluster.cpp:989-995 at 043d5633 — the order
-// is this module's own). The list in force is not changed:
+// fabric on a node without a stored network (connectedhomeip commits the
+// network after the fabric and ignores the result,
+// NetworkCommissioningCluster.cpp:989-995 at 043d5633 — the order is this
+// module's own). The list in force is not changed:
 // OnCommissioningComplete commits it. undo writes the committed list
 // back, for a commit that fails after this write; its own failure is
 // logged.
@@ -389,9 +386,8 @@ func (w *WiFiNetworkCommissioning) log() *slog.Logger {
 // Rejoin backoff: the first retry after a failed join of the committed
 // network waits wifiRejoinFirstDelay — connectedhomeip's
 // CHIP_DEVICE_CONFIG_WIFI_STATION_RECONNECT_INTERVAL, 5000 ms
-// (src/include/platform/CHIPDeviceConfig.h:406-414
-// at 043d5633); each further one doubles the wait, up to
-// wifiRejoinMaxDelay (this module's number).
+// (src/include/platform/CHIPDeviceConfig.h:406-414 at 043d5633); each further
+// one doubles the wait, up to wifiRejoinMaxDelay (this module's number).
 const (
 	wifiRejoinFirstDelay = 5 * time.Second
 	wifiRejoinMaxDelay   = 5 * time.Minute
@@ -420,18 +416,17 @@ const (
 // cancels it and runs once it ended ([WiFiNetworkCommissioning.MatterInvoke]),
 // and a fail-safe expiry does not release it. chip
 // leaves the reconnect to wpa_supplicant, which holds the network it
-// saved (CommitConfig, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282 of
-// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp); this
+// saved (CommitConfig,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
-// the cluster's (review II, R2-P3-net-01).
+// the cluster's.
 func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 	w.mu.Lock()
 	w.life = ctx
 	context.AfterFunc(ctx, w.stopRejoin)
 	if w.caps.watcher != nil {
-		// The radio's own link changes, for the node's lifetime
-		// (R2-P5-port-09); a loss starts no rejoin here — the driver's
-		// radio rejoins by itself.
+		// The radio's own link changes, for the node's lifetime; a loss starts
+		// no rejoin here — the driver's radio rejoins by itself.
 		go w.caps.watcher.WatchLink(ctx, w.linkChanged)
 	}
 	if len(w.committed) == 0 || !w.enabled {
@@ -469,8 +464,7 @@ func (w *WiFiNetworkCommissioning) beginAttemptLocked() (run func()) {
 // attemptedLocked decides what follows an attempt: a join that succeeded
 // ends the backoff, one that failed arms the next attempt with it, and one a
 // command cancelled arms the next after the backoff's current wait, at least
-// wifiRejoinFirstDelay, so the command has its turn (review II,
-// R2-P3-dr-net-06). w.mu is held.
+// wifiRejoinFirstDelay, so the command has its turn. w.mu is held.
 func (w *WiFiNetworkCommissioning) attemptedLocked(joined, cancelled bool) {
 	switch {
 	case joined:
@@ -481,7 +475,7 @@ func (w *WiFiNetworkCommissioning) attemptedLocked(joined, cancelled bool) {
 	default:
 		if w.rejoin.leaveReverted && !w.onCommittedLocked() {
 			// The committed network could not be rejoined: the radio
-			// leaves the reverted one (R2-P5-port-10).
+			// leaves the reverted one.
 			w.rejoin.leaveReverted = false
 			w.armDisconnectLocked()
 		}
@@ -497,8 +491,8 @@ func (w *WiFiNetworkCommissioning) onCommittedLocked() bool {
 
 // linkChanged is a [contract.WiFiLinkWatcher] report: the link, the
 // connected flags and the last networking status, network id and connect
-// error follow the radio, and the change is reported. It starts no rejoin
-// (R2-P5-port-09).
+// error follow the radio, and the change is reported. It starts no
+// rejoin.
 func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 	w.mu.Lock()
 	before := w.observedLocked()
@@ -616,8 +610,8 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 // succeed: the network a [contract.WiFiLinkReporter] driver reports —
 // wifi/wpasupplicant puts the radio back on the network it was on — and
 // nil, on no network as far as the cluster can tell, without one or when
-// the driver cannot tell (review II, R2-P3-dr-net-01, R2-P3-dr-net-04).
-// It runs without w.mu; the driver bounds its own wait.
+// the driver cannot tell. It runs without w.mu; the driver bounds its
+// own wait.
 func (w *WiFiNetworkCommissioning) linkAfterFailure(ctx context.Context) []byte {
 	if w.caps.reporter == nil {
 		return nil
@@ -777,8 +771,7 @@ func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch spec
 
 // setInterfaceEnabled is a write of InterfaceEnabled: the switch
 // ([WiFiNetworkCommissioning.switchInterface]) and, once the interface is on
-// again, the rejoin at once when the link is on no committed network (review
-// II, R2-P3-dr-net-07).
+// again, the rejoin at once when the link is on no committed network.
 func (w *WiFiNetworkCommissioning) setInterfaceEnabled(ctx context.Context, v bool) (changed bool, err error) {
 	changed, err = w.switchInterface(ctx, v)
 	if changed && v {
@@ -856,10 +849,9 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // driver resets InterfaceEnabled to its default true at the start of its
 // ConnectNetwork, the one chip driver that models the switch
 // (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:205-213
-// at 043d5633; N4-d4wifi-1); matter.js has no server logic here
-// (NetworkCommissioningServer.ts:18 at effbe2151). The DataVersion advances
-// with the attribute and the change is reported through OnAttributeChange,
-// so a persister stores it (R2-C2-store-1001); the rejoin of the committed network is not started,
+// at 043d5633); matter.js has no server logic here (NetworkCommissioningServer.ts:18 at
+// effbe2151). The DataVersion advances with the attribute and the change is reported through
+// OnAttributeChange, so a persister stores it; the rejoin of the committed network is not started,
 // the command's own join being the join. A driver that does not switch on
 // fails the command, as a write of true does (judgement: chip's driver
 // returns without an answer there,
@@ -871,7 +863,7 @@ func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
 		// write the attribute): the switch-on is no controller's write, and
 		// OnAttributeChange is the route a persister stores such a change
 		// by — without it the earlier write's false is what a restart
-		// restores (R2-C2-store-1001).
+		// restores.
 		w.changes.Notify(ctx, netcommAttrInterfaceEnabled)
 	}
 	return err
@@ -902,7 +894,7 @@ func (w *WiFiNetworkCommissioning) indexLocked(id []byte) int {
 // (src/app/clusters/network-commissioning/constants.h:26-28 at 043d5633:
 // a result takes about 60 bytes), at which WifiScanResponseToTLV::EncodeTo stops
 // (WifiScanResponse.cpp:65-69), so the response fits its message whatever
-// the number of access points in range (review II, R2-P3-net-04).
+// the number of access points in range.
 const maxNetworksInScanResponse = 15
 
 // scan implements netcommBackend: HandleScanNetworks (NetworkCommissioningCluster.cpp:309-371) and OnFinished (NetworkCommissioningCluster.cpp:935-966):
@@ -925,7 +917,7 @@ func (w *WiFiNetworkCommissioning) scan(ctx context.Context, req netcommdef.Scan
 		return nil, netcommStatus(contract.StatusConstraintError, "core: ScanNetworks SSID of %d bytes", len(ssid))
 	}
 	// The driver's scan is bounded by the ScanMaxTimeSeconds the server
-	// advertises (review II, R2-P6-bound-1012).
+	// advertises.
 	sctx, cancel := clock.WithTimeout(ctx, w.clk, time.Duration(w.scanMax)*time.Second)
 	code, text, results := w.driver.ScanNetworks(sctx, ssid)
 	cancel()

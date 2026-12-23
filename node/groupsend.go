@@ -30,9 +30,8 @@ const groupSendAddr = "[::]:0"
 // sends from one of its own. Without IPv6 no socket opens, and Sender
 // answers groups.ErrNoInterface. The failure is logged; it is returned for
 // [Node.Start]'s [ErrStartIncomplete] only when the served topology
-// assembles a Groups server, whose group commands then reach no group
-// (owner decision 2026-12-07). Called by Start with the lifecycle slot
-// held, after the bridge started.
+// assembles a Groups server, whose group commands then reach no group.
+// Called by Start with the lifecycle slot held, after the bridge started.
 func (n *Node) startGroupSender() error {
 	addr := groupSendAddr
 	if n.groupSendAddr != "" {

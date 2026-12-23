@@ -24,12 +24,11 @@ import (
 )
 
 // The command and composition signals the bridge hands the node's
-// recorders through the pairing sink (internal/pairsignal;
-// notes/reads/2026-12-14-fact-composition-command-report.md §A.4, §B):
-// every answered element of an Invoke or a Write with the status, the
-// layer that created it (the request's [pairsignal.Trace]), the handler's
-// run and the payload's summary — never a value the model marks secret —
-// a Write or an Invoke refused as a whole, and the endpoints a request
+// recorders through the pairing sink (internal/pairsignal): every
+// answered element of an Invoke or a Write with the status, the layer
+// that created it (the request's [pairsignal.Trace]), the handler's run
+// and the payload's summary — never a value the model marks secret — a
+// Write or an Invoke refused as a whole, and the endpoints a request
 // names. Each is a no-op without a recorder.
 
 // commandTrace is ctx carrying a trace the interaction model and the
@@ -49,9 +48,9 @@ const toggleExpect = "!"
 // commandTarget is the attribute a command implies and the value it
 // implies there ([toggleExpect] for the opposite of the value before),
 // false for a command whose effect the module does not name. The table is
-// the module's own per-command knowledge (fact note §E.4: where the
-// target is unknown, no verdict is drawn); the reference servers set the
-// state in the command itself (matter.js
+// the module's own per-command knowledge (where the target is unknown, no
+// verdict is drawn); the reference servers set the state in the command
+// itself (matter.js
 // packages/node/src/behaviors/on-off/OnOffServer.ts:98-102 at effbe2151).
 //
 //nolint:unparam // OnOff's OnOff and LevelControl's CurrentLevel are both attribute 0; the table names it per cluster

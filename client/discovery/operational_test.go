@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -168,7 +168,7 @@ func TestOperational_ResolveOnAClosedCache(t *testing.T) {
 // TestOperational_ResolveBoundsItsHostDiscoveries: one resolution runs at
 // most maxHostDiscoveries host discoveries at once, however many SRV
 // targets without addresses the service names; a target that waited
-// starts when a place frees (review II, U3-ctl-lan-1).
+// starts when a place frees.
 func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)

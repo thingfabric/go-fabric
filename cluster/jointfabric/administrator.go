@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package jointfabric
 
 import (
@@ -67,7 +69,7 @@ type AdministratorConfig struct {
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
 	// connectedhomeip whose GetDelegate has none
-	// (joint-fabric-administrator-server.cpp:470, :728 at 043d5633).
+	// (joint-fabric-administrator-server.cpp:470, :709 at 043d5633).
 	Port jfadef.AdministratorPort
 	// Reach reads the announcing commissioner; without one
 	// AnnounceJointFabricAdministrator fails.
@@ -78,7 +80,7 @@ type AdministratorConfig struct {
 	// jcm.SelfAnchored, the commissioner's own RCAC, is connectedhomeip's
 	// placeholder (JCMCommissionee.cpp:71-81 at 043d5633) and verifies
 	// nothing about the vendor — an explicit opt-in for tests and
-	// self-minted fabrics (review II, R2-P6-sec-1850, owner decision 190).
+	// self-minted fabrics.
 	TrustAnchors jcm.TrustAnchorLookup
 	// Datastore is the endpoint's JointFabricDatastore: when a fabric
 	// whose NOC carries the administrator and anchor CATs completes
@@ -124,8 +126,7 @@ type Administrator struct {
 	// (FailSafeContext::AddICACCommandHasBeenInvoked).
 	addICACInvoked bool
 	// announce is the AnnounceJointFabricAdministrator in progress
-	// (mActiveCommissionee); each announcement clears only its own
-	// (R2-P6-conc-1112).
+	// (mActiveCommissionee); each announcement clears only its own.
 	announce *announcement
 	// attempt is the joint commissioning in progress, joined the fabric one
 	// completed on, 0 for none (mJCMOwner, mJCMCompleted, joint-fabric-administrator-server.cpp:107-114).
@@ -169,7 +170,7 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 // AttachNode hands the administrator the node's fabric table and its
 // commissioning window; the node calls it as the endpoint joins the
 // topology. A null AdministratorFabricIndex is derived then
-// ([Administrator.restoreFabricIndex], R2-P6-store-1105).
+// ([Administrator.restoreFabricIndex]).
 func (a *Administrator) AttachNode(fabrics FabricTable, window core.WindowController) {
 	a.mu.Lock()
 	a.fabrics, a.window = fabrics, window
@@ -195,7 +196,7 @@ func (a *Administrator) restoreFabricIndex(ctx context.Context, fabrics FabricTa
 // whose NOC carries the administrator and anchor CATs, recorded in the
 // datastore first; the attribute is set only once the datastore took it,
 // so the attribute never names an anchor the datastore refuses. Without
-// a Datastore, that fabric (R2-P6-fsm-1104, -store-1105).
+// a Datastore, that fabric.
 func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 	d := a.datastore
 	if d != nil {
@@ -222,8 +223,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
-// and the anchor CAT (JFAManagerBase.cpp:72-87 at
-// 043d5633).
+// and the anchor CAT (JFAManagerBase.cpp:72-87 at 043d5633).
 func anchorFabric(ctx context.Context, fabrics FabricTable) (store.FabricRecord, bool) {
 	list, err := fabrics.ListFabrics(ctx)
 	if err != nil {
@@ -345,13 +345,12 @@ func (a *Administrator) OnCommissioningComplete(ctx context.Context, fabricIndex
 // both, and refuses every later announcement until it restarts —, sets
 // AdministratorFabricIndex null when the removed fabric is its, so that no
 // command passes the "index set" check on a fabric that is gone
-// (R2-P6-fsm-1104; the recording of the anchor is the module's, so is its
-// end), and hands the removal to the Datastore — a host that wires the two
-// outside the node reaches the datastore through this call. The node also
-// reaches the datastore as a [contract.FabricScopedState]; its removal is
-// idempotent ([Datastore.MatterDropFabric]), so the second call changes
-// nothing (R2-P6-err-1120). The error is the datastore's, or a refused
-// clear of AdministratorFabricIndex.
+// (the recording of the anchor is the module's, so is its end), and hands
+// the removal to the Datastore — a host that wires the two outside the node
+// reaches the datastore through this call. The node also reaches the
+// datastore as a [contract.FabricScopedState]; its removal is idempotent
+// ([Datastore.MatterDropFabric]), so the second call changes nothing. The
+// error is the datastore's, or a refused clear of AdministratorFabricIndex.
 func (a *Administrator) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	a.mu.Lock()
 	if a.vidVerified == fabricIndex {
@@ -447,8 +446,8 @@ func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 
 // accessing is the accessing fabric and whether the invoke arrived over
 // CASE (the checks at joint-fabric-administrator-server.cpp:454, :498 at
-// 043d5633), the module's one rule ([caseauth.IsCASE]; R2-P6-sec-1111:
-// a group message has a fabric and is not PASE).
+// 043d5633), the module's one rule ([caseauth.IsCASE]; a group message
+// has a fabric and is not PASE).
 func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bool) {
 	fabricIndex, _ = contract.SubjectOf(ctx).AccessingFabric()
 	return fabricIndex, caseauth.IsCASE(ctx)
@@ -713,7 +712,7 @@ func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 // (joint-fabric-administrator-server.cpp:750-754 at 043d5633) is an empty body that adds neither a status nor a response, so
 // it gives no answer to mirror; the response is the command's own
 // (controller-clusters.matter:13132, TransferAnchorRequest():
-// TransferAnchorResponse; the enum :13083-13087; decision 341).
+// TransferAnchorResponse; the enum :13083-13087).
 func (a *Administrator) transferAnchorRequest(context.Context, any) (any, error) {
 	return jfadef.TransferAnchorResponse{StatusCode: jfadef.TransferAnchorResponseStatusTransferAnchorStatusNoUserConsent}, nil
 }
@@ -761,10 +760,10 @@ func (a *Administrator) MatterInvoke(ctx context.Context, cmdID datatype.Command
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Administrator wraps, whose lifecycle a type assertion on Administrator
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (a *Administrator) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Administrator wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (a *Administrator) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

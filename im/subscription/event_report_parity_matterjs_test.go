@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription_test
 
 // How a subscription reports events, held against matter.js
-// packages/node/src/node/server/ServerSubscription.ts at effbe2151 (review
-// II, W2-conc-05 and W2-conc-04). ServerSubscriptionTest.ts covers events
-// where a failed update is sent again (:1775-1825); for the other clauses
-// each case names the source lines it holds:
+// packages/node/src/node/server/ServerSubscription.ts at effbe2151.
+// ServerSubscriptionTest.ts covers events where a failed update is sent
+// again (:1775-1825); for the other clauses each case names the source
+// lines it holds:
 //
 //   - :404-412 #sendEventUrgently — urgency is the isUrgent flag of a
 //     request path that covers the event, wildcards included; the event's
@@ -328,8 +328,8 @@ func TestEventReportParityMatterJS(t *testing.T) {
 
 	// :582-584 puts the number back and schedules nothing (:569-584 never
 	// calls #prepareDataUpdate): the events are owed to the next report
-	// another cause starts — here the send interval's (review II,
-	// F-db021da0-3). They went out a floor after the failed report.
+	// another cause starts — here the send interval's. They went out a
+	// floor after the failed report.
 	t.Run("events owed again after a failed report leave with the next report", func(t *testing.T) {
 		t.Parallel()
 		b := newEventReportBench(t, eventArgs(false, press), true)

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientConnectivityTest.ts at
-// 862ad75f: the client node over a device that goes away and comes back —
+// effbe2151: the client node over a device that goes away and comes back —
 // commands to an unreachable peer, the default subscription lost and
 // re-established (after a timeout and a long absence), closing and
 // disabling during reconnection, the controller restarted with an
@@ -223,9 +223,9 @@ func TestClientConnectivityParity(t *testing.T) {
 		}
 	})
 
-	// W4-ctlim-03: deleting the node closes the host's sustained
-	// subscription instead of re-establishing it against the deleted peer
-	// (ClientNode.ts:291-300, ClientInteraction.ts:264-282).
+	// Deleting the node closes the host's sustained subscription instead of
+	// re-establishing it against the deleted peer (ClientNode.ts:291-300,
+	// ClientInteraction.ts:264-282).
 	t.Run("closes a host's sustained subscription when the node is deleted", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

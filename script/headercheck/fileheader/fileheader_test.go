@@ -34,7 +34,7 @@ func testNotices(t *testing.T) Notices {
 		"connectedhomeip\tsrc/b-cpp\t2021 Project CHIP Authors\n" +
 		"connectedhomeip\tsrc/c-cpp\tnone\n" +
 		"matterjs-server\t*\t2025-2026 Open Home Foundation\n" +
-		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\n")
+		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\t2018 Otto Winter\ngrandcat/zeroconf\t*\t2016 Stefan Smarzly; 2014 Oleksandr Lobunets\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +83,10 @@ func TestWant(t *testing.T) {
 		{
 			"formulas by their origin", "a/x.go", "The formulas come from cie-rgb-converter x.js.",
 			derivedFrom("cie-rgb-converter, Copyright 2017 www.usolved.net, MIT"),
+		},
+		{
+			"a library's code", "a/x.go", "The join is taken from grandcat/zeroconf connection.go.",
+			derivedFrom("grandcat/zeroconf, Copyright 2016 Stefan Smarzly, Copyright 2014 Oleksandr Lobunets, MIT"),
 		},
 		{
 			"two sources", "a/x.go", "A port of matterjs-server's service. A port of matter.js X.ts.",
@@ -144,8 +148,8 @@ func TestNotices(t *testing.T) {
 		t.Errorf("a source file that is not there gives %v", err)
 	}
 	const want = "matter.js\t*\t2022-2026 Matter.js Authors\nmatter.js\tc.ts\t2025 Project CHIP Authors\n" +
-		"connectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
-		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\tnone\n"
+		"connectedhomeip\t*\t2025 Project CHIP Authors\nconnectedhomeip\ta-cpp\t2025 Project CHIP Authors\nconnectedhomeip\tb-cpp\tnone\nmatterjs-server\t*\t2025 Open Home Foundation\n" +
+		"zigbee-herdsman-converters\t*\t2018 Koen Kanters\ncie-rgb-converter\t*\t2017 www.usolved.net\naioesphomeapi\t*\tnone\ngrandcat/zeroconf\t*\tnone\n"
 	if _, rows, _ := strings.Cut(n.Text(), "\n"); rows != want {
 		t.Errorf("collected\n%s\nwant\n%s", rows, want)
 	}
@@ -194,8 +198,8 @@ func TestVerdict(t *testing.T) {
 		{"names a chip test", "a/x_test.go", "package a\n\n// The cases of src/app/tests/TestFoo." + "cpp.\n", sources(CHIP), false},
 		{"names a chip header", "a/x_test.go", "package a\n\n// src/app/TestEventTriggerDelegate.h.\n", Sources{}, false},
 		{"names tests of two", "a/x_test.go", "package a\n\n// CameraTest.ts\n\n// FooTest.ts\n", sources(MatterJS, MatterJSServer), false},
-		{"test not a port", "a/x_test.go", "package a\n\n// This is not a port: matter.js's case (GroupTest.ts) checks less.\n", Sources{}, false},
-		{"case not ported", "a/x_test.go", "package a\n\n// Not ported: \"writes\" (GroupTest.ts).\n", Sources{}, false},
+		{"test not a port", "script/citecheck/x_test.go", "package a\n\n// This is not a port: matter.js's case (GroupTest.ts) checks less.\n", Sources{}, false},
+		{"case not ported", "script/citecheck/x_test.go", "package a\n\n// Not ported: \"writes\" (GroupTest.ts).\n", Sources{}, false},
 		{"another case ported", "a/x_test.go", "package a\n\n// Not ported: \"writes\". The rest of GroupTest.ts is here.\n", sources(MatterJS), false},
 
 		{"a port of", "a/x.go", "package a\n\n// X is a port of matter.js SwitchServer.ts.\n", sources(MatterJS), false},
@@ -635,7 +639,7 @@ func testProjects(t *testing.T) *Projects {
 	return p
 }
 
-const sourceRows = "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\ncie-rgb-converter\t-\tMIT\naioesphomeapi\t-\tMIT\n"
+const sourceRows = "matter.js\t-\tApache-2.0\nconnectedhomeip\t-\tApache-2.0\nmatterjs-server\t-\tApache-2.0\nzigbee-herdsman-converters\t-\tMIT\ncie-rgb-converter\t-\tMIT\naioesphomeapi\t-\tMIT\ngrandcat/zeroconf\t-\tMIT\n"
 
 func TestParseProjectsRefuses(t *testing.T) {
 	t.Parallel()
@@ -696,7 +700,7 @@ func TestProjectLicences(t *testing.T) {
 
 // openWorks are the works nothing was decided about yet. It is exact and only
 // falls.
-const openWorks = 41
+const openWorks = 40
 
 // TestWorks holds the list of works to the tree.
 func TestWorks(t *testing.T) {

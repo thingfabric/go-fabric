@@ -15,12 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestICDTimingsBeyondTheirTypeAreAbsent (review II, R2-P6-bound-2352): a
-// peer's IdleModeDuration, ActiveModeDuration or ActiveModeThreshold wider
-// than the attribute's type is absent — the schedule's default stands —
-// instead of overflowing the time.Duration it is multiplied into. Before,
-// an IdleModeDuration of 2^34 s gave −351 909 h, a subscription ceiling of
-// 0 and a negative idle window.
+// TestICDTimingsBeyondTheirTypeAreAbsent: a peer's IdleModeDuration,
+// ActiveModeDuration or ActiveModeThreshold wider than the attribute's
+// type is absent — the schedule's default stands — instead of overflowing
+// the time.Duration it is multiplied into. Before, an IdleModeDuration of
+// 2^34 s gave −351 909 h, a subscription ceiling of 0 and a negative idle
+// window.
 func TestICDTimingsBeyondTheirTypeAreAbsent(t *testing.T) {
 	t.Parallel()
 	n, _ := quotaNode(t, &MemoryStore{}, 0)

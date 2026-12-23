@@ -78,9 +78,9 @@ var normalizationRules = map[string]string{
 // notCarried names the aspects one side states and the other does not carry,
 // so they are not compared; Result.NotCompared counts the elements stating one.
 var notCarried = map[string]string{
-	"cluster provisional status":                   "The snapshot does not record that a cluster is provisional; the clusters CHIP marks are listed below.",
-	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L) since brief CP.",
-	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality since brief CP.",
+	"cluster provisional status":                   "The snapshot does not record that a cluster is provisional; the rule for them is below.",
+	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L).",
+	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality.",
 	"semantic namespaces":                          "The snapshot carries no semantic namespaces.",
 	"global commands":                              "AtomicRequest / AtomicResponse: in matter.js they belong to clusters (load-data-model.ts globalCommands).",
 	"definitions outside the snapshot":             "CHIP global types matter.js defines in a shared definitions scope (WebRtcTransportDefinitions) that the extractor does not emit.",
@@ -141,8 +141,8 @@ func (c *comparer) report(path []string, property, chip, ours string) {
 
 // duplicate reports an element of the snapshot whose key another element of
 // the same list already holds: an index keeps one of them, and the other
-// would be neither compared nor reported (R2-P6-test-2818). A duplicate on
-// CHIP's side is compared twice against one element and needs no report.
+// would be neither compared nor reported. A duplicate on CHIP's side is
+// compared twice against one element and needs no report.
 func (c *comparer) duplicate(path []string, name, kind string) {
 	c.report(append(slices.Clone(path), name), kind, "once", "twice")
 }
@@ -1087,13 +1087,12 @@ func (c *comparer) requirements(path []string, chip, ours, superset *DeviceType)
 }
 
 // composition compares the cluster requirements CHIP states for a device
-// type a composed device type contains with the snapshot's (R2-P6-test-2850):
-// CHIP's rows are compared — present, conformance, quality and the element
-// requirements they state —, the snapshot's further ones are counted as not
-// compared. CHIP's rows state no side, so they are matched on the cluster id
-// and the side is counted as not compared. first is the first instance of
-// the contained type: a CHIP row is counted once, however many instances it
-// is compared with.
+// type a composed device type contains with the snapshot's: CHIP's rows are
+// compared — present, conformance, quality and the element requirements they
+// state —, the snapshot's further ones are counted as not compared. CHIP's
+// rows state no side, so they are matched on the cluster id and the side is
+// counted as not compared. first is the first instance of the contained type:
+// a CHIP row is counted once, however many instances it is compared with.
 func (c *comparer) composition(path []string, chip, ours *Requirement, first bool) {
 	index := map[uint32]*Requirement{}
 	for _, r := range ours.Clusters {
@@ -1243,8 +1242,7 @@ var coreGlobals = map[string]bool{"status": true, "priority": true, "namespace":
 // where CHIP defines it globally (compare.ts #scopedDatatype): the
 // definition of the first cluster in id order. When further clusters define
 // a type of that name differently, the match is ambiguous: their ids are
-// returned and the caller reports it instead of comparing with one of them
-// (R2-P6-test-2854).
+// returned and the caller reports it instead of comparing with one of them.
 func (c *comparer) scopedDatatype(key string) (first *Element, differing []string) {
 	clusters := slices.Clone(c.ours.Clusters)
 	slices.SortStableFunc(clusters, func(a, b *Cluster) int {

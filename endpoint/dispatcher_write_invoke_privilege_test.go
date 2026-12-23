@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package endpoint
 
@@ -136,9 +136,8 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // (0x001F), OperationalCredentials (0x003E) and GeneralCommissioning
 // (0x0030). It stands in for an ordinary cluster that implements neither
 // [contract.ClusterDescription] nor
-// [contract.ClusterDescription], so the dispatcher
-// falls back to the Matter §7.6 default (Operate, 3) for every
-// attribute/command on it.
+// [contract.ClusterDescription], so the dispatcher falls back to the Matter
+// §7.6 default (Operate, 3) for every attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201
 
 // privilegeTestTopology builds a root endpoint (ID 0) mounting real
@@ -210,8 +209,7 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
 		// pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
 		// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
-		// at 043d5633). These three rows read Operate before review II,
-		// W3-clugen-05, and a View subject was answered UNSUPPORTED_ACCESS.
+		// at 043d5633). These three rows read Operate earlier and a View subject was answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
 		// GeneralCommissioning.Breadcrumb is itself Administer-gated
 		// (Matter §11.10, access "RW VA") — not the Operate-level control

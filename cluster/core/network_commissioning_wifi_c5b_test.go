@@ -17,12 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestWiFiNetworkCommandAfterTheWindowExpired (review II,
-// C5-p8-wifi-3055-sibling, the Wi-Fi side of R3-fsm-3055): a fail-safe
-// that expires between the gate's check and the command's write — the
-// port runs the expiry before it answers armed — fails AddOrUpdate,
-// Remove and Connect with FAILSAFE_REQUIRED. Nothing stays staged, so the
-// next CommissioningComplete stores the committed list unchanged, and a
+// TestWiFiNetworkCommandAfterTheWindowExpired: a fail-safe that expires
+// between the gate's check and the command's write — the port runs the
+// expiry before it answers armed — fails AddOrUpdate, Remove and Connect
+// with FAILSAFE_REQUIRED. Nothing stays staged, so the next
+// CommissioningComplete stores the committed list unchanged, and a
 // refused ConnectNetwork writes no Last… attribute.
 func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 	t.Parallel()

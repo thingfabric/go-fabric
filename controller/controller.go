@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package controller is the controller role's composition root: one call,
 // [New], builds what a controller program otherwise wires from nine
@@ -242,7 +242,7 @@ type Config struct {
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends: matter.js ownNetworkProfileId
 	// (NetworkServer.ts:244-248, "fast" by default, "thread" on a Thread
-	// node; applied at ServerNetworkRuntime.ts:405-406). "" is "fast"; a
+	// node; applied at ServerNetworkRuntime.ts:409-410). "" is "fast"; a
 	// name no profile has is [ErrConfiguration].
 	OwnNetworkProfile string
 	// TCP selects the controller's TCP roles ([TCPConfig]); the zero value
@@ -333,12 +333,12 @@ type Config struct {
 	// icd.checkins_missed); nil records nothing. node/metrics/expvar
 	// implements it.
 	Metrics contract.Metrics
-	// Tracer receives the controller's spans (concept v16 §E):
-	// matter.controller.pair around each Pair and PairDiscovered,
-	// matter.commissioning and its steps under it, and the client
-	// stack's — the handshakes, the Interaction Model requests sent and
-	// served, every reliable send — over the controller's socket and a
-	// BLE commissioning channel alike. nil traces nothing.
+	// Tracer receives the controller's spans: matter.controller.pair around
+	// each Pair and PairDiscovered, matter.commissioning and its steps
+	// under it, and the client stack's — the handshakes, the Interaction
+	// Model requests sent and served, every reliable send — over the
+	// controller's socket and a BLE commissioning channel alike. nil traces
+	// nothing.
 	Tracer contract.Tracer
 	// HandlerContext, when set, derives the context the controller's
 	// handlers run under from the base the controller would use without it
@@ -410,9 +410,8 @@ type Controller struct {
 	// stopping is the registry a Close left with nodes still stopping —
 	// report jobs and the store's final flush queued behind a hook that
 	// outlasted Close's ctx ([client.Node.Stop]). Erase waits for it
-	// before it deletes a row (review II, R2-P1-ctl-02). eraseMu guards
-	// it and serialises Erase: concurrent Erases wait and erase one after
-	// the other.
+	// before it deletes a row. eraseMu guards it and serialises Erase:
+	// concurrent Erases wait and erase one after the other.
 	stopping *client.Registry
 	eraseMu  sync.Mutex
 	udp      *UDPListener
@@ -440,7 +439,7 @@ type Controller struct {
 	vendorInfo *VendorInfoService
 	// vendorBuilding is closed when the build of vendorInfo in flight
 	// ends; nil while none runs. The build runs without vendorMu, so
-	// Close does not wait for the ledger (review II, R2-P6-err-2317).
+	// Close does not wait for the ledger.
 	vendorBuilding chan struct{}
 
 	// The OTA push (ota.go): the update manager and the reboot armer;
@@ -492,7 +491,7 @@ type Controller struct {
 	// goroutines Close does not wait for, so they read these instead of
 	// the fields Close clears: each is set once its component exists and
 	// cleared when Close begins its teardown (clearLive), and a callback
-	// that finds nil does nothing (review II, R2-P6-conc-2305).
+	// that finds nil does nothing.
 	live struct {
 		mgr   atomic.Pointer[exchange.Manager]
 		peers atomic.Pointer[PeerSet]
@@ -504,11 +503,10 @@ type Controller struct {
 	// otaProvider) — under it, so a method either saw the controller
 	// open and read them before Close began or returns closed. closeDone
 	// is closed when the Close that set closed returns; a second Close
-	// waits for it (review II, R2-P2-stop-01).
-	// life carries New's values to the work the controller begins on its
-	// own, after New returned — the diagnostic reports it cuts without a
-	// caller (diagreport_reach.go, diagreport_ota.go), the update
-	// manager's lifetime (ota.go) — and ends when Close returns;
+	// waits for it. life carries New's values to the work the controller
+	// begins on its own, after New returned — the diagnostic reports it
+	// cuts without a caller (diagreport_reach.go, diagreport_ota.go), the
+	// update manager's lifetime (ota.go) — and ends when Close returns;
 	// endLife ends it. Work that must finish within Close (a report being
 	// kept) runs under context.WithoutCancel(life): its values, never its
 	// end.
@@ -609,15 +607,15 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	// The operational key is rotated on every start, as matter.js's
 	// controller does for the fabric it keeps itself (FabricAuthority
-	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
-	// at effbe2151).
+	// defaultFabric, whose second argument is "rotate the NOC key",
+	// packages/matter.js/src/MatterController.ts:402-415 at effbe2151).
 	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
 	// registered: a row the former own node left is taken over with its
 	// resumption records gone, so no peer resumes with one of them in the
-	// start-up window (review II, Fable P-4a).
+	// start-up window.
 	if err := c.ensureFabricRow(ctx, c.st); err != nil {
 		return nil, err
 	}
@@ -626,11 +624,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	// One resumption record per peer, kept in the database: a controller
-	// restarted resumes with a node instead of a full CASE (review II,
-	// R2-P5-port-06, F-db021da0-19). The records hang on the controller's
-	// own fabric row, which ensureFabricRow settled above, before the
-	// socket opened and before the peer set and the CASE responder below
-	// read the table.
+	// restarted resumes with a node instead of a full CASE. The records
+	// hang on the controller's own fabric row, which ensureFabricRow
+	// settled above, before the socket opened and before the peer set and
+	// the CASE responder below read the table.
 	c.resumption = handshake.NewStoreResumption(c.st)
 	fabrics := []*Fabric{c.fabric}
 	pctx := peer.Context{
@@ -744,7 +741,7 @@ func (c *Controller) serveAndStart(ctx context.Context, cfg Config, log *slog.Lo
 		return c.startOTA(ctx)
 	}
 	// A database that ran the own node is migrated whether or not the
-	// controller serves OTA (review II, R2-P1-ctl-03).
+	// controller serves OTA.
 	return c.retireOwnNode(ctx, c.st, c.log)
 }
 
@@ -813,8 +810,8 @@ func (c *Controller) closeOTA(ctx context.Context) {
 // sealed with cfg.Sealer when one is set — store.NewSealed, then
 // sqlstore.NewSealed, the schemas applied — as node's openCredentials
 // opens a node's credential store (node/node.go). A sealing whose scrub
-// did not finish opens both (decision 132) and is said once, as node says
-// it (node/node.go, matter.store.seal_scrub_owed).
+// did not finish opens both and is said once, as node says it
+// (node/node.go, matter.store.seal_scrub_owed).
 func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.Store, nodes *sqlstore.Store, err error) {
 	if cfg.Sealer == nil {
 		return store.New(cfg.DB), sqlstore.New(cfg.DB), nil
@@ -826,7 +823,7 @@ func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.St
 		return nil, nil, fmt.Errorf("controller: open the sealed node registry: %w", err)
 	}
 	// The rows are sealed; the old bytes may remain in the file until a
-	// later open scrubs them (review II, fx-csql F2, decision 132).
+	// later open scrubs them.
 	for _, owed := range []func(context.Context) (bool, error){st.ScrubOwed, nodes.ScrubOwed} {
 		if o, err := owed(ctx); err != nil || o {
 			log.WarnContext(ctx, "matter.store.seal_scrub_owed",
@@ -925,7 +922,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 			// closed under the controller or failing every read — leaves
 			// the controller deaf, which the operator must see, as the
 			// node's bridge says it (bridge/bridge_lifecycle.go,
-			// matter.udp.serve.exit; R2-P6-test-2519).
+			// matter.udp.serve.exit).
 			log.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
 		}
 	}()
@@ -1186,7 +1183,8 @@ type BorderRouterConfig struct {
 // BorderRouters is the passive registry of the Thread border routers the
 // controller's DNS-SD cache sees (`_meshcop`, `_trel`), which
 // controller/topology classifies Thread neighbours by — matterjs-server's
-// controller keeps one always (NetworkTopologyService.ts:88-89 of
+// controller keeps one always
+// (packages/ws-controller/src/controller/MatterController.ts:315 of
 // matterjs-server at 0bd06f2). Nil when [BorderRouterConfig].Disabled;
 // the registry's methods are safe on nil (no entries, no events). Nil
 // once Close has begun.
@@ -1591,9 +1589,9 @@ type pairRequest struct {
 // ([Controller.DiagnosticReport]), and named by the error it returns
 // ([diagreport.Error]).
 //
-// The call is the span matter.controller.pair (concept v16 §E): the
-// discovery transport the device was reached over and, once paired, its
-// node id; failed with every error the call returns.
+// The call is the span matter.controller.pair: the discovery transport
+// the device was reached over and, once paired, its node id; failed
+// with every error the call returns.
 func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), entry string) (*client.Node, error) {
 	ctx, sp := c.trace.Start(ctx, contract.SpanControllerPair, contract.SpanInternal)
 	defer tracing.EndOnPanic(&sp)

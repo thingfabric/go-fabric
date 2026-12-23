@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package sigma
 
@@ -230,7 +230,7 @@ func TestSigma1RejectsBadEphPoint(t *testing.T) {
 
 // TestUnmarshalSigma1_ResumptionTagsAllOrNothing pins the chip
 // CASESession.cpp:2571-2582 (at 043d5633) strictness rule: tags 6 (resumptionId)
-// and 7 (initiatorResumeMic) MUST appear together. A Sigma1 with
+// and 7 (initiatorResumeMic) must appear together. A Sigma1 with
 // only one of the two is rejected with `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`
 // in chip; go-fabric mirrors the rejection so a malformed
 // commissioner surfaces the same error instead of silently
@@ -474,7 +474,7 @@ func bytesEqual(a, b []byte) bool {
 // TestComputeDestinationID_Deterministic asserts the public helper
 // returns byte-identical bytes for the same inputs across invocations.
 // Underlies the multi-fabric resolver: a single fabric's destinationID
-// MUST be a pure function of (opIPK, random, rootPub, fabricID, nodeID),
+// must be a pure function of (opIPK, random, rootPub, fabricID, nodeID),
 // otherwise the inbound Sigma1 match would race.
 func TestComputeDestinationID_Deterministic(t *testing.T) {
 	t.Parallel()

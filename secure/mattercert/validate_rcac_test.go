@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Copyright 2019 Google LLC, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package mattercert_test
 
@@ -269,10 +269,9 @@ func TestValidateRCAC_SKIMismatch(t *testing.T) {
 // BasicConstraints PathLenConstraint is accepted. chip-tool and the
 // default openssl-generated commissioner RCACs omit the constraint
 // (an absent constraint means "no caller-imposed depth limit") and
-// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence.
-// A stricter validation here rejected every chip-tool commissioning
-// at SendTrustedRootCert; see the regression diagnosis on
-// audit/full-parity.
+// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence. Refusing
+// one without it would refuse every chip-tool commissioning at
+// SendTrustedRootCert.
 func TestValidateRCAC_PathLenAbsent(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

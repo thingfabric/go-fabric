@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -262,8 +262,7 @@ func TestMessagesRefusals(t *testing.T) {
 	wantCoreStatus(t, decodeAndInvoke(t, m, ctx, messagesdef.CmdCancelMessagesRequest,
 		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}), contract.StatusFailure)
 	// A presenter's refusal that names its status — a host's
-	// contract.StatusError — answers it (docs/guides/ports.md; review II
-	// R2-P0-err-D01).
+	// contract.StatusError — answers it (docs/guides/ports.md).
 	d.err = contract.StatusError{Status: contract.StatusBusy, Message: "display busy"}
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("PresentMessages refused with a host status answered %v, want BUSY", err)
@@ -321,11 +320,11 @@ func (p presentWithBareOption) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // TestMessagesResponseOptionRules pins where connectedhomeip's rules for
 // the response options of PresentMessagesRequest are held: in the generated
-// decoder, before the server sees the request (review II, W3-clucore-09).
-// chip src/app/clusters/messages-server/MessagesCluster.cpp at 043d5633:
-// more than four options CONSTRAINT_ERROR (MessagesCluster.cpp:365-367), an option without id
-// or label INVALID_COMMAND (MessagesCluster.cpp:375-377), a MessageResponseID below 1
-// CONSTRAINT_ERROR (MessagesCluster.cpp:379-381), a label above 32 CONSTRAINT_ERROR
+// decoder, before the server sees the request. chip
+// src/app/clusters/messages-server/MessagesCluster.cpp at 043d5633: more than four options
+// CONSTRAINT_ERROR (MessagesCluster.cpp:365-367), an option without id or label
+// INVALID_COMMAND (MessagesCluster.cpp:375-377), a MessageResponseID below 1 CONSTRAINT_ERROR
+// (MessagesCluster.cpp:379-381), a label above 32 CONSTRAINT_ERROR
 // (MessagesCluster.cpp:383-385). None of them reaches the presenter.
 func TestMessagesResponseOptionRules(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -13,10 +13,10 @@ import (
 // TestListAddMarkerParityMatterJS: a list ADD (null list index) has to follow
 // a write path of its own attribute, in the same chunk or one before it in the
 // interaction. Any other is BUSY, before anything else is checked, and leaves
-// the marker where it was
-// (matter.js packages/node/src/node/server/InteractionServer.ts:516-536, the
-// marker previousProcessedAttributePath :461-463 kept across chunks, unchanged
-// by a BUSY path :534, at effbe2151; issue 438).
+// the marker where it was (matter.js
+// packages/node/src/node/server/InteractionServer.ts:516-536, the marker
+// previousProcessedAttributePath :461-463 kept across chunks, unchanged by a
+// BUSY path :534, at effbe2151; issue 438).
 func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))

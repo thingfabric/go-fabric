@@ -21,7 +21,7 @@ import (
 // a candidate; the exclusions are taken out of the candidates. selected
 // is sorted; unmatched lists, as written, every entry that names no id of
 // ids — an empty entry included — so a typo fails instead of running
-// nothing (review II, R2-P5-sup-10).
+// nothing.
 func selectGoCert(ids []string, spec string) (selected, unmatched []string) {
 	matches := func(entry, id string) bool {
 		fam, _, _ := strings.Cut(id, "/")
@@ -163,10 +163,10 @@ func TestWorkflowGoCertGroups(t *testing.T) {
 // (the harness image's digest, the timeouts, the skip lists) and every
 // file a package of the module embeds are inputs of the daemon or of the
 // harness, and a pull request that changes only one of them must run the
-// suites (review II, R2-P5-sup-03). A go.mod is code here; whether a
-// release pull request's go.mod changes are the release shape (issue 632)
-// is read from the diff line by line, and TestWorkflowFilterVerdict holds
-// that class and its boundaries.
+// suites. A go.mod is code here; whether a release pull request's go.mod
+// changes are the release shape (issue 632) is read from the diff line by
+// line, and TestWorkflowFilterVerdict holds that class and its
+// boundaries.
 func TestWorkflowCodeFilter(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "chiptool.yml"))
 	if err != nil {

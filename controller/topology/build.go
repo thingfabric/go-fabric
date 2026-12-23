@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/ws-controller/src/controller/NetworkTopologyService.ts (matterjs-server) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/ws-client/src/topology/topology-utils.ts (matterjs-server) — pin lifts are followed function by function.
+
 package topology
 
 import (
@@ -65,8 +67,8 @@ func build(images []Image, borderRouters []brdiscovery.Entry, now time.Time) (To
 	addWiFi(&t, radios)
 	// The names come from the nodes and from any LAN host that publishes a
 	// _meshcop record: a control character or an invalid byte in one is
-	// escaped, so a host's view shows it rather than acts on it (review
-	// II, R2-P6-sec-2311). The SSID is filtered already (wifiSSID).
+	// escaped, so a host's view shows it rather than acts on it. The SSID
+	// is filtered already (wifiSSID).
 	for i := range t.Nodes {
 		n := &t.Nodes[i]
 		n.NetworkName, n.HostName = printable(n.NetworkName), printable(n.HostName)

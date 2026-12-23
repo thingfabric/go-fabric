@@ -156,8 +156,8 @@ func (s *WasherServer) checkSpin(spin *uint8) error {
 // checkRinses is chip's NumberOfRinsesValidity: one of SupportedRinses —
 // INVALID_IN_STATE otherwise (LaundryWasherControlsCluster.cpp:132-145),
 // an undefined rinse count included: the definition relaxes the enum of a
-// written NumberOfRinses for it (owner decision 69, the relaxation table
-// of script/clustergen), so TC-WASHERCTRL-2.2 step 6 gets chip's answer.
+// written NumberOfRinses for it (the relaxation table of
+// script/clustergen), so TC-WASHERCTRL-2.2 step 6 gets chip's answer.
 func (s *WasherServer) checkRinses(r lwc.NumberOfRinsesEnum) error {
 	if !slices.Contains(s.rinses, r) {
 		return spec.Errorf(contract.StatusInvalidInState, "laundrywashercontrols: NumberOfRinses %d not supported", r)
@@ -383,20 +383,20 @@ func nullable(p *uint8) any {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] DryerServer wraps, whose lifecycle a type assertion on DryerServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *DryerServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] DryerServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *DryerServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] WasherServer wraps, whose lifecycle a type assertion on WasherServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *WasherServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] WasherServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *WasherServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

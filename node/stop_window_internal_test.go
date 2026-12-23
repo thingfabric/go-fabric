@@ -18,9 +18,9 @@ import (
 // stopTestSalt is a 16-byte SPAKE2+ salt (spake2.PBKDFMinSaltSize).
 var stopTestSalt = []byte("SPAKE2P Key Salt")
 
-// TestWindowAPIsAfterStop (review II, R2-P2-stop-02): once the node has
-// stopped, the host's window calls return ErrStopped, an administrator's
-// window is refused, and nothing arms a timer on the node's clock.
+// TestWindowAPIsAfterStop: once the node has stopped, the host's window
+// calls return ErrStopped, an administrator's window is refused, and
+// nothing arms a timer on the node's clock.
 func TestWindowAPIsAfterStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -76,12 +76,12 @@ func (a *publishRecorder) count() int {
 	return len(a.published)
 }
 
-// TestTransitionDuringStopAnnouncesNothing (review II, R2-P2-stop-04): a
-// window transition between the start of Stop and the bridge's stop — the
-// own window's timer, an administrator's command, here the window opened
-// directly — publishes no commissionable record and reaches no BLE step:
-// Stop withdraws every record itself. Before, the transition announced
-// under the cancelled window lifetime.
+// TestTransitionDuringStopAnnouncesNothing: a window transition between
+// the start of Stop and the bridge's stop — the own window's timer, an
+// administrator's command, here the window opened directly — publishes no
+// commissionable record and reaches no BLE step: Stop withdraws every
+// record itself. Before, the transition announced under the cancelled
+// window lifetime.
 func TestTransitionDuringStopAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

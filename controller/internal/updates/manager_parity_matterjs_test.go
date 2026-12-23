@@ -23,7 +23,7 @@ import (
 )
 
 // The manager's queue cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) that set the
+// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that set the
 // queue entry's state directly (su.internal.updateQueue[0]) and feed the
 // manager its inputs (#reportAttemptStatus, the startUp, the resubscription)
 // rather than drive a device to them: the same here, on the manager's

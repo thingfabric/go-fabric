@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -27,13 +27,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The media client cases (review II, phase 4, owner decision 68):
-// matter.js's TS files whose DUT is a media cluster client sending to its
-// `tv` TH, read mirrored onto the daemon's --media pair
-// (examples/reference-bridge/media.go), which every daemon of the leg
-// carries (TestGoCertificationCases requires the flag, bridge_test.go
-// startBridgeWith adds it). The TS line citations in this file are those
-// of effbe2151; the case files are the same at [goCertReadAt].
+// The media client cases: matter.js's TS files whose DUT is a media
+// cluster client sending to its `tv` TH, read mirrored onto the daemon's
+// --media pair (examples/reference-bridge/media.go), which every daemon
+// of the leg carries (TestGoCertificationCases requires the flag,
+// bridge_test.go startBridgeWith adds it). The TS line citations in this
+// file are those of effbe2151; the case files are the same at
+// [goCertReadAt].
 //
 // Every step is sendsTvCommand (tc-tv-client-support.ts:47-57) or, for
 // LOWPOWER, sendCommand (tc-support.ts:1825-1838): the DUT invokes the

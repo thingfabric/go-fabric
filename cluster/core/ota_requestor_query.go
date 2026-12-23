@@ -794,7 +794,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // (OtaDownloadError, OtaSoftwareUpdateRequestorServer.ts:1011-1026).
 //
 // One departure, BD-Spec-OTARequestor-BDXIdleTimeOut (Core §11.20.3.5,
-// the BDX idle time-out of no less than five minutes; ADR 0037): matter.js
+// an idle BDX transfer is given at least five minutes; ADR 0037): matter.js
 // gives up after the third attempt whatever ended it (OtaSoftwareUpdateRequestorServer.ts:1007-1027), so a
 // provider that stops answering costs the transfer in the time three
 // unacknowledged messages take. Here the idle window

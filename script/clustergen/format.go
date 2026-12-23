@@ -17,8 +17,7 @@ import (
 // autoImports are the packages the generated code names whose need
 // follows from the cluster's ids, field types and conformance, which no
 // template knows up front: the Matter identifier types (ClusterID,
-// AttributeID, ..., wave v0.36.0), the conformance node types (N1) and
-// contract.Status (WC-C6-GEN-1).
+// AttributeID, ...), the conformance node types and contract.Status.
 var autoImports = map[string]string{
 	"contract": "thingfabric.dev/go-fabric/contract",
 	"datatype": "thingfabric.dev/go-fabric/datatype",

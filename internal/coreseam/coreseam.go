@@ -12,7 +12,7 @@
 // One hook serves production: the bridge installs its live PartsList on
 // the root's and the Aggregator's Descriptor through
 // [SetPartsListProvider]. The list is the bridge's own (its topology), so
-// no public method lets a host replace it (review K6).
+// no public method lets a host replace it.
 //
 // Direction of the edge: package cluster/core installs the hooks from its
 // init; package node calls the test hooks when

@@ -19,9 +19,8 @@ import (
 // response leaves out a field the request makes mandatory, answers
 // FAILURE on the generated server (Handle), on a self-held server over a
 // Server (SelfHeld, InvokeHeld) and through HostHandlers called directly, once the dispatcher holds the response
-// to the definition (specserver.CheckResponse, decision 339 with H-2); a direct
-// call is a local one and is not judged; a correct response passes on
-// each (R2-P5-apispec-06).
+// to the definition (specserver.CheckResponse); a direct call is a local one and is not judged; a correct
+// response passes on each.
 func TestHostHandlerResponseCheckedEverywhere(t *testing.T) {
 	t.Parallel()
 	def := &spec.Cluster{

@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/PqcAttestationCertificatesTest.ts at
-// 862ad75f: the describe "device certification" — DeviceCertification's
+// effbe2151: the describe "device certification" — DeviceCertification's
 // servability check is LoadChainFiles here. The parsing cases are in
 // controller/attestation/pqcattestationcertificates_parity_matterjs_test.go.
 

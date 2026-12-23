@@ -96,9 +96,8 @@ type exchangeRouting struct {
 	// nanoseconds, of the last expiry sweep over timedDeadlines, so the
 	// sweep amortises to at most one full Range per [timedSweepInterval]
 	// no matter how many TimedRequests or pump ticks arrive in between,
-	// and a wall-clock step neither postpones nor hastens it (review II,
-	// R2-C2-fsm-0350). Zero means "never swept", which lets the first
-	// caller sweep immediately.
+	// and a wall-clock step neither postpones nor hastens it. Zero means
+	// "never swept", which lets the first caller sweep immediately.
 	lastTimedSweep atomic.Int64
 
 	// statusResponseWaits stages a per-exchange "next
@@ -106,12 +105,12 @@ type exchangeRouting struct {
 	// chunk-streaming loop. matter.js's
 	// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`
 	// blocks on the peer's IM:StatusResponse between every chunk;
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:568-626`
-	// → `OnMessageReceived`) emits one per inbound ReportData and
-	// expects the next chunk only after the round-trip closes. Without
-	// this synchronisation go-fabric burst-fires every chunk and
-	// Apple's state machine never advances past
-	// `ProcessSubscribeResponse`.
+	// connectedhomeip's ReadClient, which Apple's public Matter.framework uses,
+	// sends one per inbound ReportData that does not suppress it
+	// (`src/app/ReadClient.cpp:780-784` at 043d5633). Without this
+	// synchronisation go-fabric sends every chunk at once, and in this
+	// project's pairing runs Apple Home's subscription was then never
+	// established (no log of them is in the repository).
 	//
 	// Each entry is created in [Bridge.armStatusResponseWait] just
 	// before [Bridge.sendReplyReliable], closed exactly once in
@@ -211,10 +210,10 @@ func (r *exchangeRouting) pendingTimedRequests(sessionID datatype.SessionID, exc
 
 // dropSessionTimedDeadlines deletes every timed deadline registered by
 // sessionID. An exchange cannot outlive its session — matter.js lets
-// the exchange's timer die
-// with the exchange (MessageExchange.ts:1148 close) and the exchange
-// die with the session — so a peer that rotates sessions must not be
-// able to leave one entry behind per abandoned interaction.
+// the exchange's timer die with the exchange (MessageExchange.ts:1218-1234,
+// #close) and the exchange die with the session — so a peer that rotates
+// sessions must not be able to leave one entry behind per abandoned
+// interaction.
 func (r *exchangeRouting) dropSessionTimedDeadlines(sessionID datatype.SessionID) {
 	for key := range onSession(&r.timedDeadlines, sessionID) {
 		r.timedDeadlines.Delete(key)
@@ -233,9 +232,8 @@ const writeTxTTL = time.Minute
 // have open at once: each keeps the hold of its last chunk's attribute
 // until its final chunk or [writeTxTTL] — a hold taken once the ACL grants
 // the write (matter.js takes it before, InteractionServer.ts:539-548 at
-// effbe2151; this module after, review II owner decision 52), so without
-// the bound a session could hold one attribute it may write per exchange
-// id (review II, R2-P1-req-03, owner decision 30; by_design
+// effbe2151; this module after), so without the bound a session could hold
+// one attribute it may write per exchange id (by_design
 // BD-chip-ChunkedWritesBounded). A controller runs
 // one write interaction per exchange and one chunked write at a time;
 // the number is connectedhomeip's CHIP_IM_MAX_NUM_WRITE_HANDLER
@@ -251,10 +249,10 @@ type writeTx struct {
 	tx *im.WriteTransaction
 	// lastChunk is when the interaction's last chunk arrived, or was done with,
 	// the clock's monotonic reading ([clock.MonotonicOf]), so a wall-clock step
-	// between two chunks neither ends the write nor keeps an abandoned one
-	// (review II, R2-C2-fsm-0350). serving counts its chunks being applied: the
-	// write is not idle meanwhile, however long a host takes over one. Both are
-	// guarded by exchangeRouting.writeTxMu.
+	// between two chunks neither ends the write nor keeps an abandoned one.
+	// serving counts its chunks being applied: the write is not idle meanwhile,
+	// however long a host takes over one. Both are guarded by
+	// exchangeRouting.writeTxMu.
 	lastChunk time.Duration
 	serving   int
 }
@@ -354,10 +352,10 @@ func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 // dropSessionWriteTxs ends the chunked writes sessionID has open and
 // releases what they hold: they go with the session, as its chunk waits
 // and timed deadlines do, not at [writeTxTTL] — so a session's holds and
-// its count against [maxChunkedWritesPerSession] do not outlive it (review
-// II, R2-P1-dr-req-02). matter.js releases a chunked write's holds when
-// handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
-// effbe2151), which the session's force-close ends.
+// its count against [maxChunkedWritesPerSession] do not outlive it.
+// matter.js releases a chunked write's holds when handleWriteRequest
+// leaves its scope (InteractionServer.ts:465-474 at effbe2151), which the
+// session's force-close ends.
 func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	for key := range onSession(&r.writeTxs, sessionID) {
 		if w, held := r.writeTxs.LoadAndDelete(key); held {
@@ -434,8 +432,8 @@ func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {
 // session is gone: a chunk that announces more and stored its transaction
 // after the session's close dropped the table's entries
 // ([exchangeRouting.dropSessionWriteTxs]) would otherwise keep its hold
-// until a later write's sweep (N-req3-1). Without a session registry
-// nothing is known to be gone.
+// until a later write's sweep. Without a session registry nothing is
+// known to be gone.
 func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, more bool) {
 	b.routing.endWriteChunk(key, tx, more, clock.MonotonicOf(b.clk()))
 	if !more {

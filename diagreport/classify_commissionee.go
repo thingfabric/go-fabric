@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2019 Nest Labs, Inc, Copyright 2025 NXP, Apache-2.0.
 
 package diagreport
 
@@ -75,8 +75,8 @@ func bleError(reason string) bool {
 	return reason != "" && reason != bleCentralUnsubscribed && reason != bleAppClosed
 }
 
-// radio is the attempt's radio state, the classifier's third axis (fact
-// note §4): "ip", "ble-not-connected", "ble-up" or "ble-closed:<reason>".
+// radio is the attempt's radio state, the classifier's third axis: "ip",
+// "ble-not-connected", "ble-up" or "ble-closed:<reason>".
 type radio struct {
 	ble       bool
 	connected bool
@@ -123,8 +123,7 @@ func radioOf(c *Commissionee, a *PASEAttempt) radio {
 }
 
 // classifyCommissionee is the device side's code and evidence: the
-// matrix of notes/reads/2026-12-14-fact-pairing-report-node.md §4 —
-// (last commissioning command answered with success) × (how the
+// matrix (last commissioning command answered with success) × (how the
 // fail-safe or the attempt ended) × (radio state).
 func classifyCommissionee(r *Report) (code Code, evidence []string, extra []StepHint) {
 	var ev []string
@@ -174,7 +173,7 @@ func armed(c *Commissionee) bool {
 	return false
 }
 
-// classifyBeforeFailSafe is §4's rows before a fail-safe exists: the end
+// classifyBeforeFailSafe is the verdict before a fail-safe exists: the end
 // is a PASE or a window event.
 func classifyBeforeFailSafe(c *Commissionee, a *PASEAttempt, rd radio, note func(string, ...any)) Code {
 	if c.End == endFailedAttempts || (a != nil && a.Reason == "locked-out") {
@@ -234,7 +233,7 @@ func classifyBeforeFailSafe(c *Commissionee, a *PASEAttempt, rd radio, note func
 	return CodePASEAbandoned
 }
 
-// classifyWithFailSafe is §4's rows with a fail-safe: the furthest
+// classifyWithFailSafe is the verdict with a fail-safe: the furthest
 // command answered with success × the fail-safe's end × the radio.
 func classifyWithFailSafe(c *Commissionee, rd radio, note func(string, ...any)) (Code, []StepHint) {
 	st, code := furthestStage(c, note)
@@ -298,7 +297,7 @@ func furthestStage(c *Commissionee, note func(string, ...any)) (stage, Code) {
 	return st, ""
 }
 
-// stageCode is §4's code for the furthest stage, the fail-safe's end and
+// stageCode is the code for the furthest stage, the fail-safe's end and
 // its sub-signal.
 func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...any)) (Code, []StepHint) {
 	switch st {
@@ -394,9 +393,9 @@ func commandStatus(c *Command) string {
 	return "success"
 }
 
-// The IEEE 802.11 reason codes the classifier groups (fact note §3:
-// chip's grouping in its Linux wpa_supplicant driver, and verdict 2 for
-// the four-way-handshake timeout of a wrong WPA2 passphrase).
+// The IEEE 802.11 reason codes the classifier groups (chip's grouping
+// in its Linux wpa_supplicant driver, and verdict 2 for the
+// four-way-handshake timeout of a wrong WPA2 passphrase).
 var (
 	wifiAuthReasons = map[int32]bool{2: true, 3: true, 15: true, 23: true}
 	wifiAPReasons   = map[int32]bool{4: true, 5: true, 8: true, 12: true, 34: true}

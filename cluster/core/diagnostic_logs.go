@@ -34,10 +34,9 @@ import (
 // what matter.js does not model (ADR 0021). The server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
-// harness pin 043d5633, its statuses and limits line
-// by line. The log content comes from a [LogCollector] — chip's
-// DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
-// the whole log over as one byte slice.
+// harness pin 043d5633, its statuses and limits line by line. The log content
+// comes from a [LogCollector] — chip's DiagnosticLogsProviderDelegate — or from
+// a [LogProvider], which hands the whole log over as one byte slice.
 type DiagnosticLogs struct {
 	// collector, bdx, bootEpoch, clock, utcClock and logger are
 	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
@@ -55,7 +54,7 @@ type DiagnosticLogs struct {
 	transfer *logTransfer
 	// closing counts the MatterClose calls that wait for the transfer's
 	// end: a request is answered Busy meanwhile, so no new transfer starts
-	// behind the cancel (review II, R4-conc-4155).
+	// behind the cancel.
 	closing int
 }
 
@@ -70,7 +69,7 @@ type logTransfer struct {
 // simplest host port. Return nil or empty for "no logs" (NoLogs); an error
 // is answered Denied, as chip answers a delegate's failure (DiagnosticLogsCluster.cpp:93).
 //
-// Implementations MUST be safe for concurrent calls. The returned slice
+// Implementations must be safe for concurrent calls. The returned slice
 // may be retained by the server; do not mutate it after surrender.
 type LogProvider interface {
 	Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error)
@@ -89,7 +88,7 @@ type LogTimestamps struct {
 // (src/app/clusters/diagnostic-logs-server/DiagnosticLogsProviderDelegate.h:
 // 37-123) in Go form: the size of an intent's logs, the newest of them
 // for a response, and a collection session that streams them for BDX.
-// Implementations MUST be safe for concurrent calls.
+// Implementations must be safe for concurrent calls.
 type LogCollector interface {
 	// LogSize returns the size of the intent's logs in bytes, 0
 	// for none (DiagnosticLogsProviderDelegate.h:102-110). An error is answered Denied.
@@ -410,8 +409,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent diaglogsde
 	// The transfer outlives the command; it is bounded by its own idle
 	// timeout (kBdxTimeout, BDXDiagnosticLogsProvider.cpp:36-37) and ended early by MatterClose. Its
 	// cancel is in place from the claim on, so a quiesce at any point after
-	// it reaches the collector's start (review II, R4-conc-4155). It keeps
-	// the request's values rather than entering (concept v15 A15): the
+	// it reaches the collector's start. It keeps the request's values rather than entering: the
 	// transfer runs on the command's session to the requesting peer, and
 	// the opener ([InvokeBDXFromContext]), a module key Enter masks, hands
 	// the session turn on, another.
@@ -569,9 +567,8 @@ func (r *logReader) Read(p []byte) (int, error) {
 //
 // The description's Attributes lists every DiagnosticLogs (0x0032) attribute the
 // server implements via MatterRead. The cluster exposes no attributes
-// beyond the globals (FeatureMap + ClusterRevision); Apple Home's HAP
-// service rebuild is satisfied by an empty list here since globals are
-// always injected by the dispatcher.
+// beyond the globals (FeatureMap + ClusterRevision); the list is empty here
+// since globals are always injected by the dispatcher.
 //
 // The description's Reportable returns no attributes — nothing on this cluster
 // changes outside command flow.

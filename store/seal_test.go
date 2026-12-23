@@ -174,11 +174,11 @@ func clearSecretsIn(t *testing.T, dir string, sec map[string][]byte) []string {
 	return hits
 }
 
-// TestSealedStoreLeavesNoClearSecret (R2-P5-port-17, N-store-2): under a
-// sealer, after writes of every secret column, an UpdateNOC that commits
-// and one that rolls back, no secret's clear bytes are in the database
-// file or its -wal — the prior keys included — while the handle is open
-// and after Close; and every value reads back.
+// TestSealedStoreLeavesNoClearSecret: under a sealer, after writes of
+// every secret column, an UpdateNOC that commits and one that rolls
+// back, no secret's clear bytes are in the database file or its -wal —
+// the prior keys included — while the handle is open and after Close;
+// and every value reads back.
 func TestSealedStoreLeavesNoClearSecret(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -205,7 +205,7 @@ func TestSealedStoreLeavesNoClearSecret(t *testing.T) {
 
 // TestUnsealedStoreKeepsSecretsInClear is the red side of the test above:
 // without a sealer the keys are on disk, as the store's documentation
-// says (the defect R2-P5-port-17 names).
+// says.
 func TestUnsealedStoreKeepsSecretsInClear(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -420,9 +420,9 @@ func TestNewSealedSealsAClearDatabase(t *testing.T) {
 	}
 
 	// The database carries the seal canary now: a Store without the sealer
-	// writes no clear row into it (decision 130), a clear row planted in
-	// the file is refused by the sealed store and by the next NewSealed,
-	// which does not adopt it.
+	// writes no clear row into it, a clear row planted in the file is
+	// refused by the sealed store and by the next NewSealed, which does not
+	// adopt it.
 	added := randomSecret(16)
 	if err := unsealed.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: w.fabric, GroupKeySetID: 2, EpochKey0: added, EpochStart0: 1}); !errors.Is(err, store.ErrNoSealer) {
 		t.Fatalf("a clear key set into the sealed database = %v, want ErrNoSealer", err)
@@ -624,10 +624,10 @@ func TestSealerErrorFailsTheWrite(t *testing.T) {
 	}
 }
 
-// TestSealedStoreRefusesClearRows (Fable F1): after NewSealed the store
-// is strict — a secret row whose seal mark was flipped to 0, or a clear row
-// planted or written by a store without the sealer, is ErrUnseal on every
-// read and every write that reads the row; never the stored bytes.
+// TestSealedStoreRefusesClearRows: after NewSealed the store is strict — a
+// secret row whose seal mark was flipped to 0, or a clear row planted or
+// written by a store without the sealer, is ErrUnseal on every read and
+// every write that reads the row; never the stored bytes.
 func TestSealedStoreRefusesClearRows(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -674,7 +674,7 @@ func TestSealedStoreRefusesClearRows(t *testing.T) {
 	}
 
 	// Planted clear rows: the seal canary deleted from the file (not tamper
-	// protection, decision 130), a store without the sealer writes them.
+	// protection), a store without the sealer writes them.
 	other := openTestDB(t)
 	sealed := sealedOver(t, other)
 	pw := writeSecrets(t, sealed)
@@ -759,8 +759,8 @@ func TestReadSideLengthChecks(t *testing.T) {
 	}
 }
 
-// TestNewSealedRefusesACorruptKeyColumn (Fable F8): a row whose key column
-// holds a value of no key type fails NewSealed with an error, not a panic.
+// TestNewSealedRefusesACorruptKeyColumn: a row whose key column holds a
+// value of no key type fails NewSealed with an error, not a panic.
 func TestNewSealedRefusesACorruptKeyColumn(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -784,16 +784,13 @@ func sealedOver(t *testing.T, db *sql.DB) *store.Store {
 	return s
 }
 
-// TestNewSealedLeavesNoClearSecretPerJournalMode (Fable F4, sec Q2): the
-// sealing upgrade's and Reseal's residue claims in the journal modes:
-// WAL (TestNewSealedSealsAClearDatabase too), the rollback journal's DELETE
-// (SQLite's default), TRUNCATE, PERSIST, MEMORY and OFF forms, and under
-// locking_mode(EXCLUSIVE), which keeps a rollback -journal between
-// transactions as PERSIST does, the default, PERSIST, TRUNCATE, WAL and
-// MEMORY forms: after NewSealed over a clear database no clear secret, and
-// after Reseal no value sealed under the old key, is in any file of the
-// directory, the handle open and after Close. An EXCLUSIVE handle is one connection: the lock it holds keeps
-// every other connection of a pool out.
+// TestNewSealedLeavesNoClearSecretPerJournalMode: the sealing upgrade's and Reseal's residue claims in the
+// journal modes: WAL (TestNewSealedSealsAClearDatabase too), the rollback journal's DELETE (SQLite's
+// default), TRUNCATE, PERSIST, MEMORY and OFF forms, and under locking_mode(EXCLUSIVE), which keeps a
+// rollback -journal between transactions as PERSIST does, the default, PERSIST, TRUNCATE, WAL and MEMORY
+// forms: after NewSealed over a clear database no clear secret, and after Reseal no value sealed under the
+// old key, is in any file of the directory, the handle open and after Close. An EXCLUSIVE handle is one
+// connection: the lock it holds keeps every other connection of a pool out.
 func TestNewSealedLeavesNoClearSecretPerJournalMode(t *testing.T) {
 	t.Parallel()
 	for _, mode := range [][]string{
@@ -847,7 +844,7 @@ func TestNewSealedLeavesNoClearSecretPerJournalMode(t *testing.T) {
 				t.Errorf("clear secrets on disk after NewSealed, handle open: %v", hits)
 			}
 			// Reseal in the same mode: no value sealed under the old key is
-			// left in any file (decision 131).
+			// left in any file.
 			var oldKey, oldSecret []byte
 			if err := db.QueryRowContext(ctx, `SELECT private_key FROM matter_node_identities`).Scan(&oldKey); err != nil {
 				t.Fatal(err)
@@ -875,11 +872,11 @@ func TestNewSealedLeavesNoClearSecretPerJournalMode(t *testing.T) {
 	}
 }
 
-// TestListGroupKeySetsLeavesAMalformedRowOut (Fable R2-1): a key set whose
-// stored epoch key has a length a write refuses — an earlier release's
-// row, or an edit of the file — does not take the fabric's other key sets
-// down: ListGroupKeySets lists the well-formed ones, the IPK's set 0 among
-// them, and GetGroupKeySet of the bad row returns the error.
+// TestListGroupKeySetsLeavesAMalformedRowOut: a key set whose stored epoch
+// key has a length a write refuses — an earlier release's row, or an edit
+// of the file — does not take the fabric's other key sets down:
+// ListGroupKeySets lists the well-formed ones, the IPK's set 0 among them,
+// and GetGroupKeySet of the bad row returns the error.
 func TestListGroupKeySetsLeavesAMalformedRowOut(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -906,10 +903,10 @@ func TestListGroupKeySetsLeavesAMalformedRowOut(t *testing.T) {
 	}
 }
 
-// TestNewSealedClassifiesAClearICDRowUnderASealedKey (Fable R2-3): an ICD
-// row whose mark was flipped while the in-database ICD key is sealed fails
-// NewSealed with ErrUnseal — an edited file — not ErrNoSealer, which would
-// tell a host with the sealer to go and find one.
+// TestNewSealedClassifiesAClearICDRowUnderASealedKey: an ICD row whose
+// mark was flipped while the in-database ICD key is sealed fails NewSealed
+// with ErrUnseal — an edited file — not ErrNoSealer, which would tell a
+// host with the sealer to go and find one.
 func TestNewSealedClassifiesAClearICDRowUnderASealedKey(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -927,12 +924,11 @@ func TestNewSealedClassifiesAClearICDRowUnderASealedKey(t *testing.T) {
 	}
 }
 
-// TestNewSealedChecksTheKey (seal round 3): NewSealed opens one sealed
-// value before it seals anything, so a sealer under another key fails it
-// with ErrUnseal whichever sealed value the database holds — the first
-// identity, another sealed row, a sealed setting — and leaves a clear row
-// it would have sealed as it was. A database with no sealed value opens
-// under any key.
+// TestNewSealedChecksTheKey: NewSealed opens one sealed value before it
+// seals anything, so a sealer under another key fails it with ErrUnseal
+// whichever sealed value the database holds — the first identity, another
+// sealed row, a sealed setting — and leaves a clear row it would have
+// sealed as it was. A database with no sealed value opens under any key.
 func TestNewSealedChecksTheKey(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

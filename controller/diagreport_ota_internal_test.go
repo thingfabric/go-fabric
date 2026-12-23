@@ -17,7 +17,7 @@ import (
 
 // TestOTACutOncePerKey: one cut of a key runs at a time; ends that
 // arrive while it runs cut once more after it — never in parallel, never
-// lost (wave E review L5).
+// lost.
 func TestOTACutOncePerKey(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})

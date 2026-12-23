@@ -99,11 +99,9 @@ type MDNSFinding = mdns.Finding
 type MDNSService = mdns.Service
 
 // defaultAdvertiser is the node's own advertiser: the module's mDNS
-// responder, or Noop under [MDNSOff]. The responder
-// publishes every record of a service — the subtype PTRs the
-// `_L<discriminator>._sub` browse of chip-tool, Apple Home and Google Home
-// asks for included — and binds its sockets on the first Publish, so New
-// starts nothing.
+// responder, or Noop under [MDNSOff]. The responder publishes every record of a
+// service — the subtype PTRs a `_L<discriminator>._sub` browse asks for
+// included — and binds its sockets on the first Publish, so New starts nothing.
 //
 // Mirrors matter.js packages/node/src/behavior/system/network/NetworkServer.ts:207-209
 // (discoveryCapabilities defaults to onIpNetwork) and

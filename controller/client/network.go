@@ -169,11 +169,9 @@ func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 		// SetDefaultSubscription, or Stop and Start). A failed read applied
 		// nothing, so its events and cursor are not ahead. While the flag
 		// stands a sync toward off reads first too, so it fails as long as
-		// the peer does not answer; Stop, then the change, is the way out. A module rule (review II, R2-P6-err-2363; Fable
-		// fact note fable-6b-w2 G1): matter.js clears the flag before its
-		// read (packages/node/src/behavior/system/network/
-		// NetworkClient.ts:147-150 at effbe2151). The caller holds subSync,
-		// so no other sync runs meanwhile.
+		// the peer does not answer; Stop, then the change, is the way out. A module rule: matter.js clears the flag before
+		// its read (packages/node/src/behavior/system/network/NetworkClient.ts:147-150 at effbe2151). The caller holds
+		// subSync, so no other sync runs meanwhile.
 		if _, err := n.read(ctx, ReadRequest{Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter}, true); err != nil {
 			return err
 		}
@@ -483,7 +481,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// A Stop (or Close) that ran during the initial read leaves the node
 	// stopped: no default subscription is established on it. Mirrors
 	// matter.js NetworkClient.ts:114-132 (each sync re-reads the node's
-	// runtime) (W4-ctlim-09).
+	// runtime).
 	n.mu.Lock()
 	if !n.started || n.closing {
 		n.mu.Unlock()
@@ -502,8 +500,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		return err
 	}
 	// A Stop or a replacement took d away during the establishment: nobody
-	// would close s later (NetworkClient.ts:219-223 at effbe2151,
-	// W4-ctlim-09).
+	// would close s later (NetworkClient.ts:219-223 at effbe2151).
 	if !n.adoptDefaultSubscription(s, d) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		s.Close()
 	}
@@ -544,8 +541,8 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, d *d
 // packages/node/src/node/client/ClientStructure.ts:496-511 at effbe2151),
 // so a consumer's batch end follows every change and event of the batch.
 // Called inline, it ran before the report's EndpointInstalled and Event
-// hooks, and the camera service's sweep missed an endpoint the batch added
-// (brief FP2 §2). A keepalive's alive queues behind the reports before it.
+// hooks, and the camera service's sweep missed an endpoint the batch added. A
+// keepalive's alive queues behind the reports before it.
 //
 // matter.js gates a report's alive on the subscription id
 // (NetworkClient.ts:179-191 at effbe2151), and the id is assigned only after
@@ -575,9 +572,8 @@ func (n *Node) queueAlive(ctx context.Context, d *defaultSub, needID bool) {
 		if !current {
 			return
 		}
-		// The registry's own reaction runs before the observers (D6 of
-		// brief AL): the fabric label it reconciles once per start
-		// (label.go).
+		// The registry's own reaction runs before the observers: the fabric
+		// label it reconciles once per start (label.go).
 		if r := n.owner; r != nil && n.latchLabel() {
 			r.goWork(func() { r.reconcileLabel(n) })
 		}
@@ -758,7 +754,9 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // deliverEvent hands an event to the Event hook and stores its number as the
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
-// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
+// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151,
+// which ignores an event it does not know (:46-54, :143-159).
+// BD-Matter-ClientNode-UnknownEventsDelivered.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing
@@ -791,8 +789,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	}
 	rec := RecordedEvent{EventData: *e, Decoded: value, live: live}
 	n.events.record(rec)
-	// The registry's own reactions run before the observers (D6 of brief
-	// AL).
+	// The registry's own reactions run before the observers.
 	if r := n.owner; r != nil {
 		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, live) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
@@ -810,8 +807,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 // maxUnknownWarned bounds the unknown clusters and events a node logs:
 // the set of those already logged holds at most this many, then one line
 // says further ones of the node are not logged and nothing more is
-// recorded. A module rule (review II, R2-P6-bound-2357, owner decision
-// 223; Fable fact note fable-6b-w2 G1): matter.js's set has no bound
+// recorded. A module rule: matter.js's set has no bound
 // (packages/node/src/node/client/ClientEventEmitter.ts:38, :145-147,
 // :155-157 at effbe2151), and a peer that reports events under ever new
 // ids grew it for the node's life, charged to no quota. Event handling

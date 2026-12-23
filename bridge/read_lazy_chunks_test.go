@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
-// White-box tests for decision 44 of review II: a Read's response and a
+// White-box tests of the lazy report: a Read's response and a
 // Subscribe's priming report are generated chunk by chunk, as matter.js
 // does (packages/protocol/src/action/server/AttributeReadResponse.ts
 // *process: one producer per path, a chunk emitted lazily when the
@@ -182,7 +182,7 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 // TestReadResponseIsGeneratedChunkByChunk: a Read of 200 wildcard paths
 // that differ only in an ignored field, against a node of 500 attributes,
 // holds no more than one chunk plus one endpoint's results across a chunk
-// wait (review II, R2-P2-alloc-04).
+// wait.
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

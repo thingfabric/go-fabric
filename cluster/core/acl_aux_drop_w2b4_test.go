@@ -109,13 +109,13 @@ func newAuxACLW2B4(t *testing.T, st ACLStoreFacade) (*AccessControl, *auxSourceW
 	return a, src, h
 }
 
-// TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4 (#619,
-// P8-PR1-fable-L2): a synchronisation takes the owed contexts out of the
-// field before it reads the source; a fabric dropped while that read is in
-// flight and fails gets its context back from the failure's write-back,
-// and an event of a later fabric at the index would name the dropped
-// fabric's administrator. After the failed read no owed context of the
-// dropped fabric remains; another fabric's stays owed.
+// TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4 (#619): a
+// synchronisation takes the owed contexts out of the field before it reads
+// the source; a fabric dropped while that read is in flight and fails gets
+// its context back from the failure's write-back, and an event of a later
+// fabric at the index would name the dropped fabric's administrator. After
+// the failed read no owed context of the dropped fabric remains; another
+// fabric's stays owed.
 func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -157,10 +157,9 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 }
 
 // TestAccessControlDropClearsTheBatchDeferredContextW2B4 (#619, batch
-// part; fable-diff-b4 4b): a batch records fabric 3's change context, the
-// fabric is dropped while the batch is open, and the batch's closing sync
-// fails to read the source: the dropped fabric's context is not owed after
-// it.
+// part): a batch records fabric 3's change context, the fabric is dropped
+// while the batch is open, and the batch's closing sync fails to read the
+// source: the dropped fabric's context is not owed after it.
 func TestAccessControlDropClearsTheBatchDeferredContextW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -235,12 +234,11 @@ func TestAccessControlDropBeforeTheSyncsTakeIsSeenW2B4(t *testing.T) {
 	}
 }
 
-// TestAccessControlBatchClosedByTheDroppedFabricW2B4 (#619, batch part;
-// fable-diff-b4 "Re-read 9cba6de38" Q1): a batch opened and closed by a
-// request of fabric 3, as Groupcast.MatterInvoke holds one, with fabric 3
-// dropped while it is open and the closing sync failing: the closer's own
-// fabric is noted at the batch's begin, so no context of fabric 3 is owed
-// after it.
+// TestAccessControlBatchClosedByTheDroppedFabricW2B4 (#619, batch part):
+// a batch opened and closed by a request of fabric 3, as
+// Groupcast.MatterInvoke holds one, with fabric 3 dropped while it is
+// open and the closing sync failing: the closer's own fabric is noted at
+// the batch's begin, so no context of fabric 3 is owed after it.
 func TestAccessControlBatchClosedByTheDroppedFabricW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

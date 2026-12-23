@@ -3,8 +3,7 @@
 - **Status**: Accepted (owner, 2026-10-30)
 - **Date**: 2026-10-30
 - **Related**:
-  [`../history/concept-v11-surface.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v11-surface.md)
-  (the concept, German working paper; issues #331 and #332),
+  issues #331 and #332,
   [ADR 0015 — the CHIP data model is read at test time](./0015-chip-data-model-read-at-run-time.md),
   [ADR 0018 — device layer and node facade](./0018-device-layer-and-node-facade.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md)
@@ -81,7 +80,7 @@ value.
 6. **A surface change under a paired controller is announced, never
    silent.** Each endpoint's effective surface and its digest are persisted
    in the node's settings next to the ConfigurationVersion (amended
-   2026-10-30, wave S4: no endpoint-record or store change); a drift raises
+   2026-10-30: no endpoint-record or store change); a drift raises
    `ConfigurationVersion` and the Descriptor's data version and logs the
    diff. No mode re-allocates endpoint numbers; a
    measured controller profile may ask for one later.

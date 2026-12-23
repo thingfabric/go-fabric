@@ -267,7 +267,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			// commissions over BLE has no CustomNetworkConfig
 			// (assembledNodeConditions), so the strict pass refuses a root
 			// without NetworkCommissioning, and the first violation is
-			// RootNode's NetworkCommissioning (review II, R2-P5-tassert-09).
+			// RootNode's NetworkCommissioning.
 			f, root := nodeTree()
 			f.node = assembledNodeConditions(true)(0)
 			s := newService(t, DeviceTypeValidationStrict, deviceTypeLookups(), f)

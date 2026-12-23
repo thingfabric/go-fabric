@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -17,9 +17,9 @@ import (
 )
 
 // Probe stamps ProbedAt on Config.Clock, and a BorderRouter logs a
-// skipped diagnostics field on BorderRouterConfig.Logger (W4-ctlint-14):
-// the clock and the logger are the option structs' fields, the zero
-// values the system clock and slog.Default.
+// skipped diagnostics field on BorderRouterConfig.Logger: the clock and
+// the logger are the option structs' fields, the zero values the system
+// clock and slog.Default.
 func TestProbeClockAndTranslateLogger(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)

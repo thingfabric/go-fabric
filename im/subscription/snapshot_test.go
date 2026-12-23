@@ -12,7 +12,7 @@ import (
 
 // TestSnapshot: Snapshot lists the open subscriptions by id as copies —
 // a closed one is left out, and a caller's edit of a listed path does not
-// reach the subscription (brief M9-module §3 a).
+// reach the subscription.
 func TestSnapshot(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000}

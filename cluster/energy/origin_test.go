@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package energy_test
 
@@ -160,11 +160,11 @@ func TestEnergyPreferenceOrigins(t *testing.T) {
 }
 
 // TestEvseOrigins is the origin audit of the EnergyEvse server's
-// UserMaximumChargeCurrent write (BY-1 Left out, BY-2 §6): the charge limit
-// the write moves (EnergyEvseDelegateImpl.cpp:1828-1836,
-// ComputeMaxChargeCurrentLimit) is the write's consequence and reaches the
-// listeners from OriginControllerWrite with the written attribute; a host's
-// circuit capacity moves it from OriginHostSet.
+// UserMaximumChargeCurrent write: the charge limit the write moves
+// (EnergyEvseDelegateImpl.cpp:1828-1836, ComputeMaxChargeCurrentLimit) is
+// the write's consequence and reaches the listeners from
+// OriginControllerWrite with the written attribute; a host's circuit
+// capacity moves it from OriginHostSet.
 func TestEvseOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
@@ -191,11 +191,10 @@ func TestEvseOrigins(t *testing.T) {
 	)
 }
 
-// TestDeviceEnergyManagementOriginUnderConcurrency holds review finding
-// #10: the origin is a parameter of every change, not a server-wide
-// state a command stamps. A host set running beside commands reports
-// OriginHostSet, and the commands' EsaState changes OriginCommand. Run
-// with -race.
+// TestDeviceEnergyManagementOriginUnderConcurrency: the origin is a
+// parameter of every change, not a server-wide state a command stamps.
+// A host set running beside commands reports OriginHostSet, and the
+// commands' EsaState changes OriginCommand. Run with -race.
 func TestDeviceEnergyManagementOriginUnderConcurrency(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDEM(t, demPFRSet, &demHost{})

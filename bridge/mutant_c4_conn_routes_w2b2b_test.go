@@ -3,8 +3,8 @@
 
 // Kill tests for the C4 survivors in conn.go: the route helpers, the
 // session-route binding, the handshake holds and the connection close
-// (phase 8 wave 2b, #602, decision 692). Each test calls the helper
-// directly and asserts synchronously.
+// (#602). Each test calls the helper directly and asserts
+// synchronously.
 
 package bridge
 
@@ -84,10 +84,10 @@ func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 	})
 }
 
-// TestNilConnRoutesAreSkippedW2B2b: no route, as the
-// new or the former route of a session, is counted, released and noted
-// nowhere; a live one takes the session-traffic note. Kills conn.go:247
-// and :253 (&& → ||), :275 (&& → ||, != → ==).
+// TestNilConnRoutesAreSkippedW2B2b: no route, as the new or the former route of
+// a session, is counted, released and noted nowhere; a live one takes the
+// session-traffic note. Kills conn.go:247 and :253 (&& → ||), :275 (&& → ||, !=
+// → ==).
 func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -104,7 +104,7 @@ func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 
 // TestRetransmittedFirstMessageKeepsTheHoldW2B2b: a second first message
 // on an exchange already held leaves the hold as it was, its initiator
-// included. Kills conn.go:366 (guard off).
+// included. Kills conn.go:364 (guard off).
 func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -123,8 +123,8 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 
 // TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b: a failure
 // StatusReport over a connection, a success with no source and a reporter
-// that names no session bind nothing. Kills conn.go:436 (guard off),
-// :450 and :479 (&& → ||).
+// that names no session bind nothing. Kills conn.go:432 (guard off),
+// :446 and :479 (&& → ||).
 func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)

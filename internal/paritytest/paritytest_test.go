@@ -89,8 +89,7 @@ func TestLookupsFailOnUnknownNames(t *testing.T) {
 }
 
 // TestConformanceFailsOnUnmodelledForms: a negation, a conjunction, a group
-// or a comparison fails the caller instead of reading as "not allowed"
-// (W6-test-16).
+// or a comparison fails the caller instead of reading as "not allowed".
 func TestConformanceFailsOnUnmodelledForms(t *testing.T) {
 	t.Parallel()
 	for _, expr := range []string{"!OFFONLY", "[MS & !AS]", "(LT | DF)", "O, MaxPresets > 0", "[!LT]"} {
@@ -102,10 +101,10 @@ func TestConformanceFailsOnUnmodelledForms(t *testing.T) {
 	}
 }
 
-// TestConformanceChoiceAndRevisionForms (R2-P6-test-2512): a bracketed
-// term with a choice suffix is the optional term it brackets; a revision
-// term is held to the "Rev >= vN" form — inside a conjunction or as
-// another comparison it is an unmodelled form, not "allowed".
+// TestConformanceChoiceAndRevisionForms: a bracketed term with a choice
+// suffix is the optional term it brackets; a revision term is held to
+// the "Rev >= vN" form — inside a conjunction or as another comparison
+// it is an unmodelled form, not "allowed".
 func TestConformanceChoiceAndRevisionForms(t *testing.T) {
 	t.Parallel()
 	if req, allowed := Conformance(t, "[ICTL].b+", map[string]bool{"ICTL": true}); req || !allowed {

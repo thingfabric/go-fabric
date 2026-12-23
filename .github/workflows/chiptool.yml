@@ -28,7 +28,7 @@
 #     + red suite is a go-fabric defect; both red is the environment (an
 #     image bump, a runner change, avahi/dbus, network). Without it every red
 #     run starts with an hour of ruling the environment out.
-#   - chiptool-ble-wifi: `make chiptool-ble-wifi` (wave 28c) — the image's
+#   - chiptool-ble-wifi: `make chiptool-ble-wifi` — the image's
 #     chip-tool-ble commissions examples/ble-wifi-light over BLE onto Wi-Fi
 #     under chip's BlueZ and wpa_supplicant mocks in a privileged
 #     container, with all-clusters-app-ble under the same mocks as its own
@@ -61,25 +61,23 @@
 #     longest single case (TC-SU-2.2, about 31 min since connectedhomeip
 #     043d5633): the job a run waits for
 #     is the slowest group. A group an event does not run gets no job.
-#   - long-on-base: a release pull request that changes documentation only
-#     — `long`'s result on the pull request's base commit, or on an ancestor
+#   - long-on-base: a release pull request that changes documentation only —
+#     `long`'s result on the pull request's base commit, or on an ancestor
 #     the base commit changes documentation only from (issue 651), or on an
 #     ancestor the base commit changes no path the `long` group exercises
 #     from (internal/chiptool/long-exercised-paths.txt, at most 7 days and
-#     50 commits back, no failed `long` on a newer walked commit; owner,
-#     2026-12-15; in release shape too, beside every other leg on the base
-#     commit), from a
-#     nightly or dispatched run of this workflow; the gate is red without a
-#     passed one, and pending — closed, not failed — while such a run is
-#     still in progress (issue 782; chiptool-release-wait.yml re-evaluates
-#     the pull request when it ends).
-#     A release pull request in release shape (documentation plus
-#     thingfabric.dev require lines its go.mod replaces, issue 632) reads
-#     every chip-tool leg, Go-TH group and family group there instead of
-#     running them.
+#     50 commits back, no failed `long` on a newer walked commit; in release
+#     shape too, beside every other leg on the base commit), from a nightly
+#     or dispatched run of this workflow; the gate is red without a passed
+#     one, and pending — closed, not failed — while such a run is still in
+#     progress (issue 782; chiptool-release-wait.yml re-evaluates the pull
+#     request when it ends). A release pull request in release shape
+#     (documentation plus thingfabric.dev require lines its go.mod replaces,
+#     issue 632) reads every chip-tool leg, Go-TH group and family group
+#     there instead of running them.
 #   - nested-release: a release pull request only — `make
 #     nested-release-check`, each nested module built against the go-fabric
-#     version its go.mod requires, its replace dropped (R2-P5-sup-01).
+#     version its go.mod requires, its replace dropped.
 #
 # Not a blanket per-PR gate — the runs are slow and the image is large. It
 # runs nightly, on manual dispatch, on the `needs-chiptool` label, and
@@ -88,18 +86,17 @@
 # A RELEASE PULL REQUEST (head branch `release/*`, issue 495) runs the full
 # set: every job above, and every family group the nightly run covers —
 # `long` by its result on the base commit when the release pull request
-# changes documentation only (owner, 2026-11-24: the release diff is the
-# CHANGELOG, and the 3 h 10 min wait need not be paid twice for one tree;
-# a release pull request that changes code runs `long` itself; owner,
-# 2026-12-15: nor for a tree whose exercised paths are those of an older
-# commit's passed run — a merge that touches none of them, such as a
-# controller change, no longer makes the next release wait), and every
-# chip job by its result on the base commit when the release pull request
-# is in release shape (owner, 2026-11-26, issue 632: a nested release
-# raises require lines that a replace makes inert, so no leg builds
-# anything the base commit did not; nested-release and ci.yml still run)
-# — the full run is the gate of a release, not of every
-# pull request (owner, 2026-11-10; v0.20.0 was tagged with an app-energy
+# changes documentation only (2026-11-24: the release diff is the
+# CHANGELOG, and the 3 h 10 min wait need not be paid twice for one tree; a
+# release pull request that changes code runs `long` itself; 2026-12-15:
+# nor for a tree whose exercised paths are those of an older commit's
+# passed run — a merge that touches none of them, such as a controller
+# change, no longer makes the next release wait), and every chip job by its
+# result on the base commit when the release pull request is in release
+# shape (issue 632: a nested release raises require lines that a replace
+# makes inert, so no leg builds anything the base commit did not;
+# nested-release and ci.yml still run) — the full run is the gate of a
+# release, not of every pull request (v0.20.0 was tagged with an app-energy
 # failure only the nightly run showed). The `changes` job computes it once:
 # `full` (a labelled or release pull request) replaces the label test at
 # every condition, `release` widens the family selection to `long`. The
@@ -108,21 +105,19 @@
 # unless the suite, the control leg, the BLE-Wi-Fi leg, the BLE cases leg,
 # the Go-TH groups, the nested modules' release shape and every family
 # group ran and passed (in release shape: passed on the base commit); on
-# any other event it judges the families and the
-# Go-TH groups. No new check name. ble-virtual.yml and otbr-virtual.yml
-# stay outside the gate: they need kernel modules a hosted runner may lack
-# and run weekly.
+# any other event it judges the families and the Go-TH groups. No new check
+# name. ble-virtual.yml and otbr-virtual.yml stay outside the gate: they
+# need kernel modules a hosted runner may lack and run weekly.
 #
 # That last trigger is wider here than in a consuming daemon, and deliberately
 # so: this module IS the Matter stack, so almost any change to it can move
-# commissioning. The rule is inverted for that reason: the run is skipped
-# when every changed path is documentation (docs/, notes/, a Markdown file,
+# commissioning. The rule is inverted for that reason: the run is skipped when
+# every changed path is documentation (docs/, notes/, a Markdown file,
 # mkdocs.yml, the .github files that are not workflows), and starts for
 # everything else — Go code, the Makefile (the harness image's digest, the
 # timeouts, the skip lists), and every file the daemon embeds (the SQL
-# migrations, parity/schema.json, the DCL trust roots). A list of what
-# starts it missed exactly those (R2-P5-sup-03); TestWorkflowCodeFilter
-# holds the rule.
+# migrations, parity/schema.json, the DCL trust roots). A list of what starts
+# it missed exactly those; TestWorkflowCodeFilter holds the rule.
 
 # The name chiptool-release-wait.yml's workflow_run trigger names (issue
 # 782); without one a workflow is known by its path.
@@ -212,15 +207,15 @@ jobs:
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "head branch: ${HEAD_REF:-<none>}; release pull request: $release; full set: $full"
       # `code`: a path that is not documentation changed. `release_shape`
-      # (issue 632, owner 2026-11-26): a release pull request whose only
-      # paths that are not documentation are go.mod files beside the root
-      # (the nested modules', the examples'), each changed only in `require`
-      # lines of thingfabric.dev/go-fabric… modules that the same go.mod
-      # replaces with a local path -- so no build moves. Read line by line
-      # from the diff: a go.sum, a replace, a require of another module or
-      # any other go.mod line is code (TestWorkflowFilterVerdict). Such a
-      # pull request takes the chip-tool legs', the Go-TH groups' and the
-      # family groups' verdicts from its base commit (job long-on-base).
+      # (issue 632): a release pull request whose only paths that are not
+      # documentation are go.mod files beside the root (the nested modules',
+      # the examples'), each changed only in `require` lines of
+      # thingfabric.dev/go-fabric… modules that the same go.mod replaces
+      # with a local path -- so no build moves. Read line by line from the
+      # diff: a go.sum, a replace, a require of another module or any other
+      # go.mod line is code (TestWorkflowFilterVerdict). Such a pull request
+      # takes the chip-tool legs', the Go-TH groups' and the family groups'
+      # verdicts from its base commit (job long-on-base).
       - id: filter
         env:
           EVENT: ${{ github.event_name }}
@@ -286,7 +281,7 @@ jobs:
               fi
               mod="${BASH_REMATCH[2]}"
               # Unversioned only: a versioned replace applies to its version
-              # alone, and the raised require would leave it (P10-sup-7004).
+              # alone, and the raised require would leave it.
               replace_re="^[[:space:]]*(replace[[:space:]]+)?${mod//./\\.}[[:space:]]+=>[[:space:]]+\.\.?/"
               if ! grep -Eq "$replace_re" <<<"$head_mod"; then
                 shape=false; why="$f does not replace $mod with a local path"; break
@@ -305,15 +300,14 @@ jobs:
       # no job exceeds the runner's six hours. An unlabelled pull request runs
       # the core-* groups and `commissioning` (TC-SC, TC-DA, TC-CADMIN and the
       # rest: a change under secure/, commissioning/, bridge/ or transport/
-      # must not merge before they ran, W6-test-04); the `needs-chiptool`
-      # label adds every group but `long`; the nightly run, a manual
-      # dispatch and a release pull request (issue 495) run every group.
-      # `long` holds the families whose case budget is hours (the family
-      # table's timeout: TC-DGGEN-2.1 waits 3 h 10 min by design,
-      # connectedhomeip#29580), so a pull request's chip run ends in under
-      # an hour and the wait is paid once a night. A group that is not run
-      # does not get a job at all, so it can neither look green nor hide a
-      # skip.
+      # must not merge before they ran); the `needs-chiptool` label adds every
+      # group but `long`; the nightly run, a manual dispatch and a release
+      # pull request (issue 495) run every group. `long` holds the families
+      # whose case budget is hours (the family table's timeout: TC-DGGEN-2.1
+      # waits 3 h 10 min by design, connectedhomeip#29580), so a pull
+      # request's chip run ends in under an hour and the wait is paid once a
+      # night. A group that is not run does not get a job at all, so it can
+      # neither look green nor hide a skip.
       - id: groups
         env:
           EVENT: ${{ github.event_name }}
@@ -378,18 +372,17 @@ jobs:
           done
           echo "matrix={\"include\":$include}" >> "$GITHUB_OUTPUT"
           echo "family groups this event runs: $(jq -r '.[].group' <<<"$include" | paste -sd, -)"
-      # Whether the nightly run has anything to do (owner 2026-12-16): main
-      # gets a full run after every merge that changes code
-      # (chiptool-on-merge.yml), so a night without a merge would test the
-      # same commit again. Due unless a scheduled or dispatched run on this
-      # commit, started within the last 7 days, passed the suite, the
-      # family group `long` and the gate -- the three jobs only a full run
-      # has (a dispatch that names families runs group `custom`, a fixture
-      # update suffixes its names, and a nightly run that found nothing to
-      # do skipped all three, so it never counts and the 7 days cannot
-      # slide). The 7 days keep drift in the image and the network
-      # environment from going unseen for longer than a week. Every other
-      # event: due, its own condition decides.
+      # Whether the nightly run has anything to do: main gets a full run
+      # after every merge that changes code (chiptool-on-merge.yml), so a
+      # night without a merge would test the same commit again. Due unless
+      # a scheduled or dispatched run on this commit, started within the
+      # last 7 days, passed the suite, the family group `long` and the gate
+      # -- the three jobs only a full run has (a dispatch that names
+      # families runs group `custom`, a fixture update suffixes its names,
+      # and a nightly run that found nothing to do skipped all three, so it
+      # never counts and the 7 days cannot slide). The 7 days keep drift in
+      # the image and the network environment from going unseen for longer
+      # than a week. Every other event: due, its own condition decides.
       - id: nightly
         env:
           EVENT: ${{ github.event_name }}
@@ -490,8 +483,7 @@ jobs:
       - name: build matter.js at the pin
         if: steps.matterjs-cache.outputs.cache-hit != 'true'
         # The pin is read from the pull request's own tree: it reaches the
-        # script through the environment, never as an expression inside it
-        # (R2-P5-sup-15).
+        # script through the environment, never as an expression inside it.
         env:
           MATTERJS_SHA: ${{ steps.matterjs.outputs.sha }}
         run: |
@@ -799,8 +791,8 @@ jobs:
 
   chip-families:
     # update_fixtures relaxes the drift checks, so a fixture update's jobs
-    # carry a suffix and never report under a name long-on-base reads
-    # (P10-sup-7001); a dispatch that names families runs group `custom`.
+    # carry a suffix and never report under a name long-on-base reads; a
+    # dispatch that names families runs group `custom`.
     name: certification families (${{ matrix.group }})${{ github.event.inputs.update_fixtures == 'true' && ' (fixture update)' || '' }}
     needs: changes
     # A release pull request in release shape reads this job's verdict on
@@ -888,17 +880,17 @@ jobs:
             bin/chip-harness/logs
           if-no-files-found: ignore
 
-  # A release pull request only (R2-P5-sup-01): each nested module built
-  # with its replace of go-fabric dropped, against the versions its go.mod
-  # requires — the build a consumer gets once the module is tagged. A
-  # nested release pull request (head branch release/nested-*, the shape
-  # of release/nested-v0.22.0 and release/nested-v0.22.1) bumps those
+  # A release pull request only: each nested module built with its replace
+  # of go-fabric dropped, against the versions its go.mod requires — the
+  # build a consumer gets once the module is tagged. A nested release pull
+  # request (head branch release/nested-*, the shape of
+  # release/nested-v0.22.0 and release/nested-v0.22.1) bumps those
   # requires to published tags, and a module that does not compile against
   # them fails here. A root release pull request tags no nested module as
   # a rule, so a module out of release shape is a warning there: the next
   # nested release must bump its require — unless the pull request changes
   # a nested go.mod, which is a nested release in all but its branch name,
-  # and is held as strictly (owner decision 103 of review II).
+  # and is held as strictly.
   #
   # A nested release pull request tags its merge commit <dir>/vX.Y.Z, the
   # version its branch name release/nested-vX.Y.Z carries, for each nested
@@ -906,7 +898,7 @@ jobs:
   # a <dir>/v* tag already; an example is not tagged). Those tags are
   # passed as --released: a sibling's require of such a version is built
   # against the sibling's checked copy instead of failing for a tag only
-  # the merge can make (owner decision 266, the example of #546).
+  # the merge can make (the example of #546).
   nested-release:
     name: nested modules against the versions they require
     needs: changes
@@ -959,14 +951,14 @@ jobs:
   # builds what its base commit built. Two classes (the `code touched`
   # job decides):
   #
-  #   - documentation only (owner, 2026-11-24): `long` alone — the pull
-  #     request runs every other leg itself, and its tree differs from the
-  #     base commit's in documentation alone;
-  #   - release shape (issue 632, owner 2026-11-26): documentation plus
-  #     thingfabric.dev require lines that the same go.mod replaces with a
-  #     local path — every chip-tool leg, every Go-TH group and every family
-  #     group the release pull request would run (`long` included); the pull
-  #     request runs none of them, only nested-release and ci.yml.
+  #   - documentation only: `long` alone — the pull request runs every
+  #     other leg itself, and its tree differs from the base commit's in
+  #     documentation alone;
+  #   - release shape (issue 632): documentation plus thingfabric.dev
+  #     require lines that the same go.mod replaces with a local path —
+  #     every chip-tool leg, every Go-TH group and every family group the
+  #     release pull request would run (`long` included); the pull request
+  #     runs none of them, only nested-release and ci.yml.
   #
   # The job looks up a completed nightly or dispatched run of this workflow
   # in which every one of those jobs passed, on the base commit or on a
@@ -982,18 +974,18 @@ jobs:
   # run in progress). The job keeps its name, which branch protection does not
   # list (script/requiredchecks).
   #
-  # Path-scoped (owner, 2026-12-15; replaces the base-commit-only part of
-  # the 2026-11-24 rule for `long`): `long` is judged on its own, in
-  # release shape too — every other leg must pass, each by its own jobs, in
-  # one run on the base commit or a documentation-only ancestor, so they
-  # count while that run's `long` still waits. For `long` the walk goes on
-  # past an ancestor the base commit changes code from as long as that
-  # diff touches none of the paths the `long` group exercises —
+  # Path-scoped (replaces the base-commit-only part of the 2026-11-24 rule
+  # for `long`): `long` is judged on its own, in release shape too — every
+  # other leg must pass, each by its own jobs, in one run on the base
+  # commit or a documentation-only ancestor, so they count while that run's
+  # `long` still waits. For `long` the walk goes on past an ancestor the
+  # base commit changes code from as long as that diff touches none of the
+  # paths the `long` group exercises —
   # internal/chiptool/long-exercised-paths.txt, read at the base commit
   # through the contents API (nothing is checked out) and held to the tree
   # by TestLongExercisedPaths — and the ancestor is no more than
-  # MAX_AGE_DAYS older than the base commit. The first walked commit with
-  # a passed run gives the verdict, named in the output `basis` ("accepted:
+  # MAX_AGE_DAYS older than the base commit. The first walked commit with a
+  # passed run gives the verdict, named in the output `basis` ("accepted:
   # no exercised path changed since <sha>") with the run's link. An
   # exercised path in the diff (the list itself, this workflow and the
   # Makefile's image pin among them), a diff of 300 files or more, an
@@ -1005,8 +997,8 @@ jobs:
   # kept on purpose: an older pass is accepted while a newer commit's
   # `long` run is still in progress (if that run later fails, the failure
   # shows on main's run and the next nightly, and the next release pull
-  # request's walk stops at it), and one passed run on a commit outweighs
-  # a failed run on the same commit (a re-run that passed, as before).
+  # request's walk stops at it), and one passed run on a commit outweighs a
+  # failed run on the same commit (a re-run that passed, as before).
   #
   # A run that has not ended is not a failure (issue 782). A nightly or
   # dispatched run still in progress on the walked commits, with no job
@@ -1054,13 +1046,13 @@ jobs:
           set -euo pipefail
           # The jobs whose verdicts this pull request takes from the base
           # commit, by the names they report under: `long` alone, or in
-          # release shape besides it every leg the release gate reads but
-          # the nested modules' (TestWorkflowLongOnBaseNamesEveryLeg holds
-          # the names). `long` is judged on its own (owner, 2026-12-15): the
-          # other legs must pass in one run on the base commit or on an
-          # ancestor it changes documentation only from, each by its own
-          # jobs, so they count while that run's `long` still waits; `long`
-          # by the path-scoped walk below.
+          # release shape besides it every leg the release gate reads but the
+          # nested modules' (TestWorkflowLongOnBaseNamesEveryLeg holds the
+          # names). `long` is judged on its own: the other legs must pass in
+          # one run on the base commit or on an ancestor it changes
+          # documentation only from, each by its own jobs, so they count while
+          # that run's `long` still waits; `long` by the path-scoped walk
+          # below.
           long_job="certification families (long)"
           required=()
           if [ "$SHAPE" = "true" ]; then
@@ -1081,10 +1073,10 @@ jobs:
           fi
           echo "verdicts read on the base commit $BASE:"; printf '  %s\n' "$long_job" "${required[@]}"
           if [ -z "$DOCS_ONLY" ]; then echo "::error::the changes job published no docs_only pattern"; exit 1; fi
-          # The paths the `long` group exercises (owner, 2026-12-15), read
-          # at the base commit: entries `dir/` (below dir), `dir/*` (directly
-          # in dir) or a file; `#` starts a comment. Without the list the
-          # walk for `long` is documentation-only, as before.
+          # The paths the `long` group exercises, read at the base commit:
+          # entries `dir/` (below dir), `dir/*` (directly in dir) or a file;
+          # `#` starts a comment. Without the list the walk for `long` is
+          # documentation-only, as before.
           exercised=()
           if list=$(gh api "repos/$REPO/contents/$LONG_PATHS?ref=$BASE" --jq '.content') && [ -n "$list" ]; then
             while IFS= read -r entry; do
@@ -1318,9 +1310,8 @@ jobs:
   # fixed name: green when every family group and every Go-TH group that
   # ran passed (or the suite was not due at all), red when one failed or
   # was cancelled. The Go-TH groups (job gocert) are held here since they
-  # left the suite's job (review II, phase 5a): they run exactly when the
-  # family groups do, so skipped is accepted only with the families
-  # skipped too.
+  # left the suite's job: they run exactly when the family groups do, so
+  # skipped is accepted only with the families skipped too.
   #
   # On a release pull request (issue 495) it is the release gate and fails
   # closed: every job of the full run — the suite, the control leg, the

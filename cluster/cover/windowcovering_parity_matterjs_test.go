@@ -512,8 +512,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	}
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
-	// it for every axis (WindowCoveringServer.ts:576-596 at effbe2151;
-	// W3-club1-04).
+	// it for every axis (WindowCoveringServer.ts:576-596 at effbe2151).
 	plain := mustServer(cover.New(cover.Config{Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)

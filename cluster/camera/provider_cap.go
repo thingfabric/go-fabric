@@ -20,36 +20,34 @@ import (
 )
 
 // The session bounds ([ProviderConfig.MaxSessions],
-// [ProviderConfig.MaxSessionsPerFabric]; issue #590, decisions 606-608)
-// and the eviction at them ([ProviderConfig.EvictIdle],
-// [ProviderConfig.EvictAcrossFabrics]; issue #634, decisions 702-711,
-// which reopened 609's "nothing is evicted").
-// The camera app's delegate holds kMaxConcurrentWebRTCSessions
-// (connectedhomeip examples/camera-app/linux/src/clusters/webrtc-provider/
+// [ProviderConfig.MaxSessionsPerFabric]; issue #590) and the eviction at them
+// ([ProviderConfig.EvictIdle], [ProviderConfig.EvictAcrossFabrics]; issue
+// #634, which reopened 609's "nothing is evicted"). The camera app's delegate
+// holds kMaxConcurrentWebRTCSessions (connectedhomeip
+// examples/camera-app/linux/src/clusters/webrtc-provider/
 // webrtc-provider-manager.cpp:39 at 043d5633) and, over it, answers
 // ProvideOffer RESOURCE_EXHAUSTED (:516-521) and SolicitOffer with the
 // session it then ends with OutOfResources (:306-322, the End :1098-1101).
-// Here the bound is counted by the server, directly before the session id
-// and the port, so the host is not asked for a session it cannot have; a
-// refused SolicitOffer's session is not entered in CurrentSessions; the
-// host's rows count and are never refused (decision 608). The camera app
-// evicts nothing; with EvictIdle set a new session at a bound takes the
-// place of the accessing fabric's entry whose signalling is oldest, once
-// that is EvictIdle old, and with EvictAcrossFabrics also set a fabric
-// under its share takes the place of a borrowed entry of a fabric over
-// its share — a divergence from the camera app, this module's own
-// (notes/parity/by_design.md, BD-chip-WebRtcTransportProvider-RulesInServer).
-// The evicted entry leaves the table first, under the command
-// serialisation only, so a host's racing End or RemoveSession ends it
-// once; then the port's EndSession and the requestor's End, both
-// OutOfResources (decision 703), the End through the queue below and
-// left out when it cannot be sent (decision 707). The offer then goes on
-// to the port; the eviction stands whatever the port answers, and a
-// fabric whose offer fails after a cross-fabric eviction has its claim on
-// other fabrics' entries spent for EvictIdle (decision 713).
+// Here the bound is counted by the server, directly before the session id and
+// the port, so the host is not asked for a session it cannot have; a refused
+// SolicitOffer's session is not entered in CurrentSessions; the host's rows
+// count and are never refused. The camera app evicts nothing; with EvictIdle
+// set a new session at a bound takes the place of the accessing fabric's
+// entry whose signalling is oldest, once that is EvictIdle old, and with
+// EvictAcrossFabrics also set a fabric under its share takes the place of a
+// borrowed entry of a fabric over its share — a divergence from the camera
+// app, this module's own (notes/parity/by_design.md,
+// BD-chip-WebRtcTransportProvider-RulesInServer). The evicted entry leaves
+// the table first, under the command serialisation only, so a host's racing
+// End or RemoveSession ends it once; then the port's EndSession and the
+// requestor's End, both OutOfResources, the End through the queue below and
+// left out when it cannot be sent. The offer then goes on to the port; the
+// eviction stands whatever the port answers, and a fabric whose offer fails
+// after a cross-fabric eviction has its claim on other fabrics' entries spent
+// for EvictIdle.
 
 // endReasonOutOfResources is WebRTCEndReasonEnum OutOfResources, the
-// generated value (decision 633).
+// generated value.
 const endReasonOutOfResources = uint8(wrdef.WebRTCEndReasonOutOfResources)
 
 // evicting reports whether eviction is on: EvictIdle set beside a bound.
@@ -78,8 +76,8 @@ func (p *Provider) stampLocked(now time.Time) {
 	}
 }
 
-// touch records accepted signalling of the session of the id (decision
-// 704); an id the table does not hold is left alone.
+// touch records accepted signalling of the session of the id; an id the
+// table does not hold is left alone.
 func (p *Provider) touch(id uint16) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -93,10 +91,10 @@ func (p *Provider) touch(id uint16) {
 // victim is evicted (false, victim). The victim, with eviction on, is
 // chosen in this order: at the provider's bound with EvictAcrossFabrics, a
 // fabric under its share takes the longest-idle entry of the fabrics over
-// their share (decisions 708, 710); else the fabric's own longest-idle
-// entry (702). An entry is taken only when its signalling is EvictIdle old
-// and when its going makes room — a table over the bound through the
-// host's rows is refused (706). Ties go to the entry first in the table.
+// their share; else the fabric's own longest-idle entry (702). An entry is
+// taken only when its signalling is EvictIdle old and when its going makes
+// room — a table over the bound through the host's rows is refused (706).
+// Ties go to the entry first in the table.
 func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *wpdef.WebRTCSessionStruct, crossed bool) {
 	total, perFabric := p.cfg.MaxSessions, p.cfg.MaxSessionsPerFabric
 	if total == 0 && perFabric == 0 {
@@ -144,9 +142,9 @@ func (p *Provider) admission(fabric datatype.FabricIndex) (refuse bool, victim *
 }
 
 // spentLocked reports whether the fabric's claim on other fabrics'
-// entries is spent (decision 713): its offer failed after it took another
-// fabric's entry, less than EvictIdle ago, and no offer of it has
-// succeeded since. An expired mark is dropped. The caller holds mu.
+// entries is spent: its offer failed after it took another fabric's
+// entry, less than EvictIdle ago, and no offer of it has succeeded since.
+// An expired mark is dropped. The caller holds mu.
 func (p *Provider) spentLocked(fabric datatype.FabricIndex, now time.Time) bool {
 	at, ok := p.spent[fabric]
 	if !ok {
@@ -160,10 +158,10 @@ func (p *Provider) spentLocked(fabric datatype.FabricIndex, now time.Time) bool 
 }
 
 // settleClaim records the outcome of a new session's offer for the
-// fabric's claim (decision 713): stored clears the mark; a failure — the
-// port's error or the table's refusal — after a cross-fabric eviction
-// (crossed) marks the claim spent, so a camera that keeps refusing the
-// fabric costs other fabrics at most one entry per EvictIdle.
+// fabric's claim: stored clears the mark; a failure — the port's error
+// or the table's refusal — after a cross-fabric eviction (crossed) marks
+// the claim spent, so a camera that keeps refusing the fabric costs
+// other fabrics at most one entry per EvictIdle.
 func (p *Provider) settleClaim(fabric datatype.FabricIndex, crossed, stored bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -176,10 +174,9 @@ func (p *Provider) settleClaim(fabric datatype.FabricIndex, crossed, stored bool
 	}
 }
 
-// share is a fabric's fair share of MaxSessions (decisions 708, 709): the
-// bound divided by the fabrics holding an entry, the accessing one
-// included when it holds none, at least 1 and at most
-// MaxSessionsPerFabric when that is set.
+// share is a fabric's fair share of MaxSessions: the bound divided by the
+// fabrics holding an entry, the accessing one included when it holds
+// none, at least 1 and at most MaxSessionsPerFabric when that is set.
 func (p *Provider) share(held map[datatype.FabricIndex]int, fabric datatype.FabricIndex) int {
 	n := len(held)
 	if held[fabric] == 0 {
@@ -243,8 +240,8 @@ func (p *Provider) admitNew(ctx context.Context, fabric datatype.FabricIndex) (r
 // whatever the port answers. Last comes the requestor's End with
 // OutOfResources through the End queue, detached from the offer's context;
 // without a PeerConnector, or with the victim's fabric's share of the queue
-// full, the eviction stands without an End (decision 707). Never under mu or
-// pub across a call out.
+// full, the eviction stands without an End. Never under mu or pub across a
+// call out.
 func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) (removed bool, err error) {
 	removed, err = p.removeSessionReport(ctx, contract.OriginCommand, victim.Id)
 	if err != nil {
@@ -280,8 +277,7 @@ var errSessionBound = spec.Errorf(contract.StatusResourceExhausted, "WebRtcTrans
 
 // endQueueBound is how many Ends of one fabric's refused SolicitOffers
 // and evicted sessions may wait: the provider's bound, else the fabric's.
-// It is counted per fabric, so one fabric's Ends never cost another's
-// (P10-bound-6602, decision 761).
+// It is counted per fabric, so one fabric's Ends never cost another's.
 func (p *Provider) endQueueBound() int {
 	if p.cfg.MaxSessions > 0 {
 		return p.cfg.MaxSessions
@@ -350,7 +346,7 @@ func (e pendingEnd) send(ctx context.Context) {
 // drains. held counts, per fabric, the Ends reserved and not yet sent —
 // awaiting their response, queued or in flight — and is bounded by the
 // caller. Its sender and every queued End run under the provider's own
-// context (life), which [Provider.MatterClose] ends (review #14).
+// context (life), which [Provider.MatterClose] ends.
 type endQueue struct {
 	mu      sync.Mutex
 	held    map[datatype.FabricIndex]int
@@ -390,7 +386,7 @@ func (q *endQueue) release(fabric datatype.FabricIndex) {
 }
 
 // dropFabric removes fabric's queued Ends and gives back their slots; an
-// End in flight is sent and released as usual (P10S-bound-7405 (e)).
+// End in flight is sent and released as usual.
 func (q *endQueue) dropFabric(fabric datatype.FabricIndex) {
 	q.mu.Lock()
 	defer q.mu.Unlock()

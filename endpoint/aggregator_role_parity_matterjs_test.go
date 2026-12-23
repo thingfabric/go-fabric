@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -8,7 +8,6 @@ package endpoint
 // (packages/node/src/storage/server/ServerEndpointStores.ts:109-130) and
 // keys behaviour on its type
 // (packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254).
-// Review 2026-11 W2-api-03.
 
 import (
 	"context"

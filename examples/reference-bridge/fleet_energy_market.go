@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp (connectedhomeip) — pin lifts are followed function by function.
+
+// Structure: parallel to examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package main
 
 import (
@@ -158,7 +162,7 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // device builds the ElectricalEnergyTariff: CommodityPrice in GBP with 5
 // decimal points (AppInit, commodity-price/src/CommodityPriceDelegate.cpp:
 // 38, :56-60; kCurrencyGBP = 826, src/app/clusters/commodity-price-server/
-// commodity-price-server/CodegenIntegration.h:43), ElectricalGridConditions with local generation
+// CodegenIntegration.h:43), ElectricalGridConditions with local generation
 // available (AppInit, electrical-grid-conditions/src/
 // ElectricalGridConditionsDelegate.cpp:41-46), and CommodityTariff on the
 // test clock — the kit's server syncs itself every 30 s, the app's
@@ -331,7 +335,7 @@ func (d *demoEnergyTariff) testEventTrigger(ctx context.Context, trigger uint64)
 	d.mu.Unlock()
 	if !built {
 		// Not built — withheld by --spec-level: no such device, so not
-		// handled, as demoDem answers unbuilt (R2-P6-err-2650).
+		// handled, as demoDem answers unbuilt.
 		return false
 	}
 	switch trigger & smokeTriggerMask {
@@ -409,7 +413,7 @@ func tariffSampleComponent(id uint32, price int64, level int16, power int64, thr
 		AuxiliaryLoad:     &ct.AuxiliaryLoadSwitchSettingsStruct{Number: 1, RequiredState: ct.AuxiliaryLoadSettingOff},
 		PeakPeriod:        &ct.PeakPeriodStruct{Severity: ct.PeakPeriodSeverityLow, PeakPeriod: 1},
 		// PowerThreshold and ApparentPowerThreshold are a choice of one,
-		// "O.b" (review II, R2-P6-par-1304; chip's sample sets both).
+		// "O.b" (chip's sample sets both).
 		PowerThreshold: &ct.PowerThresholdStruct{
 			PowerThreshold: &power, PowerThresholdSource: spec.ValueOf(ct.PowerThresholdSourceContract),
 		},
@@ -618,8 +622,7 @@ func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint
 		m.mu.Unlock()
 		if !built {
 			// Not built — withheld by --spec-level: no such device, so not
-			// handled, as the tariff answers unbuilt (R2-P6-err-2650,
-			// R2-C2-err-2606).
+			// handled, as the tariff answers unbuilt.
 			return false
 		}
 		if trigger&smokeTriggerMask == triggerMeteringAttributesUpdate {
@@ -672,10 +675,10 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger u
 	m.mu.Unlock()
 	handled := false
 	for _, r := range readings {
-		// Divergence (decision C-10): with endpoint bits 0 every one of the
-		// meter's measurement endpoints (the meter's and its ElectricalSensor
-		// part's) takes the trigger. matter.js's dispatcher stops at the
-		// first endpoint whose handler accepts
+		// Divergence: with endpoint bits 0 every one of the meter's measurement
+		// endpoints (the meter's and its ElectricalSensor part's) takes the
+		// trigger. matter.js's dispatcher stops at the first endpoint whose
+		// handler accepts
 		// (support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:28
 		// at effbe2151, !handled), chip's delegate at the first handler
 		// (src/app/TestEventTriggerDelegate.h:78-85 at 043d5633), whose
@@ -881,13 +884,11 @@ func (r *fakeReadings) readLocked(ctx context.Context) {
 // snapshot is the reading's setMeasurement call (FakeElectricalReadingsHandler.ts:140-149) on the meter's
 // feature set: the meter declares ImportedEnergy and CumulativeEnergy
 // only (electricalDeclarations; the narrower set is the daemon's
-// composition, decision 303), so of the cumulative and periodic, imported
-// and exported measurements only the cumulative imported one has an
-// attribute. As matter.js's setMeasurement, every reading sets it with its
-// end timestamp and emits a CumulativeEnergyMeasured event with it
-// (packages/node/src/behaviors/electrical-energy-measurement/
-// ElectricalEnergyMeasurementServer.ts:44-63 at effbe2151), a generator's
-// reading included, whose imported total stays 0. The end timestamp is
+// composition), so of the cumulative and periodic, imported and exported measurements only the cumulative
+// imported one has an attribute. As matter.js's setMeasurement, every reading sets it with its end
+// timestamp and emits a CumulativeEnergyMeasured event with it
+// (packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-63
+// at effbe2151), a generator's reading included, whose imported total stays 0. The end timestamp is
 // Matter epoch seconds, the attribute's epoch-s type.
 func (r *fakeReadings) snapshot(ctx context.Context, now uint32) {
 	imported := eemdef.EnergyMeasurementStruct{Energy: r.imported, EndTimestamp: &now}
@@ -925,9 +926,8 @@ const (
 // (fakeReadings.readLocked: Voltage, ActiveCurrent, ActivePower), in
 // MeasurementType order — and NumberOfMeasurementTypes is the list's
 // length, the rule cluster/measurement's elPwrAccuracy follows and
-// docs/guides/embed-in-a-daemon.md states (R2-P6-par-2601,
-// R2-P6-par-1466). Frequency is declared but never set, so it carries no
-// entry.
+// docs/guides/embed-in-a-daemon.md states. Frequency is declared but
+// never set, so it carries no entry.
 func electricalDeclarations() []device.Declaration {
 	fixed := uint64(1)
 	mode := epmdef.PowerModeAc

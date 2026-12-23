@@ -50,10 +50,7 @@ internal/chiptool/testdata/pics/	header,overlap	generated	PICS slices make gener
 internal/chiptool/testdata/reference-bridge.pics	header,overlap	generated	a PICS file: codes and values
 licenses/	header,overlap	third party	licence texts and notices of third parties, verbatim
 mkdocs.yml	header	own	tool configuration; its comments are measured
-notes/briefs/reports/BX3-scripts/	header	own	scripts kept with a dated report; their comments are measured
-notes/briefs/reports/BX4-scripts/	header	own	scripts kept with a dated report; their comments are measured
 notes/parity/matter/	header	own	fixture generators without a header line, which run inside the matter.js tree; their comments are measured
-notes/reads/2026-12-21-gkm-max64-probe.js	header	own	a probe kept with a dated read; its comments are measured
 script/aheadcheck/caught-up.txt	header,overlap	own	a list a check reads
 script/citecheck/chip.json	header	generated	a list its guard writes from the tree
 script/citecheck/drift.json	header	generated	a list its guard writes from the tree
@@ -71,9 +68,11 @@ script/headercheck/judging.tsv	header,overlap	own	a list of words
 script/headercheck/licences.tsv	header,overlap	own	the names and licences of projects, data of the check
 script/headercheck/notices.tsv	header,overlap	generated	a list of paths and notices
 script/headercheck/overlap.json	header	generated	a list its guard writes from the tree
+script/headercheck/lists.tsv	header,overlap	own	a list of paths and of the names in them
 script/headercheck/parallel.tsv	header,overlap	generated	a list of paths
 script/headercheck/plants.tsv	header,overlap	generated	a list of rates
 script/headercheck/reads.tsv	header,overlap	own	a list of paths and hashes
+script/headercheck/specread.tsv	header,overlap	own	a list of hashes
 script/headercheck/spectext.tsv	header,overlap	generated	a list of paths and hashes
 script/headercheck/unchecked.tsv	header,overlap	own	this list
 script/headercheck/worded.tsv	header,overlap	data	texts written to be found, each with the passage it is of

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package servicearea_test
 
@@ -200,7 +200,7 @@ func TestHandleReplacesSelectAreas(t *testing.T) {
 	calls := 0
 	if err := srv.Handle(sa.CmdSelectAreas, func(context.Context, any) (any, error) {
 		calls++
-		return sa.SelectAreasResponse{}, nil // an absent response is FAILURE (decision 340)
+		return sa.SelectAreasResponse{}, nil // an absent response is FAILURE
 	}); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}

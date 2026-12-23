@@ -12,13 +12,12 @@ import (
 	"thingfabric.dev/go-fabric/script/levelgen/leveltable"
 )
 
-// The specification-level cross-check (ADR 0015 addendum 2026-10-30,
-// brief S3 part 5.3): the level files (parity/levels/<level>.json,
-// extracted from matter.js's release tags) are compared by presence with
-// CHIP's data_model/<level> — which device types, clusters, features
-// (by bit), attributes, commands and events exist. Nothing of the XML is
-// kept beyond the comparison; the differences go through
-// LevelAcknowledged.
+// The specification-level cross-check (ADR 0015 addendum 2026-10-30):
+// the level files (parity/levels/<level>.json, extracted from
+// matter.js's release tags) are compared by presence with CHIP's
+// data_model/<level> — which device types, clusters, features (by bit),
+// attributes, commands and events exist. Nothing of the XML is kept
+// beyond the comparison; the differences go through LevelAcknowledged.
 
 // LevelIDs are the ids one side states for one level.
 type LevelIDs struct {
@@ -30,7 +29,7 @@ type LevelIDs struct {
 // LevelCluster are a cluster's member ids: features by bit, commands by
 // direction — a request and a response may share an id (Groups 0-3,
 // Scenes Management 0-1), so one direction missing at a level would not
-// show in a merged set (R2-P6-test-2853).
+// show in a merged set.
 type LevelCluster struct {
 	Features, Attributes, Requests, Responses, Events map[uint32]bool
 }

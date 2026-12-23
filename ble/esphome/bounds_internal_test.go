@@ -4,11 +4,14 @@
 package esphome
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -67,7 +70,7 @@ func instances(n int) []discovery.Instance {
 // sheds the excess or ends the connection that sent it. One case per site;
 // a new site gets a case.
 func TestPeerFedStateIsBounded(t *testing.T) {
-	// R2-P6-bound-2002: the services of a GATT database.
+	// The services of a GATT database.
 	t.Run("gatt database", func(t *testing.T) {
 		c := bareCentral(t, Options{})
 		p := bareProxy(t, c, "flood")
@@ -100,7 +103,7 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2003: the sightings of advertising addresses.
+	// The sightings of advertising addresses.
 	t.Run("sightings", func(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		c := bareCentral(t, Options{Clock: clk})
@@ -123,7 +126,24 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2004: the indications queued for a slow subscriber.
+	// The log says how many sightings went, not how many stayed.
+	t.Run("sightings shed", func(t *testing.T) {
+		var out bytes.Buffer
+		clk := clocktest.New(time.Unix(1_700_000_000, 0))
+		c := bareCentral(t, Options{Clock: clk, Logger: slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))})
+		p := bareProxy(t, c, "proxy")
+		for i := range uint64(maxSightings + 1) {
+			c.discovered(p, 0x100000+i, 1, -60, nil)
+		}
+		c.mu.Lock()
+		kept := len(c.sightings)
+		c.mu.Unlock()
+		if want := fmt.Sprintf("sightings_shed count=%d ", maxSightings+1-kept); !strings.Contains(out.String(), want) {
+			t.Fatalf("log %q, want %q", out.String(), want)
+		}
+	})
+
+	// The indications queued for a slow subscriber.
 	t.Run("indication queue", func(t *testing.T) {
 		c := bareCentral(t, Options{})
 		p := bareProxy(t, c, "proxy")
@@ -146,7 +166,7 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2009: the refused names, and the dials one browse starts.
+	// The refused names, and the dials one browse starts.
 	t.Run("refused names", func(t *testing.T) {
 		b := &swapBrowser{out: instances(100)}
 		c := bareCentral(t, Options{Discover: &DiscoverOptions{Browser: b}})

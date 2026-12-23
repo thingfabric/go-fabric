@@ -11,7 +11,7 @@
 // [Client] has the behaviour of matter.js
 // packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at effbe2151:
 // the read-only endpoints under /node and /diagnostics, the key-casing
-// detection of OtbrRestCapability.ts (pascal on older builds, camel after
+// detection of caseNormalizer.ts (pascal on older builds, camel after
 // 2024), the parse helpers of parseHexBytes.ts and the error classification
 // of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts, and
 // [Client.Diagnostics] reads the subset of translation.ts the diagnostics

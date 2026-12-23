@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package im
 
@@ -26,12 +26,11 @@ func tagFirstElement(t *testing.T, wire []byte, arrayTag uint8) []byte {
 	return append(out, wire[el+1:]...)
 }
 
-// TestArrayElementWithATagIsMalformed is the standing guard of
-// F-db021da0-48: every array a message reader walks treats an element that
-// carries a tag as it treats an element of the wrong type, since array
-// elements are anonymous (matter.js TlvArray.ts:77-78, connectedhomeip
-// TLVReader.cpp:873-875). Each case decodes untagged first, so the
-// refusal is the tag's alone.
+// TestArrayElementWithATagIsMalformed is a standing guard: every array a
+// message reader walks treats an element that carries a tag as it treats
+// an element of the wrong type, since array elements are anonymous
+// (matter.js TlvArray.ts:77-78, connectedhomeip TLVReader.cpp:873-875).
+// Each case decodes untagged first, so the refusal is the tag's alone.
 func TestArrayElementWithATagIsMalformed(t *testing.T) {
 	t.Parallel()
 	attrPath := []ConcreteAttributePath{{Endpoint: 1, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}}

@@ -99,8 +99,7 @@ func (s *peerPathSession) serverSession(req bridge.PeerSessionRequirement) *brid
 	}
 	// Both stacks stamp the peer's last message on the node's clock's
 	// monotonic reading, which a wall-clock step does not move: the
-	// readings compare across the stacks as each stack compares its own
-	// (review II, Fable P-2).
+	// readings compare across the stacks as each stack compares its own.
 	clMono, clHeard := cl.ActiveMonotonic()
 	srvMono, srvHeard := srv.LastActivityMonotonic()
 	if !srvHeard || (clHeard && srvMono <= clMono) {
@@ -116,9 +115,9 @@ func (s *peerPathSession) serverSession(req bridge.PeerSessionRequirement) *brid
 // when the node takes the TCP client role (Network.TCP.Outgoing,
 // [Node.newClientStack]); without it the stack holds no TCP session and
 // can establish none, so the signal is refused here, before a stack is
-// built or anything is sent (docs/adr/0032, decision 5). Handed to the
-// connection process instead, every attempt ended in [peer.ErrNoTCP] and
-// was retried until the connection timeout.
+// built or anything is sent (docs/adr/0032). Handed to the connection
+// process instead, every attempt ended in [peer.ErrNoTCP] and was
+// retried until the connection timeout.
 func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSessionRequirement) (*peer.Peer, error) {
 	if req.LargeMessage && !s.n.cfg.Network.TCP.Outgoing {
 		return nil, fmt.Errorf("%w: peer %d:%#x: %w", camera.ErrNoLargeMessageTransport, s.addr.FabricIndex, s.addr.NodeID, peer.ErrNoTCP)

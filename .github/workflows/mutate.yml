@@ -1,8 +1,8 @@
-# Mutation sampling of one package (review II, C4; decision 685): the
-# program script/mutate applies one small change at a time to the
-# package's production files — a flipped comparison, a dropped `!`, a
-# switched-off guard — through `go test -overlay`, and records whether the
-# package's own tests, and for a survivor the -wide packages, notice it.
+# Mutation sampling of one package: the program script/mutate applies one
+# small change at a time to the package's production files — a flipped
+# comparison, a dropped `!`, a switched-off guard — through `go test
+# -overlay`, and records whether the package's own tests, and for a
+# survivor the -wide packages, notice it.
 #
 # Manual only, and not a guard: nothing fails on a survivor. A survivor is
 # a finding a person reads.
@@ -103,7 +103,7 @@ jobs:
             exit 1
           fi
           # No element is empty or opens with `-`: go test reads the one as
-          # the module root, the other as a flag (P10-sup-7003).
+          # the module root, the other as a flag.
           if [[ ! "$WIDE" =~ ^([A-Za-z0-9_.][A-Za-z0-9_./-]*(,[A-Za-z0-9_.][A-Za-z0-9_./-]*)*)?$ ]]; then
             echo "::error::wide '$WIDE' is not a comma-separated package list"
             exit 1
@@ -170,7 +170,7 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.sha }}
       # The sampled ref may be any commit, and its tests run here: no Go
-      # cache in this job (P10-sup-7002).
+      # cache in this job.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package sigma
 
@@ -63,10 +63,9 @@ func refusedSigma1s(t *testing.T, ipk [16]byte, dest [32]byte) map[string]struct
 // entry point: the handshake in progress keeps its Sigma2, its keys and
 // its session id, takes no id from the renewer, and its initiator's Sigma3
 // completes it; a finished handshake keeps its session keys and its state,
-// and its Sigma3 retransmission is still accepted (review II,
-// R2-P4-fr-sec-03). In matter.js the message changes nothing about a
-// handshake whose Sigma2 is unacknowledged: it never reaches the CASE
-// server on the live exchange
+// and its Sigma3 retransmission is still accepted. In matter.js the message
+// changes nothing about a handshake whose Sigma2 is unacknowledged: it
+// never reaches the CASE server on the live exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151);
 // once the Sigma2 was acknowledged matter.js ends the handshake for it
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:95-98),
@@ -175,9 +174,8 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 // TestFinishedResponderAcceptsOnlyItsOwnSigma3: once a handshake finished,
 // ProcessSigma3 accepts the bytes of the Sigma3 that finished it — its
 // retransmission — and refuses any other with [ErrSessionState], changing
-// nothing: the state, the session keys and the peer stay (review II,
-// phase 4 fr-sec). A handshake finished by resumption had no Sigma3, so
-// every Sigma3 is refused.
+// nothing: the state, the session keys and the peer stay. A handshake
+// finished by resumption had no Sigma3, so every Sigma3 is refused.
 func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/thread-br-client/src/discovery/BorderRouterRegistry.ts (matter.js) — pin lifts are followed function by function.
+
 // Package brdiscovery is a passive registry of the Thread border routers
 // on the LAN, discovered over DNS-SD: a port of matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at
@@ -54,9 +56,9 @@ const maxEntries = 256
 // maxInstances caps the instances the registry watches, with the
 // tombstones of evicted ones; a new instance past it evicts the instance
 // without a valid xa seen first, else the oldest entry with its instances,
-// until one is free (review II, R2-P6-bound-2026). Without it every
-// instance name a LAN announces — also one that never carries a valid xa
-// and so never becomes an entry — is kept until its last record goes.
+// until one is free. Without it every instance name a LAN announces — also
+// one that never carries a valid xa and so never becomes an entry — is
+// kept until its last record goes.
 //
 // Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :242-267 (#evictOldestPendingInstance) at effbe2151; the tombstones and their bound are the module's own.
 const maxInstances = 512
@@ -283,7 +285,7 @@ func (r *Registry) isClosed() bool {
 // instead of queueing another: while one delivery runs, every other
 // observation only queues, and each observation of a known instance is
 // an update, so without it the queue grows with the observations rather
-// than with the entries (review II, R2-P6-bound-2027).
+// than with the entries.
 func (r *Registry) emitLocked(kind EventKind, rec *record) {
 	if r.observers.Len() == 0 {
 		return
@@ -492,7 +494,7 @@ func (r *Registry) evictOldestLocked() bool {
 
 // evictOldestPendingLocked stops watching the instance without a valid xa
 // that was watched first; false when every instance has one. A later
-// observation of it is a new instance (review II, R2-P6-bound-2026).
+// observation of it is a new instance.
 func (r *Registry) evictOldestPendingLocked() bool {
 	var oldest string
 	var seen uint64

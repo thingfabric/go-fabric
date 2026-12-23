@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts (matter.js) — pin lifts are followed function by function.
+
 package updates
 
 import (
@@ -70,8 +72,7 @@ func (m *Manager) ProviderConfig() ProviderConfig {
 
 // SetBDX gives the manager the provider's BDX responder, once the
 // controller has built its provider (controller/ota.go openOTA). It may
-// be called at any time; the manager reads it under its lock (review II,
-// R2-P6-conc-1913).
+// be called at any time; the manager reads it under its lock.
 //
 // The manager follows the transfers of the responder's "ota" scope for
 // [softwareupdate.UpdateTransferProgress] (progress.go); a responder set
@@ -99,9 +100,9 @@ var (
 
 // QueryImage implements mattercore.OTAImageSource: checkUpdateAvailable over
 // [Manager.UpdateExistsFor]; when that offers nothing, the update queued for
-// the node fails if it cannot be delivered (dropUndeliverableUpdate, C-5).
-// With a host's own image source the host calls dropUndeliverableUpdate, or
-// does not.
+// the node fails if it cannot be delivered (dropUndeliverableUpdate). With a
+// host's own image source the host calls dropUndeliverableUpdate, or does
+// not.
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:402-421
 // at effbe2151 (checkUpdateAvailable).
@@ -314,7 +315,7 @@ func (s providerPorts) BDXTransferOptionsFor(_ context.Context, p mattercore.OTA
 // MatterDropFabric implements contract.FabricScopedState: what the manager keeps
 // by a node of the removed fabric goes — its consent, the update found for it, its
 // queued update and its attempts — and the node loses its transfer scope, so a
-// later fabric on the index inherits none of it (owner decision 167).
+// later fabric on the index inherits none of it.
 func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	m := s.m
 	m.mu.Lock()

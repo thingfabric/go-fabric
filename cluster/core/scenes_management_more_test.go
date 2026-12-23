@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -428,11 +428,11 @@ func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[data
 	return s.refuse
 }
 
-// TestScenesRecallGoesOnPastARefusedApply holds review finding #146 at the
-// scenes server, as matter.js ScenesManagementServer.ts:918-922 and
-// :461-462 at effbe2151 do it, not chip's fail-fast SceneApplyEFS: a
-// cluster whose apply fails is logged at Warn, the other clusters are
-// still applied, and the recall answers Success with the scene current.
+// TestScenesRecallGoesOnPastARefusedApply, as matter.js
+// ScenesManagementServer.ts:918-922 and :461-462 at effbe2151 do it, not
+// chip's fail-fast SceneApplyEFS: a cluster whose apply fails is logged at
+// Warn, the other clusters are still applied, and the recall answers
+// Success with the scene current.
 func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
@@ -553,9 +553,9 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 
 // TestLoadScenesStateTakesItsConfig: LoadScenesState keeps a restored
 // table as its configuration says — what the restore holds to the rules
-// is logged through cfg.Logger, not the process logger (follow-up W4-g,
-// ADR 0026 principle 9) — and refuses a configuration with Load or Save,
-// since data is the table.
+// is logged through cfg.Logger, not the process logger (ADR 0026
+// principle 9) — and refuses a configuration with Load or Save, since
+// data is the table.
 func TestLoadScenesStateTakesItsConfig(t *testing.T) {
 	t.Parallel()
 	load := func(context.Context) ([]byte, error) { return nil, nil }

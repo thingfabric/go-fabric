@@ -46,12 +46,12 @@ func (r *rewritingRows) ListACL(_ context.Context, fabricIndex datatype.FabricIn
 	return out, nil
 }
 
-// TestSubjectReadsNothingTreatsAnEqualRewriteAsOneACL (#713, Fable low
-// on subjectAccess): the refusing observations compare the entries'
-// content, not the rows' ids. A rewrite of the fabric's ACL with the same
-// content between two refusing observations is the same ACL, so the
-// second observation ends the subscription; a rewrite that changes the
-// content still starts the count again.
+// TestSubjectReadsNothingTreatsAnEqualRewriteAsOneACL (#713): the
+// refusing observations compare the entries' content, not the rows' ids.
+// A rewrite of the fabric's ACL with the same content between two
+// refusing observations is the same ACL, so the second observation ends
+// the subscription; a rewrite that changes the content still starts the
+// count again.
 func TestSubjectReadsNothingTreatsAnEqualRewriteAsOneACL(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

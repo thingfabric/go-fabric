@@ -160,7 +160,7 @@ func (m *monitor) close() {
 // check joins a suspect run, which always probes. Ahead of matter.js,
 // which hands every caller the run in flight whatever its reason
 // (packages/protocol/src/peer/PeerAddressMonitor.ts:110-127 at effbe2151); the rule is this
-// module's (review II, R2-P6-conc-2111).
+// module's.
 func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, error) {
 	m.mu.Lock()
 	r := m.running
@@ -368,8 +368,7 @@ func (m *monitor) resetBackoff() {
 // filter the connection applies to a discovered address
 // (addAddressLocked), since any host on the link can send the record that
 // names one. The monitor neither adopts nor probes such an address, and a
-// set of only such addresses is one that names none (review II,
-// R3-bound-3551, R2-P3-ctl-lan-09).
+// set of only such addresses is one that names none.
 func unicastDestinations(discovered []discovery.Address) []discovery.Address {
 	out := discovered[:0:0]
 	for _, a := range discovered {

@@ -27,10 +27,9 @@ func (r *reportingTransport) Play(ctx context.Context, st *mpdef.State) (mpdef.P
 	return mpdef.PlaybackResponse{Status: mpdef.StatusSuccess}, nil
 }
 
-// TestPortMayCallSetAttributes pins G1-16 (ADR 0026 P6): a command's port runs
-// with the state lock released, so a port that calls SetAttributes does not
-// deadlock, and of an attribute both change the command's value is the one
-// committed.
+// TestPortMayCallSetAttributes (ADR 0026 P6): a command's port runs with the
+// state lock released, so a port that calls SetAttributes does not deadlock,
+// and of an attribute both change the command's value is the one committed.
 func TestPortMayCallSetAttributes(t *testing.T) {
 	t.Parallel()
 	port := &reportingTransport{}

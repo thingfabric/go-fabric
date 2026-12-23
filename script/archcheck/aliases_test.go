@@ -19,11 +19,11 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// aliasRule is ADR 0025 principle 3 for aliases (wave v0.36.0, C7, owner
-// decision C-O3): an exported type alias whose right-hand side names a type
-// of another package — a forwarding name — is declared only in the packages
-// Allowed lists, the facade packages of a role. Except names the aliases
-// outside them that stay, each exact ("pkg.Name") and with its reason.
+// aliasRule is ADR 0025 principle 3 for aliases: an exported type alias
+// whose right-hand side names a type of another package — a forwarding name
+// — is declared only in the packages Allowed lists, the facade packages of
+// a role. Except names the aliases outside them that stay, each exact
+// ("pkg.Name") and with its reason.
 type aliasRule struct {
 	Allowed []string      `json:"allowed"`
 	Except  []aliasExcept `json:"except"`
@@ -152,8 +152,8 @@ func checkFacade(r facadeRule, refs []facadeRef) []string {
 // loadConfigs are the build configurations the type-based rules load the
 // tree under: every GOOS a file of the tree is constrained to and the one
 // tag a non-test package file names (internal/chiptool), so no
-// constrained file escapes a rule (review PR 2, C-8, C-9). A package found
-// under several is judged once per configuration and its findings merged.
+// constrained file escapes a rule. A package found under several is judged
+// once per configuration and its findings merged.
 var loadConfigs = []struct{ goos, tags string }{
 	{"linux", "chiptool"},
 	{"darwin", ""},
@@ -248,7 +248,7 @@ func collectAliases(root string) ([]aliasDecl, error) {
 // declares — at any depth of the target's structure: an element, a key,
 // a field, a parameter, a type argument. It reads the types, not the
 // source: the declaring package's name need not match its directory, a
-// dot import or a local unexported alias hides nothing (review PR 2, C-8).
+// dot import or a local unexported alias hides nothing.
 //
 // Pos is the alias's file and line relative to root, read through fset.
 func aliasesOf(root string, fset *token.FileSet, pkgs []*types.Package) []aliasDecl {
@@ -346,12 +346,12 @@ func eachNamed(t types.Type, seen map[types.Type]bool, fn func(*types.TypeName))
 // defined type takes over) are that package's signatures and not judged
 // here, as an alias's target is not.
 //
-// What an exported name reaches is judged with it (review PR 2, C-9): the
-// methods and fields promoted to it — the method set of *T, a field
-// promoted through an embedded field of the package's own, exported or
-// not —, an unexported type of the package's own that an exported
-// signature returns or takes (its exported fields and methods are the
-// caller's to use), and a generic function's type parameters.
+// What an exported name reaches is judged with it: the methods and fields
+// promoted to it — the method set of *T, a field promoted through an
+// embedded field of the package's own, exported or not —, an unexported
+// type of the package's own that an exported signature returns or takes
+// (its exported fields and methods are the caller's to use), and a
+// generic function's type parameters.
 func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 	var out []facadeRef
 	for _, p := range pkgs {
@@ -500,8 +500,8 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 }
 
 // TestAliasesOnlyInFacadePackages holds the alias half of ADR 0025
-// principle 3 (wave v0.36.0, C7): a forwarding alias — an exported type
-// alias of another package's type — lives only in a role's facade package.
+// principle 3: a forwarding alias — an exported type alias of another
+// package's type — lives only in a role's facade package.
 func TestAliasesOnlyInFacadePackages(t *testing.T) {
 	skipTypeCheckUnderRace(t)
 	r := loadRules(t)
@@ -536,8 +536,7 @@ func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
 	for _, p := range r.Facade.Packages {
 		patterns = append(patterns, "./"+p)
 	}
-	// Every load configuration: a file only one GOOS builds is judged too
-	// (review PR 2, C-9).
+	// Every load configuration: a file only one GOOS builds is judged too.
 	perConfig := make([][]facadeRef, 0, len(loadConfigs))
 	for _, lc := range loadConfigs {
 		pkgs, err := loadTypes(token.NewFileSet(), root, lc.goos, lc.tags, packages.NeedName|packages.NeedTypes|packages.NeedSyntax|packages.NeedTypesInfo|packages.NeedImports|packages.NeedDeps, patterns...)
@@ -619,11 +618,10 @@ func TestFacadeRefsFindsLowerTypes(t *testing.T) {
 	overObj := types.NewTypeName(token.NoPos, face, "Over", nil)
 	types.NewNamed(overObj, lowStruct.Underlying(), nil)
 	scope.Insert(overObj)
-	// Review PR 2, C-9: an unexported embedded type of the facade's own
-	// promotes an exported field and an exported method to Node; an
-	// unexported type an exported function returns has a method a caller
-	// uses; a generic function's type parameter is constrained by a lower
-	// type.
+	// An unexported embedded type of the facade's own promotes an exported
+	// field and an exported method to Node; an unexported type an exported
+	// function returns has a method a caller uses; a generic function's
+	// type parameter is constrained by a lower type.
 	inner := types.NewNamed(types.NewTypeName(token.NoPos, face, "inner", nil), types.NewStruct([]*types.Var{
 		types.NewField(token.NoPos, face, "Promoted", lowNamed, false),
 	}, nil), nil)
@@ -662,12 +660,12 @@ func TestFacadeRefsFindsLowerTypes(t *testing.T) {
 	}
 }
 
-// TestAliasesOfReadsTheTypes is the fixture of the type-based alias walk
-// (review PR 2, C-8), on packages built in memory: a package whose name is
-// not its directory's (cluster/switch is switchserver), an alias over a
-// local unexported alias of a lower type, and a lower type as a map's
-// element are found; an alias of the package's own type, an unexported
-// alias and a defined type are not.
+// TestAliasesOfReadsTheTypes is the fixture of the type-based alias walk,
+// on packages built in memory: a package whose name is not its directory's
+// (cluster/switch is switchserver), an alias over a local unexported alias
+// of a lower type, and a lower type as a map's element are found; an alias
+// of the package's own type, an unexported alias and a defined type are
+// not.
 func TestAliasesOfReadsTheTypes(t *testing.T) {
 	low := types.NewPackage(modulePath+"/low", "lowname")
 	lowNamed := types.NewNamed(types.NewTypeName(token.NoPos, low, "T", nil), types.Typ[types.Int], nil)

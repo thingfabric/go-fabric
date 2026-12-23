@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestCommitClosesDroppedStatesOutsideCommitMu (P10S-conc-7103): the
-// commit releases the dropped keys' state after it let go of commitMu.
-// Identify.Close waits for its countdown goroutine, which notifies
-// attribute listeners; a listener that drives the assembler would wait
-// for commitMu while Close waits for it. Here the listener of key "a"'s
-// Identify calls Assemble while the commit that drops "a" closes it; the
-// commit returns.
+// TestCommitClosesDroppedStatesOutsideCommitMu: the commit releases the
+// dropped keys' state after it let go of commitMu. Identify.Close waits
+// for its countdown goroutine, which notifies attribute listeners; a
+// listener that drives the assembler would wait for commitMu while Close
+// waits for it. Here the listener of key "a"'s Identify calls Assemble
+// while the commit that drops "a" closes it; the commit returns.
 func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

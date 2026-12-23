@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package message
 
@@ -41,8 +41,7 @@ func TestNonceSecurityFlagsKeepsReservedWireBits(t *testing.T) {
 // authenticated Marshal() instead of Header.Raw would fail the tag of
 // every frame its peer sent with such a bit — and accept a frame whose
 // reserved bits were altered in flight. Mirrors matter.js authenticating
-// the raw received header bytes, as Header.AAD's comment cites
-// (R2-P5-tmut-18).
+// the raw received header bytes, as Header.AAD's comment cites.
 func TestHeaderAADKeepsReservedWireBits(t *testing.T) {
 	wire := Header{SessionID: 0x1234, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 1}.marshal()
 	wire[3] |= 0x08 // reserved bit 3 of the security flags

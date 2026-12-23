@@ -39,9 +39,8 @@ func storeWithLabel(t *testing.T, label string) (*ca.CA, *ca.MemoryStore) {
 // MaxLabelLength bytes — one v0.22.2 stored while SetLabel counted runes —
 // loads, cut to the bound between two characters with a warning, as
 // cluster/core BasicInformation.RestoreNodeLabel cuts a stored NodeLabel
-// (go-fabric #587, decision 557), and the cut label is saved once at load
-// (R4-par-4403, decision 597); NewFabric, CreateFabric and SetLabel keep
-// refusing a longer label.
+// (go-fabric #587), and the cut label is saved once at load; NewFabric,
+// CreateFabric and SetLabel keep refusing a longer label.
 func TestStoredFabricLabelOverTheBoundIsCutAtLoad(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ stored, want string }{
@@ -67,7 +66,7 @@ func TestStoredFabricLabelOverTheBoundIsCutAtLoad(t *testing.T) {
 			t.Errorf("stored label %q (%d bytes): served %q (%d bytes), want %q", tc.stored, len(tc.stored), got, len(got), tc.want)
 		}
 		// Saved at load: the record holds the cut label, so the next start
-		// neither cuts nor warns again (R4-par-4403, decision 597).
+		// neither cuts nor warns again.
 		if rec, _, _ := st.LoadFabric(context.Background()); rec.Label != tc.want {
 			t.Errorf("stored label %q: the record holds %q after the load, want the cut %q saved", tc.stored, rec.Label, tc.want)
 		}
@@ -117,7 +116,7 @@ func TestStoredFabricLabelCutIsWarnedAndSavedWithTheRotation(t *testing.T) {
 // TestStoredFabricLabelCutIsWarnedThroughFabricConfigLogger: NewFabric
 // warns the cut of a stored label through FabricConfig.Logger, so a host
 // that loads its fabric without an authority gets the warning on its own
-// logger (go-fabric #587, decision 564). In DefaultFabric a configured
+// logger (go-fabric #587). In DefaultFabric a configured
 // FabricConfig.Logger wins over the authority's.
 func TestStoredFabricLabelCutIsWarnedThroughFabricConfigLogger(t *testing.T) {
 	t.Parallel()
@@ -162,10 +161,9 @@ func TestStoredFabricLabelCutIsWarnedThroughFabricConfigLogger(t *testing.T) {
 
 // TestStoredFabricLabelCutWithoutLoggerIsDiscarded: a nil
 // FabricConfig.Logger discards the cut warning, the package's convention
-// (Config.Logger, NewFabricAuthority) — nothing reaches slog.Default
-// (decision 572, correcting 564). Not parallel: it swaps the process-wide
-// slog.Default, and the package's parallel tests start only after the
-// sequential ones.
+// (Config.Logger, NewFabricAuthority) — nothing reaches slog.Default. Not
+// parallel: it swaps the process-wide slog.Default, and the package's
+// parallel tests start only after the sequential ones.
 func TestStoredFabricLabelCutWithoutLoggerIsDiscarded(t *testing.T) {
 	c, st := storeWithLabel(t, strings.Repeat("ü", 32))
 	var out syncBuffer

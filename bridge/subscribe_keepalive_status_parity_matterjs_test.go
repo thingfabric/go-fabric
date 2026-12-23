@@ -27,8 +27,7 @@ import (
 // the subscription on INVALID_SUBSCRIPTION", and "waits for the status and
 // keeps the subscription when the peer answers SUCCESS" — the keep-alive's
 // reporter returns only once the peer answered it
-// ([Bridge.deliverOngoingReport]; F-db021da0-36), and the subscription
-// stays.
+// ([Bridge.deliverOngoingReport]), and the subscription stays.
 func TestKeepAliveStatusParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

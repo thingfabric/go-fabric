@@ -20,8 +20,7 @@ import (
 // (bridge.reconcileQuiescers). Afterwards the enabled-until timer is not
 // armed — neither the deadline timer nor the 30-s re-check a node without
 // a time re-arms for ever — and advancing the clock past the deadline
-// leaves the supply enabled, tells the host nothing and emits no event
-// (review II, R2-P1-clu-02).
+// leaves the supply enabled, tells the host nothing and emits no event.
 func TestEvseMatterCloseStopsTheEnabledTimer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -90,13 +89,13 @@ func TestEvseMatterCloseStopsTheEnabledTimer(t *testing.T) {
 	}
 }
 
-// TestEvseReAddedAfterMatterCloseEnforcesTheDeadline (review II,
-// R2-P1-dr-rest-03): a reassembly drops the server (MatterClose) and a
-// later one puts the same object back, stamping its endpoint
-// (bridge.Reassemble → SetEndpoint) as node.Aggregator's Remove and Add of
-// the same Endpoint do. The enabled-until deadline the controller set
-// before is enforced again: a deadline still ahead re-arms the timer, one
-// that passed while the server was out disables at once.
+// TestEvseReAddedAfterMatterCloseEnforcesTheDeadline: a reassembly drops
+// the server (MatterClose) and a later one puts the same object back,
+// stamping its endpoint (bridge.Reassemble → SetEndpoint) as
+// node.Aggregator's Remove and Add of the same Endpoint do. The
+// enabled-until deadline the controller set before is enforced again: a
+// deadline still ahead re-arms the timer, one that passed while the server
+// was out disables at once.
 func TestEvseReAddedAfterMatterCloseEnforcesTheDeadline(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

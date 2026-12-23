@@ -12,7 +12,7 @@ import (
 )
 
 // The generated tables of clusters.go and devicetypes.go are unexported:
-// a table of the pin is no API a caller may change (#19). Callers read them
+// a table of the pin is no API a caller may change. Callers read them
 // through the accessors below; the slices those return are copies.
 
 // Clusters yields every cluster of the snapshot, its id and its canonical
@@ -122,10 +122,10 @@ func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID d
 
 // DeviceTypeRequiresServerCluster reports whether the Matter Device Library
 // makes clusterID an unconditionally mandatory server cluster of
-// deviceType (conformance M) — a cluster matter.js mounts on every
-// endpoint of that type by default (packages/node/src/devices/<name>.ts,
-// `requirements.server.mandatory`). An unknown device type requires
-// nothing.
+// deviceType (conformance M). The servers Base mandates for the type, which
+// matter.js has in `requirements.server.mandatory` too
+// (packages/node/src/devices/<name>.ts), are not among them. An unknown
+// device type requires nothing.
 func DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) bool {
 	return slices.Contains(deviceTypeMandatoryServerClusters[deviceType], clusterID)
 }

@@ -9,12 +9,11 @@
 // product information, and [Store] the store a trust store is kept in
 // between runs.
 //
-// The package is role-neutral (review II, R3-api-3780, decision 553): a
-// device's OTA path (package node) and the commissioner (controller/dcl,
-// which keeps the PAA and CD signer trust store, the CRL revocation check
-// and the GitHub development-certificate fallback) use it alike, so a
-// responder that asks the ledger does not link the controller role. It
-// imports no role.
+// The package is role-neutral: a device's OTA path (package node) and the
+// commissioner (controller/dcl, which keeps the PAA and CD signer trust
+// store, the CRL revocation check and the GitHub development-certificate
+// fallback) use it alike, so a responder that asks the ledger does not
+// link the controller role. It imports no role.
 //
 // Privacy: nothing in this package reaches the network unless the host
 // constructs a [Client] and hands it over. With one, the ledger learns

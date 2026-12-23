@@ -51,9 +51,8 @@ func AuthorityAt(ctx context.Context, endpoint datatype.EndpointNumber, clusterI
 // session's, a local caller's), which [AuthorityAt] cannot tell from a
 // denial. [NewReadReports] stamps
 // the subject's read check, so a dispatcher authorises a location before
-// it reads the server there (R2-P6-bound-0405), as matter.js authorises a
-// location before it reads the value (AttributeReadResponse.ts:250, :272
-// at effbe2151).
+// it reads the server there, as matter.js authorises a location before it
+// reads the value (AttributeReadResponse.ts:250, :272 at effbe2151).
 func LookupAuthority(ctx context.Context) (AuthorityFunc, bool) {
 	fn, ok := ctx.Value(authorityCtxKey{}).(AuthorityFunc)
 	return fn, ok && fn != nil

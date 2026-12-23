@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package camera_test
 
@@ -25,16 +25,16 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The eviction at the session bounds (issue #634, owner decisions
-// 702-711): with ProviderConfig.EvictIdle set, a new session at a bound
-// takes the place of the accessing fabric's entry whose accepted
-// signalling is oldest, once that is EvictIdle old — the port's
-// EndSession and the requestor's End, both OutOfResources; with
-// EvictAcrossFabrics also set, at MaxSessions a fabric under its fair
-// share takes a borrowed entry of a fabric over it. Neither matter.js
-// (the empty WebRtcTransportProviderServer) nor connectedhomeip's camera
-// app evicts, so no reference test is ported; the idle time runs on a
-// fake clock.
+// The eviction at the session bounds (issue #634): with
+// ProviderConfig.EvictIdle set, a new session at a bound takes the place
+// of the accessing fabric's entry whose accepted signalling is oldest,
+// once that is EvictIdle old — the port's EndSession and the requestor's
+// End, both OutOfResources; with EvictAcrossFabrics also set, at
+// MaxSessions a fabric under its fair share takes a borrowed entry of a
+// fabric over it. Neither matter.js (the empty
+// WebRtcTransportProviderServer) nor connectedhomeip's camera app
+// evicts, so no reference test is ported; the idle time runs on a fake
+// clock.
 
 const evictIdle = time.Minute
 
@@ -357,9 +357,9 @@ func TestProviderEvictTieTableOrder(t *testing.T) {
 	wantEnded(t, r.port, ids[0])
 }
 
-// TestProviderEvictActivity (decision 704): each accepted signal, in
-// either direction, makes its session the youngest — the oldest then goes
-// next; a refused one (another node's, or one the port fails) does not.
+// TestProviderEvictActivity: each accepted signal, in either direction,
+// makes its session the youngest — the oldest then goes next; a refused
+// one (another node's, or one the port fails) does not.
 func TestProviderEvictActivity(t *testing.T) {
 	t.Parallel()
 	a, other := peer(1, 0x55), peer(1, 0x56)
@@ -441,10 +441,9 @@ func TestProviderEvictAtTotalBoundOwnFabric(t *testing.T) {
 	}
 }
 
-// TestProviderEvictHostRowsOverBound (decision 706): a table the host's
-// rows hold over the bound is refused — one eviction would not make room
-// — and nothing is ended; a host row is evictable EvictIdle after its
-// UpsertSession.
+// TestProviderEvictHostRowsOverBound: a table the host's rows hold over
+// the bound is refused — one eviction would not make room — and nothing
+// is ended; a host row is evictable EvictIdle after its UpsertSession.
 func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -478,8 +477,8 @@ func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	}
 }
 
-// TestProviderEvictWithoutEnd (decision 707): without a PeerConnector, or
-// with the End queue full, the entry is evicted without an End.
+// TestProviderEvictWithoutEnd: without a PeerConnector, or with the End
+// queue full, the entry is evicted without an End.
 func TestProviderEvictWithoutEnd(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -524,11 +523,11 @@ func TestProviderEvictWithoutEnd(t *testing.T) {
 	}
 }
 
-// TestProviderEvictEndQueuePerFabric (review II, P10-bound-6602, decision
-// 761): the End queue is reserved per fabric, so the Ends of one fabric's
-// refused SolicitOffers, held by a requestor that does not answer, do not
-// cost another fabric's evicted entry its End; a fabric's own full share
-// still evicts without one (decision 707, TestProviderEvictWithoutEnd).
+// TestProviderEvictEndQueuePerFabric: the End queue is reserved per
+// fabric, so the Ends of one fabric's refused SolicitOffers, held by a
+// requestor that does not answer, do not cost another fabric's evicted
+// entry its End; a fabric's own full share still evicts without one
+// (TestProviderEvictWithoutEnd).
 func TestProviderEvictEndQueuePerFabric(t *testing.T) {
 	t.Parallel()
 	a, b := peer(1, 0x55), peer(2, 0x66)
@@ -848,10 +847,10 @@ func TestProviderEvictAcrossFabricsFallback(t *testing.T) {
 	wantEnded(t, q.port, aIDs[0])
 }
 
-// TestProviderEvictAcrossFabricsInert (decision 711): EvictAcrossFabrics
-// without MaxSessions has the own-fabric rule only; a table over
-// MaxSessions through host rows is refused (decision 706); SolicitOffer
-// takes a borrowed entry as ProvideOffer does.
+// TestProviderEvictAcrossFabricsInert: EvictAcrossFabrics without
+// MaxSessions has the own-fabric rule only; a table over MaxSessions
+// through host rows is refused; SolicitOffer takes a borrowed entry as
+// ProvideOffer does.
 func TestProviderEvictAcrossFabricsInert(t *testing.T) {
 	t.Parallel()
 	a, b, c := peer(1, 0x55), peer(2, 0x66), peer(3, 0x77)
@@ -906,12 +905,12 @@ func (r *evictRig) failPort(fail bool) {
 	}
 }
 
-// TestProviderEvictSpentClaim (decision 713, review M1): a fabric whose
-// offer the port refuses after it took another fabric's entry takes only
-// its own until EvictIdle has passed — a camera that keeps refusing it
-// ends at most one view of another fabric per EvictIdle — or until a
-// session of it is stored, or its claim goes with a removed fabric. The
-// eviction stands whatever the port answers: the slot is free.
+// TestProviderEvictSpentClaim: a fabric whose offer the port refuses
+// after it took another fabric's entry takes only its own until
+// EvictIdle has passed — a camera that keeps refusing it ends at most
+// one view of another fabric per EvictIdle — or until a session of it is
+// stored, or its claim goes with a removed fabric. The eviction stands
+// whatever the port answers: the slot is free.
 func TestProviderEvictSpentClaim(t *testing.T) {
 	t.Parallel()
 	a, c := peer(1, 0x55), peer(3, 0x77)
@@ -1008,11 +1007,11 @@ func TestProviderEvictSpentClaim(t *testing.T) {
 	})
 }
 
-// TestProviderEvictRacingRemoval (review L3): a removal between the
-// admission and the eviction's own removal — the host's RemoveSession —
-// owns the victim: the offer is judged again and admitted without an
-// eviction, no EndSession, no End; a second such race, with the host
-// refilling the slot each time, refuses.
+// TestProviderEvictRacingRemoval: a removal between the admission and
+// the eviction's own removal — the host's RemoveSession — owns the
+// victim: the offer is judged again and admitted without an eviction,
+// no EndSession, no End; a second such race, with the host refilling
+// the slot each time, refuses.
 func TestProviderEvictRacingRemoval(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -1059,11 +1058,10 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	}
 }
 
-// TestProviderDropFabricPurgesItsQueuedEnds (review II, P10S-bound-7405
-// (e)): a fabric's removal drops its queued Ends and gives their share of
-// the End queue back, so an index handed out again starts with an empty
-// share and the old Ends are not sent under it; another fabric's queued
-// Ends are sent.
+// TestProviderDropFabricPurgesItsQueuedEnds: a fabric's removal drops its
+// queued Ends and gives their share of the End queue back, so an index
+// handed out again starts with an empty share and the old Ends are not
+// sent under it; another fabric's queued Ends are sent.
 func TestProviderDropFabricPurgesItsQueuedEnds(t *testing.T) {
 	t.Parallel()
 	a, b := peer(1, 0x55), peer(2, 0x66)

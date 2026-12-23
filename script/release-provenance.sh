@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 The go-fabric Authors.
 #
-# Where a release tag points (review II, R2-P5-sup-04). A tag can be pushed
+# Where a release tag points. A tag can be pushed
 # at any commit; a published module version cannot be taken back. Before
 # release.yml builds anything, the tagged commit must
 #
@@ -18,7 +18,7 @@
 #     workflows are named in one line and not checked here
 #     (TestProvenanceRequiredCI holds that list). A ci job that is not a required check
 #     (a guard still pending its promotion) does not block a release, as it
-#     does not block a merge (review II, DR5a-ci-04). A run still in
+#     does not block a merge. A run still in
 #     progress is waited for, bounded (PROVENANCE_WAIT_MINUTES, 60;
 #     PROVENANCE_POLL_SECONDS, 60): a tag pushed on a merge commit whose
 #     push run has not ended yet passes once that run has passed, and
@@ -47,8 +47,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 # into `grep -q`: grep -q exits at its first match, bash's printf writes a
 # multi-line value one line per write(2), and a write after grep has gone
 # is SIGPIPE — under pipefail the pipeline's status is 141, so a context
-# that matched counted as absent, once in a few hundred runs (review II
-# phase 7, fl-ci; TestNoQuietGrepAfterPipeUnderPipefail).
+# that matched counted as absent, once in a few hundred runs
+# (TestNoQuietGrepAfterPipeUnderPipefail).
 required_ci() {
 	local required="$root/script/requiredchecks/required.txt" ci="$root/.github/workflows/ci.yml"
 	[ -r "$required" ] && [ -r "$ci" ] || { echo "release-provenance: cannot read $required or $ci" >&2; return 2; }
@@ -82,7 +82,7 @@ done
 required=$(required_ci) || exit 2
 # The required checks no ci.yml job carries are not checked here: say so,
 # so a check that left ci.yml is seen rather than dropped
-# (TestProvenanceRequiredCI names each with its workflow; RR5a-01).
+# (TestProvenanceRequiredCI names each with its workflow).
 outside=""
 while IFS= read -r ctx || [ -n "$ctx" ]; do
 	[ -n "$ctx" ] || continue
@@ -108,7 +108,7 @@ fi
 echo "tag $tag: $commit is on main"
 
 # is_count: a non-negative integer, as the API's counts are. Anything else
-# (null, empty, a message) is the environment, never a pass (DR5a-ci-05).
+# (null, empty, a message) is the environment, never a pass.
 is_count() {
 	case "$1" in '' | *[!0-9]*) return 1 ;; esac
 }

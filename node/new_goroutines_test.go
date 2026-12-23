@@ -27,7 +27,7 @@ const goroutineLabel = "gofabric-node-test"
 // inherit the label of the goroutine that made the call, and one can still
 // be live, or not yet have run at all, just after that call returned: it
 // is the end of a call New made, not a goroutine New left running. A full
-// run of the package counted two such (review II, phase 1 rework): a
+// run of the package counted two such: a
 // modernc.org/sqlite.interruptOnDone.func1 and one that had not run yet,
 // which the debug=1 profile showed without a frame. Each ends with its
 // call, at the versions go.mod pins:
@@ -125,13 +125,13 @@ func sqlCallWatcher(block string) bool {
 	return false
 }
 
-// TestNewStartsNoGoroutine: New allocates and Start runs (W5-api-03, ADR
-// 0026 principle 5) — a node built without Start has started no
-// goroutine; the subscription engine, the reapers and the subtype
-// responder start in Start, which the second half checks. The goroutines
-// counted are the test's own and their descendants (a profiler label they
-// inherit), so another test's goroutines do not enter the count, and a
-// goroutine is counted from its creation on: nothing is waited for.
+// TestNewStartsNoGoroutine: New allocates and Start runs (ADR 0026
+// principle 5) — a node built without Start has started no goroutine; the
+// subscription engine, the reapers and the subtype responder start in
+// Start, which the second half checks. The goroutines counted are the
+// test's own and their descendants (a profiler label they inherit), so
+// another test's goroutines do not enter the count, and a goroutine is
+// counted from its creation on: nothing is waited for.
 func TestNewStartsNoGoroutine(t *testing.T) {
 	t.Parallel()
 	db := openDB(t, filepath.Join(t.TempDir(), "n.db"))

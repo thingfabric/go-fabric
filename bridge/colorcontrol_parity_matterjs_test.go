@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -40,7 +40,7 @@ type colorControlFixture struct {
 
 // canonicalColorRequest is what commandFieldsReader hands the server: every
 // ColorControl request decodes through the generated definition into its
-// generated request struct (gate 1, G1-2).
+// generated request struct.
 func canonicalColorRequest(t *testing.T, got any) spec.Encodable {
 	t.Helper()
 	if v, ok := got.(spec.Encodable); ok {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/chime-server/ChimeCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -267,10 +269,10 @@ func portError(what string, err error) error {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Chime wraps, whose lifecycle a type assertion on Chime
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (c *Chime) MatterStart(ctx context.Context) error { return c.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Chime wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (c *Chime) MatterClose(ctx context.Context) error { return c.srv.MatterClose(ctx) }

@@ -37,7 +37,7 @@ import (
 // session with the requestor, whichever side opened it, else a new one;
 // [ErrNoLargeMessageTransport] when there is neither.
 // The provider sets no deadline on a send; the connector's own response
-// timeouts are its bound (decision 620).
+// timeouts are its bound.
 type PeerConnector interface {
 	ConnectPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (PeerSession, error)
 }
@@ -141,17 +141,16 @@ func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidat
 // session leaves CurrentSessions first, before the command is sent, so
 // the removal waits neither for the requestor's response nor for a
 // session to the requestor, and holds when the requestor cannot be
-// reached at all (decisions 654, 663) — also on a provider no
-// [PeerConnector] was attached to, which sends nothing and returns
-// [ErrNoPeerConnector] (decision 686). The command's error is returned,
-// joined with the removal's when the table refused the shorter one. A
-// session another removal takes first — the requestor's EndSession,
-// RemoveSession, an eviction at a bound ([ProviderConfig.EvictIdle]) —
-// is that removal's to end: End then sends nothing and returns what it
-// returns for a session the table does not hold — [ErrUnknownSession],
-// [ErrNoPeerConnector] without a connector — so the requestor is told
-// once by an eviction, and not at all after a RemoveSession, which
-// never tells it.
+// reached at all — also on a provider no [PeerConnector] was attached
+// to, which sends nothing and returns [ErrNoPeerConnector]. The
+// command's error is returned, joined with the removal's when the table
+// refused the shorter one. A session another removal takes first — the
+// requestor's EndSession, RemoveSession, an eviction at a bound
+// ([ProviderConfig.EvictIdle]) — is that removal's to end: End then
+// sends nothing and returns what it returns for a session the table
+// does not hold — [ErrUnknownSession], [ErrNoPeerConnector] without a
+// connector — so the requestor is told once by an eviction, and not at
+// all after a RemoveSession, which never tells it.
 //
 // chip's camera app sends End without waiting for its response
 // (webrtc-provider-manager.cpp at 043d5633, SendEndCommand :1434-1462,
@@ -161,7 +160,7 @@ func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidat
 // wait for the End's response there either. Where the requestor cannot be
 // reached, OnDeviceConnectionFailure cleans up a session that is ending
 // (:1121-1128). The camera app removes the entry after the attempt, this
-// one before it (decision 663).
+// one before it.
 func (p *Provider) End(ctx context.Context, sessionID uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	peers, session, found := p.target(sessionID)
 	if !found {
@@ -195,8 +194,8 @@ func (p *Provider) signal(ctx context.Context, sessionID uint16, commandID datat
 	if err != nil {
 		return err
 	}
-	// The camera's signalling is the session's activity at the call
-	// (decision 704), whatever the requestor answers.
+	// The camera's signalling is the session's activity at the call,
+	// whatever the requestor answers.
 	p.touch(sessionID)
 	return p.send(ctx, peers, session, commandID, fields)
 }

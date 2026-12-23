@@ -19,7 +19,7 @@ import (
 // host another service named first as "host.local" is the same *Name this
 // service's SRV calls "HOST.local". A change to the service must not take
 // the spelling difference for a target that left and stop the host's
-// discovery (review II, R4-fsm-4551).
+// discovery.
 func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
@@ -56,7 +56,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 // outstanding clears its handle only in a later turn, its cleanup. An
 // attempt on a service unreachable again before that cleanup runs found
 // the handle still set and started nothing; the cleanup now restarts the
-// resolution when the status still asks for one (review II, R4-conc-4552).
+// resolution when the status still asks for one.
 func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)

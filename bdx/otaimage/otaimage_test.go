@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package otaimage_test
 
@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
@@ -98,6 +99,21 @@ func TestHeaderBounds(t *testing.T) {
 	}
 	if _, err := otaimage.DecodeHeader(b); !errors.Is(err, otaimage.ErrInvalid) {
 		t.Fatal("65-character version string accepted")
+	}
+	// The bound counts UTF-8 bytes (TlvString.ts:29-31, TlvString.ts:92-100 at
+	// effbe2151): "é" has two.
+	for _, tc := range []struct {
+		n  int
+		ok bool
+	}{{32, true}, {33, false}} {
+		h.SoftwareVersionString = strings.Repeat("é", tc.n)
+		b, err = h.EncodeTLV()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := otaimage.DecodeHeader(b); (err == nil) != tc.ok {
+			t.Errorf("a version string of %d bytes: %v, want accepted %v", 2*tc.n, err, tc.ok)
+		}
 	}
 	h.SoftwareVersionString = "1"
 	h.ImageDigest = make([]byte, 65)

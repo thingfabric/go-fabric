@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -151,7 +151,7 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	// The controller starts with no node, so the observer misses none.
 	c.Registry().OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) { o.event(n, e) })
 	// The provider is the controller itself: RootNodeID at its provider
-	// endpoint (phase 37, one identity).
+	// endpoint.
 	o.nodeID, o.endpoint = c.Fabric().RootNodeID, gocontroller.OTAProviderEndpoint
 	if c.BDX() == nil {
 		return nil, errors.New("the controller serves no OTA provider")

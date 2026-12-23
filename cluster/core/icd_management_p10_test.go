@@ -31,9 +31,9 @@ func (s *icdListCountP10) ListICDRegistrations(ctx context.Context) ([]store.ICD
 	return regs, err
 }
 
-// TestICDParallelStartLoadsOnce (review II, P10-conc-6101): a Start that
-// waits for the command lock while another Start loads finds the server
-// started once it gets the lock, and loads and swaps nothing.
+// TestICDParallelStartLoadsOnce: a Start that waits for the command lock
+// while another Start loads finds the server started once it gets the
+// lock, and loads and swaps nothing.
 func TestICDParallelStartLoadsOnce(t *testing.T) {
 	t.Parallel()
 	hs := &icdListCountP10{Store: icdStore(t), held: make(chan struct{}), release: make(chan struct{})}

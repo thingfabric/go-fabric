@@ -21,7 +21,7 @@ import (
 
 // TestBindingDropFabricReportsTheSaveError: the removal contract drops a
 // fabric's Binding entries and answers the persisted list's save error,
-// which RemoveFabric discards (review II, R2-P2-fabric-06).
+// which RemoveFabric discards.
 func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
@@ -43,8 +43,7 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 		t.Errorf("held after the drop %v, want [2]", got)
 	}
 	// Nothing of fabric 1 is held, but the failed save is owed: the second
-	// drop retries it and answers the store's refusal again
-	// (R3-store-3052).
+	// drop retries it and answers the store's refusal again.
 	if err := b.MatterDropFabric(context.Background(), 1); !errors.Is(err, refused) {
 		t.Errorf("a second MatterDropFabric(1) = %v, want the owed save's error", err)
 	}

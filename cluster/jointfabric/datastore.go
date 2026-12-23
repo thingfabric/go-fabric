@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -36,11 +36,11 @@ const (
 	MaxGroupKeySet      = MaxGroups * 16
 	MaxFriendlyNameSize = 32
 	MaxACLs             = 64
-	// maxNodeKeySets bounds NodeKeySetList, the module's own bound
-	// (R2-C2-bound-1101): as many entries as the datastore holds key sets.
+	// maxNodeKeySets bounds NodeKeySetList, the module's own bound: as many
+	// entries as the datastore holds key sets.
 	maxNodeKeySets = MaxGroupKeySet
 	// maxEndpointsPerNode bounds the endpoint list a refresh takes from a
-	// node, the module's own bound (R2-C2-bound-1102).
+	// node, the module's own bound.
 	maxEndpointsPerNode = 256
 	// maxDERCertLength bounds AnchorRootCA (Credentials::kMaxDERCertLength,
 	// CHIPCert.h:57).
@@ -117,7 +117,7 @@ type tables struct {
 	AnchorFabricIndex datatype.FabricIndex `json:"anchorFabricIndex,omitempty"`
 	// AnchorRootPublicKey and AnchorFabricID are the anchor fabric's
 	// identity as the node's fabric table holds it: an index alone names
-	// whichever fabric holds it now (R2-P6 RECORD-13).
+	// whichever fabric holds it now.
 	AnchorRootPublicKey []byte                                               `json:"anchorRootPublicKey,omitempty"`
 	AnchorFabricID      datatype.FabricID                                    `json:"anchorFabricID,omitempty"`
 	FriendlyName        string                                               `json:"friendlyName,omitempty"`
@@ -159,22 +159,21 @@ const settingPrefix = "jointfabric.datastore:"
 // JointFabricDatastoreServer is the generated behaviour
 // (JointFabricDatastoreServer.ts:14 at effbe2151).
 //
-// The datastore is the anchor fabric's alone (owner decision 129, ahead
-// of connectedhomeip, whose joint-fabric-datastore-server.cpp asks no
-// accessing fabric): the registry holds the Joint Fabric's epoch keys and
-// its pushes act with the anchor's authority. A command of a request of
-// any other fabric answers UNSUPPORTED_ACCESS; a read or a subscription
-// of one sees every list empty and every other attribute at its zero
-// value ([Datastore.MatterRead] — the contract has no way yet for
-// a server to refuse a read with a status). While no anchor is recorded,
-// every peer is refused so: a Datastore without an [Administrator], or
-// one whose anchor fabric's NOC lacks the administrator and anchor CATs,
-// serves a peer only after the host's [Datastore.SetAnchorFabricIndex]. The
-// anchor is its fabric index and that fabric's identity (root public key,
-// fabric id) in the node's fabric table, which the node attaches
-// ([Datastore.AttachNode]); without a table no peer is admitted, and a
-// reused index with another identity is not the anchor. A call of the
-// host carries no request and is not fenced.
+// The datastore is the anchor fabric's alone (ahead of connectedhomeip,
+// whose joint-fabric-datastore-server.cpp asks no accessing fabric): the
+// registry holds the Joint Fabric's epoch keys and its pushes act with the
+// anchor's authority. A command of a request of any other fabric answers
+// UNSUPPORTED_ACCESS; a read or a subscription of one sees every list empty
+// and every other attribute at its zero value ([Datastore.MatterRead] — the
+// contract has no way yet for a server to refuse a read with a status).
+// While no anchor is recorded, every peer is refused so: a Datastore
+// without an [Administrator], or one whose anchor fabric's NOC lacks the
+// administrator and anchor CATs, serves a peer only after the host's
+// [Datastore.SetAnchorFabricIndex]. The anchor is its fabric index and that
+// fabric's identity (root public key, fabric id) in the node's fabric
+// table, which the node attaches ([Datastore.AttachNode]); without a table
+// no peer is admitted, and a reused index with another identity is not the
+// anchor. A call of the host carries no request and is not fenced.
 //
 // A command answers when its change is in the tables; the sync to the node
 // runs after the answer, as connectedhomeip's delegate completes
@@ -202,12 +201,10 @@ type Datastore struct {
 	// restore is what a refused save restores the tables to: the last
 	// saved record, or the empty record once a wipe ran — whether or not
 	// the wipe's own save went through — so a wipe stays a wipe across
-	// every later refused save until the store takes the empty record
-	// (R2-P6-conc-1107, Fable REWORK-6).
+	// every later refused save until the store takes the empty record.
 	restore []byte
 	// gen counts the wipes of the tables; a refresh or a push started
-	// before one calls no port and commits nothing after it
-	// (R2-P6-conc-1107).
+	// before one calls no port and commits nothing after it.
 	gen uint64
 	// fabrics is the node's fabric table ([Datastore.AttachNode]); the
 	// anchor's identity is read from it. checked/admitted cache the last
@@ -236,7 +233,7 @@ type Datastore struct {
 
 	// life owns the pushes and the refreshes the commands started: they
 	// run under the server's own context, which MatterClose cancels before
-	// it waits for them (review #14).
+	// it waits for them.
 	life serverlife.Life
 }
 
@@ -310,11 +307,11 @@ func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 // save that fails restores the tables the store holds and is the
 // change's error (ErrStore), as the TLS servers answer a failed save
 // (cluster/tls/certificates.go). The record is encoded once per change
-// and written only when it moved (R2-P6-bound-1113 c); the write runs
-// under the lock, so a store's latency is every reader's. connectedhomeip
-// reports NodeList only (MarkNodeListChanged,
-// joint-fabric-datastore-server.cpp:288-292 at 043d5633); here every attribute a
-// change touches advances the data version and is reported.
+// and written only when it moved; the write runs under the lock, so a store's
+// latency is every reader's. connectedhomeip reports NodeList only
+// (MarkNodeListChanged, joint-fabric-datastore-server.cpp:288-292 at 043d5633);
+// here every attribute a change touches advances the data version and is
+// reported.
 //
 // ctx is entered (internal/hostcall.Enter) like every host setter's: the
 // save and the change's listeners see it without its cancellation and
@@ -463,9 +460,9 @@ func (d *Datastore) doAsync(ctx context.Context, fn func(p *syncPlan) error) err
 }
 
 // commit applies fn to the tables once a push or a refresh step
-// returned; its error is the store's (R2-P6-err-1120). An operation whose
-// tables were wiped since it began ([genKey] in ctx) commits nothing and
-// ends with errWiped (R2-P6-conc-1107).
+// returned; its error is the store's. An operation whose tables were
+// wiped since it began ([genKey] in ctx) commits nothing and ends with
+// errWiped.
 func (d *Datastore) commit(ctx context.Context, fn func()) error {
 	return d.commitThen(ctx, fn, nil)
 }
@@ -760,8 +757,7 @@ func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex dataty
 	err := d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex != fabricIndex {
 			// Who may read every attribute changed: each is reported, so
-			// a subscriber of the admitted fabric gets the tables (Fable
-			// RECORD-12).
+			// a subscriber of the admitted fabric gets the tables.
 			d.markLocked(allAttrs...)
 			d.t.AnchorRootPublicKey, d.t.AnchorFabricID = nil, 0
 		}
@@ -790,7 +786,7 @@ func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex dataty
 // ([Datastore.MatterDropFabric]), and a host that wires the datastore
 // outside the node must forward them too, or a fabric that took the
 // anchor's index after a removal it did not forward is held against the
-// cached verdict (Fable RECORD-16).
+// cached verdict.
 func (d *Datastore) AttachNode(fabrics FabricTable, _ core.WindowController) {
 	d.mu.Lock()
 	d.fabrics, d.checked = fabrics, false
@@ -820,8 +816,7 @@ func (d *Datastore) AttachNode(fabrics FabricTable, _ core.WindowController) {
 //   - the table holds the index with another identity: the anchor
 //     fabric is gone and its index handed out again while the datastore
 //     did not hear of it (an endpoint absent at the removal and at the
-//     reuse) — the datastore is wiped, as the removal would have
-//     (R2-P6 RECORD-13).
+//     reuse) — the datastore is wiped, as the removal would have.
 func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype.FabricIndex {
 	d.mu.Lock()
 	anchor, rpk, fid := d.t.AnchorFabricIndex, slices.Clone(d.t.AnchorRootPublicKey), d.t.AnchorFabricID
@@ -839,8 +834,7 @@ func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype
 		err := d.update(ctx, func() error {
 			if d.t.AnchorFabricIndex == anchor && len(d.t.AnchorRootPublicKey) == 0 {
 				d.t.AnchorRootPublicKey, d.t.AnchorFabricID = slices.Clone(f.RootPublicKey), f.FabricID
-				// Who may read every attribute changed: each is reported
-				// (Fable REWORK-8).
+				// Who may read every attribute changed: each is reported.
 				d.markLocked(allAttrs...)
 				adopted = true
 			}
@@ -889,7 +883,7 @@ func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnu
 // JointFabricDatastore.h:488-503 (OnFabricRemoved, ClearAllRecords
 // :844-884); as a [contract.FabricScopedState] the node also wipes at its
 // reconcile the record of an anchor fabric removed while the datastore
-// did not hear of it (R2-P6-store-1114).
+// did not hear of it.
 func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex == 0 || fabricIndex != d.t.AnchorFabricIndex {
@@ -940,7 +934,7 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 	d.mu.Lock()
 	// A table that answered an error decides nothing: the verdict is
 	// cached only for an answer, so a busy store or a cancelled request
-	// does not lock the anchor out until the next update (Fable REWORK-7).
+	// does not lock the anchor out until the next update.
 	if d.version == version && err == nil {
 		d.checked, d.admitted = true, ok
 	}
@@ -953,9 +947,8 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 // admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
 // every request's. The endpoint dispatcher asks it before the read and
 // every subscription report, and answers a refused concrete path
-// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
-// 152, R2-P6-sec-1103). A read without a request — the host's — is
-// admitted.
+// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard. A read
+// without a request — the host's — is admitted.
 func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
 	subject := contract.SubjectOf(ctx)
 	fabric, _, request := subject.FabricView()
@@ -972,9 +965,8 @@ func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID
 // admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
 // every request's. The endpoint dispatcher asks it before the read and
 // every subscription report, and answers a refused concrete path
-// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
-// 152, R2-P6-sec-1103). A read without a request — the host's — is
-// admitted.
+// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard. A read
+// without a request — the host's — is admitted.
 func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 	desc := d.Elements.MatterDescribe()
 	desc.ReadAccess = d.readAllowed
@@ -989,8 +981,7 @@ func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 // ([Datastore.MatterDescribe] refuses it first); the empty values are
 // the fallback for a dispatcher that does not ask a
 // [contract.ClusterDescription] — no attribute content leaves either way.
-// No attribute of the cluster is nullable. Owner decision 129,
-// R2-P6-sec-1103.
+// No attribute of the cluster is nullable.
 func (d *Datastore) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s := contract.SubjectOf(ctx)
 	if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
@@ -1020,7 +1011,7 @@ func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 // im/read.go isGlobalAttributeID), so an attribute a later schema adds is
 // withheld too — deny by default. A list reads empty, another attribute
 // of today's definition its zero value; an attribute this switch does not
-// know yet reads null (R2-P6-sec-1103, Fable RECORD-11).
+// know yet reads null (R2-P6-sec-1103).
 func withheld(attrID datatype.AttributeID) (any, bool) {
 	if attrID >= 0xFFF8 && attrID <= 0xFFFD {
 		return nil, false

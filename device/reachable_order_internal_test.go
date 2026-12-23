@@ -39,8 +39,7 @@ func (h *slowReachableHost) NotifyReachable(ctx context.Context, key endpoint.So
 
 // TestSetReachableNotifiesInSwapOrder: two concurrent SetReachable calls
 // tell the host in the order they changed the state, so the last value the
-// host hears — the endpoint's Reachable attribute — is the device's
-// (review II, R2-P1-misc-03).
+// host hears — the endpoint's Reachable attribute — is the device's.
 func TestSetReachableNotifiesInSwapOrder(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -94,8 +93,8 @@ func (h *reenteringHost) NotifyReachable(ctx context.Context, key endpoint.Sourc
 // TestSetReachableFromTheNotificationReturns: a host that sets the
 // device's reachability again from within its notification returns, and
 // the host hears both changes in the order they were made, the last one
-// the device's state (review II, R2-P1-dr-rest-06). With the lock held
-// across the notification, the inner call deadlocked.
+// the device's state. With the lock held across the notification, the
+// inner call deadlocked.
 func TestSetReachableFromTheNotificationReturns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -113,7 +112,7 @@ func TestSetReachableFromTheNotificationReturns(t *testing.T) {
 	done := make(chan struct{})
 	go func() { lamp.SetReachable(ctx, false); close(done) }()
 	// Ten seconds: no loaded machine takes that long for a call that
-	// returns, so only a deadlock trips it (review II, R2-P1-rw-08).
+	// returns, so only a deadlock trips it.
 	wait, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	select {

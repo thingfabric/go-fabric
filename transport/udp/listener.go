@@ -32,10 +32,9 @@ const MatterPort = 5540
 // can on their own exceed the chunk budget — the chunker isolates
 // such attributes into their own chunk but cannot sub-split a single
 // attribute. WiFi networks routinely deliver 1500-byte datagrams, and
-// IPv6 fragmentation handles the 1500-2048 range when present. A hard
-// 1280 cap here makes Apple Home pairing fail because the Subscribe
-// initial report drops the over-budget chunk and Apple's HAP service
-// rebuild times out.
+// IPv6 fragmentation handles the 1500-2048 range when present. A hard 1280 cap
+// here would drop such a chunk, and a subscriber would never get its initial
+// report whole.
 const MaxDatagramSize = 2048
 
 // maxConcurrentDispatch bounds the number of in-flight per-datagram handler

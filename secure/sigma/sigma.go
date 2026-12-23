@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package sigma
 
@@ -59,8 +59,8 @@ const (
 	// matter.js packages/protocol/src/session/NodeSession.ts:SESSION_RESUMPTION_KEYS_INFO.
 	HKDFInfoSessionResumptionKeys = "SessionResumptionKeys"
 
-	// Resume AES-CCM nonces per Matter §4.14.2.3 /
-	// matter.js CaseMessages.ts RESUME1_MIC_NONCE / RESUME2_MIC_NONCE.
+	// Resume AES-CCM nonces per Matter §4.14.2.3 / matter.js CaseMessages.ts
+	// RESUME1_MIC_NONCE / RESUME2_MIC_NONCE.
 	nonceResume1MIC = "NCASE_SigmaS1"
 	nonceResume2MIC = "NCASE_SigmaS2"
 
@@ -143,11 +143,9 @@ type Identity struct {
 	// IPK is the 16-byte Operational Identity Protection Key for this
 	// fabric: [DeriveOperationalIPK] applied to the raw value the
 	// commissioner supplied in AddNOC.IPKValue, never that value
-	// itself. Per
-	// Matter Core §4.14.2.6 the IPK is the leading prefix of every
-	// CASE Sigma HKDF salt — without it the responder derives a
-	// different `S2K` than the initiator and Apple Home rejects
-	// Sigma2 with SecureChannel/INVALID_PARAMETER.
+	// itself. Per Matter Core §4.14.2.6 the IPK is the leading prefix of every
+	// CASE Sigma HKDF salt — without it the responder derives a different `S2K`
+	// than the initiator, which then cannot open Sigma2.
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
@@ -223,8 +221,8 @@ type IdentityResolver interface {
 	// CommitResolution says that the Sigma1 the last resolution served was
 	// accepted: from here on the handshake answers under that resolution. A
 	// resolution for a Sigma1 the responder then refuses — a bad ephemeral
-	// key, no session id — is never committed (review II, decision 244). A
-	// resolver that keeps nothing between the two does nothing here.
+	// key, no session id — is never committed. A resolver that keeps
+	// nothing between the two does nothing here.
 	CommitResolution()
 }
 
@@ -265,9 +263,10 @@ type Sigma1 struct {
 //	    [7] octets-16? initiator resume mic (omitted)
 //	}
 //
-// Apple Home, Google Home, and chip-tool all send the TLV form; the
-// previous deterministic raw-concat format made the responder reject
-// every real-world Sigma1 with `bad sigma1 length=174`.
+// Sigma1 is TLV on the wire (connectedhomeip
+// src/protocols/secure_channel/CASESession.cpp:2508-2512 at 043d5633); the
+// previous deterministic raw-concat format made the responder reject a
+// commissioner's Sigma1 with `bad sigma1 length=174`.
 func (s Sigma1) Marshal() []byte {
 	return encodeStruct(func(e *tlv.Encoder) {
 		e.PutOctets(tlv.ContextTag(1), s.InitiatorRandom[:])
@@ -354,10 +353,10 @@ type Sigma2 struct {
 // CaseServer.ts:275-281 at effbe2151 (`sendSigma2({ ...,
 // responderSessionParams: this.#sessions.sessionParameters })`) and chip
 // CASESession.cpp:1339-1341, :1383-1384 at 043d5633
-// (kResponderSessionParams = 5). The empty
-// case (SessionParams==nil OR SessionParams.IsEmpty()) still omits
-// the tag entirely so the wire is byte-identical to the pre-fix
-// shape — only callers that supply non-empty hints emit the new field.
+// (kResponderSessionParams = 5). The empty case (SessionParams==nil OR
+// SessionParams.IsEmpty()) still omits the tag entirely so the wire is
+// byte-identical to the pre-fix shape — only callers that supply non-empty
+// hints emit the new field.
 func (s Sigma2) Marshal() []byte {
 	return encodeStruct(func(e *tlv.Encoder) {
 		e.PutOctets(tlv.ContextTag(1), s.ResponderRandom[:])
@@ -394,8 +393,8 @@ func marshalTBE2(p TBE2Plaintext) []byte {
 }
 
 // unmarshalTBE2 is the inverse of [marshalTBE2]. What it refuses it refuses
-// before the initiator keeps a resumption id its store would refuse later
-// (R2-P6-wire-0102). The members are matter.js's
+// before the initiator keeps a resumption id its store would refuse later. The
+// members are matter.js's
 // (packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151),
 // decoded with validation (packages/protocol/src/session/case/CaseClient.ts:273).
 func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
@@ -463,9 +462,9 @@ func marshalTBE3(p TBE3Plaintext) []byte {
 	})
 }
 
-// unmarshalTBE3 is the inverse of [marshalTBE3] (R2-P6-wire-0102). The members
-// are matter.js's (packages/protocol/src/session/case/CaseMessages.ts:87-91 at
-// effbe2151), decoded with validation
+// unmarshalTBE3 is the inverse of [marshalTBE3]. The members are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:87-91 at effbe2151),
+// decoded with validation
 // (packages/protocol/src/session/case/CaseServer.ts:298).
 func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
 	var p TBE3Plaintext

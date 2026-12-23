@@ -14,11 +14,11 @@ import (
 
 type spanKey struct{}
 
-// TestWithHostValuesKeepsTheModulesAuthority (concept v16 rule T2): a
-// hostile host context — Background, cancelled, nil, one that puts its
-// own value under a module key — neither cancels the module's work nor
-// removes or shadows a module request value; the host's own values are
-// answered, and the module's values the host does not know fall back.
+// TestWithHostValuesKeepsTheModulesAuthority: a hostile host context —
+// Background, cancelled, nil, one that puts its own value under a
+// module key — neither cancels the module's work nor removes or shadows
+// a module request value; the host's own values are answered, and the
+// module's values the host does not know fall back.
 func TestWithHostValuesKeepsTheModulesAuthority(t *testing.T) {
 	t.Parallel()
 	module, cancelModule := context.WithTimeout(context.Background(), time.Hour)
@@ -130,9 +130,9 @@ func TestEnterSeesThroughHostValues(t *testing.T) {
 	}
 }
 
-// TestWithHostValuesKeepsTheModulesCause (review Fable F1): the host's
-// cancel state answers neither Cause of the wrapped context nor of one
-// derived from it.
+// TestWithHostValuesKeepsTheModulesCause: the host's cancel state
+// answers neither Cause of the wrapped context nor of one derived from
+// it.
 func TestWithHostValuesKeepsTheModulesCause(t *testing.T) {
 	t.Parallel()
 	moduleCause := errors.New("module cause")
@@ -187,7 +187,7 @@ func TestEnterOverASpanOnARequest(t *testing.T) {
 		t.Errorf("forged module value over an entered context = %v, want nil", v)
 	}
 	// Tracer values beyond the span over NoRequest leave it the module's
-	// no-request context (review Fable F2).
+	// no-request context.
 	nr := hostcall.NoRequest()
 	more := hostcall.WithHostValues(nr, context.WithValue(context.WithValue(nr, spanKey{}, "span"), hostKey{}, "baggage"))
 	if hostcall.Enter(more) != more || !hostcall.IsNoRequest(more) {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Copyright 2019 Google LLC, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package ca_test
 
 // A port of matter.js packages/protocol/test/certificate/CertificateAuthorityTest.ts at
-// 862ad75f, its lines here at effbe2151: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
+// effbe2151: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
 //
 // matter.js's CertificateAuthority takes a StorageContext, a Configuration
 // object or nothing; the Go CA takes a ca.Store, so "storage" and "an

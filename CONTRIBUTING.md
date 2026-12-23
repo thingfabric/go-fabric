@@ -106,8 +106,9 @@ explains the rest.
   // Copyright (C) 2026 The go-fabric Authors.
   ```
 
-  A file with portions of matter.js, connectedhomeip or matterjs-server names
-  them on the second line; `make headers` sets it from what the file says
+  A file with portions of matter.js, connectedhomeip or matterjs-server, and a
+  test that names one of them, has them on the second line; `make headers` sets
+  it from what the file says
   (`script/headercheck`). A contributor who wants to be named adds themselves
   to [`AUTHORS`](./AUTHORS) in the pull request.
 
@@ -161,3 +162,7 @@ run ends. When you move or add a package the reference daemon links,
 module's tag (`ble/bluez/vX.Y.Z`) gets no GitHub release; the workflow
 checks that the module builds against the versions it requires
 (`script/nested-release-check.sh`).
+
+Before a release pull request a maintainer who has the specification's text runs
+`make spectext-sense` and reads what it lists
+([provenance.md](docs/reference/provenance.md), "The specification's text").

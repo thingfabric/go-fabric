@@ -6,7 +6,7 @@ package im
 import "testing"
 
 // The edges of the event buffer's sizing and harvest that no other test
-// reaches (R2-P5-tmut-18 rest).
+// reaches.
 
 // TestBufferConfigNormalized: an unset MinEventAllowance takes the
 // default, and a MaxEventAllowance not above the minimum is raised past

@@ -17,11 +17,11 @@ import (
 // empty list, then one ADD per entry) reaches the dispatcher in the Binding
 // server's own entry type, in which a zero Node, Group, Endpoint or Cluster
 // stands for a field the entry lacks. The check of the written value
-// against the definition (owner decision 64) reads the entry in its
-// definition form ([bindingdef.TargetStruct.DefinitionForm]): a node entry
-// is not refused for a Group "0", a group entry not for an Endpoint it does
-// not carry. TC-BIND-2.1 steps 5 and 9 and TC-BIND-2.3 step 10 of the Go
-// certification cases write exactly these.
+// against the definition reads the entry in its definition form
+// ([bindingdef.TargetStruct.DefinitionForm]): a node entry is not refused
+// for a Group "0", a group entry not for an Endpoint it does not carry.
+// TC-BIND-2.1 steps 5 and 9 and TC-BIND-2.3 step 10 of the Go certification
+// cases write exactly these.
 func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 	t.Parallel()
 	srv := sourcedBinding()

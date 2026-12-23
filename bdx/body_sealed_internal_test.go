@@ -130,7 +130,7 @@ func parseDir(t *testing.T, keep func(name string) bool) []*ast.File {
 
 // TestSamplesNameEveryMessageConstant: the sample table below is keyed by
 // exactly the MessageType constants the package declares, so a new
-// constant fails here by name even before String learns it (review #35).
+// constant fails here by name even before String learns it.
 func TestSamplesNameEveryMessageConstant(t *testing.T) {
 	t.Parallel()
 	consts, keys := messageConstants(t), sampleKeys(t)
@@ -145,8 +145,7 @@ func TestSamplesNameEveryMessageConstant(t *testing.T) {
 // TestBodyIsSealedAndDecodeIsComplete: every known message type decodes to
 // a [Body], and the bodies Decode produces are exactly the types that
 // implement it — a type switch over the six is complete, and a seventh
-// body or message type fails here until Decode and this table follow
-// (review #35).
+// body or message type fails here until Decode and this table follow.
 func TestBodyIsSealedAndDecodeIsComplete(t *testing.T) {
 	t.Parallel()
 	initPayload, err := Init{TransferControl: TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("f")}.Encode()

@@ -24,8 +24,9 @@ import (
 )
 
 // countingTLS provisions the endpoints of fabric 1 that count names and
-// keeps their reference counts — chip's CountingTLSClientManagementDelegate
-// (TestPushAVStreamTransportCluster.cpp at 043d5633).
+// keeps their reference counts — chip's
+// TestTLSClientManagementDelegateReportingCounts
+// (TestPushAVStreamTransportCluster.cpp:525-550 at 043d5633).
 type countingTLS struct {
 	fakeTLS
 	mu    sync.Mutex

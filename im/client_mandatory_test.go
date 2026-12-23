@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -10,14 +10,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestClientDecodersRefuseMissingMandatoryMembers (review II,
-// R2-P1-req2-09): the decoders of what a device answers refuse an
-// information block without its mandatory members and a scalar field of
-// the wrong type, instead of reading the zero value — a StatusIB without
-// its Status is not Success. matter.js: TlvStatus.ts:15 (status is a
-// TlvField), TlvCommandStatus.ts:16-17 and TlvAttributeStatus.ts:16-17
-// (both members TlvField), TlvObject.ts:131 / :261
-// (ValidationMandatoryFieldMissingError), at effbe2151.
+// TestClientDecodersRefuseMissingMandatoryMembers: the decoders of what
+// a device answers refuse an information block without its mandatory
+// members and a scalar field of the wrong type, instead of reading the
+// zero value — a StatusIB without its Status is not Success. matter.js:
+// TlvStatus.ts:15 (status is a TlvField), TlvCommandStatus.ts:16-17 and
+// TlvAttributeStatus.ts:16-17 (both members TlvField), TlvObject.ts:131
+// / :261 (ValidationMandatoryFieldMissingError), at effbe2151.
 func TestClientDecodersRefuseMissingMandatoryMembers(t *testing.T) {
 	t.Parallel()
 	ctx := tlv.ContextTag

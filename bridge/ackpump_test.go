@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -473,8 +473,8 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // directly to the tracker (without a src in exchangeSrcs) is drained by
 // runAckPumpOnce but no UDP datagram is sent. The pump sends from
 // runAckPumpOnce itself, so the bridge's own socket has written nothing
-// when it returns; before review II, phase 5 a peer socket on a shared
-// loopback waited 50 ms for a datagram (F-db021da0-37).
+// when it returns; earlier, a peer socket on a shared loopback waited 50 ms
+// for a datagram.
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -700,10 +700,9 @@ func requireTicker(t *testing.T, fake *clocktest.Fake, what string) {
 
 // TestAckPump_SleepsWhileIdle: with nothing owed, tracked or timed the
 // pump holds no ticker, so an idle node does not wake every
-// ackPumpInterval and a fake clock moves to its next real deadline
-// (brief FP2 §2); an owed acknowledgement re-arms it in the producer's own
-// call, the obligation goes out at the next tick, and the pump sleeps
-// again.
+// ackPumpInterval and a fake clock moves to its next real deadline; an
+// owed acknowledgement re-arms it in the producer's own call, the
+// obligation goes out at the next tick, and the pump sleeps again.
 func TestAckPump_SleepsWhileIdle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -749,7 +748,7 @@ func TestAckPump_TimedRequestWakesThePump(t *testing.T) {
 // TestUnsecuredStandaloneAckCarriesOneNodeID: a standalone acknowledgement
 // on the unsecured session carries exactly one node id — the peer's source
 // as the destination (also when it named a destination too), or, when the
-// peer named only a destination, that as the source (R2-P6-test-0819).
+// peer named only a destination, that as the source.
 func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

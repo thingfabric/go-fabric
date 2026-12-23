@@ -25,11 +25,10 @@ func (s *ackCountingStore) AckOwedFabricEvent(ctx context.Context, id uint64) er
 	return s.Port.AckOwedFabricEvent(ctx, id)
 }
 
-// TestOwedFabricRemovalAckedAfterTheQueuedHookRan (review II,
-// R4-err-4751, decision 600): the removal a start owes is acknowledged
-// only once an ObserveAsync hook ran, not when it was queued — while the
-// hook has not run the event stays owed, so a process that ends then
-// delivers it at its next start.
+// TestOwedFabricRemovalAckedAfterTheQueuedHookRan: the removal a start
+// owes is acknowledged only once an ObserveAsync hook ran, not when it
+// was queued — while the hook has not run the event stays owed, so a
+// process that ends then delivers it at its next start.
 func TestOwedFabricRemovalAckedAfterTheQueuedHookRan(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	seeded := seedPendingAdd(t, path)
@@ -69,12 +68,11 @@ func TestOwedFabricRemovalAckedAfterTheQueuedHookRan(t *testing.T) {
 	}
 }
 
-// TestOwedFabricRemovalSurvivesAFullCallbackQueue (review II,
-// R4-err-4751, decision 615): an owed event's ObserveAsync hooks and its
-// acknowledgement are exempt from the callback queue's drop rule — a
-// queue that overflows while the first hook still runs drops the other
-// callbacks, but the second hook runs in this process and the event is
-// acknowledged after it.
+// TestOwedFabricRemovalSurvivesAFullCallbackQueue: an owed event's
+// ObserveAsync hooks and its acknowledgement are exempt from the
+// callback queue's drop rule — a queue that overflows while the first
+// hook still runs drops the other callbacks, but the second hook runs in
+// this process and the event is acknowledged after it.
 func TestOwedFabricRemovalSurvivesAFullCallbackQueue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	seedPendingAdd(t, path)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024-2025 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -190,8 +190,9 @@ var reEventCode = regexp.MustCompile(`^[A-Za-z0-9]+\.S\.E[0-9A-Fa-f]+$`)
 
 // devicePICS generates the per-endpoint PICS slices from a commissioned
 // daemon with testdata/gen_pics.py (CHIP's own derivation helpers), holds
-// them against testdata/pics/ (rewritten under -update-chip-cases), and
-// composes the files the cases run with.
+// what each endpoint has against testdata/pics/ (rewritten under
+// -update-chip-cases), and composes the files the cases run with from the
+// slices as completed for the run.
 func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags map[string]bool) *picsSet {
 	t.Helper()
 	work := newCaseWork(t, h)
@@ -278,7 +279,9 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 		if _, err := fmt.Sscanf(e.Name(), "ep%d.txt", &ep); err != nil {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(out, e.Name())) //nolint:gosec // the generator's output
+		// The committed slice is what the endpoint has; the case runs with the
+		// same completed by a 0 for everything else (testdata/gen_pics.py).
+		data, err := os.ReadFile(filepath.Join(out, "reported", e.Name())) //nolint:gosec // the generator's output
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -538,7 +541,7 @@ type otaPlumbing struct {
 // does not carry is the environment's, recorded for the cases that would
 // need it (they fail naming it once they apply).
 // It runs for a family with such a case whether or not the case applies,
-// so the plumbing is exercised before the requestor exists (brief N).
+// so the plumbing is exercised before the requestor exists.
 func prepareOta(ctx context.Context, t *testing.T, h *harness) *otaPlumbing {
 	t.Helper()
 	otaMu.Lock()

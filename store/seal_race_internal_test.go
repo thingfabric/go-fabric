@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// TestSealUnmarkedReadsTheCanaryInItsTransaction (Fable read R2): two first
-// NewSealed under different keys on one file. The second one's check before
-// its transaction saw no canary; its transaction reads the canary again,
-// finds the first one's, writes nothing — the canary stays under the first
-// key — and the open then fails with ErrUnseal under the second key.
+// TestSealUnmarkedReadsTheCanaryInItsTransaction: two first NewSealed under
+// different keys on one file. The second one's check before its transaction
+// saw no canary; its transaction reads the canary again, finds the first
+// one's, writes nothing — the canary stays under the first key — and the
+// open then fails with ErrUnseal under the second key.
 func TestSealUnmarkedReadsTheCanaryInItsTransaction(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

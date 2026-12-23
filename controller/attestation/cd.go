@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/certificate/kinds/CertificationDeclaration.ts (matter.js) — pin lifts are followed function by function.
+
 package attestation
 
 // The Certification Declaration as the validator reads it: the CMS
@@ -71,10 +73,10 @@ type derNode = der.Node
 const attestationDERMaxNodes = maxPQCDERCertificateSize / 2
 
 // attestationDecoder is the one bounded DER decoder of the package
-// (internal/der, review C #87): DER as encoding/asn1 reads it (der.Strict,
-// the rules this package read with before), no deeper than
-// der.DefaultMaxDepth levels — a certificate or a Certification
-// Declaration nests far less — and at most attestationDERMaxNodes nodes.
+// (internal/der): DER as encoding/asn1 reads it (der.Strict, the rules
+// this package read with before), no deeper than der.DefaultMaxDepth
+// levels — a certificate or a Certification Declaration nests far less —
+// and at most attestationDERMaxNodes nodes.
 var attestationDecoder = der.Decoder{Rules: der.Strict, MaxDepth: der.DefaultMaxDepth, MaxNodes: attestationDERMaxNodes}
 
 // decodeDER decodes one DER element and, for a constructed one, its

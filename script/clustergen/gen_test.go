@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -219,7 +219,7 @@ func TestLiterals(t *testing.T) {
 		}
 	}
 	// A stated default the generator does not render fails the generation
-	// rather than reading as none (R2-P6-par-2703, wizard-6b §2 gen Q1).
+	// rather than reading as none.
 	for _, c := range []struct{ in, typ string }{
 		{`{"type":"x"}`, "uint8"},
 		{`[`, "uint8"},
@@ -245,8 +245,7 @@ func TestLiterals(t *testing.T) {
 		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "spec.NumberDefault(255)"},
 		{`{"type":"percent","value":0.07}`, "percent100ths", "spec.NumberDefault(7)"},
 		{`{"type":"percent","value":50}`, "percent", "spec.NumberDefault(50)"},
-		// A field value the runtime does not resolve keeps a marker
-		// (W3-clugen-07).
+		// A field value the runtime does not resolve keeps a marker.
 		{`{"type":"bytes","value":"00"}`, "octstr", "spec.UnresolvedDefault{Kind: spec.KindBytes}"},
 		{`{"type":"reference","name":"AbsMinHeatSetpointLimit"}`, "temperature", `spec.ReferenceDefault{Name: "AbsMinHeatSetpointLimit"}`},
 		{`[]`, "list", "spec.EmptyListDefault{}"},
@@ -260,7 +259,7 @@ func TestLiterals(t *testing.T) {
 		t.Errorf("boundLiteral expression %q", got)
 	}
 	// A bound the runtime could not compute fails the generation: as an
-	// opaque expression it would admit every value (R2-P0-par-B05).
+	// opaque expression it would admit every value.
 	for _, in := range []string{
 		`{"type":"bogus"}`, `{"type":"sqrt","args":[4]}`, `{"type":"-","lhs":1}`, `{"type":"*","rhs":2}`,
 		`{"type":"+","lhs":{"type":"bogus"},"rhs":1}`, `{"type":"maxOf","args":[]}`, `{"type":"minOf","args":[1,{"type":"bogus"}]}`,
@@ -297,7 +296,7 @@ func TestLiterals(t *testing.T) {
 	// A unit bound is restated in the carrying type's encoding units
 	// (EncodedConstraint.ts:252-258 at effbe2151): "0 to 12.7°C" of a
 	// SignedTemperature is 127, "0.01%" of a percent100ths 1; a type
-	// that scales no unit leaves a bound without a number (W3-clugen-01).
+	// that scales no unit leaves a bound without a number.
 	for _, c := range []struct{ in, typ, meta, want string }{
 		{`{"type":"celsius","value":12.7}`, "SignedTemperature", "integer", "&spec.Bound{Int: 127}"},
 		{`{"type":"percent","value":0.01}`, "percent100ths", "integer", "&spec.Bound{Int: 1}"},
@@ -330,8 +329,7 @@ func TestLiterals(t *testing.T) {
 	if confLiteral(nil) != "schema.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
 		t.Error("empty conformance")
 	}
-	// An unknown node fails the generation, not a silent "desc"
-	// (W3-clugen-03).
+	// An unknown node fails the generation, not a silent "desc".
 	func() {
 		defer func() {
 			if _, ok := recover().(renderError); !ok {
@@ -409,7 +407,7 @@ func TestDefinitionOnlyHostRefused(t *testing.T) {
 // references an enum or bitmap of a snapshot definition
 // (WebRtcTransportDefinitions.WebRTCEndReasonEnum) declares its type, its
 // named values and its descriptor, so a server names a value by its
-// generated constant rather than a hand-written one (owner decision 633).
+// generated constant rather than a hand-written one.
 func TestDefinitionEnumsAreDeclared(t *testing.T) {
 	t.Parallel()
 	snap := testSnapshot(t)

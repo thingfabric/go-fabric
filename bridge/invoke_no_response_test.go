@@ -41,8 +41,7 @@ func (wildcardNoResponseInvoker) InvokeAuthorized(_ context.Context, subject con
 	return out
 }
 
-// TestInvokeAnsweredWithNothingSendsNoResponse (review II,
-// R2-P6-fsm-1001, F-db021da0-10; decision 182): an InvokeRequest whose
+// TestInvokeAnsweredWithNothingSendsNoResponse: an InvokeRequest whose
 // every concrete command a handler answers with im.NoResponse gets no
 // InvokeResponse; a wildcard-endpoint command is always answered, every
 // target that returned im.NoResponse left out — an empty InvokeResponse

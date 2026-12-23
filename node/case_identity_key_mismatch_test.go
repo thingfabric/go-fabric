@@ -15,12 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestCASEIdentityRefusesAKeyTheNOCDoesNotCertify is review W2 B5: when the
-// keystore's active key for a fabric is not the key the fabric's NOC
-// certifies — a crash between the store's commit and the keystore's, or a
-// host keystore out of step — the identity does not load, and the node
-// answers no CASE for the fabric rather than sign every Sigma2 with a key
-// the peer refuses.
+// TestCASEIdentityRefusesAKeyTheNOCDoesNotCertify: when the keystore's
+// active key for a fabric is not the key the fabric's NOC certifies — a
+// crash between the store's commit and the keystore's, or a host keystore
+// out of step — the identity does not load, and the node answers no CASE
+// for the fabric rather than sign every Sigma2 with a key the peer refuses.
 func TestCASEIdentityRefusesAKeyTheNOCDoesNotCertify(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)

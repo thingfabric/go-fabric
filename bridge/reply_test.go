@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -192,7 +192,7 @@ func TestDefaultAttrWriter_Octets(t *testing.T) {
 }
 
 // TestDefaultAttrWriter_UnknownTypeIsUnencodable verifies that an
-// unhandled Go type (struct{}{}) is im.ErrUnencodableValue (E6) — its path
+// unhandled Go type (struct{}{}) is im.ErrUnencodableValue — its path
 // answers FAILURE — and no longer degrades to a TLV null element.
 func TestDefaultAttrWriter_UnknownTypeIsUnencodable(t *testing.T) {
 	t.Parallel()
@@ -1014,10 +1014,10 @@ func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 }
 
 // TestSecureReplyCarriesNoDestNodeID holds the node ids of a unicast
-// reply's header (R2-P6-test-0819): a reply on a secure session carries
-// none, whatever the request carried; on the unsecured session it carries
-// exactly one — the peer's source as the destination, or, when the peer
-// named only a destination, that as the source.
+// reply's header: a reply on a secure session carries none, whatever the
+// request carried; on the unsecured session it carries exactly one — the
+// peer's source as the destination, or, when the peer named only a
+// destination, that as the source.
 func TestSecureReplyCarriesNoDestNodeID(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

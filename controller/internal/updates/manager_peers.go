@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts (matter.js) — pin lifts are followed function by function.
+
 // The registry's view of a peer and the node events the manager follows.
 
 package updates
@@ -229,7 +231,7 @@ func (m *Manager) NodeSubscription(n *client.Node, active bool) {
 // SetProvider names the provider's node id and endpoint, once the
 // controller has built its provider (controller/ota.go openOTA). It may
 // be called at any time; the announcements read the values it set under
-// the manager's lock (review II, R2-P6-conc-1913).
+// the manager's lock.
 func (m *Manager) SetProvider(nodeID datatype.NodeID, endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	m.cfg.ProviderNodeID, m.cfg.ProviderEndpoint = nodeID, endpoint

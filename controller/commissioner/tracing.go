@@ -17,15 +17,14 @@ import (
 // managerTracer is the tracer port of client/exchange's manager
 // (internal/exchangeseam, form V), asserted once here: the commissioner
 // traces on the tracer of [Context].Exchanges, the client stack's one
-// wiring point (concept v16 §D), so it has no tracer field of its own.
+// wiring point, so it has no tracer field of its own.
 //
 //nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
 var managerTracer = exchangeseam.ManagerTracer.(func(*exchange.Manager) tracing.Port)
 
 // startStep begins the matter.commissioning.step span of the step id under
 // ctx, the commissioning's context; the step runs under the context it
-// returns, so the spans of its requests are the step's children (concept
-// v16 §E).
+// returns, so the spans of its requests are the step's children.
 func startStep(ctx context.Context, trace tracing.Port, id StepID) (context.Context, tracing.Span) {
 	ctx, sp := trace.Start(ctx, contract.SpanCommissioningStep, contract.SpanInternal)
 	if sp.Recording() {
@@ -40,8 +39,8 @@ func startStep(ctx context.Context, trace tracing.Port, id StepID) (context.Cont
 // endStep ends a step's span with the phase it ended in — succeeded,
 // skipped or failed, as [StepPhase.String] names them — failed with err
 // for every failed step, the recoverable one the flow continues after
-// included (concept v16 §E). It clears *span, so the
-// [tracing.EndOnPanic] deferred for it ends nothing more.
+// included. It clears *span, so the [tracing.EndOnPanic] deferred for
+// it ends nothing more.
 func endStep(span *tracing.Span, phase StepPhase, err error) {
 	sp := *span
 	*span = tracing.Span{}

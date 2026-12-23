@@ -13,20 +13,20 @@ import (
 )
 
 // HeapReporter is the host port for SoftwareDiagnostics' heap attributes,
-// read on every attribute read. A false ok — the host cannot tell —
-// reads as 0, as connectedhomeip encodes a provider's
-// CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE
-// (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp
-// EncodeValue SoftwareDiagnosticsCluster.cpp:98-109, at the harness pin
-// 043d5633caf595cf69465d9fe9ae69d58b729ab9).
+// read on every attribute read. An error that is [errors.ErrUnsupported] — the
+// host does not have the value — reads as 0, any other fails the read, as
+// connectedhomeip encodes a provider's CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE and
+// returns every other error
+// (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp:98-109
+// at 043d5633).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O
 // and give up when the request is gone.
 type HeapReporter interface {
 	// CurrentHeapFree is the heap memory, in bytes, free for allocation.
-	CurrentHeapFree(ctx context.Context) (bytes uint64, ok bool)
+	CurrentHeapFree(ctx context.Context) (bytes uint64, err error)
 	// CurrentHeapUsed is the heap memory, in bytes, in use.
-	CurrentHeapUsed(ctx context.Context) (bytes uint64, ok bool)
+	CurrentHeapUsed(ctx context.Context) (bytes uint64, err error)
 }
 
 // WatermarkReporter is the host port for the Watermarks (WTRMRK) feature:
@@ -36,9 +36,9 @@ type HeapReporter interface {
 // at 043d5633, GetFeatureMap).
 type WatermarkReporter interface {
 	// CurrentHeapHighWatermark is the most heap memory, in bytes, used
-	// since boot or the last ResetWatermarks; a false ok reads as 0. ctx
-	// is the read's, with its cancellation.
-	CurrentHeapHighWatermark(ctx context.Context) (bytes uint64, ok bool)
+	// since boot or the last ResetWatermarks; its errors are
+	// [HeapReporter]'s. ctx is the read's, with its cancellation.
+	CurrentHeapHighWatermark(ctx context.Context) (bytes uint64, err error)
 	// ResetWatermarks restarts the high watermark at the current use
 	// (SoftwareDiagnosticsCluster.h ResetWatermarks :95). An error
 	// answers FAILURE, or the status it carries.
@@ -72,7 +72,7 @@ func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, 
 		opts.Features = uint32(swdiagdef.FeatureWatermarks)
 	}
 	src := softwareDiagnosticsSource{heap: cfg.Heap, marks: cfg.Watermarks}
-	sc := specserver.Config{Source: src}
+	sc := specserver.Config{Source: src, SourceOnly: true}
 	if cfg.Watermarks != nil {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{swdiagdef.CmdResetWatermarks: func(ctx context.Context, _ any) (any, error) {
 			if err := cfg.Watermarks.ResetWatermarks(ctx); err != nil {
@@ -97,22 +97,13 @@ type softwareDiagnosticsSource struct {
 // MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
 func (s softwareDiagnosticsSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	var (
-		v  uint64
-		ok bool
-	)
 	switch attrID {
 	case swdiagdef.AttrCurrentHeapFree:
-		v, ok = s.heap.CurrentHeapFree(ctx)
+		return hostCount(s.heap.CurrentHeapFree(ctx))
 	case swdiagdef.AttrCurrentHeapUsed:
-		v, ok = s.heap.CurrentHeapUsed(ctx)
+		return hostCount(s.heap.CurrentHeapUsed(ctx))
 	case swdiagdef.AttrCurrentHeapHighWatermark:
-		v, ok = s.marks.CurrentHeapHighWatermark(ctx)
-	default:
-		return nil, false
+		return hostCount(s.marks.CurrentHeapHighWatermark(ctx))
 	}
-	if !ok {
-		v = 0
-	}
-	return v, true
+	return nil, false
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/session/NodeSession.ts (matter.js) — pin lifts are followed function by function.
 
 // Package bridge orchestrates the Matter bridge runtime: endpoint
 // topology assembly, IM dispatcher wiring, UDP listener, and mDNS
@@ -76,9 +78,10 @@
 //     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
-//     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
-//     from two addresses at once do not share one; the attach registers
-//     [Bridge.ForgetSigma1Replied] as its eviction observer, and
+//     its own CaseAdapter, so parallel CASE sessions of one controller,
+//     which Apple Home was observed to open
+//     (docs/matter-ecosystem-observations.md), do not share one; the attach
+//     registers [Bridge.ForgetSigma1Replied] as its eviction observer, and
 //     [Bridge.Stop] removes it (so does a replacing attach or a detach
 //     before Start).
 //   - AttachAckTracker — required ([ErrAckTrackerMissing]). It also
@@ -167,7 +170,7 @@
 //     installs the live list of both endpoints itself, from its own
 //     topology, on the cluster/core Descriptor each AttachRootClusters /
 //     AttachAggregatorClusters call hands it — before Start or after it —
-//     and at Start. There is no host override (review K6).
+//     and at Start. There is no host override.
 //   - AttachCommissioningWindow — optional, silent, and fails open on one check.
 //     The window is wired into the root's GeneralCommissioning by
 //     whichever of this call and AttachRootClusters comes second: a
@@ -186,11 +189,9 @@
 //     PASE handshake only while no PASE acceptor is attached. A host
 //     without the node facade gives its window a [PaseAcceptorSource], and
 //     the acceptor comes and goes with the window; a standing acceptor
-//     ([Bridge.AttachPaseHandlerProvider]) keeps PASE open after it
-//     (review II, R2-P6-doc-0311).
-//     The window is attached once: the same window again is a no-op,
-//     another one or nil is refused, and from Start on the call returns
-//     ErrRequiredPortFixed.
+//     ([Bridge.AttachPaseHandlerProvider]) keeps PASE open after it. The window
+//     is attached once: the same window again is a no-op, another one or nil is
+//     refused, and from Start on the call returns ErrRequiredPortFixed.
 //
 // Group communication — needed by any node with a Groups server, which
 // a node with lights or plugs has:
@@ -413,7 +414,7 @@ var (
 // servers, a written NodeLabel, the Aggregator role — lives in state only
 // the assembler fills, so a hand-built topology hands every cluster a new
 // DataVersion on each Reassemble (every controller re-primes) and loses
-// the rest silently. Review 2026-11 W2-api-04.
+// the rest silently.
 //
 // The bridge calls Snapshotter once at [Start] and on every
 // [Reassemble]; it never caches the result — every call gets a freshly
@@ -576,11 +577,10 @@ type Bridge struct {
 	// contract.FabricScopedState itself (internal/facadeseam), so the
 	// bridge's fabric removal does not (dropFabricState).
 	fabricStateByNode atomic.Bool
-	// aggregatorClusters carry the cluster servers attached to the
-	// Aggregator endpoint (EP 1) — Descriptor (mandatory) + optional
-	// Identify. Apple-bridge topology fix: EP 1 hosts the
-	// Aggregator device type and its Descriptor.PartsList enumerates
-	// the bridged children. Mirrors matter.js's
+	// aggregatorClusters carry the cluster servers attached to the Aggregator
+	// endpoint (EP 1) — Descriptor (mandatory) + optional Identify. EP 1 hosts
+	// the Aggregator device type and its Descriptor.PartsList enumerates the
+	// bridged children. Mirrors matter.js's
 	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts`.
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
@@ -657,12 +657,11 @@ type Bridge struct {
 	// acceptor slot; a state component.
 	sc scRouter
 
-	// eventLog is the persistent (in-process lifetime) event buffer.
-	// Every call to [Bridge.EmitEvent] appends to this log in addition
-	// to fanning out to live subscriptions. Controllers that send a
-	// ReadRequest with EventRequests (e.g. chip-tool `read-event-by-id`,
-	// Apple MTRDevice liveness checks) get their answers from here.
-	// Allocated at New time; never nil.
+	// eventLog is the persistent (in-process lifetime) event buffer. Every call
+	// to [Bridge.EmitEvent] appends to this log in addition to fanning out to
+	// live subscriptions. Controllers that send a ReadRequest with
+	// EventRequests (e.g. chip-tool `read-event-by-id`) get their answers from
+	// here. Allocated at New time; never nil.
 	eventLog *im.EventLog
 
 	// reports is the per-subscription report state ([reporter]), a state
@@ -749,24 +748,23 @@ type Bridge struct {
 	// would block on the listener's bind latency.
 	startClaim atomic.Bool
 	// stopBegun: a Stop was called; Start is refused from then on with
-	// ErrStopped — the bridge is single-run (review II, R2-P2-stop-05).
+	// ErrStopped — the bridge is single-run.
 	stopBegun atomic.Bool
 	// lifecycle runs Start and Stop one at a time: a Stop that arrives
 	// while a Start is running waits for it and then stops the run,
 	// instead of finding nothing started and letting the bridge come up
 	// after it, or tearing down a run Start goes on to finish — an ACK
-	// pump nobody cancels, the radio marked running (review II,
-	// R2-P1-req2-05; matter.js runs start and stop on the lifecycle's
-	// mutex, BD-Matter-Bridge-StartDuringStopRefused). Start takes it after
-	// its claim, so a Start during a Stop is still refused at once. A
-	// one-slot semaphore, so that the wait for it ends with the caller's
-	// context ([Bridge.lifecycleSlot]); guarded by mu until made.
+	// pump nobody cancels, the radio marked running (matter.js runs start
+	// and stop on the lifecycle's mutex,
+	// BD-Matter-Bridge-StartDuringStopRefused). Start takes it after its
+	// claim, so a Start during a Stop is still refused at once. A one-slot
+	// semaphore, so that the wait for it ends with the caller's context
+	// ([Bridge.lifecycleSlot]); guarded by mu until made.
 	lifecycle chan struct{}
 	// assembly runs the assemblies one at a time, from the snapshot to the
 	// swap ([Bridge.reassembleLocked]): a snapshot taken later is never
-	// replaced by one taken before it (review II, R2-P6-conc-0603). A
-	// one-slot semaphore, so that the wait for it ends with the caller's
-	// context; guarded by mu until made.
+	// replaced by one taken before it. A one-slot semaphore, so that the
+	// wait for it ends with the caller's context; guarded by mu until made.
 	assembly chan struct{}
 	// runGen counts the runs Stop ended; guarded by mu. A Reassemble that
 	// started in one run installs nothing once it is over
@@ -778,16 +776,14 @@ type Bridge struct {
 	servedTopology *endpoint.Topology
 	servedGen      uint64
 
-	// sessionMissTracker counts decrypt-side session-id lookup misses
-	// per source-address so the receive path can surface a single
-	// operator-actionable warning (with the "iPhone reboot" remediation
-	// hint) instead of N debug rows. The Apple iPhone holds a stale
-	// CHIP SecureSession in MTRDeviceController after a RemoveFabric;
-	// subsequent pair attempts from the same iPhone re-emit the old
-	// session-id and only an iPhone reboot clears the cache. matter.js
-	// and chip both drop these datagrams silently — go-fabric does
-	// the same on the wire, but a once-per-burst INFO log makes the
-	// failure mode self-diagnosing.
+	// sessionMissTracker counts decrypt-side session-id lookup misses per
+	// source-address so the receive path can surface a single
+	// operator-actionable log line instead of N debug rows. A controller may
+	// keep sending on a session this node closed, after a RemoveFabric for
+	// instance; that an iPhone does so until it is restarted is assumed (no
+	// record, no public source). matter.js and chip both drop these datagrams
+	// silently — go-fabric does the same on the wire, but a once-per-burst INFO
+	// log makes the failure mode self-diagnosing.
 	sessionMissTracker sessionMissBurst
 
 	// rxWarns bounds the per-datagram Warn lines of unauthenticated
@@ -910,26 +906,24 @@ func isNilPort(port any) bool {
 // emits first still reaches its subscribers, those of the session
 // carrying the RemoveFabric command (ctx is the command's context)
 // included: the command hands that session's turn on first, so the
-// peer's answer to the flushed report is not queued behind it (review
-// II, R2-P1-req2-04; matter.js's leave closes the fabric's sessions one
-// after another and excepts none, the invoking one included —
-// Fabric.ts:459-463 at effbe2151, each one's shutdown logic awaited at
-// packages/protocol/src/session/Session.ts:313). Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151 `leave`: the
-// leaving event (BasicInformationServer's Leave, BasicInformationServer.ts:175,
-// :186-188), then every session of the fabric runs closeSubscriptions
-// with a flush (NodeSession.ts:383-395, closeSubscriptions). The fabric's
-// delete follows. Each subscription's flush is one report carrying its
-// events and attributes (the bridge's report sender, a
-// [subscription.Report] with Flush set), and it
-// waits for the peer's StatusResponse before the flush returns, as the
-// matter.js flush awaits its update (ServerSubscription.ts:773-783,
-// #flush) — within 500 ms, as matter.js's closed subscription waits
-// (InteractionMessenger.ts:858 at effbe2151) — so the CloseSession that
-// follows cannot overtake the report. A refused flush report terminates
-// the subscription ([Bridge.closeRefusedFlush]).
-// Needs the subscription manager attached; without it there is nothing
-// to flush.
+// peer's answer to the flushed report is not queued behind it (matter.js's
+// leave closes the fabric's sessions one after another and excepts none, the
+// invoking one included — Fabric.ts:459-463 at effbe2151, each one's shutdown
+// logic awaited at packages/protocol/src/session/Session.ts:313). Mirrors
+// matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151
+// `leave`: the leaving event (BasicInformationServer's Leave,
+// BasicInformationServer.ts:175, :186-188), then every session of the fabric
+// runs closeSubscriptions with a flush (NodeSession.ts:383-395,
+// closeSubscriptions). The fabric's delete follows. Each subscription's flush
+// is one report carrying its events and attributes (the bridge's report sender,
+// a [subscription.Report] with Flush set), and it waits for the peer's
+// StatusResponse before the flush returns, as the matter.js flush awaits its
+// update (ServerSubscription.ts:773-783, #flush) — within 500 ms, as
+// matter.js's closed subscription waits (InteractionMessenger.ts:858 at
+// effbe2151) — so the CloseSession that follows cannot overtake the report. A
+// refused flush report terminates the subscription
+// ([Bridge.closeRefusedFlush]). Needs the subscription manager attached;
+// without it there is nothing to flush.
 func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.signalFabricClosing(fabricIndex, "removed")
 	m := b.subscriptionManagerLocked()
@@ -948,15 +942,13 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // the closure wired via [Bridge.SetOnFabricRemoved]. It forgets the
 // fabric's subscriptions, window, groups, scenes and fabric-scoped state,
 // drops its index from the diagnostics ring, and ends every secure session
-// of the removed fabric (review #56: the one form; the former ctx-free
-// EmitFabricRemoved closed no session). Every session but the one carrying the command is told with a
-// CloseSession and closed at once; the invoking session, which must still
-// carry the NOCResponse, is closed once the command's response is out,
-// without a CloseSession. Outside a command every session of the fabric
-// is told and closed at once. Without the close a controller whose fabric
-// is gone kept being answered on it (TC-CADMIN-1.15 step 12). The close
-// runs through [SessionRegistry.CloseFabric]; without an attached
-// registry there is no session to close.
+// of the removed fabric (the one form; the former ctx-free EmitFabricRemoved closed no session).
+// Every session but the one carrying the command is told with a CloseSession and closed at once; the
+// invoking session, which must still carry the NOCResponse, is closed once the command's response is
+// out, without a CloseSession. Outside a command every session of the fabric is told and closed at
+// once. Without the close a controller whose fabric is gone kept being answered on it (TC-CADMIN-1.15
+// step 12). The close runs through [SessionRegistry.CloseFabric]; without an attached registry there
+// is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at
 // effbe2151 `leave(currentExchange)` (OperationalCredentialsServer.ts:426
@@ -987,8 +979,7 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 		reg.CloseFabric(fabricIndex)
 		// An event of a session that closed itself while the response
 		// was out (the peer's CloseSession, a TCP drop) was recorded
-		// with the removed index after emitFabricRemoved forgot it
-		// (review II, R3-sec-3403, decision 578).
+		// with the removed index after emitFabricRemoved forgot it.
 		b.diagRing().ForgetFabric(fabricIndex)
 	}
 	if !im.DeferAfterResponse(ctx, closeNow) {
@@ -1043,8 +1034,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // NOC. connectedhomeip aborts a pending establishment on the updated
 // fabric in either role (src/protocols/secure_channel/CASESession.h:149-153,
 // CASESession.cpp:454-464 at 043d5633); matter.js has no listener that
-// ends a handshake in flight (review II, R2-P6-sec-2412, owner decision
-// 233).
+// ends a handshake in flight.
 func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.signalFabricClosing(fabricIndex, "noc-updated")
 	b.abortFabricHandshakes(fabricIndex)
@@ -1126,8 +1116,7 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 	b.groupMessagingPort().ForgetFabric(fabricIndex)
 	// Its index leaves the diagnostics ring's events: the index is
 	// allocated again, and its next holder must not read the removed
-	// fabric's sessions as its own (review II, R3-sec-3403, decision
-	// 578).
+	// fabric's sessions as its own.
 	b.diagRing().ForgetFabric(fabricIndex)
 	// And its scenes (fabric-scoped scene table entries).
 	if topo := b.Topology(); topo != nil {
@@ -1138,8 +1127,7 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 				// fabric (the Thermostat's atomic writes, the TLS
 				// tables): contract.FabricScopedState, the one removal
 				// path — the node's fan-out when the node runs the
-				// bridge, here for a host that runs it without the node
-				// (review II, R2-P5-apidev-09).
+				// bridge, here for a host that runs it without the node.
 				if !b.fabricStateByNode.Load() {
 					b.dropFabricState(context.WithoutCancel(ctx), ep, fabricIndex)
 				}

@@ -34,7 +34,7 @@ straight onto the destination file — a throw would truncate it.
 ```sh
 # Build at the checkout's HEAD before every regeneration, not once per
 # checkout: the scripts import the build output, which git ignores, so a
-# stale build yields bytes of another commit (review II S-12).
+# stale build yields bytes of another commit.
 cd ../matter.js/packages/model && npm run build && cd ../..
 
 export GO_FABRIC=../go-fabric

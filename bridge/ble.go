@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -116,7 +116,7 @@ func (b *Bridge) setBLERunning(on bool) {
 // `commissioning.ble.aad` is set, BleAdvertisement.ts:35, :82), accepts one
 // central at a time — a second one that connects meanwhile is
 // disconnected, as matter.js's peripheral serves a single connection
-// (BlenoBleServer.ts:129-133) — and serves each central's BTP session
+// (BlenoBleServer.ts:144-145) — and serves each central's BTP session
 // through the receive path in delivery order, without MRP (the session is
 // reliable; matter.js Session.ts:368-370). A lost connection evicts the
 // sessions bound to it (matter.js Ble.ts:17-22, BleChannelClosedError).
@@ -177,8 +177,7 @@ func (b *Bridge) StartBLE(ctx context.Context, adv CommissioningAdvertisement) e
 	}
 	if b.ble.serveCancel == nil {
 		// The service first: a refusal is this call's error, and no
-		// advertisement announces a service that is not there (review II,
-		// R2-P5-apidev-05, decision 114).
+		// advertisement announces a service that is not there.
 		if err := b.registerBLELocked(ctx, p); err != nil {
 			return err
 		}
@@ -293,8 +292,7 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 	// The service ended — asked to, or on its own (refused, withdrawn):
 	// the next StartBLE registers it again. A service that failed on its
 	// own also ends the advertisement: the node does not announce itself
-	// as commissionable over BLE with no service behind it (review II,
-	// R2-P1-req-06).
+	// as commissionable over BLE with no service behind it.
 	var advCancel context.CancelFunc
 	b.ble.mu.Lock()
 	if b.ble.serveDone == done {
@@ -320,9 +318,8 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 // disconnected, as connectedhomeip closes every BLE connection when the window
 // closes while it still listens for PASE
 // (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633):
-// nothing else would end its hold on the one BLE slot (review II,
-// R2-P3-ble-05). It waits for the advertisement to stop until ctx ends;
-// without one it does nothing more.
+// nothing else would end its hold on the one BLE slot. It waits for the
+// advertisement to stop until ctx ends; without one it does nothing more.
 func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 	b.ble.mu.Lock()
 	cancel, done := b.ble.advCancel, b.ble.advDone
@@ -346,9 +343,8 @@ func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 // and every btp.ConnRspTimeout after, a connection with neither a secure
 // session bound nor a PASE handshake in flight is disconnected. A window
 // need not be open: a central that connects after one ended, or idles
-// once its PASE attempt failed, gives the place up the same way (review
-// II, R2-P3-dr-net-03). The watch ends with the first secure session or
-// the disconnect.
+// once its PASE attempt failed, gives the place up the same way. The
+// watch ends with the first secure session or the disconnect.
 func (b *Bridge) watchBLEPASE(c contract.BLEConnection, conn *btp.Conn) {
 	clk := b.clk()
 	var mu sync.Mutex
@@ -389,7 +385,7 @@ func (b *Bridge) watchBLEPASE(c contract.BLEConnection, conn *btp.Conn) {
 // whether a PASE handshake is in flight on it (nil: neither). A PASE hold
 // older than [pasePairingTimeout] is not in flight: its handshake was
 // abandoned, as the single-active-PASE claim it took has expired
-// ([connRoute.liveHandshakesLocked]; review II, R2-P3-rr-dev-02).
+// ([connRoute.liveHandshakesLocked]).
 func (b *Bridge) connPASEState(c transport.Conn) (session, pase bool) {
 	if c == nil {
 		return false, false
@@ -706,8 +702,7 @@ func (r *connReceiver) deliver(msg []byte) {
 		defer r.recoverHandler(len(msg))
 		<-prev
 		// A message queued behind one in dispatch when the connection
-		// closed is not handled: its route would outlive the eviction
-		// (review II, R2-P6-conc-0306).
+		// closed is not handled: its route would outlive the eviction.
 		r.mu.Lock()
 		closed := r.done
 		r.mu.Unlock()
@@ -723,9 +718,8 @@ func (r *connReceiver) deliver(msg []byte) {
 
 // recoverHandler recovers a panic of a delivered message's handler, so a
 // message over BLE cannot end the process: logged and counted as the UDP
-// listener's safeDispatch and the TCP connection's safeHandle do (review
-// II, R2-P1-dr-req-08). deliver's other defers give back the turn and the
-// place in flight.
+// listener's safeDispatch and the TCP connection's safeHandle do.
+// deliver's other defers give back the turn and the place in flight.
 func (r *connReceiver) recoverHandler(msgLen int) {
 	p := recover()
 	if p == nil {
@@ -742,7 +736,7 @@ func (r *connReceiver) recoverHandler(msgLen int) {
 // close stops delivering: a delivery waiting for a slot ends, and a message
 // queued behind the one in dispatch is not handled. The connection's
 // sessions are evicted by [connReceiver.wait], once the handlers that were
-// running have returned (review II, R2-P6-conc-0306).
+// running have returned.
 func (r *connReceiver) close() {
 	r.mu.Lock()
 	if !r.done {
@@ -755,8 +749,8 @@ func (r *connReceiver) close() {
 // wait waits for every delivered message's handler to return and then, once
 // the receiver is closed, evicts every session bound to the connection, as
 // a dropped TCP connection does: a handler that ran on past the eviction
-// would bind a route of the dead connection that nothing removes (review
-// II, R2-P6-conc-0306). Every close is followed by a wait.
+// would bind a route of the dead connection that nothing removes. Every
+// close is followed by a wait.
 func (r *connReceiver) wait() {
 	r.wg.Wait()
 	r.mu.Lock()

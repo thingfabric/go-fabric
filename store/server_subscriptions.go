@@ -13,7 +13,7 @@ import (
 // The server-subscription methods below give the bridge somewhere durable
 // to keep the subscriptions of its CASE sessions, so it can re-establish
 // them under their old SubscriptionId after a restart (docs/adr/0008,
-// mirroring matter.js SubscriptionsServer's persisted state). The payload
+// as matter.js keeps them in its SubscriptionStore). The payload
 // is the bridge's encoding of one subscription and is opaque here; the
 // signatures use only standard types so *Store satisfies the bridge's
 // SubscriptionStore port without either package importing the other.

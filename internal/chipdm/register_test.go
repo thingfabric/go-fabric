@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package chipdm
 
@@ -21,11 +21,10 @@ const classIISection = "### CHIP data model cross-check — class (ii)"
 var classIIEntry = regexp.MustCompile("(?m)^- `([^`]+)`")
 
 // TestClassIIEntriesAreInTheFindingsRegister ties the register to the
-// tables (R2-P6-doc-2817): every ClassCHIP acknowledgement of
-// acknowledged.go and levels_acknowledged.go is a bullet of
-// the section ("- `<path>` …"), and every bullet names one. The section
-// said each entry leaves "the table, and this list" when the snapshot is
-// corrected, and listed none.
+// tables: every ClassCHIP acknowledgement of acknowledged.go and
+// levels_acknowledged.go is a bullet of the section ("- `<path>` …"),
+// and every bullet names one. The section said each entry leaves "the
+// table, and this list" when the snapshot is corrected, and listed none.
 func TestClassIIEntriesAreInTheFindingsRegister(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "notes", "parity", "matter_behaviour_findings.md"))
 	if err != nil {

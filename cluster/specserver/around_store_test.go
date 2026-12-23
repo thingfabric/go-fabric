@@ -80,12 +80,12 @@ var aroundStoreNotStoring = []string{
 	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
 }
 
-// TestAroundStoreRunsOnEveryStorePath (A78): every exported method of
-// *Server and *Tx is classified — a new one fails here until it is — and
-// every storing one runs the server's AroundStore once, with its path, its
+// TestAroundStoreRunsOnEveryStorePath: every exported method of *Server
+// and *Tx is classified — a new one fails here until it is — and every
+// storing one runs the server's AroundStore once, with its path, its
 // origin and the attribute it stores, around the store: the value is
 // stored inside the reaction's store call, not before it, and the
-// reaction's keep step reads it stored (review PR 2, C-1, C-3).
+// reaction's keep step reads it stored.
 func TestAroundStoreRunsOnEveryStorePath(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeFor[*specserver.Server](), reflect.TypeFor[*specserver.Tx]()} {
@@ -162,10 +162,10 @@ func TestAroundStoreRefuses(t *testing.T) {
 	}
 }
 
-// TestAroundStoreCannotReportUnstored (review PR 2, C-2): a reaction that
-// returns nil without calling store refuses the call — a Set errs, a
-// controller's write is answered with an error — and one that swallows
-// store's error returns it all the same; nothing is stored either way.
+// TestAroundStoreCannotReportUnstored: a reaction that returns nil
+// without calling store refuses the call — a Set errs, a controller's
+// write is answered with an error — and one that swallows store's error
+// returns it all the same; nothing is stored either way.
 func TestAroundStoreCannotReportUnstored(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

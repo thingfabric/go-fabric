@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2014-2017 Nest Labs, Inc, Apache-2.0.
 
 package btp
 
@@ -10,15 +10,13 @@ import (
 	"time"
 )
 
-// TestSession_RepeatedAckIsRefused: an acknowledgement is valid only for a
-// packet sent and not yet acknowledged, so an ack number already received
+// TestSession_RepeatedAckIsRefused: an ack number the peer has sent before
 // is a protocol error that closes the session and drops the connection —
 // it is no progress and does not restart the ack-received timer.
 // connectedhomeip refuses it the same way (src/ble/BtpEngine.cpp:142-162
 // IsValidAck, BtpEngine.cpp:169 BLE_ERROR_INVALID_ACK; the error closes the end point,
 // BLEEndPoint.cpp:1293-1297 at 043d5633); matter.js accepts it
-// (packages/protocol/src/ble/BtpSessionHandler.ts:310-327 at effbe2151)
-// (review II, R2-P3-ble-03).
+// (packages/protocol/src/ble/BtpSessionHandler.ts:310-327 at effbe2151).
 func TestSession_RepeatedAckIsRefused(t *testing.T) {
 	t.Parallel()
 	clk := newFakeClock()

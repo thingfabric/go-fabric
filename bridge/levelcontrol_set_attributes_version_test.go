@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -30,9 +30,9 @@ import (
 // nothing —, as matter.js advances the version once per commit that
 // changed a value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151; notes/parity/matter_behaviour_findings.md F-db91886c-10,
-// closed). Two separate sets are two commits, a set that changes nothing
-// advances nothing, and a subscriber still gets both attributes reported.
+// effbe2151). Two separate sets are two commits, a set that changes
+// nothing advances nothing, and a subscriber still gets both attributes
+// reported.
 func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	for _, managed := range []bool{false, true} {

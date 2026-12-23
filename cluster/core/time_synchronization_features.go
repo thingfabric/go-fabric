@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package core
 
 import (
@@ -148,7 +150,7 @@ type timeSyncState struct {
 	// storedTrusted is the fabric of the trusted time source the store
 	// holds, as last loaded or stored; 0 for none. It differs from
 	// trusted's after a refused store, and a removed fabric's index here
-	// is a clear owed to the store (review II, R4-store-4151).
+	// is a clear owed to the store.
 	storedTrusted datatype.FabricIndex
 	defaultNTP    *string
 	timeZone      []timesyncdef.TimeZoneStruct
@@ -234,8 +236,7 @@ func (t *TimeSynchronization) movedLocked(p *pending, id datatype.AttributeID, w
 
 // loadedTimeZone holds a stored TimeZone list to SetTimeZone's rules: cut
 // to timeZoneListMaxSize, and dropped whole — the default zone served —
-// when an entry breaks one; either is logged (review II,
-// R2-P6-store-1267).
+// when an entry breaks one; either is logged.
 func (t *TimeSynchronization) loadedTimeZone(list []timesyncdef.TimeZoneStruct) []timesyncdef.TimeZoneStruct {
 	if len(list) > timeZoneListMaxSize {
 		t.logger().Warn("matter.timesync.stored_list_cut", slog.String("what", "TimeZone"), slog.Int("stored", len(list)), slog.Int("max", timeZoneListMaxSize))
@@ -252,7 +253,7 @@ func (t *TimeSynchronization) loadedTimeZone(list []timesyncdef.TimeZoneStruct) 
 
 // loadedDSTOffset holds a stored DSTOffset list to SetDSTOffset's rules:
 // cut to dstOffsetListMaxSize, and dropped whole when validDSTOffsets
-// refuses it; either is logged (review II, R2-P6-store-1267).
+// refuses it; either is logged.
 func (t *TimeSynchronization) loadedDSTOffset(list []timesyncdef.DSTOffsetStruct) []timesyncdef.DSTOffsetStruct {
 	if len(list) > dstOffsetListMaxSize {
 		t.logger().Warn("matter.timesync.stored_list_cut", slog.String("what", "DSTOffset"), slog.Int("stored", len(list)), slog.Int("max", dstOffsetListMaxSize))
@@ -290,7 +291,7 @@ func (t *TimeSynchronization) logger() *slog.Logger {
 
 // load reads one stored value; false when none is stored or it does not
 // decode. A read error or a value that does not decode is logged: either
-// is served as "none stored" (review II, R2-P6-store-1267).
+// is served as "none stored".
 func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bool {
 	if t.cfg.Store == nil {
 		return false
@@ -411,7 +412,7 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 // clearDSTOffsetLocked is chip's ClearDSTOffset (TimeSynchronizationCluster.cpp:826-832): the list
 // emptied and stored, and DSTTableEmpty. A refused store leaves the list
 // empty in memory, reports nothing and answers the store's error, which
-// SetDSTOffset([]) returns (R3-store-3151) and the other callers only log.
+// SetDSTOffset([]) returns and the other callers only log.
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
 	was := t.state.dstOffset
 	t.state.dstOffset = nil
@@ -454,7 +455,7 @@ func (t *TimeSynchronization) dstStatusEvent(p *pending, active bool) {
 // ([TimeSynchronization.localTimeAtLocked]) and changes nothing: the
 // transitions chip settles in the read — the lists cut and stored, the
 // TimeZoneStatus, DSTStatus and DSTTableEmpty events — are the transition
-// timer's ([TimeSynchronization.settleLocked], decision A37).
+// timer's ([TimeSynchronization.settleLocked]).
 func (t *TimeSynchronization) localTime() (uint64, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -554,11 +555,10 @@ func (t *TimeSynchronization) settleLocked(ctx context.Context, p *pending) {
 	state, err := t.settleDSTOffsetLocked(ctx, p)
 	if err != nil {
 		// The cut of the DST list was not stored (the list is cut in
-		// memory, R2-P6-store-1266): the time zones are left unsettled,
-		// so settledAt stays and the timer runs again at once, where
-		// chip's next read finds the DST state Active and settles them
-		// (B6 Nachlese N4a). The cut in memory makes the second run go
-		// past this point.
+		// memory): the time zones are left unsettled, so settledAt stays and
+		// the timer runs again at once, where chip's next read finds the DST
+		// state Active and settles them (B6 Nachlese N4a). The cut in memory
+		// makes the second run go past this point.
 		return
 	}
 	// Settled up to now whatever the states answer: a transition chip's
@@ -684,9 +684,9 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 // ensureLoadedLocked loads the stored state when nothing loaded it yet —
 // for the fabric-state reconcile (MatterHeldFabrics, MatterDropFabric),
 // which the node runs while it assembles a topology, before the bridge
-// starts the servers (node/client.go:586, client.go:598; decision A41). It arms
-// nothing: that topology may never be served, and a server it is not is
-// never closed. t.mu is held.
+// starts the servers (node/client.go:582, client.go:598). It arms nothing: that
+// topology may never be served, and a server it is not is never closed. t.mu is
+// held.
 func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
 	if !t.loaded {
 		t.loadLocked(ctx)
@@ -709,11 +709,10 @@ func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
 // deletes the key (:763-766, :989-993, :829) — so its load fails at every
 // start with no DST offsets, and here "empty after the load" stands for
 // it: nothing stored, [] stored, a store error, a value that fails to
-// decode or one loadedDSTOffset drops (decision A42,
-// notes/review/fact-w4-b6.md §A42). The node's UTC is not asked, as chip's
-// Startup asks none; settleLocked emits only when a non-empty list runs
-// out, so the two never report one emptiness twice. The event goes first
-// in p, before the work of the call that started the server.
+// decode or one loadedDSTOffset drops. The node's UTC is not asked, as
+// chip's Startup asks none; settleLocked emits only when a non-empty list
+// runs out, so the two never report one emptiness twice. The event goes
+// first in p, before the work of the call that started the server.
 func (t *TimeSynchronization) runLocked(ctx context.Context, p *pending) {
 	t.ensureLoadedLocked(ctx)
 	if t.started {
@@ -736,10 +735,10 @@ func (t *TimeSynchronization) runLocked(ctx context.Context, p *pending) {
 // The server's context ends in the same hold of t.mu that marks the server
 // closed: a command between the two would find it closed, start it again on
 // the context about to end (runLocked's life.Start is a no-op while it is
-// armed) and leave a started server whose context Close then ends (A-2 of
-// the PR 2 review). Holding t.mu over life.Close is safe: this server
-// starts no goroutine under its Life (no life.Go), so the close waits for
-// none, and runLocked takes the two locks in the same order, t.mu first.
+// armed) and leave a started server whose context Close then ends. Holding
+// t.mu over life.Close is safe: this server starts no goroutine under its
+// Life (no life.Go), so the close waits for none, and runLocked takes the
+// two locks in the same order, t.mu first.
 func (t *TimeSynchronization) MatterClose(ctx context.Context) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -785,7 +784,7 @@ func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (an
 // setTrustedTimeSource is chip's SetTrustedTimeSource (TimeSynchronizationCluster.cpp:573-595): the
 // source set in memory, then stored (null clears it). The change is
 // reported only once the store took it: a refused store leaves the new
-// source served and unreported (review II, R4-store-4152, decision 603).
+// source served and unreported.
 func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tts *timesyncdef.TrustedTimeSourceStruct, p *pending) error {
 	was := t.state.trusted
 	t.state.trusted = tts
@@ -836,9 +835,8 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 // with MissingTrustedTimeSource. A source of the removed fabric that the
 // store still holds — its clear, or a later source's store, was refused —
 // is stored over again with what memory serves, so the reconcile's next
-// drop retries it (review II, R4-store-4151). A drop whose store the store
-// refuses answers that error, and the fabric stays listed as held until a
-// store of the source lands.
+// drop retries it. A drop whose store the store refuses answers that error, and the fabric stays
+// listed as held until a store of the source lands.
 func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) || fabricIndex == 0 {
 		return nil
@@ -1046,8 +1044,7 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 		// A refused store is the command's error, mapped as the non-empty
 		// branch's: chip's SetDSTOffset returns it for an empty list and
 		// HandleSetDSTOffset answers CONSTRAINT_ERROR
-		// (TimeSynchronizationCluster.cpp:763-766, :1227-1238 at 043d5633;
-		// R3-store-3151).
+		// (TimeSynchronizationCluster.cpp:763-766, :1227-1238 at 043d5633).
 		return t.clearDSTOffsetLocked(ctx, p)
 	}
 	if err := validDSTOffsets(list); err != nil {
@@ -1055,8 +1052,7 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 	}
 	// The list is stored first and served once stored: a refused store
 	// keeps the previous list and reports nothing — chip notifies only on
-	// success (TimeSynchronizationCluster.cpp:814-817 at 043d5633; review
-	// II, R2-P6-store-1207).
+	// success (TimeSynchronizationCluster.cpp:814-817 at 043d5633).
 	next := slices.Clone(list)
 	if err := t.save(ctx, timeSyncKeyDSTOffset, next); err != nil {
 		return err
@@ -1122,8 +1118,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	}
 	// Stored first, served once stored: chip stores the address and holds
 	// no copy (TimeSynchronizationCluster.cpp:597-608 at 043d5633), so a
-	// refused store leaves the previous address served (review II,
-	// R2-P6-store-1207).
+	// refused store leaves the previous address served.
 	var p pending
 	t.mu.Lock()
 	t.runLocked(ctx, &p)

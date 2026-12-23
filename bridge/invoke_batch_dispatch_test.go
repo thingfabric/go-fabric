@@ -113,7 +113,7 @@ func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []by
 // two-command InvokeRequest whose concrete paths omit their CommandRef and
 // asserts the wire reply is a top-level StatusResponse(InvalidAction), proving
 // dispatchInvokeRequest runs the batch guard before dispatching any command.
-// Mirrors matter.js CommandInvokeResponse.ts:85-90 ("The CommandRef field must
+// Mirrors matter.js CommandInvokeResponse.ts:91-96 ("The CommandRef field must
 // be specified for all commands in a batch invoke").
 func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()

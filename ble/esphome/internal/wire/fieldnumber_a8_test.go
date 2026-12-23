@@ -11,7 +11,7 @@ import (
 
 // TestFieldNumberBound: a field number above protobuf's 2^29-1 is
 // malformed, refused before it is converted, so the decode is the same on
-// 32 and 64 bit; the largest one decodes (review II, R3-wire-3352).
+// 32 and 64 bit; the largest one decodes.
 func TestFieldNumberBound(t *testing.T) {
 	for _, tc := range []struct {
 		name string

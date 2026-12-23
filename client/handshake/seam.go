@@ -21,13 +21,12 @@ var (
 	newEstablishingSecureSession       = exchangeseam.NewEstablishingSecureSession.(func(*exchange.Manager, exchange.SecureSessionConfig) (*exchange.Session, error))
 	activateSecureSession              = exchangeseam.ActivateSecureSession.(func(*exchange.Session))
 	completeSecureSessionEstablishment = exchangeseam.CompleteSecureSessionEstablishment.(func(*exchange.Session, func()) bool)
-	// managerTracer is the manager's tracer port (concept v16 §D).
+	// managerTracer is the manager's tracer port.
 	managerTracer = exchangeseam.ManagerTracer.(func(*exchange.Manager) tracing.Port)
 )
 
 // endHandshake ends a client handshake's span: the established session's
-// id on success, a failure for every handshake that established none
-// (concept v16 §E, the handshake rule).
+// id on success, a failure for every handshake that established none.
 func endHandshake(sp tracing.Span, s *exchange.Session, err error) {
 	if s != nil && sp.Recording() {
 		sp.SetAttributes(slog.Int(contract.TraceSessionID, int(s.ID())))

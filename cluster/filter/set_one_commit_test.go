@@ -16,7 +16,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of Condition and
-// ChangeIndication is one commit (F-db91886c-10).
+// ChangeIndication is one commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{

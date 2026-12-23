@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestTravelStaysInsideTheRangeAfterAHostPosition (R2-P6-fsm-1502): a
-// host position reported during a simulated travel moves the base the
-// remaining steps add to; no step passes the target or leaves 0..10000.
+// TestTravelStaysInsideTheRangeAfterAHostPosition: a host position
+// reported during a simulated travel moves the base the remaining steps
+// add to; no step passes the target or leaves 0..10000.
 func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -46,9 +46,9 @@ func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 	})
 }
 
-// TestMatterCloseEndsATravel (R2-P6-conc-1507): MatterClose stops a
-// travel in progress where it is; no step runs and nothing is reported
-// after it, and a later command moves the covering again.
+// TestMatterCloseEndsATravel: MatterClose stops a travel in progress
+// where it is; no step runs and nothing is reported after it, and a
+// later command moves the covering again.
 func TestMatterCloseEndsATravel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -87,9 +87,9 @@ func TestMatterCloseEndsATravel(t *testing.T) {
 	})
 }
 
-// TestNewRefusesAnInitialPositionAboveTheRange (R2-P6-err-1562): New
-// holds the initial positions of a position-aware axis to the attribute's
-// "max 10000", as the host's reports are held.
+// TestNewRefusesAnInitialPositionAboveTheRange: New holds the initial
+// positions of a position-aware axis to the attribute's "max 10000", as
+// the host's reports are held.
 func TestNewRefusesAnInitialPositionAboveTheRange(t *testing.T) {
 	t.Parallel()
 	for _, cfg := range []cover.Config{

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package btp
 
@@ -10,10 +10,10 @@ import (
 )
 
 // TestAcceptSilentCentralIsDisconnected: a central that connects and
-// starts no handshake is disconnected [ConnRspTimeout] after the accept
-// (review II, R2-P1-req-07, owner decision 31). matter.js starts its
-// timer only at the handshake request, so a silent central held the
-// connection, and with it the radio, for as long as it liked.
+// starts no handshake is disconnected [ConnRspTimeout] after the
+// accept. matter.js starts its timer only at the handshake request, so
+// a silent central held the connection, and with it the radio, for as
+// long as it liked.
 func TestAcceptSilentCentralIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)
@@ -54,12 +54,12 @@ func TestAcceptHandshakeInTimeIsUntouched(t *testing.T) {
 	}
 }
 
-// TestAcceptRefusedHandshakeIsDisconnected (review II, R2-P1-dr-req-03): a
-// subscription whose kept handshake request opens no session — nine bytes
-// that pass for a request but name no version — drops the connection, and
-// the accept timer is stopped only once a session exists. Before, the timer
-// was stopped first and the refusal did not disconnect, so the central held
-// the one connection with no timer left.
+// TestAcceptRefusedHandshakeIsDisconnected: a subscription whose kept
+// handshake request opens no session — nine bytes that pass for a request
+// but name no version — drops the connection, and the accept timer is
+// stopped only once a session exists. Before, the timer was stopped first
+// and the refusal did not disconnect, so the central held the one
+// connection with no timer left.
 func TestAcceptRefusedHandshakeIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)
@@ -75,11 +75,11 @@ func TestAcceptRefusedHandshakeIsDisconnected(t *testing.T) {
 	}
 }
 
-// TestAcceptUnconfirmedResponseIsDisconnected holds R2-P6-fsm-0204: a
-// central that subscribes C2 and never confirms the handshake response's
-// indication is disconnected when the accept timer ends. Before, the
-// subscription held the server's lock across the indication and the
-// timer's callback waited for it, so the bound did not hold.
+// TestAcceptUnconfirmedResponseIsDisconnected: a central that subscribes
+// C2 and never confirms the handshake response's indication is
+// disconnected when the accept timer ends. Before, the subscription held
+// the server's lock across the indication and the timer's callback
+// waited for it, so the bound did not hold.
 func TestAcceptUnconfirmedResponseIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)
@@ -117,12 +117,11 @@ func TestAcceptUnconfirmedResponseIsDisconnected(t *testing.T) {
 	}
 }
 
-// TestAcceptUnconfirmedResponseEndsWhenDisconnectFails holds
-// R2-C2-fsm-0205: when the accept timer ends a central that never confirms
-// the handshake response and the platform's Disconnect fails, the server's
-// own close still ends the indication's wait, so the subscription call
-// (the platform's C2 callback) returns instead of waiting for the central
-// to drop.
+// TestAcceptUnconfirmedResponseEndsWhenDisconnectFails: when the accept
+// timer ends a central that never confirms the handshake response and the
+// platform's Disconnect fails, the server's own close still ends the
+// indication's wait, so the subscription call (the platform's C2 callback)
+// returns instead of waiting for the central to drop.
 func TestAcceptUnconfirmedResponseEndsWhenDisconnectFails(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)
@@ -155,10 +154,10 @@ func TestAcceptUnconfirmedResponseEndsWhenDisconnectFails(t *testing.T) {
 	}
 }
 
-// TestAcceptRepeatedRequestDoesNotExtendTheBound holds R2-P6-fsm-0205: a
-// central that repeats its handshake request and never subscribes is
-// disconnected ConnRspTimeout after the accept — a request does not start
-// the timer again. Only one timer is ever armed.
+// TestAcceptRepeatedRequestDoesNotExtendTheBound: a central that repeats
+// its handshake request and never subscribes is disconnected
+// ConnRspTimeout after the accept — a request does not start the timer
+// again. Only one timer is ever armed.
 func TestAcceptRepeatedRequestDoesNotExtendTheBound(t *testing.T) {
 	clk := &heldClock{fakeClock: newFakeClock()}
 	f := newFakeGATT()
@@ -181,9 +180,9 @@ func TestAcceptRepeatedRequestDoesNotExtendTheBound(t *testing.T) {
 	}
 }
 
-// TestAcceptRequestOnOpenSessionKeepsTheConnection holds R2-P6-fsm-0206: a
-// handshake request written on an established session arms no timer, so
-// it does not close the session's connection ConnRspTimeout later.
+// TestAcceptRequestOnOpenSessionKeepsTheConnection: a handshake request
+// written on an established session arms no timer, so it does not close
+// the session's connection ConnRspTimeout later.
 func TestAcceptRequestOnOpenSessionKeepsTheConnection(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)

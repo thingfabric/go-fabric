@@ -56,13 +56,13 @@ func (s *gatedStoreW2B5) EraseEndpoints(ctx context.Context) error {
 	return s.inner.EraseEndpoints(ctx)
 }
 
-// TestConcurrentAssembliesShareTheFirstStateW2B5 (issue #618, decision
-// 687): two concurrent Assemble runs of a key new to both end with one
-// state — the endpoint of every topology they return holds the state the
-// registry keeps for the key. Each run builds key "a" and then waits in the
-// store on key "b"; before Assemble serialised itself both runs had built
-// their own first state of "a" by then, and the install that lost left its
-// topology with a state the registry does not know.
+// TestConcurrentAssembliesShareTheFirstStateW2B5 (issue #618): two
+// concurrent Assemble runs of a key new to both end with one state — the
+// endpoint of every topology they return holds the state the registry keeps
+// for the key. Each run builds key "a" and then waits in the store on key
+// "b"; before Assemble serialised itself both runs had built their own
+// first state of "a" by then, and the install that lost left its topology
+// with a state the registry does not know.
 func TestConcurrentAssembliesShareTheFirstStateW2B5(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

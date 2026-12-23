@@ -31,9 +31,8 @@ func (s *blockingCounterStore) GetMetadataCounter(ctx context.Context, key strin
 // TestSenderCounterCreationBlocksNoDecode: a Sender whose group data
 // counter creation waits on the store holds no lock the receive path
 // needs — a second Sender meanwhile, then a group table change, leave a
-// Decode free to finish while the store still waits (review II,
-// R2-C2-conc-0304; Manager's rule that mu is never held across a store
-// call).
+// Decode free to finish while the store still waits (Manager's rule
+// that mu is never held across a store call).
 func TestSenderCounterCreationBlocksNoDecode(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

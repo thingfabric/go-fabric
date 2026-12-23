@@ -37,12 +37,12 @@ func (g *gatedSetter) SetTemperature(_ context.Context, target *int16, _ *uint8)
 	return nil
 }
 
-// TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard
-// (R3-conc-3252): two SetTemperature invokes that run concurrently leave
-// TemperatureSetpoint at the target the Setter heard last. Before the fix
-// the second invoke ran its Setter and its store while the first one's
-// Setter was still running, and the first one's store then landed last:
-// the setpoint served A while the device took B.
+// TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard: two
+// SetTemperature invokes that run concurrently leave TemperatureSetpoint
+// at the target the Setter heard last. Before the fix the second invoke
+// ran its Setter and its store while the first one's Setter was still
+// running, and the first one's store then landed last: the setpoint
+// served A while the device took B.
 func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -74,8 +74,8 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 	})
 }
 
-// TestTemperatureControlWaitingCommandEndsWithItsContext (R3-conc-3252):
-// a SetTemperature waiting behind a running one returns when its request
+// TestTemperatureControlWaitingCommandEndsWithItsContext: a
+// SetTemperature waiting behind a running one returns when its request
 // context ends, and a change listener that invokes SetTemperature on the
 // caller's goroutine is not held by the command it was told from.
 func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {

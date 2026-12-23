@@ -18,7 +18,7 @@ import (
 
 // Kept is how many reports of each kind a keeper holds: the newest, in its
 // store, so they survive a restart — after a failed pairing a host is often
-// restarted (concept v14 §D.4).
+// restarted.
 const Kept = 20
 
 // Keeper holds a role's diagnostic reports: per kind the newest [Kept],

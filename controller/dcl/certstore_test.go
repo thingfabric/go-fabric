@@ -288,7 +288,7 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	if p, ok := s2.PAA(context.Background(), pki.paa.skid()); !ok || len(p.DER) != 40 {
 		t.Fatal("the broken root vanished")
 	}
-	// A store whose data is not JSON opens empty (R2-P6-store-1910).
+	// A store whose data is not JSON opens empty.
 	bad := &dcl.MemoryStore{}
 	_ = bad.Save(context.Background(), []byte("{"))
 	s3, err := OpenCertificateStore(context.Background(), CertificateOptions{Store: bad})
@@ -407,9 +407,9 @@ func (s *mapSettings) SetSetting(_ context.Context, k store.SettingKey, v string
 	return nil
 }
 
-// TestCertificateStoreCloseCancelsPeriodicUpdate (W4-ctlint-12): Close
-// during the periodic update cancels it, so the host's shutdown does not
-// wait for every remaining fetch to answer or time out.
+// TestCertificateStoreCloseCancelsPeriodicUpdate: Close during the
+// periodic update cancels it, so the host's shutdown does not wait for
+// every remaining fetch to answer or time out.
 func TestCertificateStoreCloseCancelsPeriodicUpdate(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

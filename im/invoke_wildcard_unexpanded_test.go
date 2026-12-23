@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -13,8 +13,7 @@ import (
 // that expands no wildcard endpoint ([AuthorizingInvoker]) never gets a
 // wildcard-endpoint command — not on endpoint 0, not on any — and nothing
 // answers it, fail-closed as matter.js's CommandInvokeResponse.ts:344-347.
-// A nil path is skipped alike, and a batch carrying one is InvalidAction
-// (review C-G3, Fable K / N).
+// A nil path is skipped alike, and a batch carrying one is InvalidAction.
 func TestWildcardInvokeNeverReachesANonExpandingDispatcher(t *testing.T) {
 	t.Parallel()
 	d := &invokeCountingDispatcher{}

@@ -226,8 +226,7 @@ func (p *icdPair) silence(silent bool) {
 // Register admits again, and refuse it with ErrICDOperation — "other
 // options in progress" while it runs, "exists" once it finished: the
 // helper waits, on the site's clock, until no registration is in flight
-// and goes again, a bounded number of rounds (review II P3b-R,
-// candidate 5).
+// and goes again, a bounded number of rounds.
 func icdReRegister(t *testing.T, p *icdPair) {
 	t.Helper()
 	icdReRegisterWith(t, p, func(ctx context.Context) error { return p.icd().Register(ctx, uncovered) })
@@ -1028,10 +1027,9 @@ func forceSIT(t *testing.T, p *icdPair) {
 	}
 }
 
-// TestIcdReRegisterWaitsForARunningRegistration (review II P3b-R,
-// candidate 5; a harness test, not a port): an automatic registration
-// that starts after the helper's Unregister and is still in flight when
-// the helper's Register admits again refuses that Register ("other
+// TestIcdReRegisterWaitsForARunningRegistration (a harness test, not a port): an
+// automatic registration that starts after the helper's Unregister and is still
+// in flight when the helper's Register admits again refuses that Register ("other
 // options in progress"); the helper waits for it to end and replaces it
 // under the uncovered subject. The automatic registration is stood in for
 // by a Register with its options (AllowMultiAdmin, IcdClient.ts:217-272 as

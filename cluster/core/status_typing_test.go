@@ -48,10 +48,9 @@ func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.Attrib
 }
 
 // TestRefusalsAnswerTheirStatus: the servers whose refusal once read as
-// "read-only" or "unknown command" text (gate 2 G2-10, the dispatcher's
-// text fallback gone) answer a write of a read-only attribute with
-// UNSUPPORTED_WRITE and an unknown command with UNSUPPORTED_COMMAND, not
-// FAILURE.
+// "read-only" or "unknown command" text answer a write of a read-only
+// attribute with UNSUPPORTED_WRITE and an unknown command with
+// UNSUPPORTED_COMMAND, not FAILURE.
 func TestRefusalsAnswerTheirStatus(t *testing.T) {
 	t.Parallel()
 	icd, err := core.NewICDManagement(core.ICDManagementConfig{})

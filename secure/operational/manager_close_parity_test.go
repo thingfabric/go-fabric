@@ -170,7 +170,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	}
 	// The first session saw traffic once and fell silent; the survivor's
 	// traffic is inside the idle timeout. (A session without any traffic
-	// is no survivor: its idle clock runs from its creation, W1-sec-06.)
+	// is no survivor: its idle clock runs from its creation)
 	idle.MarkActiveRx()
 	clk.Advance(2 * time.Millisecond)
 	survivor.MarkActiveRx()
@@ -424,7 +424,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 // without a CloseSession on the wire (matter.js NodeSession.ts:412-415
 // handlePeerLoss → initiateForceClose), the onSessionClose hook still
 // fires per session, a session established after the loss was observed
-// survives (SessionManager.ts:688-690), and the reannounce trigger stays
+// survives (SessionManager.ts:825-834), and the reannounce trigger stays
 // silent while that survivor keeps the peer connected
 // (DeviceAdvertiser.ts:138 hasSessionForPeer).
 func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {

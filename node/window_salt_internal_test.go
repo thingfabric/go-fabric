@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -14,10 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// TestBasicWindowsUseFreshSalts (review II, decision 251): the acceptor of a
-// window with the configured passcode — the node's own, a restart of it, an
-// administrator's basic one — answers every PBKDFParamRequest of the window
-// with one 32-byte salt, and the next window with another, as matter.js
+// TestBasicWindowsUseFreshSalts: the acceptor of a window with the configured
+// passcode — the node's own, a restart of it, an administrator's basic one —
+// answers every PBKDFParamRequest of the window with one 32-byte salt, and the
+// next window with another, as matter.js
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at effbe2151).
 // An administrator's verifier comes with its own salt.
 func TestBasicWindowsUseFreshSalts(t *testing.T) {

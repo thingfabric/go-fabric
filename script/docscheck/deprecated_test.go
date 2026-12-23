@@ -424,10 +424,9 @@ func checkDeprecatedTable(idents []deprecatedIdent, rows []tableRow, groups map[
 }
 
 // TestReadmeDeprecatedTable holds README §"The deprecation window"'s table
-// to the tree (decisions 588, 596; review II, R4-doc-4501, R4-doc-4802):
-// every exported identifier whose doc comment has a paragraph beginning
-// "Deprecated:" is named by exactly one row, every name of the table
-// resolves to one, and the row's release equals the paragraph's own
+// to the tree: every exported identifier whose doc comment has a paragraph
+// beginning "Deprecated:" is named by exactly one row, every name of the
+// table resolves to one, and the row's release equals the paragraph's own
 // "Removable in". The table had fallen behind three times — a fix that
 // marked an identifier and announced it in CHANGELOG.md, but whose row
 // nothing asked for.

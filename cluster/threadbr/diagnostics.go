@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2026 Project CHIP Authors, Apache-2.0.
 
 package threadbr
 
@@ -32,17 +32,16 @@ import (
 // own diagnostics record (ADR 0027 decision 3).
 
 // DiagnosticsFeatures are the features the server serves: the MLE and MAC
-// counts (owner decision 2 of ADR 0027), and PacketCounts and ErrorCounts as
-// connectedhomeip serves them (phase 34, owner decision 2026-11-04): no
-// element of the cluster conforms to PacketCounts
-// (thread-network-diagnostics.element.ts:25 at matter.js effbe2151), and
-// ErrorCounts' OverrunCount is the constant 0 chip's provider reads
-// (DirectThreadNetworkDiagnosticsProvider.cpp:178-182, the overrun count is
-// not tracked) — a border router's REST record carries none either — with
-// ResetCounts resetting it (:735-738 resets the stack's counters; the REST
-// surface has no reset, so the MLE and MAC counts stay the border router's).
-// chip's camera-app root serves the four (camera-app.matter, featureMap
-// 0x000F).
+// counts (decision 2 of ADR 0027), and PacketCounts and ErrorCounts as
+// connectedhomeip serves them: no element of the cluster conforms to
+// PacketCounts (thread-network-diagnostics.element.ts:25 at matter.js
+// effbe2151), and ErrorCounts' OverrunCount is the constant 0 chip's
+// provider reads (DirectThreadNetworkDiagnosticsProvider.cpp:178-182, the
+// overrun count is not tracked) — a border router's REST record carries none
+// either — with ResetCounts resetting it (:735-738 resets the stack's
+// counters; the REST surface has no reset, so the MLE and MAC counts stay
+// the border router's). chip's camera-app root serves the four
+// (camera-app.matter, featureMap 0x000F).
 const DiagnosticsFeatures = tnd.FeaturePacketCounts | tnd.FeatureErrorCounts | tnd.FeatureMleCounts | tnd.FeatureMacCounts
 
 // ErrDiagnosticsFeature is a feature selection the server does not serve.
@@ -499,15 +498,15 @@ func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.Com
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ tnd.Host = (*DiagnosticsServer)(nil)
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] DiagnosticsServer wraps, whose lifecycle a type assertion on DiagnosticsServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *DiagnosticsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] DiagnosticsServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *DiagnosticsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"fmt"
 	"hash/maphash"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -58,9 +59,8 @@ import (
 //
 // The measurement is sufficient, not necessary: it sees no text of a file
 // left out, no shorter or reworded run, and nothing of another commit or
-// part of a source. The record names its
-// measure, so another one (names a file has in common with its source file,
-// say) stands beside it as a second key.
+// part of a source. The record names its measure, so another one (names a file
+// has in common with its source file, say) stands beside it as a second key.
 
 // runWords is the shortest carried run of a comment, shortWords the shortest
 // one counted apart, literalWords that of a string literal. A size tells the
@@ -377,6 +377,8 @@ type measurement struct {
 	exempt, settled []exemption
 	found           []run
 	pairs           map[string][]parallel
+	lists           []carriedList
+	listRates       map[rateKey]rate
 	ref             *reference
 	planted         *plants
 	// findings are the files that could not be read.
@@ -420,7 +422,10 @@ func measureAll(w *bytes.Buffer, root string, trees []sourceTree) (*measurement,
 	}
 	rest, settled := settle(slices.Concat(texts.runs(named), short.shortRuns(named)), m.exempt)
 	m.found, m.settled = slices.Concat(c.runs(named), rest), settled
-	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found)
+	if m.lists, m.listRates, err = m.ref.lists(root, m.names, m.tree); err != nil {
+		return nil, err
+	}
+	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found) // which lets go of the texts
 	return m, err
 }
 
@@ -451,11 +456,15 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
+	lists, err := holdLists(w, root, m.lists, m.tree.Compared().Rows, mode)
+	if err != nil {
+		return err
+	}
 	lost, err := heldNotices(root, m.tree)
 	if err != nil {
 		return err
 	}
-	rates, err := m.planted.hold(w, root, trees, m.ref, mode)
+	rates, err := m.planted.hold(w, root, trees, m, mode)
 	if err != nil {
 		return err
 	}
@@ -470,7 +479,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	}
 	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
 	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
-		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, lost, rates, record)
+		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, lists, lost, rates, record)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}
@@ -564,6 +573,14 @@ func runUpstream(w *bytes.Buffer, root string, dirs clones, rev string) error {
 			}
 		}
 	}
+	read, err := readLists(root)
+	if err != nil {
+		return err
+	}
+	unread, _ := unreadLists(m.lists, read, m.tree.Compared().Rows)
+	for i := range unread {
+		findings = append(findings, fmt.Sprintf("a list nobody has read: %s", &unread[i]))
+	}
 	for _, f := range findings {
 		fmt.Fprintln(w, "headercheck: upstream:", f)
 	}
@@ -591,14 +608,15 @@ func readSources(w *bytes.Buffer, trees []sourceTree, f func(at place, text stri
 	return heads, nil
 }
 
-// checkCompared holds each row of compared.tsv to a file of its source, and
-// each declaration to one.
+// checkCompared holds each row of compared.tsv to a file of its source. A
+// source without a clone (heads has no files of it) is not looked up: its row
+// says what a read compared.
 func checkCompared(tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
 	var out []string
 	for _, r := range tree.Compared().Rows {
 		if !tree.Has(r.Path) {
 			out = append(out, fmt.Sprintf("compared.tsv: %s is gone", r.Path))
-		} else if _, ok := heads[r.Source][r.File]; !ok {
+		} else if _, ok := heads[r.Source][r.File]; !ok && heads[r.Source] != nil {
 			out = append(out, fmt.Sprintf("compared.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
 		}
 	}
@@ -676,7 +694,16 @@ func checkNotices(w *bytes.Buffer, root string, heads [fileheader.SourceCount]ma
 			heads[i] = map[string]string{file: string(raw)}
 		}
 	}
-	now, gone := fileheader.CollectNotices(heads, chip.Files())
+	names, err := fileheader.Tracked(root)
+	if err != nil {
+		return nil, err
+	}
+	tree, err := fileheader.ReadTracked(root, names)
+	if err != nil {
+		return nil, err
+	}
+	files := append(chip.Files(), tree.CitedCHIP(slices.Collect(maps.Keys(heads[fileheader.CHIP])))...)
+	now, gone := fileheader.CollectNotices(heads, files)
 	var out []string
 	if gone != nil {
 		out = strings.Split(gone.Error(), "\n")

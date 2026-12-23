@@ -85,7 +85,6 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // it carried events. matter.js activates the re-established subscription
 // only after its initial report (InteractionServer.ts:911
 // sendInitialReport, then :916 subscription.activate(), at effbe2151);
-// review II, R2-P1-dr-req-06.
 //
 // Restore enforces the per-fabric quota and refuses an id that already
 // names a live subscription ([ErrIDInUse]), and refuses while the manager
@@ -134,8 +133,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 	}
 	m.admitLocked(sub)
 	m.mu.Unlock()
-	// The session carries a subscription now, as after Subscribe (review
-	// II, R2-P2-sess-08).
+	// The session carries a subscription now, as after Subscribe.
 	m.tellSessionChanged(sessionID)
 
 	m.logger.Debug(
@@ -152,8 +150,8 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 // [Subscription.SendInterval] bounds a derived one: at most
 // maxSendInterval, then at least the floor and the granted minimum. This
 // module writes only bounded values; a foreign or corrupted record must
-// not put the keep-alives past the session idle reaper (review II,
-// R2-P6-store-0518). Zero stays zero: the interval is derived.
+// not put the keep-alives past the session idle reaper. Zero stays zero:
+// the interval is derived.
 func restoredSendInterval(d time.Duration, minIntervalFloor uint16) time.Duration {
 	if d <= 0 {
 		return 0
@@ -192,9 +190,9 @@ type peerAddressWire struct {
 // kept with its path, as matter.js persists `wildcardPathFlags` with each
 // attribute path (packages/node/src/behavior/system/subscriptions/
 // SubscriptionsServer.ts:87-106 at effbe2151), so a re-established
-// wildcard subscription skips what the controller asked it to skip
-// (review II, R2-P6-store-0501). The WildcardFilterConfigurationVersion
-// is not kept: the same entry there carries none (:95-106).
+// wildcard subscription skips what the controller asked it to skip. The
+// WildcardFilterConfigurationVersion is not kept: the same entry there
+// carries none (:95-106).
 type attributePathWire struct {
 	NodeID            *datatype.NodeID         `json:"nodeId,omitempty"`
 	EndpointID        *datatype.EndpointNumber `json:"endpointId,omitempty"`

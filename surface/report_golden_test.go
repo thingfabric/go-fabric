@@ -22,9 +22,9 @@ const goldenPath = "testdata/report.golden.json"
 
 // goldenReport has every reason code, a level set by profiles and a
 // change of every state: the JSON form of each, held in
-// testdata/report.golden.json (review finding #127). A host's page reads
-// this form (go-fabric-ui's /node/surface passes it through), so a change
-// of it is a change of what the host parses.
+// testdata/report.golden.json. A host's page reads this form
+// (go-fabric-ui's /node/surface passes it through), so a change of it is
+// a change of what the host parses.
 func goldenReport() surface.Report {
 	feature := surface.Element{Endpoint: "light", Cluster: 6, Kind: surface.KindFeature, ID: 0x1, Provenance: surface.ProvenanceHostDeclared}
 	attr := surface.Element{Endpoint: "light", Cluster: 6, Kind: surface.KindAttribute, ID: 0x4000, Provenance: surface.ProvenanceHostDeclared}
@@ -115,7 +115,7 @@ func TestReasonAndLevelOriginText(t *testing.T) {
 		{surface.Reason{Code: surface.ReasonAbsentAtLevel, Detail: "1.4"}, "absent at level 1.4"},
 		{surface.Reason{Code: surface.ReasonWithheld, Detail: "1.4"}, "withheld: absent at level 1.4"},
 		{surface.Reason{Code: surface.ReasonFeatureSetInvalid}, "kept: feature selection invalid at pin without it"},
-		{surface.Reason{Code: surface.ReasonSurfaceChangeSignal}, "kept: surface-change signal (concept v11 D.9)"},
+		{surface.Reason{Code: surface.ReasonSurfaceChangeSignal}, "kept: surface-change signal"},
 		{surface.Reason{Code: surface.ReasonServerInternal}, "kept: server-internal, not level-controlled"},
 		{surface.Reason{Code: surface.ReasonProfileRemove, Detail: "a: r (s)"}, "removed by profile a: r (s)"},
 		{surface.Reason{Code: surface.ReasonProfileWarn, Detail: "warning (Reported) profile a: r (s)"}, "warning (Reported) profile a: r (s)"},
@@ -142,16 +142,15 @@ func TestReasonAndLevelOriginText(t *testing.T) {
 }
 
 // TestReportJSONRejects: [surface.Report.UnmarshalJSON] reads only the
-// form [surface.Report.MarshalJSON] writes. A report in the text form of
-// main before review #127 fails with an error that names it, and so do a
-// missing object, an unknown code, kind or list, and fields that
-// contradict each other.
+// form [surface.Report.MarshalJSON] writes. A report in the earlier text form
+// fails with an error that names it, and so do a missing object, an unknown
+// code, kind or list, and fields that contradict each other.
 func TestReportJSONRejects(t *testing.T) {
 	good, err := json.Marshal(goldenReport())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// legacy is a report as main wrote it before review #127.
+	// legacy is a report as main wrote it before the text encoding was replaced.
 	legacy := `{"assembled":false,"changed":[{"after":"` + strings.Repeat("00", 32) + `","at":"2026-12-10T12:00:00Z","before":"` + strings.Repeat("00", 32) + `",` +
 		`"changes":[{"after":"revision 3","before":"","cluster":"0x00000006","endpoint":"light","id":"0x00000006","kind":"cluster"}],"endpoint":"light"}],` +
 		`"decisions":[{"cluster":"0x00000006","endpoint":"light","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"level","reason":"absent at level 1.4","reference":"","verdict":"remove"}],` +
@@ -160,10 +159,10 @@ func TestReportJSONRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name, json, want string
 	}{
-		{"legacy report", legacy, "report written before review #127"},
-		{"legacy reason", replace(t, good, `"reason":{"code":"custom","detail":"flagged"}`, `"reason":"flagged"`), `before review #127: "reason" is text`},
-		{"legacy level origin", replace(t, good, `"level_origin":{"kind":"profile","profiles":["a","b"]}`, `"level_origin":"profile a, b"`), `before review #127: "level_origin" is text`},
-		{"legacy side", replace(t, good, `"before":{"present":true,"revisions":[6]}`, `"before":"revision 6"`), `before review #127: "before/after" is text`},
+		{"legacy report", legacy, "report written before the text encoding was replaced"},
+		{"legacy reason", replace(t, good, `"reason":{"code":"custom","detail":"flagged"}`, `"reason":"flagged"`), `before the text encoding was replaced: "reason" is text`},
+		{"legacy level origin", replace(t, good, `"level_origin":{"kind":"profile","profiles":["a","b"]}`, `"level_origin":"profile a, b"`), `before the text encoding was replaced: "level_origin" is text`},
+		{"legacy side", replace(t, good, `"before":{"present":true,"revisions":[6]}`, `"before":"revision 6"`), `before the text encoding was replaced: "before/after" is text`},
 		{"no reason", replace(t, good, `"reason":{"code":"custom","detail":"flagged"},`, ``), `has no "reason"`},
 		{"no level origin", replace(t, good, `"level_origin":{"kind":"profile","profiles":["a","b"]},`, ``), `has no "level_origin"`},
 		{"no side", replace(t, good, `"before":{"present":true,"revisions":[6]},`, ``), `has no "before"`},

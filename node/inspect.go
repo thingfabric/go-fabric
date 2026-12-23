@@ -47,7 +47,7 @@ type SetupPayload struct {
 // and the pairingCodes property derived from them with BasicInformation's
 // vendorId and productId
 // (packages/node/src/behavior/system/commissioning/CommissioningServer.ts:
-// 405-414, :421-454 at db91886c).
+// 409-414, :421-454 at db91886c).
 func (n *Node) SetupPayload() (SetupPayload, error) {
 	cm, pd := n.cfg.Commissioning, n.cfg.ProductDescription
 	qr, manual, err := pairingCodes(pd, cm.Discriminator, cm.Passcode, n.cfg.Network.hasBLE(), cm.Flow)

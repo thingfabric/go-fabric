@@ -15,7 +15,7 @@ func HoldReporting(sub *Subscription) func() {
 
 // DiscardReports is a [ReportSender] that sends nothing: the
 // manager of a test of the cadence math alone, as a nil reporter was
-// before the single report hook (review II, R2-P6-api-0508).
+// before the single report hook.
 func DiscardReports(context.Context, *Subscription, Report) {}
 
 // newTestManager builds a manager whose reports are discarded

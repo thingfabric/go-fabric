@@ -35,10 +35,10 @@ func fillSessionIDsAndTakeOldest(t *testing.T, sessions *operational.Manager) op
 	return taker
 }
 
-// TestCASEResponderWhoseStakeWasTakenOverOpensNoSession (review II,
-// N3-findev-1): a responder handshake whose staked id an allocation at a
-// full table gave to another handshake completes its Sigma3 without a
-// session, and the id stays staked for the handshake that holds it now.
+// TestCASEResponderWhoseStakeWasTakenOverOpensNoSession: a responder
+// handshake whose staked id an allocation at a full table gave to
+// another handshake completes its Sigma3 without a session, and the id
+// stays staked for the handshake that holds it now.
 func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
@@ -118,12 +118,12 @@ func TestCASEInitiatorWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	}
 }
 
-// TestAdmitSessionClosesOnlyTheSessionItOpened (review II, decision 159,
-// Fable Q1 record): when the fabric went while the session opened,
-// admitSession closes the session it installed, not whatever holds that
-// session's id by then. The stand-in for the race: inside the open, the
-// installed session is closed (as an eviction would) and its id — the only
-// free one — is staked by another handshake before admitSession closes.
+// TestAdmitSessionClosesOnlyTheSessionItOpened: when the fabric went while
+// the session opened, admitSession closes the session it installed, not
+// whatever holds that session's id by then. The stand-in for the race:
+// inside the open, the installed session is closed (as an eviction would)
+// and its id — the only free one — is staked by another handshake before
+// admitSession closes.
 func TestAdmitSessionClosesOnlyTheSessionItOpened(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)

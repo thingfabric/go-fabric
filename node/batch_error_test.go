@@ -49,11 +49,11 @@ func checkCalls(t *testing.T, err error, want ...wantCall) *node.BatchError {
 	return be
 }
 
-// TestBatchErrorNamesTheHeldCallRefusedAtCommit (#616, decision 719/720):
-// each held kind — an Add, a Replace, a Forget — answered nil at its call
-// and refused once fn returned is named by its call: kind, the call's own
-// key (also when the collision is a part key, which the text names), not
-// applied, its sentinel reachable.
+// TestBatchErrorNamesTheHeldCallRefusedAtCommit (#616): each held kind —
+// an Add, a Replace, a Forget — answered nil at its call and refused once
+// fn returned is named by its call: kind, the call's own key (also when
+// the collision is a part key, which the text names), not applied, its
+// sentinel reachable.
 func TestBatchErrorNamesTheHeldCallRefusedAtCommit(t *testing.T) {
 	t.Parallel()
 	const part = "a/p"
@@ -99,9 +99,8 @@ func TestBatchErrorNamesTheHeldCallRefusedAtCommit(t *testing.T) {
 	}
 }
 
-// TestBatchErrorCallsAreInCallOrder (#616, decision 720): the commit
-// judges the Forgets first, but Calls lists the failed calls in the order
-// fn made them.
+// TestBatchErrorCallsAreInCallOrder (#616): the commit judges the Forgets
+// first, but Calls lists the failed calls in the order fn made them.
 func TestBatchErrorCallsAreInCallOrder(t *testing.T) {
 	t.Parallel()
 	n := batchNode(t, bridgedWithParts(t, "a", "a/p"), bridgedWithParts(t, "r"))
@@ -172,10 +171,10 @@ func storeErrNode(t *testing.T) (*node.Node, *failingReadA9) {
 	return n, creds
 }
 
-// TestBatchErrorNamesTheStoreWorkOfAnAppliedCall (#616, decision 720):
-// the store work after fn of a call the set took fails — an Add's
-// release, a Remove's reservation, a Forget's erasure judgement — and
-// the call is named as applied, the store's error reachable.
+// TestBatchErrorNamesTheStoreWorkOfAnAppliedCall (#616): the store work
+// after fn of a call the set took fails — an Add's release, a Remove's
+// reservation, a Forget's erasure judgement — and the call is named as
+// applied, the store's error reachable.
 func TestBatchErrorNamesTheStoreWorkOfAnAppliedCall(t *testing.T) {
 	t.Parallel()
 	t.Run("Add", func(t *testing.T) {
@@ -222,10 +221,10 @@ func TestBatchErrorNamesTheStoreWorkOfAnAppliedCall(t *testing.T) {
 	})
 }
 
-// TestBatchErrorKeepsFnErrorAndStopped (#616, decision 719): fn's error
-// alone is returned as it is, beside a call's error it is Fn; a stopped
-// node is ErrStopped itself; a single-call Add refused at commit still
-// answers errors.Is(ErrDuplicateKey).
+// TestBatchErrorKeepsFnErrorAndStopped (#616): fn's error alone is
+// returned as it is, beside a call's error it is Fn; a stopped node is
+// ErrStopped itself; a single-call Add refused at commit still answers
+// errors.Is(ErrDuplicateKey).
 func TestBatchErrorKeepsFnErrorAndStopped(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -272,11 +271,11 @@ func TestBatchOpString(t *testing.T) {
 	}
 }
 
-// TestBatchErrorWithheldHeldReplaceIsApplied (decision 728, Opus M1): a
-// Replace held for a part key another endpoint serves, judged at the end
-// once that endpoint left, whose declaration the specification level
-// withholds takes the replaced endpoint off the wire: it is named with
-// its *surface.WithheldError as applied — it changed the set.
+// TestBatchErrorWithheldHeldReplaceIsApplied: a Replace held for a part
+// key another endpoint serves, judged at the end once that endpoint
+// left, whose declaration the specification level withholds takes the
+// replaced endpoint off the wire: it is named with its
+// *surface.WithheldError as applied — it changed the set.
 func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -327,10 +326,10 @@ func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	}
 }
 
-// TestBatchErrorSupersededCallsAreNotNamed (Opus M2): a held call that a
-// later call of the batch on the same key superseded or dropped answered
-// nil, did not take, and is not named — a held Replace superseded by a
-// later Replace, a held Add dropped by a Remove.
+// TestBatchErrorSupersededCallsAreNotNamed: a held call that a later
+// call of the batch on the same key superseded or dropped answered nil,
+// did not take, and is not named — a held Replace superseded by a later
+// Replace, a held Add dropped by a Remove.
 func TestBatchErrorSupersededCallsAreNotNamed(t *testing.T) {
 	t.Parallel()
 	t.Run("Replace superseded", func(t *testing.T) {
@@ -368,9 +367,9 @@ func TestBatchErrorSupersededCallsAreNotNamed(t *testing.T) {
 	})
 }
 
-// TestBatchErrorFoldedReplaceNamesBothCalls (Opus L1): a Replace of a key
-// only the batch's held Add holds is held in its place; refused at the
-// end, both calls are named.
+// TestBatchErrorFoldedReplaceNamesBothCalls: a Replace of a key only the
+// batch's held Add holds is held in its place; refused at the end, both
+// calls are named.
 func TestBatchErrorFoldedReplaceNamesBothCalls(t *testing.T) {
 	t.Parallel()
 	n := batchNode(t, bridgedWithParts(t, "a", "a/p"))

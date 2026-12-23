@@ -58,8 +58,7 @@ func bleClosed(reason string, s int) []diagreport.BLEEvent {
 	return []diagreport.BLEEvent{{At: at(0), Kind: "connected", Peer: "AA:BB"}, {At: at(s), Kind: "closed", Reason: reason}}
 }
 
-// TestClassifyCommissionee is the matrix of the fact note
-// (notes/reads/2026-12-14-fact-pairing-report-node.md §4), row by row.
+// TestClassifyCommissionee holds the matrix row by row.
 func TestClassifyCommissionee(t *testing.T) {
 	t.Parallel()
 	attest := []diagreport.Command{ok("ArmFailSafe", 2), ok("AttestationRequest", 3), ok("CertificateChainRequest", 4)}

@@ -58,9 +58,7 @@ func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 // TestParityMatterJS_BasicInfoServer_ClusterRevision6 pins revision 6.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:20 (ClusterRevision default: 6). A revision
-// drift here is the class of bug that caused the Apple Home pair-abort from
-// `AttributeRead BasicInformation` failures (empirically verified audit item).
+// basic-information.element.ts:20 (ClusterRevision default: 6).
 func TestParityMatterJS_BasicInfoServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -198,8 +196,7 @@ func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 //   - CaseSessionsPerFabric: default 3, constraint "3 to 10000"
 //   - SubscriptionsPerFabric: default 3, constraint "3 to 10000"
 //
-// Bug-J root cause: zero values silently disabled Apple's subscription
-// pipeline — controllers interpreted 0 as "no subscriptions allowed".
+// A configuration of zero values is raised to the floor.
 func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -214,15 +211,15 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	}
 	got := v.(core.CapabilityMinimaStruct)
 	if got.CaseSessionsPerFabric < 3 {
-		t.Errorf("CaseSessionsPerFabric = %d, want ≥ 3 (matter.js default 3, Bug-J floor)", got.CaseSessionsPerFabric)
+		t.Errorf("CaseSessionsPerFabric = %d, want ≥ 3 (matter.js default 3)", got.CaseSessionsPerFabric)
 	}
 	if got.SubscriptionsPerFabric < 3 {
-		t.Errorf("SubscriptionsPerFabric = %d, want ≥ 3 (matter.js default 3, Bug-J floor)", got.SubscriptionsPerFabric)
+		t.Errorf("SubscriptionsPerFabric = %d, want ≥ 3 (matter.js default 3)", got.SubscriptionsPerFabric)
 	}
 }
 
 // TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue pins the Reachable
-// attribute on the Root endpoint. The root BasicInformation MUST emit
+// attribute on the Root endpoint. The root BasicInformation must emit
 // Reachable=true so Apple Home's HMAccessory.Reachable signal stays true
 // after the bridge is added. matter.js bridge sample emits it as a
 // constant true.
@@ -501,7 +498,7 @@ func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *te
 // BasicInformationServer defaults no serialNumber
 // (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an unset
 // optional attribute is not listed (ValidatedElements.ts:252, :270-278).
-// No value is derived from UniqueID (owner decision 166).
+// No value is derived from UniqueID.
 func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()

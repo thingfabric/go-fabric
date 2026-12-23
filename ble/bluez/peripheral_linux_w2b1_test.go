@@ -301,12 +301,11 @@ func TestPeripheralLogsRetriedRegistrationsW2B1(t *testing.T) {
 	}
 }
 
-// TestPeripheralSupersededRetryLogsNoHeldP10 holds P10-doc-6302: a work
-// whose earlier round failed, superseded while its retried
-// RegisterApplication is in flight, leaves the advertisement to its
-// successor and so does not log that the registrations held. It closes
-// its Warn with one Info record that a later adapter signal took the
-// registrations over (P10S-doc-7501).
+// TestPeripheralSupersededRetryLogsNoHeldP10: a work whose earlier
+// round failed, superseded while its retried RegisterApplication is in
+// flight, leaves the advertisement to its successor and so does not log
+// that the registrations held. It closes its Warn with one Info record
+// that a later adapter signal took the registrations over.
 func TestPeripheralSupersededRetryLogsNoHeldP10(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, b, h := newLoggedPeripheralW2B1(t)
@@ -346,9 +345,9 @@ func TestPeripheralSupersededRetryLogsNoHeldP10(t *testing.T) {
 	})
 }
 
-// TestPeripheralLogsPoweredEdgesW2B1 holds #610 rows 1 and 2 (decision
-// 678): Powered false is logged at Warn on its edge, its return at Info;
-// neither writes Powered nor registers anything.
+// TestPeripheralLogsPoweredEdgesW2B1 holds #610 rows 1 and 2: Powered
+// false is logged at Warn on its edge, its return at Info; neither
+// writes Powered nor registers anything.
 func TestPeripheralLogsPoweredEdgesW2B1(t *testing.T) {
 	p, b, h := newLoggedPeripheralW2B1(t)
 	advertiseAndServe(t, p, b)
@@ -392,8 +391,8 @@ func heldAdvertiseW2B1(t *testing.T, p *peripheral, b *fakeBus) (release func())
 }
 
 // TestPeripheralCloseBoundsItsWaitForAdvMuW2B1 holds the follow-up of
-// #610 row 3 (Fable N3): Close of a registered, unserved service while a
-// host Advertise without a deadline waits on an unanswered bus call still
+// #610 row 3: Close of a registered, unserved service while a host
+// Advertise without a deadline waits on an unanswered bus call still
 // returns, and unregisters the application.
 func TestPeripheralCloseBoundsItsWaitForAdvMuW2B1(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -412,10 +411,9 @@ func TestPeripheralCloseBoundsItsWaitForAdvMuW2B1(t *testing.T) {
 	})
 }
 
-// TestPeripheralWorkRegistersNoAdvertisementAfterCloseP10 holds
-// P10-doc-6304: a work past its closed test whose calls outlast Close's
-// StopAdvertising does not register the advertisement after Close gave up
-// withdrawing it.
+// TestPeripheralWorkRegistersNoAdvertisementAfterCloseP10: a work past
+// its closed test whose calls outlast Close's StopAdvertising does not
+// register the advertisement after Close gave up withdrawing it.
 func TestPeripheralWorkRegistersNoAdvertisementAfterCloseP10(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, b := newTestPeripheral(t)
@@ -452,9 +450,9 @@ func TestPeripheralWorkRegistersNoAdvertisementAfterCloseP10(t *testing.T) {
 }
 
 // TestPeripheralServeEndBoundsItsWaitForAdvMuW2B1 holds the follow-up of
-// #610 rows 3-5 (Fable N3): Serve's end while a host Advertise without a
-// deadline waits on an unanswered bus call still returns, and unregisters
-// the application.
+// #610 rows 3-5: Serve's end while a host Advertise without a deadline
+// waits on an unanswered bus call still returns, and unregisters the
+// application.
 func TestPeripheralServeEndBoundsItsWaitForAdvMuW2B1(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, b := newTestPeripheral(t)

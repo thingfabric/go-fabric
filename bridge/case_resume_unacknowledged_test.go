@@ -69,9 +69,9 @@ func (rr *resumeRig) closed() []datatype.SessionID {
 	return slices.Clone(rr.reg.closed)
 }
 
-// TestR2P6Sec3320Closes: review II, R2-P6-sec-3320 — the session a
-// resumption installed is closed when its Sigma2_Resume is given up
-// unacknowledged, with a shared handler and with a per-exchange provider's.
+// TestR2P6Sec3320Closes: the session a resumption installed is closed when
+// its Sigma2_Resume is given up unacknowledged, with a shared handler and
+// with a per-exchange provider's.
 func TestR2P6Sec3320Closes(t *testing.T) {
 	t.Parallel()
 	for name, provided := range map[string]bool{"shared handler": false, "provider": true} {
@@ -95,9 +95,9 @@ func TestR2P6Sec3320Closes(t *testing.T) {
 	}
 }
 
-// TestR2P6Sec3320KeepsAcknowledged: review II, R2-P6-sec-3320 — a
-// Sigma2_Resume the initiator acknowledged keeps its session; nor is a
-// session that closed before the give-up closed again by its id.
+// TestR2P6Sec3320KeepsAcknowledged: a Sigma2_Resume the initiator
+// acknowledged keeps its session; nor is a session that closed before
+// the give-up closed again by its id.
 func TestR2P6Sec3320KeepsAcknowledged(t *testing.T) {
 	t.Parallel()
 	t.Run("acknowledged", func(t *testing.T) {
@@ -165,13 +165,12 @@ func TestResumeOfAHostWithoutCompletionLeavesNoWait(t *testing.T) {
 	}
 }
 
-// TestR2P6Sec3320Ends: review II, R2-P6-sec-3320 — the other ends of a
-// Sigma2_Resume the initiator did not acknowledge: its time on the
-// unsecured session running out, its send failing, and its handshake ended
-// from outside (the provider letting the adapter go) each close the
-// installed session; an entry that lost its place in the retransmit table
-// to newer ones closes nothing — its datagram went out and the
-// acknowledgement may still come.
+// TestR2P6Sec3320Ends: the other ends of a Sigma2_Resume the initiator did
+// not acknowledge: its time on the unsecured session running out, its send
+// failing, and its handshake ended from outside (the provider letting the
+// adapter go) each close the installed session; an entry that lost its
+// place in the retransmit table to newer ones closes nothing — its
+// datagram went out and the acknowledgement may still come.
 func TestR2P6Sec3320Ends(t *testing.T) {
 	t.Parallel()
 	resumed := func(t *testing.T) *resumeRig {

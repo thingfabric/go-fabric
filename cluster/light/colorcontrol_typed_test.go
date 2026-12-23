@@ -148,7 +148,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 		t.Errorf("the veto saw %v; Options %v", seen, s.Get(context.Background()).Options)
 	}
 	// A write of the held value (Options 0) calls no veto and changes
-	// nothing (R2-P5-apispec-02).
+	// nothing.
 	if changedIDs, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(0)); err != nil || (len(changedIDs) > 0) || len(seen) != 1 {
 		t.Errorf("held Options: changed %v err %v; the veto saw %v", (len(changedIDs) > 0), err, seen)
 	}

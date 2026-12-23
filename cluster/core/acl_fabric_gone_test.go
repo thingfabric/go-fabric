@@ -21,8 +21,7 @@ import (
 )
 
 // An Acl or Extension write whose fabric was removed while the write was
-// on its way is refused and stores nothing (review II, R2-P6-store-1010,
-// N4-notesE-1).
+// on its way is refused and stores nothing.
 func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -71,8 +70,7 @@ func (s *extLoadFailStore) GetSetting(ctx context.Context, key mstore.SettingKey
 // A fabric whose stored Extension could not be read refuses its Extension
 // write while the value still cannot be read, so the stored value is never
 // overwritten unseen; the write reads it again first, so a store that
-// recovered takes it; another fabric writes as before (review II,
-// R2-P6-err-1016).
+// recovered takes it; another fabric writes as before.
 func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -117,7 +115,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 
 // A fabric whose row is still pending — after AddNOC, before
 // CommissioningComplete — is held: the commissioner's Acl and Extension
-// writes inside the fail-safe are stored (review II, R2-P6-store-1010).
+// writes inside the fail-safe are stored.
 func TestACLWriteOfAPendingFabricIsStored(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

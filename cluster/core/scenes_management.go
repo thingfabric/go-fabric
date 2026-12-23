@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts (matter.js) — the protocol fixes its steps.
+
 package core
 
 import (
@@ -32,7 +34,8 @@ import (
 // min((SceneTableSize-1)/2, 253), a scene's group must be 0 or a group with
 // a GroupKeyMap entry on the fabric, StoreScene captures the scene-able
 // ("S" quality) attributes of the endpoint's other clusters, RecallScene
-// applies them through those clusters' commands. The cluster servers are
+// applies them through those servers' own apply functions, or their
+// commands for a server without one. The cluster servers are
 // rebuilt per dispatch, so the table lives in a ScenesState the endpoint
 // keeps.
 
@@ -200,8 +203,7 @@ func (st *ScenesState) logger() *slog.Logger {
 
 // scenesPending is a consequence waiting for the table to load. It replaces
 // the earlier ones its key makes redundant ([scenesKey.replaces]), so
-// repeated consequences while the load fails do not grow the list (review
-// II, R2-P6-store-1202, R4-bound-4153).
+// repeated consequences while the load fails do not grow the list.
 type scenesPending struct {
 	key   scenesKey
 	apply func()
@@ -297,7 +299,7 @@ func LoadScenesState(data []byte, cfg ScenesStateConfig) (*ScenesState, error) {
 // dropped, the entries beyond SceneTableSize too, and a name longer than
 // 16 bytes in UTF-8 is cut to it between two runes — a name stored while
 // the bound counted UTF-16 units can be longer. What it drops or cuts is
-// logged (review II, R2-P6-store-1212). The cut mirrors matter.js
+// logged. The cut mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
 // effbe2151 (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
 func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
@@ -335,12 +337,12 @@ func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 
 // ensureLoaded loads the stored table when the state is not loaded; nil
 // reports it loaded. A load the store refuses returns its cause wrapped
-// in errScenesNotLoaded, logged once per failed load (review #115). A
-// stored table that does not decode loads as empty, with a warning: the
-// next change replaces it, and the loss is otherwise invisible. The
-// consequences that reached the unloaded table are applied to the loaded
-// one and stored; a store that refuses them is logged and owed (dirty).
-// Caller holds mu.
+// in errScenesNotLoaded, logged once per failed load. A stored table
+// that does not decode loads as empty, with a warning: the next change
+// replaces it, and the loss is otherwise invisible. The consequences
+// that reached the unloaded table are applied to the loaded one and
+// stored; a store that refuses them is logged and owed (dirty). Caller
+// holds mu.
 func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 	if st.loaded {
 		return nil
@@ -402,7 +404,7 @@ func (st *ScenesState) entry(fabric datatype.FabricIndex, r sceneRef) (e SceneEn
 }
 
 // isLoaded reports whether the table is loaded, without loading it: the
-// read path's view, which does no store I/O (review #116).
+// read path's view, which does no store I/O.
 func (st *ScenesState) isLoaded() bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -454,7 +456,7 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoSt
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
 // asserts. When one fabric adds or removes, the others' capacity moves
-// (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
+// (ScenesManagementServer.ts:1035-1042 #updateRemainingCapacities), which [ScenesState.update]
 // reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)
@@ -492,7 +494,7 @@ func (st *ScenesState) storeOwing(ctx context.Context) error {
 // it valid — and answers FAILURE. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
 // at effbe2151: an error that is no status error answers FAILURE and is
-// logged at error level (review #115). Caller holds mu.
+// logged at error level. Caller holds mu.
 func (st *ScenesState) command(ctx context.Context, fabric datatype.FabricIndex, mutate func() (status contract.Status, changed bool)) contract.Status {
 	if err := st.ensureLoaded(ctx); err != nil {
 		return contract.StatusFailure
@@ -592,7 +594,7 @@ func (st *ScenesState) activate(fabric datatype.FabricIndex, r sceneRef) {
 // recall applies the values without mu, and a RemoveScene, RemoveAllScenes
 // or fabric removal that landed meanwhile already invalidated the scene,
 // which is not made current and valid again for a scene the table no
-// longer holds (review II, R2-C2-conc-1205). Caller holds mu.
+// longer holds. Caller holds mu.
 func (st *ScenesState) activateIfHeld(fabric datatype.FabricIndex, r sceneRef) {
 	if st.indexOf(fabric, r) != -1 {
 		st.activate(fabric, r)
@@ -659,7 +661,7 @@ func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) error {
 
 // forgetFabric is ForgetFabric with ctx for the store. The current scene
 // goes at once, also while the scenes wait for the load: Fabrics lists the
-// fabrics that have one (review II, R4-store-4154).
+// fabrics that have one.
 func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) (err error) {
 	st.update(ctx, func() {
 		err = st.consequence(ctx, scenesKey{kind: scenesRemoveFabric, fabric: fabric}, func() bool {
@@ -677,9 +679,9 @@ func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricI
 // ascending.
 //
 // A table not loaded yet is loaded first, so the node's reconcile of a
-// fabric removed while the endpoint was away sees the stored fabrics
-// (review II, R2-P6-store-1212); while the store refuses the load, only
-// the fabrics with a current scene are listed.
+// fabric removed while the endpoint was away sees the stored fabrics;
+// while the store refuses the load, only the fabrics with a current
+// scene are listed.
 func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -693,8 +695,8 @@ func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 func (st *ScenesState) InvalidateCurrentScene() {
 	// No request reaches here: the scenes port of the OnOff, LevelControl
 	// and ColorControl servers is a module-to-module seam without a
-	// context (concept v15 §C, B-int); the bridge's hook gives the host
-	// the run's values for it (hostcall.NoRequest).
+	// context; the bridge's hook gives the host the run's values for it
+	// (hostcall.NoRequest).
 	ctx := hostcall.NoRequest()
 	st.update(ctx, func() { st.valid = 0 })
 }
@@ -712,8 +714,7 @@ type ScenesConfig struct {
 	// ListFabrics lists the node's fabrics, for FabricSceneInfo. An error
 	// answers the FabricSceneInfo read FAILURE, as a scene table the store
 	// cannot load does: a fabric list that cannot be read is not a node
-	// without fabrics (R2-C2-err-0455, decision 527). Nil serves the
-	// accessing fabric's entry alone.
+	// without fabrics. Nil serves the accessing fabric's entry alone.
 	ListFabrics func(ctx context.Context) ([]datatype.FabricIndex, error)
 }
 
@@ -772,8 +773,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 	// kept and stored with the next change. The existing entry is looked
 	// up when the change applies — on the loaded table, also when the
 	// change waited for the load — never on a table not loaded yet, where
-	// it would be missed and a second (fabric, 0, 0) entry appended
-	// (review II, R2-P6-store-1202).
+	// it would be missed and a second (fabric, 0, 0) entry appended.
 	st.update(ctx, func() {
 		err := st.consequence(ctx, scenesKey{kind: scenesStoreGlobal, fabric: fabricIndex}, func() bool {
 			entry := SceneEntry{FabricIndex: fabricIndex, GroupID: globalScene.group, SceneID: globalScene.scene, Name: scenesGlobalSceneName}
@@ -796,7 +796,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
 	// The table is loaded first: on one nothing has loaded since start the
-	// stored global scene would be missed (review II, R2-P6-store-1203).
+	// stored global scene would be missed.
 	if err := st.loadReporting(ctx); err != nil {
 		st.logger().WarnContext(ctx, "core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
 			"fabric", fabricIndex, "err", err)
@@ -838,7 +838,7 @@ func (s *ScenesManagement) OnAttributeChange(cb func(ctx context.Context, change
 // reaches a table not loaded yet is applied once it loads. Either returns
 // the error (contract.FabricScopedState: the persistence was not
 // updated); the fabric's removal goes on, its caller logs it and the next
-// reconcile drops what a restart restored (review #115).
+// reconcile drops what a restart restored.
 func (s *ScenesManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return s.cfg.State.forgetFabric(ctx, fabricIndex)
 }
@@ -848,9 +848,9 @@ func (s *ScenesManagement) MatterDropFabric(ctx context.Context, fabricIndex dat
 var errScenesNotLoaded = errors.New("core: ScenesManagement: the store did not load the scene table")
 
 // MatterStart implements [contract.Lifecycle]: it loads the stored
-// table, so a read answers from memory (review #116). A table the store
-// refuses stays unloaded — a read fails, a command loads it again — and
-// MatterStart returns the store's refusal wrapped in errScenesNotLoaded.
+// table, so a read answers from memory. A table the store refuses stays
+// unloaded — a read fails, a command loads it again — and MatterStart
+// returns the store's refusal wrapped in errScenesNotLoaded.
 func (s *ScenesManagement) MatterStart(ctx context.Context) error {
 	return s.cfg.State.ready(ctx)
 }
@@ -885,14 +885,12 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		defer st.mu.Unlock()
 		return st.tableSize, true
 	case scenesAttrFabricSceneInfo:
-		// The read does no store I/O (review #116): the table is loaded
-		// when the server starts ([ScenesManagement.MatterStart]) and
-		// before a command needs it. One the store still refuses fails
-		// the read and stays unloaded — answered
-		// FAILURE on a request (MatterRead's (nil, false) for a
-		// fabric-scoped attribute), not SceneCount 0 with the whole capacity free, which
-		// the commands' FAILURE would contradict. Mirrors connectedhomeip
-		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
+		// The read does no store I/O: the table is loaded when the server starts
+		// ([ScenesManagement.MatterStart]) and before a command needs it. One the store still
+		// refuses fails the read and stays unloaded — answered FAILURE on a request
+		// (MatterRead's (nil, false) for a fabric-scoped attribute), not SceneCount 0 with
+		// the whole capacity free, which the commands' FAILURE would contradict. Mirrors
+		// connectedhomeip src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
 		// at 043d5633 (the FabricSceneInfo encoder returns the scene
 		// table's GetRemainingCapacity error) and
 		// src/app/storage/FabricTableImpl.ipp:578-581, FabricTableImpl.ipp:596-597 (a storage
@@ -904,18 +902,17 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		subject := contract.SubjectOf(ctx)
 		fabric, filtered, _ := subject.FabricView()
 		// Every fabric of the node has an entry, also one that never
-		// stored a scene. matter.js holds
-		// one for each fabric known when the server initialises and adds
-		// one only when a fabric's scene count is updated
-		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
-		// :1009-1029 #updateFabricSceneInfoCountsForFabric at effbe2151;
-		// a read creates none), so a fabric commissioned after start
-		// reads an empty list until its first scene or a restart. This
-		// module serves the entry from the start, on purpose (the
-		// by_design entry for FabricSceneInfo). Without the fabric list
-		// the accessing fabric still sees its own entry (W3-clucore-14). A
+		// stored a scene. matter.js holds one for each fabric known when the
+		// server initialises and adds one only when a fabric's scene count is
+		// updated (ScenesManagementServer.ts:984-1005
+		// #initializeFabricSceneInfo, :1009-1029
+		// #updateFabricSceneInfoCountsForFabric at effbe2151; a read creates
+		// none), so a fabric commissioned after start reads an empty list until
+		// its first scene or a restart. This module serves the entry from the
+		// start, on purpose (the by_design entry for FabricSceneInfo). Without
+		// the fabric list the accessing fabric still sees its own entry. A
 		// fabric list the port cannot read fails the read, as the unloaded
-		// table above does (R2-C2-err-0455).
+		// table above does.
 		var fabrics []datatype.FabricIndex
 		switch {
 		case s.cfg.ListFabrics != nil:
@@ -1021,10 +1018,10 @@ type sceneCommand struct {
 
 // command decodes fields, the generated request of cmdID by value or by
 // pointer; any other payload is INVALID_COMMAND. AddScene reads through its
-// definition too (review of PR A, R4): a value tag a pair carries twice
-// decodes to its last value, one value, as matter.js and connectedhomeip
-// accept it (notes/parity/by_design.md,
-// BD-Matter-Commissioning-HandDecoders, closed).
+// definition too: a value tag a pair carries twice decodes to its last
+// value, one value, as matter.js and connectedhomeip accept it
+// (notes/parity/by_design.md, BD-Matter-Commissioning-HandDecoders,
+// closed).
 func (s *ScenesManagement) command(ctx context.Context, fabric datatype.FabricIndex, cmdID datatype.CommandID, fields any) (sceneCommand, error) {
 	answers := func(run func() any, groups ...datatype.GroupID) sceneCommand {
 		return sceneCommand{groups, func() (any, error) { return run(), nil }}

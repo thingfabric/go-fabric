@@ -4,20 +4,19 @@
 # test (TestLiveOTBR) against it: the probe, an activation of chip's test
 # dataset that attaches, the diagnostics, the revert.
 #
-# Manual and weekly, like ble-virtual.yml (the weekly run since W6-test-12;
-# a scheduled run builds ot-br-posix main): the build takes long and is
-# unverified until a dispatched run has passed (ADR 0027: "that the simulation RCP runs
-# on the ubuntu-24.04 runner"). The steps are script/otbr-virtual-test.sh,
-# the same as `make otbr-virtual-test` locally.
+# Manual and weekly, like ble-virtual.yml (the weekly run; a scheduled run builds
+# ot-br-posix main): the build takes long and is unverified until a dispatched run has
+# passed (ADR 0027: "that the simulation RCP runs on the ubuntu-24.04 runner"). The
+# steps are script/otbr-virtual-test.sh, the same as `make otbr-virtual-test` locally.
 #
 # thread-families runs the certification families of the thread group
 # (TBRM, DGTHREAD, THNETDIR; .github/workflows/chiptool.yml's `groups`
 # names them and never runs them itself) against the reference daemon's
 # --otbr endpoint on a second agent (OTBR_SERVE=1). It is armed by the
-# repository variable OTBR_THREAD_FAMILIES=armed, which the owner sets
-# after the first green otbr-virtual run (phase 34, owner decision
-# 2026-11-04); an agent that does not come up is the ENVIRONMENT (the
-# script's exit 2), reported as a warning and no defect.
+# repository variable OTBR_THREAD_FAMILIES=armed, to be set
+# after the first green otbr-virtual run; an agent that does not come
+# up is the ENVIRONMENT (the script's exit 2), reported as a warning
+# and no defect.
 name: otbr-virtual
 
 on:

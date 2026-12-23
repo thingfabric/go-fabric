@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -71,12 +71,11 @@ func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
 // Write to the member endpoints, keeps the socket in the multicast groups
-// that have a member endpoint,
-// reports GroupKeyManagement.GroupTable changes to subscribers, and hands
-// a removed fabric to g. Pass the *groups.Manager GroupKeyManagement was
-// configured with. nil reverts to the noop, which drops every group
-// message — fails closed, and silently, since a group message is never
-// answered. Mirrors matter.js ServerNetworkRuntime installing
+// that have a member endpoint, reports GroupKeyManagement.GroupTable changes to
+// subscribers, and hands a removed fabric to g. Pass the *groups.Manager
+// GroupKeyManagement was configured with. nil reverts to the noop, which drops
+// every group message — fails closed, and silently, since a group message is
+// never answered. Mirrors matter.js ServerNetworkRuntime installing
 // ServerGroupNetworking and the session manager's group-session path.
 func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 	if g == nil {
@@ -192,9 +191,8 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerR
 		return nil
 	}
 	// groups.Manager.Decode returns only a message whose protocol header
-	// parses (an unparsable one fails its candidate, review II,
-	// F-db021da0-35); the check stays for a GroupMessaging port of
-	// another make.
+	// parses (an unparsable one fails its candidate); the check stays for a
+	// GroupMessaging port of another make.
 	proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)
 	if err != nil {
 		return fmt.Errorf("group message: %w", err)
@@ -220,16 +218,16 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerR
 	}
 	// The message's Group subject: its fabric and group. A path naming
 	// another node writes nothing: this node's id on the group's fabric, as
-	// the unicast write states it (review II, R2-P4-imwrite-02).
+	// the unicast write states it.
 	subject := contract.Subject{
 		AuthMode:    datatype.AuthModeGroup,
 		Fabric:      msg.FabricIndex,
 		Group:       contract.GroupSubject{GroupID: msg.GroupID, HasValidMapping: msg.HasValidMapping, Endpoints: msg.Endpoints},
 		LocalNodeID: msg.LocalNodeID,
 	}
-	// A group request served is a server span as a unicast one is
-	// (concept v16 §E), begun before the decode and ended with the
-	// request; without a tracer this is a nil check.
+	// A group request served is a server span as a unicast one is, begun
+	// before the decode and ended with the request; without a tracer this
+	// is a nil check.
 	if b.obs.tracer.Load() != nil {
 		return b.serveGroupTraced(ctx, msg, proto, bodyOffset, srcIP, src, port, dispatcher, subject)
 	}
@@ -372,8 +370,8 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // reaches, as a unicast invoke runs ([Bridge.snapshotInvokedClusters],
 // [Bridge.reportInvokeChanges]): a change its servers make without a
 // notification of their own advances the cluster's DataVersion and reaches
-// the subscribers (R2-P6-par-0401) — matter.js runs a group invoke per
-// endpoint through the same command and commit as a concrete one
+// the subscribers — matter.js runs a group invoke per endpoint through the
+// same command and commit as a concrete one
 // (CommandInvokeResponse.ts:330-358, :493 at effbe2151).
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)

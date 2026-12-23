@@ -29,12 +29,12 @@ type owedJobA1 struct {
 	gate, ran chan struct{}
 }
 
-// TestOwedFabricEventAckIsBoundToItsDeliveryA1 (R5-err-5201): two
-// run-time rollbacks of one fabric's UpdateNOC, delivered through the
-// node facade's slot, whose queue still holds the first delivery's hooks
-// when the second rollback lands: the first delivery's acknowledgement
-// removes its own owed event only, and the second stays owed until the
-// second delivery's hooks ran.
+// TestOwedFabricEventAckIsBoundToItsDeliveryA1: two run-time rollbacks
+// of one fabric's UpdateNOC, delivered through the node facade's slot,
+// whose queue still holds the first delivery's hooks when the second
+// rollback lands: the first delivery's acknowledgement removes its own
+// owed event only, and the second stays owed until the second delivery's
+// hooks ran.
 func TestOwedFabricEventAckIsBoundToItsDeliveryA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

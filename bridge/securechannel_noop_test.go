@@ -171,7 +171,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 
 // TestSigma3WithoutABegunRecordAsksNoProvider: a Sigma3 on a key no Sigma1
 // began reaches no handler — the provider is not asked for one — and is
-// answered with nothing (review II, R2-P4-nw-01).
+// answered with nothing.
 func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

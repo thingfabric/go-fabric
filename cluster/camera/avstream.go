@@ -3,6 +3,8 @@
 
 // Structure: parallel to src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
 
+// Structure: parallel to examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package camera
 
 import (
@@ -217,10 +219,10 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 // kMaxSpeakerLevel, kMaxMicrophoneLevel).
 const maxAudioLevel = uint8(254)
 
-// chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:
-// 446-484 for the InitArguments, :401-427 for the DefaultAttributeValues)
-// of the attributes whose definition names no default; a definition's default
-// (matter.js's model) stands where it names one.
+// chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:429-494,
+// InitArguments, and :401-427, DefaultAttributeValues) of the attributes whose
+// definition names no default; a definition's default (matter.js's model)
+// stands where it names one.
 func chipDefaults() map[datatype.AttributeID]any {
 	all := map[datatype.AttributeID]any{
 		csdef.AttrMaxConcurrentEncoders:            uint8(0),
@@ -455,12 +457,11 @@ type streamKey struct {
 // the Deallocate's check (INVALID_IN_STATE, as the check answers): the
 // mark and the count are read under pub and mu, so no increment slips in
 // between, nor lands after the read. The returned function clears the mark once the port answered
-// and the table changed or not (review II, appinfra round 2: the
-// reference-count race of R2-P6-conc-1609).
+// and the table changed or not.
 func (a *AvStream) leave(key streamKey) (func(), error) {
 	// pub first: an increment still publishing is not in the state until its
 	// change lands, so the count is read only after it (op → pub → mu, the
-	// order of serial and change; review II, appinfra round 4).
+	// order of serial and change).
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -502,8 +503,8 @@ func (a *AvStream) table() kept[avStreamState] {
 // commit was refused (cause, the command's FAILURE) and returns that
 // FAILURE: without it the port's stream or zone would run on with no table
 // entry, and a controller's Deallocate or RemoveZone would answer
-// NOT_FOUND (R2-C2-err-1602). A reused stream is not undone, as the table
-// still holds it. The port's error, if any, joins the FAILURE's message.
+// NOT_FOUND. A reused stream is not undone, as the table still holds it.
+// The port's error, if any, joins the FAILURE's message.
 func undoAtPort(cause error, undo func() error) error {
 	if err := undo(); err != nil {
 		return spec.Errorf(contract.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
@@ -649,8 +650,7 @@ func (a *AvStream) SetAttributes(ctx context.Context, patch specserver.Patch) er
 // is set. A Viewport the rule refuses — kept by a release that took it, or
 // for another sensor — is passed over and the configured one stays, as in
 // connectedhomeip (CameraAVStreamManagementCluster.cpp:1482-1505 at
-// 043d5633).
-// ctx is the host's, entered as [AvStream.SetAttributes] enters it.
+// 043d5633). ctx is the host's, entered as [AvStream.SetAttributes] enters it.
 func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
@@ -1515,10 +1515,10 @@ func (a *AvStream) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] AvStream wraps, whose lifecycle a type assertion on AvStream
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (a *AvStream) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] AvStream wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (a *AvStream) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

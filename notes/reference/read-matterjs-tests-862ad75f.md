@@ -2,7 +2,6 @@
 
 Source: `git -C ../matter.js show 862ad75f:packages/<path>`; line numbers after a describe name or import are lines in that file. Candidate Go tests: case-insensitive substring grep over all `*_test.go` in go-fabric, first hit line per file, up to three files, first pattern from the list that hits (file stem, stem without Server/Behavior/Client suffix, behaviors/<dir> camel-cased, words of the first two describe names). Go-side line numbers are working-tree lines on branch m2/phase-14-pin.
 
-
 ## node/test/behavior
 
 | file | lines | describe | imports (#/@matter, line) | candidate Go tests |

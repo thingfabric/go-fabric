@@ -49,9 +49,8 @@ type TCPConfig struct {
 	// SessionParameters.assertMaxTcpMessageSize
 	// (packages/node/src/behavior/system/network/NetworkServer.ts:276-291,
 	// packages/protocol/src/session/SessionParameters.ts:128-137 at
-	// effbe2151; review II, R2-P6-par-3209), except that matter.js defaults
-	// an absent value and refuses an explicit 0 (:131); here zero is the
-	// absent value.
+	// effbe2151), except that matter.js defaults an absent value and
+	// refuses an explicit 0 (:131); here zero is the absent value.
 	MaxMessageSize int
 }
 
@@ -78,9 +77,8 @@ func (t TCPConfig) validMessageSize() bool {
 
 // defaultMaxInboundTCPConnections is the controller's default total bound
 // on inbound TCP connections: the bound on its inbound unsecured sessions
-// (client/exchange/manager.go:949, maxInboundUnsecuredSessions = 256),
-// owner decision 56 (review II). The device's default is the smaller
-// tcp.MaxInboundConnections.
+// (client/exchange/manager.go:948, maxInboundUnsecuredSessions = 256).
+// The device's default is the smaller tcp.MaxInboundConnections.
 const defaultMaxInboundTCPConnections = 256
 
 // maxInboundConnections is the listener's total bound t selects: the
@@ -156,7 +154,7 @@ var retryAddr = portbind.RetryAddr
 // ServerNode.ts:130-132): the TCP transport listens on the UDP
 // interface's port, and when that port is taken for TCP and was
 // auto-assigned the UDP socket is closed and the pair is bound again
-// (matter.js closes its UDP interfaces, :224-227; the TCP listener that
+// (matter.js closes its UDP interfaces, ServerNetworkRuntime.ts:224-227; the TCP listener that
 // failed was never open), up to maxPortAssignmentRetries times. A socket the host gave is not
 // replaced: its port is the host's choice, as a configured one is.
 // "Taken" is portbind.Taken, shared with the bridge's openTransports: the
@@ -233,8 +231,7 @@ func (c *Controller) serveTCP(ctx context.Context, l *tcp.Listener) {
 	go func() {
 		defer close(served)
 		// Serve retries a failed accept and returns nil on its close, so
-		// an error means TCP is not served: the host must see it (review
-		// II, R2-P3-ctl-lan-04).
+		// an error means TCP is not served: the host must see it.
 		if err := l.Serve(serveCtx, inboundTCPHandler(mgr), nil); err != nil {
 			c.log.WarnContext(serveCtx, "matter.tcp.serve.exit", slog.Any("err", err))
 		}
@@ -248,10 +245,9 @@ func (c *Controller) serveTCP(ctx context.Context, l *tcp.Listener) {
 // connection it arrived on is noted as session traffic
 // ([tcp.Conn.NoteSessionTraffic]), as the bridge notes its sessions'
 // messages, so the listener keeps the place of a connection by its
-// sessions' messages and not by any frame (review II, N3-finnet-4). A
-// session is bound to a connection once it was established over it; a
-// frame on that connection comes from the peer the session authenticated,
-// whose connection it is.
+// sessions' messages and not by any frame. A session is bound to a
+// connection once it was established over it; a frame on that connection
+// comes from the peer the session authenticated, whose connection it is.
 func inboundTCPHandler(mgr *exchange.Manager) tcp.Handler {
 	return func(conn *tcp.Conn, msg []byte, _ func()) {
 		mgr.HandleChannelMessage(conn, msg)

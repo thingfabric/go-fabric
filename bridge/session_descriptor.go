@@ -112,8 +112,8 @@ func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route peer
 // unsecured channel) and for a session without a fabric (a PASE session
 // before AddNOC), and [endpointpkg.FabricIndexUnresolvable] when the
 // lookup has no working resolver or does not know the session — "not
-// known", which the ACL gates deny (review 2026-11 W2-sec-03), never the
-// "before AddNOC" that fabric 0 would claim.
+// known", which the ACL gates deny, never the "before AddNOC" that
+// fabric 0 would claim.
 func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.FabricIndex {
 	if sessionID == 0 {
 		return 0

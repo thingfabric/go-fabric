@@ -55,9 +55,9 @@ const revocationTimeout = 3 * time.Second
 // lists an issuer's distribution points without a bound of its own, and
 // each download costs a connection and up to maxCRLSize. matter.js starts
 // them all at once (Promise.allSettled over crlPoints,
-// DclCertificateService.ts:1587-1593 at effbe2151) under no total bound
-// (review II, R2-P3-net-05). A lookup the bound cuts short is incomplete:
-// not cached, its CRLs that did arrive still count.
+// DclCertificateService.ts:1587-1593 at effbe2151) under no total bound.
+// A lookup the bound cuts short is incomplete: not cached, its CRLs that
+// did arrive still count.
 const (
 	maxConcurrentCRLDownloads = 4
 	revocationLookupTimeout   = 10 * time.Second
@@ -67,12 +67,12 @@ const (
 // of the points the ledger lists for one issuer. The ledger's answer
 // admits about 10⁵ points within its body bound; past this number the
 // rest are not used and the lookup counts as incomplete — not cached (so
-// each lookup costs the bound's downloads again), logged once (review II,
-// R2-P6-bound-1905; an Ahead-of-matter.js row: matter.js downloads every
-// point, DclCertificateService.ts:1575-1579, :1587-1596 at effbe2151). The
-// value 64 is this module's judgement, not a measured figure: the revocations
-// of one issuer can be spread over more than one CRL (§6.2.4.1), and 64 is
-// meant to sit above any such split.
+// each lookup costs the bound's downloads again), logged once (an
+// Ahead-of-matter.js row: matter.js downloads every point,
+// DclCertificateService.ts:1575-1579, :1587-1596 at effbe2151). The value 64
+// is this module's judgement, not a measured figure: the revocations of one
+// issuer can be spread over more than one CRL (§6.2.4.1), and 64 is meant to
+// sit above any such split.
 const maxCRLPointsPerIssuer = 64
 
 // serialSet is a set of certificate serial numbers: a CRL's by the content
@@ -189,8 +189,7 @@ func newRevocationCache(s *CertificateStore) *revocationCache {
 
 // get is the lookup of akid. Every entry unused for the hour goes at each
 // call, not only one asked again, so an authority never asked again does
-// not keep its lookup for the life of the store (review II,
-// R2-P6-bound-1904).
+// not keep its lookup for the life of the store.
 func (c *revocationCache) get(ctx context.Context, akid string) (revocationLookup, error) {
 	now := c.clock.Now()
 	c.mu.Lock()
@@ -242,10 +241,9 @@ func (c *revocationCache) close() {
 // list serial (the DER INTEGER content) under the issuer whose Name has the DER
 // issuer, or under any with a nil one. An offline store, or a lookup that failed, reports not
 // revoked; a lookup that was incomplete is not kept. A ctx that has ended is
-// an error, never "not revoked" (E7): the lookup, shared by every caller
-// asking for akid meanwhile, runs bounded by revocationLookupTimeout but
-// detached from this caller's cancellation, and the caller's ctx is checked
-// after it.
+// an error, never "not revoked": the lookup, shared by every caller asking for akid
+// meanwhile, runs bounded by revocationLookupTimeout but detached from this caller's
+// cancellation, and the caller's ctx is checked after it.
 func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -440,7 +438,7 @@ const maxCRLSize = 1 << 20
 // effbe2151): a client error is a rejection; statuses of 500 and above, 408
 // and 429 are transient. The point's URL may be http or https: matter.js
 // fetches it without a scheme check (DclCertificateService.ts:1639-1641), and
-// the schema text it carries names both schemes, one of which a URL SHALL use
+// the schema text it carries allows both schemes for the URL
 // (Core §11.23.11.8;
 // packages/types/src/dcl/device-attestation-revocation.ts:98-101 at
 // effbe2151); either way the destination is guarded

@@ -33,9 +33,9 @@ const (
 	// maxSightings bounds the peripherals the central remembers, as
 	// controller/ble's scanner bounds its records (maxScannerRecords): a
 	// peripheral in a proxy's range advertises from as many addresses as
-	// it likes, and a proxy reports what it wants (R2-P6-bound-2003). At
-	// the bound the reports older than sightingFreshness go, then the
-	// oldest down to three quarters of it.
+	// it likes, and a proxy reports what it wants. At the bound the reports
+	// older than sightingFreshness go, then the oldest down to three
+	// quarters of it.
 	maxSightings = 8192
 )
 
@@ -117,7 +117,7 @@ type Central struct {
 	// aliases are the discovered names whose connection stated the MAC of
 	// a device the set holds, by instance name: not dialled again, and
 	// taking no room, while that device stays in the set at an unchanged
-	// config_hash (review II, R3-bound-3302).
+	// config_hash.
 	aliases map[string]alias
 	// capped are the names left out at the bound, logged once each.
 	capped map[string]bool
@@ -130,7 +130,7 @@ type Central struct {
 	// holds are the addresses a Connect reserved, through whichever
 	// proxy: reserved before the proxy is chosen, so a second Connect
 	// for the address through another proxy is refused while the first
-	// is in progress or up (decision 675).
+	// is in progress or up.
 	holds map[uint64]*addrHold
 }
 
@@ -296,8 +296,8 @@ func (c *Central) proxyList() []*proxy {
 
 // Close disconnects from every proxy; the connections through them are
 // gone. It returns once no discovery callback and no C2 handler runs, and
-// none starts after it (R2-P6-conc-2011) — so neither may call Close: it
-// would wait for itself.
+// none starts after it — so neither may call Close: it would wait for
+// itself.
 func (c *Central) Close() error {
 	c.cancel()
 	c.wg.Wait()
@@ -415,7 +415,7 @@ func (c *Central) shedSightingsLocked() {
 	for _, x := range all[:len(all)-keep] {
 		delete(c.sightings, x.addr)
 	}
-	c.log.Debug("ble.esphome.sightings_shed", slog.Int("count", keep), slog.Int("max", maxSightings))
+	c.log.Debug("ble.esphome.sightings_shed", slog.Int("count", len(all)-keep), slog.Int("max", maxSightings))
 }
 
 // forgetProxy drops a proxy's reports when its connection ends: a

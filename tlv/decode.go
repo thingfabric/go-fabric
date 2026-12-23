@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package tlv
 
@@ -309,7 +309,7 @@ func (d *Decoder) need(n int) error {
 //
 // Returns nil when buf parses cleanly under the strict rules. Used
 // by [im.WireRoundTripGuard]-style tests + by north-bound code that
-// wants to refuse self-produced bytes Apple would silently drop.
+// wants to refuse self-produced bytes a chip reader would refuse.
 func Validate(buf []byte) error {
 	d := NewDecoder(buf)
 	containers := make([]ElementType, 0, 8)

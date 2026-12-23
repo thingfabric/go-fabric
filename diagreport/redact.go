@@ -17,17 +17,17 @@ import (
 	"time"
 )
 
-// Public is r as fit for a public issue (concept v14 §D.3): every
-// identifier that points at a home or a person replaced by a hash stable
-// within the report — IP addresses keep their class, so "link-local" or
-// "global" stays readable — and what identifies nothing useful dropped:
-// interface MACs, the host name, the TXT keys DN and RI. Network names,
-// instance and host names, certificate subjects, serials and key ids,
-// node and fabric ids in log attributes are hashed; VID/PID stay. Free
-// text (errors, log messages, evidence) has every identifier the report
-// names replaced by the same hash, and any further IP or MAC address by
-// one of its own. Secrets are absent from both variants already; Public
-// removes the report's hash salt too. r is not changed.
+// Public is r as fit for a public issue: every identifier that points at
+// a home or a person replaced by a hash stable within the report — IP
+// addresses keep their class, so "link-local" or "global" stays readable
+// — and what identifies nothing useful dropped: interface MACs, the host
+// name, the TXT keys DN and RI. Network names, instance and host names,
+// certificate subjects, serials and key ids, node and fabric ids in log
+// attributes are hashed; VID/PID stay. Free text (errors, log messages,
+// evidence) has every identifier the report names replaced by the same
+// hash, and any further IP or MAC address by one of its own. Secrets are
+// absent from both variants already; Public removes the report's hash
+// salt too. r is not changed.
 func (r *Report) Public() *Report {
 	out := r.Clone()
 	if out.Variant == Public {
@@ -189,13 +189,12 @@ func (p *publicizer) commissionee(c *Commissionee) {
 	}
 }
 
-// reachability replaces a reachability body's identifiers (fact note §5
-// of notes/reads/2026-12-14-fact-reachability-report.md): node ids — the
-// peer's, a subscriber's, a remover's subject — and DNS-SD instance and
-// query names are hashed, a name as a whole (it is the compressed fabric
-// id and the node id), addresses keep their class and port. Session and
-// subscription ids, intervals, status codes, vendor ids and fabric
-// indexes stay.
+// reachability replaces a reachability body's identifiers: node ids —
+// the peer's, a subscriber's, a remover's subject — and DNS-SD instance
+// and query names are hashed, a name as a whole (it is the compressed
+// fabric id and the node id), addresses keep their class and port.
+// Session and subscription ids, intervals, status codes, vendor ids and
+// fabric indexes stay.
 func (p *publicizer) reachability(b *Reachability) {
 	b.NodeID = p.token("node", b.NodeID)
 	b.Instance = p.token("instance", b.Instance)

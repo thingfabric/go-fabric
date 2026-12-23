@@ -32,7 +32,7 @@ import (
 // TimeSynchronizationCluster.cpp:543-556 at 043d5633). It sets the system
 // clock; here the host clock is never touched: the node's UTC is the
 // server's clock plus an offset that SetUTCTime, the trusted time source
-// and the NTP fallback set, held in memory (owner decision 2026-11-06).
+// and the NTP fallback set, held in memory.
 
 // TimePeerReader reads attributes of a node of one of the node's fabrics
 // over a CASE session the node opens to it or already holds. It is

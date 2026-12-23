@@ -55,13 +55,13 @@ func (g *gatedMeter) registrations() int {
 	return g.live
 }
 
-// TestRewiringsRunOneAfterTheOther (review II, N4-rwsub-2): a re-wiring
-// that starts while another registers waits for it, so the change a
-// quieter path's throttle holds back survives both — the later wiring
-// takes up the path the earlier one parks — and the host's notifier holds
-// the listeners of one wiring, not of both. Before, the later wiring made
-// a fresh throttle, the earlier one parked the held change where nothing
-// took it up, and both wirings' listeners were registered meanwhile.
+// TestRewiringsRunOneAfterTheOther: a re-wiring that starts while another
+// registers waits for it, so the change a quieter path's throttle holds
+// back survives both — the later wiring takes up the path the earlier one
+// parks — and the host's notifier holds the listeners of one wiring, not
+// of both. Before, the later wiring made a fresh throttle, the earlier
+// one parked the held change where nothing took it up, and both wirings'
+// listeners were registered meanwhile.
 func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

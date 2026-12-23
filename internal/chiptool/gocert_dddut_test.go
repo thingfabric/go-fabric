@@ -88,7 +88,7 @@ func (d *dutRun) setup(th *goTH) error {
 
 // pair is the DUT's commission(target): with the registry's default
 // subscription, as matter.js's adapter commissions with autoSubscribe
-// (InProcessControllerAdapter.ts:3117-3128), and test devices' attestation
+// (InProcessControllerAdapter.ts:3116-3153), and test devices' attestation
 // accepted, as its judgeAttestation does without an attestation option
 // (:3186-3188).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
@@ -249,7 +249,7 @@ type offering struct {
 // parse is recordParse (tc-dd-support.ts:312-341): the DUT reads the payload — its own
 // parse, not the harness's — as the TH's discriminator and passcode, and,
 // for a leg, as offering the leg's capability over its flow
-// (offeringCheck :416-445).
+// (offeringCheck :416-446).
 func (d *dutRun) parse(th *goTH, payload string, o *offering) error {
 	p, err := gocontroller.ParsePairingCode(payload)
 	if err != nil {
@@ -599,8 +599,7 @@ const ddFlowSupport = "tc-dd-flow-support.ts"
 // payload's flow matters to it.
 //
 // Under --custom-flow 1 the daemon opens no commissioning window until the
-// app pipe's UserIntentCommissioningStart (examples/reference-bridge,
-// decision 96).
+// app pipe's UserIntentCommissioningStart (examples/reference-bridge).
 var ddUserIntentTHArgs = []string{"--custom-flow", "1"}
 
 // notCommissionable is recordNotCommissionable (tc-dd-support.ts:1330-1338).

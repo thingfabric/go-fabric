@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2024-2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -226,7 +226,7 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 
 // TestOTARequestorMatchesTheGeneratedDefinition holds the OTA requestor
 // against ota-software-update-requestor.element.ts: the four attributes,
-// AnnounceOTAProvider, and the three mandatory events (brief N).
+// AnnounceOTAProvider, and the three mandatory events.
 func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	r, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{
@@ -239,8 +239,8 @@ func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 	spectest.CheckServer(t, r, otadef.Definition, 0)
 }
 
-// The three node clusters of brief J hold their generated definitions
-// (matter.js power-source-configuration.element.ts,
+// The three node clusters hold their generated definitions (matter.js
+// power-source-configuration.element.ts,
 // ecosystem-information.element.ts, actions.element.ts); each matter.js
 // server is an empty subclass of its behavior.
 

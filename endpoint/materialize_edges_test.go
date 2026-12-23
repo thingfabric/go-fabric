@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -22,7 +22,7 @@ import (
 )
 
 // The edges of the bridged endpoint's materialisation that no other test
-// reaches (R2-P5-tmut-18 rest).
+// reaches.
 
 func bridgedInfoOf(t *testing.T, ep *Endpoint) *mattercore.BridgedDeviceBasicInformation {
 	t.Helper()
@@ -46,12 +46,12 @@ func descriptorOf(t *testing.T, ep *Endpoint) *mattercore.Descriptor {
 	return nil
 }
 
-// TestBridgedBasicInformationServesOnlyWhatTheHostStates (review E17,
-// finding 128, W2-D5a): without a statement of the host the bridged
-// endpoint serves no VendorName, VendorID, ProductName, ProductID or
-// ProductLabel — no node-wide fallback, no CSA test pair, nothing derived
-// from a host address — as matter.js's bridged server backfills uniqueId
-// alone; what the host states is served as stated.
+// TestBridgedBasicInformationServesOnlyWhatTheHostStates: without a
+// statement of the host the bridged endpoint serves no VendorName,
+// VendorID, ProductName, ProductID or ProductLabel — no node-wide
+// fallback, no CSA test pair, nothing derived from a host address — as
+// matter.js's bridged server backfills uniqueId alone; what the host
+// states is served as stated.
 func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 	t.Parallel()
 	ids := []datatype.AttributeID{0x0001, 0x0002, 0x0003, 0x0004, 0x000E} // VendorName, VendorID, ProductName, ProductID, ProductLabel

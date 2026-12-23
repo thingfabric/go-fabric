@@ -133,12 +133,11 @@ func TestRegisterMeasurementKindIsAnsweredByBothLookups(t *testing.T) {
 	}
 }
 
-// TestRegisterMeasurementKindClassIsStable holds review finding 30: the
-// class follows from the host's identifier alone — the documented
-// derivation, FNV-1a 32 of the identifier, low 30 bits, bit 30 set — so a
-// persisted class names the same kind whatever the registration order.
-// The expected value is computed here from the documentation, not read
-// back from the registry.
+// TestRegisterMeasurementKindClassIsStable: the class follows from the
+// host's identifier alone — the documented derivation, FNV-1a 32 of the
+// identifier, low 30 bits, bit 30 set — so a persisted class names the
+// same kind whatever the registration order. The expected value is
+// computed here from the documentation, not read back from the registry.
 func TestRegisterMeasurementKindClassIsStable(t *testing.T) {
 	t.Parallel()
 
@@ -152,9 +151,9 @@ func TestRegisterMeasurementKindClassIsStable(t *testing.T) {
 	}
 }
 
-// TestRegisterMeasurementKindRefusesADuplicateOrEmptyID holds review
-// finding 30: a second registration under one identifier and an empty
-// identifier are refused, and the refusal changes nothing.
+// TestRegisterMeasurementKindRefusesADuplicateOrEmptyID: a second
+// registration under one identifier and an empty identifier are
+// refused, and the refusal changes nothing.
 func TestRegisterMeasurementKindRefusesADuplicateOrEmptyID(t *testing.T) {
 	t.Parallel()
 

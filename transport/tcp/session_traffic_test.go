@@ -18,7 +18,7 @@ import (
 // by those notes alone, so a peer that keeps a session-carrying
 // connection's place by sending any frame now and then loses it once its
 // sessions are idle past idleGrace; a connection with no note keeps the
-// measure of every frame (review II, N3-finnet-4).
+// measure of every frame.
 func TestSessionTrafficIsTheIdleMeasureOnceNoted(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))
@@ -85,7 +85,7 @@ func acceptFromIP(t *testing.T, l *Listener, ipGroup, port int, handler Handler)
 // frames earn them no place: past sessionlessGrace from its accept a
 // connection that carried no session is reclaimable, whatever it sent, so
 // a newcomer takes the oldest of their places and the session-carrying
-// connection keeps its own (review II, N3-finnet-4, round 2).
+// connection keeps its own.
 func TestSessionlessConnectionsHoldNoPlaceByTheirFrames(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))
@@ -134,7 +134,7 @@ func TestSessionlessConnectionsHoldNoPlaceByTheirFrames(t *testing.T) {
 // as session traffic too — a connection whose sessions only send (a
 // subscription's reports) keeps its place at the total bound, and the one
 // quiet for idleGrace is reclaimed. A connection never noted earns nothing
-// by sending. R2-C2-bound-0201.
+// by sending.
 func TestSentMessagesOfANotedConnectionKeepItsPlace(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))
@@ -180,7 +180,7 @@ func TestSentMessagesOfANotedConnectionKeepItsPlace(t *testing.T) {
 // it), what the device sends there — replies to a peer's unsecured
 // handshake frames — no longer renews the connection's place; it is
 // reclaimed at the bound idleGrace after its last session traffic. A new
-// note of session traffic restores the renewal. R3-bound-3402.
+// note of session traffic restores the renewal.
 func TestSentMessagesAfterTheLastSessionEndedEarnNoPlace(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))

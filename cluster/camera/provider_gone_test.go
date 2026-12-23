@@ -38,11 +38,11 @@ func goneSessions(t *testing.T, p *camera.Provider) {
 	}
 }
 
-// TestProviderPeerGoneEndsThePeersSessions (#590 item 2, owner decision
-// 612): the port's EndSession runs once for each session of the pair,
-// they leave CurrentSessions; another peer's on the fabric and the same
-// node id's on another fabric stay. No End command reaches the requestor:
-// the peer is not reachable.
+// TestProviderPeerGoneEndsThePeersSessions (#590 item 2): the port's
+// EndSession runs once for each session of the pair, they leave
+// CurrentSessions; another peer's on the fabric and the same node id's on
+// another fabric stay. No End command reaches the requestor: the peer is
+// not reachable.
 func TestProviderPeerGoneEndsThePeersSessions(t *testing.T) {
 	t.Parallel()
 	p, m := newProvider(t, nil)
@@ -174,9 +174,9 @@ func TestProviderPeerGoneWaitsForACommandInFlight(t *testing.T) {
 	}
 }
 
-// TestProviderPeerGoneCheckFalseEndsNothing (owner decision 632): a check
-// that no longer holds ends nothing — no port call, every session stays —
-// and PeerGone reports it did not run.
+// TestProviderPeerGoneCheckFalseEndsNothing: a check that no longer holds
+// ends nothing — no port call, every session stays — and PeerGone reports
+// it did not run.
 func TestProviderPeerGoneCheckFalseEndsNothing(t *testing.T) {
 	t.Parallel()
 	p, m := newProvider(t, nil)
@@ -200,10 +200,10 @@ func TestProviderPeerGoneCheckFalseEndsNothing(t *testing.T) {
 	}
 }
 
-// TestProviderPeerGoneChecksUnderTheSerialisation (owner decision 632):
-// the check is asked only once the command in flight returned — under the
-// provider's serialisation, not before the wait — so evidence that
-// changed during the wait decides.
+// TestProviderPeerGoneChecksUnderTheSerialisation: the check is asked
+// only once the command in flight returned — under the provider's
+// serialisation, not before the wait — so evidence that changed during
+// the wait decides.
 func TestProviderPeerGoneChecksUnderTheSerialisation(t *testing.T) {
 	t.Parallel()
 	port := &blockingAnswerPort{mockProvider: &mockProvider{}, entered: make(chan struct{}), release: make(chan struct{})}
@@ -280,11 +280,10 @@ func waitGoroutineLocksIn(t *testing.T, header, fn string) {
 	t.Fatalf("%sdoes not wait for a lock in %s", header, fn)
 }
 
-// TestProviderPeerGoneWaitEndsWithItsContext (R5-conc-5301): PeerGone
-// waits for a command in flight only as long as its ctx lasts — a node's
-// Stop ends the wait of its peer-gone keeper — and a ctx ended before the
-// call ends nothing either: ran false, no error, no port call, every
-// session stays.
+// TestProviderPeerGoneWaitEndsWithItsContext: PeerGone waits for a
+// command in flight only as long as its ctx lasts — a node's Stop ends
+// the wait of its peer-gone keeper — and a ctx ended before the call ends
+// nothing either: ran false, no error, no port call, every session stays.
 func TestProviderPeerGoneWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	ended, cancel := context.WithCancel(context.Background())
@@ -373,10 +372,10 @@ func TestProviderPeerGoneWaitEndsWithItsContext(t *testing.T) {
 	}
 }
 
-// TestProviderEndLostPeerCountsTheEndedSessions (review II, R5-doc-5304):
-// EndLostPeer reports how many of the pair's sessions it ended — two for
-// a peer that held two, none for a pair that holds none, though both ran —
-// so a caller reports an end only when one happened.
+// TestProviderEndLostPeerCountsTheEndedSessions: EndLostPeer reports how
+// many of the pair's sessions it ended — two for a peer that held two,
+// none for a pair that holds none, though both ran — so a caller reports
+// an end only when one happened.
 func TestProviderEndLostPeerCountsTheEndedSessions(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
@@ -407,11 +406,10 @@ func (h *hookEndPort) EndSession(ctx context.Context, id uint16, reason wpdef.We
 	return h.mockProvider.EndSession(ctx, id, reason)
 }
 
-// TestProviderEndLostPeerCountsOnlyWhatItRemoved (review II,
-// P10-err-6603): a host RemoveSession of one of the pair's two sessions
-// while EndLostPeer runs — here from the port's EndSession of the other —
-// leaves that session out of the count, and the port is not told its end
-// a second time.
+// TestProviderEndLostPeerCountsOnlyWhatItRemoved: a host RemoveSession of
+// one of the pair's two sessions while EndLostPeer runs — here from the
+// port's EndSession of the other — leaves that session out of the count,
+// and the port is not told its end a second time.
 func TestProviderEndLostPeerCountsOnlyWhatItRemoved(t *testing.T) {
 	t.Parallel()
 	hook := &hookEndPort{}
@@ -440,10 +438,10 @@ func TestProviderEndLostPeerCountsOnlyWhatItRemoved(t *testing.T) {
 	}
 }
 
-// TestProviderEndLostPeerCountsOnlyRemoved (review II, P10S-err-7404): a
-// session whose removal the table refuses stays and is not counted as
-// ended; an id the host removed and registered again for another
-// requestor after the snapshot is not ended.
+// TestProviderEndLostPeerCountsOnlyRemoved: a session whose removal the
+// table refuses stays and is not counted as ended; an id the host
+// removed and registered again for another requestor after the snapshot
+// is not ended.
 func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
 	t.Parallel()
 	t.Run("refused removal", func(t *testing.T) {

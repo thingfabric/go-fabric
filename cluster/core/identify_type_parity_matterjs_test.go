@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestIdentifyTypeIsTheConfiguredOne (#137): matter.js's IdentifyServer
-// sets IdentifyType to None only when the state carries none, so the
-// value is the behavior's configuration
+// TestIdentifyTypeIsTheConfiguredOne: matter.js's IdentifyServer sets
+// IdentifyType to None only when the state carries none, so the value is
+// the behavior's configuration
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:36-39 at
 // effbe2151). The server serves IdentifyConfig.Type, None by default, and
 // a controller's write stays refused whatever the type; a value outside

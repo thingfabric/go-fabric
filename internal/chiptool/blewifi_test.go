@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -20,18 +20,17 @@ import (
 	"time"
 )
 
-// The BLE-Wi-Fi leg (milestone 7, wave 28c): the CSA's controller commissions
-// examples/ble-wifi-light over Bluetooth LE onto Wi-Fi, under
-// connectedhomeip's own BlueZ mock (bluezoo) and wpa_supplicant mock, in a
-// privileged container of the harness image. The orchestration is
-// testdata/blewifi_driver.py, which imports chip's matter.testing.linux
-// classes from the image unchanged, as chip's runner sets them up for
-// --commissioning-method ble-wifi (scripts/tests/chiptest/linux.py:99-116
-// at 043d5633). The commissioner is the image's chip-tool-ble, the control
-// the image's all-clusters-app-ble under the same mocks — what chip's own
-// suite runs (test_definition.py:546-549, :591-595) — so a red leg is ours
-// or the environment's by inspection: the control red too is the
-// environment.
+// The BLE-Wi-Fi leg: the CSA's controller commissions examples/ble-wifi-light
+// over Bluetooth LE onto Wi-Fi, under connectedhomeip's own BlueZ mock
+// (bluezoo) and wpa_supplicant mock, in a privileged container of the harness
+// image. The orchestration is testdata/blewifi_driver.py, which imports
+// chip's matter.testing.linux classes from the image unchanged, as chip's
+// runner sets them up for --commissioning-method ble-wifi
+// (scripts/tests/chiptest/linux.py:99-116 at 043d5633). The commissioner is
+// the image's chip-tool-ble, the control the image's all-clusters-app-ble
+// under the same mocks — what chip's own suite runs
+// (test_definition.py:546-549, :591-595) — so a red leg is ours or the
+// environment's by inspection: the control red too is the environment.
 //
 // GOFABRIC_CHIP_BLEWIFI=1 runs it and lets it skip, naming why, without
 // Docker or on an image without the -ble binaries or bluezoo;
@@ -88,7 +87,7 @@ func TestChipToolBLEWiFi(t *testing.T) {
 	if out, err := exec.CommandContext(ctx, "docker", "run", "--rm", "--entrypoint", "sh", image, "-c", probe).CombinedOutput(); err != nil { //nolint:gosec // fixed argv
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == bleWiFiProbeMissing {
-			skip("the harness image %s has no /bin/chip-tool-ble, /bin/all-clusters-app-ble or bluezoo (built since wave 28c)", image)
+			skip("the harness image %s has no /bin/chip-tool-ble, /bin/all-clusters-app-ble or bluezoo", image)
 		}
 		t.Fatalf("probing %s: %v\n%s", image, err, out)
 	}
@@ -237,7 +236,7 @@ func TestChipToolBLEWiFi(t *testing.T) {
 			t.Error("the example's log names the Wi-Fi passphrase")
 		}
 		// The node leaves the radio once CommissioningComplete committed
-		// its fail-safe (wave 28a): the stop comes after the command.
+		// its fail-safe: the stop comes after the command.
 		complete := strings.Index(log, "command_name=CommissioningComplete")
 		stopped := strings.LastIndex(log, "matter.ble.stopped")
 		switch {

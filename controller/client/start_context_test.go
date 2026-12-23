@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -34,13 +34,12 @@ func withinItsContext(t *testing.T, what string, release func(), call func(ctx c
 	}
 }
 
-// TestStartReturnsWithItsContextWhileAHookBlocks (review II, the defect
-// class of R2-P0-conc-C03 in Start): Start begins with the cache's
-// adoption of the default subscription's fabric filter, which waits for
-// the node's queued report jobs — and a hook that blocks held it without
-// bound, here the hook a Stop had left behind. Start now waits within its
-// context and returns the context's error with the node not started;
-// once the hook returned it starts.
+// TestStartReturnsWithItsContextWhileAHookBlocks: Start begins with the
+// cache's adoption of the default subscription's fabric filter, which
+// waits for the node's queued report jobs — and a hook that blocks held
+// it without bound, here the hook a Stop had left behind. Start now waits
+// within its context and returns the context's error with the node not
+// started; once the hook returned it starts.
 func TestStartReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -77,8 +76,7 @@ func TestStartReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 	})
 }
 
-// TestSetDefaultSubscriptionReturnsWithItsContextWhileAHookBlocks (review
-// II, the defect class of R2-P0-conc-C03 in SetDefaultSubscription): the
+// TestSetDefaultSubscriptionReturnsWithItsContextWhileAHookBlocks: the
 // adoption of the new request's fabric filter waits for the node's queued
 // report jobs. When the context ends first the call returns its error and
 // the change is not made — the node keeps the default subscription it

@@ -104,8 +104,9 @@ type ReadRequest struct {
 // write nothing for an empty list); Read.ts:75-89
 // sets every list that is not undefined, so an empty array its caller
 // passed, or one a selector with an empty attributes or events list
-// creates (:137-139, :179-181), is set — whether its encoder then writes
-// the empty list was not read. See notes/parity/by_design.md
+// creates (:137-139, :179-181), is set, and its encoder writes an empty
+// array (packages/types/src/tlv/TlvObject.ts:128-134, :143,
+// packages/types/src/tlv/TlvArray.ts:66-70). See notes/parity/by_design.md
 // BD-Matter-ReadRequest-EmptyListLeftOut.
 func (r ReadRequest) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
@@ -143,8 +144,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			}
 			// IsFabricFiltered is mandatory: matter.js
 			// packages/types/src/protocol/messages/TlvReadRequest.ts:30
-			// (TlvField); chip src/app/ReadHandler.cpp:498. Review
-			// 2026-11 W2-wire-04.
+			// (TlvField); chip src/app/ReadHandler.cpp:498.
 			if !hasFabricFiltered {
 				return ReadRequest{}, fmt.Errorf("%w: %w", ErrInvalidReadRequest, missingField(tagReadReqFabricFiltered, "IsFabricFiltered"))
 			}
@@ -177,7 +177,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
-			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
+			// Mirrors chip src/app/ReadHandler.cpp:591 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
 				// Refused, not read as no filter: the report would hold
 				// events the client asked to leave out.
@@ -221,7 +221,7 @@ func readPathArray(dec *tlv.Decoder) ([]ConcreteAttributePath, error) {
 	var later laterErrors
 	for {
 		// Peek the next element via Next; if it's the array's end,
-		// return. Otherwise the element MUST be a List opener — the
+		// return. Otherwise the element must be a List opener — the
 		// path decoder consumes it.
 		el, err := dec.Next()
 		if err != nil {
@@ -273,17 +273,15 @@ func readAttributePathFields(dec *tlv.Decoder) (ConcreteAttributePath, error) {
 
 // readAttributePathField decodes one field of an AttributePathIB into p.
 // Every integer is type- and range-checked, never masked: an endpoint of
-// 65536 or -1 would otherwise read as endpoint 0 (review 2026-11
-// W2-wire-03). Mirrors matter.js
+// 65536 or -1 would otherwise read as endpoint 0. Mirrors matter.js
 // packages/types/src/protocol/types/TlvAttributePath.ts:19-26 (bounded
-// TlvEndpointNumber / TlvClusterId / TlvAttributeId, nullable TlvUInt16
-// listIndex) and chip src/app/MessageDef/AttributePathIB.cpp:220-275 at 043d5633. A
-// member with a context tag the switch does not know is skipped whole, a
-// member of any other tag refuses the path ([contextMember]): the path is
-// a TlvTaggedList (TlvAttributePath.ts:19), the same ObjectSchema as
-// TlvObject (packages/types/src/tlv/TlvObject.ts:381-382), whose decoder
-// refuses a profile and an anonymous tag (:205-214 at effbe2151; review
-// II, R2-P6-wire-0504, Fable's read of sub round 1, H-5).
+// TlvEndpointNumber / TlvClusterId / TlvAttributeId, nullable TlvUInt16 listIndex)
+// and chip src/app/MessageDef/AttributePathIB.cpp:220-275 at 043d5633. A member
+// with a context tag the switch does not know is skipped whole, a member of any
+// other tag refuses the path ([contextMember]): the path is a TlvTaggedList
+// (TlvAttributePath.ts:19), the same ObjectSchema as TlvObject
+// (packages/types/src/tlv/TlvObject.ts:381-382), whose decoder refuses a profile
+// and an anonymous tag (:205-214 at effbe2151).
 func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttributePath) error {
 	if err := contextMember(el); err != nil {
 		return err
@@ -388,7 +386,7 @@ type AttributeReport struct {
 	HasDataVersion bool
 	// TagCompression is the received path's EnableTagCompression flag
 	// (TlvAttributePath.ts tag 0): the omitted path fields are the
-	// previous path's (InputChunk.ts:252-273). Set by
+	// previous path's (InputChunk.ts:261-275). Set by
 	// [UnmarshalReportDataTLV]; the encoder ignores it.
 	TagCompression bool
 	// FabricScope is the [ReadResult.FabricScope] the report was built
@@ -420,10 +418,11 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	enc.StartStruct(tlv.AnonymousTag())
 	if r.HasSubscription {
 		// SubscriptionId is `TlvUInt32` per Matter §10.7.3.
-		// Apple Home's IM-decoder rejects the whole ReportDataMessage
-		// when this slot arrives as TypeUnsignedInt1 (which the
-		// magnitude-driven PutUint emits for sub-IDs ≤ 0xFF). Use the
-		// explicit-width helper to lock the wire type.
+		// Apple Home was observed to drop the message when this slot arrives as
+		// TypeUnsignedInt1, which the magnitude-driven PutUint emits for
+		// sub-IDs ≤ 0xFF (notes/parity/by_design.md L5-Apple-Width; no public
+		// source: connectedhomeip reads any width). Use the explicit-width
+		// helper to lock the wire type.
 		enc.PutUint32(tlv.ContextTag(tagReportSubscriptionID), r.SubscriptionID)
 	}
 	// Each report array is written only when it has an entry: a
@@ -460,19 +459,15 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// fills with a concrete value: `false` for every ongoing report, the
 	// keep-alive included
 	// (packages/node/src/node/server/ServerSubscription.ts:952, :966 at
-	// effbe2151). Apple Home's IM layer treats an absent SuppressResponse
-	// differently from an explicit `false` — without the
-	// field the controller answers with only a Standalone MRP-ACK and never
-	// emits the StatusResponse the spec §8.4.3.4 mandates for
-	// non-suppressed reports, which leaves matter.js's waitForSuccess gate
-	// open indefinitely (irrelevant here) but also drops the report's
-	// "delivery + parse OK" half-handshake the HMOutlet projection appears
-	// to gate on. Always-emitting locks the wire shape to matter.js HEAD's
-	// behavior.
+	// effbe2151). For connectedhomeip an absent field is `false`
+	// (src/app/MessageDef/ReportDataMessage.cpp:136-146 at 043d5633), and it
+	// answers either with a StatusResponse (src/app/ReadClient.cpp:780-784).
+	// Always-emitting locks the wire shape to matter.js HEAD's behavior.
 	enc.PutBool(tlv.ContextTag(tagReportSuppressResponse), r.SuppressResponse)
 	// Global IM revision marker (Matter 1.x §10.2.2.2, Tag 0xFF). matter.js
-	// emits this on every IM message — Apple Home decodes strictly and
-	// times subscribe transactions out when it is absent.
+	// emits this on every IM message
+	// (packages/types/src/protocol/messages/TlvDataReportForSend.ts:28 at
+	// effbe2151).
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 	_ = enc.EndContainer()
 }
@@ -498,18 +493,18 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		// Matter §8.9.2.8. chip-tool's ClusterStateCache expects to find
 		// it at context tag 0 — without it the controller surfaces
 		// CHIP_ERROR_KEY_NOT_FOUND on every read. Every cluster
-		// instance has a version (endpoint.TopologyDispatcher, review
-		// II decision 46), and it goes out as it is, 0 included.
+		// instance has a version (endpoint.TopologyDispatcher), and it goes out
+		// as it is, 0 included.
 		dataVersion := rep.DataVersion
-		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. Apple Home's
-		// MTRDevice IM-decoder rejects the whole AttributeDataIB when
-		// DataVersion arrives as TypeUnsignedInt1 — and the v1.x
-		// constant 1 always fits in one byte, so the magnitude-driven
-		// PutUint silently produced a non-spec wire shape. The result
-		// was MTRDevice logging "last report: (null)" while the MRP
-		// layer happily ACKed every chunk: Apple's per-element strict
-		// type check threw out every report before MTRDevice ever saw
-		// it, and HAP-service rebuild then failed with Code=24.
+		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. It keeps the 4-byte
+		// form of notes/parity/by_design.md L5-Apple-Width: with the
+		// magnitude-driven PutUint the constant 1 of v1.x rode as
+		// TypeUnsignedInt1, and in this project's pairing runs Apple Home then
+		// acknowledged every chunk but showed no report ("last report: (null)")
+		// and failed with HAPErrorDomain Code=24. No public source:
+		// connectedhomeip reads any width
+		// (src/app/MessageDef/AttributeDataIB.cpp:101-104,
+		// src/lib/core/TLVReader.cpp:219-262 at 043d5633).
 		enc.PutUint32(tlv.ContextTag(tagAttributeDataDataVersion), uint32(dataVersion))
 		rep.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
 		if scoped != nil {
@@ -563,8 +558,9 @@ func (rep AttributeReport) failure() AttributeReport {
 // req.DataVersionFilters, if the cluster's current DataVersion matches
 // the cached version the controller sent, the cluster's attributes are
 // omitted from the report — the controller already has a fresh copy.
-// Matter §10.7.2.4 / mirrors matter.js InteractionServer.ts
-// startReadInteraction DataVersionFilter check.
+// Matter §10.7.2.4 / mirrors matter.js
+// packages/protocol/src/action/server/AttributeReadResponse.ts:69-85,
+// :366-386 at effbe2151 (process, readClusterForWildcard).
 //
 // ACL gate: when d implements [ACLChecker], every RESOLVED result is
 // authorized at its concrete (endpoint, cluster) using the resolved
@@ -590,7 +586,7 @@ func (rep AttributeReport) failure() AttributeReport {
 func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) ReportData {
 	// The gates run per result in [ReadReports]; this is its drained
 	// form. A responder that sends the reports chunk by chunk pulls them
-	// from [NewReadReports] instead (review II, decision 44).
+	// from [NewReadReports] instead.
 	var rd ReportData
 	reports := NewReadReports(ctx, d, subject, req)
 	for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
@@ -636,8 +632,7 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.Nod
 // packages/protocol/src/action/server/EventReadResponse.ts:68-77 (the
 // first matching filter sets #eventMinVersion, then break; nodeId is
 // UNSPECIFIED_NODE_ID without a fabric), a value that alone bounds the query
-// (packages/protocol/src/events/OccurrenceManager.ts:250-254). Review 2026-11
-// W2-wire-05.
+// (packages/protocol/src/events/OccurrenceManager.ts:250-254).
 func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datatype.EventNumber {
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
@@ -655,8 +650,8 @@ func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datat
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts
 // (EventReadResponse.process → #readAllowedEvents) and the event
 // retrieval in matter.js packages/protocol/src/events/OccurrenceManager.ts:250-285
-// at effbe2151 (get; review II, R2-P6-doc-0703). Wildcard-expand-then-filter semantics and sort-by-Number
-// ascending output order match the matter.js reference implementation.
+// at effbe2151 (get). Wildcard-expand-then-filter semantics and sort-by-Number ascending output order
+// match the matter.js reference implementation.
 //
 // Each [ConcreteEventPath] is evaluated independently; results are
 // de-duplicated by [EventRecord].Number before returning so a wildcard
@@ -677,9 +672,8 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 	var out []EventReport
 	for _, path := range paths {
 		// The path's wildcards are its absent fields: a concrete
-		// 0xFFFF / 0xFFFFFFFF names that id and selects no other
-		// (R2-C2-wire-0553), where [EventLog.Query]'s sentinels would
-		// read it as "any".
+		// 0xFFFF / 0xFFFFFFFF names that id and selects no other, where
+		// [EventLog.Query]'s sentinels would read it as "any".
 		records := log.queryPath(path, floor)
 		for _, rec := range records {
 			if _, dup := seen[rec.Number]; dup {
@@ -714,8 +708,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 // packages/protocol/src/action/server/EventReadResponse.ts:138-140 and
 // :159-162 at effbe2151 (#addWildcard / #addConcrete: a path naming
 // another node registers nothing), the node id per DataResponse.ts:57-62;
-// the attribute paths' twin is [AttributeExpansion] (review II,
-// R2-P4-imread-07).
+// the attribute paths' twin is [AttributeExpansion].
 func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) []ConcreteEventPath {
 	if !slices.ContainsFunc(paths, func(p ConcreteEventPath) bool { return p.HasNode }) {
 		return paths
@@ -768,9 +761,9 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // (#readAllowedEvents :335-367 over
 // packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
 // where this function queries the log per path, sorts, and judges each
-// record (review II, R2-P6-doc-0703). One difference in result, without
-// effect at this pin: the fabric-filtered rule for a fabric-scoped event
-// that is not fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
+// record. One difference in result, without effect at this pin: the
+// fabric-filtered rule for a fabric-scoped event that is not
+// fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
@@ -790,10 +783,8 @@ func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLo
 // only in the PASE branch of #getIsdFromMessage, :320-323, so the auth mode
 // is the whole condition), never on the fabric: a zero Fabric without PASE is no grant and is refused,
 // as is the zero subject (checkSubjectACL). A nil Checker denies every event
-// to a subject that is not PASE (review II, R2-P6-sec-0560, owner decision
-// 136). PASE
-// does not lift the fabric-sensitive drop of [AuthorizeEventReports], which
-// compares a record's fabric with Subject.Fabric for every session.
+// to a subject that is not PASE. PASE does not lift the fabric-sensitive drop of
+// [AuthorizeEventReports], which compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {
 	Checker ACLChecker
 	Subject contract.Subject
@@ -831,9 +822,9 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 	// PASE is the only implicit grant: matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
 	// effbe2151 keys it on `authMode === Pase && isCommissioning`, never on
-	// a missing fabric (review 2026-11 W2-sec-03); isCommissioning is set
-	// only in the PASE branch of #getIsdFromMessage, :320-323, so the auth
-	// mode is the whole condition.
+	// a missing fabric; isCommissioning is set only in the PASE branch of
+	// #getIsdFromMessage, :320-323, so the auth mode is the whole
+	// condition.
 	if a.Subject.IsPASE() {
 		return true
 	}
@@ -875,7 +866,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
-		return []EventReport{} // no access check: nothing is granted (decision 136)
+		return []EventReport{} // no access check: nothing is granted
 	}
 	out := make([]EventReport, 0, len(events))
 	for _, ev := range events {

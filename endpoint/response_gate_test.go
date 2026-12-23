@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -28,15 +28,14 @@ func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) 
 	return s.resp, nil
 }
 
-// TestResponseCheckReachesEveryServer (decision 339, H-2 of the P2-H
-// post-read): the response check runs in the dispatcher with the request
-// gate, after the server ([responseHeld]), so it reaches the hand-written
-// cluster/core servers as every other: an absent response of a command
-// whose response has a mandatory field is FAILURE (F-b25ed960-30, matter.js
-// ProtocolService.ts:617-618, :710-726 at effbe2151), the generated form of
-// a response is judged, a handler's deliberate NoResponse is not, and —
-// with no response writer set (a host's own dispatcher) — a hand-written
-// response form is not judged; the bridge sets its writer (decision 343).
+// TestResponseCheckReachesEveryServer: the response check runs in the
+// dispatcher with the request gate, after the server ([responseHeld]), so
+// it reaches the hand-written cluster/core servers as every other: an
+// absent response of a command whose response has a mandatory field is
+// FAILURE (matter.js ProtocolService.ts:617-618, :710-726 at effbe2151), the
+// generated form of a response is judged, a handler's deliberate NoResponse
+// is not, and — with no response writer set (a host's own dispatcher) — a
+// hand-written response form is not judged; the bridge sets its writer.
 func TestResponseCheckReachesEveryServer(t *testing.T) {
 	for _, c := range []struct {
 		name    string

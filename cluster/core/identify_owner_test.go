@@ -15,7 +15,7 @@ import (
 )
 
 // TestIdentify_CloseWaitsForTheCountdown pins Identify as the owner of
-// its countdown goroutine (G1-14, ADR 0026 P5): Close returns after the
+// its countdown goroutine (ADR 0026 P5): Close returns after the
 // goroutine did — its ticker is stopped, nothing stays armed on the
 // clock.
 func TestIdentify_CloseWaitsForTheCountdown(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -21,11 +21,10 @@ import (
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
 // serves its Descriptor TagList as a list of semtag structs (matter.js
 // packages/model/src/standard/elements/descriptor.element.ts:48-51 at
-// effbe2151: list, entry semtag), and a
-// controller's read stores the entries in its image — not the TLV null the
-// bridge's value writer sent for the plain []Semtag slice before the
-// general Encodable-slice rule (G-N4, issue #388). The FixedLabel
-// LabelList on the same endpoint takes the same path.
+// effbe2151: list, entry semtag), and a controller's read stores the entries in
+// its image — not the TLV null the bridge's value writer sent for the plain
+// []Semtag slice before the general Encodable-slice rule (issue #388). The
+// FixedLabel LabelList on the same endpoint takes the same path.
 func TestTagListOverTheWire(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

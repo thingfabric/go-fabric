@@ -1,12 +1,10 @@
 # Konzept v13 — Roadmap-Erweiterung: Beweiskraft, Sicht, Rest der Norm
 
-Stand 2026-11-02, nach v0.16.0 (Review 2026-11 abgeschlossen, Milestones
-1–6 geschlossen, Milestone 7 BLE-Geräteseite offen). Owner-Auftrag: „die
-Roadmap erweitern“ in drei Themen — Qualität der Tests, UI, Rest des
-Standards. Pins: matter.js 862ad75f, connectedhomeip 6170af84. Faktenbasis:
-drei Sonnet-Lesekarten (`read-roadmap-quality.md`, `read-roadmap-ui.md`,
-`read-roadmap-standard.md`, 2026-11-02); jede tragende Zeile vom Reviewer
-am Pin nachgelesen.
+Stand 2026-11-02, nach v0.16.0 (Milestones
+1–6 geschlossen, Milestone 7 BLE-Geräteseite offen). Die
+Roadmap wird in drei Themen erweitert — Qualität der Tests, UI, Rest des
+Standards. Pins: matter.js 862ad75f, connectedhomeip 6170af84. Jede tragende
+Zeile ist am Pin nachgelesen.
 
 ## A. Ausgangslage, eine Stufe höher
 
@@ -45,13 +43,12 @@ nicht Breite, sondern drei Dinge:
    LevelControl FQ, AirQuality-Stufen, Konzentrations-LEV/MED/CRI/PEA/AVG,
    ColorControl-Primaries) — Konsumentenfrage mit chip als Autorität. Dazu
    ARL (kein Konsument), NFC (matter.js hat es nicht), BLE-Geräteseite
-   (M7) und chips Datenmodell 1.7 (12 Cluster, 13 Gerätetypen über dem
-   Snapshot), das erst mit matter.js' Pin kommt.
+   (M7) und chips Datenmodell 1.7, das erst mit matter.js' Pin kommt.
 
 ## B. Ziel
 
-Drei Milestones, je ein Thema, je eine Minor-Version — in der Reihenfolge,
-die der Owner wählt (§E.1). Jeder Milestone zeigt die drei Säulen der
+Drei Milestones, je ein Thema, je eine Minor-Version — in der Reihenfolge
+aus §E.1. Jeder Milestone zeigt die drei Säulen der
 Roadmap (Familien grün oder klassifiziert, matter.js-Fälle portiert und
 im Register, Vergleichszeilen ✅ oder `by_design`).
 
@@ -70,10 +67,10 @@ keinen echten Controller gesehen; was Scheduling-abhängig ist, flakt.
 | 29 | **Die 68 matter.js-Zertifizierungsfälle** aus `support/chip-testing/test/cert/` dem Sinn nach als Go-Fälle im Harness: der Go-Controller (`internal/chiptool/gocontroller_test.go`) gegen den Referenz-Daemon, chip-tool-Schritte dort, wo matter.js sie nutzt. Reklassifizierung der 45 „manuell“-Zeilen; die 23 übrigen (SC-8.x, WEBRTCR, SU-2.2/2.4/4.1, TBRM-3.1, ICDB-1.3, ICDM-6.1) nach Familie. | `certifiability.md`: Harness-Fälle 167 → ≤ 120; jeder portierte Fall zitiert die TS-Quelle |
 | 30 | **Die vier Defekte** (CNET: `WiFiNetworkCommissioning` persistiert die committeten Netze nicht; EEVSE-2.3: der generierte `SetTargets`-Decoder antwortet CONSTRAINT_ERROR vor RESOURCE_EXHAUSTED — Decoder-Reihenfolge je Liste, matter.js `ValueValidator` als Modell) und die **drei Protokollbeweise** (chip-tool-Leg: `groupcast`/`groups` mit Multicast-`onoff toggle`; Subscription-Wiederaufnahme nach chip-tool-Neustart; Timed-Write je Attribut, `schema/timed.go` als Quelle). | 0 Klasse-(a); Vergleichszeilen :62 ✅ oder `by_design` |
 | 31 | **matter.js-Portierung, Tranche Server:** `ServerNodeTest` (66), `InteractionProtocolTest` (39), `ServerSubscriptionTest` (27), `SuppressResponseTest` (13), die Validierungsfamilie (`DeviceTypeConformance*` 47+24, `RuntimeValidation` 27, `StandardDeviceTypeCorpus` 17, `ValueValidator`/`constraint`/`ValidatedElements` 38+11+23) — 332 Fälle. | missing-Ratchet 1140 → ≤ 810 |
-| 32 | **matter.js-Portierung, Tranche Controller und Protokoll:** `ClientNodeTest` (106), `ClientSubscribeTest` (25), `ClientEventNotificationTest` (23), `IcdClientTest` (52), `DclOtaUpdateServiceTest` (36), `CertificatesTest`/`PqcAttestationCertificatesTest` (21+19, Fable), `SessionManagerTest` (19, Fable), `OtaTest` (11) — 312 Fälle. | missing ≤ 500 |
-| 33 | **Neue Register-Wurzeln:** `packages/types/test/tlv` (218 — unser Codec-Kern), `packages/general/test/net` (228 — DNS-SD, nach dem Responder v12), `packages/general/test/codec` (34), `packages/model/test/aspects` (125 — unser Conformance-Compiler), `packages/types/test/schema` (78 — QR, Manual Code, Base38), `packages/general/test/crypto` (99, Fable). Der Rest von `general`/`model`/`nodejs` bleibt ausgeschlossen mit Grund (Plattform, Util). | Wurzeln in `matterjs_tests.json`, Ratchets gesetzt |
+| 32 | **matter.js-Portierung, Tranche Controller und Protokoll:** `ClientNodeTest` (106), `ClientSubscribeTest` (25), `ClientEventNotificationTest` (23), `IcdClientTest` (52), `DclOtaUpdateServiceTest` (36), `CertificatesTest`/`PqcAttestationCertificatesTest` (21+19), `SessionManagerTest` (19), `OtaTest` (11) — 312 Fälle. | missing ≤ 500 |
+| 33 | **Neue Register-Wurzeln:** `packages/types/test/tlv` (218 — unser Codec-Kern), `packages/general/test/net` (228 — DNS-SD, nach dem Responder v12), `packages/general/test/codec` (34), `packages/model/test/aspects` (125 — unser Conformance-Compiler), `packages/types/test/schema` (78 — QR, Manual Code, Base38), `packages/general/test/crypto` (99). Der Rest von `general`/`model`/`nodejs` bleibt ausgeschlossen mit Grund (Plattform, Util). | Wurzeln in `matterjs_tests.json`, Ratchets gesetzt |
 | 34 | **Familien ohne Lauf:** ein zweites Kompositionsprofil des Referenz-Daemons (`--profile camera|jointfabric|tls|thread`), damit WEBRTCP (32), AVSM (21), PAVST (15), AVANALY (14), TLSCERT (13), ZONEMGMT, CHIME, JFADMIN/JFDS, TBRM (gegen den virtuellen OTBR), DGTHREAD, THNETDIR laufen; ESALM/EPALM/TSTATM prüfen, ob die Cluster am Pin im Snapshot sind. | 31 Präfixe → ≤ 8, der Rest klassifiziert (b)/(d) |
-| 35 | **Determinismus:** `time.Sleep` 242 → Clock-Seams (die 165 außerhalb `synctest`), die 18 Stress-Flakes auf 0, W6-test-17 (48 `err == nil`-Stellen bekommen Status-Assertions), `t.Skip` in mdns (66, fällt mit v12) und endpoint (34) begründet oder weg. | Nightly `stress-flakes` leer; Sleep-Ratchet |
+| 35 | **Determinismus:** `time.Sleep` 242 → Clock-Seams (die 165 außerhalb `synctest`), die 18 Stress-Flakes auf 0, 48 `err == nil`-Stellen bekommen Status-Assertions, `t.Skip` in mdns (66, fällt mit v12) und endpoint (34) begründet oder weg. | Nightly `stress-flakes` leer; Sleep-Ratchet |
 
 **Besser als vorher, besser als andere — stimmt der Schnitt?** Vorher
 drei Testquellen mit drei Lücken; nachher dieselben drei Quellen, aber
@@ -95,7 +92,7 @@ nur die Modulseite und die Vertragsfolge)
 | Phase | Inhalt | Beweis |
 | --- | --- | --- |
 | U3 | **Topologie.** Node-Familie: Graph Aggregator → Bridged Devices → Parts, mit Fabrics und ihren Sessions/Subscriptions als zweiter Ebene (Daten: `Topology()`, `FabricInfos`, `SessionDiagnostics`, `Subscriptions().CountBySession` — alle vorhanden). Controller-Familie: Netzgraph aus `get_network_topology` (Thread-Rolle/RLOC16/LQI/RSSI, Wi-Fi SSID/BSSID) — heute WS-only, kommt in den Vertrag. Graph-Bibliothek: §E.4. | Vertrag 0.3.0 (additiv), Golden-Fixtures, vitest |
-| U4 | **Gerätedetails.** Je Endpoint: Gerätetyp mit Revision, Cluster mit Revision/FeatureMap, Attribut-Inventar mit Live-Werten (SSE `attribute_updated`), Events, Parts, Tags, Erreichbarkeit, die Surface-Entscheidung des Hosts; Controller-Seite: Inventar-Tab statt Einzelpfad-Reader, Event-Log, dekodierte FeatureMaps. Modulseite: `node.Observers.OnAttributeChanged` existiert? — prüfen; sonst `EventFiring`-Seam (`im/subscription/manager.go:746`) als Quelle. | Vertrag 0.3.0; Node- und Controller-Detailseite |
+| U4 | **Gerätedetails.** Je Endpoint: Gerätetyp mit Revision, Cluster mit Revision/FeatureMap, Attribut-Inventar mit Live-Werten (SSE `attribute_updated`), Events, Parts, Tags, Erreichbarkeit, die Surface-Entscheidung des Hosts; Controller-Seite: Inventar-Tab statt Einzelpfad-Reader, Event-Log, dekodierte FeatureMaps. Modulseite: `node.Observers.OnAttributeChanged` existiert? — prüfen; sonst `EventFiring`-Seam (`im/subscription/manager.go:742`) als Quelle. | Vertrag 0.3.0; Node- und Controller-Detailseite |
 | U5 | **UX und Betrieb.** Live-Status statt Reload, Diagnose-Seite mit Log-Level, Log-Stream und `ping_node`; Kommissionierungsfluss mit Kamera-QR-Scan (heute Kopfkommentar „camera not used“); Ökosystem-Hinweise (Apple/Google) im Pairing; der Server zeigt die Node-Seiten für jeden Node, nicht nur die Bridge; die Selection-Seite bekommt im Server einen Grund oder einen Inhalt. | Playwright-e2e je Seite (heute keins), README/Vertragsversion aktuell |
 
 **Besser als vorher, besser als andere — stimmt der Schnitt?** Vorher
@@ -119,7 +116,7 @@ HTTP/SSE-Vertrag statt die UI an den WS zu binden.
 | 36 | **Paritäts-Features** (matter.js hat sie): DoorLock FACE (`DoorLockServer.ts:84-96`), AdministratorCommissioning BC (`AdministratorCommissioningServer.ts:106-116`; Finding :551-555), OccupancySensing OTHER/US/PHY/AIR/RAD/RFS/VIS/OCCEVENT mit `occupancyChanged` (`OccupancySensingServer.ts:89`), PowerSource WIRED/RECHG/REPLC (`PowerSourceServer.ts:13-15`). | Vergleichszeilen ✅; Familien DRLK/CADMIN/OCC/PS |
 | 37 | **Konsumenten-Features** (chip als Autorität, Ahead-Zeilen): Auswahl §E.3 aus Descriptor TAGLIST (Apple Home: semantische Tags an zusammengesetzten Geräten; Finding :609, `BD-Matter-ClosureWithoutTagList`), Konzentrations-LEV/MED/CRI/PEA/AVG und AirQuality-Stufen (CO₂-/Luftsensoren), ClosureControl LT/IS/SP/CL (Tore, Kalibrierung), Valve LVL/TS (Ventile), Thermostat TSUGGEST, GeneralCommissioning TC, LevelControl FQ, ColorControl-Primaries. | Ahead-Zeilen, chip-Familien grün |
 | 38 | **Protokollreste**, konsumentengetrieben: OTA-Requestor über HTTPS, BTP-Neuverhandlung nach Stall (`NobleBleChannel`), Trusted-Time-Source-Client, Fabric-Sync-Rest; ARL und NFC bleiben Nicht-Ziele (kein Konsument; matter.js hat NFC nicht). | Vergleichszeilen |
-| 39 | **Pin 1.7.** Wenn matter.js' Snapshot auf 1.7 geht (chips `data_model/1.7`, winter2027: Humidistat, Electrical Distribution/Alarm/Protection Alarm, Proximity Ranging, AV Analysis, Network Identity Management, Commissioning Proxy, Media File Management, Audio Control, Ambient Sensing Union, Thermostat Mode): Pin-Lift, Generatoren, `chipdm-check` 1.7. Vorher nichts. | wöchentlicher `matterjs-pin`-Job meldet den Sprung |
+| 39 | **Pin 1.7.** Wenn matter.js' Snapshot auf 1.7 geht (chips `data_model/1.7`): Pin-Lift, Generatoren, `chipdm-check` 1.7. Vorher nichts. | wöchentlicher `matterjs-pin`-Job meldet den Sprung |
 
 **Besser als vorher, besser als andere — stimmt der Schnitt?** Die
 Prämisse „alles, was matter.js hat“ bleibt der Maßstab für Phase 36; Phase
@@ -137,14 +134,11 @@ Milestone; §E.1 ordnet ihn ein.
    für die 45 Fälle, bis Phase 29 sie läuft.
 3. Register-Wurzeln werden um die sechs Verzeichnisse aus Phase 33
    erweitert; der Rest wird mit Grund ausgeschlossen.
-4. Sicherheitspfade in den Portierungen (Certificates, PQC,
-   SessionManager, crypto) sind Fable-Arbeit; die übrigen Tranchen Opus;
-   Lesekarten Sonnet (CLAUDE.md-Modellregel).
-5. Keine vierte Testform: keine Property-/Mutation-Tests als eigenes
+4. Keine vierte Testform: keine Property-/Mutation-Tests als eigenes
    Register; Fuzz-Ziele kommen dort hinzu, wo eine Tranche einen Decoder
    berührt.
 
-## E. Owner-Entscheidungen (2026-11-02)
+## E. Entscheidungen (2026-11-02)
 
 1. **Reihenfolge: M8 → M10 → M9 → M7.** Erst die Beweise, dann die
    Feature-Reste auf der gesicherten Basis, dann die UI mit Vertrag 0.3.0,
@@ -161,8 +155,7 @@ Milestone; §E.1 ordnet ihn ein.
 
 ## F. Was das Konzept nicht tut
 
-- Keine Änderung der Prämisse, der Säulen oder der Modellregel.
-- Keine Implementierungsdetails: jede Phase bekommt ihr eigenes Konzept
-  oder ihren Brief, wenn sie dran ist (`docs/roadmap.md` §„How a phase is
+- Keine Änderung der Prämisse oder der Säulen.
+- Keine Implementierungsdetails: jede Phase bekommt ihr eigenen Plan, wenn sie dran ist (`docs/roadmap.md` §„How a phase is
   planned“).
 - Kein v1.0.0-Termin.

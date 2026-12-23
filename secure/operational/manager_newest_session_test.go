@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
@@ -12,11 +12,11 @@ import (
 )
 
 // TestNewestSessionForPeer_OrdersByLastPeerActivity pins the order a
-// peer's sessions are offered for reuse in (review II, R2-P5-port-07,
-// F-db021da0-34): the session the peer sent on last wins, not the highest
-// id, and this node's own sends do not move it. matter.js newestSession
-// (Peer.ts:572-592 at effbe2151) takes the highest activeTimestamp, which
-// moves on a received message only (Session.ts:142-147).
+// peer's sessions are offered for reuse in: the session the peer sent on
+// last wins, not the highest id, and this node's own sends do not move
+// it. matter.js newestSession (Peer.ts:572-592 at effbe2151) takes the
+// highest activeTimestamp, which moves on a received message only
+// (Session.ts:142-147).
 func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -72,7 +72,7 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	}
 	// usable is asked newest first and not again after its first true,
 	// whose id is the one returned (bridge livePeerLink keeps what that
-	// call found; review II, phase 5b).
+	// call found).
 	var asked []uint16
 	id, ok = m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id datatype.SessionID) bool {
 		asked = append(asked, uint16(id))

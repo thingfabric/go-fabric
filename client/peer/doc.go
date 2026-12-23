@@ -23,6 +23,5 @@
 // (transport.go, Peer.ts:358-416).
 //
 // Out of scope here, by ADR 0020's stage split: group peers, the BasicInformation and LIT ICD inputs of the
-// session parameters (stage 4) and the client interaction (stage 3)
-// beyond the liveness probe.
+// session parameters and the client interaction beyond the liveness probe.
 package peer

@@ -51,7 +51,7 @@ type otaApplier struct {
 	clock clock.Clock
 	// life is the daemon's lifetime (compose's ctx, which ends before the
 	// node stops): restartedWhenIdle gives up with it rather than emit on
-	// a stopped node (R2-P6-conc-2612). Nil is a lifetime without end.
+	// a stopped node. Nil is a lifetime without end.
 	life context.Context
 }
 
@@ -78,7 +78,7 @@ func (a *otaApplier) RequestUserConsent(context.Context, uint32, string) (bool, 
 // (packages/node/src/behaviors/ota-software-update-requestor/
 // OtaSoftwareUpdateRequestorServer.ts:1161-1168 at effbe2151). A product
 // verifies its vendor's signature over the payload before it installs the
-// image (R2-P6-sec-2616).
+// image.
 func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error {
 	header, err := a.verify(newSoftwareVersion, file)
 	if err != nil {
@@ -87,7 +87,7 @@ func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32,
 	}
 	appliedDir := filepath.Join(a.dir, "applied")
 	if err := os.MkdirAll(appliedDir, 0o750); err != nil {
-		// Out of the download location on this path too (R2-P6-err-2611).
+		// Out of the download location on this path too.
 		_ = os.Remove(file)
 		return err
 	}
@@ -118,7 +118,7 @@ func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32,
 	a.logger.Info("ota.applied_in_place", slog.Uint64("version", uint64(newSoftwareVersion)))
 	// The requestor returns to Idle once this returns; the start-up path
 	// runs after that, as a restart would.
-	go a.restartedWhenIdle(a.lifetime()) //nolint:contextcheck // the restart outlives the apply request and ends with the daemon (R2-P6-conc-2612)
+	go a.restartedWhenIdle(a.lifetime()) //nolint:contextcheck // the restart outlives the apply request and ends with the daemon
 	return nil
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -18,7 +18,7 @@ import (
 // (initialize): FailSafeExpiryLengthSeconds is 60 and
 // MaxCumulativeFailsafeSeconds 900 where the configuration leaves them
 // unset, and every other value is served as set — no floor, no raise
-// (review K7, finding 117; it was 900 for every value below 900).
+// (it was 900 for every value below 900).
 func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

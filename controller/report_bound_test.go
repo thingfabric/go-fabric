@@ -18,9 +18,9 @@ import (
 )
 
 // TestMaxReportBytesPerSessionReachesTheNodes: Config.MaxReportBytesPerSession
-// bounds the report chunks a paired node's interactions hold (owner
-// decision 48): under a bound below one report's chunk the pairing's read
-// of the commissioned node fails with interaction.ErrReportTooLarge.
+// bounds the report chunks a paired node's interactions hold: under a bound
+// below one report's chunk the pairing's read of the commissioned node fails
+// with interaction.ErrReportTooLarge.
 func TestMaxReportBytesPerSessionReachesTheNodes(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) {
@@ -86,9 +86,9 @@ func TestMaxReportBytesPerSessionNegativeIsRefused(t *testing.T) {
 }
 
 // TestMaxImageBytesPerNodeReachesTheNodes: Config.MaxImageBytesPerNode
-// bounds a paired node's image (owner decision 54): under a bound below
-// the node's first read, the read's report is not applied and the image
-// holds no endpoint beyond the root, which holds no cluster.
+// bounds a paired node's image: under a bound below the node's first
+// read, the read's report is not applied and the image holds no
+// endpoint beyond the root, which holds no cluster.
 func TestMaxImageBytesPerNodeReachesTheNodes(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) {

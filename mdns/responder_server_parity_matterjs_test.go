@@ -4,7 +4,7 @@
 package mdns
 
 // A port of matter.js packages/protocol/test/mdns/MdnsServerTest.ts at
-// 862ad75f against the responder's answer engine: the same record
+// effbe2151 against the responder's answer engine: the same record
 // fixtures, the same queries, the same responses, the same unicast,
 // suppression and splitting decisions. The "Host name" group runs against
 // the module's own host-name choice (hostNameChooser), the rule
@@ -91,7 +91,7 @@ func TestMdnsServerRespondsToStandardQueries(t *testing.T) {
 			got := w.take()
 			expectSent(t, got, 1)
 			// A PTR or SRV question gets the rest of the set except the
-			// PTRs as additionals; an A question none (MdnsServer.ts:130-136).
+			// PTRs as additionals; an A question none (InterfaceResponder.ts:910-916).
 			var additional []dns.RR
 			switch c.qtype {
 			case dns.TypePTR:
@@ -365,7 +365,7 @@ func TestMdnsServerSplitsResponse(t *testing.T) {
 			t.Error("the second packet carries no additional record")
 		}
 	})
-	// MdnsServerTest.ts:1103-1157: the answers across two packets, every additional record
+	// MdnsServerTest.ts:1103-1155: the answers across two packets, every additional record
 	// in the last.
 	t.Run("split answers into multiple responses and add additional records in last one", func(t *testing.T) {
 		t.Parallel()
@@ -534,7 +534,7 @@ func (h levelRecorder) Handle(_ context.Context, r slog.Record) error {
 func (h levelRecorder) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h levelRecorder) WithGroup(string) slog.Handler      { return h }
 
-// The "Close" group (MdnsServerTest.ts:3165-3240): after Close a broadcast sends nothing,
+// The "Close" group (MdnsServerTest.ts:3165-3236): after Close a broadcast sends nothing,
 // and the goodbyes Close sends log nothing above debug.
 func TestMdnsServerClose(t *testing.T) {
 	t.Parallel()
@@ -580,7 +580,7 @@ func TestMdnsServerClose(t *testing.T) {
 	})
 }
 
-// The "Host name" group (MdnsServerTest.ts:1670-1836) runs against the
+// The "Host name" group (MdnsServerTest.ts:3238-3942) runs against the
 // host-name choice of [defaultHostName]: one name, the SRV target of every
 // service on every interface. Every matter.js MockNetwork interface is up
 // and multicast-capable; "lo" is excluded by its zero MAC, as there.
@@ -594,7 +594,7 @@ func TestMdnsServerHostName(t *testing.T) {
 		}
 		return hostNameIface{flags: up, mac: hw, addrs: addrs}
 	}
-	// beforeEach, MdnsServerTest.ts:3370-3375.
+	// beforeEach, MdnsServerTest.ts:3370-3382.
 	lo, eth0, docker0 := iface("00:00:00:00:00:00", 1), iface("aa:bb:cc:dd:ee:01", 1), iface("aa:bb:cc:dd:ee:02", 1)
 	standard := func() []hostNameIface { return []hostNameIface{lo, eth0, docker0} }
 

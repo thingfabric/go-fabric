@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -18,10 +18,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestICDEndToEnd is the bundle's end-to-end proof (brief CH §2.8): a LIT
-// device of this module (node.Config.ICD, idle 30 s, a DSLS device put into
-// LIT before commissioning as IcdClientTest's litOperatingPair) and this
-// module's controller on a fabrictest site on the fake clock. The controller
+// TestICDEndToEnd is the bundle's end-to-end proof: a LIT device of this
+// module (node.Config.ICD, idle 30 s, a DSLS device put into LIT before
+// commissioning as IcdClientTest's litOperatingPair) and this module's
+// controller on a fabrictest site on the fake clock. The controller
 // commissions it with its sustained default subscription and auto-registers
 // on the LIT peer; the device goes through three idle cycles and the
 // subscription survives them; registered anew for a subject without a

@@ -44,24 +44,23 @@ const (
 	// first signal of a session — its Offer for a solicited offer, its
 	// Answer for a provided one — before the record names the silence:
 	// connectedhomeip's controller waits 5 s for it, 30 s only for a
-	// deferred offer, which this module never requests (fact note §B.2, §B.5).
+	// deferred offer, which this module never requests.
 	camSignalTimeout = 5 * time.Second
 	// camCutLimit bounds the cut of one report: the host's sections take
 	// at most diagrecord's own bound within it.
 	camCutLimit = 10 * time.Second
 )
 
-// camRecorder is the camera Service's recorder (concept v14 §H row
-// `camera`): one record per stream session — the start's request as a
-// summary (the offer's media, codecs and directions, the ICE servers'
-// schemes, hosts and ports, never a credential), the streams it got or
-// the typed failure, every signal the camera sent with its candidates'
-// types and addresses, a first signal that did not come within
-// camSignalTimeout, and the end with its cause. A start that failed and a
-// session that ended cut a report; it is kept in the controller's keeper
-// with the host's sections, which carry the peer connection's ICE state
-// and whether media arrived (diagreport.CameraHostICEState,
-// CameraHostMedia).
+// camRecorder is the camera Service's recorder: one record per stream
+// session — the start's request as a summary (the offer's media, codecs
+// and directions, the ICE servers' schemes, hosts and ports, never a
+// credential), the streams it got or the typed failure, every signal the
+// camera sent with its candidates' types and addresses, a first signal
+// that did not come within camSignalTimeout, and the end with its cause.
+// A start that failed and a session that ended cut a report; it is kept
+// in the controller's keeper with the host's sections, which carry the
+// peer connection's ICE state and whether media arrived
+// (diagreport.CameraHostICEState, CameraHostMedia).
 type camRecorder struct {
 	// keep keeps a report in the controller's keeper (keepReport).
 	keep func(context.Context, *diagreport.Report)

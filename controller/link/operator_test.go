@@ -431,8 +431,8 @@ func TestPlanRefusesAFullACL(t *testing.T) {
 	}
 }
 
-// TestApplyRestoreRetriesOnce (L2): a change to the switch's list between
-// the restore's read and write makes it DATA_VERSION_MISMATCH; the restore
+// TestApplyRestoreRetriesOnce: a change to the switch's list between the
+// restore's read and write makes it DATA_VERSION_MISMATCH; the restore
 // reads again and writes the earlier list back. A change before both
 // attempts leaves the list neither — BindingPartial — and a rollback that
 // cannot read the list at all is BindingUnknown, its grant standing.
@@ -511,7 +511,7 @@ func TestApplyRestoreRetriesOnce(t *testing.T) {
 	}
 }
 
-// TestApplyWithdrawsAWriteThatWentOut (A8): an ACL write the light refuses
+// TestApplyWithdrawsAWriteThatWentOut: an ACL write the light refuses
 // after it went out — the plan made on limits the light does not have —
 // is withdrawn on that node too, and the Binding is not written.
 func TestApplyWithdrawsAWriteThatWentOut(t *testing.T) {

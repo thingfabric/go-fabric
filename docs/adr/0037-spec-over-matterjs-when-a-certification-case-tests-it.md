@@ -32,7 +32,7 @@ the following hold:
 2. **Interop reservation.** If matter.js's behaviour is shown to be an
    ecosystem adaptation (Apple Home, Google Home, Alexa), the exception does
    not apply; the question goes to the owner as a wizard.
-3. **Verdict by Fable.** Fable gives the verdict as a fact note with the
+3. **Verdict.** The verdict is written down with the
    lines of all three sources: the matter.js marker, the certification case,
    the specification section.
 4. **Record.** Each instance is a `by_design.md` entry of its own class

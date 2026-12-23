@@ -138,7 +138,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	h.fabricCount = fabrics
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
-	// registry by itself, each by id once it is idle (F-b25ed960-56).
+	// registry by itself, each by id once it is idle.
 	if err := window.SetPaseAcceptorSource(h); err != nil {
 		return fmt.Errorf("node: commissioning window: %w", err)
 	}
@@ -188,7 +188,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 // ctx is the window's lifetime (Node.windowLife), which Stop cancels first.
 // Once it is done the record and the radio are Stop's — br.Stop withdraws
 // every record and stops the BLE advertisement — so no announce, withdraw or
-// BLE step runs under the cancelled lifetime (review II, R2-P2-stop-04).
+// BLE step runs under the cancelled lifetime.
 func (h *commissioningHost) settleRecord(ctx context.Context, window *bridge.CommissioningWindow) {
 	h.recordMu.Lock()
 	defer h.recordMu.Unlock()
@@ -573,11 +573,10 @@ func stoppedAs(err error) error {
 //
 // Mirrors matter.js DeviceCommissioner.allowBasicCommissioning
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at
-// effbe2151), which
-// opens the window with the node's configured passcode; ADR 0025 principle
-// 3 (the window's wiring stays behind [Node.Bridge]). Before [Node.Start]
-// completed it returns [ErrNotStarted], and from the first [Node.Stop] on
-// [ErrStopped]; either way it opens nothing — a node with
+// effbe2151), which opens the window with the node's configured passcode; ADR
+// 0025 principle 3 (the window's wiring stays behind [Node.Bridge]). Before
+// [Node.Start] completed it returns [ErrNotStarted], and from the first
+// [Node.Stop] on [ErrStopped]; either way it opens nothing — a node with
 // [Commissioning].WindowOnDemand opens its window here, after Start.
 func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	if n.stopBegan() {
@@ -588,7 +587,7 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	}
 	// The bridge reads a timeout <= 0 as the default; a negative one is
 	// the host's error, refused as [Node.OpenBasicWindow] refuses one, and
-	// opens nothing (review II, R4-api-4752).
+	// opens nothing.
 	if timeout < 0 {
 		return fmt.Errorf("node: OpenOwnWindow: timeout %s is negative", timeout)
 	}

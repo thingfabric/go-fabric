@@ -94,8 +94,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 // report bound bounds the heap its decoded and kept entries hold, within
 // reportHeapFactor — for values of one-byte elements, the shape that holds
 // the most heap a payload byte, for scalar values, and for the entries
-// that carry no value at all: attribute statuses and command statuses
-// (review II, R2-P6-bound-2102, R2-P6-bound-2150, Fable F4).
+// that carry no value at all: attribute statuses and command statuses.
 func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // measures the heap
 	type shape struct {
 		name    string
@@ -116,7 +115,7 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 		a.add(rd)
 		return reportCharge(payload, rd)
 	}
-	perChunk := func(t *testing.T, payload []byte) int { // one assembler a chunk, as round 1 measured
+	perChunk := func(t *testing.T, payload []byte) int { // one assembler a chunk, as measured
 		t.Helper()
 		a = newAssembler(nil)
 		return report(t, payload)
@@ -158,7 +157,7 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 
 // TestInvokeChargeCountsTheFields: a chunk of an InvokeResponse is charged
 // its payload and every element of its response commands' fields, as a
-// report chunk is (review II, R2-P6-bound-2150).
+// report chunk is.
 func TestInvokeChargeCountsTheFields(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()

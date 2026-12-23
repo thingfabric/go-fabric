@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package netinfra
 
@@ -340,7 +340,7 @@ func (s *ThreadDirectoryServer) checkedList(next *threadNetworks) (spec.List[tdi
 // its table, so a host that writes the store directly calls this. A preferred
 // network the store no longer holds is cleared, and the store saves the
 // clearing; a save that fails refuses the reload and keeps the table the
-// attribute lists (R2-P6-store-1119).
+// attribute lists.
 //
 // ctx is the host's: entered (internal/hostcall.Enter) — the store is
 // read and saved, and the change's observers told, under it — and the
@@ -765,15 +765,15 @@ func (s *ThreadDirectoryServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ tdir.Host = (*ThreadDirectoryServer)(nil)
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] ThreadDirectoryServer wraps, whose lifecycle a type assertion on ThreadDirectoryServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *ThreadDirectoryServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] ThreadDirectoryServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *ThreadDirectoryServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

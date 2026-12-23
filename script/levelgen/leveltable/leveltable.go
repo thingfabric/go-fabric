@@ -46,7 +46,7 @@ type DeviceType struct {
 // events, and those its own conformance makes mandatory ("M"). A command
 // id is keyed by its direction: one id can name a request at one level
 // and a response at another (Thermostat 2), so the two lists are never
-// merged (review II R2-P6-par-2713, owner decision 227).
+// merged.
 type Cluster struct {
 	ID               uint32    `json:"id"`
 	Revision         uint16    `json:"revision"`
@@ -110,9 +110,9 @@ func Load(dir string) ([]File, error) {
 	return out, nil
 }
 
-// checkDirected refuses a level file in the format before owner decision
-// 227: a cluster's "commands" list, request and response ids merged, which
-// the reader would otherwise read as no commands at all.
+// checkDirected refuses a level file in an earlier format: a cluster's
+// "commands" list, request and response ids merged, which the reader would
+// otherwise read as no commands at all.
 func checkDirected(b []byte) error {
 	var probe struct {
 		Clusters []struct {
@@ -241,7 +241,7 @@ func LoadPin(path string) (Pin, error) {
 		pc := PinCluster{ID: c.ID}
 		for _, f := range c.Features {
 			// A feature without a usable bit is refused, not skipped: the
-			// check against the last level would miss it (R2-P6-par-2714).
+			// check against the last level would miss it.
 			if f.Bit == nil {
 				return Pin{}, fmt.Errorf("%s: %s.%s: feature without a bit", path, c.Name, f.Name)
 			}
@@ -431,7 +431,7 @@ func mark(m map[uint32]set, ids []uint32, bit set) {
 }
 
 // writeSetMap renders one id-keyed level map; keyType is the Go type of its
-// keys in package schema (a datatype identifier, wave v0.36.0).
+// keys in package schema (a datatype identifier).
 func writeSetMap[K ~uint8 | ~uint32](b *bytes.Buffer, field, keyType string, m map[K]set, idFmt string) {
 	if len(m) == 0 {
 		return

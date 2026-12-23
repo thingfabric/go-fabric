@@ -28,14 +28,13 @@ import (
 
 // defaultHostName is the SRV target host name when none is configured: the MAC
 // address [hostNameChooser] settles on, as 12 uppercase hex digits, followed
-// by "0000" — matter.js
-// hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the MAC without
-// colons, upper case, and "0000"), which satisfies the Matter host-name
-// rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters derived
-// from the MAC). Without a hardware address the name is the same 16-digit
-// shape, derived from the OS host name so it is stable across restarts. It
-// is the same on every platform and asks no resolver: the Build* helpers
-// put it in and mark the Service ([Service] hostNameDefaulted).
+// by "0000" — matter.js hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the
+// MAC without colons, upper case, and "0000"), which satisfies the Matter
+// host-name rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters
+// derived from the MAC). Without a hardware address the name is the same
+// 16-digit shape, derived from the OS host name so it is stable across
+// restarts. It is the same on every platform and asks no resolver: the Build*
+// helpers put it in and mark the Service ([Service] hostNameDefaulted).
 //
 // On macOS the [Responder] takes the verdict on the OS host name for a
 // Service so marked, at Publish and again on every interface change
@@ -478,8 +477,9 @@ type OperationalServiceConfig struct {
 	// SessionActiveThreshold is the SAT TXT key (Matter 1.4), how long a peer
 	// may count on the node being active after its last message
 	// (matter.js packages/protocol/src/session/SessionIntervals.ts:48, default
-	// 4000 ms). Apple Home's and chip-tool's MRP timer size their retry budget
-	// by it; absence collapses retries to a stale 4000 ms hardcode. Zero
+	// 4000 ms). connectedhomeip takes its own default, also 4000 ms, for a
+	// record without the key (src/lib/dnssd/Types.h:114-120,
+	// src/messaging/ReliableMessageProtocolConfig.h:186 at 043d5633). Zero
 	// triggers the matter.js default.
 	SessionActiveThreshold uint32
 	// SessionIdleInterval / SessionActiveInterval are the MRP idle /
@@ -494,8 +494,8 @@ type OperationalServiceConfig struct {
 	// record: the node's ICD operating mode, 0 SIT or 1 LIT (matter.js
 	// MdnsAdvertisement.ts:217-219). nil for a node that is no ICD.
 	ICD *uint8
-	// OmitSessionIdleInterval leaves the SII key out: a LIT ICD SHOULD
-	// NOT advertise it (Core §9.15.1.6.2; matter.js
+	// OmitSessionIdleInterval leaves the SII key out, which Core
+	// §9.15.1.6.2 recommends for a LIT ICD (matter.js
 	// IcdManagementServer.ts:490-494 sets no idleInterval for LIT).
 	OmitSessionIdleInterval bool
 	// Logger receives the builder's diagnostics; nil is slog.Default().
@@ -526,12 +526,8 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	}
 	// Matter §4.3.4: SII (SessionIdleInterval) and SAI
 	// (SessionActiveInterval) are the MRP retransmission tuning hints.
-	// Apple Home reads them post-CommissioningComplete to size its CASE
-	// retry budget; SII=0 / SAI=0 on the wire collapses to a default
-	// the controller cannot interpret and the bridge appears
-	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. The keys are
-	// written at their defaults too, where matter.js leaves them out
-	// (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
+	// The keys are written at their defaults too, where matter.js leaves them
+	// out (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
 	txt := intervalTXT(cfg.Logger, cfg.SessionIdleInterval, cfg.SessionActiveInterval, cfg.SessionActiveThreshold)
 	if cfg.OmitSessionIdleInterval {
 		txt = txt[1:]
@@ -556,13 +552,8 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 		Addresses:    append([]net.IP(nil), cfg.Addresses...),
 		TXT:          txt,
 		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.2.5 + matter.js
-		// MdnsConsts.ts:34. Apple Home / chip-tool's operational
-		// discovery scans `_I<myCompressedFabric>._sub._matter._tcp.local`
-		// to enumerate every node belonging to its fabric — the
-		// scan target is the COMPRESSED FABRIC ID, NOT the NodeID.
-		// Publishing `_I<NodeID>` makes the freshly-paired bridge
-		// invisible to the controller's post-CommissioningComplete
-		// reachability probe and triggers RemoveFabric.
+		// MdnsConsts.ts:34-35 at effbe2151: a browse for it lists the nodes of
+		// one fabric. The name is the COMPRESSED FABRIC ID, NOT the NodeID.
 		Subtypes:          []string{"_I" + strings.ToUpper(hex.EncodeToString(cfg.CompressedFabricID[:]))},
 		hostNameDefaulted: defaulted,
 	}
@@ -610,16 +601,15 @@ type CommissionableServiceConfig struct {
 	// RotatingID is the optional Rotating Device Identifier (Matter
 	// §4.3.1.6 `RI` TXT key). When non-empty, emitted verbatim so
 	// controllers that use the rotating ID for "already added?"
-	// checks can correlate devices.
-	// matter.js CommissionableMdnsAdvertisement.ts (Scanner.ts:47
-	// `RI?: string`) and chip
-	// Advertiser_ImplMinimalMdns.cpp:890-892 both emit RI only when
-	// the platform supplies it; go-fabric does the same.
+	// checks can correlate devices. chip Advertiser_ImplMinimalMdns.cpp:890-892
+	// at 043d5633 emits RI only when the platform supplies it; go-fabric does
+	// the same. matter.js emits none (CommissionableMdnsAdvertisement.ts:85-97
+	// at effbe2151); it has the field for a discovered device (Scanner.ts:47).
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given
-	// operating-mode value per Matter §4.3.1.6.
-	// matter.js MdnsAdvertisement.ts:217-219 at effbe2151; chip
-	// TxtFields.cpp:311-312 at 043d5633.
+	// operating-mode value per Matter §4.3.1.6. matter.js
+	// MdnsAdvertisement.ts:217-219 at effbe2151; chip TxtFields.cpp:311-312 at
+	// 043d5633.
 	ICD *uint8
 	// Port is the commissioning listener UDP port (typically 5540).
 	Port uint16
@@ -831,7 +821,8 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	// VP (Vendor+Product) only when a vendor id is set: VendorID 0 is
 	// reserved/invalid, so "VP=0+0" is non-conformant. chip emits the
 	// vendor-only form when ProductID is absent and omits VP entirely when
-	// no vendor (Advertiser_ImplMinimalMdns.cpp AddCommonTxtEntries).
+	// no vendor (Advertiser_ImplMinimalMdns.cpp:836-850 at 043d5633,
+	// GetCommissioningTxtEntries).
 	if cfg.VendorID != 0 {
 		vp := strconv.FormatUint(uint64(cfg.VendorID), 10)
 		if cfg.ProductID != 0 {
@@ -852,10 +843,10 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	if cfg.PairingInstruction != "" {
 		txt = append(txt, TXTRecord{Key: "PI", Value: cfg.PairingInstruction})
 	}
-	// RI (Rotating Device Identifier) per Matter §4.3.1.10, matter.js
-	// Scanner.ts:47 `RI?: string` — emitted only when the platform
-	// supplies it. Absent on a non-RI bridge; present once a rotating
-	// ID generator is wired.
+	// RI (Rotating Device Identifier) per Matter §4.3.1.10 — emitted only
+	// when the platform supplies it, as chip does
+	// (Advertiser_ImplMinimalMdns.cpp:890-892 at 043d5633). Absent on a
+	// non-RI bridge; present once a rotating ID generator is wired.
 	if cfg.RotatingID != "" {
 		txt = append(txt, TXTRecord{Key: "RI", Value: cfg.RotatingID})
 	}

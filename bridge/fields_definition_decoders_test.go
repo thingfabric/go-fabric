@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -26,7 +26,7 @@ import (
 // DecodeOnWithTimedOff, DecodeOffWithEffect, DecodeDoorLockRequest),
 // moved onto the path that replaced them: the bridge's command-fields
 // reader, which decodes through the generated definition with the
-// LevelControl fallbacks ([requestFallbacks], O4).
+// LevelControl fallbacks ([requestFallbacks]).
 
 // structPayload is a TLV structure holding whatever build writes.
 func structPayload(t *testing.T, build func(*tlv.Encoder)) []byte {
@@ -96,11 +96,11 @@ var definitionDecoded = []struct {
 }
 
 // TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses replaces
-// TestRawDecodersRefuseWhatTheGeneratedOnesRefuse (review II,
-// R2-P6-wire-1209): the bridge's reader refuses a payload that lacks a
-// field exactly when the generated decoder of its command does — a
-// mandatory field — with the generated decoder's INVALID_COMMAND, except a
-// field [requestFallbacks] fills (BD-Matter-LevelControl-LenientDecoders).
+// TestRawDecodersRefuseWhatTheGeneratedOnesRefuse: the bridge's reader
+// refuses a payload that lacks a field exactly when the generated decoder
+// of its command does — a mandatory field — with the generated decoder's
+// INVALID_COMMAND, except a field [requestFallbacks] fills
+// (BD-Matter-LevelControl-LenientDecoders).
 func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 	t.Parallel()
 	for _, d := range definitionDecoded {
@@ -140,9 +140,9 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 // TestWalkContextDrainsAnIgnoredContainer): each payload through the
 // reader, with the request or the status the definition answers.
 //
-// A field above its width is CONSTRAINT_ERROR, as before (W3-clucore-08):
-// matter.js packages/types/src/tlv/TlvNumber.ts:151-156 (validateBoundaries
-// throws ValidationOutOfBoundsError) and
+// A field above its width is CONSTRAINT_ERROR, as before: matter.js
+// packages/types/src/tlv/TlvNumber.ts:151-156 (validateBoundaries throws
+// ValidationOutOfBoundsError) and
 // packages/types/src/common/ValidationError.ts:16-29 at effbe2151 (a
 // ValidationError is ConstraintError unless its subclass says otherwise), the
 // provenance field_bounds_parity_matterjs_test.go
@@ -204,8 +204,8 @@ func TestCommandFieldsReaderFieldCases(t *testing.T) {
 		},
 		{
 			// A container under a tag the command does not read is skipped
-			// whole (R2-P6-wire-1208): its children are not the command's
-			// fields, and the fields after it are read.
+			// whole: its children are not the command's fields, and the fields
+			// after it are read.
 			name: "MoveToLevel skips an unknown container", cluster: lvldef.ClusterID, command: lvldef.CmdMoveToLevel,
 			payload: structPayload(t, func(e *tlv.Encoder) {
 				e.PutUint(tlv.ContextTag(0), 10)

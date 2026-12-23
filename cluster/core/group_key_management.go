@@ -56,15 +56,13 @@ type GroupKeyManagement struct {
 	// across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
 	// :1662-1673 at effbe2151). Groupcast's binding changes take it too
-	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
-	// F-db021da0-42). It is taken before mu, never under it, and the store
-	// is called under it.
+	// (setGroupKeyMapping, removeGroupKeyMapping). It is taken before mu,
+	// never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// keySetMu makes a key set's budget check and its store one step —
 	// KeySetWrite's and Groupcast's key creation alike — so concurrent
-	// creations never exceed MaxGroupKeysPerFabric (review II,
-	// R2-P6-bound-1015). It is taken before mu, never under it, and the
-	// store is called under it.
+	// creations never exceed MaxGroupKeysPerFabric. It is taken before mu,
+	// never under it, and the store is called under it.
 	keySetMu sync.Mutex
 	// mu guards the fields below.
 	mu sync.RWMutex
@@ -80,7 +78,7 @@ type GroupKeyManagement struct {
 	// retrySeq names the armed retry: a callback whose number is not the
 	// armed one (stopped or superseded) does nothing. quiesceEpoch counts
 	// MatterClose calls: a retry that was running when the server was
-	// quiesced arms no next one (review II, R2-P6-err-1701 R3-a).
+	// quiesced arms no next one.
 	retrySeq     uint64
 	quiesceEpoch uint64
 	// mapHeld and tableHeld name each fabric whose GroupKeyMap rows, and
@@ -88,19 +86,18 @@ type GroupKeyManagement struct {
 	// at construction, at a read, at a write or a group table change. The
 	// store's fabric cascade removes a fabric's rows before the drop runs,
 	// so the drop asks the store only for a fabric named here, and an empty
-	// answer is the attribute shrinking (review II, R4-par-4051a).
+	// answer is the attribute shrinking.
 	mapHeld, tableHeld fabricMarks
 	// tableMarkMu makes a GroupTable mark's store read and its mark one
 	// step (markTableHeld, and the drop's read and clear): of two group
 	// table changes at once, the mark is the store's answer to the later
 	// read, so a removal's stale empty answer never clears the mark of an
-	// addition after it (review II, R5-conc-5002). It is taken after
-	// writeMu and before mu; the store is called under it.
+	// addition after it. It is taken after writeMu and before mu; the store
+	// is called under it.
 	tableMarkMu sync.Mutex
 	// reloadMu serialises reloadGroups: a failed reload's forget never
 	// lands after a concurrent reload that succeeded and found nothing
-	// stale to re-announce (review II, R2-P6-err-1701 R2-a). It is taken
-	// before mu, never under it.
+	// stale to re-announce. It is taken before mu, never under it.
 	reloadMu sync.Mutex
 
 	// logger receives the server's diagnostics (GroupKeyMgmtConfig.Logger).
@@ -181,13 +178,11 @@ var groupKeyMgmtDescription = describeWithGlobals(groupKeyMgmtInst, groupKeyMgmt
 
 // Errors.
 // errGroupKeyMgmtInvalidArg is returned for a payload of the wrong Go type
-// and answers INVALID_COMMAND (review II, W6-test-17,
-// R2-P6-err-3112).
+// and answers INVALID_COMMAND.
 var errGroupKeyMgmtInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "core: GroupKeyManagement invalid argument")
 
 // errGroupKeyMgmtInvalidValue is returned for an attribute write's value of
-// the wrong Go type: INVALID_DATA_TYPE (owner decision
-// 234).
+// the wrong Go type: INVALID_DATA_TYPE.
 var errGroupKeyMgmtInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
@@ -217,7 +212,7 @@ type GroupKeyMgmtConfig struct {
 
 // The retry of a fabric's group state after a reload failed: the first
 // after staleRetryFirst, each next one doubled up to staleRetryMax, while
-// any fabric is marked stale (review II, R2-P6-err-1701 R2-1).
+// any fabric is marked stale.
 const (
 	staleRetryFirst = time.Second
 	staleRetryMax   = time.Minute
@@ -337,7 +332,7 @@ func (g *GroupKeyManagement) setTableHeld(fabric datatype.FabricIndex, on bool) 
 // fabric's GroupKeyMap rows or GroupTable entries out of the attributes
 // advances the DataVersion once and tells the listeners of the attributes
 // that shrank, after its locks are released. A controller's write is
-// reported by the bridge itself (review II, R4-par-4051a, decision 614).
+// reported by the bridge itself.
 //
 // cb gets the context of the change, without its cancellation.
 func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
@@ -353,7 +348,7 @@ func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, chan
 // longer holds — advances the DataVersion once and reports the attributes
 // that shrank; a drop that removes nothing — the second drop of a fabric,
 // the drop at an index whose rows the store holds — moves and reports
-// nothing (review II, R4-par-4051a, decision 614).
+// nothing.
 func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	g.writeMu.Lock()
 	g.mu.RLock()
@@ -475,8 +470,7 @@ func (g *GroupKeyManagement) dropMappingsToKeySet0(ctx context.Context) {
 // A reload that fails is logged, the fabric marked stale and its group
 // state dropped, failing closed (reloadGroups); the change answers success
 // for what is stored, and the next command or write of this server
-// reloads the fabric again (reloadStale) (review II, R2-P6-err-1701,
-// R2-P6-err-1014).
+// reloads the fabric again (reloadStale).
 func (g *GroupKeyManagement) syncGroups(ctx context.Context, fabric datatype.FabricIndex) {
 	if g.groups == nil {
 		return
@@ -494,10 +488,10 @@ func (g *GroupKeyManagement) syncGroups(ctx context.Context, fabric datatype.Fab
 // too, so their senders re-synchronise on the first counter seen, as
 // after a restart. The manager loads the fabric from the store again on
 // its next use, and the retry on the clock (armRetryLocked) reloads it
-// until a reload succeeds (review II, R2-P6-err-1701 R-1, R2-1). The
-// reload that succeeds after a stale mark re-announces the memberships
-// the forget withdrew (groups.Manager.Load). A fabric the store no longer
-// holds is unmarked and forgotten as well. Serialised by reloadMu.
+// until a reload succeeds. The reload that succeeds after a stale mark
+// re-announces the memberships the forget withdrew (groups.Manager.Load).
+// A fabric the store no longer holds is unmarked and forgotten as well.
+// Serialised by reloadMu.
 //
 // by is the retry that reloads, nil for a command or a write.
 func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.FabricIndex, by *staleRetry) {
@@ -511,8 +505,7 @@ func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.F
 		// The memberships the forget withdrew are announced again; the
 		// fabric is unmarked — and the retry stopped and its backoff reset
 		// — only once that succeeded. A failed announcement keeps the mark
-		// and the retry owed, its backoff going on (review II,
-		// R2-P6-err-1701 R3-2, R4-1).
+		// and the retry owed, its backoff going on.
 		g.mu.Unlock()
 		lerr := g.groups.Load(ctx)
 		g.mu.Lock()
@@ -853,7 +846,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	existing, err := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err != nil {
 		// FAILURE whatever the store's error carries: storeFailure keeps a
-		// host status in it from the wire (R2-P6-err-1027).
+		// host status in it from the wire.
 		return nil, spec.Errorf(contract.StatusFailure, "core: GroupKeyMap write: list current bindings: %w", storeFailure(err))
 	}
 	if sameGroupKeyMap(existing, list) {
@@ -866,8 +859,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupId, GroupKeySetID: m.GroupKeySetId})
 	}
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
-		// FAILURE whatever the store's error carries (R2-P6-err-1027): chip
-		// returns a failed SetGroupKeyAt's error
+		// FAILURE whatever the store's error carries: chip returns a failed SetGroupKeyAt's error
 		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, GroupKeyManagementCluster.cpp:223
 		// at 043d5633), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
@@ -883,9 +875,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 }
 
 // sameGroupKeyMap reports whether the written list is the held one entry
-// for entry, in its order: the GroupKeyMap keeps its written order (owner
-// decision 148, F-38; the store keeps the order it was given), so a write
-// that only reorders the entries is a change and is stored.
+// for entry, in its order: the GroupKeyMap keeps its written order (the
+// store keeps the order it was given), so a write that only reorders the
+// entries is a change and is stored.
 func sameGroupKeyMap(held []store.GroupKeyMapping, list []gkmdef.GroupKeyMapStruct) bool {
 	if len(held) != len(list) {
 		return false
@@ -1090,7 +1082,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	g.reloadStale(ctx)
 	// The fabric is the request's accessing fabric
 	// ([contract.Subject.AccessingFabric]), never a server-wide value: a command
-	// without one is refused (review II, R2-P6-sec-1006).
+	// without one is refused.
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		// A fabric-scoped operation without an accessing fabric is
@@ -1146,7 +1138,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 //
 // WritePrivilege: GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.6.1 (access
 // "RW F VM"). Mirrors matter.js packages/model/src/standard/elements/
-// group-key-management.element.ts:28.
+// group-key-management.element.ts:27-33.
 //
 // InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
 // §11.2.7 (access "F A"). Mirrors matter.js
@@ -1203,7 +1195,7 @@ func (g *GroupKeyManagement) putKeySet(ctx context.Context, rec store.GroupKeySe
 
 // storeKeySet writes rec, within the budget, unless the fabric holds the key
 // set as it is, and reports whether it wrote. A store that refuses is
-// FAILURE, whatever status its error carries (R2-P6-err-1027).
+// FAILURE, whatever status its error carries.
 func (g *GroupKeyManagement) storeKeySet(ctx context.Context, rec store.GroupKeySet) (changed bool, err error) {
 	g.keySetMu.Lock()
 	defer g.keySetMu.Unlock()
@@ -1283,11 +1275,9 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		return nil, spec.Errorf(contract.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	}
 	if err != nil {
-		// A store failure answers FAILURE, not NotFound (R2-P6-err-1027).
-		// chip answers NotFound for every error of GetKeySet
-		// (GroupKeyManagementCluster.cpp:492-496 at 043d5633); matter.js
-		// reads the key set from memory and answers NotFound only for one
-		// it does not hold
+		// A store failure answers FAILURE, not NotFound. chip answers NotFound for every error
+		// of GetKeySet (GroupKeyManagementCluster.cpp:492-496 at 043d5633); matter.js reads the
+		// key set from memory and answers NotFound only for one it does not hold
 		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:524-538
 		// at effbe2151).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
@@ -1316,15 +1306,14 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId); errors.Is(err, store.ErrGroupKeySetNotFound) {
 		return nil, spec.Errorf(contract.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	} else if err != nil {
-		// FAILURE whatever the store's error carries (R2-P6-err-1027).
+		// FAILURE whatever the store's error carries.
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetId); err != nil {
 		// chip answers NotFound for CHIP_ERROR_NOT_FOUND /
 		// CHIP_ERROR_KEY_NOT_FOUND and FAILURE for every other error of
 		// RemoveKeySet (GroupKeyManagementCluster.cpp:558-568 at 043d5633);
-		// a host status in the store's error does not reach the wire
-		// (R2-P6-err-1027).
+		// a host status in the store's error does not reach the wire.
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	// Bump DataVersion after a successful KeySetRemove. The store has
@@ -1433,8 +1422,8 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 // same resource a controller's write of the attribute takes: one writer
 // of the map at a time, whichever cluster the write comes through. The
 // check is repeated under the lock, where it binds; the caller's earlier
-// one only answers before anything moved (review II, F-db021da0-42).
-// Lock order: Groupcast.cmdMu, then writeMu.
+// one only answers before anything moved. Lock order: Groupcast.cmdMu,
+// then writeMu.
 func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
@@ -1455,7 +1444,7 @@ func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric data
 
 // removeGroupKeyMapping drops the fabric's binding of groupID. Mirrors
 // matter.js GroupcastServer #removeGroupKeyMappings. Under writeMu, as
-// [GroupKeyManagement.setGroupKeyMapping] (review II, F-db021da0-42).
+// [GroupKeyManagement.setGroupKeyMapping].
 func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
@@ -1465,8 +1454,8 @@ func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric d
 	}
 	// The removal may have emptied the fabric's GroupKeyMap: the mark
 	// follows the store, so the fabric's drop reports no shrinking the
-	// removal already made (review II, R5-par-5005). A list that fails
-	// keeps the mark, and the drop asks the store again.
+	// removal already made. A list that fails keeps the mark, and the drop
+	// asks the store again.
 	if rows, err := g.store.ListGroupKeyMappings(ctx, fabric); err == nil {
 		g.setMapHeld(fabric, len(rows) > 0)
 	}

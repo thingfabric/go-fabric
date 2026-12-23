@@ -341,7 +341,7 @@ func TestRemoveFabricClosesSessionsWithCloseSession(t *testing.T) {
 	// test waits until the commissioner has processed it — a read on the
 	// session answers ErrSessionClosed — rather than for a wall-clock
 	// window; a read that ends at its deadline is a CloseSession not
-	// processed yet (R2-P6-test-3105, N5-tflake-3).
+	// processed yet.
 	closedBy := time.Now().Add(10 * time.Second)
 	for {
 		short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)

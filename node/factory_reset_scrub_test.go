@@ -13,13 +13,13 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestFactoryResetWhoseScrubAReaderBlocksStillPins (review II,
-// R2-P1-dr-rest-02): another connection holds a read transaction on the
-// node's WAL database, so the scrub's checkpoint cannot truncate the -wal.
-// The erase committed, so the reset still pins a fresh UniqueID; the
-// error says the rows are gone and only the scrub is missing. Before, the
-// scrub's error read as a failed erase, no pin was written, and the node
-// came back serving the UniqueID it derived before the reset.
+// TestFactoryResetWhoseScrubAReaderBlocksStillPins: another connection
+// holds a read transaction on the node's WAL database, so the scrub's
+// checkpoint cannot truncate the -wal. The erase committed, so the reset
+// still pins a fresh UniqueID; the error says the rows are gone and only
+// the scrub is missing. Before, the scrub's error read as a failed erase,
+// no pin was written, and the node came back serving the UniqueID it
+// derived before the reset.
 func TestFactoryResetWhoseScrubAReaderBlocksStillPins(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -16,8 +16,7 @@ import (
 // TestBridgedBasicInfo_SerialEqualsUniqueIDIsValid verifies that a
 // BridgedConfig where SerialNumber equals UniqueID still constructs
 // successfully (the validation only warns, it never blocks), and that no
-// SerialNumber is derived from UniqueID when the host states none
-// (decision 143).
+// SerialNumber is derived from UniqueID when the host states none.
 func TestBridgedBasicInfo_SerialEqualsUniqueIDIsValid(t *testing.T) {
 	t.Parallel()
 	// Case 1: explicit SerialNumber == UniqueID — constructor must succeed.

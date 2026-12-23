@@ -13,8 +13,8 @@ import (
 // Level is a specification level: a Matter revision matter.js has shipped
 // a release for ("1.4", "1.4.1", "1.4.2", "1.5.1", "1.6.0", "1.6.1"). The
 // table of what exists at each level (levels_gen.go) is generated from
-// matter.js's tagged releases (parity/levels/<level>.json, concept v11
-// §C.5, ADR 0030 decision 5), never from connectedhomeip's data model XML.
+// matter.js's tagged releases (parity/levels/<level>.json, ADR 0030
+// decision 5), never from connectedhomeip's data model XML.
 type Level string
 
 // MaxLevels is how many levels a [LevelSet] holds.
@@ -54,7 +54,7 @@ type levelCluster struct {
 	attributes map[datatype.AttributeID]LevelSet
 	// requestCommands and responseCommands are keyed by direction: one id
 	// can name a request at one level and a response at another
-	// (Thermostat 2 — review II R2-P6-par-2713, owner decision 227).
+	// (Thermostat 2).
 	requestCommands  map[datatype.CommandID]LevelSet
 	responseCommands map[datatype.CommandID]LevelSet
 	events           map[datatype.EventID]LevelSet
@@ -120,7 +120,7 @@ func ClusterEventLevels(cluster datatype.ClusterID, ev datatype.EventID) LevelSe
 
 // ClusterRevisionAt returns the cluster's ClusterRevision in the model of
 // level l; false when the cluster or the level is unknown there. The
-// served revision is always the pin's (concept v11, out of scope).
+// served revision is always the pin's.
 func ClusterRevisionAt(cluster datatype.ClusterID, l Level) (uint16, bool) {
 	c := clusterLevels[cluster]
 	i := slices.Index(levels, l)

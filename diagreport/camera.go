@@ -14,11 +14,10 @@ const (
 )
 
 // CameraSession is the body of a [KindCamera] report: one WebRTC stream
-// session the controller opened on a camera, from its start to its end
-// (notes/reads/2026-12-14-fact-ota-camera-report.md §B, §D.3, §E). The
-// peer connection — ICE and media — is the host's: a host reports it in
-// a section ([Section]) with the attributes [CameraHostICEState] and
-// [CameraHostMedia].
+// session the controller opened on a camera, from its start to its end.
+// The peer connection — ICE and media — is the host's: a host reports
+// it in a section ([Section]) with the attributes [CameraHostICEState]
+// and [CameraHostMedia].
 type CameraSession struct {
 	Trigger string `json:"trigger"`
 	// Node is the camera's operational node id (16 hex digits); the public
@@ -75,9 +74,9 @@ type ICEServer struct {
 	HasCredential bool   `json:"has_credential,omitempty"`
 }
 
-// SDPSummary is an SDP as a report keeps it (fact note §C): its length,
-// media lines, codec names and directions, and whether it carried an ICE
-// user fragment, password and DTLS fingerprint — never the body.
+// SDPSummary is an SDP as a report keeps it: its length, media lines,
+// codec names and directions, and whether it carried an ICE user
+// fragment, password and DTLS fingerprint — never the body.
 type SDPSummary struct {
 	Length      int      `json:"length"`
 	Media       []string `json:"media,omitempty"`
@@ -177,10 +176,9 @@ type CameraEnd struct {
 }
 
 // The attributes a host's camera section ([Section]) states for the peer
-// connection, which the module does not see (fact note §B.4): the ICE
-// connection state ("new", "checking", "connected", "completed",
-// "failed", "disconnected", "closed") and whether media arrived ("yes",
-// "no").
+// connection, which the module does not see: the ICE connection state
+// ("new", "checking", "connected", "completed", "failed",
+// "disconnected", "closed") and whether media arrived ("yes", "no").
 const (
 	CameraHostICEState = "ice_state"
 	CameraHostMedia    = "media_received"

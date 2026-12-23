@@ -3,10 +3,9 @@
 
 package bridge
 
-// The single report hook (review II, R2-P6-api-0508, W2-conc-04, owner
-// decision 138): attaching a manager is the whole wiring. The manager the
-// host built without a reporter reports events, attribute changes and the
-// fabric's flush through the bridge's sender, which
+// The single report hook: attaching a manager is the whole wiring. The
+// manager the host built without a reporter reports events, attribute
+// changes and the fabric's flush through the bridge's sender, which
 // [Bridge.AttachSubscriptionManager] installs; before it, a host that
 // forgot SetEventReporter / SetFlushReporter lost every event and every
 // flush without a word.

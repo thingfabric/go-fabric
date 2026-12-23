@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package exchange
 
@@ -42,8 +42,8 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	t.Cleanup(func() { cancel(); <-served; _ = l.Close() })
 
 	// The burst is spread over enough exchanges that none holds more
-	// than maxQueuedMessages unread (R2-P6-bound-1807); the order is
-	// checked over the session's whole burst.
+	// than maxQueuedMessages unread; the order is checked over the
+	// session's whole burst.
 	const burst = 200
 	const spread = burst/maxQueuedMessages + 1
 	var mu sync.Mutex

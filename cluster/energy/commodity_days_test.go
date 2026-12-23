@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package energy_test
 
@@ -151,7 +151,7 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 		t.Error("DefaultRandomizationType served without RNDM")
 	}
 	tariff := sample2()
-	for i := range tariff.DayEntries { // both are "[RNDM]" (review II, R2-P6-par-1304)
+	for i := range tariff.DayEntries { // both are "[RNDM]"
 		tariff.DayEntries[i].RandomizationType, tariff.DayEntries[i].RandomizationOffset = nil, nil
 	}
 	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {

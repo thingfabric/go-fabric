@@ -140,9 +140,9 @@ func connectThrough(t *testing.T, c *Central, addr uint64) (ble.Connection, erro
 	return c.Connect(t.Context(), ble.Peripheral{Address: macString(addr)})
 }
 
-// TestHandlesSetBeforeIndications (R2-P6-conc-2007): an indication that
-// arrives while the connect is still taking the Matter service's handles
-// is no data race. Run under -race (make esphome-check).
+// TestHandlesSetBeforeIndications: an indication that arrives while the
+// connect is still taking the Matter service's handles is no data race.
+// Run under -race (make esphome-check).
 func TestHandlesSetBeforeIndications(t *testing.T) {
 	const addr = 0x0a0b0c0d0e0f
 	rp := newRawProxy(t, func(f wire.Framer, _ int, typ uint16, payload []byte) bool {
@@ -174,10 +174,10 @@ func TestHandlesSetBeforeIndications(t *testing.T) {
 	_ = k.Disconnect()
 }
 
-// TestReconnectBackoffGrowsWhileConnectionsFail (R2-P6-fsm-2008): a proxy
-// that answers the hello and then drops the connection is redialled on a
-// growing backoff, not every second: only a connection that held for
-// SilenceTimeout starts the ladder afresh.
+// TestReconnectBackoffGrowsWhileConnectionsFail: a proxy that answers the
+// hello and then drops the connection is redialled on a growing backoff,
+// not at the shortest wait: only a connection that held for SilenceTimeout starts
+// the ladder afresh.
 func TestReconnectBackoffGrowsWhileConnectionsFail(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	// The first connection holds until the test drops it; every later one
@@ -207,7 +207,7 @@ func TestReconnectBackoffGrowsWhileConnectionsFail(t *testing.T) {
 		return 0
 	}
 	rp.drop()
-	for _, want := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second} {
+	for _, want := range []time.Duration{initialBackoff, 2 * initialBackoff, 4 * initialBackoff, 8 * initialBackoff} {
 		got := armedBackoff()
 		if got != want {
 			t.Fatalf("reconnect wait %v, want %v", got, want)

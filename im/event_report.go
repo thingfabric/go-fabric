@@ -23,9 +23,10 @@ const (
 // EventDataIB tag numbers (Matter Core Spec §10.6.9, table 80).
 // Mirrors matter.js `packages/types/src/protocol/types/TlvEventData.ts`.
 // The previous (incorrect) layout used tag=3 for SystemTimestamp, tag=4 for
-// EpochTimestamp, and tag=5 for Data — chip-tool's `EventDataIB.Parser`
-// at `src/app/MessageDef/Parser.h:123` decodes by tag-position-into-type
-// and fails the EventDataIB with `CHIP Error 0x26: Wrong TLV type` the
+// EpochTimestamp, and tag=5 for Data — chip-tool's EventDataIB::Parser
+// finds a member by its tag and refuses one of another type
+// (`src/app/MessageDef/Parser.h:113-123` at 043d5633), so it
+// fails the EventDataIB with `CHIP Error 0x26: Wrong TLV type` the
 // moment it reads the wrong wire shape at tag 5 (expects uint64 for
 // DeltaEpochTimestamp, gets a TLV null/struct from the data writer).
 const (
@@ -229,8 +230,7 @@ func readEventPathFields(dec *tlv.Decoder) (ConcreteEventPath, error) {
 		if err := contextMember(el); err != nil {
 			return ConcreteEventPath{}, fmt.Errorf("%w: %w", ErrInvalidPath, err)
 		}
-		// Type- and range-checked, never masked (review 2026-11
-		// W2-wire-03): matter.js
+		// Type- and range-checked, never masked: matter.js
 		// packages/types/src/protocol/types/TlvEventPath.ts:18-21 (bounded
 		// TlvEndpointNumber / TlvClusterId / TlvEventId); chip
 		// src/app/MessageDef/EventPathIB.cpp:160 ParsePath.
@@ -271,7 +271,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		_ = enc.EndContainer()
 	} else {
 		enc.StartStruct(tlv.ContextTag(tagEventReportData))
-		// IsUrgent is a SubscribeRequest path qualifier; it MUST NOT appear in
+		// IsUrgent is a SubscribeRequest path qualifier; it must not appear in
 		// an EventDataIB path. Mirrors matter.js
 		// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at
 		// effbe2151 (#3988, Matter §8.9.3.4), which deletes isUrgent before

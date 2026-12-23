@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/tls"
 )
 
-// TestLoadRefusesARecordTheServerCannotWrite (R2-P6-store-1119 a): a
-// stored table with an id two entries hold, an id at the bound or an
-// allocator past it is ErrStore, not a server whose allocator hands out
-// an id above the bound or never returns.
+// TestLoadRefusesARecordTheServerCannotWrite: a stored table with an id
+// two entries hold, an id at the bound or an allocator past it is
+// ErrStore, not a server whose allocator hands out an id above the
+// bound or never returns.
 func TestLoadRefusesARecordTheServerCannotWrite(t *testing.T) {
 	keys := &mockKeys{invalid: map[string]bool{}}
 	for name, raw := range map[string]string{

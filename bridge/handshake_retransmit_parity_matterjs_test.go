@@ -34,11 +34,11 @@ func firstWaitRange(base time.Duration) (lo, hi time.Duration) {
 // it accepted — a resumption it can prove, or a fabric it is on
 // (packages/protocol/src/session/case/CaseServer.ts:145-155,
 // #adoptPeerTimingParameters, called at CaseServer.ts:181 and
-// CaseServer.ts:247) —, as the bridge does in
-// processSigma1 (bridge/handlers.go), and retransmissionIntervalOf picks
-// activeInterval for an active peer (MRP.ts:181, all at effbe2151). An initiator that
-// states none still counts active, so the spec default active interval
-// (300 ms) applies, not the idle one.
+// CaseServer.ts:247) —, as the bridge does in processSigma1
+// (bridge/handlers.go), and retransmissionIntervalOf picks activeInterval for
+// an active peer (MRP.ts:181, all at effbe2151). An initiator that states none
+// still counts active, so the spec default active interval (300 ms) applies,
+// not the idle one.
 func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -122,12 +122,12 @@ func TestHandshakeRetransmitFallsBackToIdleAfterTheActiveThreshold(t *testing.T)
 	}
 }
 
-// TestHandshakeRetransmitClampsUnauthenticatedIntervals (review II, owner
-// decision 45): the intervals an initiator states before it authenticated
-// pace the handshake reply only up to sessionparams.MaxUnauthenticatedInterval
-// — the bound the controller side applies (sessionparams.ClampUnauthenticated)
-// — so a stated 0xFFFFFFFF ms does not push the reply's retransmission
-// weeks away. The secure session keeps the values as stated.
+// TestHandshakeRetransmitClampsUnauthenticatedIntervals: the intervals an
+// initiator states before it authenticated pace the handshake reply only up to
+// sessionparams.MaxUnauthenticatedInterval — the bound the controller side
+// applies (sessionparams.ClampUnauthenticated) — so a stated 0xFFFFFFFF ms
+// does not push the reply's retransmission weeks away. The secure session
+// keeps the values as stated.
 func TestHandshakeRetransmitClampsUnauthenticatedIntervals(t *testing.T) {
 	t.Parallel()
 	rx := time.Unix(1_000_000, 0)

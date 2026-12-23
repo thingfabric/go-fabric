@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -28,7 +28,7 @@ import (
 // im.AttributeReadPrivilegeProvider every read and subscription report
 // asks) to the attribute's read privilege in parity/schema.json, matter.js
 // at the pin: no attribute is readable below it, whatever its server
-// forwards (review II, R2-P3-admin-02).
+// forwards.
 func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	t.Parallel()
 	level := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}

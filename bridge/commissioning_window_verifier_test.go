@@ -134,9 +134,9 @@ func TestRefusedAcceptorLeavesTheOpenWindow(t *testing.T) {
 }
 
 // TestEnhancedWindowIsNotJointFabricUnlessAsked holds which window reports
-// IsJointFabric (the CM=3 advertisement) (R2-P6-wire-0808): an enhanced
-// window with a verifier is joint only when the opener asks for it, and a
-// basic window never is.
+// IsJointFabric (the CM=3 advertisement): an enhanced window with a
+// verifier is joint only when the opener asks for it, and a basic window
+// never is.
 func TestEnhancedWindowIsNotJointFabricUnlessAsked(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

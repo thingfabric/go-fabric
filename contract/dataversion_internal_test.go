@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package contract
 
@@ -10,12 +10,11 @@ import (
 	"testing"
 )
 
-// TestDataVersionTracker_Bump_WrapsToZero (owner decision 146, review II,
-// F-db021da0-17): 0 is an ordinary version — the tracker holds "installed"
-// beside the value, so Bump wraps from 0xFFFFFFFF to 0, and a tracker
-// whose version is 0 keeps it, as matter.js's datasource version, which
-// starts at a random uint32 and wraps to 0 (fable-6a-w3 H4:
-// Datasource.ts:763, :861-864 at effbe2151).
+// TestDataVersionTracker_Bump_WrapsToZero: 0 is an ordinary version — the
+// tracker holds "installed" beside the value, so Bump wraps from
+// 0xFFFFFFFF to 0, and a tracker whose version is 0 keeps it, as
+// matter.js's datasource version, which starts at a random uint32 and
+// wraps to 0 (Datasource.ts:763, :861-864 at effbe2151).
 func TestDataVersionTracker_Bump_WrapsToZero(t *testing.T) {
 	t.Parallel()
 	var dv DataVersionTracker

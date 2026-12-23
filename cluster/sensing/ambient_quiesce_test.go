@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package sensing_test
 
@@ -19,7 +19,7 @@ import (
 // server left the topology, and forgets what was detected: a server that
 // comes back starts without it, with its settings, and detects anew.
 // connectedhomeip's does so after a Shutdown
-// (AmbientContextSensingCluster.cpp:91-118 at 043d5633; W3-club2-02).
+// (AmbientContextSensingCluster.cpp:91-118 at 043d5633).
 func TestAmbientContextMatterClose(t *testing.T) {
 	t.Parallel()
 	clk := newFake()

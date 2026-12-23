@@ -33,11 +33,11 @@ type observationPorts struct {
 }
 
 // AttachTracer wires the port the bridge reports its spans to
-// ([contract.Tracer], concept v16): the Interaction Model requests it
-// serves, the cluster calls under an invoke or a write, the subscription
-// reports it pushes and the PASE and CASE handshakes it answers. Passing
-// nil detaches it; without one nothing is traced, at the cost of a nil
-// check (no allocation, no context wrapper).
+// ([contract.Tracer]): the Interaction Model requests it serves, the
+// cluster calls under an invoke or a write, the subscription reports it
+// pushes and the PASE and CASE handshakes it answers. Passing nil
+// detaches it; without one nothing is traced, at the cost of a nil check
+// (no allocation, no context wrapper).
 //
 // Tracing is observation only: the bridge sends the same bytes and keeps
 // the same state with a tracer and without.

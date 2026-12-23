@@ -46,14 +46,13 @@ import (
 )
 
 // The kit's servers of the appliance, closure, energy, pump and valve
-// clusters on the ports their declarations carry (brief BU-b): a cluster
-// whose server needs a port keeps the generated server without one; one
-// that needs none (the dryer's controls, the tariff, the energy
-// preference, MicrowaveOvenMode) is the kit's once the declaration's
-// Initial holds what it needs. Each takes its configuration — the
-// attributes its Config names — from the declaration's Initial
-// ([take], configfill_gen.go); a server whose state is its port's (the pump, the
-// valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
+// clusters on the ports their declarations carry: a cluster whose server needs a
+// port keeps the generated server without one; one that needs none (the dryer's
+// controls, the tariff, the energy preference, MicrowaveOvenMode) is the kit's
+// once the declaration's Initial holds what it needs. Each takes its
+// configuration — the attributes its Config names — from the declaration's
+// Initial ([take], configfill_gen.go); a server whose state is its port's (the
+// pump, the valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
 
 // declaredDefaults are the servers over a declared host port or value ([selfHeldDefaults]).
 var declaredDefaults = map[datatype.ClusterID]serverFactory{
@@ -336,7 +335,7 @@ func newCommodityTariffServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(err)
 	}
 	if n, ok := d.TimeSource.(contract.ChangeNotifier); ok && b.bind != nil {
-		// Not for a refused or a removed device (R2-P6-store-2515).
+		// Not for a refused or a removed device.
 		logger := b.logger
 		b.bind(func() func() {
 			return n.OnMatterValueChanged(func(ctx context.Context) {

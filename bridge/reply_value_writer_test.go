@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -176,8 +176,8 @@ func TestDefaultAttributeValueWriter_ACLEntrySlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_UnknownType_IsUnencodable(t *testing.T) {
 	t.Parallel()
-	// An unrecognized type is unencodable (E6): an error, and nothing
-	// written in its place.
+	// An unrecognized type is unencodable: an error, and nothing written in
+	// its place.
 	type unknownType struct{ X int }
 	enc := tlv.NewEncoder()
 	if err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: unknownType{X: 1}}); !errors.Is(err, im.ErrUnencodableValue) {

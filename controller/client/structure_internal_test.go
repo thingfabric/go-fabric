@@ -228,7 +228,7 @@ func tree(n *Node) string {
 }
 
 // TestStructureBridge: a bridge's report installs the tree with its owners
-// (ClientStructure.ts:851-1009, :1300-1403): the aggregator's full-family
+// (ClientStructure.ts:1005-1120, :1300-1403): the aggregator's full-family
 // list makes it the plugs' parent; the root keeps its RootNode type with
 // an unknown revision (:1034-1050); the root's clusters are announced, an
 // endpoint's come with it (:1332-1368).
@@ -749,8 +749,8 @@ func TestStructureRetractedClaim(t *testing.T) {
 
 // TestStructurePartsCycleRefused: a PartsList that names the root, the
 // claimant itself or one of the claimant's ancestors does not make the
-// claimed endpoint a child of its own descendant (review II, R2-P2-alloc-01);
-// the root's later list and Erase end normally.
+// claimed endpoint a child of its own descendant; the root's later list and
+// Erase end normally.
 func TestStructurePartsCycleRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -822,8 +822,7 @@ func assertAcyclic(t *testing.T, n *Node) {
 }
 
 // TestStructureWalksEndOnACycle: visitBelow and erase visit each endpoint
-// once even when the children links form a cycle (review II,
-// R2-P2-alloc-01).
+// once even when the children links form a cycle.
 func TestStructureWalksEndOnACycle(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})

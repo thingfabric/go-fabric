@@ -293,9 +293,11 @@ func (i *Elements) EventPriority(eventID datatype.EventID) contract.EventPriorit
 
 // EnumSupported reports whether v is a value of e the feature selection
 // allows: defined, or inside one of e's ranges, and its conformance not
-// disallowed (OperationModeEnum Minimum needs SPD). It is the membership
-// check matter.js's enum validator makes against the conformant members
-// (ValueValidator.createEnumValidator).
+// disallowed (OperationModeEnum Minimum needs SPD). matter.js checks the
+// membership in createEnumValidator
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:162-185) and the
+// member's conformance in addEnumMemberValidation
+// (conformance-compiler.ts:762-862, both at effbe2151).
 func (i *Elements) EnumSupported(e *spec.Enum, v uint64) bool {
 	return spec.EnumSupported(e, v, i.Context())
 }

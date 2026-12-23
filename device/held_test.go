@@ -27,8 +27,7 @@ func (nullSink) SetTemperatureSetpointHold(context.Context, thermostatdef.Temper
 
 // TestHoldsAttribute: the device holds an attribute of a server it built
 // itself unless a declared host port takes the attribute's writes; a host
-// server's attributes and a cluster it does not mount are not its own
-// (R2-P2-store-04).
+// server's attributes and a cluster it does not mount are not its own.
 func TestHoldsAttribute(t *testing.T) {
 	t.Parallel()
 	heat := thermostatdef.Declare{Features: thermostatdef.FeatureHeating}

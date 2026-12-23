@@ -12,9 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestCoreDescriptionsAreBuiltOnce (decision A36): the dispatcher asks a
-// server for its description several times per attribute, so the
-// hand-written descriptions of AccessControl, OperationalCredentials,
+// TestCoreDescriptionsAreBuiltOnce: the dispatcher asks a server for its
+// description several times per attribute, so the hand-written
+// descriptions of AccessControl, OperationalCredentials,
 // GroupKeyManagement and Groupcast are built once and answered without
 // allocating; AccessControl's follows its auxiliary feature. Not parallel:
 // testing.AllocsPerRun refuses a parallel test.

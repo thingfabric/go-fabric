@@ -81,10 +81,9 @@ func workflowFiles(t *testing.T) map[string]string {
 // workflow. An expression there is pasted into the script before the
 // shell reads it, so a value from a pull request (a branch name, a title,
 // a file of its tree) becomes code; a value reaches a script through
-// `env:` instead (review II, R2-P5-sup-15: chiptool.yml checked out a
-// commit read from the pull request's own parity/schema.json this way).
-// Held for every expression, trusted or not, so the rule needs no list of
-// which contexts are safe.
+// `env:` instead (chiptool.yml checked out a commit read from the pull
+// request's own parity/schema.json this way). Held for every expression,
+// trusted or not, so the rule needs no list of which contexts are safe.
 func TestNoExpressionInRunScripts(t *testing.T) {
 	n := 0
 	for file, src := range workflowFiles(t) {
@@ -133,7 +132,7 @@ var makeCall = regexp.MustCompile(`\bmake ([a-z0-9][a-z0-9-]*)`)
 // that read a pinned clone), or is listed in [ciNotInMakeCI] with its
 // reason. The Makefile and AGENTS.md call `make ci` what the pipeline
 // runs; it had left out race, reachability-check, bench-smoke,
-// testparity-check, cite-check and chipdm-check (review II, R2-P5-sup-09).
+// testparity-check, cite-check and chipdm-check.
 func TestMakeCIRunsWhatCIRuns(t *testing.T) {
 	src := workflowFiles(t)["ci.yml"]
 	inCI := map[string]bool{}
@@ -191,7 +190,7 @@ func TestMakeCIRunsWhatCIRuns(t *testing.T) {
 // scans one by one, names every Go module of the tree. govulncheck at the
 // root does not reach a nested module's own dependencies (flynn/noise and
 // golang.org/x/crypto in ble/esphome, godbus in ble/bluez and
-// wifi/wpasupplicant; review II, R2-P5-sup-05).
+// wifi/wpasupplicant).
 func TestEveryModuleIsScanned(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
 	if err != nil {
@@ -236,7 +235,7 @@ var lintToolPins = []string{"GOFUMPT_VERSION", "GOLANGCI_LINT_VERSION", "ACTIONL
 // TestLintToolPinsMatch: each of [lintToolPins] has one value in the
 // Makefile (`NAME ?= v`) and the same value in ci.yml's top-level env
 // (`NAME: "v"`). A drift passed every test, so the local `make lint` and
-// the pipeline could judge one tree differently (review II, DR5a-ci-09).
+// the pipeline could judge one tree differently.
 func TestLintToolPinsMatch(t *testing.T) {
 	makefile, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
 	if err != nil {
@@ -346,8 +345,8 @@ func pipefailSites(t *testing.T, sites func(src string, first int) []int) []stri
 // line written after grep has gone is SIGPIPE, the writer's status is 141
 // and pipefail turns the match into a miss. release-provenance.sh dropped
 // "bench (smoke)" from its required checks this way in ci run 44447266854
-// (TestProvenanceRequiredCI, review II phase 7, fl-ci); a here-string
-// (`grep -q … <<<"$v"`) has no writer to lose.
+// (TestProvenanceRequiredCI, fl-ci); a here-string (`grep -q … <<<"$v"`)
+// has no writer to lose.
 func TestNoQuietGrepAfterPipeUnderPipefail(t *testing.T) {
 	for _, b := range pipefailSites(t, quietGrepPipes) {
 		t.Errorf("%s: a pipe into a quiet grep under pipefail; the writer's SIGPIPE turns a match into a miss — read a here-string instead", b)
@@ -359,7 +358,7 @@ func TestNoQuietGrepAfterPipeUnderPipefail(t *testing.T) {
 // SIGPIPE, its status is 141, and pipefail fails the pipeline although
 // the line was read — a step under `set -e` ends, and a `|| fallback`
 // appends its fallback to the value. `sed -n 1p` reads its whole input
-// and has no writer to lose (review II phase 7 backlog).
+// and has no writer to lose.
 func TestNoHeadAfterPipeUnderPipefail(t *testing.T) {
 	for _, b := range pipefailSites(t, headPipes) {
 		t.Errorf("%s: a pipe into head under pipefail; the writer's SIGPIPE fails the pipeline — pipe into `sed -n 1p` instead", b)

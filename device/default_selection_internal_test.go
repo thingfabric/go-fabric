@@ -31,8 +31,8 @@ var intentionallyEnabled = map[uint32]bool{
 	uint32(scenesmanagementdef.ClusterID): true, uint32(timeformatlocalizationdef.ClusterID): true, uint32(unitlocalizationdef.ClusterID): true,
 }
 
-// TestBareDevicesServeTheDefaultSelection (R2-P5-apidev-12, the second half
-// of ClusterBehaviorFeaturesTest.ts:310-340 at effbe2151): every generated type built
+// TestBareDevicesServeTheDefaultSelection (the second half of
+// ClusterBehaviorFeaturesTest.ts:310-340 at effbe2151): every generated type built
 // with its defaults serves, on each kit server its type lists, exactly the
 // default selection — the type's mandated features, the cluster's "M" ones
 // and the features a default server enables of its own — and each cluster with

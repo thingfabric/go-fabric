@@ -5,7 +5,7 @@
 // 0020, stages 2 and 3), with the behaviour of matter.js
 // packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts,
 // subscription/) and the client half of interaction/InteractionMessenger.ts
-// at 0ceb202d: Invoke (one command), Read with events and filters, Write,
+// at effbe2151: Invoke (one command), Read with events and filters, Write,
 // Subscribe with the registry of subscriptions and their liveness, the
 // handler of the reports a peer pushes, and sustained subscriptions. An
 // [Interaction] is bound to an exchange [Provider]: one session, or a peer
@@ -208,7 +208,7 @@ func (c *Interaction) Session() *exchange.Session { return c.provider.Session() 
 // the 5 s buffer, plus — with includeSending — the peer's retransmissions
 // back to us. Mirrors matter.js ClientInteraction.maximumPeerResponseTime
 // (packages/protocol/src/action/client/ClientInteraction.ts:1359-1360 at
-// effbe2151), the provider's computation (review II, R2-P6-doc-2906).
+// effbe2151), the provider's computation.
 func (c *Interaction) MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration {
 	return c.provider.Limits().ResponseTime(ept, includeSending)
 }
@@ -253,7 +253,7 @@ func (c *Interaction) Close(reason error) {
 // nothing. A closed s is not added (an addPeer would displace the live
 // subscription holding its id), and after add a closed s is deleted
 // again: a Close that set isClosed before the check is caught here, one
-// after it deletes s itself (review II, R2-C2-conc-2101).
+// after it deletes s itself.
 func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 	s.by = c
 	c.closeMu.Lock()

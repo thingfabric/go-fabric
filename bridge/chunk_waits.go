@@ -19,8 +19,8 @@ import (
 // the ordered listener (transport/udp, maxConcurrentDispatch), which
 // counts a handler until it returns, not until it releases its session's
 // turn. The wait follows the peer's MRP intervals, as matter.js's does
-// (review II, R2-P1-req2-01: the length stays). Two things keep such
-// waits from taking the slots other peers need:
+// (the length stays). Two things keep such waits from taking the slots
+// other peers need:
 //
 //   - The wait ends when what it serves ends: the handler's context (the
 //     bridge's Stop cancels it), the session ([Bridge.SessionClosed]
@@ -32,7 +32,7 @@ import (
 //     InvokeRequest before any command runs, a ReadRequest after it was
 //     read and chunked, instead of its first chunk: whether a read waits
 //     at all depends on its chunk count, and a read that fits one chunk
-//     is not refused (review II, R2-P1-dr-req-10).
+//     is not refused.
 //
 // The cut is the bound per session, not releasing the dispatch slot for
 // the wait: a released slot would leave the waiting goroutines without
@@ -55,9 +55,8 @@ import (
 // listener's dispatch slots (transport/udp/listener.go:50,
 // maxConcurrentDispatch). With a resolver, fabric 0 is the PASE sessions
 // (and a session already gone); without one every session is fabric 0,
-// and a share of one bucket over all of them could not work (review II,
-// TM R3.7, decision 245; R2-P7-req-05, decisions 275, 281). The rule is
-// this module's: matter.js bounds the open exchanges of a session, at 30, and
+// and a share of one bucket over all of them could not work. The rule is this
+// module's: matter.js bounds the open exchanges of a session, at 30, and
 // closes the least recently active one past it
 // (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-605 at
 // effbe2151); connectedhomeip reserves read and subscription resources per
@@ -159,14 +158,13 @@ func (c *chunkWaitClaims) share(ctx context.Context) int {
 
 // SetFabricCounter wires the count of the fabrics the node holds, which
 // sets each fabric's share of the chunk waits once they reach half the
-// dispatch budget (review II, TM R3.7, decision 245). It is asked only
-// then — but then for every claim of a session with a fabric, under the
-// load the share exists for, so fn must be cheap. The node's counter keeps
-// the count and lists the store again only after a fabric was installed
-// or removed, and keeps nothing while a fail-safe is armed, listing on
-// every call then; a host's own counter decides its own caching (review
-// II, R2-P7-req-05, decisions 275, 280). Without it —
-// nil clears it — the per-session bound is the only one.
+// dispatch budget. It is asked only then — but then for every claim of a
+// session with a fabric, under the load the share exists for, so fn must
+// be cheap. The node's counter keeps the count and lists the store again
+// only after a fabric was installed or removed, and keeps nothing while a
+// fail-safe is armed, listing on every call then; a host's own counter
+// decides its own caching. Without it — nil clears it — the per-session
+// bound is the only one.
 func (b *Bridge) SetFabricCounter(fn func(context.Context) (int, error)) {
 	if fn == nil {
 		b.routing.chunkWaits.fabrics.Store(nil)
@@ -217,12 +215,11 @@ func subscriptionEnded(sub *subscription.Subscription) <-chan struct{} {
 }
 
 // abort is the abort of an ongoing report's chunk waits: it closes
-// when ctx ends — the engine's stop (W2-conc-06) — and when the
-// subscription ends, as a priming report's ([subscriptionEnded]), so
-// a report of a subscription a KeepSubscriptions=false request, a fabric's
-// removal or an emptied grant ended returns at once instead of waiting
-// out chunkStatusResponseTimeout (review II, R2-P6-fsm-0513). The caller
-// defers done.
+// when ctx ends — the engine's stop — and when the subscription ends, as a
+// priming report's ([subscriptionEnded]), so a report of a subscription a
+// KeepSubscriptions=false request, a fabric's removal or an emptied grant
+// ended returns at once instead of waiting out chunkStatusResponseTimeout.
+// The caller defers done.
 func (s *reportState) abort(ctx context.Context) (abort <-chan struct{}, done func()) {
 	report, cancel := context.WithCancel(s.life)
 	stop := context.AfterFunc(ctx, cancel)

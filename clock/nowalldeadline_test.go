@@ -44,8 +44,8 @@ var wallDeadlineKept = map[string]string{
 // context.WithDeadline or their Cause forms in non-test code of
 // [pacedDirs] outside [wallDeadlineKept]: under a site on a fake clock such
 // a deadline runs on the machine's time while the stack waits on the
-// fake, so a loaded machine expires it (brief CG §1). A nested module
-// (its own go.mod) is not this module.
+// fake, so a loaded machine expires it. A nested module (its own go.mod) is
+// not this module.
 func TestNoWallClockDeadlineInPacedCode(t *testing.T) {
 	t.Parallel()
 	root, err := filepath.Abs("..")

@@ -188,7 +188,7 @@ func fields(b []byte, f func(field) error) error {
 		b = b[n:]
 		// protobuf's field numbers end at 2^29-1: one above is malformed,
 		// refused before the conversion, so the decode is the same on 32
-		// and 64 bit (review II, R3-wire-3352).
+		// and 64 bit.
 		if tag>>3 > maxFieldNumber {
 			return ErrMalformed
 		}
@@ -242,7 +242,7 @@ const (
 // decode is fields for a message of shape s: a field the shape does not
 // name, or that arrives in a wire type the shape does not allow for it, is
 // skipped, as protobuf skips an unknown field — not taken as a zero value
-// or an empty entry (R2-P6-wire-2054). Every decoder goes through it
+// or an empty entry. Every decoder goes through it
 // (TestDecodersGoThroughTheirShape).
 func decode(b []byte, s shape, f func(field) error) error {
 	return fields(b, func(fl field) error {

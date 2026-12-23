@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package energy
 
@@ -65,9 +65,8 @@ type WaterHeaterManagementServer struct {
 
 	// op serialises Boost and CancelBoost, their host calls included, so
 	// a cancel's end cannot overwrite a boost another session started
-	// while the cancel was at the host (R2-C2-conc-1604). A one-slot
-	// channel, so that a waiter is durably blocked for a testing/synctest
-	// bubble.
+	// while the cancel was at the host. A one-slot channel, so that a
+	// waiter is durably blocked for a testing/synctest bubble.
 	op chan struct{}
 	// mu serialises the BoostState transitions and their events; it is
 	// never held across a host call.
@@ -328,10 +327,10 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // succeeds and does nothing — no host call, no event — as chip's
 // water-heater app answers it (WaterHeaterDelegateImpl.cpp:270-296: only
 // an Active boost is cancelled, SUCCESS either way) and as the
-// certification case expects (TC_EWATERHTR_2_2.py:196-197, :470-473:
+// certification case expects (TC_EWATERHTR_2_2.py:195-196, :469-472:
 // "status SUCCESS(0x00) and no event sent"). With one, the host cancels
 // it; on success BoostState is Inactive and BoostEnded is emitted
-// (:272, :287).
+// (WaterHeaterDelegateImpl.cpp:272, :287).
 func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (_ any, err error) {
 	tx := s.srv.Begin(ctx)
 	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu
@@ -441,14 +440,14 @@ func (s *WaterHeaterManagementServer) SetAttributes(ctx context.Context, patch s
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] WaterHeaterManagementServer wraps, whose lifecycle a type assertion on WaterHeaterManagementServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *WaterHeaterManagementServer) MatterStart(ctx context.Context) error {
 	return s.srv.MatterStart(ctx)
 }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] WaterHeaterManagementServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *WaterHeaterManagementServer) MatterClose(ctx context.Context) error {
 	return s.srv.MatterClose(ctx)
 }

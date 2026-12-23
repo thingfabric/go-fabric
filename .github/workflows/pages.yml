@@ -6,7 +6,7 @@ name: pages
 # is not done here: thingfabric/docs (its publish.yml) builds this
 # repository's main once an hour when it moved and deploys it to
 # docs.thingfabric.dev, so this repository carries no Pages deployment and
-# no credential (owner decision of 2026-11-22, the move to thingfabric).
+# no credential (the move to thingfabric).
 on:
   pull_request:
     branches: [main]
@@ -40,8 +40,8 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - name: install
-        # The hashed lock of docs/requirements.in (R2-P5-sup-07): every
-        # package of the set pinned, none installed without its hash.
+        # The hashed lock of docs/requirements.in: every package of the set
+        # pinned, none installed without its hash.
         run: pip install --require-hashes -r docs/requirements.txt
       - name: mkdocs build --strict
         run: mkdocs build --strict --site-dir _site

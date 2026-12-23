@@ -120,7 +120,7 @@ func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]by
 // address that arrives ends the resolution as before. Ahead of matter.js,
 // which starts a discovery for every SRV target without addresses
 // (packages/general/src/net/dns-sd/IpServiceResolution.ts:54-62 at
-// effbe2151); the rule is this module's (review II, U3-ctl-lan-1).
+// effbe2151); the rule is this module's.
 const maxHostDiscoveries = 4
 
 // hasAddress reports whether nm holds an A or AAAA record.

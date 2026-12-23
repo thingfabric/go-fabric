@@ -215,9 +215,9 @@ func TestNoop_Concurrent_Race(t *testing.T) {
 	wg.Wait()
 }
 
-// TestNoop_Active_PublishOrder holds R2-P6-api-0228: Noop lists in
-// publish order, a re-published service in its first place and a
-// withdrawn one gone, as Responder.Active does.
+// TestNoop_Active_PublishOrder: Noop lists in publish order, a
+// re-published service in its first place and a withdrawn one gone, as
+// Responder.Active does.
 func TestNoop_Active_PublishOrder(t *testing.T) {
 	t.Parallel()
 	n := mdns.NewNoop()

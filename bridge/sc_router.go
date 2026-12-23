@@ -53,9 +53,9 @@ type scRouter struct {
 	// same exchange id is not the claimed handshake. An abandoned handshake
 	// self-expires after [pasePairingTimeout] so a crashed
 	// commissioner cannot lock pairing out for the whole window.
-	// Mirrors matter.js PaseServer.ts:82-88 onNewExchange (reject
-	// while a pairing messenger / timer is active) + :129 the 60 s
-	// pairing timer.
+	// Mirrors matter.js PaseServer.ts:82-93 onNewExchange (ignore a new
+	// exchange while a PASE session, the pairing timer or a pairing
+	// messenger is there) + :129 the 60 s pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
 	// paseClaimID numbers the claims: a step ends the claim it began under,
@@ -73,7 +73,7 @@ type scRouter struct {
 	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
 	// current claim was recorded into the diagnostics ring
 	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
-	// slot to a new claim. Guarded by mu. R3-bound-3451.
+	// slot to a new claim. Guarded by mu.
 	paseBusyRecorded bool
 	// paseTrace is the span of the handshake that holds the claim
 	// ([handshakeTrace]), nil without a tracer or once it ended. Guarded by
@@ -81,17 +81,18 @@ type scRouter struct {
 	paseTrace *handshakeTrace
 	// sigma1Replied tracks the SHA-256 hash of the Sigma1 payload we
 	// already produced a Sigma2 reply for, keyed by the handshake
-	// (initiator node id and exchange id, [HandshakeKey]). Apple
-	// iOS multicasts the same Sigma1 onto IPv4 + IPv6-LL + IPv6-Global
-	// simultaneously, so the same exchange receives 5 identical Sigma1
-	// datagrams in rapid succession. Bug A (sigma.Responder mutex +
-	// equality cache) ensures every parallel handler invocation returns
-	// byte-identical Sigma2 bytes — but `sendReply` still fires for
-	// every invocation, putting 5 Sigma2 datagrams on the wire. Apple
-	// processes the first, advances to AwaitingStatusReport, sends
-	// Sigma3, and then receives our late Sigma2 copies in state 3, where
-	// its CASESession.cpp logs `CHIP Error 0x0000002A: Invalid message
-	// type` → commissioning aborts with "General error: 42".
+	// (initiator node id and exchange id, [HandshakeKey]). In this project's
+	// pairing runs an iOS commissioner sent the same Sigma1 to the IPv4, IPv6
+	// link-local and global IPv6 addresses at once, so one exchange received 5
+	// identical Sigma1 datagrams (no log of the runs is in the repository). The
+	// sigma.Responder's mutex and equality cache make every parallel handler
+	// invocation return byte-identical Sigma2 bytes — but `sendReply` still
+	// fires for every invocation, putting 5 Sigma2 datagrams on the wire. The
+	// initiator processes the first, sends Sigma3, and refuses a Sigma2 that
+	// arrives after it: connectedhomeip answers a message its state has no
+	// handler for with CHIP_ERROR_INVALID_MESSAGE_TYPE, 0x2A
+	// (src/protocols/secure_channel/CASESession.cpp:2650-2652,
+	// src/lib/core/CHIPError.h:933 at 043d5633), which ended the commissioning.
 	//
 	// This map gates `sendReply` in the SC-router's Sigma1 branch: the
 	// first Sigma1 arrival on an exchange records its payload hash and
@@ -147,11 +148,10 @@ func (r *scRouter) hasStandingPase() bool {
 }
 
 // attachPase installs p as the PASE acceptor (nil: none), standing or the
-// commissioning window's, and frees the
-// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
-// the handshake that held it, its messages in their handlers included. It
-// returns that handshake, if there was one, and its span, for the caller to
-// end.
+// commissioning window's, and frees the single-active-PASE claim
+// ([Bridge.AttachPaseHandlerProvider]), which ends the handshake that held it,
+// its messages in their handlers included. It returns that handshake, if there
+// was one, and its span, for the caller to end.
 func (r *scRouter) attachPase(p PaseHandlerProvider, standing bool) (ended HandshakeKey, held bool, _ *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -608,8 +608,7 @@ func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overReco
 // record it replaces is returned (replaced) for the caller to end; a wait for
 // the initiator's Success goes over with it, since the one of the handshake
 // before ended when this Sigma1 came ([Bridge.dispatchSecureChannel]) and what
-// waits is this one's. Reports
-// whether a record holds the handshake.
+// waits is this one's. Reports whether a record holds the handshake.
 func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -663,8 +662,7 @@ func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []Handshak
 // sigma3Handled records a Sigma3's outcome on key's record
 // ([Bridge.sigma3Handled]) and returns what the record held when the
 // outcome ended the handshake — the span of one established, all of one that
-// failed — for the caller to
-// end; a completed record holds no span.
+// failed — for the caller to end; a completed record holds no span.
 func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()

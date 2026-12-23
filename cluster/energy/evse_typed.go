@@ -77,8 +77,7 @@ func (s *EvseServer) SetAttributes(ctx context.Context, patch specserver.Patch) 
 		}
 	}
 	// One set, one commit: the stores collect in the lock's Tx, told once
-	// when unlock closes it, after the state lock is released
-	// (F-db91886c-10).
+	// when unlock closes it, after the state lock is released.
 	s.lock(ctx)
 	defer s.unlock(ctx)
 	recompute := false

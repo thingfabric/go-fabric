@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/dcl/DclClient.ts (matter.js) — pin lifts are followed function by function.
+
 package dcl
 
 import (
@@ -192,7 +194,7 @@ func publicDestination(a netip.Addr) bool {
 // and before the hand-over to a proxy or the dial, a URL whose host is
 // localhost or such an address; the dial to the proxy a request was
 // handed is not checked — that request's, and no other dial to the same
-// address (review II, 5b-dcl F6).
+// address.
 type destinationGuard struct {
 	admit func(netip.AddrPort) bool
 	proxy func(*http.Request) (*url.URL, error)
@@ -250,10 +252,9 @@ func (g *destinationGuard) refusedHost(u *url.URL) error {
 }
 
 // refusedHostPort reports an error when host — lower-cased, its leading
-// and trailing dots dropped (review II, 5b-dcl R7) — is localhost or an
-// IPv4 or IPv6 address the guard refuses, an IPv4 address in any spelling an inet_aton-style parser
-// accepts included (ipv4Legacy). A part with a leading 0 is read both as
-// octal, as inet_aton reads it, and as decimal, as a parser that knows no
+// and trailing dots dropped — is localhost or an IPv4 or IPv6 address the guard refuses, an IPv4
+// address in any spelling an inet_aton-style parser accepts included (ipv4Legacy). A part with a
+// leading 0 is read both as octal, as inet_aton reads it, and as decimal, as a parser that knows no
 // octal reads it; either reading in a refused class refuses the host. Any
 // other host is a name: the dial checks the address it resolves to, or
 // the proxy resolves it.
@@ -372,7 +373,7 @@ func (g *destinationGuard) checkRedirect(req *http.Request, via []*http.Request)
 // guard refuses (refusedHost), then returns the proxy the environment
 // names for req and records its dial address in req's proxyDial, so that
 // the dial to it for req is not checked. Through any proxy a host with
-// characters outside ASCII is refused (review II, 5b-dcl R8).
+// characters outside ASCII is refused.
 func (g *destinationGuard) proxyFor(req *http.Request) (*url.URL, error) {
 	if err := g.refusedHost(req.URL); err != nil {
 		return nil, err
@@ -386,7 +387,7 @@ func (g *destinationGuard) proxyFor(req *http.Request) (*url.URL, error) {
 	case d == nil:
 	case p == nil:
 		// The latest answer is the one the dial follows (net/http asks
-		// again on a retry of the request; review II, 5b-dcl F6).
+		// again on a retry of the request).
 		d.addr.Store(nil)
 	default:
 		port := p.Port()
@@ -448,10 +449,10 @@ var sharedGuard = sync.OnceValue(func() *http.Client { return newGuardedClient(d
 
 // downloadClient is hc for the download of a URL a ledger record names —
 // an OTA image, a CRL: a redirect away from https is refused, so the
-// bytes of a URL the ledger named https come over https (review II,
-// R2-P3-net-06). hc's own redirect policy applies besides; without one,
-// net/http's default (ten redirects, src/net/http/client.go:845-850 at
-// go1.27.4). matter.js passes its fetch no redirect option
+// bytes of a URL the ledger named https come over https. hc's own redirect
+// policy applies besides; without one, net/http's default (ten redirects,
+// src/net/http/client.go:845-850 at go1.27.4). matter.js passes its fetch
+// no redirect option
 // (packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 at effbe2151),
 // so redirects are the platform fetch's default.
 func downloadClient(hc *http.Client) *http.Client {
@@ -544,16 +545,15 @@ func (c *Client) fetchJSON(ctx context.Context, path string, out any) error {
 
 // maxResponseBody bounds a ledger or GitHub answer the client reads,
 // maxPages the pages of one paginated listing, maxListingBytes the wire
-// bytes of the items those pages hold together (review II, R2-P2-alloc-08:
-// the first two alone multiply to 16 GiB) and maxListingItems their count
-// (review II, R2-P2-dr-ctl-03: an item of three wire bytes, "{},",
-// decodes to a whole struct, so the bytes alone let a listing decode to
-// gigabytes). Decoded, a listing holds at most maxListingItems structs
-// and the strings of at most maxListingBytes: a misbehaving endpoint
-// costs bounded memory (W4-ctlint-10). matter.js reads the whole answer
-// (DclClient.ts:91-121, Github.ts:120-141) and follows next_key without a
-// bound (:62-89); the bounds sit far above the production ledger's
-// answers.
+// bytes of the items those pages hold together (the first two alone
+// multiply to 16 GiB) and maxListingItems their count (an item of three
+// wire bytes, "{},", decodes to a whole struct, so the bytes alone let a
+// listing decode to gigabytes). Decoded, a listing holds at most
+// maxListingItems structs and the strings of at most maxListingBytes: a
+// misbehaving endpoint costs bounded memory. matter.js reads the whole
+// answer (DclClient.ts:91-121, Github.ts:120-141) and follows next_key
+// without a bound (DclClient.ts:62-89); the bounds sit far above the
+// production ledger's answers.
 const (
 	maxResponseBody = dclguard.MaxResponseBody
 	maxPages        = 1000

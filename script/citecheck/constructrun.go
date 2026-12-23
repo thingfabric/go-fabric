@@ -144,11 +144,15 @@ type sources struct {
 	matter, server, chip string
 	serverPin            string
 	before               earlierCommits
+	// pinsOnly judges the citations at the three commits followed alone and
+	// opens no other: what a clone that lacks the rest can answer (CI).
+	pinsOnly bool
 }
 
 // constructRun holds a run of -constructs.
 type constructRun struct {
 	mjs, chip, server *origin
+	pinsOnly          bool
 	ours              func(string) bool
 	repoFile          func(citing, text string) bool
 	findings          []finding
@@ -163,9 +167,14 @@ func (r *constructRun) count(area, what string) {
 	r.counts[what][area]++
 }
 
+// recordFiles are the documents that keep what was read on a day: their line
+// numbers hold at the commit they name or that was followed then
+// (docs/reference/provenance.md) and are not moved with the pin.
+var recordFiles = []string{"notes/parity/pin-lifts.md", "notes/parity/matter_behaviour_findings_closed.md"}
+
 // areaOf is the part of the module a file belongs to, "" for one not read:
-// this program's own files, and the dated reads, briefs, reports and
-// reviews under notes/, which are records of their commits.
+// this program's own files, the records ([recordFiles]) and, for the same
+// reason, everything under notes/ but the parity registers.
 func areaOf(file string) string {
 	switch {
 	case strings.HasPrefix(file, "script/citecheck/"):
@@ -176,7 +185,8 @@ func areaOf(file string) string {
 		return "code"
 	case !strings.HasSuffix(file, ".md"):
 		return ""
-	case strings.HasPrefix(file, "notes/") && !strings.HasPrefix(file, "notes/parity/"):
+	case strings.HasPrefix(file, "notes/") && !strings.HasPrefix(file, "notes/parity/"),
+		slices.ContainsFunc(recordFiles, func(r string) bool { return strings.HasPrefix(file, r) }):
 		return ""
 	}
 	return "docs"
@@ -221,63 +231,9 @@ func declaredNames(files map[string]string) map[string]bool {
 // against the constructs its sentence names, writes one list per class to
 // dir and the counts to out.
 func runConstructs(root string, from sources, dir string, sample int, seed int64, out io.Writer) error {
-	pin, err := readPin(root)
+	run, done, err := judgeAll(root, from)
+	defer done()
 	if err != nil {
-		return err
-	}
-	run := &constructRun{counts: map[string]map[string]int{}}
-	if run.mjs, err = newOrigin("matter.js", from.matter, "MATTERJS_DIR", pin, from.before.matter); err != nil {
-		return err
-	}
-	defer run.mjs.repo.close()
-	if run.server, err = newOrigin(serverName, from.server, "MATTERJS_SERVER_DIR", from.serverPin, nil); err != nil {
-		return err
-	}
-	defer run.server.repo.close()
-	if run.chip, err = newOrigin(chipTreeName, from.chip, "CHIP_ROOT", readHarness(root), from.before.chip); err != nil {
-		return err
-	}
-	defer run.chip.repo.close()
-
-	goFiles, docs := map[string]string{}, map[string]string{}
-	seen, err := walk(root, func(file, src string) error {
-		goFiles[file] = src
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for _, f := range seen {
-		if strings.HasSuffix(f, ".md") && areaOf(f) != "" {
-			src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))) //nolint:gosec // G304: a document of the walked module
-			if err != nil {
-				return err
-			}
-			docs[f] = string(src)
-		}
-	}
-	declared := declaredNames(goFiles)
-	run.ours = func(name string) bool { return declared[name] }
-	known := map[string]bool{}
-	run.repoFile = func(citing, text string) bool {
-		key := path.Dir(citing) + "\n" + text
-		is, ok := known[key]
-		if !ok {
-			is = isRepoFile(root, seen, citing, text)
-			known[key] = is
-		}
-		return is
-	}
-	files := map[string][]segment{}
-	for f, src := range goFiles {
-		if areaOf(f) != "" {
-			files[f] = speaking(segments(src))
-		}
-	}
-	for f, src := range docs {
-		files[f] = speaking(markdownSegments(src))
-	}
-	if err := run.read(files); err != nil {
 		return err
 	}
 	if err := run.lookUp(); err != nil {
@@ -291,6 +247,84 @@ func runConstructs(root string, from sources, dir string, sample int, seed int64
 		return run.sample(dir, sample, seed)
 	}
 	return nil
+}
+
+// judgeAll judges every citation of the module; done closes the clones.
+func judgeAll(root string, from sources) (run *constructRun, done func(), err error) {
+	run = &constructRun{pinsOnly: from.pinsOnly, counts: map[string]map[string]int{}}
+	var repos []*gitRepo
+	done = func() {
+		for _, r := range repos {
+			r.close()
+		}
+	}
+	pin, err := readPin(root)
+	if err != nil {
+		return run, done, err
+	}
+	for _, o := range []struct {
+		to                  **origin
+		name, dir, env, now string
+		before              []string
+	}{
+		{&run.mjs, "matter.js", from.matter, "MATTERJS_DIR", pin, from.before.matter},
+		{&run.server, serverName, from.server, "MATTERJS_SERVER_DIR", from.serverPin, nil},
+		{&run.chip, chipTreeName, from.chip, "CHIP_ROOT", readHarness(root), from.before.chip},
+	} {
+		if from.pinsOnly {
+			o.before = nil
+		}
+		got, err := newOrigin(o.name, o.dir, o.env, o.now, o.before)
+		if err != nil {
+			return run, done, err
+		}
+		*o.to = got
+		repos = append(repos, got.repo)
+	}
+	files, err := run.paragraphs(root)
+	if err != nil {
+		return run, done, err
+	}
+	err = run.read(files)
+	return run, done, err
+}
+
+// paragraphs reads the module: the paragraphs that cite, by file, and what
+// it declares and holds itself.
+func (r *constructRun) paragraphs(root string) (map[string][]segment, error) {
+	goFiles, files := map[string]string{}, map[string][]segment{}
+	seen, err := walk(root, func(file, src string) error {
+		goFiles[file] = src
+		if areaOf(file) != "" {
+			files[file] = speaking(segments(src))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range seen {
+		if strings.HasSuffix(f, ".md") && areaOf(f) != "" {
+			src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))) //nolint:gosec // G304: a document of the walked module
+			if err != nil {
+				return nil, err
+			}
+			files[f] = speaking(markdownSegments(string(src)))
+		}
+	}
+	declared := declaredNames(goFiles)
+	r.ours = func(name string) bool { return declared[name] }
+	known := map[string]bool{}
+	r.repoFile = func(citing, text string) bool {
+		key := path.Dir(citing) + "\n" + text
+		is, ok := known[key]
+		if !ok {
+			is = isRepoFile(root, seen, citing, text)
+			known[key] = is
+		}
+		return is
+	}
+	return files, nil
 }
 
 // speaking keeps the paragraphs that cite a file or give a qualified name.
@@ -346,7 +380,7 @@ func (r *constructRun) heads(file string, segs []segment, cites [][]cite) map[st
 	out := map[string]*gitTree{}
 	for i, seg := range segs {
 		for _, c := range cites[i] {
-			if c.first > 0 || c.path == "" || c.bare || seg.lines[c.lo] > headLines && !portRE.MatchString(seg.text) {
+			if c.first > 0 || c.path == "" || c.bare || seg.lines[c.lo] > headLines && (!strings.HasSuffix(file, ".go") || !portRE.MatchString(seg.text)) {
 				continue
 			}
 			m := headRE.FindStringSubmatch(seg.text[c.hi:])
@@ -357,8 +391,8 @@ func (r *constructRun) heads(file string, segs []segment, cites [][]cite) map[st
 			if o == nil {
 				continue
 			}
-			if t, err := o.repo.at(m[1]); err == nil {
-				if p := o.resolve(t, file, c.path); p != "" && out[p] == nil {
+			if t := r.treeAt(o, m[1]); t != nil {
+				if p := o.resolve(o.now, file, c.path); p != "" && out[p] == nil {
 					out[p] = t
 				}
 			}
@@ -388,16 +422,49 @@ func (r *constructRun) originOf(file, text string, c *cite) *origin {
 	return r.chip
 }
 
-var tagRE = regexp.MustCompile("\\bat\\s+`?(v\\d+\\.\\d+[\\w.-]*\\w)")
+var tagRE = regexp.MustCompile("\\bat\\s+(?:`?(v\\d+\\.\\d+[\\w.-]*\\w)|commit\\s+`?([0-9a-f]{7,40})\\b)")
 
-// tagSpans returns the spans of the release tags text reads a source at.
+// tagSpans returns the spans of the release tags text reads a source at, and
+// of the commits it gives as "at commit <sha>".
 func tagSpans(text string) [][2]int {
 	tags := tagRE.FindAllStringSubmatchIndex(text, -1)
 	out := make([][2]int, 0, len(tags))
 	for _, m := range tags {
-		out = append(out, [2]int{m[2], m[3]})
+		out = append(out, [2]int{max(m[2], m[4]), max(m[3], m[5])})
 	}
 	return out
+}
+
+// elsewhere is the tree of a commit this run does not read.
+var elsewhere = &gitTree{sha: "another commit"}
+
+// treeAt is the tree of o at sha, nil when sha is no commit of it. With the
+// pins alone every other commit is [elsewhere]; one that is no commit of
+// matter.js or matterjs-server may be connectedhomeip's, whose clone in CI has
+// the harness commit only.
+func (r *constructRun) treeAt(o *origin, sha string) *gitTree {
+	if !r.pinsOnly {
+		t, err := o.repo.at(sha)
+		if err != nil {
+			return nil
+		}
+		return t
+	}
+	if strings.HasPrefix(o.now.sha, sha) {
+		return o.now
+	}
+	if o != r.chip {
+		if _, err := o.repo.commit(sha); err != nil {
+			return nil
+		}
+		return elsewhere
+	}
+	for _, other := range []*origin{r.mjs, r.server} {
+		if _, err := other.repo.commit(sha); err == nil {
+			return nil
+		}
+	}
+	return elsewhere
 }
 
 // commitOf is the commit a citation is of and what says so.
@@ -406,8 +473,8 @@ func (r *constructRun) commitOf(o *origin, file string, seg segment, c *cite, he
 	var in, before *gitTree
 	dist := 0
 	for _, sp := range append(shaSpans(seg.text), tagSpans(seg.text)...) {
-		t, err := o.repo.at(seg.text[sp[0]:sp[1]])
-		if err != nil {
+		t := r.treeAt(o, seg.text[sp[0]:sp[1]])
+		if t == nil {
 			continue
 		}
 		switch {
@@ -452,7 +519,9 @@ func (r *constructRun) segment(file string, seg segment, cites []cite, heads map
 		i = j
 	}
 	r.followed(file, seg)
-	r.unfiled(file, seg, cites)
+	if !r.pinsOnly {
+		r.unfiled(file, seg, cites) // it needs the whole trees
+	}
 	return nil
 }
 
@@ -504,6 +573,9 @@ func (r *constructRun) sentence(file string, seg segment, s, e int, refs []*cite
 			continue
 		}
 		t, by := r.commitOf(o, file, seg, c, heads)
+		if t == elsewhere {
+			continue
+		}
 		p := o.resolve(t, file, c.path)
 		if p == "" {
 			if c.first > 0 && !c.chip {
@@ -557,7 +629,7 @@ func (r *constructRun) judge(t *target, all []target) error {
 		r.count(t.found.area, "names nothing the cited file holds")
 	}
 	bad, how := w.pick(t)
-	mixed, err := r.mixed(t, bad, w.stands)
+	mixed, err := r.mixed(t, bad, &w)
 	if err != nil || mixed {
 		return err
 	}
@@ -702,8 +774,11 @@ var testFileRE = regexp.MustCompile(`(?i)(?:test|tests/|tc[-_])`)
 // mixed looks for another commit followed that the lines fit, when they do
 // not fit the one they are of: the construct bad stands in them there, or
 // they are the bounds of a declaration there.
-func (r *constructRun) mixed(t *target, bad int, stands []stand) (bool, error) {
+func (r *constructRun) mixed(t *target, bad int, w *weights) (bool, error) {
+	stands := w.stands
 	switch {
+	case bad >= 0 && w.met && !strict(t, &t.names[bad], &stands[bad]):
+		return false, nil // another construct of the sentence stands there
 	case bad >= 0 && !t.names[bad].tied && !strict(t, &t.names[bad], &stands[bad]) && t.by != "head":
 		return false, nil
 	case bad < 0 && (t.by == "sentence" || t.last-t.first < 2 || t.view.whole(t.first, t.last) || t.view.aligned(t.first, t.last) != nil ||
@@ -1003,10 +1078,14 @@ func (f *finding) row() string {
 
 const constructColumns = "file\tline\tcitation\tconstruct\tright\tarea\thow\ttree\tcommit\tby\tsource\tsentence\n"
 
-func (r *constructRun) write(dir string) error {
+func (r *constructRun) sort() {
 	slices.SortStableFunc(r.findings, func(a, b finding) int {
 		return cmp.Or(strings.Compare(a.class, b.class), strings.Compare(a.file, b.file), cmp.Compare(a.line, b.line), strings.Compare(a.citation, b.citation))
 	})
+}
+
+func (r *constructRun) write(dir string) error {
+	r.sort()
 	for _, class := range constructClasses {
 		var b strings.Builder
 		b.WriteString(constructColumns)

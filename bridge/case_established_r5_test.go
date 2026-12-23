@@ -31,14 +31,14 @@ func (s resumeRecords) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
 	}, nil
 }
 
-// TestCaseEstablishedIsTheStepsOwnSession (R5-sec-5101, R5-sec-5102):
-// another peer's valid resume Sigma1 is accepted on the same responder
-// after the Sigma3 step and before the host has installed the Sigma3's
-// session — on its own goroutine in production, from inside the callback
-// here, the schedule the read-back of node/security.go left open. The
-// session the callback receives is the Sigma3 handshake's: its keys, its
-// peer's node id and session id, its session id; the resume's callback
-// receives the resume's.
+// TestCaseEstablishedIsTheStepsOwnSession: another peer's valid resume
+// Sigma1 is accepted on the same responder after the Sigma3 step and
+// before the host has installed the Sigma3's session — on its own
+// goroutine in production, from inside the callback here, the schedule
+// the read-back of node/security.go left open. The session the callback
+// receives is the Sigma3 handshake's: its keys, its peer's node id and
+// session id, its session id; the resume's callback receives the
+// resume's.
 func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
@@ -110,11 +110,11 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	}
 }
 
-// TestResumeAwaitsItsOwnInstalledSession (R5-sec-5103): two resumes on one
-// adapter, the second accepted inside the first's established-callback and
-// settled by the router between the first's step and the first's
-// settlement — another goroutine's schedule, reproduced in line. Each
-// awaits the initiator's Success for the session its own step installed.
+// TestResumeAwaitsItsOwnInstalledSession: two resumes on one adapter, the
+// second accepted inside the first's established-callback and settled by
+// the router between the first's step and the first's settlement — another
+// goroutine's schedule, reproduced in line. Each awaits the initiator's
+// Success for the session its own step installed.
 func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -178,15 +178,14 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 	})
 }
 
-// TestSigma3WithoutStepValueIsNoEstablishment (R5-sec-5101, follow-up N1
-// of its Fable diff read): a responder handed over already finished accepts the
-// finishing Sigma3's retransmission ([sigma.ErrSigma3Retransmitted]) and
-// builds no session value: the step sends no reply, so the router only
-// acknowledges the message, as it did before the sentinel. With no
-// established-callback installed the step must not report an established
-// session (it named session 0 before) — it fails, the adapter does not
-// read established afterwards, and it ends as a failed handshake ends: it
-// leaves its provider and returns its staked id (C5-h1b-A).
+// TestSigma3WithoutStepValueIsNoEstablishment: a responder handed over already
+// finished accepts the finishing Sigma3's retransmission
+// ([sigma.ErrSigma3Retransmitted]) and builds no session value: the step sends
+// no reply, so the router only acknowledges the message, as it did before the
+// sentinel. With no established-callback installed the step must not report an
+// established session (it named session 0 before) — it fails, the adapter does
+// not read established afterwards, and it ends as a failed handshake ends: it
+// leaves its provider and returns its staked id.
 func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
@@ -210,7 +209,7 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	}
 
 	// As a provider's adapter: the failed step leaves the provider and
-	// returns the responder's id, once each (C5-h1b-A).
+	// returns the responder's id, once each.
 	detached := 0
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })

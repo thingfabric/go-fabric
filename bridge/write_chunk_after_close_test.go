@@ -14,10 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestChunkStoredAfterTheSessionClosedHoldsNothing (N-req3-1): a chunk
-// that announces more and reaches its transaction after its session's
-// close dropped the table — so it stores a fresh entry — gives back its
-// transaction and holds when the chunk ends, not at a later write's sweep.
+// TestChunkStoredAfterTheSessionClosedHoldsNothing: a chunk that announces
+// more and reaches its transaction after its session's close dropped the
+// table — so it stores a fresh entry — gives back its transaction and
+// holds when the chunk ends, not at a later write's sweep.
 func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

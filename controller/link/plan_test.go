@@ -234,7 +234,7 @@ func TestPlanRemovalRestores(t *testing.T) {
 	}
 
 	// A grant whose binding is gone (an Orphan) is dropped by the link's
-	// removal all the same (A18).
+	// removal all the same.
 	orphan := state(nil, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff))))
 	if f := link.Evaluate(orphan, source); len(f) != 1 || f[0].Kind != link.Orphan {
 		t.Fatalf("findings %+v, want the orphan", f)
@@ -273,10 +273,10 @@ func TestPlanRemovalRestores(t *testing.T) {
 	}
 }
 
-// TestDropBesideAnUncoveredPair (F6): a pair still bound but already
-// uncovered before a drop blocks nothing — the removal drops its grant and
-// Evaluate names an unneeded grant an orphan; a drop that would uncover a
-// pair covered before stays refused, however many others are uncovered.
+// TestDropBesideAnUncoveredPair: a pair still bound but already uncovered
+// before a drop blocks nothing — the removal drops its grant and Evaluate
+// names an unneeded grant an orphan; a drop that would uncover a pair
+// covered before stays refused, however many others are uncovered.
 func TestDropBesideAnUncoveredPair(t *testing.T) {
 	t.Parallel()
 	subject := []uint64{uint64(switchNode)}
@@ -445,10 +445,9 @@ func TestPlanRefusals(t *testing.T) {
 	}
 }
 
-// TestPlanSameNode (#834 D9, A17): a target on the source's own node is a
-// binding and no grant — the state carries no ACL for the node — the
-// binding evaluates Local, never Orphan, and its removal drops the binding
-// only.
+// TestPlanSameNode (#834): a target on the source's own node is a binding
+// and no grant — the state carries no ACL for the node — the binding
+// evaluates Local, never Orphan, and its removal drops the binding only.
 func TestPlanSameNode(t *testing.T) {
 	t.Parallel()
 	own := link.Endpoint{Node: switchNode, Endpoint: 2}

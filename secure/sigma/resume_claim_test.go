@@ -65,7 +65,7 @@ func (c committingResolver) CommitResolution() { *c.commits++ }
 
 // TestResumeClaim_ReleaseGivesTheClaimBackOnce: Release runs the claim's
 // release once — every later Release does nothing — and a nil claim or
-// one without a release does nothing (R2-P6-sec-3320).
+// one without a release does nothing.
 func TestResumeClaim_ReleaseGivesTheClaimBackOnce(t *testing.T) {
 	t.Parallel()
 	released := 0
@@ -91,7 +91,7 @@ func TestResumeClaim_ReleaseGivesTheClaimBackOnce(t *testing.T) {
 // claiming store returns its claim and holds the id; while it is held a
 // second Sigma1 presenting the same id is answered by Full Sigma with no
 // claim; once the caller releases the claim — it installed no session —
-// the id resumes again (R2-P6-sec-3320, decision 243).
+// the id resumes again.
 func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
@@ -143,7 +143,7 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 }
 
 // TestResumeClaim_NoClaimForAFullHandshake: a handshake that resumes nothing
-// carries no claim (R2-P6-sec-3320).
+// carries no claim.
 func TestResumeClaim_NoClaimForAFullHandshake(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, _, _ := buildValidSigma1WithResume(t)
@@ -160,7 +160,7 @@ func TestResumeClaim_NoClaimForAFullHandshake(t *testing.T) {
 // TestResumeClaim_RecordGoneUnderTheClaimIsAMiss: when the record is gone
 // once the id is claimed — a resume that held it replaced it and gave the
 // id back — the Sigma1 is answered by Full Sigma and the claim is given
-// back at once (R2-P6-sec-3320).
+// back at once.
 func TestResumeClaim_RecordGoneUnderTheClaimIsAMiss(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
@@ -188,7 +188,7 @@ func TestResumeClaim_RecordGoneUnderTheClaimIsAMiss(t *testing.T) {
 // refused at its last step — the responder has no session id and the
 // renewer gives none — returns the error, gives the claim back and tells
 // the resolver nothing; the same resume on a responder with an id commits
-// the resolution once (R2-P6-sec-3320, decision 244).
+// the resolution once.
 func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
@@ -267,7 +267,7 @@ func TestResume_RenewerWithoutAnIDKeepsTheOneHeld(t *testing.T) {
 // TestFullSigma_CommitsTheResolutionOnlyOnAcceptance: the resolver learns
 // of the Sigma1 its resolution served only once that Sigma1 is accepted —
 // not for a Sigma1 refused for its destination, its ephemeral key or the
-// missing session id — and exactly once when it is (decision 244).
+// missing session id — and exactly once when it is.
 func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

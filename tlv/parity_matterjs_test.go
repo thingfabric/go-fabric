@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tlv
 
@@ -124,7 +124,7 @@ func encode(t *testing.T, label string) []byte {
 	case "uint_ctx7_42":
 		enc.PutUint(ContextTag(7), 42)
 
-	// Explicit-width signed ints (L5-fixtures addition).
+	// Explicit-width signed ints.
 	case "int16_explicit_minus1":
 		enc.PutInt16(AnonymousTag(), -1)
 	case "int32_explicit_minus1":
@@ -132,37 +132,37 @@ func encode(t *testing.T, label string) []byte {
 	case "int64_explicit_minus1":
 		enc.PutInt64(AnonymousTag(), -1)
 
-	// Floats (L5-fixtures addition).
+	// Floats.
 	case "float32_anon_1":
 		enc.PutFloat32(AnonymousTag(), 1.0)
 	case "float64_anon_1":
 		enc.PutFloat64(AnonymousTag(), 1.0)
 
-	// Struct container (L5-fixtures addition).
+	// Struct container.
 	case "struct_empty":
 		enc.StartStruct(AnonymousTag())
 		_ = enc.EndContainer()
 
-	// Array with one anonymous uint8 element (L5-fixtures addition).
+	// Array with one anonymous uint8 element.
 	case "array_one_anon_uint8":
 		enc.StartArray(AnonymousTag())
 		enc.PutUint(AnonymousTag(), 42)
 		_ = enc.EndContainer()
 
-	// Empty list (L5-fixtures addition).
+	// Empty list.
 	case "list_empty":
 		enc.StartList(AnonymousTag())
 		_ = enc.EndContainer()
 
-	// CommonTag (L5-fixtures addition).
+	// CommonTag.
 	case "common_tag_0001_uint8_42":
 		enc.PutUint(CommonTag(0x0001), 42)
 
-	// Null with context tag (L5-fixtures addition).
+	// Null with context tag.
 	case "null_ctx0":
 		enc.PutNull(ContextTag(0))
 
-	// Decoder roundtrip fixtures (L5-fixtures addition).
+	// Decoder roundtrip fixtures.
 	case "decoder_roundtrip_uint_ctx1":
 		enc.PutUint(ContextTag(1), 0xFF)
 	case "decoder_roundtrip_int16_ctx2":

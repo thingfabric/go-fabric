@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// TestEventsEmitEventOnTheMountedEndpoint (R2-P5-apispec-07): a self-held
-// server's [specserver.Events] emits through EmitEvent — the typed Record<Event>
-// — once it has an emitter and an endpoint; ErrNotMounted before,
-// ErrNotEmitted for an event outside EventList.
+// TestEventsEmitEventOnTheMountedEndpoint: a self-held server's
+// [specserver.Events] emits through EmitEvent — the typed Record<Event> — once
+// it has an emitter and an endpoint; ErrNotMounted before, ErrNotEmitted for an
+// event outside EventList.
 func TestEventsEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)})

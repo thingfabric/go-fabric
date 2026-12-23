@@ -580,7 +580,7 @@ refuses test certificates is a
 `TrustedAsTestCertificate` finding, and an official CD signed by it is
 `OfficialCdSignedByTestSigner`.
 
-PQC Phase 1 — ML-DSA keys (44 or 65) in a PAA and a PAI, ML-DSA
+PQC — ML-DSA keys (44 or 65) in a PAA and a PAI, ML-DSA
 signatures on any attestation certificate, the DAC key on EC P-256 — is
 implemented in `controller/attestation` over the standard library's
 `crypto/mldsa`, but off, as in matter.js: an ML-DSA attestation

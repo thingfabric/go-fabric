@@ -4,9 +4,9 @@
 package dcl
 
 // The X.509 side of the trust store lives in internal/dclcert, which the
-// offline snapshot shares (review finding #175): matter.js Paa.fromAsn1,
-// Pai.fromAsn1, Certificate.parseAsn1Certificate and Pem.asDer. This file
-// names the store's kinds and maps them onto it.
+// offline snapshot shares: matter.js Paa.fromAsn1, Pai.fromAsn1,
+// Certificate.parseAsn1Certificate and Pem.asDer. This file names the
+// store's kinds and maps them onto it.
 
 import (
 	"math/big"

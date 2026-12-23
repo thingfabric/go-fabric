@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestAccessControlHeldMarkFromReadAndWrite (R5-test-5001): the Acl mark a
-// fabric's removal is reported by is set and cleared by a controller's
-// read and write too, not only at construction — a fabric without rows at
+// TestAccessControlHeldMarkFromReadAndWrite: the Acl mark a fabric's
+// removal is reported by is set and cleared by a controller's read and
+// write too, not only at construction — a fabric without rows at
 // construction that writes Acl and is removed is reported; the same fabric
 // after it wrote an empty list is not, and is again once it writes rows;
 // a fabric seen only by a read (one the store did not list at construction)

@@ -25,9 +25,11 @@ import (
 //
 // Both attributes are UTF8String holding the upper-case 4-hex-character
 // representation of the unsigned 16-bit ID. Commissioners parse them
-// out of the Subject DN to bind the certificate to a specific
-// (vendor, product) pair — Apple Home rejects bridges whose VID/PID
-// does not appear in the DAC.
+// out of the Subject DN to bind the certificate to a specific (vendor, product)
+// pair; connectedhomeip's verifier refuses a DAC without a product id or with a
+// vendor id other than its PAI's
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:550-564
+// at 043d5633).
 var (
 	oidMatterVendorID  = attestids.OIDVendorID
 	oidMatterProductID = attestids.OIDProductID
@@ -59,8 +61,8 @@ var oidCommonName = attestids.OIDCommonName
 
 // computeSKID derives the 20-byte SubjectKeyIdentifier from an EC
 // public key per the SHA-1(uncompressed point) convention used by
-// chip-tool / matter.js. Apple's commissioner verifies the AKI on the
-// child certificate matches this SKID byte-for-byte.
+// chip-tool / matter.js. The AuthorityKeyIdentifier of a child certificate is
+// this SKID, byte for byte.
 //
 // The exact bytes are fixed by chip's certificate generator, which
 // hashes the P256PublicKey's raw uncompressed point

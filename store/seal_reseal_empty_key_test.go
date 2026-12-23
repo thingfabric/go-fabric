@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestResealCarriesAnEmptyOperationalKey is review W2 N1: the empty key a
-// host's operational keystore leaves in the identity row is sealed, and
-// Reseal carries it to the new key as an empty value — committed, as the
-// live key of a pending update and as its prior key — where it failed
+// TestResealCarriesAnEmptyOperationalKey: the empty key a host's
+// operational keystore leaves in the identity row is sealed, and Reseal
+// carries it to the new key as an empty value — committed, as the live
+// key of a pending update and as its prior key — where it failed
 // private_key NOT NULL; a 32-byte key beside it is carried unchanged, and
 // a rollback after the reseal brings the prior key back.
 func TestResealCarriesAnEmptyOperationalKey(t *testing.T) {

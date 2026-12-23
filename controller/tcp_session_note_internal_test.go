@@ -38,8 +38,7 @@ func framed(msg []byte) []byte {
 // the connection they arrive on (tcp.Conn.NoteSessionTraffic), as the
 // bridge does, so at its inbound bound the listener measures that
 // connection by its session: past sessionlessGrace, within the session idle
-// grace, a newcomer does not take its place (review II, N3-finnet-4,
-// round 3).
+// grace, a newcomer does not take its place.
 func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))

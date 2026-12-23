@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/MessageExchangeTest.ts
-// at 862ad75f: peer-loss declaration, the unacked state, the BDX liveness
+// at effbe2151: peer-loss declaration, the unacked state, the BDX liveness
 // kick and retransmission cap, timers that outlive their message, activity,
 // close, cross-protocol StatusReports and the ack-wait abort; at b25ed960
 // the onTransmitted hook of a send (TestMessageExchangeOnTransmitted).
@@ -353,6 +353,40 @@ func TestMessageExchangeLivenessKickOnDuplicate(t *testing.T) {
 	}
 }
 
+// TestMessageExchangeResentReplyCountsAsATransmission: the reply sent again
+// because the peer repeated the message it acknowledges is the exchange's last
+// transmission (MessageExchange.ts:529-530 at effbe2151), so a duplicate right
+// after it kicks no retransmission; and the resend marks no activity of the
+// session.
+func TestMessageExchangeResentReplyCountsAsATransmission(t *testing.T) {
+	t.Parallel()
+	e := mxNew(t, false, slowPeer(200))
+	x := e.exchange(t, bdxProtocolID)
+	query := inbound(x, 10, bdxProtocolID, 1)
+	query.RequiresAck = true
+	x.onMessageReceived(query, false)
+	done := sendAsync(x, 1, nil, SendOptions{})
+	e.conn.waitSent(t, 1)
+	if !x.HasUnackedMessage() {
+		t.Fatal("not unacked")
+	}
+	e.clock.Advance(7100 * time.Millisecond) // a duplicate now would kick (TestMessageExchangeLivenessKickOnDuplicate)
+	active := x.session.lastTimestamp()
+	x.onMessageReceived(query, false)
+	if sends, _ := e.counts(t); sends != 2 {
+		t.Fatalf("%d transmissions, want the reply sent again", sends)
+	}
+	if got := x.session.lastTimestamp(); !got.Equal(active) {
+		t.Errorf("the session was active at %v, before the resend at %v", got, active)
+	}
+	x.onMessageReceived(query, true)
+	if sends, acks := e.counts(t); sends != 2 || acks != 1 {
+		t.Errorf("transmissions = %d, standalone acks = %d after the duplicate, want 2 and 1", sends, acks)
+	}
+	x.onMessageReceived(acking(inbound(x, 11, bdxProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
+	_ = waitErr(t, done)
+}
+
 func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.T) {
 	t.Parallel()
 	t.Run("stops retransmitting when the ack arrives while a transmission is in flight", func(t *testing.T) {
@@ -492,7 +526,7 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		t.Parallel()
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, bdxProtocolID)
-		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:619
+		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:657
 		msg := inbound(x, 1, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport))
 		msg.Payload = report
 		x.onMessageReceived(msg, false)

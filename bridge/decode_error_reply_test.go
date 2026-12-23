@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -43,10 +43,9 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 	})
 }
 
-// TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction pins the
-// byte cases of review 2026-11 W2-wire-02: a StatusResponse, a response
-// opcode or an unassigned opcode as the first message of an exchange is
-// answered StatusResponse(InvalidAction). matter.js
+// TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction: a
+// StatusResponse, a response opcode or an unassigned opcode as the first
+// message of an exchange is answered StatusResponse(InvalidAction). matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:429-433, :439-474
 // at effbe2151; chip src/app/InteractionModelEngine.cpp:1121-1125, :1141-1144
 // at 043d5633 (an empty ReportData at :1026).
@@ -80,8 +79,8 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 	})
 }
 
-// TestInvokePathWithoutClusterOrCommandIsInvalidAction pins Fable's S of
-// review C-G3: a CommandPathIB without its cluster or its command answers
+// TestInvokePathWithoutClusterOrCommandIsInvalidAction: a CommandPathIB
+// without its cluster or its command answers
 // StatusResponse(InvalidAction) — matter.js declares both mandatory
 // (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
 // at effbe2151) and connectedhomeip answers InvalidAction

@@ -14,12 +14,11 @@ import (
 // every report admit takes (checkImageTotal).
 func init() { checkImageTotal = true }
 
-// TestImageRunningTotalMatchesTheStructure (review II, N3-finimg-3): the
-// image's running total, which admit reads on every report, equals the
-// structure's sum after every kind of change — endpoints and clusters
-// added, values changed, a cluster the ServerList drops, endpoints the
-// PartsList drops, a report the quota refuses, and a reload from the
-// store.
+// TestImageRunningTotalMatchesTheStructure: the image's running total,
+// which admit reads on every report, equals the structure's sum after
+// every kind of change — endpoints and clusters added, values changed, a
+// cluster the ServerList drops, endpoints the PartsList drops, a report
+// the quota refuses, and a reload from the store.
 func TestImageRunningTotalMatchesTheStructure(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}

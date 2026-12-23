@@ -44,14 +44,14 @@ func readFields(t *testing.T, cluster datatype.ClusterID, command datatype.Comma
 	return got
 }
 
-// TestCommandFieldsReader_DefinitionFirst pins the decoder order of gate 1
-// (G1-2): every request of the application clusters that had a
-// hand-written decoder ahead of their generated definition — LevelControl,
-// the four ColorControl moves, FanControl Step, the four mode clusters'
+// TestCommandFieldsReader_DefinitionFirst pins the decoder order: every
+// request of the application clusters that had a hand-written decoder
+// ahead of their generated definition — LevelControl, the four
+// ColorControl moves, FanControl Step, the four mode clusters'
 // ChangeToMode — and DoorLock decodes through the generated definition,
 // into the generated request every self-held server takes as its primary
-// form; since the review of PR A (R4) AddScene does too, and no hand
-// reader runs (BD-Matter-Commissioning-HandDecoders, closed).
+// form; (R4) AddScene does too, and no hand reader runs
+// (BD-Matter-Commissioning-HandDecoders, closed).
 func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

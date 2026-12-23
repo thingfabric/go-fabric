@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package message
 
@@ -91,7 +91,7 @@ type Header struct {
 	// §4.4.1.7) when HasExtension is set. The block is reserved in Matter
 	// 1.x, but it is part of the message header and therefore part of the
 	// AEAD additional authenticated data ([Header.AAD] feeds the AAD in
-	// channel.Session.Decrypt), so it MUST round-trip through encode/decode
+	// channel.Session.Decrypt), so it must round-trip through encode/decode
 	// or authentication of any frame that carries it would fail.
 	MessageExtension []byte
 
@@ -133,9 +133,9 @@ var (
 	// ErrUnicastGroupDestination is returned for a unicast session type
 	// whose DSIZ names a destination group id. Mirrors matter.js
 	// packages/protocol/src/codec/MessageCodec.ts:233-235 at effbe2151
-	// ("Unicast session cannot have destination group
-	// id.") and chip src/transport/raw/MessageHeader.cpp:212-217
-	// at 043d5633 (kDestinationGroupIdPresent outside a group session).
+	// ("Unicast session cannot have destination group id.") and chip
+	// src/transport/raw/MessageHeader.cpp:212-217 at 043d5633
+	// (kDestinationGroupIdPresent outside a group session).
 	ErrUnicastGroupDestination = errors.New("message: unicast session cannot have a destination group id")
 
 	// ErrGroupSessionHeader is returned for a group session type without
@@ -297,13 +297,13 @@ func (h Header) AAD() []byte {
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151,
 // `packet.header.destNodeId ?? packet.header.sourceNodeId`), so the
 // unsecured counter window of one initiator ([mrp.Window], keyed by the
-// same peer) sees its counters in arrival order, as in both references
-// (review II, N3-coord-1). The two key spaces do not meet: a session id is
-// below 1<<16, an unsecured key at or above it; two initiators whose ids
-// fold to one key share a queue, which orders more than needed and loses
-// nothing. Group messages, an unsecured message that names no node id and a
-// datagram too short for its header have no key and are handled
-// concurrently. A node and a controller both key their receive path by it.
+// same peer) sees its counters in arrival order, as in both references. The
+// two key spaces do not meet: a session id is below 1<<16, an unsecured key
+// at or above it; two initiators whose ids fold to one key share a queue,
+// which orders more than needed and loses nothing. Group messages, an
+// unsecured message that names no node id and a datagram too short for its
+// header have no key and are handled concurrently. A node and a controller
+// both key their receive path by it.
 func SessionOrderKey(datagram []byte) (uint32, bool) {
 	if len(datagram) < 4 {
 		return 0, false
@@ -361,10 +361,10 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 // Mirrors matter.js MessageCodec.decodeFixedHeader
 // (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
 // but one of its rules: a unicast message with the privacy flag, which
-// matter.js refuses there (:252-255), is refused by the callers before
-// the header is read — the device's receive path
-// (bridge/receive.go:142-144, refuseUnicastPrivacy) and the client's
-// (client/exchange/manager.go:960).
+// matter.js refuses there (:252-255), is refused by the callers — the
+// device's receive path before the header is read
+// (bridge/receive.go:180-187, refuseUnicastPrivacy), the client's after it
+// (client/exchange/manager.go:1043-1048).
 func CheckFixedHeader(buf []byte) error {
 	const fixed = 1 + 2 + 1 // flags + session + secflags
 	if len(buf) < fixed {

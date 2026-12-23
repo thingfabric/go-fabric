@@ -130,9 +130,9 @@ func load(ctx context.Context, s Store, key string, v any) error {
 // written: an id at or past [MaxCertificateID] (the allocator never hands
 // it out), an id two entries hold (the ids are node-wide), or an
 // allocator position past the bound — with one, the allocator would hand
-// out an id above the bound or, every id below taken, never return
-// (R2-P6-store-1119). An entry of fabric 0 is not refused: the node's
-// reconcile against the fabric table drops it ([contract.FabricScopedState]).
+// out an id above the bound or, every id below taken, never return. An entry
+// of fabric 0 is not refused: the node's reconcile against the fabric table
+// drops it ([contract.FabricScopedState]).
 func (r certificateRecord) validate(key string) error {
 	if r.NextRoot > MaxCertificateID || r.NextClient > MaxCertificateID {
 		return fmt.Errorf("%w: decode %s: allocator at %d / %d", ErrStore, key, r.NextRoot, r.NextClient)
@@ -156,7 +156,7 @@ func (r certificateRecord) validate(key string) error {
 
 // validate refuses a loaded endpoint record this server cannot have
 // written: the id 0xFFFF (the allocator's bound), an id two entries
-// hold (R2-P6-store-1119), or shares that pass 255.
+// hold, or shares that pass 255.
 func (r endpointRecord) validate(key string) error {
 	ids := make(map[uint16]bool, len(r.Endpoints))
 	for _, e := range r.Endpoints {

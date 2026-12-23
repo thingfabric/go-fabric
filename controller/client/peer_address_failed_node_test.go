@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -37,9 +37,9 @@ func corruptCommissionedAt(t *testing.T, st *client.MemoryStore, id string) {
 // not load (packages/node/src/node/ClientNode.ts:408-418 at effbe2151),
 // while the node stays out of the commissioned predicate
 // (lifecycle.isCommissioned, NodeLifecycle.ts:94-96 at effbe2151;
-// Peers.commissioned, Peers.ts:416-419). Go's own case (F-b25ed960-24):
-// matter.js has no test of the getter on a failed node; its by-address
-// lookup is ported in TestPeersLoadFailureByAddressParity.
+// Peers.commissioned, Peers.ts:416-419). Go's own case: matter.js has
+// no test of the getter on a failed node; its by-address lookup is
+// ported in TestPeersLoadFailureByAddressParity.
 func TestPeerAddressOfNodeThatFailedToLoad(t *testing.T) {
 	t.Parallel()
 	sr := newScriptedRegistry(t, func(st *client.MemoryStore) {

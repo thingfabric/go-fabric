@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -76,7 +76,7 @@ func (d *fakeDispatcher) Write(ctx context.Context, subject contract.Subject, p 
 }
 
 // CheckACL grants: the role's ACL is not what these tests are about, and
-// a dispatcher without a checker denies (review II, R2-P6-sec-0560).
+// a dispatcher without a checker denies.
 func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	return contract.StatusSuccess
 }
@@ -221,7 +221,7 @@ func decodeReport(t *testing.T, b []byte) im.ReportData {
 // response's fields as a node tree. wire.CommandFieldsReader is the
 // server's request reader; it refuses a response command's fields
 // (AddGroupResponse) with INVALID_COMMAND, which fails the response
-// (R2-C2-wire-0551, decision 531).
+// (R2-C2-wire-0551).
 func decodeInvokeResponse(t *testing.T, b []byte) im.InvokeResponse {
 	t.Helper()
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
@@ -346,11 +346,10 @@ func TestServeReadChunkRefused(t *testing.T) {
 
 // TestServeRefusals: an undecodable request is answered FAILURE, or the
 // status its decode error carries, and nothing when it is a Write or an
-// Invoke that asks to suppress its response — as the bridge answers it
-// (review II, R2-P6-par-0701); a read path with a wildcard cluster is
-// InvalidAction; without a Subscribe hook a SubscribeRequest stays with the
-// report-only handler; a
-// nil Dispatcher uninstalls the server.
+// Invoke that asks to suppress its response — as the bridge answers it; a
+// read path with a wildcard cluster is InvalidAction; without a Subscribe
+// hook a SubscribeRequest stays with the report-only handler; a nil
+// Dispatcher uninstalls the server.
 func TestServeRefusals(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -450,8 +449,7 @@ func TestServeWrite(t *testing.T) {
 // sent in two chunks — is refused whole with FAILURE at its first chunk:
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
-// exchange until ADR 0032's single session layer (review II,
-// decision 242).
+// exchange until ADR 0032's single session layer.
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -568,7 +566,7 @@ func (d *blockingDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 // request for the served endpoints is not dispatched — matter.js's
 // InteractionServer ignores anything newly incoming then — and
 // BlockNewActivity waits for a served request already running, as it
-// waits for a report (review II, R2-P1-net-04).
+// waits for a report.
 func TestServeBlockedAndAwaited(t *testing.T) {
 	t.Parallel()
 	t.Run("a request after BlockNewActivity is not dispatched", func(t *testing.T) {
@@ -776,13 +774,12 @@ func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract
 	return contract.StatusSuccess
 }
 
-// TestServeReadGeneratesChunkByChunk (review II, decision 44,
-// R2-P5-write-08): a served read whose report exceeds one message is
-// generated as it is sent — the first chunk goes out before the paths
-// behind it are read, the next only after the peer's StatusResponse — and
-// each path is read once. matter.js fills a message from the read
-// response's generator and awaits the chunk's send before it pulls
-// further (InteractionMessenger.ts:484-524, :569 at effbe2151).
+// TestServeReadGeneratesChunkByChunk: a served read whose report exceeds
+// one message is generated as it is sent — the first chunk goes out
+// before the paths behind it are read, the next only after the peer's
+// StatusResponse — and each path is read once. matter.js fills a message
+// from the read response's generator and awaits the chunk's send before
+// it pulls further (InteractionMessenger.ts:484-524, :569 at effbe2151).
 func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -817,7 +814,7 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 // that is not CASE — a commissionee's PASE session carries no fabric, and
 // a session that names no peer node has no subject — is answered
 // UnsupportedAccess before anything is dispatched, whatever the
-// dispatcher's ACL would say (review II, R2-P6-acl-2108; W5 B7 L3).
+// dispatcher's ACL would say (W5 B7 L3).
 func TestServeRefusesANonCASESession(t *testing.T) {
 	t.Parallel()
 	for _, sess := range []struct {

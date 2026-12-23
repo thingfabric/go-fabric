@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package device
 
@@ -89,11 +89,11 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	}
 }
 
-// TestALevelSelectionWithFrequencyIsNotServed (review PR 2, C-5): a
-// declared LevelControl with FQ fails the device with
-// ErrSelectionNotServed, wrapping levelcontrol.ErrFeatures, whether the
-// kit builds the held server or the one over a declared LevelSource — one
-// selection, one error identity (ErrSelectionNotServed's doc).
+// TestALevelSelectionWithFrequencyIsNotServed: a declared LevelControl
+// with FQ fails the device with ErrSelectionNotServed, wrapping
+// levelcontrol.ErrFeatures, whether the kit builds the held server or the
+// one over a declared LevelSource — one selection, one error identity
+// (ErrSelectionNotServed's doc).
 func TestALevelSelectionWithFrequencyIsNotServed(t *testing.T) {
 	t.Parallel()
 	fq := lvldef.FeatureOnOff | lvldef.FeatureLighting | lvldef.FeatureFrequency

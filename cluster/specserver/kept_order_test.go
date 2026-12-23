@@ -13,11 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestSetAttributesKeptRunsBetweenStoreAndNotification (PR 1 review M1,
-// decision 682; public since the owner's decision of 2026-12-07): keep
-// runs once the value is stored — a read inside it sees the new value —
-// under the server's lock, and before the change listener is told; a Set
-// the server refuses runs it not at all, and a nil keep is
+// TestSetAttributesKeptRunsBetweenStoreAndNotification: keep runs once
+// the value is stored — a read inside it sees the new value — under the
+// server's lock, and before the change listener is told; a Set the
+// server refuses runs it not at all, and a nil keep is
 // [specserver.Server.SetAttributesFrom].
 func TestSetAttributesKeptRunsBetweenStoreAndNotification(t *testing.T) {
 	t.Parallel()
@@ -28,8 +27,8 @@ func TestSetAttributesKeptRunsBetweenStoreAndNotification(t *testing.T) {
 		if !specserver.ServerLockedForTests(srv) {
 			t.Error("keep ran outside the server's lock")
 		}
-		// keep runs under the server's lock and must not call the server
-		// (decision 689): the held value is read as the lock's holder.
+		// keep runs under the server's lock and must not call the server: the
+		// held value is read as the lock's holder.
 		v, _ := specserver.ValueLockedForTests(srv, hepa.AttrCondition)
 		if v != uint8(41) {
 			t.Errorf("Condition inside keep = %v, want the stored 41", v)
@@ -88,9 +87,8 @@ func TestTxSetAttributesKeptRunsBeforeCommit(t *testing.T) {
 }
 
 // TestSetAttributesKeptRunsOnceWhenJudgedAgain: a Set judged again because
-// another change was stored between its judgement and its store (review
-// II, R2-C2-conc-1302) runs keep once — for the store that happened —
-// and not for the stale attempt.
+// another change was stored between its judgement and its store runs keep
+// once — for the store that happened — and not for the stale attempt.
 func TestSetAttributesKeptRunsOnceWhenJudgedAgain(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})

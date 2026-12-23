@@ -15,7 +15,7 @@ import (
 // whose session the host cannot install ends the adapter's handshake as
 // the resume arm does (TestResumePickupFailureEndsTheAdapter): the adapter
 // is not left established, it leaves its provider (the eviction hook
-// runs) and returns the id it staked once (review II, R2-C2-fsm-0401).
+// runs) and returns the id it staked once.
 func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)

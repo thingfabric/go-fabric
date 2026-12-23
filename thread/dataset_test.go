@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
@@ -120,8 +120,8 @@ func TestDecodeDatasetHexWhitespace(t *testing.T) {
 
 // TestRedactCarriesNoSecret: the redacted copy of a decoded dataset holds
 // neither the network key nor the PSKc in any field — Raw, the source
-// bytes, included — so printing it does not print them (review II,
-// R2-P6-sec-2022; matter.js keeps raw, a recorded divergence).
+// bytes, included — so printing it does not print them (matter.js keeps
+// raw, a recorded divergence).
 func TestRedactCarriesNoSecret(t *testing.T) {
 	key := []byte{0xde, 0xad, 0xbe, 0xef, 0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe, 0x01, 0x23, 0x45, 0x67}
 	pskc := []byte{0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x07, 0x18, 0x29, 0x3a, 0x4b, 0x5c, 0x6d, 0x7e, 0x8f, 0x90}

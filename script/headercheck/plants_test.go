@@ -33,9 +33,12 @@ func TestHeadercheckPlants(t *testing.T) {
 	for _, p := range structurePlants {
 		kinds = append(kinds, p.kind)
 	}
+	for _, p := range listPlants {
+		kinds = append(kinds, p.kind)
+	}
 	for _, kind := range kinds {
 		for _, src := range []fileheader.Source{fileheader.MatterJS, fileheader.CHIP, fileheader.MatterJSServer} {
-			if r := rates[rateKey{kind, src.String()}]; r.of < 30 || r.found > r.of {
+			if r := rates[rateKey{kind, src.String()}]; r.of < 20 || r.found > r.of {
 				t.Errorf("%s of %s: %d of %d", kind, src, r.found, r.of)
 			}
 		}

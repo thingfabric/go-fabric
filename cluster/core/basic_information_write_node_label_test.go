@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -200,13 +200,12 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 	}
 }
 
-// TestBasicInfo_StoreFailureFailsTheWrite (issue 414, review L2): when the
-// store refuses the value, the write fails and nothing served changes — no
-// value, no DataVersion advance, no report — as matter.js rolls the
-// transaction back when its store write fails (Datasource.ts:1424-1469,
-// :1539-1550 at effbe2151). The host gets the store's error; a controller's
-// write gets an error with no IM status, which the dispatcher answers
-// FAILURE.
+// TestBasicInfo_StoreFailureFailsTheWrite (issue 414): when the store
+// refuses the value, the write fails and nothing served changes — no value,
+// no DataVersion advance, no report — as matter.js rolls the transaction
+// back when its store write fails (Datasource.ts:1424-1469, :1539-1550 at
+// effbe2151). The host gets the store's error; a controller's write gets an
+// error with no IM status, which the dispatcher answers FAILURE.
 func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -237,8 +236,8 @@ func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {
 	}
 }
 
-// TestBasicInfo_RacingWritersKeepStoreAndServedInStep (issue 414, review
-// L3): writers racing on NodeLabel leave the store holding the label the
+// TestBasicInfo_RacingWritersKeepStoreAndServedInStep (issue 414):
+// writers racing on NodeLabel leave the store holding the label the
 // cluster serves — the compare, the store write and the set are one step.
 func TestBasicInfo_RacingWritersKeepStoreAndServedInStep(t *testing.T) {
 	t.Parallel()

@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// TestValidateBasicInfoNamesTheSerialNumberCheck (review II,
-// R2-P6-doc-1265): a SerialNumber in the VendorID-ProductID class form is
-// reported as what it is, not as UniqueID equal to SerialNumber.
+// TestValidateBasicInfoNamesTheSerialNumberCheck: a SerialNumber in the
+// VendorID-ProductID class form is reported as what it is, not as
+// UniqueID equal to SerialNumber.
 func TestValidateBasicInfoNamesTheSerialNumberCheck(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -23,9 +23,9 @@ func TestValidateBasicInfoNamesTheSerialNumberCheck(t *testing.T) {
 	}
 }
 
-// TestSoftwareVersionFromStringDomain (review II, R2-P6-api-1269): the
-// encoding is monotonic inside 0-999 per component only; past it distinct
-// versions share one number, as the doc states.
+// TestSoftwareVersionFromStringDomain: the encoding is monotonic inside
+// 0-999 per component only; past it distinct versions share one number,
+// as the doc states.
 func TestSoftwareVersionFromStringDomain(t *testing.T) {
 	t.Parallel()
 	for _, pair := range [][2]string{{"0.999.0", "0.1000.0"}, {"1.0.999", "1.0.1000"}} {

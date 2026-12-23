@@ -27,7 +27,7 @@ import (
 
 // The atomic writes of the Thermostat server: the port of matter.js
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts and
-// AtomicWriteState.ts at 862ad75f for this server (matter.js runs one
+// AtomicWriteState.ts at effbe2151 for this server (matter.js runs one
 // handler per node environment; the Thermostat is its only user, so here
 // each server holds the states of its own endpoint).
 
@@ -37,7 +37,7 @@ import (
 const maxAtomicTimeout = 9 * time.Second
 
 // atomicPeer is the Atomic Writer of a state: matter.js's PeerAddress of
-// fabric index and operational node id (AtomicWriteHandler.ts:474-482).
+// fabric index and operational node id (AtomicWriteHandler.ts:484-492).
 type atomicPeer struct {
 	fabricIndex datatype.FabricIndex
 	nodeID      datatype.NodeID
@@ -143,8 +143,7 @@ func orEmpty[T any](list []T) []T {
 
 // snapshot are the values staged so far. A commit judges and
 // stores the snapshot it took when it began, so a value the peer stages
-// while the commit runs reaches neither its checks nor its store
-// (R2-C2-conc-1501).
+// while the commit runs reaches neither its checks nor its store.
 func (a *atomicWriteState) snapshot() atomicStaged {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -185,7 +184,7 @@ func (w *atomicWrites) live(now time.Time) []*atomicWriteState {
 }
 
 // forPeer is the state peer holds on this endpoint and cluster
-// (AtomicWriteHandler.ts:393-400).
+// (AtomicWriteHandler.ts:401-408).
 func (w *atomicWrites) forPeer(now time.Time, peer atomicPeer) *atomicWriteState {
 	for _, s := range w.live(now) {
 		if s.peer == peer {
@@ -286,7 +285,7 @@ func (s *ThermostatServer) handleAtomicRequest(ctx context.Context, fields any) 
 
 // atomicSupported reports whether attrID is an attribute of the server:
 // served, or a global attribute (matter.js #validateRequest,
-// AtomicWriteHandler.ts:111-114: conformant and present in the state).
+// AtomicWriteHandler.ts:119-122: conformant and present in the state).
 func (s *ThermostatServer) atomicSupported(attrID datatype.AttributeID) bool {
 	if _, ok := s.inst.ReadGlobal(attrID); ok || isGlobalAttribute(uint32(attrID)) {
 		return true
@@ -428,7 +427,7 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 // in the attributes' statuses. The state closes whatever the outcome.
 //
 // The unit runs in three passes, as matter.js's does: every staged
-// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:306-320,
+// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:298-312,
 // [atomicValue].staged), then the $AtomicChanged checks of the ones that
 // passed (:314-320, changed) — which read the other attributes of the same
 // unit as staged — and, only when all passed, the commit
@@ -488,7 +487,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // effbe2151: any failure rolls the one transaction back, and the status of
 // a failed commit goes to every attribute (AtomicWriteHandlerTest.ts:515-541
 // at effbe2151, "discards a valid Presets write when the Schedules write
-// fails"; W3-clua1-02). The caller holds s.op.
+// fails"). The caller holds s.op.
 func (s *ThermostatServer) commitAll(ctx context.Context, values []atomicValue, statuses []tdef.AtomicAttributeStatusStruct) bool {
 	for i, v := range values {
 		if v == nil {
@@ -529,7 +528,7 @@ type atomicUnit struct {
 // commit.
 type atomicValue interface {
 	// staged is the attribute's $AtomicChanging and store
-	// (AtomicWriteHandler.ts:306-320 at effbe2151).
+	// (AtomicWriteHandler.ts:298-312 at effbe2151).
 	staged() error
 	// changed is the attribute's $AtomicChanged, after every value of the
 	// unit was staged (AtomicWriteHandler.ts:314-320).
@@ -605,7 +604,7 @@ func (p *atomicPresets) revert(ctx context.Context) error {
 	err := s.savePresets(ctx, p.before, active)
 	if err != nil {
 		// Memory is restored whatever the store answers; the pair is
-		// behind and its next save retries (R3-store-3253, decision 570).
+		// behind and its next save retries.
 		s.presetsBehind = true
 	}
 	s.mu.Lock()

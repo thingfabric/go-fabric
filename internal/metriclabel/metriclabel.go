@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package metriclabel holds the module's side of the metric attributes
-// (contract.MetricAttributeKeys, concept v17): the precomputed attribute
-// sets the record sites pass to a contract.Metrics, the bookkeeping of a
-// gauge kept per attribute set, the canonical key of a set and the check
-// that a call carries exactly its name's keys.
+// (contract.MetricAttributeKeys): the precomputed attribute sets the
+// record sites pass to a contract.Metrics, the bookkeeping of a gauge
+// kept per attribute set, the canonical key of a set and the check that
+// a call carries exactly its name's keys.
 package metriclabel
 
 import (

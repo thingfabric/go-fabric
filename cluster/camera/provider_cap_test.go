@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package camera_test
 
@@ -18,9 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The session bounds of a WebRtcTransportProvider (issue #590 item 1,
-// decisions 606-609): ProviderConfig.MaxSessions bounds the provider's
-// sessions, as the camera app's delegate does (connectedhomeip
+// The session bounds of a WebRtcTransportProvider (issue #590 item 1):
+// ProviderConfig.MaxSessions bounds the provider's sessions, as the
+// camera app's delegate does (connectedhomeip
 // examples/camera-app/linux/src/clusters/webrtc-provider/
 // webrtc-provider-manager.cpp at 043d5633, kMaxConcurrentWebRTCSessions
 // :39, SolicitOffer :306-322, ProvideOffer :516-521, the End :1098-1101);
@@ -369,9 +369,8 @@ func TestProviderMaxSessionsConcurrentOffers(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsHostRows (red test 7, decision 608): the host's
-// rows count against the bound, and UpsertSession at the bound still
-// stores.
+// TestProviderMaxSessionsHostRows (red test 7): the host's rows count
+// against the bound, and UpsertSession at the bound still stores.
 func TestProviderMaxSessionsHostRows(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -401,9 +400,9 @@ func TestProviderMaxSessionsZero(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsPerFabric (decision 607): fabric A at its bound
-// is refused while fabric B is accepted; the host's rows of A count for A;
-// the whole provider's bound holds over both.
+// TestProviderMaxSessionsPerFabric: fabric A at its bound is refused while
+// fabric B is accepted; the host's rows of A count for A; the whole
+// provider's bound holds over both.
 func TestProviderMaxSessionsPerFabric(t *testing.T) {
 	t.Parallel()
 	a, b := peer(1, 0x55), peer(2, 0x66)
@@ -474,10 +473,10 @@ func TestProviderSessionBoundParityChip(t *testing.T) {
 	}
 }
 
-// TestProviderCloseEndsTheEndQueue (review #14): the End of a refused
-// SolicitOffer is sent after the answer under the provider's own context;
-// MatterClose cancels the send in flight and returns once the sender
-// ended, and the fabric's End slot is free again.
+// TestProviderCloseEndsTheEndQueue: the End of a refused SolicitOffer is
+// sent after the answer under the provider's own context; MatterClose
+// cancels the send in flight and returns once the sender ended, and the
+// fabric's End slot is free again.
 func TestProviderCloseEndsTheEndQueue(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)

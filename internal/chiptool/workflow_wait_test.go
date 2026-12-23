@@ -113,12 +113,12 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 		calls    []string // a substring of each logged call, in order
 	}{
 		{"pending", "pending", "failure", "41", map[string]string{checks: `{"check_runs":[]}`}, 0, []string{post1, post2}},
-		// A wait for another run is over (L2): completed neutral, the
-		// waits for run 41 left open.
+		// A wait for another run is over: completed neutral, the waits for run
+		// 41 left open.
 		{"pending, a wait for an earlier run", "pending", "failure", "41", map[string]string{checks: waitingEarlier}, 0, []string{
 			post1, post2, "-X PATCH repos/o/r/check-runs/499 --silent -f status=completed -f conclusion=neutral",
 		}},
-		// Reading or completing other waits is best effort (M2).
+		// Reading or completing other waits is best effort.
 		{"pending, the check runs unreadable", "pending", "failure", "41", nil, 0, []string{post1, post2}},
 		{"pending without a run id", "pending", "failure", "", nil, 1, nil},
 		{"pending, the check run refused", "pending", "failure", "41", map[string]string{"fail POST repos/o/r/check-runs": ""}, 1, []string{"-X POST repos/o/r/check-runs"}},
@@ -131,7 +131,7 @@ func TestWorkflowGateShowsTheWait(t *testing.T) {
 			"-X PATCH repos/o/r/check-runs/502 --silent -f status=completed -f conclusion=failure",
 		}},
 		{"nothing waited for", "", "success", "", map[string]string{checks: `{"check_runs":[]}`}, 0, nil},
-		// A transient API error never turns a passed gate red (M2).
+		// A transient API error never turns a passed gate red.
 		{"passed, the check runs unreadable", "", "success", "", nil, 0, nil},
 		{"passed, a completion refused", "", "success", "", map[string]string{checks: waiting, "fail PATCH repos/o/r/check-runs/501": ""}, 0, []string{
 			"-X PATCH repos/o/r/check-runs/501 --silent -f status=completed -f conclusion=success",
@@ -256,7 +256,7 @@ func TestWorkflowReleaseWaitReruns(t *testing.T) {
 		return `{"workflow_runs":[{"id":` + id + `,"status":"` + status + `","run_started_at":"` + started + `"}]}`
 	}
 	baseRun := func(status string) string { return `{"status":"` + status + `","updated_at":"2026-12-16T00:00:00Z"}` }
-	// The base run ended when its last job did, not at updated_at (L3).
+	// The base run ended when its last job did, not at updated_at.
 	baseJobs := `{"jobs":[{"completed_at":"2026-12-15T08:10:00Z"},{"completed_at":"2026-12-15T09:05:00Z"},{"completed_at":null}]}`
 	jobs := func(run string) string {
 		return `{"jobs":[{"id":` + run + `00,"name":"code touched"},{"id":` + run + `01,"name":"chip-tool verdicts on the base commit"},{"id":` + run + `02,"name":"chip certification cases against the reference daemon"}]}`
@@ -279,7 +279,7 @@ func TestWorkflowReleaseWaitReruns(t *testing.T) {
 		return m
 	}
 	// Two release pull requests: #789 first, whose lookups the case
-	// breaks, then #790, waiting for run 42, due for a re-run (M1).
+	// breaks, then #790, waiting for run 42, due for a re-run.
 	second := map[string]string{
 		pulls: "[" + pr("789", "h1", "release/v0.40.0", "o/r") + "," + pr("790", "h2", "release/nested-v0.40.0", "o/r") + "]",
 		"repos/o/r/commits/h2/check-runs?status=in_progress&per_page=100":                         wait("42"),
@@ -314,7 +314,7 @@ func TestWorkflowReleaseWaitReruns(t *testing.T) {
 		{"no open pull request", with(map[string]string{pulls: `[]`}), 0, nil},
 		{"the run has no verdict job", with(map[string]string{jobs1: `{"jobs":[{"id":7100,"name":"code touched"}]}`}), 1, nil},
 		{"the re-run refused", with(map[string]string{"fail POST repos/o/r/actions/jobs/7101/rerun": ""}), 1, []string{rerun}},
-		// One pull request's failed lookup never stops the scan (M1).
+		// One pull request's failed lookup never stops the scan.
 		{"base run lookup fails, next PR still re-run", with(second, base41), 1, []string{rerun2}},
 		{"base run's jobs unreadable, next PR still re-run", with(second, ended41), 1, []string{rerun2}},
 		{"check runs unreadable, next PR still re-run", with(second, checks1), 1, []string{rerun2}},

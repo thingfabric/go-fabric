@@ -146,8 +146,8 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 }
 
 // TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow
-// mirrors matter.js InteractionServer.ts:424-429 at effbe2151 (a timed write
-// SHALL NOT be chunked, Core §10.7.6.2): a WriteRequest inside a valid timed window that also
+// mirrors matter.js InteractionServer.ts:424-429 at effbe2151 (Core §10.7.6.2
+// rules out chunking for a write inside a timed interaction): a WriteRequest inside a valid timed window that also
 // sets MoreChunkedMessages must be rejected with
 // StatusResponse(InvalidAction) after the timed gate passes. The
 // timed window is still consumed by checkTimedGate before the

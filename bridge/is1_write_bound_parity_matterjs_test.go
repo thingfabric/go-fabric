@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -21,9 +21,8 @@ import (
 // decoder cut it at its IS1: matter.js decodes the write with the
 // attribute's TlvString ("max 32"), which checks the byte length
 // before it slices (packages/types/src/tlv/TlvString.ts:70-79 at
-// effbe2151), so a
-// 40-byte label whose sixth byte is 0x1F is CONSTRAINT_ERROR, not the
-// accepted "ABCDE". A label that fits is written truncated.
+// effbe2151), so a 40-byte label whose sixth byte is 0x1F is CONSTRAINT_ERROR,
+// not the accepted "ABCDE". A label that fits is written truncated.
 func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{Cluster: bidef.ClusterID, Attribute: bidef.AttrNodeLabel}

@@ -16,11 +16,11 @@ import (
 // extendedColorFeatures are the ColorControl features of the extended
 // colour light: every feature matter.js's ColorControlServer implements,
 // as matter.js's own CHIP test endpoint enables them
-// (support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts:
-// Xy, ColorTemperature, HueSaturation, EnhancedHue, ColorLoop), so the
-// certification cases of every ColorControl feature run against it.
-const extendedColorFeatures = colorcontroldef.FeatureXy | colorcontroldef.FeatureColorTemperature |
-	colorcontroldef.FeatureHueSaturation | colorcontroldef.FeatureEnhancedHue | colorcontroldef.FeatureColorLoop
+// (support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts), so the
+// certification cases of every ColorControl feature run against it. They
+// stand in the order of their bits.
+const extendedColorFeatures = colorcontroldef.FeatureHueSaturation | colorcontroldef.FeatureEnhancedHue |
+	colorcontroldef.FeatureColorLoop | colorcontroldef.FeatureXy | colorcontroldef.FeatureColorTemperature
 
 // lightingLevelMin is MinLevel under the Lighting feature — the only value
 // LT allows (matter.js LevelControlServer.ts:90-92, :209-214 at

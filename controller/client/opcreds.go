@@ -129,8 +129,8 @@ func peerFabrics(c *Cluster) []fabricDescriptor {
 	return out
 }
 
-// sameFabric is FabricManager.forDescriptor's match (D5 of brief AL): the
-// root public key and the fabric id.
+// sameFabric is FabricManager.forDescriptor's match: the root public key
+// and the fabric id.
 func sameFabric(rootPublicKey []byte, fabricID datatype.FabricID, f fabricDescriptor) bool {
 	return f.FabricID == fabricID && bytes.Equal(f.RootPublicKey, rootPublicKey)
 }

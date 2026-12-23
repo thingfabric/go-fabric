@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package measurement_test
 
@@ -10,9 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestPowerServersListNoEvent (review II, R2-P4-nw-05): PowerSource and
-// ElectricalPowerMeasurement have events in the model, and neither server
-// emits one, so each lists none — an event path on them selects nothing.
+// TestPowerServersListNoEvent: PowerSource and ElectricalPowerMeasurement have events in the model,
+// and neither server emits one, so each lists none — an event path on them selects nothing.
 // matter.js gives a server's cluster type an event only when the selection
 // makes it mandatory or the behaviour implements it
 // (packages/node/src/node/integration/ProtocolService.ts:532-534,

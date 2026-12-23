@@ -1,12 +1,11 @@
 # ADR 0018 — A device layer (`device/`) generated from the device-type model, and a node facade, as matter.js's `devices/`, `endpoints/` and `ServerNode`
 
-- **Status**: Accepted (2026-10-11; wave 6 of
-  [`../concept-matter-1.6.1-and-device-layer.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-matter-1.6.1-and-device-layer.md), phase 4).
-  Note (2026-11-18, review II, R2-P6-doc-3076, -3317): `device.WithServer`
+- **Status**: Accepted (2026-10-11).
+  Note (2026-11-18): `device.WithServer`
   was removed in v0.16.0; a host's own server is declared with
   `device.HostServer` (`device/options.go`). LevelControl and the other
   clusters `device/defaults.go` lists gained a self-held default server
-  (CHANGELOG v0.10.0, brief BX1).
+  (CHANGELOG v0.10.0).
 - **Date**: 2026-10-08, accepted 2026-10-11
 - **Related**:
   [ADR 0016 — device type validation](./0016-device-type-validation.md),
@@ -68,8 +67,7 @@ dependencies this module may not (concept, Part C).
 | `node/` | `ServerNode.create`, `Node.Configuration` | The facade: one `Config`, one `New`, one `Start`. It performs the bring-up sequence of `bridge/bridge.go` internally, in order, with no port left unwired. |
 | `cluster/<name>` | `behaviors/<name>/*Server.ts` | Unchanged in role. Each server exports a typed `State` struct and an `Events` set that `device/` passes through; the ADR 0017 default server has them generated. |
 
-**The host's view** (the target shape; names are the concept's, not a
-promise):
+**The host's view** (the target shape; names are a sketch, not a promise):
 
 ```go
 n, err := node.New(node.Config{...})          // ServerNode.create
@@ -98,7 +96,7 @@ lamp.OnOff().Set(ctx, onoff.State{OnOff: true}) // endpoint.set({onOff:{onOff:tr
   the layer produces `endpoint.Spec` values for the existing assembler, so
   endpoint-id persistence, scope garbage collection and `ModelComplete`
   hold unchanged (`BD-Matter-EndpointID-Persistent`; `ModelComplete` and
-  the collection went in v0.13.0, brief CM §6, see
+  the collection went in v0.13.0, see
   `BD-Matter-EndpointGC-ModelCompleteGate`).
 
 **The existing layer stays.** `contract.EndpointSource`, `endpoint.Spec`
@@ -119,19 +117,18 @@ and the protocol remainder, before the real-controller evidence runs and
 first and completely, so the layer has a consumer before it is frozen;
 openccu-loom migrates at least its lights and covers before `v1.0.0`.
 
-### Decisions taken at the start of wave 6 (2026-10-11)
+### Decisions taken at the start (2026-10-11)
 
 Measured against matter.js `4633bfd7` before the first commit; each
 decision names what it mirrors and what it leaves for later.
 
 1. **What is generated.** `script/devicegen` reads `parity/schema.json`
    as `script/clustergen` does and emits one file per device type for the
-   in-scope types of the concept's Appendix F.3 — 63 as committed on
+   in-scope types — 63 as committed on
    2026-10-11 (the ADR first said 65; VideoDoorbell and FloodlightCamera,
    whose mandatory Camera component mandates CameraAvStreamManagement and
    WebRtcTransportProvider, and CastingVideoClient, whose mandatory
-   clusters are media clients, are excluded by owner decision, report P
-   question 1): the application
+   clusters are media clients, are excluded by owner decision): the application
    types plus the system endpoint types RootNode, Aggregator, BridgedNode,
    PowerSource, ElectricalSensor, DeviceEnergyManagement and OtaRequestor
    (matter.js `endpoints/`, `EndpointFile.ts:17,35-49`). Excluded types are
@@ -182,9 +179,9 @@ decision names what it mirrors and what it leaves for later.
    the daemon. The chip-tool suite and the certification families decide
    the migration, run locally (Linux, Docker) in this wave.
 
-### Addendum 2026-10-28: composite device types (wave 27-B)
+### Addendum 2026-10-28: composite device types
 
-Concept v10 0.5 takes VideoDoorbell and FloodlightCamera in; CastingVideoClient
+The scope takes VideoDoorbell and FloodlightCamera in; CastingVideoClient
 stays excluded. A composite is a device type whose requirements are device
 types only. `script/devicegen` generates its constructor with one
 parameter per mandatory component (`NewVideoDoorbell(opts, camera,
@@ -194,12 +191,12 @@ endpoint below the composite (`DeviceTypeConformance.ts:596-613` at
 `862ad75f`, candidatesOf; only a utility device type counts on the
 composing endpoint), and its corpus test pins the missing components as
 "component endpoints are the developer's to add"
-(`StandardDeviceTypeCorpusTest.ts:310`, `:328-358`). So the rule that an
+(`StandardDeviceTypeCorpusTest.ts:307`, `:328-358`). So the rule that an
 endpoint carries one device type in the kit does not change: the
 composite and each component are endpoints of their own, the components
 the composite's parts.
 
-**Addendum 2026-10-29 (wave 27-C follow-up, owner decision on report 27-C Q3).** CastingVideoClient is generated too (`device.NewCastingVideoClient`): its stated exclusion reason was stale once the media and camera families were served, and the generator emits the client-only type as it emits VideoRemoteControl (Binding and the optional ContentAppObserver as servers, the media clients as matter.js's `casting-video-client.ts` at `862ad75f` lists them). devicegen's `excluded` map is empty; 91 of 91 snapshot device types have a constructor.
+**Addendum 2026-10-29 (owner decision).** CastingVideoClient is generated too (`device.NewCastingVideoClient`): its stated exclusion reason was stale once the media and camera families were served, and the generator emits the client-only type as it emits VideoRemoteControl (Binding and the optional ContentAppObserver as servers, the media clients as matter.js's `casting-video-client.ts` at `862ad75f` lists them). devicegen's `excluded` map is empty; 91 of 91 snapshot device types have a constructor.
 
 A superset device type on the composite's own endpoint (an OnOffLight's
 clusters on the FloodlightCamera endpoint, both types in its
@@ -230,12 +227,12 @@ either (:590-591). One shape applies: the components as parts.
   which is what lets the certification families reach it (ADR 0011) and
   what Apple Home and Alexa are paired against before `v1.0.0`.
 - The comparison's §6 row moves from partial to at parity for the
-  responder role; the concept's Appendix F.3 lists the device types that
+  responder role; the scope's own list names the device types that
   stay out (camera, media, infrastructure, the eleven controller types).
 
 ## Amendment of 2026-12-07 — decision 5: the facade's escape hatch reads, it does not replace
 
-Wave v0.36.0, review finding E12, owner decision C-O9. Decision 5's last
+Decision 5's last
 sentence — "the facade exposes the bridge and the root cluster set for a
 host that needs a port the facade does not cover" — stays, with a
 guarantee it lacked: what the facade wired cannot be replaced through
@@ -258,17 +255,16 @@ either.
   window and AdministratorCommissioning's window controller are attached
   once.
 - A second view type per server (`RootView`, `BridgeView`) was the
-  alternative (owner decision C-O9 (b)): it would also guard against a
+  alternative (owner decision): it would also guard against a
   setter added later, at the price of about twenty wrappers and a break
   for every reading host; the review of every root server's setters in
-  this wave (`notes/review/fact-w6-c4.md`, `fact-w7-c6.md`) holds the
-  guarantee instead.
+  this change holds the guarantee instead.
 
-PR D of the wave amends decision 4 and the device layer separately (E17).
+Decision 4 and the device layer are amended separately.
 
 ## Amendment of 2026-12-09 — no deprecated alias before `v1.0.0`
 
-PR D, review K8. The first consequence's last sentence — "a device type
+The first consequence's last sentence — "a device type
 renamed upstream becomes an alias with a deprecation, not a break" —
 describes the deprecation window, which is suspended until `v1.0.0`
 (`README.md` §The deprecation window, owner 2026-12-04). Until then a
@@ -281,7 +277,7 @@ as written.
 
 ## Amendment of 2026-12-09 — decision 4: a bridged device is one server under an opaque key
 
-PR D, review E17 (D5), announced in the amendment of 2026-12-07. Decision
+Announced in the amendment of 2026-12-07. Decision
 4's composition stays; what a bridged device carries and who holds its
 state change. matter.js references are at `db91886c`.
 

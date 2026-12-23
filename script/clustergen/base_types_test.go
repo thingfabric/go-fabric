@@ -25,7 +25,7 @@ func derivedSnapshot(t *testing.T, derivedTypes string) *snapshot {
 	return s
 }
 
-// TestDerivedDatatypeAliasesTheBaseWhenUnchanged (#103): a derivation's
+// TestDerivedDatatypeAliasesTheBaseWhenUnchanged: a derivation's
 // datatype whose snapshot object equals its base's — and whose fields'
 // datatypes do too — is the base package's type; one the derivation
 // changed, or one that names a changed type, is its own.
@@ -119,8 +119,8 @@ func TestSameAsBaseFollowsEveryReference(t *testing.T) {
 // TestDerivedPackageNamesTheBaseType: the derived package declares
 // nothing of a datatype its base declares unchanged — no type, no
 // constants, no descriptor — and names the base package's wherever it
-// uses one, the one name of the type (#103; archcheck allows no alias
-// outside the facade).
+// uses one, the one name of the type (archcheck allows no alias outside
+// the facade).
 func TestDerivedPackageNamesTheBaseType(t *testing.T) {
 	t.Parallel()
 	s, err := parseSnapshot([]byte(`{"matter":{"revision":"1.6.1","sourceCommit":"0123456789"},"clusters":[` +
@@ -154,9 +154,9 @@ func TestDerivedPackageNamesTheBaseType(t *testing.T) {
 	}
 }
 
-// TestCommandMethodLines (#47): a per-command port has one method per
-// request command the snapshot does not mark X, or per named command; a
-// named command the cluster lacks, or marks X, fails the generation.
+// TestCommandMethodLines: a per-command port has one method per request
+// command the snapshot does not mark X, or per named command; a named
+// command the cluster lacks, or marks X, fails the generation.
 func TestCommandMethodLines(t *testing.T) {
 	t.Parallel()
 	c := synthetic(t, `{"id":1,"name":"A","attributes":[],"events":[],"commands":[`+

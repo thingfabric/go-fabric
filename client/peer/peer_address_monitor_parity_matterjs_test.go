@@ -117,9 +117,9 @@ func waitVerifyCallers(t *testing.T, n int) {
 // Two cases are not ported, the ones that hold a suspect run to the
 // session's own address, alone and joined by an address change
 // (PeerAddressMonitorTest.ts:144 and :223): a suspect run walks the
-// alternates here
-// (BD-Matter-SuspectProbeWalksAlternates; TestMonitorSessionSuspect and
-// TestMonitorSuspectMigratesToAnAlternate hold this module's behaviour).
+// alternates here (BD-Matter-SuspectProbeWalksAlternates;
+// TestMonitorSessionSuspect and TestMonitorSuspectMigratesToAnAlternate hold
+// this module's behaviour).
 func TestPeerAddressMonitorVerifyReachability(t *testing.T) {
 	t.Parallel()
 	t.Run("address-change: current matches a channel-agnostic discovered address → skip, no probe", func(t *testing.T) {
@@ -288,10 +288,10 @@ func TestPeerAddressMonitorBackoff(t *testing.T) {
 // awaits an ICD check-in (SetICDAwait), no probe answers, and the monitor
 // neither probes nor closes the session; it adopts a discovered address
 // on trust, in the session's IP family first, and keeps one still
-// discovered (review II, R2-C2-doc-2156). The family case of the source
-// passes `[10.0.0.5, fd00::2]` for an IPv6 session (:300), but its fixture
-// holds them in a ServerAddressSet (:94), which iterates most desirable
-// first — IPv6 before IPv4 (ServerAddressSet.ts:100-107, :165-170;
+// discovered. The family case of the source passes `[10.0.0.5, fd00::2]`
+// for an IPv6 session (:300), but its fixture holds them in a
+// ServerAddressSet (:94), which iterates most desirable first — IPv6
+// before IPv4 (ServerAddressSet.ts:100-107, :165-170;
 // ServerAddress.ts:170-176) — as the Go service does (asserted below). So
 // the port inverts the case — an IPv4 session, the IPv6 candidate first —
 // the one arrangement in which the first candidate is in the other family.

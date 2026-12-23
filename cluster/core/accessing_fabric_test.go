@@ -17,12 +17,11 @@ import (
 )
 
 // The command sides of cluster/core read the accessing fabric through
-// contract.Subject.AccessingFabric (Fable W7 C6 A60-R): a subject that is
-// not a peer accesses from no fabric, whatever its Fabric field says, and
-// is never a PASE session. Each test sends a command with such subjects
-// and expects the refusal a subject without a fabric gets; the same
-// command from a peer is accepted, so no fixture passes by refusing
-// everything.
+// contract.Subject.AccessingFabric: a subject that is not a peer accesses
+// from no fabric, whatever its Fabric field says, and is never a PASE
+// session. Each test sends a command with such subjects and expects the
+// refusal a subject without a fabric gets; the same command from a peer
+// is accepted, so no fixture passes by refusing everything.
 
 // nonPeers are subjects that are not peers: the node itself and an
 // unauthenticated subject, each without a fabric and naming fabric 1.

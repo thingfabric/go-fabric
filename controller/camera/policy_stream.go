@@ -57,7 +57,7 @@ type videoRangeBounds struct {
 
 // videoHints are a caller's video request; matterjs-server's hints also
 // carry the codec names the caller accepts, which the stream manager
-// (phase 37 wave C) reads. Mirrors matterjs-server
+// reads. Mirrors matterjs-server
 // packages/ws-controller/src/camera/streamPolicy.ts:58-60 at 0bd06f2.
 type videoHints struct {
 	videoRangeBounds
@@ -103,7 +103,7 @@ type videoEnvelopeArgs struct {
 // are JavaScript numbers in matterjs-server, which a Go int carries once
 // they are whole. NaN — a 0x0 resolution under a max-mbps of 0 is 0/0 —
 // is 0 on every platform, where Go's conversion of it is
-// implementation-defined (review II, R2-P1-cam-a-03).
+// implementation-defined.
 func floorInt(v float64) int {
 	switch {
 	case math.IsNaN(v):
@@ -545,8 +545,7 @@ func freeEncodedPixelRate(budget videoPixelRateBudget) (float64, bool) {
 	if !budget.maxEncodedPixelRate.set {
 		return 0, false
 	}
-	// int64: the products and their sum pass 2^31 with a few 4K streams
-	// (review II, R2-P6-bound-2251).
+	// int64: the products and their sum pass 2^31 with a few 4K streams.
 	var committed int64
 	for _, s := range budget.videoStreams {
 		committed += s.maxResolution.pixels() * int64(s.maxFrameRate)

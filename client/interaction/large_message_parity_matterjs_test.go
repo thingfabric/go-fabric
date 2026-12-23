@@ -10,9 +10,9 @@ package interaction
 // (an invoke's flag defaults off, reaches its exchange and every part a
 // split sends, ClientInteraction.ts:726-747) and its inference cases (an
 // undecided invoke of a command with the "L" quality carries the flag,
-// :130-146, :726-729). A recording provider stands
-// in for matter.js's: it records each exchange's options and refuses the
-// exchange, ending the interaction.
+// :130-146, :726-729). A recording provider stands in for matter.js's: it
+// records each exchange's options and refuses the exchange, ending the
+// interaction.
 
 import (
 	"context"

@@ -21,9 +21,9 @@ type heldTimer struct {
 
 	timer clock.Timer // nil: not running
 	until time.Time   // the deadline
-	// ctx is the arming call's, entered (hostcall.Enter, concept v15 A15):
-	// the expiry runs under it. It goes with the timer, so the server
-	// keeps nothing of a finished request.
+	// ctx is the arming call's, entered (hostcall.Enter): the expiry runs
+	// under it. It goes with the timer, so the server keeps nothing of a
+	// finished request.
 	ctx context.Context
 	gen uint64 // the running timer's; an older one's expiry claims nothing
 	// held is set for a timer hold stopped, or arm did not start because

@@ -12,10 +12,10 @@ import (
 )
 
 // TestReportOfAClosedSubscriptionLeavesNoRecords pins the end of a report
-// that lost the race with its subscription's close (review II,
-// W2-conc-11): the reporter took the target before the close and records the
-// report's exchange, its last message, a delivery or a failure after it. The
-// state ended with the subscription and takes none of it.
+// that lost the race with its subscription's close: the reporter took the
+// target before the close and records the report's exchange, its last
+// message, a delivery or a failure after it. The state ended with the
+// subscription and takes none of it.
 func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

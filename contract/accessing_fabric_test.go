@@ -10,11 +10,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAccessingFabricIsAPeers (Fable W7 C6 A60-R): only a peer reports an
-// accessing fabric; the node itself, the zero value and a subject nobody
-// authenticated report (0, false) whatever their Fabric field holds. A
-// PASE subject reports its fabric — 0 before AddNOC, the adopted one
-// after — with ok true.
+// TestAccessingFabricIsAPeers: only a peer reports an accessing fabric;
+// the node itself, the zero value and a subject nobody authenticated
+// report (0, false) whatever their Fabric field holds. A PASE subject
+// reports its fabric — 0 before AddNOC, the adopted one after — with ok
+// true.
 func TestAccessingFabricIsAPeers(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

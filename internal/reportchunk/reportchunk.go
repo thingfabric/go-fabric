@@ -4,8 +4,7 @@
 // Package reportchunk splits a ReportData interaction into messages,
 // generated one report at a time: the chunker the device side (bridge)
 // and the client stack's served reads (client/interaction) share
-// (review II, decision 44: "generated chunk by chunk, as matter.js";
-// R2-P5-write-08).
+// ("generated chunk by chunk, as matter.js").
 //
 // A chunker pulls attribute reports from a source and then the event
 // reports, and hands out each chunk as soon as it is full, so a
@@ -190,13 +189,13 @@ type Chunker struct {
 	emitted, done   bool
 	// The greedy fill keeps the chunk's encoded size as it grows instead
 	// of re-encoding the chunk for every report it adds, which costs the
-	// square of the reports per chunk (R2-C2-bound-0555). A report array
-	// is a flat TLV container (im.ReportData.MarshalTLV writes StartArray,
-	// each entry, EndContainer; an array only when it has an entry), so a
-	// chunk's size is the empty chunk's, plus each array's open and close
-	// once it has an entry, plus each entry's own bytes. The three
-	// constants are measured with the chunker's own encoder, not assumed:
-	// freshSize at construction, an array's overhead from its first entry.
+	// square of the reports per chunk. A report array is a flat TLV
+	// container (im.ReportData.MarshalTLV writes StartArray, each entry,
+	// EndContainer; an array only when it has an entry), so a chunk's size
+	// is the empty chunk's, plus each array's open and close once it has an
+	// entry, plus each entry's own bytes. The three constants are measured
+	// with the chunker's own encoder, not assumed: freshSize at
+	// construction, an array's overhead from its first entry.
 	currentSize                 int
 	freshSize                   int
 	attrOverhead, eventOverhead int
@@ -438,11 +437,11 @@ func ApplyFabricScope(rep im.AttributeReport, write im.AttributeValueWriter) im.
 // InteractionMessenger.sendDataReport, which chunks such an attribute with
 // chunkAttributePayload (packages/protocol/src/interaction/
 // AttributeDataEncoder.ts) and packs as many members into the initial
-// REPLACE-ALL as the message holds; chip's ReportDataEncoder does the
-// same (src/app/reporting/Engine.cpp, the AttributeValueEncoder list
-// chunking). Without it a list larger than one datagram — the NOCs of
-// three fabrics, a long ACL — rides in a single oversized message that a
-// chip controller cannot authenticate and discards.
+// REPLACE-ALL as the message holds; chip's AttributeValueEncoder does the
+// same (src/app/AttributeValueEncoder.cpp:60-140 at 043d5633). Without it
+// a list larger than one datagram — the NOCs of three fabrics, a long ACL —
+// rides in a single oversized message that a chip controller cannot
+// authenticate and discards.
 //
 // ok is false when rep is no splittable list: a status, an entry that
 // already addresses a list item, a non-list value, an empty list, or one
@@ -496,7 +495,7 @@ func SplitList(rd im.ReportData, rep im.AttributeReport, budget int, write im.At
 	// as StartArray, each member by PutRawElement with an anonymous tag,
 	// EndContainer ([Writer]), so a member adds what that one call writes —
 	// measured by the same call — and the head is encoded once, not once
-	// per member (R2-C2-bound-0555).
+	// per member.
 	head := rep
 	head.Value = im.AttributeValue{Value: members[:1]}
 	headSize := size(head)

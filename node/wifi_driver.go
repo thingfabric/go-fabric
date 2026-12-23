@@ -28,8 +28,7 @@ func (n *Node) wifiConnected(ctx context.Context) {
 // wifiDriver is [Network].WiFi's Driver as the node hands it to the Wi-Fi
 // NetworkCommissioning server: the host's own, unwrapped, so the server
 // finds every optional port the driver has — the link watch and the
-// disconnect a wrapper hid before (review II, R2-P6-api-2450); nil
-// without one.
+// disconnect a wrapper hid before; nil without one.
 func (n *Node) wifiDriver() contract.WiFiDriver {
 	if w := n.cfg.Network.WiFi; w != nil && w.Driver != nil {
 		return w.Driver

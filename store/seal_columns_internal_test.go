@@ -19,13 +19,13 @@ import (
 // column from secretTables itself rather than naming them.
 var descriptorDriven = []string{"sealTable", "openOneSealed", "resealTable"}
 
-// TestSecretColumnsAreTheSealCallSites (R2-P6-store-0109) holds the class
-// "which columns are secrets is written in several places": every
-// sealColumn and openColumn call of the package names a (table, column)
-// of secretTables — by a constant, or by an index into a constant array —
-// or sits in a function that iterates secretTables; and every column of
-// secretTables is named by at least one call, so a secret added to a write
-// without the descriptor, or a descriptor row no write uses, fails here.
+// TestSecretColumnsAreTheSealCallSites holds the class "which columns are
+// secrets is written in several places": every sealColumn and openColumn
+// call of the package names a (table, column) of secretTables — by a
+// constant, or by an index into a constant array — or sits in a function
+// that iterates secretTables; and every column of secretTables is named by
+// at least one call, so a secret added to a write without the descriptor,
+// or a descriptor row no write uses, fails here.
 func TestSecretColumnsAreTheSealCallSites(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()

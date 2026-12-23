@@ -100,8 +100,7 @@ updates:
     commit-message:
       prefix: "ci"
     # Minor and patch bumps in one group; a major bump comes as a pull
-    # request of its own, which the auto-merge workflow does not queue
-    # (review II, R2-P5-sup-08).
+    # request of its own, which the auto-merge workflow does not queue.
     groups:
       github-actions:
         patterns: ["*"]
@@ -109,11 +108,11 @@ updates:
 
   # The certification harness image's build inputs
   # (internal/chiptool/image/Dockerfile): the ubuntu base its CHIP build
-  # stages start from, pinned by digest (R2-P5-sup-07). Dependabot proposes
-  # a new digest of the same tag; a new Ubuntu release is matter.js's
-  # Dockerfile's decision first, so version updates are ignored. A merged
-  # bump changes nothing until the image is rebuilt (chip-image.yml) and
-  # its digest pinned in the Makefile — deliberately, like every image bump.
+  # stages start from, pinned by digest. Dependabot proposes a new digest of
+  # the same tag; a new Ubuntu release is matter.js's Dockerfile's decision
+  # first, so version updates are ignored. A merged bump changes nothing
+  # until the image is rebuilt (chip-image.yml) and its digest pinned in the
+  # Makefile — deliberately, like every image bump.
   - package-ecosystem: docker
     directory: "/internal/chiptool/image"
     schedule:
@@ -143,7 +142,7 @@ updates:
   # leg's matter.js peripheral and controller. Its four direct requires are
   # one matter.js prerelease build, pinned deliberately and moved by hand:
   # ignored here. What Dependabot proposes is the lockfile's transitive
-  # set, in one grouped pull request (R2-P5-sup-07).
+  # set, in one grouped pull request.
   - package-ecosystem: npm
     directory: "/script/ble-virtual"
     schedule:

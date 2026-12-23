@@ -85,13 +85,12 @@ func (s crashingEndpoints) RemoveEndpoint(ctx context.Context, key endpoint.Sour
 	return s.Store.RemoveEndpoint(ctx, key)
 }
 
-// TestForgetCrashKeepsTheHeldEndpointsNumber (review II, R3-store-3702,
-// decision 568): a Forget whose erasure reaches an endpoint the batch
-// held back — here x, which a Replace in the batch gave the forgotten
-// device's part — records the keys it keeps with the forget in progress.
-// The process dies right after that record; the next New finishes the
-// forget and spares the kept record, so the held endpoint keeps its
-// number across the restart.
+// TestForgetCrashKeepsTheHeldEndpointsNumber: a Forget whose erasure
+// reaches an endpoint the batch held back — here x, which a Replace in
+// the batch gave the forgotten device's part — records the keys it keeps
+// with the forget in progress. The process dies right after that record;
+// the next New finishes the forget and spares the kept record, so the
+// held endpoint keeps its number across the restart.
 func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"
@@ -147,10 +146,10 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	}
 }
 
-// TestForgetPendingRecordOfTheOldFormat (decision 568): a forget in
-// progress recorded before the kept keys were — a bare list of keys —
-// reads as before: the next New finishes it over every key, and the
-// endpoint records of all of them go.
+// TestForgetPendingRecordOfTheOldFormat: a forget in progress recorded
+// before the kept keys were — a bare list of keys — reads as before:
+// the next New finishes it over every key, and the endpoint records of
+// all of them go.
 func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"

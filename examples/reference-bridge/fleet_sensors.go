@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to support/chip-testing/src/simulators/SwitchSimulator.ts (matter.js) — pin lifts are followed function by function.
+
 package main
 
 import (
@@ -44,10 +46,10 @@ import (
 // value the sensor starts at is the declaration's Initial, and a new
 // reading reaches the cluster through the device's typed Set, which
 // reports it — a matter.js host setting the measurement behavior's state
-// (packages/node/src/behavior/state/managed/Datasource.ts:261-264). The
-// cluster's units are the host's to convert to; the helpers below convert
-// as the module's measurement servers do for a host that hands over a
-// live reading instead (cluster/measurement).
+// (packages/node/src/endpoint/Endpoint.ts:329-345, setStateOf, at
+// effbe2151). The cluster's units are the host's to convert to; the helpers
+// below convert as the module's measurement servers do for a host that hands
+// over a live reading instead (cluster/measurement).
 
 // demoReading is a scalar sensor reading in the model's own unit (% RH for
 // humidity, m³/h for flow, …). publish sets it on the device's

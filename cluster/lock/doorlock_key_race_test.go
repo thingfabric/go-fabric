@@ -30,15 +30,14 @@ func (g keyGatedStore) GetSetting(ctx context.Context, key store.SettingKey) (va
 	return value, ok, err
 }
 
-// TestConcurrentLocksOnOneStoreShareOneCredentialKey (R3-store-3254, K5):
-// two DoorLock servers that start together before any credential key
-// exists — on one AuthStore, and on two stores over one database — end on
-// one key, so the credentials each stores still match after a restart.
-// Both read no key and generate one; the AuthStore's atomic CreateSetting
-// lets one of them create it, and the other takes its records again under
-// that key. No serialisation in the lock package is involved: before K5 a
-// package map keyed by the store's value did it, and two store values over
-// one database escaped it.
+// TestConcurrentLocksOnOneStoreShareOneCredentialKey: two DoorLock servers
+// that start together before any credential key exists — on one AuthStore,
+// and on two stores over one database — end on one key, so the credentials
+// each stores still match after a restart. Both read no key and generate
+// one; the AuthStore's atomic CreateSetting lets one of them create it,
+// and the other takes its records again under that key. No serialisation
+// in the lock package is involved: before K5 a package map keyed by the
+// store's value did it, and two store values over one database escaped it.
 func TestConcurrentLocksOnOneStoreShareOneCredentialKey(t *testing.T) {
 	t.Parallel()
 	ctx := withPairFabric()

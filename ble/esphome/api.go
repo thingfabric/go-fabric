@@ -18,32 +18,40 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
 )
 
-// The API connection's bounds, aioesphomeapi's (connection.py and
-// client_base.py at 3b2a4a2d).
+// The bounds of the API connection. A proxy is a small device on the same
+// LAN: it answers within a second or it is gone, and whatever a bound cuts
+// off the reconnect loop tries again ([maxBackoff]).
 const (
-	// tcpConnectTimeout bounds the TCP connect (connection.py:166).
-	tcpConnectTimeout = 60 * time.Second
-	// handshakeTimeout bounds the Noise handshake (connection.py:161).
-	handshakeTimeout = 60 * time.Second
-	// helloTimeout bounds HelloRequest and the device information
-	// (CONNECT_REQUEST_TIMEOUT, connection.py:162).
-	helloTimeout = 30 * time.Second
-	// pingInterval is KEEP_ALIVE_FREQUENCY (client_base.py:71).
-	pingInterval = 20 * time.Second
-	// pongTimeout is 4.5 times the interval (connection.py:138-146).
-	pongTimeout = pingInterval * 9 / 2
+	// tcpConnectTimeout leaves room for a few lost SYNs, not for a host that
+	// is switched off.
+	tcpConnectTimeout = 15 * time.Second
+	// setupTimeout bounds everything between the TCP connect and a usable
+	// connection — the Noise handshake, the hello and the device
+	// information — as one step: none of its parts is useful alone.
+	setupTimeout = 20 * time.Second
+	// maxSilence is how long a connected proxy may send nothing at all. A
+	// proxy that lost its power keeps its place among the candidates of a
+	// connect until then, so it is no longer than a commissioner waits for
+	// a device to show up.
+	maxSilence = time.Minute
+	// pingInterval gives a proxy that is alive four chances to say so
+	// within maxSilence.
+	pingInterval = maxSilence / 4
 	// writeTimeout bounds one write on an established connection: a peer
 	// that stops reading fills the socket buffer, and the write blocking
-	// on it would otherwise hold the framer until the peer's TCP gives up
-	// (R2-P6-err-2010). The same bound as a peer that sends nothing.
-	writeTimeout = pongTimeout
-	// apiVersionMajor and apiVersionMinor are the version the client
-	// declares (connection.py:259-267).
+	// on it would otherwise hold the framer until the peer's TCP gives up.
+	// The same bound as a peer that sends nothing.
+	writeTimeout = maxSilence
+)
+
+// apiVersionMajor and apiVersionMinor are the version of the API's messages
+// this client speaks, sent in its hello.
+const (
 	apiVersionMajor = 1
 	apiVersionMinor = 19
 )
 
-// errPongTimeout is a device that answered nothing for pongTimeout.
+// errPongTimeout is a device that answered nothing for maxSilence.
 var errPongTimeout = errors.New("esphome: no answer to the keep-alive ping")
 
 // errDeviceDisconnect is a device that asked to close the connection.
@@ -60,7 +68,7 @@ type apiConn struct {
 	flags uint32
 	// mac is the device's MAC as its DeviceInfoResponse states it,
 	// normalised ([normalMAC]); "" when it states none. Discovery
-	// identifies a device by it (R2-C2-bound-2003).
+	// identifies a device by it.
 	mac string
 	// handle receives every message the connection does not answer
 	// itself; set before run.
@@ -73,7 +81,7 @@ type apiConn struct {
 	pinging atomic.Bool
 	// wg counts the connection's goroutines: the reader, the keep-alive
 	// and its ping. Whoever ran start waits for them after the close, so
-	// no handle call outlives the connection's owner (R2-P6-conc-2011).
+	// no handle call outlives the connection's owner.
 	wg sync.WaitGroup
 
 	done      chan struct{}
@@ -85,7 +93,8 @@ type apiConn struct {
 // dialAPI connects to the proxy at addr — TCP, the Noise handshake when psk
 // is set, HelloRequest, DeviceInfoRequest and, from API 1.15,
 // DeviceCapabilitiesRequest — after aioesphomeapi's connect
-// (connection.py:660-686 _connect_hello_login, client.py:505-545). Password
+// (connection.py:660-686 _connect_hello_login, client.py:505-545; it and the
+// api.proto cited in this file at the revisions the package comment names). Password
 // authentication is gone from ESPHome since 2026.1.0 (api.proto:105-106), so
 // no AuthenticationRequest follows the hello.
 func dialAPI(ctx context.Context, addr string, psk []byte, o *Options) (*apiConn, error) {
@@ -99,7 +108,7 @@ func dialAPI(ctx context.Context, addr string, psk []byte, o *Options) (*apiConn
 	// The handshake and the hello read synchronously; the connection is
 	// closed when they overrun, or when ctx ends.
 	expired := atomic.Bool{}
-	t := o.Clock.AfterFunc(handshakeTimeout+helloTimeout, func() { expired.Store(true); _ = nc.Close() })
+	t := o.Clock.AfterFunc(setupTimeout, func() { expired.Store(true); _ = nc.Close() })
 	stop := context.AfterFunc(ctx, func() { _ = nc.Close() })
 	err = a.open(psk, o.ClientInfo)
 	t.Stop()
@@ -230,9 +239,9 @@ func (a *apiConn) run() {
 }
 
 // keepAlive pings every pingInterval and closes the connection when
-// nothing arrived for pongTimeout (connection.py:138-146). The ping is
+// nothing arrived for maxSilence. The ping is
 // written beside the ticker, one at a time, so a write stuck on a peer
-// that reads nothing does not stop the silence check (R2-P6-err-2010).
+// that reads nothing does not stop the silence check.
 func (a *apiConn) keepAlive() {
 	tk := a.clk.NewTicker(pingInterval)
 	defer tk.Stop()
@@ -241,7 +250,7 @@ func (a *apiConn) keepAlive() {
 		case <-a.done:
 			return
 		case now := <-tk.C():
-			if now.Sub(time.Unix(0, a.lastRx.Load())) > pongTimeout {
+			if now.Sub(time.Unix(0, a.lastRx.Load())) > maxSilence {
 				a.close(errPongTimeout)
 				return
 			}

@@ -14,8 +14,7 @@ import (
 
 // TestSubscribeBeforeTheHandshakeRequestStartsNothing: a C2 subscribe
 // that reaches the peripheral before any handshake request starts no
-// session, and the request written after it is not answered either
-// (review II, R2-C2-test-2050).
+// session, and the request written after it is not answered either.
 func TestSubscribeBeforeTheHandshakeRequestStartsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		served := 0

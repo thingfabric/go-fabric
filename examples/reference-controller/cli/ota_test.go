@@ -17,12 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// TestOTAServeUndoesItsSubscriptionOnAnError holds R2-C2-err-2651: "ota
-// serve --announce" switches the node's persisted default subscription on
-// for its run, and an error after the switch — here the operator declines
-// — switches it off again, so a later command on the same database does
-// not run the node with a subscription the tool never asked for. Not
-// parallel.
+// TestOTAServeUndoesItsSubscriptionOnAnError: "ota serve --announce"
+// switches the node's persisted default subscription on for its run, and
+// an error after the switch — here the operator declines — switches it
+// off again, so a later command on the same database does not run the
+// node with a subscription the tool never asked for. Not parallel.
 func TestOTAServeUndoesItsSubscriptionOnAnError(t *testing.T) {
 	h := startHarness(t, nil)
 	tl := newTool(t, h)

@@ -211,8 +211,8 @@ type ClusterServer interface {
 type ClusterDataVersion interface {
 	// MatterDataVersion returns the current per-cluster monotonic counter.
 	// Every value is a version, 0 included: a DataVersionFilter and a
-	// write's DataVersion are compared with it whatever it is (review II,
-	// decision 46). [DataVersionTracker] wraps past 0xFFFFFFFF to 0.
+	// write's DataVersion are compared with it whatever it is.
+	// [DataVersionTracker] wraps past 0xFFFFFFFF to 0.
 	MatterDataVersion() datatype.DataVersion
 }
 
@@ -431,7 +431,7 @@ func MeasurementKindFor(class MeasurementClass) (kind MeasurementKind, ok bool) 
 // unregistered class and for every built-in class: the built-ins'
 // clusters are built by cluster/measurement (FromMeasurementClass),
 // which owns their constructors — this package names no server type, so
-// the boundary stays the standard library's alone (W5-api-12).
+// the boundary stays the standard library's alone.
 func MeasurementMaterializerFor(class MeasurementClass) (m MeasurementMaterializer, ok bool) {
 	kind, found := MeasurementKindFor(class)
 	if !found || kind.Materialize == nil {
@@ -463,9 +463,9 @@ func builtinMeasurementKinds() map[MeasurementClass]MeasurementKind {
 		// instead of the dedicated WaterLeakDetector (0x0043, a
 		// Matter-1.3-introduced detector type; matter.js
 		// packages/model/src/standard/elements/water-leak-detector.element.ts).
-		// Ecosystem ceiling: Amazon Alexa's bridge support predates the
-		// detector device types, and a single endpoint advertising
-		// 0x0043 renders the whole bridged node unresponsive there.
+		// Alexa is reported to stop answering for a whole bridge with one
+		// 0x0043 endpoint (docs/matter-ecosystem-observations.md, Reported: a
+		// third party's report, not reproduced here).
 		// Wire shape mirrors matter.js
 		// packages/model/src/standard/elements/contact-sensor.element.ts
 		// (device type 0x15, mandatory BooleanState 0x45 server).
@@ -810,9 +810,8 @@ type ConcentrationReadingsSource interface {
 // `events.<attr>$Changed` (see matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:954-957 at
 // effbe2151 for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
-// Without this push path the Subscribe engine emits only empty
-// heartbeats and Apple Home shows bridged sensors as "not responding"
-// shortly after the initial ReportData expires.
+// Without this push path the Subscribe engine emits only empty heartbeats and a
+// controller keeps the values of the initial ReportData.
 //
 // cb takes the context of the change, first, as matter.js hands every
 // `ChangedObservable` observer (an attribute's $Changed event) the
@@ -823,9 +822,9 @@ type ConcentrationReadingsSource interface {
 // context of the host's own work. The module strips its cancellation and
 // deadline before it acts on it ([context.WithoutCancel]): a context the
 // host hands in never ends, shortens or defers the module's work for the
-// change (concept v15 §B, invariant I). The bridge advances the version
-// and marks the attributes dirty under it; the report itself goes out
-// under the subscription's own context.
+// change. The bridge advances the version and marks the attributes dirty
+// under it; the report itself goes out under the subscription's own
+// context.
 //
 // Returns a closure that ends the subscription; further calls of it do
 // nothing. The closure is the only safe way to detach the callback; do not
@@ -854,15 +853,14 @@ type ChangeNotifier interface {
 // every change at once, whoever made it, as the matter.js Datasource
 // queues a notification for each committed change
 // (packages/node/src/behavior/state/managed/Datasource.ts:1703-1708 at
-// effbe2151; review II, R2-P6-doc-2906):
-// the host's OnChanged is subscribed here. The bridge subscribes to it at
-// reassembly for every bridged endpoint — to [AttributeReportNotifier]
-// instead when the server implements that — and on a fire it advances
-// the endpoint-hosted DataVersion of the server's cluster and marks the
-// named attributes — and only those — dirty for every subscription that
-// covers them. A controller's write is reported by the write path as
-// well; the two mark the same attribute, and a subscription reports it
-// once.
+// effbe2151): the host's OnChanged is subscribed here. The bridge
+// subscribes to it at reassembly for every bridged endpoint — to
+// [AttributeReportNotifier] instead when the server implements that — and
+// on a fire it advances the endpoint-hosted DataVersion of the server's
+// cluster and marks the named attributes — and only those — dirty for
+// every subscription that covers them. A controller's write is reported
+// by the write path as well; the two mark the same attribute, and a
+// subscription reports it once.
 //
 // Unlike [ChangeNotifier], which a host's source fires and which marks
 // every reportable attribute of its cluster dirty, this one names the
@@ -872,7 +870,7 @@ type ChangeNotifier interface {
 // Each change carries the attributes that moved and where the change came
 // from ([Change], [Origin]) — the session matter.js hands every change
 // observer with the new and the old value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1488-1491);
+// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708);
 // a server that cannot tell reports [OriginUnknown]. The ids are the
 // listener's own.
 //
@@ -883,8 +881,7 @@ type ChangeNotifier interface {
 // state/managed/Datasource.ts:1702-1708 queues it as the notification's
 // last parameter) — and runs after the change is committed, as matter.js
 // emits the changed events post-commit in `emitChanged`
-// (Datasource.ts:1512-1533). Which context
-// (concept v15 §D):
+// (Datasource.ts:1512-1533). Which context:
 //
 //   - a change a controller's write made, and one a command made on a
 //     server that reports under the request's context (the hand-written
@@ -994,8 +991,7 @@ type AttributeReportNotifier interface {
 // A server whose value cannot be compared — an uncomparable type, or a
 // comparable one holding a slice in an interface field — is left out:
 // the bridge cannot tell it from another server, so it never calls its
-// Lifecycle, and the server's work ends only when it ends it (review II,
-// R4-api-4753).
+// Lifecycle, and the server's work ends only when it ends it.
 type Lifecycle interface {
 	MatterStart(ctx context.Context) error
 	MatterClose(ctx context.Context) error
@@ -1058,9 +1054,9 @@ const (
 // bridge's hook — so the node's observers — gets the run's values for
 // it. The emitter strips its cancellation and deadline
 // before it records the event ([context.WithoutCancel]): an event is
-// recorded whatever becomes of the request (concept v15 §B, invariant I).
-// The event log and every event observer behind the emitter see it; the
-// report goes out under the subscription's own context.
+// recorded whatever becomes of the request. The event log and every event
+// observer behind the emitter see it; the report goes out under the
+// subscription's own context.
 type EventEmitter interface {
 	MatterEmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
 }
@@ -1090,7 +1086,7 @@ type EventReceiver interface {
 // mappable or unmappable to Matter. The classification is the host's,
 // stored on the source itself (rich model, dumb bridge); this module
 // reads none of it, and how a host acts on it or presents it is the
-// host's (review II, R2-P6-doc-2455).
+// host's.
 type EligibilityState uint8
 
 // EligibilityState values; `(EligibilityState).String()` returns a

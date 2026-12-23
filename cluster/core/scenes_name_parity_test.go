@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2023 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -19,8 +19,8 @@ import (
 // TestScenesAddSceneNameLengthParity: AddScene with a SceneName over 16
 // answers CONSTRAINT_ERROR in its response and stores nothing, as
 // connectedhomeip's ScenesManagementCluster.cpp:535-541 at 043d5633 does;
-// a name of 16 bytes is stored whole (W3-clucore-03). It used to be cut
-// to 16 and answered SUCCESS. The bound counts UTF-8 bytes since #4995
+// a name of 16 bytes is stored whole. It used to be cut to 16 and
+// answered SUCCESS. The bound counts UTF-8 bytes since #4995
 // (TestScenesManagementServerParityMatterJS).
 func TestScenesAddSceneNameLengthParity(t *testing.T) {
 	t.Parallel()
@@ -44,7 +44,7 @@ func TestScenesAddSceneNameLengthParity(t *testing.T) {
 // TestScenesFabricSceneInfoWithoutFabrics: a ScenesManagement built
 // without Fabrics serves the accessing fabric its own FabricSceneInfo
 // entry, as matter.js's fabric-scoped state does; a read without an
-// accessing fabric gets none (W3-clucore-14).
+// accessing fabric gets none.
 func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 	t.Parallel()
 	srv, err := core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))})

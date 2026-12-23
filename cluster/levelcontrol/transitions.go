@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/level-control/LevelControlServer.ts (matter.js) — pin lifts are followed function by function.
+
 package levelcontrol
 
 import (
@@ -218,8 +220,8 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // under it.
 func (s *Server) observeLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin) {
 	// The read and the compare-and-store are one step, so an older reading
-	// is never stored after a newer one (R2-P6-conc-1408): the host's
-	// notifier, the engine's step and a command observe concurrently.
+	// is never stored after a newer one: the host's notifier, the engine's
+	// step and a command observe concurrently.
 	s.observe.Lock()
 	level, known := s.src.CurrentLevel(ctx)
 	s.mu.Lock()
@@ -318,7 +320,7 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // later command reports by its rules again.
 func (s *Server) MatterClose(ctx context.Context) error {
 	// On the hand-off path the module's own NativeSource owes a switch-off
-	// with a deadline of its own; it is dropped as well (R2-P6-fsm-1406).
+	// with a deadline of its own; it is dropped as well.
 	if q, ok := s.src.(interface{ quiesce() }); ok {
 		q.quiesce()
 	}
@@ -564,7 +566,7 @@ func (s *Server) couplesColorTemperature(options uint8) bool {
 // the transition starts from CurrentLevel. gen is the command's
 // [Server.nextCoupling]: a step of a transition a newer command replaced
 // records nothing, so the coupling the newer command's immediate level
-// commits with is its own (R2-P6-conc-1409).
+// commits with is its own.
 func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options uint8, target float64) error {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()
@@ -649,10 +651,9 @@ type armedContext struct{ ctx context.Context }
 // of the call that started the transition — the host's handler context
 // among them (node.Config.HandlerContext, issue 810), so a step a
 // controller's command started does not reach the host context-less —
-// entered (hostcall.Enter, concept v15 A15), since the steps outlive it:
-// none of the request's own values.
-// context.Background() before any transition started: no request has
-// armed one.
+// entered (hostcall.Enter), since the steps outlive it: none of the
+// request's own values. context.Background() before any transition
+// started: no request has armed one.
 func (s *Server) stepContext() context.Context {
 	if a := s.stepCtx.Load(); a != nil {
 		return a.ctx

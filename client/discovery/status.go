@@ -77,8 +77,7 @@ func (st *Status) IsResolving() bool {
 
 // ConnectionInitiatedAt is when the latest connection attempt was
 // registered, zero once none is outstanding and on a closed cache
-// (IpServiceStatus.ts:100-102,
-// :119-123, :146).
+// (IpServiceStatus.ts:100-102, :119-123, :146).
 func (st *Status) ConnectionInitiatedAt() time.Time {
 	if !st.s.names.open() {
 		return time.Time{}
@@ -198,12 +197,11 @@ func (s *Service) maybeStartResolving() {
 // A resolution stopped (stopResolving) stays the running one until this clean-up
 // runs; an attempt on a service unreachable again meanwhile found it
 // there and started none. It is started now when the status still asks for one
-// (review II, R4-conc-4552; BD-Matter-IpServiceStatus-RestartInCleanup).
-// A resolution that ended on its own (an address appeared) starts nothing
-// here: the next one starts from Connecting or the
-// reachable-to-unreachable change (issue #623). Mirrors matter.js
-// IpServiceStatus.ts:177-185 at effbe2151 (the resolution's .finally clears
-// #resolveAbort and #resolving and starts nothing; starts come from
+// (BD-Matter-IpServiceStatus-RestartInCleanup). A resolution that ended on its
+// own (an address appeared) starts nothing here: the next one starts from
+// Connecting or the reachable-to-unreachable change (issue #623). Mirrors
+// matter.js IpServiceStatus.ts:177-185 at effbe2151 (the resolution's .finally
+// clears #resolveAbort and #resolving and starts nothing; starts come from
 // connecting() :149 and the isReachable setter :88).
 func (s *Service) resolved(err error) {
 	if err == nil {

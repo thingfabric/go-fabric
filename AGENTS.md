@@ -356,10 +356,12 @@ builds `main` hourly when it moved and deploys it). Write for someone who embeds
 what it does, how to wire it, what it guarantees — every behavioural claim
 checkable against the code. A link to a file outside `docs/` may be relative
 (`script/mkdocs/repo_links.py` rewrites it to GitHub; the strict build fails
-when the target does not exist). Planning concepts move to `docs/history/`
-once executed (not published); owner test plans, briefs, audits and parity
-registers live under `notes/`. A change that alters behaviour a page
-describes updates the page in the same pull request.
+when the target does not exist). Briefs, plans, reports, reviews and reads
+are kept locally, not in the repository; `notes/` holds the parity registers
+(`notes/parity/`), reference reads that are cited (`notes/reference/`) and
+upstream candidates (`notes/upstream/`). A comment or a page says what holds
+and why, without the numbering of such papers. A change that alters behaviour
+a page describes updates the page in the same pull request.
 
 ## Conventions worth knowing before the linter tells you
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -46,7 +46,7 @@ func (l fabricSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescri
 // fabric only (packages/protocol/src/action/server/AttributeReadResponse.ts
 // :160-162 and :205-208 at effbe2151, DataResponse.ts:57-62), and builds a
 // subscription's updates through the same reader. The change notification
-// names no node (review II, R2-P2-alloc-07).
+// names no node.
 func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -99,11 +99,11 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	})
 }
 
-// TestSubscriptionNamingAnotherNodeReportsNoChange (review II,
-// R2-P2-dr-req-06): a subscription path naming another node — node id 0
-// among them, the node a change notification leaves unnamed — selects
-// nothing in the change reports, as it selects nothing in the priming
-// report. Only the path naming this node reports.
+// TestSubscriptionNamingAnotherNodeReportsNoChange: a subscription path
+// naming another node — node id 0 among them, the node a change
+// notification leaves unnamed — selects nothing in the change reports,
+// as it selects nothing in the priming report. Only the path naming
+// this node reports.
 func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

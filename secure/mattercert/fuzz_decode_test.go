@@ -108,7 +108,7 @@ func FuzzDecode(f *testing.F) {
 // accessors reachable from the certificate are total too. Seeds are the
 // three external DER fixtures; testdata/fuzz/FuzzDecodeDER holds the
 // inputs that once crashed it (signature-r-of-300-bits: an ECDSA-Sig-Value
-// whose r is wider than 32 bytes, review II R2-P1-sec-01).
+// whose r is wider than 32 bytes).
 func FuzzDecodeDER(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte{0x30, 0x00})

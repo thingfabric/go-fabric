@@ -15,13 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestSetAttributesKeptInsideAnOpenWindow (N1, decision 689; public since
-// the owner's decision of 2026-12-07): a Set from another goroutine while a
-// controller write's window is open joins that write's commit, and the
-// write tells its notifications once it left the window. keep runs under
-// the server's lock, in the hold that stores the values and queues the
-// notification, so the write cannot tell a listener of the Set before keep
-// ran — for the Server's form and for the Tx's, whose Set joins the
+// TestSetAttributesKeptInsideAnOpenWindow: a Set from another goroutine
+// while a controller write's window is open joins that write's commit, and
+// the write tells its notifications once it left the window. keep runs
+// under the server's lock, in the hold that stores the values and queues
+// the notification, so the write cannot tell a listener of the Set before
+// keep ran — for the Server's form and for the Tx's, whose Set joins the
 // write's commit too (tx_stored_order_test.go). keep releases the write
 // itself, so a keep outside the lock would let the write tell the change
 // first: the test measures the order, it does not assume it.

@@ -240,8 +240,7 @@ func (h *secureHarness) exchange(opcode uint8, payload []byte) (replyOpcode uint
 }
 
 // exchangeOn is [secureHarness.exchange] on exchange xid, so a test sends
-// the further messages of one exchange (the chunks of a chunked write) —
-// the multi-message raw exchange of brief phase 31 §A.2.
+// the further messages of one exchange (the chunks of a chunked write).
 func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payload []byte) (replyOpcode uint8, replyPayload []byte, ok bool) {
 	h.t.Helper()
 	proto := message.ProtocolHeader{

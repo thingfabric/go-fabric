@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package interaction
 
@@ -111,7 +111,7 @@ func (r *icdRig) attemptsNow() int {
 // establishments and starts over only after a subscription that lasted
 // its current interval. matter.js starts a new schedule per establishment
 // loop (SustainedSubscription.ts:203 at effbe2151); the rule is this
-// module's (review II, R2-P6-fsm-2110).
+// module's.
 func TestSustainedRetryScheduleSpansEstablishments(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -151,8 +151,7 @@ func TestSustainedRetryScheduleSpansEstablishments(t *testing.T) {
 // re-subscribed at once, as both references do — matter.js starts the
 // attempts' schedule per establishment (SustainedSubscription.ts:203 in the
 // loop of :139 at effbe2151), connectedhomeip resets its retry count at
-// every SubscribeResponse (src/app/ReadClient.cpp:1189 at 043d5633)
-// (review II, R2-P6-fsm-2110, Fable F3).
+// every SubscribeResponse (src/app/ReadClient.cpp:1189 at 043d5633).
 func TestSustainedRetryAfterAnOutageIsNotCarriedOver(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -183,7 +182,7 @@ func TestSustainedRetryAfterAnOutageIsNotCarriedOver(t *testing.T) {
 // RetrySchedule.Configuration merges a configuration over its defaults; a
 // zero field stands for matter.js's absent key and takes the default's
 // field, and NoMaximumInterval / NoJitter say "none" where a zero field
-// cannot (review II, R3-api-3580, owner decision 566).
+// cannot.
 func TestSustainRetriesMergeOverTheDefault(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

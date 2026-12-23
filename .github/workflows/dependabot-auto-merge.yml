@@ -10,11 +10,11 @@ name: Dependabot auto-merge
 # relicensing dependency arrives as a version number like any other; a major
 # bump is a decision a person makes.
 #
-# The rule fails closed (review II, R2-P5-sup-08): only an update type
-# fetch-metadata names as minor or patch is queued — an empty or unknown
-# one is not — and only for a pull request Dependabot opened, read from the
-# pull request's author rather than from whoever triggered the event. The
-# workflow checks out nothing and runs no code of the pull request.
+# The rule fails closed: only an update type fetch-metadata names as minor
+# or patch is queued — an empty or unknown one is not — and only for a pull
+# request Dependabot opened, read from the pull request's author rather
+# than from whoever triggered the event. The workflow checks out nothing
+# and runs no code of the pull request.
 #
 # A merge by this workflow is made with the GitHub Actions token, and such a
 # push starts no workflow: main gets no push run of ci for it (61a14ef5).
@@ -26,12 +26,11 @@ name: Dependabot auto-merge
 # token under pull_request. The risk zizmor's dangerous-triggers names —
 # the pull request's code run with the base repository's token — does not
 # arise here: no job checks out or runs anything of the pull request, and
-# the merge step acts only on a pull request whose author is Dependabot
-# (owner decision 98 of review II).
+# the merge step acts only on a pull request whose author is Dependabot.
+# Only when a pull request opens or reopens: auto-merge, once enabled, stays
+# across later pushes, and every other event of every pull request would
+# start a run whose job the dependabot condition skips.
 # yamllint disable-line rule:truthy
-# Only when a pull request opens or reopens: auto-merge, once enabled,
-# stays across later pushes, and every other event of every pull request
-# would start a run whose job the dependabot condition skips.
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, reopened]

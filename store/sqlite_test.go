@@ -15,8 +15,8 @@ import (
 
 // OpenSQLite builds the file: URI with net/url: a path holding '#' and '?'
 // opens that very file, and the pragmas still reach every connection
-// (review W5-ex-01 — concatenated, the '#' or '?' ended the file name and
-// dropped foreign_keys without an error).
+// (concatenated, the '#' or '?' ended the file name and dropped
+// foreign_keys without an error).
 func TestOpenSQLiteEscapesThePath(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "iter#02", "a?b")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -64,7 +64,7 @@ func TestOpenSQLiteRelativePath(t *testing.T) {
 
 // A store file OpenSQLite creates, and the -wal and -shm files SQLite
 // creates beside it, are the owner's alone (0600): the file holds the
-// operational keys unencrypted (review W5-ex-05).
+// operational keys unencrypted.
 func TestOpenSQLiteCreatesTheFileOwnerOnly(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "keys.db")
 	db, err := store.OpenSQLite(path, "journal_mode(WAL)")

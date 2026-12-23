@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -26,8 +26,7 @@ func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.F
 // TestTimeSyncDropRefusedStoreStaysOwed: a fabric's drop whose store of
 // the cleared TrustedTimeSource is refused keeps the fabric listed as held
 // and answers the error; the reconcile's next drop stores the clear, so a
-// restart does not load the removed fabric's source (review II,
-// R4-store-4151).
+// restart does not load the removed fabric's source.
 func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
 	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
@@ -53,7 +52,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 		t.Fatalf("MatterHeldFabrics = %v after a refused store of the drop, want 2 listed (owed)", held)
 	}
 	if len(reported) != 0 {
-		t.Errorf("reported %v after the refused store, want nothing (R4-store-4152)", reported)
+		t.Errorf("reported %v after the refused store, want nothing", reported)
 	}
 	if err := srv.MatterDropFabric(context.Background(), 2); err != nil {
 		t.Fatalf("second drop: %v", err)
@@ -111,8 +110,7 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 
 // TestSetTrustedTimeSourceRefusedStoreReportsNothing: SetTrustedTimeSource
 // whose store is refused answers SUCCESS and serves the source, as chip,
-// but reports no change of TrustedTimeSource (review II, R4-store-4152,
-// decision 603).
+// but reports no change of TrustedTimeSource.
 func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}, fail: true}
 	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
@@ -143,7 +141,7 @@ func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 
 // TestTimeSyncClearedSourceReloadsAsNone: a source cleared by a fabric's
 // drop is stored as null, which a restart loads as no source, not as a
-// zero source of fabric 0 (found with R4-store-4151).
+// zero source of fabric 0.
 func TestTimeSyncClearedSourceReloadsAsNone(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
 	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}

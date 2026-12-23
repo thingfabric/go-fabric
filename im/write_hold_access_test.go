@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -67,9 +67,9 @@ func newFabricHoldNode() (d *aclLabelDispatcher, exchange func(fabric datatype.F
 // TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite: a chunked write holds an
 // attribute only once the subject's access to write it is granted, and an
 // attribute whose write is fabric-scoped is held for the accessing fabric
-// alone (review II, owner decision 52; notes/parity/by_design.md
-// BD-chip-ChunkedWritesBounded). Any other attribute is held node-wide, as
-// matter.js keys it (InteractionServer.ts:86-88 writePathKey at effbe2151).
+// alone (notes/parity/by_design.md BD-chip-ChunkedWritesBounded). Any other
+// attribute is held node-wide, as matter.js keys it
+// (InteractionServer.ts:86-88 writePathKey at effbe2151).
 func TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite(t *testing.T) {
 	t.Parallel()
 	nodeLabel := holdAttr(datatype.AttributeID(holdNodeLabel))

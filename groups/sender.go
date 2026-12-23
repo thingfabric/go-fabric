@@ -54,7 +54,7 @@ var (
 	// carry: a timed request, a path naming an endpoint, an incomplete
 	// write path. Mirrors matter.js InvalidGroupOperationError as
 	// ClientGroupInteraction raises it
-	// (packages/node/src/node/client/ClientGroupInteraction.ts:34-81).
+	// (packages/node/src/node/client/ClientGroupInteraction.ts:34-80).
 	ErrInvalidGroupOperation = errors.New("groups: operation not supported on a group")
 )
 
@@ -97,8 +97,7 @@ type senderKey struct {
 // group of one fabric under the group's current operational key. Obtain
 // one from [Manager.Sender]. Group sessions are long-lived and do not use
 // MRP: nothing is acknowledged, retransmitted or answered
-// (GroupSession.ts:115-117). Safe for concurrent
-// use.
+// (GroupSession.ts:115-117). Safe for concurrent use.
 //
 // A sender ends with its key: once the group's key set or GroupKeyMap entry
 // changed so that the group no longer has the key, it sends nothing more and
@@ -239,7 +238,7 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	// The clock is read before the fabric's read lock, and the counter
 	// is created with no lock of the manager held but its own: a store
 	// call under senderMu would hold up a second Sender, which held mu
-	// while it waited (review II, R2-C2-conc-0304).
+	// while it waited.
 	nowMs := m.sendClock().UnixMilli()
 	var (
 		keySetID uint16

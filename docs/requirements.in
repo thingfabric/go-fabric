@@ -2,7 +2,7 @@
 # its direct requirements. Exact versions, each released at least two weeks
 # before it was pinned; bump deliberately and rebuild with
 # `mkdocs build --strict`. requirements.txt is the hashed lock of the whole
-# set, which pages.yml installs with --require-hashes (R2-P5-sup-07); after
+# set, which pages.yml installs with --require-hashes; after
 # a change here, regenerate it under Python 3.13 (pages.yml's) with
 #   pip-compile --generate-hashes --strip-extras --allow-unsafe \
 #     --no-emit-index-url --pip-args "--uploaded-prior-to P14D" \

@@ -50,11 +50,11 @@ func (h *otaHarness) storedActiveOf(t *testing.T, fabric datatype.FabricIndex) i
 	return n
 }
 
-// TestOTARequestor_FabricRemovalDropsItsProviders (review II,
-// R2-P6-store-1204): a removed fabric's announced provider leaves the
-// active list, the stored state, the selection and the announcements
-// deferred behind a query; MatterHeldFabrics names the fabric while it
-// holds an active provider, so the node's reconcile sees it.
+// TestOTARequestor_FabricRemovalDropsItsProviders: a removed fabric's
+// announced provider leaves the active list, the stored state, the
+// selection and the announcements deferred behind a query;
+// MatterHeldFabrics names the fabric while it holds an active provider,
+// so the node's reconcile sees it.
 func TestOTARequestor_FabricRemovalDropsItsProviders(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -96,11 +96,10 @@ func TestOTARequestor_FabricRemovalDropsItsProviders(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_ActiveProvidersBoundedPerFabric (review II,
-// R2-P6-bound-1205, U3-net-1, decision 134): one fabric's announcements
-// hold at most otaActiveProvidersPerFabric active entries, and the
-// announcements deferred behind a query collapse per provider and are held
-// to the same share; another fabric's entries are untouched.
+// TestOTARequestor_ActiveProvidersBoundedPerFabric: one fabric's
+// announcements hold at most otaActiveProvidersPerFabric active entries,
+// and the announcements deferred behind a query collapse per provider and
+// are held to the same share; another fabric's entries are untouched.
 func TestOTARequestor_ActiveProvidersBoundedPerFabric(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

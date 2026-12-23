@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store
 
@@ -38,14 +38,11 @@ type FabricRecord struct {
 	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
 	// `Fabric.rootCert` (Fabric.ts:70 at effbe2151); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
-	// (matter.js OperationalCredentialsServer.ts:472-474). Apple Home
-	// validates every entry as a Matter Certificate TLV and silently
-	// drops the entire ReportData stream on schema mismatch.
+	// (matter.js OperationalCredentialsServer.ts:472-474).
 	//
 	// May be nil on legacy fabric rows persisted before the 012
 	// migration; those fabrics are omitted from TrustedRootCertificates
-	// rather than re-served as the old EC-pubkey-as-cert (which
-	// triggers Bug I again).
+	// rather than re-served as the old EC-pubkey-as-cert.
 	RootCert []byte
 	// VendorID is the 16-bit IANA-assigned vendor identifier embedded
 	// in the NOC.
@@ -165,13 +162,11 @@ func (p FabricPending) String() string {
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
 // monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
 // effbe2151): a persisted counter advances after each successful AddFabric so
-// a freshly-removed index is not immediately reused — Apple Home caches
-// fabric metadata by fabricIndex and may conflate old and new entries on
-// rapid re-use. Falls back to the lowest-free-slot scan when the counter
-// cannot be read. The matter_metadata table itself is required: the
-// transaction's first statement writes it to take the write lock, so a
-// database without it ([Apply] creates it) fails the call (review II,
-// R2-P7-sec-03).
+// a freshly-removed index is not immediately reused: a controller may still
+// hold data under the old one. Falls back to the lowest-free-slot scan when the
+// counter cannot be read. The matter_metadata table itself is required: the
+// transaction's first statement writes it to take the write lock, so a database
+// without it ([Apply] creates it) fails the call.
 func (s *Store) AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := insertablePending(rec.Pending); err != nil {
 		return 0, err
@@ -228,24 +223,17 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		return 0, fmt.Errorf("store: add fabric: insert: %w", err)
 	}
 
-	// Advance the persistent counter past the just-allocated index.
-	// Best-effort: a failure here does not roll back the fabric insert
-	// because the scan-based fallback still produces correct results.
+	// Advance the persistent counter past the just-allocated index, in the
+	// fabric's own transaction: without it the next fabric could get this
+	// index as soon as this one is removed.
 	if rec.FabricIndex == 0 {
-		// Collect currently-occupied indices (including the just-inserted
-		// one) so bumpNextFabricIndex can skip them all.
-		rows, _ := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
-		var occupied []datatype.FabricIndex
-		if rows != nil {
-			for rows.Next() {
-				var fi int
-				if scanErr := rows.Scan(&fi); scanErr == nil && fi >= 1 && fi <= 254 {
-					occupied = append(occupied, datatype.FabricIndex(fi)) //nolint:gosec // bounded by check; see #20
-				}
-			}
-			_ = rows.Close()
+		occupied, err := occupiedFabricIndices(ctx, tx)
+		if err != nil {
+			return 0, fmt.Errorf("store: add fabric: %w", err)
 		}
-		_ = bumpNextFabricIndex(ctx, tx, idx, occupied)
+		if err := bumpNextFabricIndex(ctx, tx, idx, occupied); err != nil {
+			return 0, fmt.Errorf("store: add fabric: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -782,6 +770,29 @@ func (s *Store) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricInd
 	return nil
 }
 
+// occupiedFabricIndices are the indices of the stored fabrics.
+func occupiedFabricIndices(ctx context.Context, tx *sql.Tx) (map[datatype.FabricIndex]struct{}, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("list the fabric indices: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	occupied := make(map[datatype.FabricIndex]struct{}, 16)
+	for rows.Next() {
+		var got int
+		if err := rows.Scan(&got); err != nil {
+			return nil, fmt.Errorf("list the fabric indices: scan: %w", err)
+		}
+		if got >= 1 && got <= 254 {
+			occupied[datatype.FabricIndex(got)] = struct{}{} //nolint:gosec // bounded by check; see #20
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the fabric indices: %w", err)
+	}
+	return occupied, nil
+}
+
 // nextFabricIndexFromCounter reads the persisted next_fabric_index counter
 // from matter_metadata and verifies the candidate is actually free. If the
 // counter points at an occupied slot it advances until it finds a free one.
@@ -794,27 +805,10 @@ func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx, held []datatype
 		return 0, err
 	}
 
-	// Collect occupied indices so we can skip them.
-	rows, err := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
+	occupied, err := occupiedFabricIndices(ctx, tx)
 	if err != nil {
-		return 0, fmt.Errorf("store: next fabric index (counter): list: %w", err)
+		return 0, fmt.Errorf("store: next fabric index (counter): %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-
-	occupied := make(map[datatype.FabricIndex]struct{}, 16)
-	for rows.Next() {
-		var got int
-		if scanErr := rows.Scan(&got); scanErr != nil {
-			return 0, fmt.Errorf("store: next fabric index (counter): scan: %w", scanErr)
-		}
-		if got >= 1 && got <= 254 {
-			occupied[datatype.FabricIndex(got)] = struct{}{} //nolint:gosec // bounded by check; see #20
-		}
-	}
-	if rErr := rows.Err(); rErr != nil {
-		return 0, fmt.Errorf("store: next fabric index (counter): rows: %w", rErr)
-	}
-
 	for _, idx := range held {
 		occupied[idx] = struct{}{}
 	}

@@ -14,13 +14,13 @@ import (
 )
 
 // TestBridgeTestsBindNoWildcardEphemeralPort is the standing guard of the
-// wildcard-port flake class (N5-tflake-4): on macOS a UDP bind on the
-// dual-stack wildcard with an OS-assigned port can get a port another
-// socket holds on 127.0.0.1, and a datagram to 127.0.0.1:<port> then
-// reaches that socket, not the bridge (owned_socket_test.go). No test of
-// this package may configure a Listen string literal whose host is a
-// wildcard and whose port is 0 — bind "127.0.0.1:0". A Listen value that
-// is not a literal is not checked.
+// wildcard-port flake class: on macOS a UDP bind on the dual-stack
+// wildcard with an OS-assigned port can get a port another socket holds
+// on 127.0.0.1, and a datagram to 127.0.0.1:<port> then reaches that
+// socket, not the bridge (owned_socket_test.go). No test of this package
+// may configure a Listen string literal whose host is a wildcard and
+// whose port is 0 — bind "127.0.0.1:0". A Listen value that is not a
+// literal is not checked.
 func TestBridgeTestsBindNoWildcardEphemeralPort(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*_test.go")

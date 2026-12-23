@@ -50,8 +50,7 @@ func comparePeers(a, b exchange.PeerAddress) int {
 // version, by a check with or without the stored images (includeStored).
 // The set compares no version and no scope, as matter.js's does
 // (#checkProductForUpdates, SoftwareUpdateManager.ts:876, its set at :920
-// at effbe2151).
-// m.mu is held.
+// at effbe2151). m.mu is held.
 func (m *Manager) foundLocked(p exchange.PeerAddress, details softwareupdate.SoftwareUpdateInfo, version uint32, includeStored bool) {
 	m.known[p] = softwareupdate.AvailableUpdate{
 		Peer: p, Info: details, NodeSoftwareVersion: version, CheckedAt: m.clock.Now(), LedgerOnly: !includeStored,

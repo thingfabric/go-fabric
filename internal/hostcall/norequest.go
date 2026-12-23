@@ -35,9 +35,8 @@ var (
 // hands a change to the host's hooks — the bridge's hook context, behind
 // which the node's and the controller's fan-outs sit — replaces it with
 // the run's values (the host's HandlerContext), so a host hook sees the
-// same values for a change with no request behind it as for one with
-// (concept v15 §D row 2). A server's own observers, which no run owns,
-// get it as it is.
+// same values for a change with no request behind it as for one with. A
+// server's own observers, which no run owns, get it as it is.
 func NoRequest() context.Context { return noRequest }
 
 // IsNoRequest reports whether ctx is [NoRequest] or derived from it
@@ -66,7 +65,7 @@ func IsNoRequest(ctx context.Context) bool {
 //
 // A host's values over the module's context ([WithHostValues]: a tracer's
 // span) are peeled the same way, by the module's context they wrap: they
-// are observation, not the host's call (concept v16 rule T3).
+// are observation, not the host's call.
 func isBareNoRequest(ctx context.Context) bool {
 	v := reflect.ValueOf(ctx)
 	for {

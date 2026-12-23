@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -230,8 +230,8 @@ func (s *blockingStore) Save(ctx context.Context, nodeID string, ep datatype.End
 // TestPersisterStopWaitsForTheRunningFlush: a flush the timer started
 // finishes before stop returns, so the erase that follows a stop cannot be
 // overwritten by it — ClientCacheBuffer.close awaits the timer loop and
-// drains the mutex the flushes run through (ClientCacheBuffer.ts:94-101,
-// :159-173). The flush writes outside the node's lock, which is where
+// drains the mutex the flushes run through (ClientCacheBuffer.ts:101-108,
+// :166-180). The flush writes outside the node's lock, which is where
 // TestRegistryDecommission saw the erased node stored again.
 func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	t.Parallel()
@@ -388,11 +388,11 @@ func (b *gatedStore) Save(ctx context.Context, node string, ep datatype.Endpoint
 	return b.MemoryStore.Save(ctx, node, ep, cluster, values, version)
 }
 
-// TestFlushesAreSerialised (W4-ctlim-06): a direct flush stops the armed
-// timer instead of leaving a second one next to it, and a flush waits for
-// one that is writing, so an older snapshot cannot land after a newer
-// one. Mirrors matter.js ClientCacheBuffer.ts:24, :79-80, :174-175 (one
-// mutex for every flush).
+// TestFlushesAreSerialised: a direct flush stops the armed timer instead
+// of leaving a second one next to it, and a flush waits for one that is
+// writing, so an older snapshot cannot land after a newer one. Mirrors
+// matter.js ClientCacheBuffer.ts:24, :79-80, :174-175 (one mutex for
+// every flush).
 func TestFlushesAreSerialised(t *testing.T) {
 	t.Parallel()
 	st := &gatedStore{entered: make(chan struct{}, 4), release: make(chan struct{})}

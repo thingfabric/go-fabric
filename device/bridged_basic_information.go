@@ -32,7 +32,7 @@ var bridgedInfoAssembler = []datatype.AttributeID{
 // BridgedBasicInformation]), the UniqueID of its own among them. The assembler mounts the server itself, so
 // everything else a declaration carries — Features, HostServer, OnWrite,
 // a handler, extra elements — is refused, as is an attribute the assembler
-// or [Device.SetReachable] owns (review II, R2-P5-apidev-02, decision 143).
+// or [Device.SetReachable] owns.
 func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver.ClusterDeclaration) error {
 	var o bdbidef.Declare
 	switch v := d.(type) {
@@ -65,7 +65,7 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 // refuses one beyond it with ErrConfiguration, naming the attribute: the
 // assembler serves a stated value as stated, so one the device could
 // not serve within its constraint is refused here rather than served
-// over-long or cut (R2-P6-wire-2502, decision 201).
+// over-long or cut.
 func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 	err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil)
 	if err == nil {

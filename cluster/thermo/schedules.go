@@ -156,26 +156,24 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 }
 
 // SetSchedules is the host's authoritative replace of the schedules — the
-// device's own programs, the host being their source of truth (owner
-// decision O-8, by_design BD-Thermostat-HostSchedules). The list is held
-// to the content rules matter.js's write holds a controller to
-// (#validateScheduleWriteRequest, #validateScheduleTransitions,
-// ThermostatServer.ts:2666-2976 at effbe2151: the schedule types and
-// counts, names, presets, transitions, limits and deadband, each handle
-// once) and normalised (:3001-3022: a null handle gets one, a null BuiltIn
-// takes the stored schedule's or false). matter.js's lifecycle rules of a
-// Matter write do not apply: a handle the device never issued is a new
-// schedule, a schedule may arrive built in or change its BuiltIn, and a
-// built-in schedule may be dropped. An active schedule the list drops is
-// cleared, as a start clears an active handle that names no schedule
-// (:343-356): the host's list says the program is gone, and the
-// ActiveScheduleHandle never names a missing schedule; with TEVT the clear
-// emits ActiveScheduleChange. The list is stored
-// and reported through the change notifier, without the port. The error
-// is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without MSCH);
-// schedules is not modified.
-// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
-// enters it.
+// device's own programs, the host being their source of truth (by_design
+// BD-Thermostat-HostSchedules). The list is held to the content rules
+// matter.js's write holds a controller to (#validateScheduleWriteRequest,
+// #validateScheduleTransitions, ThermostatServer.ts:2666-2976 at
+// effbe2151: the schedule types and counts, names, presets, transitions,
+// limits and deadband, each handle once) and normalised (:3001-3022: a
+// null handle gets one, a null BuiltIn takes the stored schedule's or
+// false). matter.js's lifecycle rules of a Matter write do not apply: a
+// handle the device never issued is a new schedule, a schedule may arrive
+// built in or change its BuiltIn, and a built-in schedule may be dropped.
+// An active schedule the list drops is cleared, as a start clears an
+// active handle that names no schedule (:343-356): the host's list says
+// the program is gone, and the ActiveScheduleHandle never names a missing
+// schedule; with TEVT the clear emits ActiveScheduleChange. The list is
+// stored and reported through the change notifier, without the port. The
+// error is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without
+// MSCH); schedules is not modified. ctx is the host's, entered as
+// [ThermostatServer.SetLocalTemperature] enters it.
 func (s *ThermostatServer) SetSchedules(ctx context.Context, schedules []tdef.ScheduleStruct) error {
 	return s.setSchedules(hostcall.Enter(ctx), nil, schedules)
 }
@@ -308,8 +306,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	}
 	s.mu.Lock()
 	// SetSchedules takes no op: a list the host stored while the port ran
-	// may have dropped the handle, and a dangling one is never stored
-	// (R2-P6-conc-1510).
+	// may have dropped the handle, and a dangling one is never stored.
 	if _, ok := scheduleWithHandle(s.schedules, handle); !ok {
 		s.mu.Unlock()
 		return spec.Errorf(contract.StatusInvalidCommand, "thermo: schedule handle %s was removed while the device switched to it", handleKey(handle))

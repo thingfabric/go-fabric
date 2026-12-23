@@ -10,12 +10,11 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// TestListenerSparesAFreshConnectionFromReclaim holds R2-P6-bound-0203: a
-// connection that has not yet carried its first message keeps its place
-// for reclaimAgeFloor after its accept, so silent connections from other
-// source addresses cannot take its place before its first message
-// (PBKDFParamRequest, Sigma1) arrives. Past the floor a silent one is
-// reclaimable as before.
+// TestListenerSparesAFreshConnectionFromReclaim: a connection that has
+// not yet carried its first message keeps its place for reclaimAgeFloor
+// after its accept, so silent connections from other source addresses
+// cannot take its place before its first message (PBKDFParamRequest,
+// Sigma1) arrives. Past the floor a silent one is reclaimable as before.
 func TestListenerSparesAFreshConnectionFromReclaim(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))

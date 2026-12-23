@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // The camera's signals to the requestor, after connectedhomeip's
 // webrtc-provider-manager.cpp at 043d5633 (SendOfferCommand webrtc-provider-manager.cpp:1208,
@@ -93,7 +93,7 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 	p.AttachPeerConnector(peers)
 	if err := p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +101,8 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 }
 
 // TestProviderSignalsNeedAConnector: without a PeerConnector every signal
-// is ErrNoPeerConnector; End removes the session all the same (decision
-// 686, TestProviderEndWithoutConnectorRemovesW2B6).
+// is ErrNoPeerConnector; End removes the session all the same
+// (TestProviderEndWithoutConnectorRemovesW2B6).
 func TestProviderSignalsNeedAConnector(t *testing.T) {
 	p, _ := signalProvider(t)
 	p.AttachPeerConnector(nil)
@@ -213,8 +213,8 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 // TestProviderEndRemovesTheSession: End sends the requestor's End with the
 // reason and removes the session whether the peer took it or not (chip's
 // camera app cleans up after SendEndCommand regardless of its result,
-// webrtc-provider-manager.cpp:1099-1100), the unreachable peer included (decision 663, this module's
-// own); the peer's status is the error.
+// webrtc-provider-manager.cpp:1099-1100), the unreachable peer included (this module's own); the
+// peer's status is the error.
 func TestProviderEndRemovesTheSession(t *testing.T) {
 	t.Run("delivered", func(t *testing.T) {
 		p, peers := signalProvider(t)

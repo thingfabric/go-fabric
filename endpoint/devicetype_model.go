@@ -256,8 +256,7 @@ type reqScope struct {
 	cluster    datatype.ClusterID
 	hasCluster bool
 	// unknown are names the endpoint's scope cannot answer yet: left out
-	// of the known names, so a conformance naming one is conditional
-	// (review II, R2-P6-err-0661).
+	// of the known names, so a conformance naming one is conditional.
 	unknown map[string]bool
 }
 

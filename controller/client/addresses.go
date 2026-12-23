@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/node/client/Peers.ts (matter.js) — pin lifts are followed function by function.
+
 package client
 
 import (
@@ -78,7 +80,9 @@ func (r *Registry) onExpirationIntervalElapsed() {
 
 // cull is Peers.#cullExpiredNodesAndAddresses (Peers.ts:697-758): each
 // node in turn. A node whose delete fails does not keep the others from
-// their turn; the errors come back joined.
+// their turn; the errors come back joined (matter.js ends the pass at the
+// first).
+// BD-Matter-Client-CullGoesOn.
 func (r *Registry) cull(ctx context.Context) error {
 	now := r.clock.Now()
 	entries := r.entries()

@@ -19,10 +19,10 @@ import (
 // the peer's StatusResponse to each is bounded: what the read reply, the
 // priming report of a SubscribeRequest, an ongoing report, a
 // re-established subscription's priming report and a chunked
-// InvokeResponse differ in, each stated once (review II, R2-P5-write-07).
-// [Bridge.sendChunk] is the one arm → send → wait they share; matter.js
-// sends every chunk through sendDataReportMessage, which waits for the
-// peer's Success before the next is sent
+// InvokeResponse differ in, each stated once. [Bridge.sendChunk] is the
+// one arm → send → wait they share; matter.js sends every chunk through
+// sendDataReportMessage, which waits for the peer's Success before the
+// next is sent
 // (packages/protocol/src/interaction/InteractionMessenger.ts:813-858 at
 // effbe2151).
 type chunkLeg struct {
@@ -122,7 +122,7 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 // streamChunks sends what is left of a report on leg, first and then what
 // chunker generates, and returns how many chunks went out and were answered. A
 // chunk is generated only once the peer's StatusResponse answered the one
-// before (Matter §10.2.3; review II, decision 44), as matter.js's sendDataReport does
+// before (Matter §10.2.3), as matter.js's sendDataReport does
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
 // effbe2151, each chunk through sendDataReportMessage, :813-859).
 //
@@ -133,8 +133,11 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 //
 // The last chunk of a priming report is waited for like the others:
 // connectedhomeip sends its SubscribeResponse only after the StatusResponse to
-// the final chunk (src/app/ReadHandler.cpp:241-271), and Apple's MTRDevice
-// reached the established state only once this module did the same.
+// the final chunk (src/app/ReadHandler.cpp:241-271), and in this project's
+// pairing runs Apple's MTRDevice reached the established state only once this
+// module did the same (no log of them is in the repository); the public
+// Matter.framework enters it when the subscription is established
+// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3402-3414 at 043d5633).
 //
 // An error status or no answer ends the stream: the peer is not consuming the
 // report ([Bridge.awaitChunkAnswer]).

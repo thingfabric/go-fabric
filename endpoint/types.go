@@ -54,19 +54,19 @@ type Snapshot struct {
 //
 //   - ID 0 = RootNode endpoint (DeviceType 0x0016). Carries
 //     BasicInformation, OperationalCredentials, GeneralCommissioning,
-//     NetworkCommissioning, etc.; PartsList=[1].
+//     NetworkCommissioning, etc.; PartsList names every other endpoint.
 //   - ID 1 = Aggregator endpoint (DeviceType 0x000E). Carries only
 //     Descriptor (mandatory) + optional Identify; PartsList enumerates
 //     every bridged endpoint.
 //   - ID ≥ 2 = bridged endpoints (Source / Measurement set,
 //     BridgedDeviceBasicInformation + per-device clusters).
 //
-// Apple Home iOS rejects the older "composed bridge" pattern where
-// EP 0 carries both RootNode + Aggregator device types and lists
-// bridged endpoints directly: HMMTRAccessoryServerBrowser fails to
-// locate the Aggregator and renders the bridge as empty even though
-// the pair lands. matter.js HEAD has never supported that layout —
-// `ServerNode.create` always produces the three-tier shape above.
+// The older "composed bridge" pattern, where EP 0 carries both RootNode +
+// Aggregator device types and lists bridged endpoints directly, is not built.
+// It is assumed, not on record, that Apple Home shows such a bridge as empty
+// even though the pair lands. matter.js's bridge example has the three tiers
+// above: it adds an Aggregator endpoint to the node and the devices to that
+// (BridgedDevicesNode.ts:77-78 at effbe2151).
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
 	// 2..65534 = bridged.
@@ -81,7 +81,6 @@ type Endpoint struct {
 	// (packages/node/src/storage/server/ServerEndpointStores.ts:109-130
 	// assignNumber) and keys behaviour on the endpoint's type
 	// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254).
-	// Review 2026-11 W2-api-03.
 	Aggregator bool
 	// DeviceType is the Matter Device Type ID this endpoint
 	// advertises (e.g. 0x010A OnOffPlugInUnit, 0x0301 Thermostat,
@@ -245,9 +244,11 @@ type Endpoint struct {
 	// instance-embedded state is discarded the moment a dispatch returns:
 	// an embedded DataVersion tracker would install a new random initial
 	// version after every reassembly — controllers' DataVersionFilters
-	// then never match and Apple re-transfers every endpoint on each
-	// re-subscribe — and an embedded Identify would report IdentifyTime=0
-	// on the read that follows its own successful write.
+	// then never match and a controller gets every endpoint again on each
+	// re-subscribe (seen with Apple Home,
+	// notes/parity/matter_behaviour_findings_closed.md) — and an embedded
+	// Identify would report IdentifyTime=0 on the read that follows its own
+	// successful write.
 	//
 	// The state is owned by the assembler's [endpointStateRegistry] and
 	// keyed there by the endpoint's stable [Endpoint.SourceKey], so the
@@ -312,11 +313,10 @@ func (e *Endpoint) PublishClusterServers(servers []contract.ClusterServer) {
 // a host defect; the dispatcher's entry points ask every server for its
 // cluster ID, so one nil entry would stop the process on the first
 // request that walks the endpoint — some of them on a goroutine nothing
-// recovers (R2-P6-err-0403). Dropping it here, the one place every
-// server set passes, keeps the scattered entry points free of a nil
-// guard. The first drop on an endpoint is logged at Warn; later ones are
-// not, so a source that lists nil on every dispatch does not flood the
-// log.
+// recovers. Dropping it here, the one place every server set passes,
+// keeps the scattered entry points free of a nil guard. The first drop on
+// an endpoint is logged at Warn; later ones are not, so a source that
+// lists nil on every dispatch does not flood the log.
 func (e *Endpoint) dropNilServers(servers []contract.ClusterServer) []contract.ClusterServer {
 	out := make([]contract.ClusterServer, 0, len(servers))
 	for _, s := range servers {
@@ -376,7 +376,7 @@ func (e *Endpoint) endpointState() *endpointState {
 // different keys. An endpoint the assembler did not bind to a key — the
 // root, the Aggregator, a bare one — is never a new instance. The bridge
 // announces an endpoint whose instance changed as it announces an added
-// one (issue #589, decision 595).
+// one (issue #589).
 func (e *Endpoint) SameInstance(prev *Endpoint) bool {
 	if e == nil || prev == nil {
 		return true
@@ -436,7 +436,7 @@ func (e *Endpoint) identifyServer() *mattercore.Identify {
 // kept stateful servers its sources built — and shares the key's
 // [keyState] with every other instance the key had: a new instance behind
 // the key starts with new trackers and serves the state a controller
-// wrote under the key (issue #589, decisions 592, 594).
+// wrote under the key (issue #589).
 type endpointState struct {
 	*keyState
 	// instance is the [Spec.Instance] the state was bound for; assembled
@@ -466,7 +466,7 @@ type endpointState struct {
 // keyState is the part of an endpoint's state that stays with its stable
 // key across the instances the host puts behind it: what a controller
 // wrote (NodeLabel, the scene table, the Binding, a running Identify), the
-// host's name and the ConfigurationVersion (decision 594).
+// host's name and the ConfigurationVersion.
 type keyState struct {
 	// mu guards identify, bridged, scenes and binding.
 	mu       sync.Mutex
@@ -481,8 +481,7 @@ type keyState struct {
 	// first use ([Endpoint.bridgedInfo]): one server for the key, which
 	// holds the device's Reachable, NodeLabel (written, restored, the
 	// host's name) and ConfigurationVersion across every reassembly and
-	// every instance behind the key (review E17, finding 133; decision
-	// 594).
+	// every instance behind the key.
 	bridged *mattercore.BridgedDeviceBasicInformation
 	// scenes is the ScenesManagement scene table, created on first use.
 	scenes *mattercore.ScenesState
@@ -495,7 +494,7 @@ type keyState struct {
 	// served is the instance state the key is served from: the state the
 	// registry holds for the key, or a bare endpoint's private one. A
 	// write of key-held state through a superseded instance advances its
-	// version too ([endpointState.bumpWritten], R5-conc-5107).
+	// version too ([endpointState.bumpWritten]).
 	served atomic.Pointer[endpointState]
 }
 
@@ -564,9 +563,8 @@ func (s *endpointState) renewed(instance any, uniqueID string) *endpointState {
 // bumpWritten advances s's version of clusterID after a write changed
 // it and, when the cluster's state is the key's ([holdsCluster]) and s no
 // longer serves the key, the version of the instance that does: the new
-// instance serves what the write stored, so its version moves with it
-// (R5-conc-5107, decision 640). The superseded instance's own version
-// advances too; nothing reads it.
+// instance serves what the write stored, so its version moves with it.
+// The superseded instance's own version advances too; nothing reads it.
 func (s *endpointState) bumpWritten(clusterID datatype.ClusterID) {
 	s.tracker(clusterID).Bump()
 	if !holdsCluster(clusterID) {
@@ -734,9 +732,8 @@ func newInstance(prev, next any) bool {
 
 // retain drops every state whose key is absent from keep and returns the
 // dropped states for the caller to close ([keyState.close]) once it holds
-// no lock a listener of theirs may wait for (P10S-conc-7103).
-// Called at each topology's commit ([Topology.Commit]) with the set of
-// keys the assembly produced,
+// no lock a listener of theirs may wait for. Called at each topology's
+// commit ([Topology.Commit]) with the set of keys the assembly produced,
 // so a removed / de-exposed endpoint releases its version — a later
 // re-add then gets a fresh random-seeded one, matching matter.js
 // destroying the Datasource on endpoint removal — and stops its Identify
@@ -778,7 +775,7 @@ func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 // root or the Aggregator keeps a tracker of its own
 // ([contract.ClusterDataVersion]) — that server advances it itself, so
 // nothing is advanced twice and no cluster's version stays behind its
-// data (review II, decision 46).
+// data.
 func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 	if e.IsRoot() || e.IsAggregator() {
 		for _, srv := range ClusterServers(e) {
@@ -901,11 +898,10 @@ func labelStoreFor(p Persistence, key SourceKey) func(context.Context, string) e
 // is. It is the host's rename (device.Device.Rename through the node). A
 // refused store serves nothing and is returned; the store and the set
 // are one step under the server's lock, so concurrent renames and
-// controller writes end served and stored alike (R2-P5-apidev-16,
-// decision 226). A change is reported by the server. ctx is the host's:
-// entered as every host setter enters it (not abortable, module request
-// values masked), the store gets it with the server's own timeout, and
-// the change's listeners see it.
+// controller writes end served and stored alike. A change is reported by
+// the server. ctx is the host's: entered as every host setter enters it
+// (not abortable, module request values masked), the store gets it with
+// the server's own timeout, and the change's listeners see it.
 func (e *Endpoint) SetNodeLabel(ctx context.Context, label string) error {
 	srv := e.bridgedInfo()
 	if srv == nil {
@@ -1026,12 +1022,10 @@ func (t *Topology) Device(device DeviceKey) []*Endpoint {
 
 // Bridged returns the bridged endpoints: everything except the root, the
 // aggregator and the parts of a bridged endpoint ([Endpoint.Part]), which
-// are components of it rather than bridged devices. Apple's HAP service
-// mapper iterates this set when it builds the per-device list; the
-// aggregator itself is structural scaffolding and never surfaces as a
-// HomeKit accessory. The Aggregator is a role ([Endpoint.Aggregator]),
-// not endpoint 1: a topology of the root and one device has that device
-// (review II, R2-P1-req2-08). A nil entry is skipped.
+// are components of it rather than bridged devices, and the aggregator, which
+// is structural scaffolding. The Aggregator is a role ([Endpoint.Aggregator]),
+// not endpoint 1: a topology of the root and one device has that device. A nil
+// entry is skipped.
 func (t *Topology) Bridged() []*Endpoint {
 	var out []*Endpoint
 	for _, ep := range t.Endpoints {

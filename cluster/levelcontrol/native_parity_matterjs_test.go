@@ -470,8 +470,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 // deadline both try to pay at the same instant; when the host has switched
 // the device off meanwhile, neither switches it again. The test makes the
 // coverage of NativeSource.pay's early return deterministic: whichever of
-// the two runs first finds the device off, the other finds the debt paid
-// (review 2026-11 W6-test-13).
+// the two runs first finds the device off, the other finds the debt paid.
 func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

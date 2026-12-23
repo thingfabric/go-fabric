@@ -114,8 +114,7 @@ func (a *recordingAdvertiser) Withdraw(ctx context.Context, instance, serviceTyp
 
 // TestFabricRemovedDuringStartLeavesNoOperationalRecord: a fabric removed
 // while Start publishes its operational record — the removal's withdraw
-// runs before the record is out — is not left published
-// (review II, R2-P2-fabric-05).
+// runs before the record is out — is not left published.
 func TestFabricRemovedDuringStartLeavesNoOperationalRecord(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

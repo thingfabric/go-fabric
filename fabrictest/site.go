@@ -130,8 +130,8 @@ type Options struct {
 	// Logger receives the logs of the hosts the site builds — the nodes,
 	// the controllers and their components; nil discards those. A
 	// component that logs to slog.Default() rather than to the logger it
-	// is given (OperationalCredentials' matter.opcreds.cmd lines, gate 1
-	// G1-18) still reaches the process's default logger.
+	// is given (OperationalCredentials' matter.opcreds.cmd lines) still
+	// reaches the process's default logger.
 	Logger *slog.Logger
 }
 
@@ -170,8 +170,8 @@ type Site struct {
 	// signal.Notify), which never leave it and are no work of the site:
 	// the fewest seen since the site was built. A count taken once would
 	// include another parallel test's passing system calls and hide this
-	// site's work once those end (the G2-16 flakes); the minimum only ever
-	// errs towards waiting longer.
+	// site's work once those end; the minimum only ever errs towards
+	// waiting longer.
 	inSyscall atomic.Uint64
 
 	// mu guards closers and nextIndex.
@@ -279,8 +279,8 @@ func (s *Site) index() int {
 
 // logTeardown reports err of what the site closes — a node's stop, a
 // store's or a socket's close — through the test's log, so a host that
-// fails to stop is seen in the test's output; it does not fail the test
-// (R2-P6-test-2519).
+// fails to stop is seen in the test's output; it does not fail the
+// test.
 func (s *Site) logTeardown(what string, err error) {
 	if err != nil {
 		s.tb.Logf("fabrictest: %s: %v", what, err)
@@ -686,7 +686,7 @@ func (s *Site) toNext() time.Duration {
 // idle for a settle period, so a Device.Stop's drain on a loopback site
 // waited out its context while nothing on the site moved
 // (TestControllerServesTheCameraRequestor in the controller package's
-// full run, brief FP2 §2).
+// full run).
 var pollers atomic.Int64
 
 // pollSleep is clock.Sleep for a poll loop: the goroutine is no poller
@@ -704,13 +704,12 @@ func pollSleep(wall clock.Clock, d time.Duration, done <-chan struct{}) {
 // beside this one, and holding longer let a busy package starve a
 // loopback site's steps until its context ended
 // (TestControllerServesTheCameraRequestor's Restart and Close in the
-// controller package's full run, brief FP2 §2). It does not tell whose
-// goroutine works: uncounted work of the site's own, starved past
-// holdBudget, can be overtaken by the next step, and the site logs it, as
-// it logs abandoned counted work (which this check does not touch).
-// matter.js MockTime abandons a host operation the same way
-// (MAX_HOST_ASYNC_MS, packages/testing/src/mocks/time.ts:63-70 at
-// effbe2151). The site logs the first time it moves on in one wait.
+// controller package's full run). It does not tell whose goroutine works: uncounted work of
+// the site's own, starved past holdBudget, can be overtaken by the next step, and the site
+// logs it, as it logs abandoned counted work (which this check does not touch). matter.js
+// MockTime abandons a host operation the same way (MAX_HOST_ASYNC_MS,
+// packages/testing/src/mocks/time.ts:63-70 at effbe2151). The site logs the first time it
+// moves on in one wait.
 func (s *Site) busyHolds(samples []metrics.Sample, still, budget time.Duration, starved *bool) bool {
 	if !busy(samples, &s.inSyscall, true) {
 		return false
@@ -794,10 +793,9 @@ func (s *Site) pending() int {
 // fn waits on — a standalone acknowledgement, a retransmission, a
 // report's interval — fires. It returns fn's error, or ctx's when ctx ends
 // first — or, for a ctx without a deadline, [ErrWaited] once [Options].Wait
-// has passed on the wall clock, as [Site.Eventually] (R2-P6-test-2511).
-// fn's context ends when Run returns, so an fn Run gave up on sees its
-// context end. With a clock that is not a [clocktest.Fake] it only runs
-// fn.
+// has passed on the wall clock, as [Site.Eventually]. fn's context ends
+// when Run returns, so an fn Run gave up on sees its context end. With a
+// clock that is not a [clocktest.Fake] it only runs fn.
 //
 // This is MockTime.resolve (packages/testing/src/mocks/time.ts:537-622 at
 // effbe2151), under which the matter.js site commissions (mock-site.ts:156):
@@ -844,8 +842,8 @@ func (s *Site) run(ctx context.Context, fn func(ctx context.Context) error) (fin
 // over a channel once fn has finished, never through a variable the
 // caller reads: a Run that gives up leaves fn running (ADR 0028 decision
 // 3), and an abandoned fn that wrote a captured variable would race with
-// the caller reading it (review #155). When Run gives up before fn
-// finished, the result is T's zero value with Run's error.
+// the caller reading it. When Run gives up before fn finished, the
+// result is T's zero value with Run's error.
 func runValue[T any](ctx context.Context, s *Site, fn func(ctx context.Context) (T, error)) (T, error) {
 	out := make(chan T, 1)
 	finished, err := s.run(ctx, func(ctx context.Context) error {

@@ -3,8 +3,8 @@
 
 package node_test
 
-// Network.WiFi (brief AM §3): a Wi-Fi node serves WiFiNetworkDiagnostics on
-// the root and states the RootNode condition WiFi.
+// Network.WiFi: a Wi-Fi node serves WiFiNetworkDiagnostics on the root and
+// states the RootNode condition WiFi.
 
 import (
 	"bytes"
@@ -30,25 +30,25 @@ var testBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 // wifiLink is a mattercore.WiFiReporter with fixed values.
 type wifiLink struct{}
 
-func (wifiLink) BSSID(context.Context) ([]byte, bool) { return testBSSID, true }
-func (wifiLink) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
-	return wifidiagdef.SecurityTypeWpa2, true
+func (wifiLink) BSSID(context.Context) ([]byte, error) { return testBSSID, nil }
+func (wifiLink) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, error) {
+	return wifidiagdef.SecurityTypeWpa2, nil
 }
 
-func (wifiLink) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
-	return wifidiagdef.WiFiVersionAx, true
+func (wifiLink) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, error) {
+	return wifidiagdef.WiFiVersionAx, nil
 }
-func (wifiLink) ChannelNumber(context.Context) (uint16, bool)          { return 36, true }
-func (wifiLink) RSSI(context.Context) (int8, bool)                     { return -55, true }
-func (wifiLink) BeaconLostCount(context.Context) (uint32, bool)        { return 0, true }
-func (wifiLink) BeaconRxCount(context.Context) (uint32, bool)          { return 0, true }
-func (wifiLink) PacketMulticastRxCount(context.Context) (uint32, bool) { return 0, true }
-func (wifiLink) PacketMulticastTxCount(context.Context) (uint32, bool) { return 0, true }
-func (wifiLink) PacketUnicastRxCount(context.Context) (uint32, bool)   { return 0, true }
-func (wifiLink) PacketUnicastTxCount(context.Context) (uint32, bool)   { return 0, true }
-func (wifiLink) CurrentMaxRate(context.Context) (uint64, bool)         { return 0, false }
-func (wifiLink) OverrunCount(context.Context) (uint64, bool)           { return 0, true }
-func (wifiLink) ResetCounts(context.Context)                           {}
+func (wifiLink) ChannelNumber(context.Context) (uint16, error)          { return 36, nil }
+func (wifiLink) RSSI(context.Context) (int8, error)                     { return -55, nil }
+func (wifiLink) BeaconLostCount(context.Context) (uint32, error)        { return 0, nil }
+func (wifiLink) BeaconRxCount(context.Context) (uint32, error)          { return 0, nil }
+func (wifiLink) PacketMulticastRxCount(context.Context) (uint32, error) { return 0, nil }
+func (wifiLink) PacketMulticastTxCount(context.Context) (uint32, error) { return 0, nil }
+func (wifiLink) PacketUnicastRxCount(context.Context) (uint32, error)   { return 0, nil }
+func (wifiLink) PacketUnicastTxCount(context.Context) (uint32, error)   { return 0, nil }
+func (wifiLink) CurrentMaxRate(context.Context) (uint64, error)         { return 0, errors.ErrUnsupported }
+func (wifiLink) OverrunCount(context.Context) (uint64, error)           { return 0, nil }
+func (wifiLink) ResetCounts(context.Context)                            {}
 
 // TestWiFiDiagnostics: with Network.WiFi the root serves 0x0036 next to
 // EthernetNetworkDiagnostics, states the condition WiFi, and the device-type

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // JointFabricAdministrator rules: connectedhomeip has no unit test of the
 // server file (joint-fabric-administrator-server.cpp at 043d5633); its
@@ -184,8 +184,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 		t.Errorf("port failure: %v", err)
 	}
 	// A port's refusal that names its status — a host's
-	// contract.StatusError — answers it (docs/guides/ports.md; review II
-	// R2-P0-err-D01).
+	// contract.StatusError — answers it (docs/guides/ports.md).
 	fx.a.port = &fakePort{err: contract.StatusError{Status: contract.StatusBusy, Message: "key store locked"}}
 	if _, err := call(ctx); specserver.StatusOf(err) != contract.StatusBusy {
 		t.Errorf("port refusal with a host status answered %v, want BUSY", err)
@@ -242,8 +241,7 @@ func TestAddICAC(t *testing.T) {
 // TestTransferAnchorAnswersSuccess: connectedhomeip's handlers are empty
 // (joint-fabric-administrator-server.cpp:750-760) and answer nothing to mirror. TransferAnchorRequest answers
 // its response refusing the transfer with NoUserConsent — no transfer is
-// performed (decision 341); TransferAnchorComplete, status-only, answers
-// SUCCESS.
+// performed; TransferAnchorComplete, status-only, answers SUCCESS.
 func TestTransferAnchorAnswersSuccess(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	want := jfadef.TransferAnchorResponse{StatusCode: jfadef.TransferAnchorResponseStatusTransferAnchorStatusNoUserConsent}
@@ -278,8 +276,7 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 	}
 	mustOK(t, d.AddPendingNode(ctx, 9, "n"))
 	// The administrator is a contract.FabricScopedState: the node's drop
-	// and reconcile reach it, and it states the anchor fabric as held
-	// (review finding #93).
+	// and reconcile reach it, and it states the anchor fabric as held.
 	if held := fx.a.MatterHeldFabrics(); !slices.Contains(held, 4) {
 		t.Fatalf("MatterHeldFabrics %v, want the anchor fabric 4", held)
 	}
@@ -321,7 +318,7 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 // marked verified — where it used to take the commissioner's own RCAC as
 // the vendor's anchor, connectedhomeip's placeholder
 // (JCMCommissionee.cpp:71-81 at 043d5633). jcm.SelfAnchored is the
-// explicit opt-in (review II, R2-P6-sec-1850, owner decision 190).
+// explicit opt-in.
 func TestAnnounceWithoutTrustAnchorsFailsClosed(t *testing.T) {
 	fx := adminFixtureOf(t, AdministratorConfig{}, false)
 	ctx := caseCtx(t.Context(), 3)

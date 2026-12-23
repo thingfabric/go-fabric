@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -11,7 +11,7 @@ package core_test
 // as required by Matter §11.18.4.7. A commissioner that verifies the
 // signature against the correct challenge would always reject it. The
 // challenge arrives with the request ([core.WithInvokeAttestationChallenge]);
-// the cluster holds none of its own (review II, W3-clusec-10).
+// the cluster holds none of its own.
 
 import (
 	"bytes"
@@ -112,7 +112,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	r := new(big.Int).SetBytes(sig[:32])
 	s := new(big.Int).SetBytes(sig[32:])
 
-	// ADR-0013 D#7 invariant: the signature MUST verify against
+	// ADR-0013 D#7 invariant: the signature must verify against
 	// (NOCSRElements || knownChallenge). If the challenge was not bound
 	// into the signed digest, ecdsa.Verify returns false.
 	if !ecdsa.Verify(&dacKey.PublicKey, digest, r, s) {
@@ -202,11 +202,11 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 	}
 }
 
-// TestAttestationProvider_IncompleteMaterialIsRetried pins R2-P1-core-12:
-// material from the AttestationProvider without a DAC key, DAC, PAI or
-// Certification Declaration fails the request and is asked for again on
-// the next, instead of being kept for the node's lifetime and answered with
-// the zero signature stub.
+// TestAttestationProvider_IncompleteMaterialIsRetried: material from the
+// AttestationProvider without a DAC key, DAC, PAI or Certification
+// Declaration fails the request and is asked for again on the next, instead
+// of being kept for the node's lifetime and answered with the zero
+// signature stub.
 func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	t.Parallel()
 	dacKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

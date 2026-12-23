@@ -70,14 +70,14 @@ func v3Registry(t *testing.T, sealer store.Sealer, code, key, pending []byte) *s
 	return db
 }
 
-// TestNewSealedMovesTheValuesV3Sealed (issues 36 and 165, decision 157's
-// class): a registry a v3 release marked and sealed opens after Upgrade
-// under its key. v4's SQL moves the clear rows of the node's own entries
-// out of the image into their entries and drops their versions rows; the
-// values v3 sealed stay where their aad names them until NewSealed, after
-// the canary's key check, opens them there and seals them into their
-// entries under the entries' aad. NewSealed under another key moves
-// nothing. The image keeps its own attribute and version only.
+// TestNewSealedMovesTheValuesV3Sealed (issues 36 and 165): a registry a
+// v3 release marked and sealed opens after Upgrade under its key. v4's
+// SQL moves the clear rows of the node's own entries out of the image
+// into their entries and drops their versions rows; the values v3 sealed
+// stay where their aad names them until NewSealed, after the canary's key
+// check, opens them there and seals them into their entries under the
+// entries' aad. NewSealed under another key moves nothing. The image
+// keeps its own attribute and version only.
 func TestNewSealedMovesTheValuesV3Sealed(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

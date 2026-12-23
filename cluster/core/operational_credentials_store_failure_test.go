@@ -55,11 +55,11 @@ func (s *ioFailStore) GetIdentity(ctx context.Context, idx datatype.FabricIndex)
 	return s.fakeStore.GetIdentity(ctx, idx)
 }
 
-// TestUpdateFabricLabelStoreFailureIsFailure (R2-C2-err-1003): a fabric
-// list the store cannot read and a label write it fails are the command's
-// FAILURE, not a LabelConflict check skipped nor InvalidFabricIndex for a
-// fabric that exists, and the label is not written — as RemoveFabric
-// answers a store failure (R2-P6-err-1027).
+// TestUpdateFabricLabelStoreFailureIsFailure: a fabric list the store
+// cannot read and a label write it fails are the command's FAILURE, not a
+// LabelConflict check skipped nor InvalidFabricIndex for a fabric that
+// exists, and the label is not written — as RemoveFabric answers a store
+// failure.
 func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -97,9 +97,9 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	}
 }
 
-// TestUpdateNOCStoreFailureIsFailure (R2-C2-err-1003): UpdateNOC answers a
-// GetFabric or GetIdentity I/O failure on the accessing fabric FAILURE,
-// not InvalidFabricIndex, and the fabric row is not changed.
+// TestUpdateNOCStoreFailureIsFailure: UpdateNOC answers a GetFabric or
+// GetIdentity I/O failure on the accessing fabric FAILURE, not
+// InvalidFabricIndex, and the fabric row is not changed.
 func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	for _, which := range []string{"GetFabric", "GetIdentity"} {
@@ -139,9 +139,9 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 	}
 }
 
-// TestSignVIDVerificationRequestStoreFailureIsFailure (R3-err-3053): a
-// GetFabric I/O failure is the command's FAILURE, not ConstraintError
-// "fabric does not exist"; an unknown fabric index stays ConstraintError.
+// TestSignVIDVerificationRequestStoreFailureIsFailure: a GetFabric I/O
+// failure is the command's FAILURE, not ConstraintError "fabric does not
+// exist"; an unknown fabric index stays ConstraintError.
 func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

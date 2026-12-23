@@ -29,7 +29,7 @@ func writeValue(t *testing.T, v any) []byte {
 // TestEncodableSliceWritesAnArray: a plain slice of a type that encodes
 // itself — Descriptor.TagList's []Semtag, as cluster/core cloneTags
 // returns it — goes on the wire as the array spec.List writes, not as the
-// null the writer's default arm emitted before (G-N4, issue #388).
+// null the writer's default arm emitted before (issue #388).
 func TestEncodableSliceWritesAnArray(t *testing.T) {
 	t.Parallel()
 	label := spec.Nullable[string]{Value: "Left"}

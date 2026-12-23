@@ -1,7 +1,6 @@
 # ADR 0038 — The node's operational key lives behind a keystore port
 
-- **Status**: Accepted (coordinator decision W5-b, 2026-12-09; PR D, D6;
-  owner decision B-O5)
+- **Status**: Accepted (owner, 2026-12-09)
 - **Date**: 2026-12-09
 - **Related**: [ADR 0026 — architecture principles](./0026-architecture-principles.md)
   (principle 7, amendment of 2026-12-09),
@@ -16,16 +15,15 @@ The node's operational key of a fabric — the key its NOC certifies, which
 signs the CASE handshake and the VID verification response — was drawn in
 the process and kept in the store's identity rows
 (`store.IdentityRecord.PrivateKey`). The controller's keys have had a
-`crypto.Signer` seam since phase 11 and the device's attestation key since
-wave v0.36.0 (E13); the node's operational key was the last key a host with
+`crypto.Signer` seam from the start and the device's attestation key since v0.36.0; the node's operational key was the last key a host with
 a secure element, an HSM or a key service could not keep out of the
-process (review E14, owner decision B-O5).
+process (owner decision).
 
 matter.js has no seam here. The fabric holds its key pair
 (`readonly #keyPair: Key`, `packages/protocol/src/fabric/Fabric.ts:75` at
 `db91886c`), signs with it in the process (`sign`, `:355-357`) and
-persists it with the fabric's configuration (`get config()`, `:163`,
-`:172`; "we currently use this for persistence", `:161`;
+persists it with the fabric's configuration (`get config()`, `:164`,
+`:172`; "we currently use this for persistence", `:162`;
 `FabricManager.persistFabrics`, `packages/protocol/src/fabric/FabricManager.ts:216-228`).
 The pair is drawn in the process, `FabricBuilder.create` →
 `crypto.createKeyPair()` (`Fabric.ts:546-548`), once per fail-safe context
@@ -92,8 +90,8 @@ committed key signs again (`:179-180`).
   draw a pending key, activate it before the commit or revert it, so the
   fail-safe's key lifecycle would stay in the node and the key would be
   drawn where the node can read it. Rejected.
-- **matter.js's shape, no seam**: copies a limitation; no key could stay
-  out of the process. Rejected (architecture standard).
+- **matter.js's shape, no seam**: the fabric holds its key pair
+  (`Fabric.ts:75`), so no key could stay out of the process. Rejected.
 - **connectedhomeip's index at CSRRequest**: reserving the AddNOC fabric's
   index ahead would reach into the index counter. Rejected.
 - **Removing the key fields from the store**: a database format break for

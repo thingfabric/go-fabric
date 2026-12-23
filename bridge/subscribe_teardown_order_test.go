@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -15,12 +15,12 @@ import (
 )
 
 // TestRefusedSubscribeTearsDownFirst pins the order of matter.js
-// InteractionServer.handleSubscribeRequest at effbe2151 (F-db021da0-14,
-// review II R2-P2-sess-04): the path count is checked first (:645-651), then
-// a KeepSubscriptions=false request cancels the peer's subscriptions
-// (:657-675), and only then is a request naming no path (:677-682) or an
-// illegal one (validateReadPaths, :709) refused. So the last two cost the
-// peer its subscriptions; a request over the path ceiling does not.
+// InteractionServer.handleSubscribeRequest at effbe2151: the path count is
+// checked first (:645-651), then a KeepSubscriptions=false request cancels
+// the peer's subscriptions (:657-675), and only then is a request naming no
+// path (:677-682) or an illegal one (validateReadPaths, :709) refused. So
+// the last two cost the peer its subscriptions; a request over the path
+// ceiling does not.
 func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 	t.Parallel()
 	const (

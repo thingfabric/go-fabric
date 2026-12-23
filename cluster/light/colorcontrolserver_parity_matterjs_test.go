@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/color-control/ColorControlServerTest.ts
-// at 862ad75f: the case the register listed as missing that has a Go form —
+// at effbe2151: the case the register listed as missing that has a Go form —
 // StopMoveStep leaving a running colour loop and its remaining time alone.
 // The cyclic hue transition and the other stop cases are ported locally
 // (cluster/transition TestCyclicHueDownwards, TestStopMoveStepReportsZero,
@@ -44,7 +44,7 @@ const colorLoopActive uint8 = 1
 // deviceTypeExtendedColorLight is ExtendedColorLight (0x010D).
 const deviceTypeExtendedColorLight uint16 = 0x010D
 
-// colorNode is setup() (ColorControlServerTest.ts:109-150): a started
+// colorNode is setup() (ColorControlServerTest.ts:1121-1162): a started
 // fabrictest device serving the light, and the RemainingTime reports.
 type colorNode struct {
 	site *fabrictest.Site

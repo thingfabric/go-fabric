@@ -14,7 +14,7 @@ import (
 )
 
 // TestChipToolPairingOnNetworkLong is the ship-blocker: chip-tool
-// MUST be able to commission the bridge end-to-end via PASE +
+// must be able to commission the bridge end-to-end via PASE +
 // CASE. The test runs `chip-tool pairing onnetwork-long` with a
 // pre-known passcode against a locally-booted bridge instance.
 //

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -25,7 +25,7 @@ import (
 // whichever of AttachRootClusters and AttachCommissioningWindow ran first,
 // so the next OpenCommissioningWindow is not answered BUSY. matter.js
 // DeviceCommissioner ends commissioning on failsafeContext.commissioned
-// (DeviceCommissioner.ts:160); TC-CADMIN-1.3 step 9 opens a window right
+// (DeviceCommissioner.ts:164); TC-CADMIN-1.3 step 9 opens a window right
 // after a commissioning through one.
 func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 	t.Parallel()

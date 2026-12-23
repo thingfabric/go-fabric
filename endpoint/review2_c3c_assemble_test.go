@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// TestAssembleRefusesAnEmptySpec (R2-C2-err-0453, decision 528): a bridged
-// spec with no Source, no Measurement and no PowerSource serves no cluster —
-// not even a Descriptor — yet would be listed in the PartsList. The
-// assembly refuses it, naming the key.
+// TestAssembleRefusesAnEmptySpec: a bridged spec with no Source, no
+// Measurement and no PowerSource serves no cluster — not even a Descriptor —
+// yet would be listed in the PartsList. The assembly refuses it, naming the
+// key.
 func TestAssembleRefusesAnEmptySpec(t *testing.T) {
 	t.Parallel()
 	empty := Spec{StableKey: StringKey("empty-spec"), DeviceType: 0x0100, FriendlyName: "e"}

@@ -21,7 +21,7 @@ import (
 
 // driftWindow is how far, in lines either side of the cited range, a name
 // the citing sentence gives may stand before the citation counts as
-// drifted (concept v4 §A.2 step 3).
+// drifted.
 const driftWindow = 15
 
 // treeRoots are the matter.js source roots a citation may name: the
@@ -30,7 +30,7 @@ const driftWindow = 15
 // nothing and only widens the basename space.
 var treeRoots = []string{"examples", "packages", "support"}
 
-// Resolution rules (concept v4 §A.2 step 2).
+// Resolution rules.
 const (
 	ruleExact    = "exact"    // a path from a tree root (packages/…), as written
 	ruleSuffix   = "suffix"   // a partial path, a unique suffix of the tree
@@ -148,7 +148,7 @@ func (t *gitTree) content(p string) ([]string, error) {
 		// The path is in the tree's listing (resolve reads ls-tree), so a
 		// blob that cannot be read is the clone's failure — a lazy fetch
 		// of CI's blobless clone that did not complete — never "file not
-		// found" (R2-P6-err-2812).
+		// found".
 		return nil, fmt.Errorf("%w: %s at %s: %w", errEnv, p, t.sha, err)
 	}
 	lines := strings.Split(string(data), "\n")
@@ -389,7 +389,7 @@ type result struct {
 	edge string
 }
 
-// check checks one citation against t (concept v4 §A.2 step 3).
+// check checks one citation against t.
 func check(t tree, c citation) result {
 	r := result{cite: c}
 	resolved, rule, cands := resolve(t, c.Path)

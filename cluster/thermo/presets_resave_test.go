@@ -38,12 +38,12 @@ func (m *failOncePresetStore) SavePresets(_ context.Context, presets, active []b
 	return nil
 }
 
-// TestClearedActivePresetReachesTheStoreAfterAFailedSave
-// (R3-store-3253): a direct setpoint change ends the active preset in
-// memory even when the PresetStore refuses that save; the next direct
-// change saves the pair again, so the store does not keep the ended
-// handle and a restart does not bring the preset back. Before the fix the
-// next change found no active preset and saved nothing.
+// TestClearedActivePresetReachesTheStoreAfterAFailedSave: a direct
+// setpoint change ends the active preset in memory even when the
+// PresetStore refuses that save; the next direct change saves the pair
+// again, so the store does not keep the ended handle and a restart does
+// not bring the preset back. Before the fix the next change found no
+// active preset and saved nothing.
 func TestClearedActivePresetReachesTheStoreAfterAFailedSave(t *testing.T) {
 	t.Parallel()
 	ps := &failOncePresetStore{}

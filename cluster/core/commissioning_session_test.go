@@ -41,13 +41,12 @@ func (s *recordingSession) calls() (adopted []datatype.FabricIndex, closes int) 
 	return append([]datatype.FabricIndex(nil), s.adopted...), s.closes
 }
 
-// TestCommissioningServersCallTheSessionOwner (#131): the root's
-// commissioning servers reach the session's owner themselves, not the
-// dispatcher through their responses — OperationalCredentials moves the
-// session onto the fabric a successful AddNOC installed through the
-// command's context (contract.CommissioningSession), GeneralCommissioning
-// clears the PASE sessions when a CommissioningComplete succeeds through
-// the closer it was wired with (contract.GeneralCommissioningServer), and
+// TestCommissioningServersCallTheSessionOwner: the root's commissioning servers reach
+// the session's owner themselves, not the dispatcher through their responses —
+// OperationalCredentials moves the session onto the fabric a successful AddNOC
+// installed through the command's context (contract.CommissioningSession),
+// GeneralCommissioning clears the PASE sessions when a CommissioningComplete succeeds
+// through the closer it was wired with (contract.GeneralCommissioningServer), and
 // neither calls for a command that fails: a refused CommissioningComplete (over PASE,
 // without a fail-safe, a failed commit) leaves the commissioning channel
 // alone.

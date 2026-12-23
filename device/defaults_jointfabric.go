@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The kit's Joint Fabric servers (cluster/jointfabric, brief 26-D): the
+// The kit's Joint Fabric servers (cluster/jointfabric): the
 // JointFabricAdministrator device type (0x0130, matter.js's
 // endpoints/joint-fabric-administrator.ts) mandates both clusters, and
 // each is the module's server once its declaration carries its port —
@@ -45,7 +45,7 @@ func newJointFabricDatastoreServer(b defaultBuild) (contract.ClusterServer, erro
 // JointFabricAdministrator server ([jointfabric.NewAdministrator]) on the
 // declared AdministratorPort, CommissionerReach and TrustAnchors; Initial's
 // AdministratorFabricIndex is set on it. Without TrustAnchors the Vendor
-// ID Verification fails closed (owner decisions 190 and 235).
+// ID Verification fails closed.
 func newJointFabricAdministratorServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(jfadef.Declare)
 	if d.AdministratorPort == nil {

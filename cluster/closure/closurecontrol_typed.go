@@ -103,7 +103,7 @@ func (s *ControlServer) SetAttributes(ctx context.Context, patch specserver.Patc
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	if setPos {

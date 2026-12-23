@@ -346,7 +346,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// enhancements, as matter.js sends it
 		// (packages/protocol/src/protocol/MessageExchange.ts:748 at
 		// effbe2151, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
-		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
+		// before it reached here (bridge/privacy.go refuseUnicastPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
 		// MessageCodec.ts:252-255).
 		Control:      requestHdr.Control,
@@ -356,7 +356,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// Mirror node-id routing: peer is ALWAYS the destination, we
 	// (the bridge) are the source. chip-tool's commissioner sets
 	// HasSourceNodeID=true on inbound PASE messages with a random
-	// non-zero ephemeral NodeID; the bridge's reply MUST echo it as
+	// non-zero ephemeral NodeID; the bridge's reply must echo it as
 	// DestNodeID with DestSize=DestNodeID, otherwise chip-tool drops
 	// the datagram with "malformed unsecure packet with source
 	// 0x...0 destination 0x...0". Per Matter §4.13.2.1.
@@ -393,8 +393,8 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 //
 // It writes each value on rd's own encoder, as it is. A value of a type
 // the writer does not know answers FAILURE for its path here too: the
-// encoder rewinds to the report and writes the status in its place (E6).
-// A value whose own encoder fails — a panic, a container left open, other
+// encoder rewinds to the report and writes the status in its place. A
+// value whose own encoder fails — a panic, a container left open, other
 // than one element — is not contained here. The bridge's reports go out
 // through its chunker, which resolves every value once in isolation and
 // answers a failing one FAILURE for its path (#625); a caller that builds
@@ -417,11 +417,10 @@ func EncodeReportData(rd im.ReportData) ([]byte, error) {
 // a bit of headroom leaves ~1100 B for the encoded ReportData. This is
 // a soft target, not the wire's hard ceiling — [udp.MaxDatagramSize]
 // (2048 B) is the hard limit [udp.Listener.Send] enforces; see
-// [reportChunkHardCap] for the entries this budget alone cannot
-// bound. Apple Home commissioner reads (PartsList, ServerList,
-// FeatureMap, …) routinely breach this budget by an order of
-// magnitude, so the read handler now splits oversized reports into
-// multiple chunks via [chunkReportData].
+// [reportChunkHardCap] for the entries this budget alone cannot bound. A
+// wildcard read of a bridge (PartsList, ServerList, FeatureMap, … of every
+// endpoint) is far beyond this budget, so the read handler splits oversized
+// reports into multiple chunks via [chunkReportData].
 const reportChunkPayloadBudget = 1100
 
 // reportChunkHardCap is the absolute ceiling a single AttributeReport
@@ -630,9 +629,9 @@ func EncodeSubscribeResponse(sr im.SubscribeResponse) ([]byte, error) {
 // EncodesAttributeValue reports whether the bridge's attribute writer has an
 // encoding for a Go value a cluster server returns from MatterRead. A
 // value of a type the writer does not know is [im.ErrUnencodableValue] and
-// its path answers FAILURE (E6), which a guard over a fleet's servers
-// catches before a controller does; a nil value, and any value written
-// as TLV null, encodes as null by design and reports false too.
+// its path answers FAILURE, which a guard over a fleet's servers catches
+// before a controller does; a nil value, and any value written as TLV null,
+// encodes as null by design and reports false too.
 func EncodesAttributeValue(v any) bool {
 	if v == nil {
 		return false
@@ -649,7 +648,7 @@ func EncodesAttributeValue(v any) bool {
 // wire: one anonymous TLV element — the Data of an AttributeDataIB or an
 // EventDataIB. A nil value is TLV null, as on the wire; a value of a type
 // the writer does not know is an error wrapping [im.ErrUnencodableValue],
-// and answers FAILURE for its path in a report (E6).
+// and answers FAILURE for its path in a report.
 //
 // The value is encoded as a report encodes it: once, on an encoder of its
 // own, under a recover. An encoder that panics, leaves a container open,
@@ -673,8 +672,8 @@ func AttributeValueTLV(v any) ([]byte, error) {
 //
 // It has no encoder of its own for a cluster's value: a server serves the
 // generated type. TestValueWriterCaseSamples holds it to that, and the reference
-// daemon's TestValueWriterCasesOfTheFleet records which case each attribute takes
-// (review finding #26).
+// daemon's TestValueWriterCasesOfTheFleet records which case each attribute
+// takes.
 func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
 		// A nil pointer is a null value too: a server answering a
@@ -704,7 +703,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
 // into [im.InvokeResponse.MarshalTLV]. A response value returned by
 // [contract.ClusterServer.MatterInvoke] encodes itself ([spec.Encodable]:
-// every generated response payload and every cluster/core response, #121).
+// every generated response payload and every cluster/core response).
 // Commands without response fields (the status-only OnOff / LevelControl /
 // etc. clusters) emit an empty Structure — chip-tool's IM decoder accepts
 // that for status-only command IDs.

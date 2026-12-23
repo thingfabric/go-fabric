@@ -36,9 +36,9 @@ func (h *cancelAwareHost) OnMatterValueChanged(cb func(context.Context)) func() 
 }
 
 // TestCancelledHostNotificationKeepsCurrentLevel: a host notification is a
-// host call (concept v15 invariant I) — its cancellation does not reach
-// the server's read of CurrentLevel, so a notification under a cancelled
-// ctx does not store CurrentLevel as unknown (review #811 HIGH-1).
+// host call — its cancellation does not reach the server's read of
+// CurrentLevel, so a notification under a cancelled ctx does not store
+// CurrentLevel as unknown.
 func TestCancelledHostNotificationKeepsCurrentLevel(t *testing.T) {
 	t.Parallel()
 	host := &cancelAwareHost{fakeHost: observedHost()}
@@ -69,7 +69,7 @@ func TestCancelledHostNotificationKeepsCurrentLevel(t *testing.T) {
 // TestCancelledDeviceNotificationPaysTheOwedOff: the device's notification
 // is a host call too — a NativeSource that owes a switch-off pays it when
 // the device reports the minimum under a cancelled ctx, not only at the
-// ramp's deadline (review #811 HIGH-1, Fable's second site).
+// ramp's deadline.
 func TestCancelledDeviceNotificationPaysTheOwedOff(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

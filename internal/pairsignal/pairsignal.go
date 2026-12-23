@@ -15,10 +15,8 @@
 //
 // The events carry the cause where a producer has it and the shared path
 // after it drops it: the reason a commissioning window closed and the
-// cause a fail-safe ended are known only at the caller (concept v14
-// §D.2, notes/reads/2026-12-14-fact-pairing-report-node.md §1.1, §1.4).
-// An event never carries a secret: no PASE or CASE payload, no
-// credential, no verifier.
+// cause a fail-safe ended are known only at the caller. An event never
+// carries a secret: no PASE or CASE payload, no credential, no verifier.
 package pairsignal
 
 import (
@@ -86,8 +84,7 @@ const (
 	// SegmentSize).
 	BTP Kind = "btp"
 
-	// The reachability signals (notes/reads/2026-12-14-fact-reachability-report.md
-	// §1.1, §2.1).
+	// The reachability signals.
 
 	// Sigma1Resolved: the CASE responder resolved the Sigma1 from Peer to
 	// FabricIndex (its destination identifier named that fabric); the
@@ -117,8 +114,7 @@ const (
 	// withdrawn (Cause "published", "withdrawn").
 	DNSSD Kind = "dns-sd"
 
-	// The composition and command signals (notes/reads/2026-12-14-fact-composition-command-report.md
-	// §A.4, §B.1).
+	// The composition and command signals.
 
 	// Interaction: an element of an Invoke or Write was answered (Op
 	// [OpInvoke] or [OpWrite]; Endpoint, Cluster, Element the command or
@@ -137,11 +133,10 @@ const (
 	// concretely (Op, FabricIndex, PeerNodeID, SessionID).
 	EndpointsNamed Kind = "endpoints-named"
 
-	// The OTA signals (notes/reads/2026-12-14-fact-ota-camera-report.md
-	// §A, §D.4), of both roles: the provider's answers with the reason
-	// beside each status, the controller's update manager's reasons and
-	// lookups, and the requestor's own steps. They never carry the update
-	// token, only its length and fingerprint.
+	// The OTA signals, of both roles: the provider's answers with the
+	// reason beside each status, the controller's update manager's reasons
+	// and lookups, and the requestor's own steps. They never carry the
+	// update token, only its length and fingerprint.
 
 	// OTAQuery: a provider answered a QueryImage (FabricIndex, PeerNodeID
 	// the requestor; Status the answer's StatusEnum, Seconds its
@@ -274,12 +269,11 @@ type Target struct {
 	Expect    string
 }
 
-// The causes a fail-safe ends with (concept v14 §D.2; the entry points of
-// the fact note §1.4). FailSafeFabricRemoved is this module's own cause:
-// connectedhomeip leaves the fail-safe alone when a fabric is removed.
-// FailSafeSessionClosed is the peer's CloseSession on the PASE session the
-// fail-safe was armed over, which also arrives as [PeerClosedSession]
-// just before.
+// The causes a fail-safe ends with. FailSafeFabricRemoved is this module's
+// own cause: connectedhomeip leaves the fail-safe alone when a fabric is
+// removed. FailSafeSessionClosed is the peer's CloseSession on the PASE
+// session the fail-safe was armed over, which also arrives as
+// [PeerClosedSession] just before.
 const (
 	FailSafeTimer         = "timer-expired"
 	FailSafeCumulative    = "max-cumulative"

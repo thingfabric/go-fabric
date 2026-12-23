@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 // Package secure_test exercises the public surface of the sigma sub-package
 // against the CASE rules of matter.js.
@@ -241,8 +241,8 @@ func TestParityMatterJS_CasePairing_DestinationID_Deterministic(t *testing.T) {
 // off-curve ephemeral public key in Sigma1 returns ErrInvalidPoint. Pins
 // the eph-key validation path in the responder.
 //
-// Source-Origin: derived invariant from the eph-key validation path in
-// matter.js packages/protocol/src/session/case/CaseServer.ts onSigma1.
+// Source-Origin: derived invariant; matter.js uses the peer's key in
+// packages/protocol/src/session/case/CaseServer.ts:231-251 (#generateSigma2).
 func TestParityMatterJS_CasePairing_Sigma1_BadEphPoint(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -289,9 +289,6 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 // concurrent ProcessSigma1 calls with identical bytes return the same Sigma2.
 // Apple iOS sends Sigma1 as multicast on every interface; the responder must
 // cache the first-computed Sigma2 and replay it byte-for-byte on duplicates.
-//
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:onSigma1
-// (idempotent cached Sigma2 reply on duplicate Sigma1).
 func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -336,9 +333,6 @@ func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 // Sigma3 (Apple MRP retransmit) is accepted after the session is finished:
 // the first step returns the session, the duplicate
 // sigma.ErrSigma3Retransmitted and none.
-//
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:onSigma3
-// (idempotent Sigma3 re-ack on duplicate).
 func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -413,10 +407,9 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // which is wrong for a bridge that wants longer idle intervals.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:275-281
-// at effbe2151
-// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`)
-// and chip CASESession.cpp:91, :1383-1384 at 043d5633 (context tag 5,
-// kResponderSessionParams).
+// at effbe2151 (`sendSigma2({ ..., responderSessionParams:
+// this.#sessions.sessionParameters })`) and chip CASESession.cpp:91, :1383-1384
+// at 043d5633 (context tag 5, kResponderSessionParams).
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)

@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
 )
 
 // TestControllerNamesAnUnfinishedDecommission: a controller closed while a
@@ -21,6 +23,8 @@ func TestControllerNamesAnUnfinishedDecommission(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	dev := site.AddDevice(fabrictest.Topology{})
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
+	rec := tracetest.New(t)
+	cfg.Tracer = rec
 	run := func(fn func(ctx context.Context) error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -40,9 +44,14 @@ func TestControllerNamesAnUnfinishedDecommission(t *testing.T) {
 		t.Fatal("a paired node is unfinished")
 	}
 	site.Net().Filter(func(d fabrictest.Datagram) bool { return !d.To.IP.Equal(dev.Addr().IP) || d.To.Port != dev.Addr().Port })
+	invokes := len(rec.Named(contract.SpanIMInvoke))
 	reg, ended := first.Registry(), make(chan struct{})
 	go func() { _ = reg.Decommission(context.Background(), n); close(ended) }()
-	if err := site.Eventually(t.Context(), "the decommission under way", n.DecommissionUnfinished); err != nil {
+	// Not n.DecommissionUnfinished: the node says so while its note is being
+	// stored, before the command goes out, and a controller closed then has
+	// told the device nothing (client.TestClosedBeforeTheDeviceIsTold).
+	told := func() bool { return len(rec.Named(contract.SpanIMInvoke)) > invokes }
+	if err := site.Eventually(t.Context(), "RemoveFabric under way", told); err != nil {
 		t.Fatal(err)
 	}
 	run(first.Close)

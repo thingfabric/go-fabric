@@ -51,8 +51,8 @@ func (s *bindingStore) stored() []bindingdef.TargetStruct {
 }
 
 // config persists through s; the node's fabric list holds fabrics 1 to 4
-// (a persisted Binding takes a request's write only for a listed fabric,
-// R2-P6-store-1010).
+// (a persisted Binding takes a request's write only for a listed
+// fabric).
 func (s *bindingStore) config() core.BindingConfig {
 	return core.BindingConfig{Load: s.load, Save: s.save, Fabrics: fabricList{1, 2, 3, 4}}
 }

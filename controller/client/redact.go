@@ -17,8 +17,8 @@ import (
 // a host does not ask for: fmt under every verb, a log record of either
 // slog handler and encoding/json render them as "redacted". The fields
 // stay what they are — a host that shows a window's codes, or keeps a
-// registration's key, reads the field (review II, R2-P6-api-2312; a
-// SecretCode and an InventoryEntry are redacted the same way).
+// registration's key, reads the field (a SecretCode and an
+// InventoryEntry are redacted the same way).
 
 // redactedOr is redacted for a secret that is present, "" for none.
 func redactedOr(present bool) string {

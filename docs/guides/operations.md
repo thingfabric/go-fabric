@@ -124,8 +124,8 @@ so a central that never starts PASE, or idles after a failed attempt,
 does not hold the one place.
 
 `ble/bluez` speaks BlueZ's D-Bus API and shares the adapter with
-bluetoothd. It needs the system-bus rights its central needs (the
-`bluetooth` group on most distributions) and an adapter that is powered on.
+bluetoothd. It needs the system-bus rights its central needs
+([README](../../ble/bluez/README.md), "Rights") and an adapter that is powered on.
 The reference daemon has no BLE flag: `examples/ble-wifi-light` is the
 example node with BLE and Wi-Fi.
 

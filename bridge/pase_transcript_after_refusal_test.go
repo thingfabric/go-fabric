@@ -20,11 +20,10 @@ import (
 // transcript the adapter captured for it goes with it. A Pake1 that
 // follows on the same exchange, without a new PBKDFParamRequest, reaches
 // no verifier and is answered with no Pake2: the router drops that Pake1,
-// as the handshake no longer holds the claim (resolvePaseContinuation;
-// R2-P5 Fable F3). A further PBKDFParamRequest of the
-// handshake ends the pairing at the router, counted, before it reaches the
-// adapter (TestRepeatedPBKDFParamRequestEndsThePairing, review II
-// R2-P6-sec-0304).
+// as the handshake no longer holds the claim (resolvePaseContinuation). A
+// further PBKDFParamRequest of the handshake ends the pairing at the
+// router, counted, before it reaches the adapter
+// (TestRepeatedPBKDFParamRequestEndsThePairing).
 func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 	t.Parallel()
 	prover, err := spake2.NewProver(20202021, failureCountTestSalt(), failureCountTestIterations, nil, nil, nil)
@@ -86,7 +85,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 // TestPaseConfirmedPake3EndsTheTranscript: a confirmed Pake3 ends the
 // handshake as a refusal does — the PBKDFParamRequest/Response transcript
 // it captured is dropped with the verifier, so a later Pake1 on the
-// adapter has no context to run against (R2-P5 Fable F6).
+// adapter has no context to run against.
 func TestPaseConfirmedPake3EndsTheTranscript(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)

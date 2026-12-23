@@ -49,12 +49,12 @@ func dropAdmin(f uint8) store.ACLEntry {
 	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1000 + uint64(f)}}
 }
 
-// TestAccessControlFabricDropReportsWhatShrank (R4-par-4051): a fabric's
-// removal that takes its Acl rows (the store's cascade) or its Extension
-// entry out of the attributes advances the DataVersion once and reports
-// the attributes that shrank; a drop that removes nothing — a second drop,
-// the drop at a new fabric's index whose rows the store holds, an index
-// never held — moves and reports nothing.
+// TestAccessControlFabricDropReportsWhatShrank: a fabric's removal that
+// takes its Acl rows (the store's cascade) or its Extension entry out of
+// the attributes advances the DataVersion once and reports the attributes
+// that shrank; a drop that removes nothing — a second drop, the drop at a
+// new fabric's index whose rows the store holds, an index never held —
+// moves and reports nothing.
 func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

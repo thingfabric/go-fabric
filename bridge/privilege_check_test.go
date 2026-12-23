@@ -67,11 +67,11 @@ func serves(b *bridge.Bridge, ep datatype.EndpointNumber, id datatype.ClusterID)
 	return false
 }
 
-// TestHostServerSetsRefuseNonRequirementPrivilege (F-db91886c-15): the
-// server sets a host mounts past the assembler — the root's and the
-// Aggregator's (node.Config.RootServers and AggregatorServers reach them)
-// and the endpoints of a host snapshotter's own topology — are held to
-// the requirement levels as the assembly holds a host surface:
+// TestHostServerSetsRefuseNonRequirementPrivilege: the server sets a host
+// mounts past the assembler — the root's and the Aggregator's
+// (node.Config.RootServers and AggregatorServers reach them) and the
+// endpoints of a host snapshotter's own topology — are held to the
+// requirement levels as the assembly holds a host surface:
 // ErrPrivilegeNotRequirement, nothing attached, no topology installed.
 func TestHostServerSetsRefuseNonRequirementPrivilege(t *testing.T) {
 	t.Parallel()

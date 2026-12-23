@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -30,8 +30,8 @@ import (
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
 // ExchangeProvider.ts:123-165) names no peer address for a session without
-// a fabric, reports reachable, and the maximum
-// response time of the session; an exchange on a closed session fails.
+// a fabric, reports reachable, and the maximum response time of the session; an
+// exchange on a closed session fails.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -158,8 +158,8 @@ func TestPeerProvider(t *testing.T) {
 	}
 }
 
-// TestMaximumPeerResponseTimeCarriesLocalPad (W4-ctlim-07): with a local
-// MRP margin configured, the interaction's MaximumPeerResponseTime — the
+// TestMaximumPeerResponseTimeCarriesLocalPad: with a local MRP margin
+// configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
 // (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).

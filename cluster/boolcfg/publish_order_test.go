@@ -18,10 +18,10 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 )
 
-// TestPublishedAlarmsFollowTheServersState (R2-C2-conc-1551): a command
-// whose changes are still being told and a host setter meanwhile leave the
-// served value at the state's, not at the older one, and the listeners are
-// told in the order the changes were stored.
+// TestPublishedAlarmsFollowTheServersState: a command whose changes are
+// still being told and a host setter meanwhile leave the served value at
+// the state's, not at the older one, and the listeners are told in the
+// order the changes were stored.
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{

@@ -38,7 +38,7 @@ func closeSessionOnFirstAdd(m *subscription.Manager) {
 // TestSubscribeClosedBeforeItsTargetLeavesNoTarget: a subscription whose
 // session closes between its admission and the storing of its routing
 // target leaves no target behind — the close hook ran before the target
-// existed, and nothing would delete it later (review II, R2-P2-sess-07).
+// existed, and nothing would delete it later.
 func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -74,8 +74,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 }
 
 // TestReestablishClosedBeforeItsTargetLeavesNoTarget: the same for a
-// former subscription re-established after a restart (review II,
-// R2-P2-sess-07).
+// former subscription re-established after a restart.
 func TestReestablishClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

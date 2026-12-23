@@ -54,7 +54,7 @@ func clientNode(t *testing.T) *Node {
 
 // TestFabricRemovalDeletesTheClientPeers: a removed fabric's peers leave
 // the client stack's peer set with their resumption records; another
-// fabric's stay (review II, R2-P2-fabric-02).
+// fabric's stay.
 func TestFabricRemovalDeletesTheClientPeers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -85,7 +85,7 @@ func TestFabricRemovalDeletesTheClientPeers(t *testing.T) {
 
 // TestFabricUpdateForgetsTheClientResumptions: after UpdateNOC the
 // client stack forgets the fabric's resumption records and keeps its
-// peers, which connect again under the new NOC (R2-P2-fabric-02).
+// peers, which connect again under the new NOC.
 func TestFabricUpdateForgetsTheClientResumptions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

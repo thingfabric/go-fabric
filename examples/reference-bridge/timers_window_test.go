@@ -77,10 +77,10 @@ func installFifo(m *deviceMutex) *fifoLock {
 // handOff runs callback and then rearm, each queued on l, so that rearm
 // holds l right after callback's first critical section — the window
 // between a timer callback taking its generation and acting on it, when
-// it acts after releasing the lock it took under (R2-C2-conc-2602). l
-// hands itself to the front waiter on every Unlock: callback queues
-// first and rearm second while the test holds l, so the Unlock that ends
-// callback's first critical section hands l to rearm.
+// it acts after releasing the lock it took under. l hands itself to the
+// front waiter on every Unlock: callback queues first and rearm second
+// while the test holds l, so the Unlock that ends callback's first
+// critical section hands l to rearm.
 func handOff(l *fifoLock, callback, rearm func()) {
 	var wg sync.WaitGroup
 	l.Lock()
@@ -95,13 +95,13 @@ func handOff(l *fifoLock, callback, rearm func()) {
 // windowRounds is how often each test runs its interleaving.
 const windowRounds = 10
 
-// TestGarageReportsActUnderTheLockThatTookThem holds R2-C2-conc-2602 on
-// the garage, through its ClosureControl server: an arrival (a
-// calibration's end) that took its generation reports Stopped, and a
-// MoveTo (a Stop and a Calibrate) the server is invoking meanwhile must
-// still leave the new action's Moving (Calibrating) — whether the report
-// lands after the command, over the server's Moving, or while the drive
-// has the command, where the server keeps the drive's report.
+// TestGarageReportsActUnderTheLockThatTookThem, on the garage, through
+// its ClosureControl server: an arrival (a calibration's end) that took
+// its generation reports Stopped, and a MoveTo (a Stop and a Calibrate)
+// the server is invoking meanwhile must still leave the new action's
+// Moving (Calibrating) — whether the report lands after the command,
+// over the server's Moving, or while the drive has the command, where
+// the server keeps the drive's report.
 func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 	t.Parallel()
 	var travel, calibration heldTimers
@@ -157,9 +157,9 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 	}
 }
 
-// TestCameraRecordingEndActsUnderTheLockThatTookIt holds R2-C2-conc-2602
-// on the push transport: a recording's end that took its generation must
-// not end the recording a trigger re-armed meanwhile.
+// TestCameraRecordingEndActsUnderTheLockThatTookIt, on the push
+// transport: a recording's end that took its generation must not end the
+// recording a trigger re-armed meanwhile.
 func TestCameraRecordingEndActsUnderTheLockThatTookIt(t *testing.T) {
 	t.Parallel()
 	var lock *fifoLock

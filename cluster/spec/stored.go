@@ -20,7 +20,7 @@ import (
 // generated enum or bitmap) are narrowed to it; a string, []byte, struct
 // or list is returned as given. It is the conversion specserver.Server.MatterWrite
 // applies before its veto, for a self-held server that runs its veto
-// itself (R2-P6-api-1505).
+// itself.
 func Stored(t Type, v any) any { return stored(t, specbase.Underlying(v)) }
 
 // stored turns a checked value (uint64, int64, float64) into the Go type

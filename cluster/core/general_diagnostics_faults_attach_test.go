@@ -27,10 +27,9 @@ func (h *lateFaultHost) OnMatterValueChanged(cb func(context.Context)) func() {
 	return h.faultHost.OnMatterValueChanged(cb)
 }
 
-// TestGeneralDiagnosticsFaultsChangedWhileAttaching pins R2-P1-core-09: a
-// fault the host registers while the server attaches its Faults port — after the old
-// order's read, before its subscription — is served, not lost until the
-// host's next notification.
+// TestGeneralDiagnosticsFaultsChangedWhileAttaching: a fault the host registers
+// while the server attaches its Faults port — after the old order's read, before its
+// subscription — is served, not lost until the host's next notification.
 func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)

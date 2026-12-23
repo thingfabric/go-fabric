@@ -19,7 +19,7 @@ import (
 // at effbe2151: the index and one DER per key identifier), here one blob the
 // CertificateStore of controller/dcl writes whole. What it keeps is a cache of ledger
 // answers: a blob that does not parse is logged and read as nothing
-// stored, and the next update refetches (review II, R2-P6-store-1910).
+// stored, and the next update refetches.
 type Store interface {
 	// Load returns what Save last stored; nil and no error when nothing is.
 	Load(ctx context.Context) ([]byte, error)
@@ -68,7 +68,7 @@ func (f FileStore) Load(context.Context) ([]byte, error) {
 
 // Save implements [Store]. The temporary file is synced before the rename,
 // so a crash leaves the former file or the new one, not a short one
-// (review II, R2-P6-store-1910; as bdx.FileSink).
+// (as bdx.FileSink).
 func (f FileStore) Save(_ context.Context, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(f.Path), filepath.Base(f.Path)+".*")
 	if err != nil {

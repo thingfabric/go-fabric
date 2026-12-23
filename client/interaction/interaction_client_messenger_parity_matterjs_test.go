@@ -4,11 +4,12 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// at 862ad75f: the client messenger's read, subscribe and write
+// at effbe2151: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
-// trimming of DataVersionFilters is im's TestMessengerParity_*; the
-// abandonSubscription group and write chunking have no Go counterpart and
-// stay in the register's missing list.
+// trimming of DataVersionFilters is im's TestMessengerParity_*, the chunking of
+// a write TestInteractionClientMessengerWriteChunking; the abandonSubscription
+// group (:361-539) has no messenger-level counterpart and stays in the
+// register's missing list.
 
 import (
 	"bytes"
@@ -109,7 +110,7 @@ func TestInteractionClientMessengerRead(t *testing.T) {
 }
 
 // TestInteractionClientMessengerSubscribe ports "subscribes attributes"
-// (InteractionClientMessengerTest.ts:199-237): the request, the priming
+// (InteractionClientMessengerTest.ts:205-245): the request, the priming
 // report answered with Success, the subscribe response finalising it.
 func TestInteractionClientMessengerSubscribe(t *testing.T) {
 	t.Parallel()
@@ -159,9 +160,9 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 			t.Fatalf("subscription %d, %v", res.sub.ID(), res.sub.MaxInterval())
 		}
 		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
-		// effbe2151): every filter was sent, so the
-		// wildcard subscription primes compactly — an unacknowledged final
-		// report status closes it (ClientInteraction.ts:82-99).
+		// effbe2151): every filter was sent, so the wildcard subscription
+		// primes compactly — an unacknowledged final report status closes it
+		// (ClientInteraction.ts:82-99).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
 		select {
 		case <-res.sub.Done():
@@ -223,7 +224,7 @@ func icmRefused(t *testing.T, s *scripted, done <-chan writeResult) {
 }
 
 // TestInteractionClientMessengerWrites ports the "writes" group
-// (InteractionClientMessengerTest.ts:532-802) for a write that fits one
+// (InteractionClientMessengerTest.ts:541-958) for a write that fits one
 // message and the writes refused before anything is sent; the chunking
 // cases are TestInteractionClientMessengerWriteChunking
 // (write_chunk_parity_matterjs_test.go).

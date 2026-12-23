@@ -163,8 +163,7 @@ func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *spe
 // the generated server holds it to the definition's constraints — the
 // carbon levels' enum and at most 56 entries — but not to
 // SetCurrentConditions' period rule: an entry whose PeriodEnd is not after
-// its PeriodStart, and entries out of order, are stored (review II,
-// R2-P6-wire-1613, kept as chip's).
+// its PeriodStart, and entries out of order, are stored (kept as chip's).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -236,10 +235,10 @@ func (s *GridConditionsServer) set(ctx context.Context, tx *specserver.Tx, attrI
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] GridConditionsServer wraps, whose lifecycle a type assertion on GridConditionsServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *GridConditionsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] GridConditionsServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *GridConditionsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

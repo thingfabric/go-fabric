@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -83,8 +83,8 @@ func (s *savedOrderStore) saved() []uint32 {
 }
 
 // awaitSaved waits with settle until the store holds exactly want in that
-// order; the failure names what it held. F-b25ed960-C7, closed in #654:
-// the wall-clock wait this replaced timed out three times in CI
+// order; the failure names what it held. The wall-clock wait this
+// replaced (#654) timed out three times in CI
 // (TestReestablishStopsWithTheBridge) and never locally; it settles on
 // bubble time now.
 func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
@@ -127,8 +127,7 @@ func subscribeAgainOverCASE(t *testing.T, ctrl *fakeController) uint32 {
 // left by a session that closed while the node ran — cannot end the
 // peer's loop before its live subscription was tried. Mirrors matter.js
 // SubscriptionsServer.ts:323-325 at effbe2151 (`peerSubscriptions.reverse()`)
-// and :356-360 (InvalidSubscription ends the peer's loop). Review II,
-// R2-P2-sess-01.
+// and :356-360 (InvalidSubscription ends the peer's loop).
 func TestReestablishTriesTheNewestFirst(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -185,7 +184,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 // put back into creation order afterwards, which the next restart's
 // newest-first walk depends on. Mirrors matter.js
 // SubscriptionsServer.#restoreCreationOrder (SubscriptionsServer.ts:193-204,
-// called at :371, at effbe2151). Review II, R2-P2-sess-01.
+// called at :371, at effbe2151).
 func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -248,16 +247,16 @@ func (h *parkFirstSubscribe) Handle(_ context.Context, r slog.Record) error {
 func (h *parkFirstSubscribe) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *parkFirstSubscribe) WithGroup(string) slog.Handler      { return h }
 
-// TestPersistedOrderIsTheActivationOrder (review II P3b-R, candidate 3):
-// a peer's subscriptions are recorded in the order they were activated,
-// whichever handler reaches the store first. A's handler is held between
-// its activation and its record (on its debug log line, which sits
-// there); B subscribes meanwhile on the same session — its handler runs
-// on a goroutine of its own, A's having left the session's order — and
-// its record writes A first. Before, B's handler recorded B alone and A
-// followed once released: [B, A], the reverse of the creation order the
-// newest-first re-establishment rests on. Mirrors matter.js, which
-// appends on ServerSubscription.activate in emission order
+// TestPersistedOrderIsTheActivationOrder: a peer's subscriptions are
+// recorded in the order they were activated, whichever handler reaches
+// the store first. A's handler is held between its activation and its
+// record (on its debug log line, which sits there); B subscribes
+// meanwhile on the same session — its handler runs on a goroutine of its
+// own, A's having left the session's order — and its record writes A
+// first. Before, B's handler recorded B alone and A followed once
+// released: [B, A], the reverse of the creation order the newest-first
+// re-establishment rests on. Mirrors matter.js, which appends on
+// ServerSubscription.activate in emission order
 // (ServerSubscription.ts:425, SubscriptionsServer.ts:55, :134-166,
 // Reactors.ts:173-175, :276-289, :359-371 at effbe2151).
 func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
@@ -302,11 +301,10 @@ func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 	})
 }
 
-// TestReestablishStopsWithTheBridge (review II, Fable read 5b-write F4): a
-// bridge stopped while a former subscription's priming report waits for
-// its first chunk's answer sends no chunk of the peer's remaining
-// records — the wait ends with the bridge's handler context and the
-// peer's loop ends with it.
+// TestReestablishStopsWithTheBridge: a bridge stopped while a former
+// subscription's priming report waits for its first chunk's answer sends
+// no chunk of the peer's remaining records — the wait ends with the
+// bridge's handler context and the peer's loop ends with it.
 func TestReestablishStopsWithTheBridge(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

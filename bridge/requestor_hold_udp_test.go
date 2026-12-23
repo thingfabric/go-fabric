@@ -42,8 +42,7 @@ func (*offerCountingPort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.
 // before the requestor sees it — also while the host holds the peer's
 // unknown signals. A held signal, and with it a reliable message whose
 // response waits for a registration, exists only over TCP, where MRP does
-// not run; no standalone acknowledgement of a held Invoke is owed on UDP
-// (P1-G repair, Fable finding F4).
+// not run; no standalone acknowledgement of a held Invoke is owed on UDP.
 func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -58,8 +58,8 @@ func controllerOnClientSession(t *testing.T, edits ...func(*node.Config)) (site 
 	// controller learns it from their CloseSession. Wait until the
 	// controller's peer holds no open session but those the device's
 	// client stack opened, so no command below can pick a session the
-	// device already closed (R2-P6-test-3106, N6a-flake-3; a hardening,
-	// the stale window was not seen in 120 probe runs).
+	// device already closed (a hardening, the stale window was not seen in
+	// 120 probe runs).
 	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
 		opened := map[datatype.SessionID]bool{}
 		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {
@@ -159,8 +159,8 @@ func TestRollbackOnAClientSessionGetsItsResponse(t *testing.T) {
 // TestCommandOnAClientSessionGetsItsResponse: a RemoveFabric and an
 // UpdateNOC the controller sends on the session the device's client stack
 // opened run command → hook → sweep on the device and are answered there;
-// the session closes once the response is out (review II, Fable R2-1 and
-// R3-2; matter.js closes the invoking session after its exchange).
+// the session closes once the response is out (matter.js closes the
+// invoking session after its exchange).
 func TestCommandOnAClientSessionGetsItsResponse(t *testing.T) {
 	t.Run("RemoveFabric", func(t *testing.T) {
 		_, p, ctlAddr := controllerOnClientSession(t)

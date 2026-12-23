@@ -70,10 +70,10 @@ func TestNew_RejectsNilSnapshotter(t *testing.T) {
 	}
 }
 
-// TestNew_ZeroConfigIsValid pins review 2026-11 W2-api-02: the bridge
-// carries no node identity — VendorID, ProductID and NodeLabel are the root
-// BasicInformation server's, the discriminator the commissioning window's —
-// so a zero Config is accepted.
+// TestNew_ZeroConfigIsValid: the bridge carries no node identity —
+// VendorID, ProductID and NodeLabel are the root BasicInformation server's,
+// the discriminator the commissioning window's — so a zero Config is
+// accepted.
 func TestNew_ZeroConfigIsValid(t *testing.T) {
 	t.Parallel()
 	if _, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{}, nil); err != nil {

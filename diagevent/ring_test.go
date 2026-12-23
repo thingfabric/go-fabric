@@ -188,9 +188,9 @@ func TestObserve(t *testing.T) {
 }
 
 // TestRecordKeepsItsOwnDetail: the ring's entry does not share the
-// caller's Detail map (review II, W2-conc-13). Before, Record stored the
-// map by reference, so a caller that reused or changed it after the call
-// rewrote the recorded event — and raced a reader of Snapshot.
+// caller's Detail map. Before, Record stored the map by reference, so a
+// caller that reused or changed it after the call rewrote the recorded
+// event — and raced a reader of Snapshot.
 func TestRecordKeepsItsOwnDetail(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)
@@ -252,11 +252,10 @@ func TestDetailKeysAreTheirNames(t *testing.T) {
 	}
 }
 
-// TestForgetFabricRemovesOnlyThatIndex (R3-sec-3403, decision 578): the
-// removed fabric's index leaves every held event that names it; the
-// events stay, with their other details, and another fabric's index and
-// an event without one are untouched. Index 0 and a nil ring change
-// nothing.
+// TestForgetFabricRemovesOnlyThatIndex: the removed fabric's index
+// leaves every held event that names it; the events stay, with their
+// other details, and another fabric's index and an event without one
+// are untouched. Index 0 and a nil ring change nothing.
 func TestForgetFabricRemovesOnlyThatIndex(t *testing.T) {
 	t.Parallel()
 	r := NewRing(4)

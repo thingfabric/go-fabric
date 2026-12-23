@@ -3,15 +3,15 @@
 
 package main
 
-// The host ports of the Joint Fabric servers (brief 26-D): the
-// Datastore's sync to the member nodes and its persistence, the
-// Administrator's ICAC CSR and its reach back to the commissioner that
-// announces itself. cluster/jointfabric names each by alias. The module
-// holds the tables, the refresh, the commands' rules and the trust
-// verification; the host's admin application reaches the nodes and holds
-// the administrator key.
+// The host ports of the Joint Fabric servers: the Datastore's sync to
+// the member nodes and its persistence, the Administrator's ICAC CSR and
+// its reach back to the commissioner that announces itself.
+// cluster/jointfabric names each by alias. The module holds the tables,
+// the refresh, the commands' rules and the trust verification; the
+// host's admin application reaches the nodes and holds the administrator
+// key.
 var jointFabricPorts = map[string]portSet{
-	"JointFabricDatastore": {ports: []portDecl{{
+	"JointFabricDatastore": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "DatastoreSync",
 		doc: []string{
 			"DatastoreSync carries the datastore's entries to the member nodes",
@@ -34,7 +34,7 @@ var jointFabricPorts = map[string]portSet{
 			"node's entries have no list id, so the datastore reads the list,",
 			"edits one entry in by its value and writes the list back; the",
 			"delegate's writes of one binding and of one ACL entry",
-			"(JointFabricDatastore.h:337-391 at 043d5633) have no counterpart",
+			"(JointFabricDatastore.h:336-342, :370-376 at 043d5633) have no counterpart",
 			"here. A fetched entry needs no list id and goes back as fetched.",
 			"",
 			"An error is recorded on the entry as CommitFailed: the FailureCode is",
@@ -66,7 +66,8 @@ var jointFabricPorts = map[string]portSet{
 			"DatastoreStore persists the datastore's tables as one settings",
 			"record under the device's StableKey; the node's store",
 			"(node.Node.Store) is one. Without one the tables stay in memory, as",
-			"connectedhomeip keeps them (JointFabricDatastore.h:885-893 at",
+			"connectedhomeip keeps all but the node list, which it stores",
+			"(JointFabricDatastore.h:884-893, JointFabricDatastore.cpp:216-227 at",
 			"043d5633).",
 		},
 		field: "Store",
@@ -75,7 +76,7 @@ var jointFabricPorts = map[string]portSet{
 			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
 	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
-	"JointFabricAdministrator": {ports: []portDecl{{
+	"JointFabricAdministrator": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "AdministratorPort",
 		doc: []string{
 			"AdministratorPort is the administrator application's key: IcacCsr",
@@ -116,8 +117,8 @@ var jointFabricPorts = map[string]portSet{
 			"joint commissioning: the root of vendorID whose subject key id is",
 			"subjectKeyID. ctx is the verification's; an error, or no port, fails",
 			"the verification closed and the joint commissioning answers",
-			"VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors,",
-			"owner decisions 190 and 235). jcm.SelfAnchored, the commissioner's",
+			"VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors).",
+			"jcm.SelfAnchored, the commissioner's",
 			"own RCAC, verifies nothing about the vendor: a host that opts into",
 			"it, for tests or a self-minted fabric, implements this port by",
 			"calling it with the ctx it is given.",

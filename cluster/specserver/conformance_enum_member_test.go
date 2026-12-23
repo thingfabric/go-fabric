@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver_test
 
@@ -21,8 +21,7 @@ import (
 // "TwoDCARTZone" is the member "TwoDcartZone" and "CMAF" the member
 // "Cmaf"). Before, the member was matched by its exact name, the name did
 // not resolve, and a correct value was refused or a correct
-// AllocatePushTransport logged as a misfit (Fable read of phase 6a, unit
-// spec, class 2 and 3 of R2-P6-par-1304).
+// AllocatePushTransport logged as a misfit.
 func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 	t.Parallel()
 	zones, err := specserver.NewElements(zm.Definition, specserver.Selection{Features: uint32(zm.FeatureTwoDimensionalCartesianZone)})

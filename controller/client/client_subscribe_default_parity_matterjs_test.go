@@ -762,8 +762,8 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		// subscription replaces.
 		old := s.ID()
 		// Lasted the retry schedule's first interval before the loss, so it
-		// is replaced at once, as matter.js replaces it (review II,
-		// R2-P6-fsm-2110: an earlier loss waits that interval).
+		// is replaced at once, as matter.js replaces it (an earlier loss waits
+		// that interval).
 		fp.advance(t, 16*time.Second)
 		subs := fabrictestseam.ControllerOf(fp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())

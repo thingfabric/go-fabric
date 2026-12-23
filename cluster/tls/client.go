@@ -115,16 +115,16 @@ type ClientManagement struct {
 	rec endpointRecord
 	ids idAllocator
 	// pub serialises publish: its snapshot under mu and its store are one
-	// step, so a later list is never overwritten by an earlier one (review
-	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu. The store goes through a [specserver.Tx] committed after
-	// pub is released (reentry), so a change listener may call the server
-	// back — a command or a host method that publishes takes pub again.
+	// step, so a later list is never overwritten by an earlier one (the
+	// form of camera.Provider.change). Lock order: pub before mu. The store
+	// goes through a [specserver.Tx] committed after pub is released
+	// (reentry), so a change listener may call the server back — a command
+	// or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
 // locked runs f with mu held; the deferred unlock frees the lock however
-// f ends, a panic included (R2-P6-conc-1101).
+// f ends, a panic included.
 func (m *ClientManagement) locked(f func()) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -145,7 +145,7 @@ var (
 
 // NewClientManagement builds a TlsClientManagement server with the
 // endpoints the store saved for cfg.Key. Mirrors chip's constructor
-// (TLSClientManagementCluster.cpp:53-63). The server installs itself as
+// (TLSClientManagementCluster.cpp:58-68). The server installs itself as
 // cfg.Certificates' dependency checker
 // ([CertificateLookup.SetDependencyChecker]); a refusal is the
 // constructor's error.
@@ -382,9 +382,9 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 }
 
 // provisionLocked is ProvisionEndpoint's checks and its insert in one
-// step, the certificate lookups included (R2-P6-conc-1109); the caller
-// holds mu. A TlsClientManagement cluster status is FAILURE with the code
-// (chip's ClusterStatusCode::ClusterSpecificFailure).
+// step, the certificate lookups included; the caller holds mu. A
+// TlsClientManagement cluster status is FAILURE with the code (chip's
+// ClusterStatusCode::ClusterSpecificFailure).
 func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.FabricIndex, req tcldef.ProvisionEndpointRequest) (uint16, error) {
 	if !m.hasRoot(fabric, req.Caid) {
 		return 0, spec.ClusterErrorf(contract.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)
@@ -617,10 +617,10 @@ func (m *ClientManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] ClientManagement wraps, whose lifecycle a type assertion on ClientManagement
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (m *ClientManagement) MatterStart(ctx context.Context) error { return m.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] ClientManagement wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (m *ClientManagement) MatterClose(ctx context.Context) error { return m.srv.MatterClose(ctx) }

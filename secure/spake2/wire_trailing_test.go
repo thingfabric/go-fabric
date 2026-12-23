@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spake2_test
 
@@ -11,13 +11,13 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// TestPASEDecodersTakeBytesAfterTheMessageEnd pins 5a-3 S-5: every PASE
-// decoder reads one top-level structure and does not look at what
-// follows its end-of-container, as matter.js decodes one element and
-// drops the reader (packages/types/src/tlv/TlvSchema.ts:48-50 at
-// effbe2151). A message with two bytes appended decodes to the same
-// values as the message alone; refusing them would be stricter than
-// matter.js and is a divergence, not a fix.
+// TestPASEDecodersTakeBytesAfterTheMessageEnd: every PASE decoder reads
+// one top-level structure and does not look at what follows its
+// end-of-container, as matter.js decodes one element and drops the
+// reader (packages/types/src/tlv/TlvSchema.ts:48-50 at effbe2151). A
+// message with two bytes appended decodes to the same values as the
+// message alone; refusing them would be stricter than matter.js and is
+// a divergence, not a fix.
 func TestPASEDecodersTakeBytesAfterTheMessageEnd(t *testing.T) {
 	t.Parallel()
 	tail := []byte{0x18, 0x00}

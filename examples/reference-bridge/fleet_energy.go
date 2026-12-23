@@ -51,9 +51,8 @@ const (
 // The WaterHeaterManagement test event triggers (connectedhomeip
 // WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler clears
 // the endpoint bits first (WaterHeaterManagementTestEventTriggerHandler.h:78,
-// clearEndpointInEventTrigger), the
-// same mask the SmokeCoAlarm triggers use here (control.go
-// smokeTriggerMask).
+// clearEndpointInEventTrigger), the same mask the SmokeCoAlarm triggers use
+// here (control.go smokeTriggerMask).
 const (
 	triggerWaterHeaterInstallation      = energy.TriggerWaterHeaterBasicInstallation
 	triggerWaterHeaterInstallationClear = energy.TriggerWaterHeaterBasicInstallationClear
@@ -375,7 +374,8 @@ type demoMeter struct {
 	mu  sync.Mutex
 	srv *mtrid.Server
 	// saved holds the identification before the first test event; nil
-	// when none is pending (the app's mInstance, EventTriggers.cpp:32).
+	// when none is pending (the app's mInstance,
+	// MeterIdentificationEventTriggers.cpp:32).
 	saved      *mtrid.State
 	presetsIdx int
 }
@@ -411,8 +411,8 @@ func identification(st mtrid.State) mtrid.Patch {
 // src/app/clusters/meter-identification-server/
 // MeterIdentificationTestEventTriggerHandler.h:43-50). The handler clears
 // the endpoint bits first (MeterIdentificationTestEventTriggerHandler.h:63,
-// clearEndpointInEventTrigger), the same
-// mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
+// clearEndpointInEventTrigger), the same mask the SmokeCoAlarm triggers use
+// here (control.go smokeTriggerMask).
 const (
 	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate
 	triggerMeterAttributesValueUpdateClear = energy.TriggerMeterIdentificationAttributesValueUpdateClear
@@ -454,7 +454,7 @@ func (m *demoMeter) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	defer m.mu.Unlock()
 	if m.srv == nil {
 		// Not built — withheld by --spec-level: no such device, so not
-		// handled, as demoDem answers unbuilt (R2-P6-err-2650).
+		// handled, as demoDem answers unbuilt.
 		return false
 	}
 	switch trigger & smokeTriggerMask {

@@ -52,10 +52,10 @@ func Schema() string { return schemaDDL }
 // schema's foreign keys — the refusal of a row that names a fabric the store
 // does not hold, and the cascades — need `PRAGMA foreign_keys(1)` on every
 // pooled connection. The host sets it in the DSN it opens ([OpenSQLite] does);
-// it cannot be fixed up from here. Apply reads the
-// pragma first and refuses a handle that has it off with
-// [ErrForeignKeysOff], before it writes anything. It reads one pooled
-// connection: a DSN sets the pragma for every connection or for none.
+// it cannot be fixed up from here. Apply reads the pragma first and refuses a
+// handle that has it off with [ErrForeignKeysOff], before it writes anything.
+// It reads one pooled connection: a DSN sets the pragma for every connection or
+// for none.
 //
 // The DDL runs in one transaction: a statement that fails, or a ctx that
 // ends, leaves none of the script applied, and the script costs one commit
@@ -350,7 +350,7 @@ func vidSettingKey(fabricIndex int, field string) string {
 // moveVIDSettings moves every VID setting into its fabric's column and
 // deletes the key, in one transaction. The value is decoded as
 // cluster/core's vidVerification decodes it
-// (cluster/core/vid_verification.go:73-78): hex, a decoding error ignored
+// (cluster/core/vid_verification.go:74-78): hex, a decoding error ignored
 // with what decoded before it kept, an empty value meaning none; the column
 // takes NULL for none. A key present wins over the column, since only a
 // release before v8 writes the key and so it is the later write. A key

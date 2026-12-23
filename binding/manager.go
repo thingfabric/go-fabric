@@ -163,12 +163,12 @@ func (w *sessionWait) stop() {
 }
 
 // createdPeer is a peer the manager created for a client entry. The
-// record outlives a release, as the peer stays in the set (decision 221),
-// so a later entry for the node is the manager's again (Fable F1). period
-// is the current binding period — from the first entry naming the node to
-// the release after its last — nil between periods. released is the last
-// ended period's release, which the next period's Connect calls wait for,
-// so a release that runs late cannot stop the next period's process. The
+// record outlives a release, as the peer stays in the set, so a later
+// entry for the node is the manager's again. period is the current
+// binding period — from the first entry naming the node to the release
+// after its last — nil between periods. released is the last ended
+// period's release, which the next period's Connect calls wait for, so a
+// release that runs late cannot stop the next period's process. The
 // record is dropped once the set no longer holds the node's address (the
 // peer was closed) or holds another peer there.
 type createdPeer struct {
@@ -180,7 +180,7 @@ type createdPeer struct {
 // bindingPeriod is one binding period of a created peer: the context its
 // entries' Connect calls run on, and those calls, which the release waits
 // for before it stops the connection process — a Connect call starts the
-// process again when it finds it stopped (Fable F2).
+// process again when it finds it stopped.
 //
 // after is the previous period's release (nil for the first period and for
 // a peer the manager did not create): a Connect call waits for it, for a
@@ -356,9 +356,8 @@ func (m *Manager) signal() {
 
 // Attach makes the manager resolve the entries of the Binding server on
 // endpoint: every entry it holds now and every entry a later write adds or
-// removes. A server already
-// attached to the endpoint is detached first ([Manager.Detach]);
-// attaching the same server again does nothing.
+// removes. A server already attached to the endpoint is detached first
+// ([Manager.Detach]); attaching the same server again does nothing.
 func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding) {
 	if b == nil {
 		return

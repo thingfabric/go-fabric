@@ -6,8 +6,7 @@
 // on, the layers below a site's device, and a pair's transport. The
 // module's own tests drive those layers; a host's test drives the facade —
 // fabrictest's wire helpers, a pair's client node, a device's node —
-// and reaches none of this (review 2026-11 W5-ex-12, owner decision
-// 2026-11-02).
+// and reaches none of this.
 //
 // Direction of the edge: package fabrictest installs the resolvers from its
 // init; the module's tests call them with fabrictest's own values.

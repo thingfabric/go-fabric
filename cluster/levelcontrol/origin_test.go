@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -20,12 +20,12 @@ import (
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-// The origin audits of the LevelControl server (gate-2 consumer, defects 1
-// and 2, brief BY-1 §1): every path that changes CurrentLevel reaches the
-// change listeners — the host's OnChanged — at once, with its origin, as
-// every observer of matter.js's currentLevel$Changed sees each committed
-// change (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708
-// at effbe2151); a controller's write reaches them as the written attribute.
+// The origin audits of the LevelControl server: every path that changes
+// CurrentLevel reaches the change listeners — the host's OnChanged — at
+// once, with its origin, as every observer of matter.js's
+// currentLevel$Changed sees each committed change
+// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at
+// effbe2151); a controller's write reaches them as the written attribute.
 
 func moveTo(level uint8) spectest.OriginCase {
 	return spectest.OriginCase{

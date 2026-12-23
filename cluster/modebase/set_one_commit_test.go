@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// TestSetAttributesIsOneCommit: one host set of one attribute is one commit (F-db91886c-10).
+// TestSetAttributesIsOneCommit: one host set of one attribute is one commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := modebase.NewLaundryWasherMode(modebase.Config{Changer: &changer{}, SupportedModes: laundryModes})

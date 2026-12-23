@@ -85,11 +85,10 @@ func (*silentRequestorC5) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.
 
 func (r *silentRequestorC5) free() { r.once.Do(func() { close(r.release) }) }
 
-// TestCameraSignalToASilentRequestorEndsItsSessions (review II,
-// R5-test-5309, C5-590-closeLostPeer-test): on a loopback site the
-// requestor opens its own TCP session to the camera from its client stack,
-// and the camera's Answer — a Large Message command — goes over that
-// session from the camera's bridge. The requestor stops answering: no
+// TestCameraSignalToASilentRequestorEndsItsSessions: on a loopback site
+// the requestor opens its own TCP session to the camera from its client
+// stack, and the camera's Answer — a Large Message command — goes over
+// that session from the camera's bridge. The requestor stops answering: no
 // response reaches the camera before the bridge's receive deadline, so the
 // bridge proves the peer lost (closeLostPeer) and force-closes its
 // sessions, and with no session left in either of the camera's stacks the

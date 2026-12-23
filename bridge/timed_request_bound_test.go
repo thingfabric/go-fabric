@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Copyright 2019 Google LLC, Copyright 2013-2018 Nest Labs, Inc, Apache-2.0.
 
 package bridge
 
@@ -19,12 +19,12 @@ import (
 )
 
 // TestTimedRequestsOfOneSessionAreBounded pins the bound on the timed
-// interactions a session may leave waiting for their Write or Invoke
-// (review II, W2-conc-12): the one past [maxPendingTimedRequests] is
-// answered Busy and registers no deadline. Before, every TimedRequest
-// stored an entry, bounded only by the 16-bit exchange id space per
-// session until the deadlines ran out. connectedhomeip bounds its timed
-// handlers — a pool of CHIP_IM_MAX_NUM_TIMED_HANDLER = 8
+// interactions a session may leave waiting for their Write or Invoke:
+// the one past [maxPendingTimedRequests] is answered Busy and registers
+// no deadline. Before, every TimedRequest stored an entry, bounded only
+// by the 16-bit exchange id space per session until the deadlines ran
+// out. connectedhomeip bounds its timed handlers — a pool of
+// CHIP_IM_MAX_NUM_TIMED_HANDLER = 8
 // (src/lib/core/CHIPConfig.h:1010-1011 at 043d5633), node-wide — and
 // answers Busy when it is exhausted
 // (src/app/InteractionModelEngine.cpp:992-1002). The bound here is per
@@ -98,9 +98,9 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 }
 
 // TestExpiredTimedDeadlinesDoNotCountTowardTheCap: the bound counts timed
-// windows still running (R2-P6-bound-0804) — a session whose
-// [maxPendingTimedRequests] windows all lapsed, not yet swept, gets its
-// next TimedRequest answered Success.
+// windows still running — a session whose [maxPendingTimedRequests]
+// windows all lapsed, not yet swept, gets its next TimedRequest answered
+// Success.
 func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

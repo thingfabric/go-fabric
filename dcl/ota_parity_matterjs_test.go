@@ -261,7 +261,7 @@ func TestDclOtaUpdateServiceCheckForUpdate(t *testing.T) {
 		m := &dclOtaMockFetch{}
 		m.addJSON(list, map[string]any{"error": "Not found"}, http.StatusNotFound)
 		// matter.js answers undefined; the Go lookup returns no update
-		// and the failure, apart from ErrNotFound (review #6).
+		// and the failure, apart from ErrNotFound.
 		u, err := dclOtaService(m, true).CheckForUpdate(ctx, 0xfff1, 0x8000, 1)
 		if err == nil || errors.Is(err, ErrNotFound) {
 			t.Fatalf("%+v, %v; want a failure other than ErrNotFound", u, err)

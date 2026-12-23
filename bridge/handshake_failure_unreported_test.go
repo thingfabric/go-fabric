@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -25,8 +25,7 @@ import (
 // peer — a report is sent synchronously with the failing message's
 // handling, so it is in the peer's socket already when it was sent at all —
 // and that the handshake's unacknowledged reply (opcode want) is still
-// tracked for retransmission (owner decision 173); then the peer's
-// acknowledgement ends it.
+// tracked for retransmission; then the peer's acknowledgement ends it.
 func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeKey, want mrp.SCOpcode) {
 	t.Helper()
 	if got := r.tracked(t, key.ExchangeID); len(got) != 1 || got[0] != want {
@@ -186,15 +185,12 @@ func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // that fails on a message arriving while the handshake's previous reply
 // still waits for its acknowledgement ends without a failure StatusReport,
 // and that reply goes on being retransmitted until the peer acknowledges
-// it (owner decision 173). The cases call the handlers below the receive
-// rule: since review II, phase 7 (decision 277) such a message is refused
-// on receive over UDP, and the guard is the second line for the residue
-// (owner decision 282, [Bridge.endHandshakeUnreported]). Once that reply is acknowledged, the same
-// failure is reported, reliably (review II, F-db021da0-7; the register row
-// in notes/parity/matter_behaviour_findings.md). Before, the reply was
-// dropped and the report sent reliably in both cases. One case per role and per
-// way a failure leaves the handler: an error, and a failure report as the
-// handler's reply.
+// it. The cases call the handlers below the receive rule: such a message is refused on receive
+// over UDP, and the guard is the second line for the residue ([Bridge.endHandshakeUnreported]).
+// Once that reply is acknowledged, the same failure is reported, reliably (the register row in
+// notes/parity/matter_behaviour_findings.md). Before, the reply was dropped and the report sent
+// reliably in both cases. One case per role and per way a failure leaves the handler: an error,
+// and a failure report as the handler's reply.
 func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -238,9 +234,8 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 // not acknowledge the Sigma1. The message is refused on receive — not
 // acknowledged, never reaching the handshake — so no StatusReport is sent,
 // the handshake goes on waiting, and the Sigma1 goes on being
-// retransmitted until it is acknowledged (review II, F-db021da0-7, owner
-// decision 173; phase 7, decision 277). matter.js throws "Previous message
-// ack is missing" for such a message
+// retransmitted until it is acknowledged. matter.js throws "Previous
+// message ack is missing" for such a message
 // (packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151).
 // The acknowledged case is
 // TestInitiatedHandshakeKeepsItsFailureReportTracked.
@@ -297,7 +292,7 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 
 // TestUnreportedRetransmissionEndsWithStop: the reply an unreported failure
 // leaves retransmitting is retransmitted by the ACK pump, so it stops with
-// Stop — it does not outlive the bridge (owner decision 173).
+// Stop — it does not outlive the bridge.
 func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

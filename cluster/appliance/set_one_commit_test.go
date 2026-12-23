@@ -15,8 +15,8 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes is one
-// commit (F-db91886c-10). The dryer's set is of one attribute,
-// SelectedDrynessLevel: the only one it accepts.
+// commit. The dryer's set is of one attribute, SelectedDrynessLevel:
+// the only one it accepts.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{

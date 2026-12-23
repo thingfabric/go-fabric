@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -577,10 +577,9 @@ func (m lockingMember) LeaveGroup(ip net.IP) error {
 	return m.fakeMulticastMember.LeaveGroup(ip)
 }
 
-// TestStopGroupNetworkingLeavesWithoutTheLock pins G2-13 (ADR 0026 P6):
-// stop takes the joined set under the groups lock and leaves the addresses on
-// the network after releasing it, so a member that takes the lock does not
-// deadlock.
+// TestStopGroupNetworkingLeavesWithoutTheLock (ADR 0026 P6): stop takes the
+// joined set under the groups lock and leaves the addresses on the network
+// after releasing it, so a member that takes the lock does not deadlock.
 func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -606,13 +605,13 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 	})
 }
 
-// TestGroupWriteReachesASubscriber (review II, Fable read 5b-write F2): a
-// group write is reported to subscribers as a unicast write is — the
-// attribute a member endpoint's commit changed is marked for the
-// subscription that covers it, and a non-member's is not. matter.js writes
-// a group path through the same commit as any write and broadcasts its
-// change list (AttributeWriteResponse.ts:82-85, :132-156, :285-303,
-// :333-368 → :443-445; Datasource.ts:1672-1673, :1527 at effbe2151).
+// TestGroupWriteReachesASubscriber: a group write is reported to
+// subscribers as a unicast write is — the attribute a member endpoint's
+// commit changed is marked for the subscription that covers it, and a
+// non-member's is not. matter.js writes a group path through the same
+// commit as any write and broadcasts its change list
+// (AttributeWriteResponse.ts:82-85, :132-156, :285-303, :333-368 →
+// :443-445; Datasource.ts:1672-1673, :1527 at effbe2151).
 func TestGroupWriteReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -28,11 +28,11 @@ func (c *doneSpyContext) Done() <-chan struct{} {
 	return c.Context.Done()
 }
 
-// TestFlushAfterAnAbortedOngoingReportSends (review II, R2-P7-req-06,
-// decision 274): an ongoing report aborted by the engine's stop owes its
-// data again without counting a failed update, so the flush that waited
-// for it — the shutdown flush runs after the engine stopped — sends what
-// the subscription owes instead of skipping it as after a failed update.
+// TestFlushAfterAnAbortedOngoingReportSends: an ongoing report aborted
+// by the engine's stop owes its data again without counting a failed
+// update, so the flush that waited for it — the shutdown flush runs
+// after the engine stopped — sends what the subscription owes instead of
+// skipping it as after a failed update.
 func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

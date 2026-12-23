@@ -27,11 +27,10 @@
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
 // (Node.Topology for the banner's count of bridged devices, Node.Endpoints
-// for printTopology). Three things still reach below the facade (review
-// 2026-11 W5-ex-10, R2-P6-doc-2605): the thermostat's preset store
-// (store.NewThermostatPresetStore over Node.Store), the charger's
-// EnergyEvse with its host port (cluster/energy.NewEnergyEvse as the
-// Declare's HostServer).
+// for printTopology). Three things still reach below the facade: the
+// thermostat's preset store (store.NewThermostatPresetStore over
+// Node.Store), the charger's EnergyEvse with its host port
+// (cluster/energy.NewEnergyEvse as the Declare's HostServer).
 //
 // It is not a product. The identity it advertises is the CSA *test*
 // vendor/product pair and the attestation chain is the CSA *test* chain; see
@@ -147,13 +146,13 @@ func parseFlags() flags {
 	flag.BoolVar(&f.traceLog, "trace-log", false, "write the node's spans (node.Config.Tracer: the requests it serves, the cluster calls under them, its handshakes) to the log as records at debug level, one per ended span with its name, duration, parent and attributes — shown with --log-level debug; see tracing.go")
 	flag.BoolVar(&f.metricsAnyAddress, "metrics-expvar-any-address", false, "serve --metrics-expvar on an address that is not loopback (\":9090\", a LAN address), where anyone who reaches it reads the counters without authentication")
 	flag.BoolVar(&f.thermostatSchedules, "thermostat-schedules", false, "serve MatterScheduleConfiguration (week programs) on the demo thermostat; off by default until a live ecosystem pairing is verified (issue #273); see fleet_climate.go")
-	flag.BoolVar(&f.tcRequired, "tc-required", false, "TESTING ONLY: serve GeneralCommissioning's TermsAndConditions feature with version 1 and acknowledgement bit 1 required — what the CSA's CGEN cases expect as PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements — and enable the extension "+termsAndConditionsRow+"; a commissioner then has to send SetTCAcknowledgements before CommissioningComplete (chip-tool pairing --tc-acknowledgements 1 --tc-acknowledgements-version 1); see surface.go")
+	flag.BoolVar(&f.tcRequired, "tc-required", false, "TESTING ONLY: serve GeneralCommissioning's TermsAndConditions feature with version 1 and acknowledgement bit 0 (the bitmap 1) required — what the CSA's CGEN cases expect as PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements — and enable the extension "+termsAndConditionsRow+"; a commissioner then has to send SetTCAcknowledgements before CommissioningComplete (chip-tool pairing --tc-acknowledgements 1 --tc-acknowledgements-version 1); see surface.go")
 	flag.BoolVar(&f.timeSyncFull, "timesync-full", false, "serve the root TimeSynchronization with the TimeZone, NTPClient and TimeSyncClient features (node.TimeSynchronizationFeatures) and enable the extension "+timeSyncRow+", for the TIMESYNC certification cases; the node's UTC stays the host clock, offset by SetUTCTime — no time source is simulated and no NTP server runs, so NTPServer is not declared; see timesync.go")
 	flag.BoolVar(&f.unitTesting, "unit-testing", false, "TESTING ONLY: serve CHIP's UnitTesting cluster (0xFFF1FC05; floatSingle, octetString, structAttr, listLongOctetString) on the Aggregator, endpoint 1, as matter.js's all-clusters test app serves it, for TC-IDM-3.1 and TC-IDM-4.1, whose steps write one attribute per data type, and for TC-IDM-2.1, which looks for a manufacturer-specific cluster; see unit_testing.go")
 	flag.StringVar(&f.extensions, "extensions", "", "comma-separated \"Ahead of matter.js\" register IDs to enable (surface.Policies.Extensions, notes/parity/by_design.md), on the node and every device; an unknown ID stops the daemon with the list of known ones; see surface.go")
 	flag.StringVar(&f.otbr, "otbr", "", "add a ThreadBorderRouter endpoint over the OpenThread Border Router's REST API at this URL (\"http://[fd00::1]:8081\"); off when empty; see otbr.go")
 	flag.BoolVar(&f.media, "media", false, "TESTING ONLY: add a simulated video player (CastingVideoPlayer) and content app (ContentApp) after chip's tv-app, for the media certification families; see media.go")
-	flag.BoolVar(&f.mediaMessages, "media-messages", false, "TESTING ONLY, with --media: add Messages to the video player, as chip's tv-app serves it (tv-app.matter endpoint 1); off by default because connectedhomeip's TC-IDM-10.5 at 6170af84 judges the device type's `[Rev >= v2]` term against a placeholder revision 1 and reports the cluster disallowed (conformance.py EmptyClusterGlobalAttributes), see docs/certifiability.md")
+	flag.BoolVar(&f.mediaMessages, "media-messages", false, "TESTING ONLY, with --media: add Messages to the video player, as chip's tv-app serves it (tv-app.matter endpoint 1); off by default, an option of the composition; connectedhomeip's TC-IDM-10.5 at 043d5633 allows the cluster by the device type's revision (device_conformance_tests.py:423-434), see docs/certifiability.md")
 	flag.BoolVar(&f.icdLIT, "icd-lit", false, "TESTING ONLY: make the node a Long Idle Time ICD after matter.js's lit-icd test app — ICD Management with Check-In, User Active Mode Trigger, LIT and Dynamic SIT/LIT on the root, a fixed idle/active cadence and the ICD test event triggers on TestEventTrigger (needs --enable-key) — for the ICD client certification cases; see icd.go")
 	flag.UintVar(&f.icdIdleSeconds, "icd-idle-mode-duration", defaultICDIdleSeconds, "with --icd-lit: the IdleModeDuration in seconds (the lit-icd app's --icdIdleModeDuration)")
 	flag.UintVar(&f.icdActiveMillis, "icd-active-mode-duration-ms", defaultICDActiveMillis, "with --icd-lit: the ActiveModeDuration in milliseconds (the lit-icd app's --icdActiveModeDurationMs)")
@@ -309,9 +308,9 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	// The node opens --db itself (node.StorePath) and builds its
 	// advertiser: the module's mDNS responder (mdns.NewResponder), which
 	// publishes and answers the subtype records too — the
-	// `_L<discriminator>._sub` browse every commissioner filtering by
-	// discriminator sends (chip-tool's `pairing onnetwork-long`, Apple
-	// Home, Google Home) — or nothing under --advertise=false.
+	// `_L<discriminator>._sub` browse a commissioner filtering by discriminator
+	// sends (chip-tool's `pairing onnetwork-long`; Apple Home's is recorded in
+	// OpenCCU-Loom's CHANGELOG, 0.26.5) — or nothing under --advertise=false.
 	policies, err := surfacePolicies(f)
 	if err != nil {
 		return nil, nil, err
@@ -571,7 +570,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 			PBKDFIterations: pbkdfIterations(f.iterations), Salt: pbkdfSalt(f.salt),
 			// The Basic feature (BC), as connectedhomeip's all-clusters app
 			// serves it: TC-CADMIN-1.4 and 1.11 exercise
-			// OpenBasicCommissioningWindow (phase 36).
+			// OpenBasicCommissioningWindow.
 			BasicCommissioning: true,
 			// --tc-required: GeneralCommissioning's TermsAndConditions
 			// feature, behind the extension surfacePolicies enables.

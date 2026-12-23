@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2019 Nest Labs, Inc, Copyright 2025 NXP, Apache-2.0.
 
 package wpasupplicant
 
@@ -22,7 +22,7 @@ import (
 )
 
 // currentNetworkWait bounds the wait for the network a failed join selected
-// again to be the interface's CurrentNetwork (review II, R2-P6-test-2018).
+// again to be the interface's CurrentNetwork.
 const currentNetworkWait = 10 * time.Second
 
 // The live test runs the driver against a real wpa_supplicant over the
@@ -137,9 +137,7 @@ func TestLiveWPASupplicant(t *testing.T) {
 		// every network before it adds the new one
 		// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1078
 		// at 043d5633), recorded as BD-chip-WpaSupplicantDriver in
-		// notes/parity/by_design.md (review II, R2-P3-net-01). Left: the
-		// raw-PSK join's network, current again (review II,
-		// R2-P6-test-2018).
+		// notes/parity/by_design.md. Left: the raw-PSK join's network, current again.
 		if len(networks) != 1 {
 			t.Fatalf("wpa_supplicant lists %v after the failed join, want the network of the join before it", networks)
 		}

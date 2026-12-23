@@ -30,11 +30,9 @@ const (
 	// tagInteractionModelRevision is the global Matter 1.x IM-revision
 	// marker every IM message carries on tag 0xFF. matter.js's
 	// TlvSubscribeResponse / TlvDataReportForSend / TlvStatusResponse
-	// encode it on every reply. Apple Home strict-decodes the field
-	// and silently re-sends the request when it is missing — the
-	// SubscribeResponse appears to "never arrive", Apple's MTRDevice
-	// times the transaction out after ~10 s and resubscribes in a
-	// loop.
+	// encode it on every reply. That Apple Home sends the request again when it
+	// is missing is assumed; connectedhomeip reads it for printing only
+	// (src/app/MessageDef/MessageParser.cpp:39-56 at 043d5633).
 	tagInteractionModelRevision uint8 = 0xFF
 
 	// MatterInteractionModelRevision is the IM revision the bridge
@@ -58,7 +56,7 @@ var (
 //
 // Mirrors Matter Core Spec §10.6.6 EventFilterIB and matter.js
 // packages/types/src/protocol/types/TlvEventFilter.ts. chip
-// src/app/ReadHandler.cpp:598 ProcessEventFilters stores EventMin
+// src/app/ReadHandler.cpp:591 ProcessEventFilters stores EventMin
 // from EventFilterIB.EventMin and uses it to gate the event query.
 type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
@@ -94,8 +92,7 @@ type SubscribeRequest struct {
 	// controller sends to avoid re-receiving events it has already seen
 	// (Matter §10.6.6 EventFilterIB). The bridge evaluates the filters
 	// in [NewEventReports] and skips events whose Number < the
-	// supplied EventMin: EventMin is inclusive (review II,
-	// R2-P6-doc-0562).
+	// supplied EventMin: EventMin is inclusive.
 	EventFilters   []EventMinimumNumber
 	FabricFiltered bool
 	// DataVersionFilters carries per-cluster version hints the
@@ -152,7 +149,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			// mandatory: matter.js
 			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:21-27,
 			// TlvSubscribeRequest.ts:39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
-			// ReadHandler.cpp:822. Review 2026-11 W2-wire-04.
+			// ReadHandler.cpp:822.
 			switch {
 			case !hasKeep:
 				err = missingField(tagSubReqKeepSubscriptions, "KeepSubscriptions")
@@ -178,8 +175,8 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			hasKeep = true
 		case tagSubReqMinIntervalFloor:
-			// TlvUInt16, never masked (matter.js packages/types/src/protocol/messages/TlvSubscribeRequest.ts:24-27;
-			// review 2026-11 W2-wire-03).
+			// TlvUInt16, never masked (matter.js
+			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:24-27).
 			if req.MinIntervalFloor, err = uint16Field(el); err != nil {
 				if err := later.keep(fmt.Errorf("%w: %w", ErrInvalidSubscribeRequest, err)); err != nil {
 					return SubscribeRequest{}, err
@@ -216,7 +213,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
-			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
+			// Mirrors chip src/app/ReadHandler.cpp:591 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
 				return SubscribeRequest{}, fmt.Errorf("%w: EventFilters not array", ErrInvalidSubscribeRequest)
 			}

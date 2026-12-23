@@ -113,9 +113,8 @@ func (i *Elements) patchValue(ctx schema.FeatureContext, name string, t spec.Typ
 }
 
 // structGoNames returns how a Go struct names s's fields — the
-// generator's names, as the checks read them ([definitionField]; review
-// II, R2-P6-api-1314) — and the Go field names it may declare, each with
-// its definition field.
+// generator's names, as the checks read them ([definitionField]) — and
+// the Go field names it may declare, each with its definition field.
 func structGoNames(_ reflect.Type, s *spec.Struct) (goName func(*spec.Field) string, declared map[string]*spec.Field) {
 	goName = func(f *spec.Field) string { return goFieldName(f.Name) }
 	declared = make(map[string]*spec.Field, len(s.Fields))

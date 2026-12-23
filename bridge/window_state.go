@@ -173,8 +173,7 @@ func (w *CommissioningWindow) Snapshot() WindowState { return w.current().public
 
 // Discriminator returns the 12-bit discriminator of the open
 // administrator's window: 0 when no window is open, and during the node's
-// own window, which an administrator did not open (review II,
-// R2-P6-api-0309).
+// own window, which an administrator did not open.
 func (w *CommissioningWindow) Discriminator() uint16 { return w.Snapshot().Discriminator }
 
 // RequestedDurationSeconds returns the duration the currently-open window

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -231,8 +231,7 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 // store call a request's read of Acl, Extension, GroupKeyMap, GroupTable,
 // Fabrics and NOCs makes, fabric-filtered and not, from fabric 1: each
 // answers FAILURE, and none answers the entries of the request-free read
-// (review II, R2-P4-fr-sec-04: the NOCs read's GetIdentity of each fabric
-// included).
+// (the NOCs read's GetIdentity of each fabric included).
 func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	t.Parallel()
 	st := twoFabricStore(t)

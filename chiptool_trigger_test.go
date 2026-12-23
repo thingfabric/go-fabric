@@ -23,9 +23,9 @@ import (
 // only" forever and the commissioner stops running. The failure mode is
 // silence, which is why it is worth a test.
 //
-// The rule is inverted since review II, phase 5a (R2-P5-sup-03): the suites
-// start unless every changed path is documentation (`docs_only`). A list of
-// what starts them had missed the Makefile and every file the daemon embeds.
+// The rule is inverted: the suites start unless every changed path is
+// documentation (`docs_only`). A list of what starts them had missed the
+// Makefile and every file the daemon embeds.
 //
 // This reads the pattern out of the workflow rather than restating it. A
 // copy here would pass while the workflow said something else, which is the

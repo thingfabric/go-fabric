@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -22,11 +22,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestTimeSyncRefusedStoreKeepsTheValue (review II, R2-P6-store-1207): a
-// store that refuses leaves DefaultNTP and DSTOffset as they were, reports
-// no change and emits no DSTStatus; DefaultNTP answers FAILURE and
-// SetDSTOffset CONSTRAINT_ERROR (chip's statuses,
-// TimeSynchronizationCluster.cpp:1271-1274, :1228-1238 at 043d5633).
+// TestTimeSyncRefusedStoreKeepsTheValue: a store that refuses leaves
+// DefaultNTP and DSTOffset as they were, reports no change and emits no
+// DSTStatus; DefaultNTP answers FAILURE and SetDSTOffset CONSTRAINT_ERROR
+// (chip's statuses, TimeSynchronizationCluster.cpp:1271-1274, :1228-1238
+// at 043d5633).
 func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
@@ -62,10 +62,9 @@ func (*readFailingSettings) GetSetting(context.Context, store.SettingKey) (value
 	return "", false, errors.New("the store cannot read")
 }
 
-// TestTimeSyncLoadIsHeldToTheRules (review II, R2-P6-store-1267): stored
-// TimeZone and DSTOffset lists are held to the setters' capacity and
-// rules when they load, and a read error is logged, not taken for "none
-// stored" in silence.
+// TestTimeSyncLoadIsHeldToTheRules: stored TimeZone and DSTOffset lists
+// are held to the setters' capacity and rules when they load, and a read
+// error is logged, not taken for "none stored" in silence.
 func TestTimeSyncLoadIsHeldToTheRules(t *testing.T) {
 	t.Parallel()
 	later := epochUs(tsNow) + uint64(time.Hour/time.Microsecond)

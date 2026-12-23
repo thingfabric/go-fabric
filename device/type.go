@@ -189,9 +189,9 @@ func cloneRequirements(rs []ClusterRequirement) []ClusterRequirement {
 // Descriptor's DeviceTypeList carries it (a 32-bit devtype-id), or
 // (nil, false) for an id device/ does not generate: an id above 0xFFFF, a
 // manufacturer-specific or unknown one, and a snapshot device type
-// script/devicegen excludes (its excluded list, empty since wave 27-C2).
-// It reads the generated registry (types_gen.go), so a regeneration that
-// commits a type makes Lookup find it.
+// script/devicegen excludes (its excluded list, empty today). It reads
+// the generated registry (types_gen.go), so a regeneration that commits a
+// type makes Lookup find it.
 //
 // A client view resolves a remote endpoint's device type through it, as
 // matter.js's ClientStructure resolves it through the model

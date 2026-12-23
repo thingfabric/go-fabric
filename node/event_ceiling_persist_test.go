@@ -48,7 +48,7 @@ func appendEvent(n *node.Node) datatype.EventNumber {
 // TestEventNumberCeilingRefusedWriteIsRetried: a ceiling write the store
 // refuses does not move the ceiling in memory; the next event retries it,
 // so once the store takes it again a restart continues past every number
-// handed out (R2-P2-store-02).
+// handed out.
 func TestEventNumberCeilingRefusedWriteIsRetried(t *testing.T) {
 	t.Parallel()
 	st := &failingCounter{Port: memstore.New()}
@@ -79,7 +79,7 @@ func TestEventNumberCeilingRefusedWriteIsRetried(t *testing.T) {
 
 // TestNewFailsWhenTheEventNumberCeilingCannotBeRead: a read error of the
 // stored ceiling fails New instead of restarting the numbering at 1 and
-// writing a lower ceiling over the stored one (R2-P2-ctr-07).
+// writing a lower ceiling over the stored one.
 func TestNewFailsWhenTheEventNumberCeilingCannotBeRead(t *testing.T) {
 	t.Parallel()
 	st := &failingCounter{Port: memstore.New()}

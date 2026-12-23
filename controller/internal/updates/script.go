@@ -115,7 +115,7 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 	default:
 		// A scripted Discontinue removes the consent of the version the
 		// token applies, when it names one, and the provider answers by its
-		// apply table (F-b25ed960-C3).
+		// apply table.
 		//
 		// Mirrors matter.js support/chip-testing/src/cert/InProcessControllerAdapter.ts:769-776 at effbe2151
 		// (applyUpdateRequest, the scripted Discontinue).

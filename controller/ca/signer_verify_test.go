@@ -37,7 +37,7 @@ func (s *strayingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts
 // TestSignerSignatureIsVerified: a certificate signed through a host's
 // crypto.Signer is verified under the key it names before it leaves the
 // CA, so a signer that signs with another key fails New and GenerateNOC,
-// and nothing is saved (review II, R2-P6-err-1855).
+// and nothing is saved.
 func TestSignerSignatureIsVerified(t *testing.T) {
 	t.Parallel()
 	newSigner := func(t *testing.T) *strayingSigner {

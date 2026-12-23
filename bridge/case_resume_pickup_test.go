@@ -16,8 +16,7 @@ import (
 // cannot install — its stake lost to another handshake, say — ends the
 // adapter's handshake as a failed Sigma1 does: the adapter leaves its
 // provider (the eviction hook runs) and returns the id it staked, instead
-// of staying until the reaper takes it (review II, R2-P6-sec-0301 round 2,
-// Fable read rows 7 and 20).
+// of staying until the reaper takes it.
 func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)

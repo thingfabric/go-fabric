@@ -115,8 +115,7 @@ func serialBytes(id uint64) []byte {
 // from the TLV ([mattercert.TBSToDER]); hence what is signed is the certificate
 // read back from its bytes. It is verified under the key's Public(), for a
 // host's signer the key [New] checked, before the certificate leaves the CA: a
-// signer that signs with another key or over another digest fails the issue
-// (review II, R2-P6-err-1855).
+// signer that signs with another key or over another digest fails the issue.
 func signCert(cert *mattercert.Certificate, key crypto.Signer, rand io.Reader) ([]byte, error) {
 	cert.Signature = make([]byte, 64)
 	unsigned, err := mattercert.Encode(cert)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestids
 
@@ -16,7 +16,7 @@ import (
 // T61String, NumericString or OCTET STRING is 0xFFF1, and in BMPString
 // (UTF-16) or UniversalString (UTF-32) it is malformed. Before, the value
 // came from crypto/x509's decoded name: BMPString read as 0xFFF1, OCTET
-// STRING as malformed (review II, R2-P6-par-2904, F-db021da0-49).
+// STRING as malformed.
 func TestParityMatterJS_DNValueTags(t *testing.T) {
 	t.Parallel()
 	utf16 := []byte{0, 'F', 0, 'F', 0, 'F', 0, '1'}

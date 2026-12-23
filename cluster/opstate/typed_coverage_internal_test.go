@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package opstate
 
@@ -151,7 +151,7 @@ func ptrTo[T any](v T) *T { return &v }
 // TestLabelOfFollowsTheConformance pins the manufacturer-specific range
 // the OperationalStateLabel / ErrorStateLabel conformance names,
 // "OperationalStateID >= 128 & OperationalStateID <= 191"
-// (operational-state.element.ts:93-95, :110-113): the label is sent there
+// (operational-state.element.ts:94-96, :112-115): the label is sent there
 // and nowhere else (moved from cluster/wire's TestHasOperationalStateLabel).
 func TestLabelOfFollowsTheConformance(t *testing.T) {
 	t.Parallel()

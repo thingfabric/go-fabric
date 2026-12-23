@@ -122,11 +122,10 @@ type Occupancy struct {
 	// elapsed hold. The stores are made outside mu, one goroutine at a
 	// time, in the order decided ([Occupancy.publish]): a host's occupied
 	// report decided after the timer's check is stored after the timer's
-	// unoccupied (review II, R2-P1-clu-03), and a controller's HoldTime
-	// write and the host's Set leave the attribute at the hold time the
-	// timer uses (R2-P1-clu-04). No lock is held across a store, whose
-	// change notification reaches the host: a listener that sets this
-	// server again returns (R2-P1-dr-rest-01).
+	// unoccupied, and a controller's HoldTime write and the host's Set
+	// leave the attribute at the hold time the timer uses. No lock is held
+	// across a store, whose change notification reaches the host: a
+	// listener that sets this server again returns.
 	mu         sync.Mutex
 	endpoint   datatype.EndpointNumber
 	hold       bool      // HoldTime served: chip's IsHoldTimeEnabled
@@ -396,8 +395,8 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 // armLocked (re)starts the hold timer to fire after d; the timer started
 // reading stays as it is (chip keeps mTimerStartedTimestamp on a re-arm,
 // OccupancySensingCluster.cpp:253-256). The expiry runs under ctx entered
-// (hostcall.Enter, concept v15 A15): the arming change's host values,
-// none of its request's.
+// (hostcall.Enter): the arming change's host values, none of its
+// request's.
 //
 //nolint:contextcheck // a nil ctx is the background one; any other is inherited, entered
 func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
@@ -560,7 +559,7 @@ func (o *Occupancy) SetAttributes(ctx context.Context, patch specserver.Patch) e
 		hold = &h
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := o.srv.Begin(ctx)
 	defer tx.Commit()
 	if len(rest) > 0 {

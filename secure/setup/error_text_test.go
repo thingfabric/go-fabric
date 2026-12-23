@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package setup
 
@@ -11,10 +11,9 @@ import (
 
 // TestErrorsDoNotRenderThePasscode: an error of this package ends up in
 // logs and in a controller's diagnostics, so none of them carries the
-// passcode it refuses — it names the rule (review II, R2-P0-sec-E04).
-// matter.js prints the value (packages/types/src/schema/PairingCodeSchema.ts:183
-// at effbe2151, `Invalid passcode ${passcode}`); the text is where this
-// package departs from it.
+// passcode it refuses — it names the rule. matter.js prints the value
+// (packages/types/src/schema/PairingCodeSchema.ts:183 at effbe2151, `Invalid
+// passcode ${passcode}`); the text is where this package departs from it.
 func TestErrorsDoNotRenderThePasscode(t *testing.T) {
 	t.Parallel()
 	// Each passcode is refused by one of the rules: on the disallowed

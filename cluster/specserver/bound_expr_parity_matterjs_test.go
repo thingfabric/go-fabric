@@ -21,11 +21,11 @@ func op2(op spec.BoundOp, l, r spec.BoundExpr) spec.BoundExpr {
 
 // TestBoundExpressionParity: a bound the generator keeps as an expression
 // tree is computed against the sibling attributes, one row per kind of
-// expression the snapshot states (W3-clugen-01). The vectors follow
-// matter.js packages/model/test/aspects/ConstraintTest.ts at effbe2151
-// ("2^10", "min maxOf(holdTimeMin, 10)", "0 to segmentDuration / 2",
-// "max (2^62) - 1") over Constraint.ts:969-1096 (evaluate): a name that
-// does not resolve leaves the bound without a number, which admits.
+// expression the snapshot states. The vectors follow matter.js
+// packages/model/test/aspects/ConstraintTest.ts at effbe2151 ("2^10",
+// "min maxOf(holdTimeMin, 10)", "0 to segmentDuration / 2", "max (2^62) -
+// 1") over Constraint.ts:969-1096 (evaluate): a name that does not
+// resolve leaves the bound without a number, which admits.
 func TestBoundExpressionParity(t *testing.T) {
 	t.Parallel()
 	def := &spec.Cluster{Name: "T", Attributes: []spec.Attribute{

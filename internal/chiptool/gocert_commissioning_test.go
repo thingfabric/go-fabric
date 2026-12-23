@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -35,16 +35,15 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The commissioning cases of review II phase 4 (owner decision 68): the
-// administrator commissioning cases TC-CADMIN-1.1, 1.2, 1.7, 1.8 and 1.18
-// and the TC-DGWIFI-3.2 and TC-CNET-4.20 client cases, read mirrored (the
-// daemon is the DUT, the Go controllers play the TS file's controllers),
-// and TC-DD-1.9, 2.2 and 3.5 in matter.js's own direction (the Go
-// controller is the DUT commissioner, the daemon the TH). The TS lines cited
-// in comments are those of effbe2151, a step's own line (goStep.line) is that
-// of [goCertReadAt]: the CADMIN cases' steps are defined in
-// tc-cadmin-support.ts and tc-cadmin-window-support.ts, and each step names
-// that file.
+// The commissioning cases: the administrator commissioning cases
+// TC-CADMIN-1.1, 1.2, 1.7, 1.8 and 1.18 and the TC-DGWIFI-3.2 and
+// TC-CNET-4.20 client cases, read mirrored (the daemon is the DUT, the Go
+// controllers play the TS file's controllers), and TC-DD-1.9, 2.2 and 3.5 in
+// matter.js's own direction (the Go controller is the DUT commissioner, the
+// daemon the TH). The TS lines cited in comments are those of effbe2151, a
+// step's own line (goStep.line) is that of [goCertReadAt]: the CADMIN cases'
+// steps are defined in tc-cadmin-support.ts and tc-cadmin-window-support.ts,
+// and each step names that file.
 //
 // matter.js proves a step on the TH by the TH's log lines; the daemon's
 // own lines stand in for them here (bridge/, node/, cluster/core/ log
@@ -235,8 +234,7 @@ type cadminWindow struct {
 // at effbe2151): the open window is found by its discriminator, under an
 // instance name the daemon logged. The window keeps the check, without which a
 // later absence proves nothing. matter.js scopes to the instances named from
-// the
-// mark on; the daemon's log is read from its start
+// the mark on; the daemon's log is read from its start
 // (commissionableInstances), which names the same device's instances only.
 func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) error {
 	_, control, err := th.commissionablePresent(w.discriminator, th.dut.info.port, commissionableInstances(th, th.dut), timeout)
@@ -1325,7 +1323,7 @@ var (
 
 // cnetDeclare are the NetworkCommissioning codes of the daemon with
 // --wifi-sim, the CNETWIFI row's composition, as its generated slice states
-// them (testdata/pics-wifi-sim/ep0.txt:510-536); the committed default
+// them (testdata/pics-wifi-sim/ep0.txt, its CNET codes; one it does not have is 0); the committed default
 // slices describe the Ethernet composition.
 var cnetDeclare = map[string]string{
 	"CNET.S":         "1",
@@ -1581,7 +1579,7 @@ func caseDD35() goCertCase {
 		tc: "TC-DD-3.5", line: 153, role: roleDUT, pics: []string{"MCORE.ROLE.COMMISSIONER"},
 		finalize: d.finalize,
 		steps: []goStep{
-			{n: "1", line: 154, title: "Commissioner has regulatory and fabric information and accurate date, time and timezone", run: func(*goTH) error {
+			{n: "1", line: 154, title: "The DUT knows the region, its fabric, and the date and time", run: func(*goTH) error {
 				return goSkip("the date, time and timezone on the DUT need a person in front of the DUT; no adapter reads them (TC-DD-3.5.test.ts:158-163)")
 			}},
 			{n: "2", line: 167, title: "Commissioner and Commissionee discover each other and connect", run: func(th *goTH) error {
@@ -1624,7 +1622,7 @@ func caseDD35() goCertCase {
 			{n: "7", line: 207, title: "Commissioner configures operational credentials", run: stage("trustedRoot", "the TH installed the trusted root certificate")},
 			{n: "8", line: 213, title: "Commissioner configures itself as administrator in ACL", run: stage("adminAcl", "the TH created the administrator ACL entry")},
 			{n: "9", line: 219, title: "Commissioner configures operational network on TH", na: onEthernet},
-			{n: "10", line: 223, title: "Commissioner instructs Commissionee to connect to operational network", na: onEthernet},
+			{n: "10", line: 223, title: "The DUT sends the TH to the operational network", na: onEthernet},
 			{n: "12", line: 229, title: "Commissioner starts discovery of TH using Operational Discovery", run: func(th *goTH) error {
 				if d.node == nil {
 					return errors.New("the DUT holds no node; step 2 must run first")

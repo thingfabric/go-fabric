@@ -17,7 +17,7 @@ import (
 // command of every committed definition is a [spec.RequestPayload] that
 // names that cluster and that command, so a client invoke derives the
 // path from the payload alone and a payload cannot travel under another
-// command's path (review #48).
+// command's path.
 func TestEveryRequestNamesItsCommand(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()

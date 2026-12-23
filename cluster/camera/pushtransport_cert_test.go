@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package camera_test
 
@@ -42,9 +42,9 @@ func pushWire(t *testing.T, p *camera.PushTransport, cmd datatype.CommandID, req
 }
 
 // TestPushTransportCertificationSteps holds the PushAvStreamTransport
-// answers four certification steps expect, connectedhomeip's (owner
-// decision 69): the fields they exercise are the server's to judge, not
-// the model constraint's (script/clustergen/relaxed.go).
+// answers four certification steps expect, connectedhomeip's: the
+// fields they exercise are the server's to judge, not the model
+// constraint's (script/clustergen/relaxed.go).
 func TestPushTransportCertificationSteps(t *testing.T) {
 	empty := func(o *padef.TransportOptionsStruct) {
 		v, a := []padef.VideoStreamStruct{}, []padef.AudioStreamStruct{}

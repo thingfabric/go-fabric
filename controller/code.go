@@ -96,7 +96,7 @@ func ParsePairingCode(code string) (PairingCode, error) {
 // Identifier is the DNS-SD (or BLE) selector of the device the code names:
 // its long discriminator for a QR code, its short one for a manual code —
 // the identifier matter.js's commissionNode discovers by
-// (CommissioningController.ts:465-503 at effbe2151).
+// (packages/matter.js/src/MatterController.ts:566-582 at effbe2151).
 func (p PairingCode) Identifier() DiscoveryIdentifier {
 	if p.Manual {
 		return discovery.ByShortDiscriminator(uint8(p.Discriminator)) //nolint:gosec // a manual code's 4-bit discriminator
@@ -129,9 +129,7 @@ type DiscoverOptions struct {
 	// Peers.locate, whose InstanceDiscovery takes the first node found as
 	// its result and stops (packages/node/src/node/client/Peers.ts:195-200,
 	// packages/node/src/behavior/system/controller/discovery/
-	// InstanceDiscovery.ts:25-31 at effbe2151), as commissionNode's
-	// discovery by identifier stops at the first device
-	// (CommissioningController.ts:465-503). None before timeout is an
+	// InstanceDiscovery.ts:25-31 at effbe2151). None before timeout is an
 	// empty result, as for a full search.
 	First bool
 }

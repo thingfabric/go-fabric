@@ -43,12 +43,12 @@ func (s privilegeServer) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-// TestAssemblyRefusesNonRequirementPrivilege (F-db91886c-15): a cluster
-// description's ReadPrivilege, WritePrivilege and InvokePrivilege state
-// only View, Operate, Manage or Administer; ProxyView, an explicit 0 or a
-// level above Administer refuses the assembly with
-// ErrPrivilegeNotRequirement, naming the cluster, the element and the
-// value. The grant set itself stays as dispatcher_acl_test.go pins it.
+// TestAssemblyRefusesNonRequirementPrivilege: a cluster description's
+// ReadPrivilege, WritePrivilege and InvokePrivilege state only View,
+// Operate, Manage or Administer; ProxyView, an explicit 0 or a level
+// above Administer refuses the assembly with ErrPrivilegeNotRequirement,
+// naming the cluster, the element and the value. The grant set itself
+// stays as dispatcher_acl_test.go pins it.
 func TestAssemblyRefusesNonRequirementPrivilege(t *testing.T) {
 	t.Parallel()
 	type maps struct {

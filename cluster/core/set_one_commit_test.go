@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// TestSetAttributesOfOneAttributeIsOneCommit: one host set of one attribute is one commit (F-db91886c-10).
+// TestSetAttributesOfOneAttributeIsOneCommit: one host set of one attribute is one commit.
 func TestSetAttributesOfOneAttributeIsOneCommit(t *testing.T) {
 	t.Parallel()
 	paritytest.SetIsOneCommit(t, "*core.Binding", mustNew(core.NewBinding(core.BindingConfig{})), map[datatype.AttributeID]any{

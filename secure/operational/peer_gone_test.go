@@ -45,11 +45,9 @@ const (
 	peerGoneB uint64 = 0xB0B0
 )
 
-// TestPeerGoneHookCarriesTheCause pins OnPeerGone (#590 item 2, owner
-// decisions 611, 612): the hook fires once per (fabric, peer) pair a
-// close sweep leaves without a live session, with the cause of the close
-// — PeerGoneLost only for the peer-loss sweep (closePeerLost, an exchange
-// this node opened went unanswered); the idle reaper, the peer's
+// TestPeerGoneHookCarriesTheCause pins OnPeerGone (#590 item 2): the hook fires once per (fabric, peer) pair
+// a close sweep leaves without a live session, with the cause of the close — PeerGoneLost only for the
+// peer-loss sweep (closePeerLost, an exchange this node opened went unanswered); the idle reaper, the peer's
 // CloseSession and a TCP eviction ([Manager.Close]) are PeerGoneClosed, and a fabric's removal fires nothing.
 func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 	t.Parallel()

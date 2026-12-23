@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/dcl/DclClient.ts (matter.js) — pin lifts are followed function by function.
+
 package dcl
 
 import (
@@ -157,7 +159,7 @@ var decimal = regexp.MustCompile(`^\d+$`)
 // A record without maxApplicableSoftwareVersion has no upper bound: it maps
 // to math.MaxUint32, as matter.js skips the check for an undefined maximum
 // (DclOtaUpdateService.ts:832-837); it read as 0 and the update was never
-// offered (W4-ctlint-06). An absent minimum is 0, unbounded as well.
+// offered. An absent minimum is 0, unbounded as well.
 func (r rawSoftwareVersion) mapped() SoftwareVersion {
 	var size uint64
 	if decimal.MatchString(r.OTAFileSize) {

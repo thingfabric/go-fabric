@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
@@ -11,11 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// TestPairingHintsEveryBitAdvertised (R2-P5-apinode-03): each of the 23
-// bits of [mdns.PairingHints] goes out in the `PH` key as set — bits 16 to
-// 22 included — and
-// the hints that need an instruction (bits 16 to 19 among them) are refused
-// without one.
+// TestPairingHintsEveryBitAdvertised: each of the 23 bits of
+// [mdns.PairingHints] goes out in the `PH` key as set — bits 16 to 22
+// included — and the hints that need an instruction (bits 16 to 19 among
+// them) are refused without one.
 func TestPairingHintsEveryBitAdvertised(t *testing.T) {
 	t.Parallel()
 	needsInstruction := map[int]bool{4: true, 8: true, 9: true, 10: true, 11: true, 12: true, 15: true, 16: true, 17: true, 18: true, 19: true}

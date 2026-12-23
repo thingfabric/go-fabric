@@ -423,12 +423,12 @@ type LevelSource interface {
 	SetOptions(ctx context.Context, options OptionsBitmap) error
 	SetOnLevel(ctx context.Context, level *uint8) error
 	MoveToLevel(ctx context.Context, req MoveToLevelRequest) error
-	MoveToLevelWithOnOff(ctx context.Context, req MoveToLevelWithOnOffRequest) error
 	Move(ctx context.Context, req MoveRequest) error
-	MoveWithOnOff(ctx context.Context, req MoveWithOnOffRequest) error
 	Step(ctx context.Context, req StepRequest) error
-	StepWithOnOff(ctx context.Context, req StepWithOnOffRequest) error
 	Stop(ctx context.Context, req StopRequest) error
+	MoveToLevelWithOnOff(ctx context.Context, req MoveToLevelWithOnOffRequest) error
+	MoveWithOnOff(ctx context.Context, req MoveWithOnOffRequest) error
+	StepWithOnOff(ctx context.Context, req StepWithOnOffRequest) error
 	StopWithOnOff(ctx context.Context, req StopWithOnOffRequest) error
 }
 

@@ -17,12 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestRootRestoreReadFailureFailsNew (review II, R2-P6-store-2403): a
-// store that fails the read of a root value the node restores — NodeLabel,
-// Location, ConfigurationVersion, the root's and the Aggregator's UserLabel
-// list — fails New with the store's error, as a failed RebootCount read
-// does. Served as the default, the value would be stored over the stored
-// one at the next write.
+// TestRootRestoreReadFailureFailsNew: a store that fails the read of a root
+// value the node restores — NodeLabel, Location, ConfigurationVersion, the
+// root's and the Aggregator's UserLabel list — fails New with the store's
+// error, as a failed RebootCount read does. Served as the default, the
+// value would be stored over the stored one at the next write.
 func TestRootRestoreReadFailureFailsNew(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{
@@ -49,13 +48,12 @@ func TestRootRestoreReadFailureFailsNew(t *testing.T) {
 	}
 }
 
-// TestBridgedRestoreReadFailureFailsTheAssembly (review II,
-// R2-P6-store-2403, -2404): a store that fails the read of a bridged
-// endpoint's NodeLabel, ConfigurationVersion, UserLabel list or Binding
-// list fails the assembly that would serve it — the Start here — so no
-// server is served with a default in the stored value's place (or, for
-// Binding, without its store); the stored value is kept, and the start
-// after the store recovers serves it.
+// TestBridgedRestoreReadFailureFailsTheAssembly: a store that fails the
+// read of a bridged endpoint's NodeLabel, ConfigurationVersion,
+// UserLabel list or Binding list fails the assembly that would serve it
+// — the Start here — so no server is served with a default in the
+// stored value's place (or, for Binding, without its store); the stored
+// value is kept, and the start after the store recovers serves it.
 func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 	t.Parallel()
 	const key = "switch:1"

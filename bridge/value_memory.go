@@ -29,9 +29,9 @@ import (
 // The host's servers are read under mu, on purpose: of two notifications that
 // overlap, the value read last is then the one remembered last. Read outside, an
 // older reading could be stored over a newer one; the memory then held a value
-// the device no longer has, and its next change back went unreported (review II,
-// R2-P1-req2-10). The price is a rule for the host, which a server's read keeps
-// anyway: MatterRead calls no notifier and waits for none.
+// the device no longer has, and its next change back went unreported. The price
+// is a rule for the host, which a server's read keeps anyway: MatterRead calls
+// no notifier and waits for none.
 type valueMemory struct {
 	mu sync.Mutex
 	// ep is the endpoint read; nil while the memory is out of a wiring, when it

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — pin lifts are followed function by function.
+
 package thermo
 
 import (
@@ -33,11 +35,11 @@ import (
 //
 // This file ports parts of matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts at effbe2151
-// (#4993; class doc :191-206): the commands (:602-649), the re-evaluation
+// (#4993; class doc :192-208): the commands (:602-649), the re-evaluation
 // (#reevaluateSuggestions and #determineCurrentSuggestion, :2341-2450), the
 // timer (#restartSuggestionTimer, :2470-2502), the unique ids
 // (#nextSuggestionUniqueId, :2505-2513), the manual override
-// (#trackOverrideOnPresetChange, :2300-2324) and the suggestions of a removed
+// (#trackOverrideOnPresetChange, :2308-2332) and the suggestions of a removed
 // preset (#reevaluateOnPresetsChange, :2529-2538). Ours, with matter.js's
 // protected defaults as the model: the host's own not-following reasons
 // arrive through SetAttributes (matter.js's overridable
@@ -48,7 +50,7 @@ import (
 // effbe2151 — BD-Matter-Thermostat-Suggestions-Seams (1)). Not ported:
 // matter.js's selectThermostatSuggestion seam (:711-717; the earliest
 // EffectiveTime, which this server applies), and the back-off of a
-// re-evaluation that failed (:74-84, :2483-2493), which is transaction
+// re-evaluation that failed (:69-77, :2485-2493), which is transaction
 // machinery with no counterpart here.
 
 // SuggestionStore persists one thermostat endpoint's suggestions —
@@ -109,13 +111,12 @@ type suggestions struct {
 	timer clock.Timer
 	// timerCtx is the context the timer re-evaluates under: the values of
 	// the re-evaluation that armed it, entered with its origin kept
-	// (hostcall.Enter, concept v15 A15) — a
-	// controller's suggestion command's, the host's handler context among
-	// them (node.Config.HandlerContext, issue 810), so a suggestion that
-	// takes effect later does not reach the Sink context-less; a host
-	// setter's entered context for one it scheduled, ReevaluateSuggestions'
-	// included; the no-request context for the one the first or a
-	// reassembling SetEndpoint scheduled.
+	// (hostcall.Enter) — a controller's suggestion command's, the host's
+	// handler context among them (node.Config.HandlerContext, issue 810),
+	// so a suggestion that takes effect later does not reach the Sink
+	// context-less; a host setter's entered context for one it scheduled,
+	// ReevaluateSuggestions' included; the no-request context for the one
+	// the first or a reassembling SetEndpoint scheduled.
 	timerCtx context.Context
 	// pending marks a re-evaluation scheduled (scheduleSuggestionReevaluation)
 	// that has not started: a re-evaluation already running read the Matter
@@ -377,7 +378,7 @@ func (s *ThermostatServer) readSuggestionLocked(attrID datatype.AttributeID) (an
 func cloneSuggestions(in []tdef.ThermostatSuggestionStruct) []tdef.ThermostatSuggestionStruct {
 	out := make([]tdef.ThermostatSuggestionStruct, len(in))
 	for i := range in {
-		out[i] = in[i].Clone() // the generated deep copy (decision 142)
+		out[i] = in[i].Clone() // the generated deep copy
 	}
 	return out
 }
@@ -586,7 +587,7 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 // (#reevaluateSuggestions, #determineCurrentSuggestion,
 // #setCurrentSuggestion): without a synchronised Matter time
 // CurrentThermostatSuggestion and the reason are null, the override stays and
-// the timer stops (:2394-2399, :2445-2449); otherwise the expired entries go,
+// the timer stops (:2394-2399, :2472-2476); otherwise the expired entries go,
 // the current suggestion is the one with the earliest EffectiveTime at or
 // before now, the first in the list on a tie (:711-717), and the thermostat
 // follows it — activates its preset as SetActivePresetRequest does and moves

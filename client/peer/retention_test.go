@@ -458,11 +458,11 @@ func TestIssue507_SessionEndsAnchor(t *testing.T) {
 // TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt: a Busy answered from
 // an address no session proved to be the node's — another SRV target's,
 // here the router's — is waited out by the attempt that received it, for
-// at least the minimum wait it asked for (decision 743), and holds no
-// Sigma1 to the node's proven addresses; a Busy at the proven address
-// still holds the peer (review II, R2-P1-net-05). matter.js holds every
-// address of the connection for it (PeerConnection.ts:536-545, :683 at
-// effbe2151; BD-Matter-PeerBusyDeadline).
+// at least the minimum wait it asked for, and holds no Sigma1 to the
+// node's proven addresses; a Busy at the proven address still holds the
+// peer. matter.js holds every address of the connection for it
+// (PeerConnection.ts:536-545, :683 at effbe2151;
+// BD-Matter-PeerBusyDeadline).
 func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, host string }{{"proven host", i507Host}, {"host never learned", ""}} {
@@ -506,8 +506,7 @@ func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 // the peer's deadline is the minimum wait the node asked for, and the
 // attempt that received the Busy, after sleeping the handler's 2 s, waits
 // out the rest of it before its next Sigma1 (matter.js
-// PeerConnection.ts:683 before :686, the hook doc :845-846 at effbe2151;
-// decision 734).
+// PeerConnection.ts:683 before :686, the hook doc :845-846 at effbe2151).
 func TestIssue507_BusyIgnoresTheHandlersDelay(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -589,9 +588,9 @@ func (f *fakeMDNS) announceOn(t *testing.T, ifIndex int, rrs ...dns.RR) {
 
 // TestIssue507_ZoneSpelledTwoWays: the stored operational address carries
 // its zone as the interface index, discovery spells it with the
-// interface's name. The anchor treats them as one
-// address: it is not anchored beside its own discovered spelling, and its
-// retention ends when the other spelling is advertised.
+// interface's name. The anchor treats them as one address: it is not anchored
+// beside its own discovered spelling, and its retention ends when the other
+// spelling is advertised.
 func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
 	t.Parallel()
 	ifi, err := net.InterfaceByIndex(1)

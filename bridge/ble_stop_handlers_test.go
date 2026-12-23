@@ -67,10 +67,10 @@ func startBLEInvoke(t *testing.T, srv *blockingOnOffServer) *tcpHarness {
 	return h
 }
 
-// TestStopWaitsForBLEHandlers (review II, R2-P1-req-05): Stop does not
-// return while the handler of a message delivered over BLE still runs —
-// the node closes or erases its store after Stop, and a handler running on
-// would write into it — unless Stop's own context ends first.
+// TestStopWaitsForBLEHandlers: Stop does not return while the handler of a
+// message delivered over BLE still runs — the node closes or erases its
+// store after Stop, and a handler running on would write into it — unless
+// Stop's own context ends first.
 func TestStopWaitsForBLEHandlers(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

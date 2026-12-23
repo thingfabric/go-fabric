@@ -46,10 +46,9 @@ func (s *claimingResumptionStore) holds(id []byte) bool {
 	return s.held[string(id)]
 }
 
-// TestR2P6Sec3320Release (decision 243): a resume the adapter installs no
-// session for — it re-announces the session the adapter established —
-// gives its claim back; a resume it installs leaves the claim to the
-// store's owner.
+// TestR2P6Sec3320Release: a resume the adapter installs no session for —
+// it re-announces the session the adapter established — gives its claim
+// back; a resume it installs leaves the claim to the store's owner.
 func TestR2P6Sec3320Release(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)

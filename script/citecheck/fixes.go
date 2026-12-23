@@ -34,8 +34,8 @@ type ownerCitation struct {
 	Candidates []string `json:"candidates,omitempty"`
 }
 
-// derive applies the brief-BD rules to the results checked at the pin; a
-// citation with its own `at <sha>` is reported, never rewritten.
+// derive applies the rules of this file to the results checked at the
+// pin; a citation with its own `at <sha>` is reported, never rewritten.
 //
 //   - An ambiguous path is lengthened to the shortest unique suffix of the
 //     one candidate on which a name of the sentence stands within the drift
@@ -128,8 +128,8 @@ func lineCands(r *result) []string {
 }
 
 // pickCandidate chooses the file an ambiguous citation means, or "". A
-// candidate it cannot read is an error (R2-P6-err-2812): skipping it would
-// pick the other one on a failed fetch.
+// candidate it cannot read is an error: skipping it would pick the other
+// one on a failed fetch.
 func pickCandidate(t tree, c citation, candidates []string, sameFile map[string]bool) (string, error) {
 	var near, anywhere []string
 	for _, f := range candidates {

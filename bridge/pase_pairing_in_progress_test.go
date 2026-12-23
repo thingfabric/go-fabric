@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -21,8 +21,7 @@ import (
 // new exchange while a pairing is in progress
 // (packages/protocol/src/session/pase/PaseServer.ts:86-92 at effbe2151) and
 // counts only the failures of the pairing it accepted (:102-103, :118-120
-// `pairingFailed`, counted by DeviceCommissioner.ts:251); review II,
-// R2-P3-lan-dev-03.
+// `pairingFailed`, counted by DeviceCommissioner.ts:251);
 func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -43,11 +43,10 @@ func startWithAnnouncedPendingAdd(t *testing.T, register func(*node.Node)) (n *n
 	return n, counting, path
 }
 
-// TestRunTimeRollbackAckedAfterTheQueuedHookRan (review II,
-// R4-err-4751b, decisions 616, 622): the removal a run-time fail-safe
-// expiry owes is acknowledged only once the node's ObserveAsync hook ran,
-// not when the hook was queued — while it has not run the event stays
-// owed, so a process that ends then delivers it at its next start.
+// TestRunTimeRollbackAckedAfterTheQueuedHookRan: the removal a run-time
+// fail-safe expiry owes is acknowledged only once the node's ObserveAsync
+// hook ran, not when the hook was queued — while it has not run the event
+// stays owed, so a process that ends then delivers it at its next start.
 func TestRunTimeRollbackAckedAfterTheQueuedHookRan(t *testing.T) {
 	entered, release := make(chan node.FabricInfo, 1), make(chan struct{})
 	n, counting, path := startWithAnnouncedPendingAdd(t, func(n *node.Node) {
@@ -78,12 +77,11 @@ func TestRunTimeRollbackAckedAfterTheQueuedHookRan(t *testing.T) {
 	}
 }
 
-// TestRunTimeRollbackSurvivesAFullCallbackQueue (review II, R4-err-4751b,
-// decisions 615, 622): the run-time rollback's ObserveAsync hooks and its
-// acknowledgement are exempt from the callback queue's drop rule, as the
-// owed events' at start — a queue that overflows while the first hook
-// runs drops other callbacks, but the second hook runs and the event is
-// acknowledged after it.
+// TestRunTimeRollbackSurvivesAFullCallbackQueue: the run-time rollback's
+// ObserveAsync hooks and its acknowledgement are exempt from the callback
+// queue's drop rule, as the owed events' at start — a queue that
+// overflows while the first hook runs drops other callbacks, but the
+// second hook runs and the event is acknowledged after it.
 func TestRunTimeRollbackSurvivesAFullCallbackQueue(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var second atomic.Int32

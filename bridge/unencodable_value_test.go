@@ -15,7 +15,7 @@ import (
 // hostOwnValue is a host server's own struct without EncodeTLV.
 type hostOwnValue struct{ A int }
 
-// TestUnencodableValueIsAnError (E6): a value the attribute writer cannot
+// TestUnencodableValueIsAnError: a value the attribute writer cannot
 // encode — a host's own struct, a non-empty []any — is
 // im.ErrUnencodableValue, and the writer has written nothing for it: no
 // null and no empty list stands in for the value. An empty []any is
@@ -51,7 +51,7 @@ type (
 	hostLabel string
 )
 
-// TestNamedScalarIsItsValue (A5): a named scalar type without EncodeTLV is
+// TestNamedScalarIsItsValue: a named scalar type without EncodeTLV is
 // written as the value of its kind, byte for byte as the plain value — no
 // FAILURE for an enum a host declares; only a form with no known encoding
 // (a struct, above) is unencodable.

@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
 // A report whose events are all filtered for the subscriber — the access
 // check, or a fabric-sensitive event of another fabric — goes out empty
 // and counts as the subscription's report, as an attribute report whose
-// changes are all filtered does: one rule (owner decision 169, which
-// replaced decision 145; review II, F-db021da0-8). Before decision 145's
-// rule, the pass went to the event reporter, which sent nothing, and
-// counted as the subscription's last report, so the keep-alive of the send
-// interval never left (R2-P0-rv-A03); after decision 145 it sent nothing
-// and did not count.
+// changes are all filtered does: one rule. Earlier the pass went to the
+// event reporter, which sent nothing, and counted as the subscription's
+// last report, so the keep-alive of the send interval never left; later it
+// sent nothing and did not count.
 //
 // matter.js at effbe2151 sends a DataReport in that pass, an empty one:
 // #sendUpdateMessage takes the data branch whenever an attribute filter or

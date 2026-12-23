@@ -58,7 +58,7 @@ func (l *sessionLog) lastOf(kind string) node.SessionInfo {
 // SessionsBehavior.ts at effbe2151): `opened` for an established session
 // but not a PASE one (:58-65), `subscriptionsChanged` when a subscription
 // is added to it (:76-95), and `closed` for an announced session (:67-74)
-// — here when the fabric is removed and its sessions go (W5-api-19).
+// — here when the fabric is removed and its sessions go.
 func TestSessionEventsParity(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

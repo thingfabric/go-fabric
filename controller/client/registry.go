@@ -81,14 +81,14 @@ var (
 	// effbe2151).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
-	// (CommissioningClient.ts:343-345); an unbound node's interactions
+	// (CommissioningClient.ts:391-393); an unbound node's interactions
 	// fail with it too.
 	ErrNotCommissioned = errors.New("client: node is not commissioned")
 	// ErrAlreadyCommissioned: a commission of a node with a peer address
-	// (CommissioningClient.ts:173-175).
+	// (CommissioningClient.ts:221-223).
 	ErrAlreadyCommissioned = errors.New("client: node is already commissioned")
 	// ErrNotLocated: a commission without an address
-	// (CommissioningClient.ts:220-223).
+	// (CommissioningClient.ts:268-271).
 	ErrNotLocated = errors.New("client: node has not been located")
 	// ErrForeignFabric: a peer address of a fabric that is not ours
 	// (Peers.ts:464-466).
@@ -166,9 +166,9 @@ type Registry struct {
 // — Peers.initialize (Peers.ts:139-168): synchronous, nothing started. A
 // commissioned node's protocol peer is bound from its record
 // (CommissioningClient.ts:187-190, #bindPeer :810-839). A node that fails
-// to load is logged and skipped (Peers.ts:160-164). The id counter moves past
-// every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
-// from cfg.Store.
+// to load is logged and kept, unavailable (Peers.ts:157-166). The id counter
+// moves past every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the
+// load from cfg.Store.
 func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 	switch {
 	case cfg.Commissioner == nil:
@@ -234,8 +234,8 @@ func (r *Registry) reserveID(id string) {
 }
 
 // allocateIDLocked is the counter's next id, past any a node already holds or
-// is being created with (review II, R2-P1-ctl-01); allocateId,
-// ClientNodeStores.ts:77-81 at effbe2151. The caller holds mu.
+// is being created with; allocateId, ClientNodeStores.ts:77-81 at effbe2151.
+// The caller holds mu.
 func (r *Registry) allocateIDLocked() string {
 	for {
 		id := idPrefix + strconv.Itoa(r.nextID)
@@ -248,10 +248,9 @@ func (r *Registry) allocateIDLocked() string {
 
 // nodeSpec is the template with the registry's fields: every node the
 // registry builds is the registry's — its events reach the registry's
-// observers — a node that failed to load as well (R3-fsm-3801), so a
-// registry observer sees its Deleted.
-// values is the context of the registry's observers when no host
-// operation caused the event: the handler base of its subscription
+// observers — a node that failed to load as well, so a registry observer
+// sees its Deleted. values is the context of the registry's observers when
+// no host operation caused the event: the handler base of its subscription
 // registry ([interaction.Subscriptions.BaseContext]), or the values of the
 // context NewRegistry was given when it has none — never a cancellation.
 func (r *Registry) values() context.Context {
@@ -507,7 +506,7 @@ func (r *Registry) add(h *held) {
 
 // drop takes n out of the registry and manages the expiry timer
 // (Peers.ts:118 at effbe2151); false when the registry did not hold it, so
-// a node's deleted observers are told once (review II, R2-P1-ctl-05).
+// a node's deleted observers are told once.
 func (r *Registry) drop(n *Node) bool {
 	r.mu.Lock()
 	h := r.heldLocked(n)
@@ -532,8 +531,7 @@ func tellDeleted(ctx context.Context, n *Node) {
 
 // Forget drops n from the registry and the database without reaching it:
 // its subscriptions close, its rows and its peer go. For a node that no
-// longer exists — the controller's former own node (phase 37) — or a node
-// that failed to load, which no fabric operation touches; not for a node
+// longer exists — the controller's former own node — or a node that failed to load, which no fabric operation touches; not for a node
 // still on the fabric, which [Node.Decommission] removes from both sides. A store that fails to erase the rows is returned and the node,
 // closed, stays in the registry, so a Forget again retries the erase.
 func (r *Registry) Forget(ctx context.Context, n *Node) error {
@@ -571,10 +569,9 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 		r.unbindPeer(h)
 	}
 	// The node leaves without a decommission here as well: its ICD client
-	// takes the peer out of the fabric's ICD table (review II,
-	// R2-P6-store-2354), before the steps that can fail, so no Check-In
-	// starts anything on a node being deleted; it opens again when one of
-	// them does.
+	// takes the peer out of the fabric's ICD table, before the steps that
+	// can fail, so no Check-In starts anything on a node being deleted; it
+	// opens again when one of them does.
 	var was icdReception
 	if n.icd != nil {
 		was = n.icd.onDeleted()
@@ -587,7 +584,7 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 	// established through it, a sustained one included, which would go on
 	// retrying (ClientInteraction.ts:286-299); CloseForPeer would only
 	// close the inner subscriptions so they are re-established
-	// (ClientSubscriptions.ts:160-171) (W4-ctlim-03).
+	// (ClientSubscriptions.ts:160-171).
 	if ia, ierr := n.interaction(); ierr == nil {
 		ia.CloseSubscriptions()
 	}
@@ -753,8 +750,8 @@ func (r *Registry) Close(ctx context.Context) error {
 	r.cancelExpiration()
 	// The registry's context ends before the wait: a reaction deletes its
 	// node on that context, and a node whose stop is held would keep it, and
-	// this Close, until ctx ends (review II, R2-P6-err-2309). Such a node
-	// stays closed and in the registry, its delete left to a later Forget.
+	// this Close, until ctx ends. Such a node stays closed and in the
+	// registry, its delete left to a later Forget.
 	r.cancel()
 	err := r.finishClose(ctx)
 	// The fabrics' ICD state goes with the registry (Fabric.ts:308-311).

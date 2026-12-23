@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 The go-fabric Authors.
 #
-# The release shape of the nested modules (review II, R2-P5-sup-01). In
+# The release shape of the nested modules. In
 # this tree every nested module builds through a replace of go-fabric to
 # ../.. (examples/ble-wifi-light through the replaces of ble/bluez and
 # wifi/wpasupplicant as well), so it always compiles against the code
@@ -24,7 +24,7 @@
 #   - go mod download first: a module that cannot be fetched (GOPROXY,
 #     the checksum database, the network — or a require of a version the
 #     proxy does not serve, a go.sum hash it does not match) exits 2, red
-#     wherever the check runs (review II, DR5a-ci-08, RR5a-04);
+#     wherever the check runs;
 #   - go build ./... and go vet ./... with GOWORK=off and GOFLAGS=-mod=mod.
 #
 # With --tag <dir>/vX.Y.Z (a pushed nested tag) it checks that one module
@@ -32,7 +32,7 @@
 # path is the root's path plus the directory, and a Go module version.
 #
 # With --released <dir>/vX.Y.Z (repeatable) a nested release pull request
-# names a tag its merge commit will carry (owner decision 266): a require of
+# names a tag its merge commit will carry: a require of
 # that sibling at that version, untagged until the merge, is not an error
 # when the sibling was checked earlier in the same run and is in release
 # shape — the module builds against the sibling's checked copy, its own

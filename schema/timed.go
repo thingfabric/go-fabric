@@ -7,7 +7,7 @@ import "thingfabric.dev/go-fabric/datatype"
 
 // Timed-interaction conformance (Matter §8.7). A command whose matter.js model
 // element carries the "T" access quality (Access.Timed.Required — see
-// ../matter.js/packages/model/src/aspects/Access.ts:38) MUST be invoked inside
+// ../matter.js/packages/model/src/aspects/Access.ts:38) must be invoked inside
 // a Timed interaction. matter.js enforces this server-side in
 // ../matter.js/packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295:
 //

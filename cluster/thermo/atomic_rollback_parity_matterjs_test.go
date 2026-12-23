@@ -59,7 +59,7 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.Sche
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:322-334 at
 // effbe2151 and AtomicWriteHandlerTest.ts:515-541 ("discards a valid
 // Presets write when the Schedules write fails"), the failure here
-// raised by this module's host ports (W3-clua1-02).
+// raised by this module's host ports.
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
 	status := func(attr datatype.AttributeID, code contract.Status) tdef.AtomicAttributeStatusStruct {

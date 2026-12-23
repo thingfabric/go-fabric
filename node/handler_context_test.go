@@ -204,8 +204,8 @@ func TestNodeHandlerContextCannotCancel(t *testing.T) {
 }
 
 // TestNodeHandlerContextNilFailsNew: a hook that returns nil is a
-// configuration error New reports before it opens anything (concept v15
-// §D: the hook is called once, by New, as the controller's).
+// configuration error New reports before it opens anything (the hook is
+// called once, by New, as the controller's).
 func TestNodeHandlerContextNilFailsNew(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
@@ -223,7 +223,7 @@ func TestNodeHandlerContextNilFailsNew(t *testing.T) {
 // TestNodeHandlerContextCalledOnceByNew: the hook runs once per node — in
 // New — however often the node starts: a Start that fails (its port held
 // by another socket) and the Start that then succeeds call it no more, and
-// the served handlers still carry its values (concept v15 §D, A7).
+// the served handlers still carry its values.
 func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -311,7 +311,7 @@ func (p *sinkPlug) MatterClusterServers() []contract.ClusterServer {
 // sustained subscription, opened through the binding's interaction)
 // reaches the host's Updated under the hook's values — the stack's
 // SubscriptionsConfig.BaseContext is the node's handler base — and the
-// hook still ran once for the node (concept v15 §D, the client-stack gap).
+// hook still ran once for the node.
 func TestNodeHandlerContextReachesClientStackReports(t *testing.T) {
 	holdSite(t)
 	var calls atomic.Int32

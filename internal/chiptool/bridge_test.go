@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -124,7 +124,7 @@ func requireBridgeBinary(t *testing.T) string {
 // requireBridgeFlags asks the daemon what its command line is, rather than
 // asserting one. The reference daemon is a moving target — it is the
 // module's second consumer and changes whenever the public API does — so a
-// hard-coded argv here would fail as a mysterious startup error long after
+// hard-coded argv here would fail as a startup error long after
 // the change that caused it. `--help` is the daemon's own answer.
 //
 // Go's flag package writes its usage to stderr and exits non-zero for
@@ -200,14 +200,13 @@ type bridgeOptions struct {
 	thermostatSchedules bool
 	// unitTesting serves CHIP's UnitTesting cluster on the Aggregator
 	// (--unit-testing, examples/reference-bridge/unit_testing.go): the Go-TH
-	// leg's DUT only (gocert_test.go newGoTH; owner decisions 337, 354).
-	// TC-IDM-3.1 and 4.1 have an attribute of each data type there,
-	// TC-IDM-2.1 step 21 its manufacturer-specific cluster. Every other
-	// daemon leaves it off: chip's TC-IDM-13.1 fails a device that serves
-	// UnitTesting, and the suite's data-model leg holds every served
-	// cluster to the matter.js schema. The PICS slices are generated from
-	// a daemon without it, and the cluster has no PICS code, so the
-	// fixtures do not move for it.
+	// leg's DUT only (gocert_test.go newGoTH). TC-IDM-3.1 and 4.1 have an
+	// attribute of each data type there, TC-IDM-2.1 step 21 its
+	// manufacturer-specific cluster. Every other daemon leaves it off:
+	// chip's TC-IDM-13.1 fails a device that serves UnitTesting, and the
+	// suite's data-model leg holds every served cluster to the matter.js
+	// schema. The PICS slices are generated from a daemon without it, and
+	// the cluster has no PICS code, so the fixtures do not move for it.
 	unitTesting bool
 	// extraArgs are further daemon flags (a second device's
 	// --discriminator, for the Go-TH leg's TC-SC-4.8).

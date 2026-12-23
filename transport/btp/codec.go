@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/codec/BtpCodec.ts (matter.js) — pin lifts are followed function by function.
+
 package btp
 
 import (
@@ -9,8 +11,8 @@ import (
 )
 
 // ProtocolError is a BTP protocol violation — matter.js BtpProtocolError
-// (packages/protocol/src/ble/BtpSessionHandler.ts:24). Its message is
-// matter.js's, verbatim.
+// (packages/protocol/src/ble/BtpSessionHandler.ts:24). The messages are
+// this module's.
 type ProtocolError struct {
 	Message string
 	// Cause, when set, names what the violation was ([ErrVersion]).
@@ -35,9 +37,10 @@ type FlowError struct{ Message string }
 func (e *FlowError) Error() string { return e.Message }
 
 // ErrTruncated reports a packet shorter than its header and fields say.
-// matter.js's DataReader throws a RangeError there, which is no
+// matter.js's DataReader throws a DataReadError there
+// (packages/general/src/util/DataReader.ts:99-112), which is no
 // BtpProtocolError: the session closes and re-raises it
-// (BtpSessionHandler.ts:363-368).
+// (BtpSessionHandler.ts:386-391).
 var ErrTruncated = errors.New("btp: packet truncated")
 
 // ErrInvalidAdvertisement is matter.js's BleError("Invalid BLE
@@ -172,8 +175,7 @@ func DecodeHandshakeRequest(data []byte) (HandshakeRequest, error) {
 }
 
 // DecodeHandshakeResponse decodes a handshake response
-// (BtpCodec.ts:230-246). Its error messages are matter.js's, which name
-// the request.
+// (BtpCodec.ts:230-246).
 func DecodeHandshakeResponse(data []byte) (HandshakeResponse, error) {
 	if len(data) < 1 {
 		return HandshakeResponse{}, ErrTruncated
@@ -242,8 +244,7 @@ func DecodePacket(data []byte) (Packet, error) {
 
 // EncodePacket encodes a data packet (BtpCodec.ts:101-103, :141-189,
 // :271-294). The header must be a data header, and header and payload
-// must agree — every disagreement matter.js refuses is refused, with its
-// message.
+// must agree — every disagreement matter.js refuses is refused.
 func EncodePacket(pk Packet) ([]byte, error) {
 	h, p := pk.Header, pk.Payload
 	if h.IsHandshakeRequest || h.HasManagementOpcode {

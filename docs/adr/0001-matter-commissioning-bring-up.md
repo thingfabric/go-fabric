@@ -5,7 +5,7 @@
 > repository as `internal/north/matter/`. Paths have been rewritten to this
 > module's root; the decision itself is unchanged.
 >
-> **Note (2026-11-02, review 2026-11 W6-doc-25).** §5's attach surface is
+> **Note (2026-11-02).** §5's attach surface is
 > superseded by the current API: there is no `Endpoint.RootClusterServers`;
 > `Bridge.AttachRootClusters` remains, and the node facade builds and
 > attaches the root's servers itself (`node/root.go`, `Node.Root`).
@@ -53,8 +53,7 @@ is fixed at the source, but the receive loop survives the malformed
 input that exposed it.
 
 *Note, 2026-11-18:* `safeDispatch` is the UDP listener's
-(`transport/udp/listener.go`, `Listener.safeDispatch`), not the bridge's
-(review II, R2-P6-doc-3075).
+(`transport/udp/listener.go`, `Listener.safeDispatch`), not the bridge's.
 
 **Why this is non-obvious:** "panics indicate bugs, let them
 surface" is the standard Go advice. It does not apply when the
@@ -70,11 +69,10 @@ the tag-0 element. `AttributeReport.DataVersion` defaults to 1 on
 the wire when the bridge has no per-cluster version tracking.
 
 *Note, 2026-11-18:* every cluster instance now carries its own DataVersion,
-and it goes out as it is, 0 included (`im/read.go`, review II decision 46);
+and it goes out as it is, 0 included (`im/read.go`);
 there is no default of 1. The check this section rests on is
 connectedhomeip's `ReadClient` (`src/app/ReadClient.cpp:858-859` at
-`6170af84`); chip-tool has no `ClusterStateCache` (review II,
-R2-P6-doc-3075, -3312).
+`6170af84`); chip-tool has no `ClusterStateCache`.
 
 **Why this is non-obvious:** the spec narrative for DataVersion
 focuses on subscription-cache invalidation, easy to read as "only
@@ -123,7 +121,7 @@ The bridge's reader switches on path and decodes per-command. A
 generic / minimal API is attractive in the abstract, but
 cluster-native field decoding is intrinsically path-aware.
 
-> **Note (2026-12-11, review wave C, finding #104).** The path is now an
+> **Note (2026-12-11).** The path is now an
 > `im.CommandPath`, a `ConcreteCommandPath` or a `WildcardCommandPath`;
 > the reader switches on `path.ClusterID()` and `path.CommandID()`.
 
@@ -141,10 +139,10 @@ holds no challenge of its own: the bridge stamps the challenge of the
 session an invoke arrived on into the invoke's context
 (`core.WithInvokeAttestationChallenge`, read from the session table's
 `AttestationChallengeFor`), the three signing commands use that one only,
-and a request without it answers FAILURE (review II, W3-clusec-10). The
+and a request without it answers FAILURE. The
 derivation described above is unchanged.
 
-*Note, 2026-12-10:* since v0.38 (review #162) `Entry.AttestationChallenge`
+*Note, 2026-12-10:* since v0.38 `Entry.AttestationChallenge`
 is a method, `Entry.AttestationChallenge()`, which returns a copy of the
 challenge; the entry's fields are no longer exported.
 

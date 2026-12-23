@@ -85,12 +85,12 @@ func EncodePake1(pA []byte) []byte {
 
 // Bytes after a message's end. Every decoder of this file reads one
 // top-level structure and returns at its end-of-container; what follows
-// is not looked at (5a-3 S-5, pinned by
-// TestPASEDecodersTakeBytesAfterTheMessageEnd).
-// Mirrors matter.js packages/types/src/tlv/TlvSchema.ts:48-50
-// (decodeInternal) and TlvObject.ts:205-211 at effbe2151: one top-level
-// element is decoded and the reader is dropped; bytes after the
-// structure's end-of-container are not inspected.
+// is not looked at (pinned by
+// TestPASEDecodersTakeBytesAfterTheMessageEnd). Mirrors matter.js
+// packages/types/src/tlv/TlvSchema.ts:48-50 (decodeInternal) and
+// TlvObject.ts:205-211 at effbe2151: one top-level element is decoded
+// and the reader is dropped; bytes after the structure's
+// end-of-container are not inspected.
 
 // DecodePake1 extracts the pA octet string from a Pake1 TLV payload.
 // Returns [ErrWireMalformed] when the payload is not the expected
@@ -287,7 +287,7 @@ func memberTag(el tlv.Element, name string) (uint8, error) {
 //
 // The walk is the one tlv's unexported skipContainer does (tlv/raw.go);
 // reusing it would export a skip from the public tlv package for this one
-// caller, so the loop stays here (R2-P5 RR5a-05).
+// caller, so the loop stays here.
 func skipMember(dec *tlv.Decoder, el tlv.Element, name string) error {
 	for depth := 0; el.IsContainer || depth > 0; {
 		switch {
@@ -342,8 +342,8 @@ type PBKDFParamRequest struct {
 	// HasPBKDFParameters reports whether the commissioner already
 	// knows the bridge's PBKDF salt + iterations (e.g. carried in
 	// the QR code or Manual Pairing Code). When true, the
-	// responder omits the [PBKDFParamResponse.PBKDFParameters]
-	// field; when false, the responder MUST include it.
+	// response leaves [PBKDFParamResponse.PBKDFParameters] out; when
+	// false it carries them (Core §4.14.1.2).
 	HasPBKDFParameters bool
 	// InitiatorSessionParams is the commissioner's SessionParameters
 	// (tag 5, nil when absent): the MRP intervals, the revisions,
@@ -448,7 +448,7 @@ func DecodePBKDFParamRequest(payload []byte) (PBKDFParamRequest, error) {
 // caller fills in fields and calls [PBKDFParamResponse.Marshal] to
 // get the wire bytes.
 type PBKDFParamResponse struct {
-	// InitiatorRandom MUST equal the value from the inbound
+	// InitiatorRandom must equal the value from the inbound
 	// PBKDFParamRequest — Matter §4.14.1.2 ties the request /
 	// response into the verifier's transcript hash.
 	InitiatorRandom []byte
@@ -515,7 +515,7 @@ func (p PBKDFParameters) Validate() error {
 // Marshal encodes resp as a Matter PBKDFParamResponse TLV payload.
 // Caller is expected to populate every required field; missing
 // InitiatorRandom / ResponderRandom (wrong length) produces a
-// well-formed but invalid payload — callers SHOULD validate before
+// well-formed but invalid payload — callers should validate before
 // shipping. (We keep Marshal infallible to match the
 // EncodePake1/2/3 pattern that already discards encoder errors.)
 func (resp PBKDFParamResponse) Marshal() []byte {

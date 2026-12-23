@@ -4,7 +4,7 @@
 // Package sqlitestore is a persistent [endpoint.Store] over SQLite.
 //
 // It exists because endpoint identity is the one piece of bridge state that
-// MUST survive a restart. A controller keys its accessory list on the
+// must survive a restart. A controller keys its accessory list on the
 // endpoint number and is never told to re-read it, so a bridge that forgets
 // its numbers either loses every accessory on every commissioned controller
 // or — worse — hands a new device the number a removed one held. An
@@ -57,7 +57,7 @@ var schemaDDL string
 // deliberately still admitted here, matching the CHECK on
 // matter_endpoints.endpoint_id in schema.sql; the assembler refuses it on
 // read. It rises to 2 with the next migration that is needed anyway
-// (R2-P6-store-0448, the note beside the CHECK in schema.sql).
+// (the note beside the CHECK in schema.sql).
 const endpointIDMin datatype.EndpointNumber = 1
 
 // Schema returns the DDL for the tables this package reads and writes, as

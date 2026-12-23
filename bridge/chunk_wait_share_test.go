@@ -22,9 +22,9 @@ func fillChunkWaitClaims(t *testing.T, c *chunkWaitClaims, base uint16, fabric d
 	}
 }
 
-// TestChunkWaitShareIsStrict (review II, R2-P7-req-05, decision 275): at
-// the threshold a fabric holds at most its share — share-1 claims held,
-// the share-th is admitted, the next is Busy.
+// TestChunkWaitShareIsStrict: at the threshold a fabric holds at most
+// its share — share-1 claims held, the share-th is admitted, the next is
+// Busy.
 func TestChunkWaitShareIsStrict(t *testing.T) {
 	t.Parallel()
 	const share = chunkWaitFabricThreshold / 2
@@ -39,9 +39,9 @@ func TestChunkWaitShareIsStrict(t *testing.T) {
 	}
 }
 
-// TestChunkWaitShareExcludesFabricZero (review II, R2-P7-req-05, decision
-// 275): claims of sessions without a fabric (fabric 0: PASE, unresolved)
-// are held to no share at the threshold, only to the per-session bound.
+// TestChunkWaitShareExcludesFabricZero: claims of sessions without a
+// fabric (fabric 0: PASE, unresolved) are held to no share at the
+// threshold, only to the per-session bound.
 func TestChunkWaitShareExcludesFabricZero(t *testing.T) {
 	t.Parallel()
 	const share = chunkWaitFabricThreshold / 2
@@ -63,9 +63,9 @@ func TestChunkWaitShareExcludesFabricZero(t *testing.T) {
 	}
 }
 
-// TestClaimChunkWaitAsksNoCountForFabricZero (review II, R2-P7-req-05,
-// decision 275): at the threshold a session without a fabric does not
-// ask the host's fabric count; one with a fabric does.
+// TestClaimChunkWaitAsksNoCountForFabricZero: at the threshold a
+// session without a fabric does not ask the host's fabric count; one
+// with a fabric does.
 func TestClaimChunkWaitAsksNoCountForFabricZero(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

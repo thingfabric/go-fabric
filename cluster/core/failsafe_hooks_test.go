@@ -35,10 +35,10 @@ func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []data
 	return release, done
 }
 
-// TestArmOnPaseSessionAfterTheRollbacksClose (R2-P2-comm-11, R2-P5-port-11):
-// a PASE arm that waits for a rollback whose session closer closed other
-// sessions arms its own; one whose session the closer named is refused; an
-// unnamed arm (session 0) is refused by any close.
+// TestArmOnPaseSessionAfterTheRollbacksClose: a PASE arm that waits for a
+// rollback whose session closer closed other sessions arms its own; one
+// whose session the closer named is refused; an unnamed arm (session 0) is
+// refused by any close.
 func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -88,10 +88,10 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 	}
 }
 
-// TestFailSafeExpiryNamesTheArmingAndTheAddedFabric (D-comm-4 (c),
-// R2-P5-port-11): the expiry hook tells the fabric that armed the
-// fail-safe from the one an AddNOC added, where the configured
-// OnFailSafeExpired hook's one fabric is either.
+// TestFailSafeExpiryNamesTheArmingAndTheAddedFabric: the expiry hook
+// tells the fabric that armed the fail-safe from the one an AddNOC
+// added, where the configured OnFailSafeExpired hook's one fabric is
+// either.
 func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})

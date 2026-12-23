@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package servicearea_test
 
@@ -16,8 +16,7 @@ import (
 // TestMatterCloseStopsTheEndTimeThrottle: the bridge's MatterClose
 // disarms the EstimatedEndTime throttle's deferred report, the server's
 // one timer, so nothing is reported after the server left the topology;
-// the pattern of matter.js SwitchServer.ts:379-384 at effbe2151
-// (W3-club2-02).
+// the pattern of matter.js SwitchServer.ts:379-384 at effbe2151.
 func TestMatterCloseStopsTheEndTimeThrottle(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_800_000_000, 0))

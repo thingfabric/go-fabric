@@ -20,8 +20,8 @@ var addrPattern = regexp.MustCompile(`\[[^\]\s]+\](:\d+)?|\b\d{1,3}(\.\d{1,3}){3
 const redactedAddr = "<addr>"
 
 // redact returns s with every network address replaced by "<addr>"
-// (concept v16 rule T6: a send error of the transport names its
-// destination, transport/udp's "udp: write [addr]: …").
+// (a send error of the transport names its destination, transport/udp's
+// "udp: write [addr]: …").
 func redact(s string) string {
 	if !strings.ContainsAny(s, ".:") {
 		return s

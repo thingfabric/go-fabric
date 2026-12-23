@@ -3,10 +3,10 @@
 
 package commissioner
 
-// A port of
-// matter.js packages/node/test/node/CommissioningClosedSessionReArmTest.ts at
-// effbe2151: between two steps, no ArmFailSafe goes to a session that is
-// closed (ControllerCommissioningFlow.ts:868-882).
+// A port of matter.js
+// packages/node/test/node/CommissioningClosedSessionReArmTest.ts at effbe2151:
+// between two steps, no ArmFailSafe goes to a session that is closed
+// (ControllerCommissioningFlow.ts:868-882).
 //
 // There a subclass of the flow keeps GetInitialData and ArmFailsafe and adds a
 // step 16.9, which moves the mock clock on by 40 s and closes the PASE

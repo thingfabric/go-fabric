@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package node_test
 
@@ -398,7 +398,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		// attribute in the same interaction BUSY, as chip does
 		// (packages/node/src/node/server/InteractionServer.ts:516-536 at
 		// effbe2151, previousProcessedAttributePath :461-463); im/write.go
-		// keeps the same marker (issue 438, findings T3-P3-1 closed).
+		// keeps the same marker (issue 438).
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, userLabels(2))
 		third := userLabels(3)[2]

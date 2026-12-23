@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/device"
 )
 
-// TestIdentifyDeclarationStatesTheIdentifyType (#137, Fable W7 C6 I2): an
-// identifydef.Declare's Initial.IdentifyType is the device's IdentifyType
-// in its endpoint.Spec; none states None. IdentifyTime — the assembler's
-// countdown — and a value outside IdentifyTypeEnum are refused.
+// TestIdentifyDeclarationStatesTheIdentifyType: an identifydef.Declare's
+// Initial.IdentifyType is the device's IdentifyType in its endpoint.Spec;
+// none states None. IdentifyTime — the assembler's countdown — and a
+// value outside IdentifyTypeEnum are refused.
 func TestIdentifyDeclarationStatesTheIdentifyType(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: device.StringKey("lamp")}

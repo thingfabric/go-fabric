@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/node/client/Peers.ts (matter.js) — pin lifts are followed function by function.
+
 package client
 
 import (
@@ -15,14 +17,14 @@ import (
 
 // The registry's reactions to a peer's BasicInformation events —
 // node/client/Peers.ts:772-948 at effbe2151. They hang on each node's
-// Event hook (D6 of brief AL): matter.js registers them once per node when
-// the BasicInformation client is installed (:772-774); the Go hook exists
-// from the node's creation, so that guard has nothing to guard. Each runs
-// on a goroutine of its own, apart from the subscription that delivered
-// the event — a reaction that deletes the node waits for that subscription
-// to end. In matter.js only the Leave reaction runs apart: #onLeave's work
-// is a Peers.#mutex task nothing awaits (:847). #onShutdown and #onStartUp
-// are async and their promises are awaited by the emit
+// Event hook: matter.js registers them once per node when the
+// BasicInformation client is installed (:772-774); the Go hook exists from
+// the node's creation, so that guard has nothing to guard. Each runs on a
+// goroutine of its own, apart from the subscription that delivered the event
+// — a reaction that deletes the node waits for that subscription to end. In
+// matter.js only the Leave reaction runs apart: #onLeave's work is a
+// Peers.#mutex task nothing awaits (:847). #onShutdown and #onStartUp are
+// async and their promises are awaited by the emit
 // (general/src/util/Observable.ts:359-402) and so by the report's processing
 // (ClientEventEmitter.ts:56-60, ClientStructure.ts:1848); their guards
 // (Peers.ts:901, :931) run before the subscription can become active
@@ -108,8 +110,8 @@ func (n *Node) isStarted() bool {
 	return n.started
 }
 
-// fabricForDescriptor is FabricManager.forDescriptor (D5 of brief AL):
-// our fabric with the descriptor's root public key and fabric id.
+// fabricForDescriptor is FabricManager.forDescriptor: our fabric with
+// the descriptor's root public key and fabric id.
 func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric {
 	for _, ours := range r.cfg.Fabrics {
 		if sameFabric(ours.RootPublicKey, ours.FabricID, f) {

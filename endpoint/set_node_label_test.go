@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -52,9 +52,9 @@ func (s *labelStore) stored() (last string, saves int) {
 	return s.last, s.saves
 }
 
-// TestSetNodeLabelReturnsTheStoresRefusal (R2-P5-apidev-16, decision
-// 226): the host's rename is stored before it is served; a refused store
-// serves nothing and reaches the caller.
+// TestSetNodeLabelReturnsTheStoresRefusal: the host's rename is stored
+// before it is served; a refused store serves nothing and reaches the
+// caller.
 func TestSetNodeLabelReturnsTheStoresRefusal(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("store refused")
@@ -99,13 +99,13 @@ func labelEndpoint(p Persistence) *Endpoint {
 	}
 }
 
-// TestNodeLabelWritesOnTwoServerInstances (F-db021da0-43): two server
-// instances of one endpoint — built per dispatch — compare a controller's
-// NodeLabel write with the label the endpoint serves under its lock, not
-// with the label each instance was built with: a second write of the same
-// label changes nothing and stores nothing, and a write back to the label
-// both were built with changes it. Mirrors matter.js, whose write locks
-// the endpoint's datasource and compares with the held values
+// TestNodeLabelWritesOnTwoServerInstances: two server instances of one
+// endpoint — built per dispatch — compare a controller's NodeLabel write
+// with the label the endpoint serves under its lock, not with the label
+// each instance was built with: a second write of the same label changes
+// nothing and stores nothing, and a write back to the label both were
+// built with changes it. Mirrors matter.js, whose write locks the
+// endpoint's datasource and compares with the held values
 // (Datasource.ts:1554-1559, :1662-1673, :1692-1697 at effbe2151).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
@@ -130,9 +130,9 @@ func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	}
 }
 
-// TestNodeLabelServedIsStoredLast (R2-P5-apidev-16, decision 226): host
-// renames and controller writes (the server's saver hook) running at once
-// end with the label served equal to the label stored last.
+// TestNodeLabelServedIsStoredLast: host renames and controller writes
+// (the server's saver hook) running at once end with the label served
+// equal to the label stored last.
 func TestNodeLabelServedIsStoredLast(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

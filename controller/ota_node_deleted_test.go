@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -16,15 +16,14 @@ import (
 	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
-// TestOTAForgetsANodeTheRegistryDeleted (review II, R2-P6-bound-1914,
-// decision 219): a node the registry deletes is forgotten by the update
-// manager at once — its queued update leaves the queue without an event,
-// as matter.js's #forgetPeer and #dequeueIfGone end it
-// (SoftwareUpdateManager.ts:312-341, :1342-1353, the contract :2319-2324
-// at effbe2151; C-17). Erase deletes the node inside the registry's fabric
-// operation; the manager reaches no host callback from there, so a host
-// callback that starts a registry operation (here ForDevice, which takes
-// the operation lock) could not hang it either.
+// TestOTAForgetsANodeTheRegistryDeleted: a node the registry deletes is
+// forgotten by the update manager at once — its queued update leaves the
+// queue without an event, as matter.js's #forgetPeer and #dequeueIfGone
+// end it (SoftwareUpdateManager.ts:312-341, :1342-1353, the contract
+// :2319-2324 at effbe2151). Erase deletes the node inside the registry's
+// fabric operation; the manager reaches no host callback from there, so a
+// host callback that starts a registry operation (here ForDevice, which
+// takes the operation lock) could not hang it either.
 func TestOTAForgetsANodeTheRegistryDeleted(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})

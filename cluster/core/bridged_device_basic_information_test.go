@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -54,8 +54,8 @@ func TestBridgedBasicInfo_ValidationEmptyUniqueID(t *testing.T) {
 // (bridged-device-basic-information.element.ts:30).
 // A device whose host stated an empty name serves the empty string (until
 // 2026-10-30 the constructor refused it, and the bridged endpoint lost its
-// Descriptor); one whose host stated none serves no NodeLabel (decision
-// 143, TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated).
+// Descriptor); one whose host stated none serves no NodeLabel
+// (TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated).
 func TestBridgedBasicInfo_EmptyNodeLabelAccepted(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -167,8 +167,8 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
-	// (constraint.ts:204-215 at effbe2151) and the root cluster does
-	// (W3-clucore-01); it used to be FAILURE.
+	// (constraint.ts:204-215 at effbe2151) and the root cluster does; it
+	// used to be FAILURE.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
@@ -346,7 +346,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_SetReachableNoEmitOnSameValue verifies the
-// idempotent path: re-setting the same reachable value MUST NOT
+// idempotent path: re-setting the same reachable value must not
 // trigger an event. Apple HAP otherwise sees double "Reachable=true"
 // reports and incorrectly debounces the next real change.
 func TestBridgedBasicInfo_SetReachableNoEmitOnSameValue(t *testing.T) {

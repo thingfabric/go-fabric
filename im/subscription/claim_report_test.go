@@ -13,11 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestClaimReportWakesWhenTheReportEnds (review II, R2-P6-bound-0517): a
-// flush waiting for the report in flight takes the flag when that report
-// ends and gives up when the subscription closes — woken by the event, not
-// by a timer on the manager's clock, which the fake clock here never
-// fires.
+// TestClaimReportWakesWhenTheReportEnds: a flush waiting for the report in
+// flight takes the flag when that report ends and gives up when the
+// subscription closes — woken by the event, not by a timer on the
+// manager's clock, which the fake clock here never fires.
 func TestClaimReportWakesWhenTheReportEnds(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

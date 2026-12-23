@@ -24,8 +24,7 @@ import (
 // (#4995). Over the wire of a commissioned pair, ViewGroup answers SUCCESS
 // with the name as stored and GroupKeyManagement's GroupTable reads it:
 // neither the response check nor the read encoder refuses it, so the
-// module keeps serving it as stored (pin-lift unit P2b-A, coordinator
-// question 3: accepted, this test the proof).
+// module keeps serving it as stored.
 func TestStoredGroupNameOverSixteenBytesIsServed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

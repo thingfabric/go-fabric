@@ -165,7 +165,7 @@ type surfaceDrift struct {
 
 // announceSurface compares every endpoint of the bridge's topology with
 // the surface persisted for it and announces a change the way the
-// standard provides (ADR 0030 decision 6, concept v11 §C.9): in one
+// standard provides (ADR 0030 decision 6): in one
 // [bridge.Bridge.IncreaseNodeConfigurationVersionWith] change it raises
 // the BridgedDeviceBasicInformation ConfigurationVersion of every bridged
 // endpoint that changed — for a part, of the bridged endpoint it belongs
@@ -224,7 +224,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 	}
 	// The device of each changed bridged endpoint is raised — every
 	// endpoint the host grouped under its DeviceKey, the endpoint alone
-	// without one (review E17, finding 60: one entry, addressed by the key).
+	// without one (one entry, addressed by the key).
 	var raise []endpoint.DeviceKey
 	for i := range drifts {
 		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok {
@@ -294,8 +294,8 @@ func (n *Node) announceSurface(ctx context.Context) {
 	// an observer that reads Node.Surface sees the whole announcement.
 	// They run from deliverSurfaceChanges, which the caller runs once the
 	// reassembly's locks are released: an observer may call back into
-	// the Aggregator (review II, P10-conc-6505, decision 768). Queued
-	// under announceMu, so the queue keeps the announcement order.
+	// the Aggregator. Queued under announceMu, so the queue keeps the
+	// announcement order.
 	n.deliverMu.Lock()
 	n.deliverQ = append(n.deliverQ, announced...)
 	n.deliverMu.Unlock()
@@ -337,7 +337,7 @@ func (n *Node) deliverSurfaceChanges() {
 		n.deliverMu.Unlock()
 		// Delivered by whichever goroutine drains the queue, possibly
 		// not the one whose assembly made the change: the node's run
-		// values, not a caller's (concept v15 §D, lifecycle observer).
+		// values, not a caller's.
 		ctx := n.runValues()
 		for _, o := range n.observerList() {
 			if fn := o.OnSurfaceChanged; fn != nil {

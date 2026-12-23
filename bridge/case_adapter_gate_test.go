@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -140,7 +140,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 // Sigma1 with its cached Sigma2 (secure/sigma/protocol.go
 // processSigma1Locked); once it finished, the same Sigma1 begins afresh
 // with a fresh Sigma2, and the finished handshake's Sigma3 fails against
-// it (review II, R2-P4-fr-sec-01).
+// it.
 func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	t.Parallel()
 	a, initiator, responder := pairedCaseAdapter(t)
@@ -172,8 +172,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("calls after the handshake = %d, want 1", calls)
 	}
-	// The establishing Sigma3 again is not answered (review II, phase 7,
-	// decision 286).
+	// The establishing Sigma3 again is not answered.
 	if op, reply, err := replyParts(a.ProcessSigma3(sigma3Bytes)); err != nil || op != 0 || reply != nil {
 		t.Fatalf("the establishing Sigma3 again: op=%#x reply=%x err=%v, want no answer", op, reply, err)
 	}

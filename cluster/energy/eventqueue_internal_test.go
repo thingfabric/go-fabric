@@ -34,7 +34,7 @@ func gridServer(t *testing.T) *specserver.Server {
 
 // TestEventQueueReturnsEmitErrors: an emitter's error other than
 // ErrNotMounted is the emitting call's error again, as EmitEvent's was
-// before the queue; ErrNotMounted drops the event (review #811, F3).
+// before the queue; ErrNotMounted drops the event.
 func TestEventQueueReturnsEmitErrors(t *testing.T) {
 	t.Parallel()
 	srv := gridServer(t)
@@ -61,8 +61,7 @@ func TestEventQueueReturnsEmitErrors(t *testing.T) {
 // TestEventQueueRequestWaitsForItsEvent: a controller's request that finds
 // another goroutine emitting returns only once its own event is emitted,
 // so its response cannot precede it; a host call returns at once, leaving
-// its event to the emitting goroutine — it may be that emit's hook
-// (review #811, F3).
+// its event to the emitting goroutine — it may be that emit's hook.
 func TestEventQueueRequestWaitsForItsEvent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -115,7 +114,7 @@ func TestEventQueueRequestWaitsForItsEvent(t *testing.T) {
 
 // TestHostSetEmitsAfterItsCommit: a host set's event is emitted after the
 // set's Tx committed — its change told first — also when the setter is a
-// part of SetAttributes' set (review #811, F3).
+// part of SetAttributes' set.
 func TestHostSetEmitsAfterItsCommit(t *testing.T) {
 	t.Parallel()
 	s, err := NewElectricalGridConditions(GridConditionsConfig{})

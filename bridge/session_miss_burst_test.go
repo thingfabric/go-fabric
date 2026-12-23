@@ -203,11 +203,11 @@ func TestSessionMissBurst_HardCapStopsGrowth(t *testing.T) {
 }
 
 // TestSessionMissBurstAtItsExactLimits pins the burst tracker's four
-// bounds at the exact limit (R2-P6-bound-0813): a miss exactly one window
-// after the window's first still counts in it; a burst exactly one
-// cooldown after the last emission is emitted; the sweep runs again
-// exactly one sweep interval after the last; and an entry quiet for exactly
-// the window plus the cooldown is not yet reclaimed.
+// bounds at the exact limit: a miss exactly one window after the window's
+// first still counts in it; a burst exactly one cooldown after the last
+// emission is emitted; the sweep runs again exactly one sweep interval
+// after the last; and an entry quiet for exactly the window plus the
+// cooldown is not yet reclaimed.
 func TestSessionMissBurstAtItsExactLimits(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(1_700_000_000, 0)

@@ -9,7 +9,7 @@ import "slices"
 
 // ConformanceOp is the node type of a [Conformance]: matter.js's node type
 // verbatim. The generator states every node of the snapshot as one of
-// these constants and fails on a node type it does not know (#125).
+// these constants and fails on a node type it does not know.
 type ConformanceOp string
 
 // Conformance node types.
@@ -102,10 +102,9 @@ type FeatureContext interface {
 // absent below — matter.js's runtime conformance compiler decides the
 // node when it compiles the schema, whose revision defaults to 1
 // (packages/node/src/behavior/state/validation/conformance-compiler.ts:251-255
-// at effbe2151). A context without a revision leaves
-// the condition conditional, as matter.js's model-level
-// computeApplicability does (packages/model/src/aspects/Conformance.ts:995-997,
-// :1005-1007 at effbe2151).
+// at effbe2151). A context without a revision leaves the condition conditional,
+// as matter.js's model-level computeApplicability does
+// (packages/model/src/aspects/Conformance.ts:995-997, :1005-1007 at effbe2151).
 type RevisionContext interface {
 	FeatureContext
 	Revision() uint16
@@ -305,7 +304,7 @@ func rhsOf(c Conformance) Conformance {
 // and elements — in the order they appear, each once. A chain of "." over
 // plain names is one name ("RootNode.GroupcastListenerCond"). It answers what
 // matter.js's collectNames does
-// (packages/model/src/logic/device-types/ModelLookups.ts:234-260 at effbe2151).
+// (packages/model/src/logic/device-types/ModelLookups.ts:234-276 at effbe2151).
 func (c Conformance) Names() []string { return c.appendNames(nil) }
 
 func (c Conformance) appendNames(names []string) []string {

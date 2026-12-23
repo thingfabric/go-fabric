@@ -15,7 +15,7 @@ import (
 // TestNestedReleaseCheckUnreachableProxyIsExitTwo: a nested module whose
 // requirements cannot be downloaded — here GOPROXY=off over an empty module
 // cache, the state of a proxy outage — ends the release check with exit 2,
-// "the environment", not 1 or a pass (N5-rwci-2; the mapping of
+// "the environment", not 1 or a pass (the mapping of
 // script/nested-release-check.sh's go mod download step).
 //
 // The script runs in a scratch repository that holds the tag its fixture
@@ -142,12 +142,11 @@ func runNestedReleaseCheck(t *testing.T, repo string, args ...string) (code int,
 	}
 }
 
-// siblingReleaseFixture is the shape of the nested release after v0.23.0
-// (owner decision 266, PR #546): a nested library "lib" whose go.mod the
-// release raises and whose tag lib/v0.0.2 is made at the merge, and an
-// example that requires it at v0.0.2 through a replace to the directory
-// beside it. Nothing is required from the module proxy, so the check runs
-// offline.
+// siblingReleaseFixture is the shape of the nested release after v0.23.0:
+// a nested library "lib" whose go.mod the release raises and whose tag
+// lib/v0.0.2 is made at the merge, and an example that requires it at
+// v0.0.2 through a replace to the directory beside it. Nothing is
+// required from the module proxy, so the check runs offline.
 var siblingReleaseFixture = map[string]string{
 	"go.mod":     "module thingfabric.dev/go-fabric\n\ngo 1.21\n",
 	"lib/go.mod": "module thingfabric.dev/go-fabric/lib\n\ngo 1.21\n",
@@ -162,7 +161,7 @@ var siblingReleaseFixture = map[string]string{
 // at the version the same change releases (--released lib/v0.0.2, the tag
 // made at its merge) passes when the sibling was checked before in the same
 // run and is in release shape; the example builds against the sibling's
-// checked copy (owner decision 266).
+// checked copy.
 func TestNestedReleaseCheckSiblingReleasedBySameChange(t *testing.T) {
 	repo := nestedReleaseRepo(t, siblingReleaseFixture, "lib/v0.0.1")
 	code, out := runNestedReleaseCheck(t, repo, "--released", "lib/v0.0.2", "lib", "example")

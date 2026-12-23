@@ -36,16 +36,14 @@ const (
 	compHolders = 1024
 )
 
-// compRecorder is the node's composition recorder (concept v14 §H row
-// `composition`, device side): the composition after every assembly,
-// each change against the one before — endpoints added, removed and
-// changed, their identity, the root's ConfigurationVersion — per fabric
-// whether a subscription acknowledged a report that carried the new
-// PartsList, which fabric named a new or a removed endpoint, and the
-// bridged devices' Reachable transitions and names. Every signal only
-// records under mu; a report is cut on demand ([Node.DiagnoseComposition]).
-// notes/reads/2026-12-14-fact-composition-command-report.md §A and §E are
-// the source of every signal it keeps.
+// compRecorder is the node's composition recorder (device side): the
+// composition after every assembly, each change against the one before —
+// endpoints added, removed and changed, their identity, the root's
+// ConfigurationVersion — per fabric whether a subscription acknowledged a
+// report that carried the new PartsList, which fabric named a new or a
+// removed endpoint, and the bridged devices' Reachable transitions and
+// names. Every signal only records under mu; a report is cut on demand
+// ([Node.DiagnoseComposition]).
 type compRecorder struct {
 	n    *Node
 	clk  Clock

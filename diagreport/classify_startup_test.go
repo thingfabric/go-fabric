@@ -15,8 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 )
 
-// The startup classifier (concept v14 §H row `startup`;
-// notes/reads/2026-12-14-fact-startup-report.md §3).
+// The startup classifier.
 
 func startReport(outcome diagreport.Outcome, b diagreport.Startup, steps ...diagreport.Step) *diagreport.Report {
 	if b.Trigger == "" {

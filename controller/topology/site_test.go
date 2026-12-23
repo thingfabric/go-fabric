@@ -6,6 +6,7 @@ package topology_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -27,25 +28,25 @@ var siteBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 // link is a node.WiFiReporter of one association at -72 dBm.
 type link struct{}
 
-func (link) BSSID(context.Context) ([]byte, bool) { return bytes.Clone(siteBSSID), true }
-func (link) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
-	return wifidiagdef.SecurityTypeWpa2, true
+func (link) BSSID(context.Context) ([]byte, error) { return bytes.Clone(siteBSSID), nil }
+func (link) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, error) {
+	return wifidiagdef.SecurityTypeWpa2, nil
 }
 
-func (link) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
-	return wifidiagdef.WiFiVersionAx, true
+func (link) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, error) {
+	return wifidiagdef.WiFiVersionAx, nil
 }
-func (link) ChannelNumber(context.Context) (uint16, bool)          { return 6, true }
-func (link) RSSI(context.Context) (int8, bool)                     { return -72, true }
-func (link) BeaconLostCount(context.Context) (uint32, bool)        { return 0, true }
-func (link) BeaconRxCount(context.Context) (uint32, bool)          { return 0, true }
-func (link) PacketMulticastRxCount(context.Context) (uint32, bool) { return 0, true }
-func (link) PacketMulticastTxCount(context.Context) (uint32, bool) { return 0, true }
-func (link) PacketUnicastRxCount(context.Context) (uint32, bool)   { return 0, true }
-func (link) PacketUnicastTxCount(context.Context) (uint32, bool)   { return 0, true }
-func (link) CurrentMaxRate(context.Context) (uint64, bool)         { return 0, false }
-func (link) OverrunCount(context.Context) (uint64, bool)           { return 0, true }
-func (link) ResetCounts(context.Context)                           {}
+func (link) ChannelNumber(context.Context) (uint16, error)          { return 6, nil }
+func (link) RSSI(context.Context) (int8, error)                     { return -72, nil }
+func (link) BeaconLostCount(context.Context) (uint32, error)        { return 0, nil }
+func (link) BeaconRxCount(context.Context) (uint32, error)          { return 0, nil }
+func (link) PacketMulticastRxCount(context.Context) (uint32, error) { return 0, nil }
+func (link) PacketMulticastTxCount(context.Context) (uint32, error) { return 0, nil }
+func (link) PacketUnicastRxCount(context.Context) (uint32, error)   { return 0, nil }
+func (link) PacketUnicastTxCount(context.Context) (uint32, error)   { return 0, nil }
+func (link) CurrentMaxRate(context.Context) (uint64, error)         { return 0, errors.ErrUnsupported }
+func (link) OverrunCount(context.Context) (uint64, error)           { return 0, nil }
+func (link) ResetCounts(context.Context)                            {}
 
 // joinAll is a Wi-Fi driver that joins every network.
 type joinAll struct{}
