@@ -204,10 +204,12 @@ func (e Extensions) check() error {
 // admits refuses a further extension with tag when e has the one there can be.
 func (e Extensions) admits(tag uint8) error {
 	if tag != extTagFutureExtension && e.has(tag) {
-		return fmt.Errorf("%w: extension %d repeated", ErrMalformed, tag)
+		return repeated(tag)
 	}
 	return nil
 }
+
+func repeated(tag uint8) error { return fmt.Errorf("%w: extension %d repeated", ErrMalformed, tag) }
 
 func (e Extensions) has(tag uint8) bool {
 	return slices.ContainsFunc(e, func(x Extension) bool { return x.tag() == tag })
@@ -435,8 +437,8 @@ func (x FutureExtension) putTLV(e *tlv.Encoder, tag tlv.Tag) error {
 // object identifiers, in their order; one without its octet string is refused,
 // and one of another kind is not read, whatever it holds
 // (packages/protocol/src/certificate/kinds/Certificate.ts:431-596 at
-// effbe2151, parseExtensions). A kind that comes twice is refused, as in TLV:
-// the certificate has no TLV form.
+// effbe2151, parseExtensions). A kind that comes twice is refused, one that said
+// nothing included (BD-Matter-DERExtensionOnce).
 func derExtensions(ctx asn1.RawValue) (Extensions, error) {
 	seqs, err := derChildren(ctx.Bytes)
 	if err != nil || len(seqs) != 1 {
@@ -447,6 +449,7 @@ func derExtensions(ctx asn1.RawValue) (Extensions, error) {
 		return nil, fmt.Errorf("%w: invalid extensions structure", ErrMalformed)
 	}
 	var ext Extensions
+	var seen []uint8 // the kinds, those that say nothing too
 	for _, e := range list {
 		parts, err := derChildren(e.Bytes)
 		if err != nil || len(parts) < 2 || parts[0].Tag != asn1.TagOID {
@@ -473,9 +476,10 @@ func derExtensions(ctx asn1.RawValue) (Extensions, error) {
 		if value.Tag != asn1.TagOctetString || value.Class != asn1.ClassUniversal {
 			return nil, fmt.Errorf("%w: extension %v has no value", ErrMalformed, oid)
 		}
-		if err := ext.admits(kind.tag); err != nil {
-			return nil, err
+		if slices.Contains(seen, kind.tag) {
+			return nil, repeated(kind.tag)
 		}
+		seen = append(seen, kind.tag)
 		x, err := kind.readDER(value.Bytes)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s: %w", ErrMalformed, kind.name, err)

@@ -5,6 +5,10 @@ package mattercert
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
 	"encoding/asn1"
 	"errors"
 	"maps"
@@ -157,6 +161,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	sha384 := derSeq(t, derMust(t, asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 3}))
 	validity := func(a, b string) []byte { return derSeq(t, derUTC(t, a), derUTC(t, b)) }
 	keyAlg := func(key, curve []byte) []byte { return derSeq(t, derSeq(t, key, curve), spki[1]) }
+	unknownPurpose := derMust(t, []asn1.ObjectIdentifier{{1, 3, 6, 1, 5, 5, 7, 3, 17}})
 	exts := func(entries ...[]byte) []byte { return derCtx3(t, derSeq(t, entries...)) }
 	criticalExt := func(oid asn1.ObjectIdentifier, flag ...byte) []byte {
 		return derSeq(t, derMust(t, oid), derRaw(t, asn1.ClassUniversal, asn1.TagBoolean, false, flag), derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{0x03, 0x02, 0x01, 0x06}))
@@ -218,6 +223,10 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"critical flag of two bytes", p.with(6, exts(criticalExt(kindOf(extTagKeyUsage).oid, 0xff, 0xff))).cert(t), "critical flag", ErrMalformed},
 		{"critical flag of two bytes on an extension not read", p.with(6, exts(append([][]byte{criticalExt(asn1.ObjectIdentifier{2, 5, 29, 99}, 0xff, 0xff)}, slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "critical flag", ErrMalformed},
 		{"an extension twice", p.with(6, exts(append(slices.Collect(maps.Values(p.extensionsByOID(t))), derExt(t, kindOf(extTagKeyUsage).oid, derMust(t, asn1.BitString{})))...)).cert(t), "extension 2 repeated", ErrMalformed},
+		{"an extended key usage twice, the first without a purpose Matter knows", p.with(6, exts(append(slices.Collect(maps.Values(p.extensionsByOID(t))),
+			derExt(t, kindOf(extTagExtendedKeyUsage).oid, unknownPurpose), derExt(t, kindOf(extTagExtendedKeyUsage).oid, unknownPurpose))...)).cert(t), "extension 3 repeated", ErrMalformed},
+		{"an authority key id twice, the first without a key", p.with(6, exts(append([][]byte{derExt(t, kindOf(extTagAuthorityKeyID).oid, derSeq(t))},
+			slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "extension 5 repeated", ErrMalformed},
 		{"a required extension missing", p.with(6, exts(p.extensionsByOID(t)[kindOf(extTagBasicConstraints).oid.String()])).cert(t), "a mandatory extension is missing", ErrMalformed},
 		{"signature not a bit string", derSeq(t, p.tbs(t), p.alg, derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1})), "signature: ", ErrMalformed},
 		{"signature not an ECDSA-Sig-Value", derSeq(t, p.tbs(t), p.alg, derMust(t, asn1.BitString{Bytes: []byte{0xff}, BitLength: 8})), "not an ECDSA-Sig-Value", ErrMalformed},
@@ -505,6 +514,45 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	values := textsOf(dn)
 	if want := []string{"A", "Unit 1", "example", "Unit 2", "B", "com"}; !slices.Equal(values, want) {
 		t.Fatalf("Attributes = %v, want %v", values, want)
+	}
+}
+
+// A root whose extended key usage names no purpose Matter knows is read without
+// one, as matter.js reads it
+// (packages/protocol/src/certificate/kinds/Certificate.ts:565-567 at
+// effbe2151), and verifies as it came. Its TLV form lacks the extension its
+// signature covers, and is refused by that signature.
+func TestRootWithAnUnknownKeyPurposeIsRefusedInTLVByItsSignature(t *testing.T) {
+	t.Parallel()
+	key := certificatesMintKey(t, "root with an unknown key purpose")
+	spki, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := derPartsOf(t, certificatesExternalDER(t, "RCAC")).with(5, spki)
+	list := derChildrenOf(t, derChildrenOf(t, p.fields[p.idx(6)])[0])
+	list = append(list, derExt(t, kindOf(extTagExtendedKeyUsage).oid, derMust(t, []asn1.ObjectIdentifier{{1, 3, 6, 1, 5, 5, 7, 3, 17}})))
+	p = p.with(6, derCtx3(t, derSeq(t, list...)))
+	digest := sha256.Sum256(p.tbs(t))
+	sig, err := ecdsa.SignASN1(rand.Reader, key, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.sig = derSigBits(t, sig)
+
+	c := certificatesDecodeDER(t, p.cert(t))
+	if usage, ok := c.Extensions.ExtendedKeyUsage(); ok {
+		t.Errorf("extended key usage %v, want none", usage)
+	}
+	if err := ValidateRCAC(c); err != nil {
+		t.Errorf("ValidateRCAC as it came: %v", err)
+	}
+	fromTLV, err := Decode(c.Raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateRCAC(fromTLV); !errors.Is(err, ErrInvalidRCAC) || !strings.Contains(err.Error(), "self-signature invalid") {
+		t.Errorf("ValidateRCAC of its TLV form: %v, want its signature refused", err)
 	}
 }
 
