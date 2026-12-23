@@ -101,13 +101,11 @@ type connection struct {
 	workers             sync.WaitGroup
 	wake                chan struct{}
 
-	// mu guards the connection's state: every field below it, session
-	// through hintBesideUsed.
+	// mu guards the connection's state: every field below it.
 	mu             sync.Mutex
 	session        *exchange.Session
 	fatal          error
 	candidates     candidates
-	fallback       *discovery.Address
 	lastAttemptAt  time.Time
 	addrsAttempted int
 	lastRestartAt  time.Time
@@ -120,15 +118,9 @@ type connection struct {
 	// retention ended — a change the service's own notification does not
 	// carry (rewakeLocked).
 	refall chan struct{}
-	// besideUsed records that the one discovered address the anchor lets
-	// start beside it without the stagger has started (anchorBesideLocked).
-	besideUsed bool
 	// hintLimitLogged records that the process said it passed hinted
 	// addresses over at MaxHintedAddresses.
 	hintLimitLogged bool
-	// hintBesideUsed records that the one discovered address a hinted
-	// attempt lets start without the stagger has started.
-	hintBesideUsed bool
 }
 
 // initiateConnection starts the peer's connection process unless one runs,

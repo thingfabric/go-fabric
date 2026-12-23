@@ -168,7 +168,7 @@ func TestProvenHostAbsentFallbackNotRetired(t *testing.T) {
 		h.clock.Advance(DefaultTiming().AddressChangeStabilizationDelay + time.Second)
 		synctest.Wait()
 		c.mu.Lock()
-		same, fb := attemptUnder(c, key) == first, c.fallback != nil
+		same, fb := attemptUnder(c, key) == first, c.candidates.fallback() != nil
 		c.mu.Unlock()
 		if !same || !fb {
 			t.Fatalf("the operational address's attempt kept %v, still the fallback %v: want both", same, fb)
@@ -198,7 +198,7 @@ func TestShiftRanksTheFallbackFirst(t *testing.T) {
 			c.candidates.queue.Set(attemptKey{ap: fb.AddrPort()}, fb)
 			want := routerLL
 			if marked {
-				c.fallback = &fb
+				c.candidates.setFallback(&fb)
 				want = addr1
 			}
 			c.mu.Lock()

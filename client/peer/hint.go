@@ -179,7 +179,7 @@ func (c *connection) hintedLocked(a discovery.Address) bool {
 // One discovered address starts this way, as one starts beside the anchor
 // (anchorBesideLocked); the addresses after it keep the stagger.
 func (c *connection) hintBesideLocked() bool {
-	if c.hintBesideUsed || c.candidates.attempts.Len() == 0 {
+	if c.candidates.granted(exemptHint) || c.candidates.attempts.Len() == 0 {
 		return false
 	}
 	for att := range c.candidates.attempts.Values() {
