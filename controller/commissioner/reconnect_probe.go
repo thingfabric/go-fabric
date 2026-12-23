@@ -156,7 +156,7 @@ func (r *deviceNetworkReport) summary() string {
 
 // state is the report as data (StepData.Reconnect).
 func (r *deviceNetworkReport) state() *ReconnectState {
-	s := &ReconnectState{ThreadRole: deref(r.threadRole), ThreadChannel: r.channel, Connected: r.connected}
+	s := &ReconnectState{Summary: r.summary(), ThreadRole: deref(r.threadRole), ThreadChannel: r.channel, Connected: r.connected}
 	if r.interfacesKnown {
 		n := len(r.routable)
 		s.RoutableAddresses, s.MeshLocalAddresses = &n, r.meshLocalCount

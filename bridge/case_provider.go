@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -141,55 +142,60 @@ func (p *PerExchangeCaseProvider) began(key HandshakeKey, a *CaseAdapter) {
 	}
 	e.begun = true
 	e.lastTouched = p.clock.Load().Now()
-	var (
-		evictedKeys []HandshakeKey
-		gone        []*caseEntry
-	)
-	for p.begunLocked() > maxCaseHandshakes {
-		k, oldest := p.leastRecentlyBegunLocked(key)
-		if oldest == nil {
-			break
+	var begun []leaving
+	for k, e := range p.entries {
+		if e.begun && k != key {
+			begun = append(begun, leaving{k, e})
 		}
-		delete(p.entries, k)
-		evictedKeys = append(evictedKeys, k)
-		gone = append(gone, oldest)
+	}
+	var gone []leaving
+	if over := len(begun) + 1 - maxCaseHandshakes; over > 0 {
+		slices.SortFunc(begun, func(x, y leaving) int { return x.entry.lastTouched.Compare(y.entry.lastTouched) })
+		gone = begun[:over]
+		for _, l := range gone {
+			delete(p.entries, l.key)
+		}
 	}
 	p.mu.Unlock()
-	dropped(gone)
-	for _, k := range evictedKeys {
-		p.evicted(k)
-	}
+	p.release(gone)
 }
 
-// begunLocked counts the entries whose Sigma1 began a handshake. The
-// caller holds p.mu.
-func (p *PerExchangeCaseProvider) begunLocked() int {
-	n := 0
-	for _, e := range p.entries {
-		if e.begun {
-			n++
-		}
-	}
-	return n
+// leaving is an entry the provider lets go, out of its map already.
+type leaving struct {
+	key   HandshakeKey
+	entry *caseEntry
 }
 
-// leastRecentlyBegunLocked returns the begun entry other than keep's that
-// was touched longest ago, and its key; nil when there is none. The caller
-// holds p.mu.
-func (p *PerExchangeCaseProvider) leastRecentlyBegunLocked(keep HandshakeKey) (HandshakeKey, *caseEntry) {
-	var (
-		oldestKey HandshakeKey
-		oldest    *caseEntry
-	)
+// letGo ends every handshake match picks from outside: its entry goes under
+// the lock, so a Resolve from then on meets a fresh adapter, and is released
+// after it.
+func (p *PerExchangeCaseProvider) letGo(match func(key HandshakeKey, e *caseEntry) bool) {
+	var gone []leaving
+	p.mu.Lock()
 	for k, e := range p.entries {
-		if !e.begun || k == keep {
-			continue
-		}
-		if oldest == nil || e.lastTouched.Before(oldest.lastTouched) {
-			oldestKey, oldest = k, e
+		if match(k, e) {
+			delete(p.entries, k)
+			gone = append(gone, leaving{k, e})
 		}
 	}
-	return oldestKey, oldest
+	p.mu.Unlock()
+	p.release(gone)
+}
+
+// release ends the adapters of gone. Each is marked as left
+// ([CaseAdapter.markLeft]) before any observer hears of it: the bridge's
+// drops the router's record only of an adapter its provider no longer holds
+// ([CaseAdapter.heldByProvider]). Its staked session id goes back
+// ([CaseConfig.OnUnfinished]). The observers run last and without the
+// provider's lock, since the bridge's takes the bridge's own.
+func (p *PerExchangeCaseProvider) release(gone []leaving) {
+	for _, l := range gone {
+		l.entry.adapter.markLeft()
+		l.entry.adapter.releaseStakedID()
+	}
+	for _, l := range gone {
+		p.evicted(l.key)
+	}
 }
 
 // drop removes key's entry when it still holds a — the adapter's handshake
@@ -212,19 +218,6 @@ func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter, evict b
 	}
 }
 
-// dropped marks each adapter the provider let go as gone
-// ([CaseAdapter.markLeft]) and returns its staked session id
-// ([CaseConfig.OnUnfinished]). Called without p.mu, before the
-// eviction hook runs.
-func dropped(entries []*caseEntry) {
-	for _, e := range entries {
-		if e != nil && e.adapter != nil {
-			e.adapter.markLeft()
-			e.adapter.releaseStakedID()
-		}
-	}
-}
-
 // OnEvict registers fn as an eviction observer and returns the function
 // that removes it. fn is called, outside the provider's lock and with the
 // observers in registration order, for every entry the provider lets go,
@@ -234,7 +227,7 @@ func dropped(entries []*caseEntry) {
 // so the router's record of the handshake, which the bridge owns, ends with
 // the adapter: in matter.js the handshake's state is the CASE server run's
 // own, and the run's finally releases it whichever way the run ended
-// (packages/protocol/src/session/case/CaseServer.ts:54-55, :97-100 at
+// (packages/protocol/src/session/case/CaseServer.ts:62-65, :97-100 at
 // effbe2151); here the record and the adapter are two objects, and this hook
 // and the adapter's end by the bridge ([CaseAdapter.endHandshake]) keep
 // them one lifetime. A panicking observer is logged and contained. A nil
@@ -256,15 +249,7 @@ func (p *PerExchangeCaseProvider) evicted(key HandshakeKey) {
 // unsecured window, a connection's hold — goes with it (review II,
 // N3-findev-2).
 func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
-	p.mu.Lock()
-	e, ok := p.entries[key]
-	delete(p.entries, key)
-	p.mu.Unlock()
-	if !ok {
-		return
-	}
-	dropped([]*caseEntry{e})
-	p.evicted(key)
+	p.letGo(func(k HandshakeKey, _ *caseEntry) bool { return k == key })
 }
 
 // Reset drops every per-exchange adapter. Operators call this when
@@ -273,19 +258,7 @@ func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
 // are called for every dropped entry so the Bridge's sigma1Replied map
 // is also cleared.
 func (p *PerExchangeCaseProvider) Reset() {
-	p.mu.Lock()
-	evicted := make([]HandshakeKey, 0, len(p.entries))
-	gone := make([]*caseEntry, 0, len(p.entries))
-	for k, e := range p.entries {
-		delete(p.entries, k)
-		evicted = append(evicted, k)
-		gone = append(gone, e)
-	}
-	p.mu.Unlock()
-	dropped(gone)
-	for _, id := range evicted {
-		p.evicted(id)
-	}
+	p.letGo(func(HandshakeKey, *caseEntry) bool { return true })
 }
 
 // Active reports the count of in-flight per-exchange adapters. Test
@@ -319,7 +292,7 @@ func (p *PerExchangeCaseProvider) StartReaper(parent context.Context, interval, 
 			case <-ctx.Done():
 				return
 			case <-t.C():
-				p.reapLocked(ttl)
+				p.reap(ttl)
 			}
 		}
 	})
@@ -337,26 +310,8 @@ func (p *PerExchangeCaseProvider) StopReaper() {
 	p.reaperWG.Wait()
 }
 
-func (p *PerExchangeCaseProvider) reapLocked(ttl time.Duration) {
+// reap lets go of the entries not stamped for ttl.
+func (p *PerExchangeCaseProvider) reap(ttl time.Duration) {
 	cutoff := p.clock.Load().Now().Add(-ttl)
-	p.mu.Lock()
-	var (
-		evicted []HandshakeKey
-		gone    []*caseEntry
-	)
-	for k, e := range p.entries {
-		if e.lastTouched.Before(cutoff) {
-			delete(p.entries, k)
-			evicted = append(evicted, k)
-			gone = append(gone, e)
-		}
-	}
-	p.mu.Unlock()
-	dropped(gone)
-	// The observers run outside the lock; the bridge's
-	// (ForgetSigma1Replied) acquires the bridge's write lock and must not
-	// nest inside our mutex.
-	for _, id := range evicted {
-		p.evicted(id)
-	}
+	p.letGo(func(_ HandshakeKey, e *caseEntry) bool { return e.lastTouched.Before(cutoff) })
 }

@@ -103,7 +103,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := conn.WriteToUDP(append(headerBytes(hdr), sealed.Ciphertext...), bridgeAddr); err != nil {
+		if _, err := conn.WriteToUDP(append(headerBytes(hdr), sealed...), bridgeAddr); err != nil {
 			t.Fatal(err)
 		}
 		// The teardown runs before the priming report: the attacker's first

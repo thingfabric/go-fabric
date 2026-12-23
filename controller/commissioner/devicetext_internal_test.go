@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -24,7 +25,7 @@ func TestDeviceTextIsNeutralised(t *testing.T) {
 	idx := datatype.FabricIndex(1)
 	for name, msg := range map[string]string{
 		"GeneralCommissioning":   f.ensureGeneralCommissioningSuccess("armFailSafe", gencomm.CommissioningErrorBusyWithOtherAdmin, hostile).Error(),
-		"OperationalCredentials": f.ensureOperationalCredentialsSuccess("addNoc", nocResponse{status: 3, fabricIndex: &idx, debugText: &hostile}).Error(),
+		"OperationalCredentials": f.ensureOperationalCredentialsSuccess(opcredsdef.CmdAddNoc, nocResponse{status: 3, fabricIndex: &idx, debugText: &hostile}).Error(),
 		"NetworkCommissioning":   "x" + debugSuffix(", ", &hostile),
 	} {
 		if strings.ContainsAny(msg, "\n\x1b") {

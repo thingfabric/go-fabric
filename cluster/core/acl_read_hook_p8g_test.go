@@ -86,7 +86,7 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), 1: ctx}
+	a.auxOwed = &auxDebt{emit: true, changes: auxChanges{f: {}, 1: {}}}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
@@ -94,10 +94,10 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	if _, ok := a.auxOwedCtx[f]; ok {
+	if _, ok := a.auxOwed.changes[f]; ok {
 		t.Error("the drop kept the dropped fabric's owed context")
 	}
-	if _, ok := a.auxOwedCtx[1]; !ok {
+	if _, ok := a.auxOwed.changes[1]; !ok {
 		t.Error("the drop of fabric 3 forgot fabric 1's owed context")
 	}
 }

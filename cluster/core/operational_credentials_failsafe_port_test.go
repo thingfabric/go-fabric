@@ -121,3 +121,25 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 		})
 	}
 }
+
+// TestZeroFailSafeControlArmsNothing: a control no server made never says it
+// armed a fail-safe. The node keeps a PASE session only when its arm
+// succeeded, so a silent nil would leave one without a fail-safe
+// (R2-P3-pase-03).
+func TestZeroFailSafeControlArmsNothing(t *testing.T) {
+	t.Parallel()
+	for name, arm := range map[string]func(c *core.FailSafeControl) error{
+		"ArmOnPaseSession": func(c *core.FailSafeControl) error { return c.ArmOnPaseSession(context.Background(), 1) },
+		"ArmFailSafeFor":   func(c *core.FailSafeControl) error { return c.ArmFailSafeFor(context.Background(), 60, 0) },
+	} {
+		var err error
+		panicked := func() (p bool) {
+			defer func() { p = recover() != nil }()
+			err = arm(&core.FailSafeControl{})
+			return false
+		}()
+		if !panicked && err == nil {
+			t.Errorf("%s of a zero control succeeded", name)
+		}
+	}
+}

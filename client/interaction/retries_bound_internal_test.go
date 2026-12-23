@@ -26,7 +26,7 @@ func TestSustainRetries_NeverShrinkBelowTheFirstInterval(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r := sustainRetries(SubscribeRequest{Retries: cfg}).Intervals(func() float64 { return 0.5 })
+			r := sustainRetries(cfg).Intervals(func() float64 { return 0.5 })
 			first, _ := r.Next()
 			if first <= 0 {
 				t.Fatalf("first interval %v, want a positive one", first)

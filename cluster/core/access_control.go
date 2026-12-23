@@ -100,9 +100,9 @@ type AccessControl struct {
 	// it did not move: a read that listed rows the fabric's removal took
 	// does not mark the fabric again after its drop cleared the mark
 	// (review II, R5-conc-5004; decision 681). An auxiliary
-	// synchronisation notes it the same way for the owed contexts it takes,
-	// and a failed one puts back only those of fabrics whose count did not
-	// move (#619). Entries are never deleted, so an index's count only
+	// synchronisation notes it the same way with the changes it takes, and a
+	// failed one owes only those of fabrics whose count did not move
+	// (#619). Entries are never deleted, so an index's count only
 	// grows.
 	aclDropEpoch map[datatype.FabricIndex]uint64
 	// changes reports what moves outside a write of this cluster: a
@@ -130,25 +130,19 @@ type AccessControl struct {
 	// sources in a row, so it is evaluated once, as matter.js derives once
 	// per command transaction.
 	auxBatch int
-	// auxDeferred is the context of each source change a batch deferred,
-	// per fabric: the event of that fabric names the node behind its own
-	// change, never the node of the command that closes the batch (review
-	// II, R2-P6-conc-1007).
-	auxDeferred map[datatype.FabricIndex]context.Context
+	// auxDeferred are the changes requests made while a batch is open: the
+	// event of a fabric names the node behind its own change, never the node
+	// of the command that closes the batch (review II, R2-P6-conc-1007).
+	auxDeferred auxChanges
 	// auxBatchEpochs is the drop epoch (aclDropEpoch) of each fabric whose
-	// request opened a batch, noted at its begin and handed to the
-	// synchronisation that closes the batches, so a fabric dropped while a
-	// batch is open gets no context back from that synchronisation's
-	// failure (#619).
+	// request opened a batch, noted at its begin: a change of the fabric
+	// made in the batch is of the fabric as it was then, so one dropped
+	// while the batch is open owes nothing after it (#619).
 	auxBatchEpochs map[datatype.FabricIndex]uint64
-	// auxOwed records a synchronisation a failed read of the source owes:
-	// the next read of the cluster or the next change runs it
-	// (settleOwedAuxiliary). auxOwedEmit is whether it fires events, and
-	// auxOwedCtx the context of each failed change, per fabric, so the
-	// event names the node behind that change (review II, R4-err-4055).
-	auxOwed     bool
-	auxOwedEmit bool
-	auxOwedCtx  map[datatype.FabricIndex]context.Context
+	// auxOwed is the synchronisation a failed read of the source owes, nil
+	// for none: the next read of the cluster or the next change runs it
+	// (settleOwedAuxiliary).
+	auxOwed *auxDebt
 	// auxSyncMu makes one synchronisation's read of the source and its
 	// apply one step, so two never apply in the other order than they read.
 	// It is taken before mu, never under it.
@@ -507,11 +501,13 @@ func (a *AccessControl) dropFabric(ctx context.Context, fabricIndex datatype.Fab
 		a.aclDropEpoch = map[datatype.FabricIndex]uint64{}
 	}
 	a.aclDropEpoch[fabricIndex]++
-	// The context a failed auxiliary change of the fabric left owed goes
+	// A change of the fabric whose auxiliary synchronisation failed goes
 	// with the fabric: an event of a later fabric at the index must not
-	// name its administrator (R4-err-4055). So does the context an open
-	// batch recorded for it (#619).
-	delete(a.auxOwedCtx, fabricIndex)
+	// name its administrator (R4-err-4055). So does one an open batch
+	// recorded (#619).
+	if a.auxOwed != nil {
+		delete(a.auxOwed.changes, fabricIndex)
+	}
 	delete(a.auxDeferred, fabricIndex)
 	a.mu.Unlock()
 	if aclHad {

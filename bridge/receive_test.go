@@ -253,7 +253,7 @@ func sealTestDatagram(t *testing.T, peerSess *channel.Session, proto, payload []
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc...)
 }
 
 // openTestReply decrypts a datagram the bridge sealed for the peer and

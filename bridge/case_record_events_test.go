@@ -701,7 +701,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 		{"Reset", func(_ *testing.T, c *completedCase, _ *clocktest.Fake) { c.provider.Reset() }},
 		{"the reaper", func(_ *testing.T, c *completedCase, clk *clocktest.Fake) {
 			clk.Advance(time.Second)
-			c.provider.reapLocked(time.Millisecond)
+			c.provider.reap(time.Millisecond)
 		}},
 		{"the bound on records", func(_ *testing.T, c *completedCase, _ *clocktest.Fake) {
 			var last HandshakeKey
@@ -1006,7 +1006,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			seq := c.r.b.sc.recordAt(caseKey).seq
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
-			wg.Go(func() { c.provider.reapLocked(time.Millisecond) })
+			wg.Go(func() { c.provider.reap(time.Millisecond) })
 			wg.Go(func() { c.r.b.sigma1DeadlineExpired(caseKey, seq) })
 			wg.Wait()
 			c.expectEnded(t, 1, "after the reaper and the deadline")

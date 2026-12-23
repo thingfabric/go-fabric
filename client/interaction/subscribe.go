@@ -45,9 +45,10 @@ var (
 	ErrUncommissioned = errors.New("interaction: a peer without a fabric takes no subscription")
 )
 
-// SubscribeRequest is a subscription — matter.js Subscribe
-// (action/request/Subscribe.ts:18-63) with ClientSubscribe
-// (subscription/ClientSubscribe.ts), numeric paths.
+// SubscribeRequest is a subscription: what is asked of the peer, and who is
+// told what it reports. With Sustain it is kept alive as well. It holds what
+// matter.js divides between Subscribe (action/request/Subscribe.ts:18-63) and
+// ClientSubscribe (subscription/ClientSubscribe.ts), with numeric paths.
 type SubscribeRequest struct {
 	// Attributes, Events, EventFilters, DataVersionFilters and
 	// NoFabricFilter are a read's ([ReadRequest]).
@@ -94,8 +95,8 @@ type SubscribeRequest struct {
 	// SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
-	// Every callback of the request that tells the caller something —
-	// Updated, KeepaliveReceived, Closed, ActiveChanged and
+	// Every callback that tells the caller something — Updated,
+	// KeepaliveReceived, Closed, and of [SustainOptions] ActiveChanged and
 	// MaxEventNumberChanged — gets the registry's handler base as ctx
 	// ([SubscriptionsConfig].BaseContext, without its cancellation): the
 	// values of the host's handler hook, never those of the context
@@ -107,60 +108,64 @@ type SubscribeRequest struct {
 	KeepaliveReceived func(ctx context.Context)
 	// Closed is called when the subscription closed (Subscribe.ts:28-31).
 	Closed func(ctx context.Context)
-	// Sustain keeps the subscription alive: when the underlying
+	// Sustain, when set, keeps the subscription alive: when the underlying
 	// subscription is lost it is re-established, the peer's reachability
 	// verified first (ClientSubscribe.ts:14-19, SustainedSubscription.ts).
-	Sustain bool
-	// Retries, for a sustained subscription, is the schedule it retries on:
-	// the attempts of one establishment, and the pause before it replaces
-	// a subscription the peer dropped before it lasted the current
-	// interval. It is merged field by field over the default schedule
-	// (15 s, doubling, at most an hour, a quarter of jitter): a zero field
-	// takes the default's field, so the zero value is the default
-	// schedule; [NoMaximumInterval] and [NoJitter] say "none" where zero
-	// cannot. Its Timeout and MaximumCount are not read: a sustained
-	// subscription is retried until it is closed. The merged schedule is
-	// taken as [clock.RetrySchedule] says (review
-	// II, R3-api-3580, owner decisions 562, 566).
+	// nil is a subscription that ends with its loss.
+	Sustain *SustainOptions
+}
+
+// SustainOptions are how a subscription is kept alive
+// ([SubscribeRequest].Sustain) and the hooks the layer above takes part
+// with. The zero value retries on the default schedule and has no hook.
+type SustainOptions struct {
+	// Retries is the schedule it retries on: the attempts of one
+	// establishment, and the pause before it replaces a subscription the
+	// peer dropped before it lasted the current interval. It is merged
+	// field by field over the default schedule (15 s, doubling, at most an
+	// hour, a quarter of jitter): a zero field takes the default's field;
+	// [NoMaximumInterval] and [NoJitter] say "none" where zero cannot. Its
+	// Timeout and MaximumCount are not read: a sustained subscription is
+	// retried until it is closed. The merged schedule is taken as
+	// [clock.RetrySchedule] says (review II, R3-api-3580, owner decisions
+	// 562, 566).
 	Retries clock.RetrySchedule
-	// BootstrapRead, for a sustained subscription, runs before an attempt
-	// until it succeeds — the hook of bootstrapWithRead
-	// (SustainedSubscription.ts:209-223), which the node layer fills; an
-	// error fails the attempt.
+	// BootstrapRead runs before an attempt until it succeeds — the hook of
+	// bootstrapWithRead (SustainedSubscription.ts:209-223), which the node
+	// layer fills; an error fails the attempt.
 	BootstrapRead func(ctx context.Context) error
-	// ActiveChanged, for a sustained subscription, is called when it gains
-	// or loses its underlying subscription (SustainedSubscription.ts:91-103).
-	ActiveChanged func(ctx context.Context, active bool)
-	// RefreshRequest, for a sustained subscription, rewrites the request
-	// before every attempt but the very first and again right after a
-	// successful bootstrap read — matter.js refreshRequest
-	// (subscription/ClientSubscribe.ts:32-39; SustainedSubscription.ts:205-208,
-	// :221-222), which the node layer fills to send its current
-	// DataVersionFilters and event minimum. It rewrites the paths and
+	// RefreshRequest rewrites the request before every attempt but the very
+	// first and again right after a successful bootstrap read — matter.js
+	// refreshRequest (subscription/ClientSubscribe.ts:32-39;
+	// SustainedSubscription.ts:205-208, :221-222), which the node layer
+	// fills to send its current DataVersionFilters and event minimum. It
+	// gets the request without its Sustain and rewrites the paths and
 	// filters; the interval bounds stay Subscribe's and the subscription
 	// keeps its callbacks.
 	RefreshRequest func(SubscribeRequest) SubscribeRequest
-	// MaxEventNumberChanged, for a sustained subscription, is called with
-	// the new highest event number once a report raised it, after Updated
-	// returned and before the report counts as delivered; an error is
-	// logged and the subscription continues. matter.js
-	// maxEventNumberChanged (SustainedSubscription.ts:354-364).
+	// ActiveChanged is called when the subscription gains or loses its
+	// underlying subscription (SustainedSubscription.ts:91-103).
+	ActiveChanged func(ctx context.Context, active bool)
+	// MaxEventNumberChanged is called with the new highest event number
+	// once a report raised it, after Updated returned and before the report
+	// counts as delivered; an error is logged and the subscription
+	// continues. matter.js maxEventNumberChanged
+	// (SustainedSubscription.ts:354-364).
 	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
-	// Wakefulness, for a sustained subscription, returns the peer's ICD
-	// wakefulness, nil while the peer is no registered ICD — matter.js
-	// icdWakefulness (ClientSubscribe.ts:51-56). It is asked again on
-	// every iteration, so a peer registered later or flipped SIT⇄LIT is
-	// honoured live: while it requires awaiting the subscription parks
-	// instead of retrying on a timer, holds the wakefulness while
-	// subscribed, and recreates itself on an operating-mode flip
-	// (SustainedSubscription.ts:116-337).
+	// Wakefulness returns the peer's ICD wakefulness, nil while the peer is
+	// no registered ICD — matter.js icdWakefulness
+	// (ClientSubscribe.ts:51-56). It is asked again on every iteration, so a
+	// peer registered later or flipped SIT⇄LIT is honoured live: while it
+	// requires awaiting the subscription parks instead of retrying on a
+	// timer, holds the wakefulness while subscribed, and recreates itself on
+	// an operating-mode flip (SustainedSubscription.ts:116-337).
 	Wakefulness func() *icd.PeerWakefulness
-	// PeerFed, for a sustained subscription, registers fn for the start of
-	// a peer's ICD registration on the fabric, with the peer's node id —
-	// matter.js peerFed (SustainedSubscription.ts:600-605, FabricIcd
-	// peerFed); it returns the unsubscribe. Only a subscription without a
-	// Wakefulness uses it: on the peer's registration it is made anew, for
-	// the operating mode the registration states.
+	// PeerFed registers fn for the start of a peer's ICD registration on the
+	// fabric, with the peer's node id — matter.js peerFed
+	// (SustainedSubscription.ts:600-605, FabricIcd peerFed); it returns the
+	// unsubscribe. Only a subscription without a Wakefulness uses it: on the
+	// peer's registration it is made anew, for the operating mode the
+	// registration states.
 	PeerFed func(fn func(peerNodeID datatype.NodeID)) (unsubscribe func())
 }
 
@@ -213,7 +218,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1028-1032
 	// at effbe2151 (subscribe): the loop of a sustained subscription connects
 	// again after a loss, which RequireExistingSession forbids.
-	if req.Sustain && req.RequireExistingSession {
+	if req.Sustain != nil && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: Sustain connects after each loss and excludes RequireExistingSession", ErrMalformedRequest)
 	}
 	if paths > c.provider.SubscribePathsSupported() {
@@ -258,7 +263,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 			}
 		}
 	}
-	if req.Sustain {
+	if req.Sustain != nil {
 		return c.sustain(peer, req, floor, ceiling)
 	}
 	// The subscription joins the peer index and the active set in one

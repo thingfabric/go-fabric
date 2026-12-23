@@ -905,7 +905,7 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 				slog.Any("err", err))
 			return
 		}
-		datagram, err = packetBytes(hdr, enc.Ciphertext)
+		datagram, err = packetBytes(hdr, enc)
 		if err != nil {
 			b.logger.Warn("matter.tx.ack_pump.encode",
 				slog.Int("exchange_id", int(obl.ExchangeID)),

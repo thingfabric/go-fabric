@@ -7,7 +7,9 @@ import (
 	"context"
 
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // StepPhase is where a commissioning step stands in a [Step] report.
@@ -92,18 +94,22 @@ const (
 	StepSubscribe = "Subscribe"
 )
 
-// Their numbers.
-const (
-	discoveryNumber, discoverySub = 2, 1
-	paseNumber, paseSub           = 2, 2
-	subscribeNumber, subscribeSub = 21, 1
+// stepID is what identifies a step in the reports and in the traces.
+type stepID struct {
+	number, sub uint8
+	name        string
+}
+
+var (
+	discoveryStep = stepID{2, 1, StepDiscovery}
+	paseStep      = stepID{2, 2, StepPASE}
+	subscribeStep = stepID{21, 1, StepSubscribe}
 )
 
-// report calls the progress hook, if any, under the commissioning's ctx
-// without its cancellation.
-func (o *Options) report(ctx context.Context, number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
-	if o.Progress != nil {
-		o.Progress(context.WithoutCancel(ctx), Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
+// report calls progress, if any, under ctx without its cancellation.
+func (id stepID) report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error, data *StepData) {
+	if progress != nil {
+		progress(context.WithoutCancel(ctx), Step{Number: id.number, Sub: id.sub, Name: id.name, Phase: phase, Err: err, Data: data})
 	}
 }
 
@@ -112,9 +118,7 @@ func (o *Options) report(ctx context.Context, number, sub uint8, name string, ph
 // [Commissioner.Commission] returned, so its caller reports it, with the
 // context of its own operation; progress gets it without its cancellation.
 func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
-	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: subscribeNumber, Sub: subscribeSub, Name: StepSubscribe, Phase: phase, Err: err})
-	}
+	subscribeStep.report(ctx, progress, phase, err, nil)
 }
 
 // ReportDiscovery reports the [StepDiscovery] step through progress, a nil
@@ -122,9 +126,7 @@ func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), 
 // [Commissioner.Commission], so its caller reports it, with the context of
 // its own operation; progress gets it without its cancellation.
 func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
-	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: discoveryNumber, Sub: discoverySub, Name: StepDiscovery, Phase: phase, Err: err})
-	}
+	discoveryStep.report(ctx, progress, phase, err, nil)
 }
 
 // StepData is what a step's responses said beside its error: the
@@ -137,10 +139,11 @@ func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), 
 // gathered, nil when it gathered none; the controller's diagnostic report
 // reads it (diagreport.StepData).
 type StepData struct {
-	// NetworkCommand is the NetworkCommissioning command the network
-	// fields answer: "addOrUpdateWiFiNetwork", "addOrUpdateThreadNetwork"
-	// or "connectNetwork".
-	NetworkCommand    string
+	// NetworkingStatus is a NetworkCommissioning response's, nil when the
+	// step got none; NetworkCommand (AddOrUpdateWiFiNetwork,
+	// AddOrUpdateThreadNetwork or ConnectNetwork) is the command it
+	// answers, NetworkErrorValue and NetworkDebugText what else it said.
+	NetworkCommand    datatype.CommandID
 	NetworkingStatus  *netcomm.NetworkCommissioningStatusEnum
 	NetworkErrorValue *int32
 	NetworkDebugText  string
@@ -161,26 +164,27 @@ type StepData struct {
 	DatasetChannel      *uint16
 	ScanExtPANIDMatched *bool
 	ScanChannels        []uint16
-	// NOCCommand and NOCStatus are an OperationalCredentials response's
-	// command ("addNoc", "updateFabricLabel", …) and StatusCode.
-	NOCCommand string
-	NOCStatus  *uint8
+	// NOCStatus is the StatusCode of an OperationalCredentials response,
+	// nil when the step got none, and NOCCommand (AddNoc or
+	// UpdateFabricLabel) the command it answers.
+	NOCCommand datatype.CommandID
+	NOCStatus  *opcredsdef.NodeOperationalCertStatusEnum
 	// CommissionedFabrics and SupportedFabrics are the counts the fabric
 	// check read.
 	CommissionedFabrics *uint8
 	SupportedFabrics    *uint8
 	// Attestation is the attestation step's verdict.
 	Attestation *AttestationData
-	// ReconnectProbe is the device's last network state the reconnect
-	// probe read (reconnect_probe.go), "" when it read none.
-	ReconnectProbe string
-	// Reconnect is the same state as data, nil when the probe read none.
+	// Reconnect is the device's last network state the reconnect probe
+	// read (reconnect_probe.go), nil when it read none.
 	Reconnect *ReconnectState
 }
 
 // ReconnectState is what the last probe of step 18.1 could read of the
 // device's network; a field the device left out is unset.
 type ReconnectState struct {
+	// Summary is the state in words, as the step's failure names it.
+	Summary string
 	// ThreadRole is ThreadNetworkDiagnostics RoutingRole, by name ("Leader",
 	// "Router", …). "undefined" is a number without a name, "" no RoutingRole
 	// at all.
@@ -231,7 +235,7 @@ func (f *flow) takeData() *StepData {
 }
 
 // noteNetwork records a NetworkCommissioning response.
-func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
+func (f *flow) noteNetwork(command datatype.CommandID, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
 	f.noteData(func(e *StepData) {
 		e.NetworkCommand, e.NetworkingStatus, e.NetworkErrorValue = command, &status, errorValue
 		e.NetworkDebugText = ""

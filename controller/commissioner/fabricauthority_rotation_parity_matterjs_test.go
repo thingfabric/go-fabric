@@ -194,7 +194,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.RootNodeID = 101
-		if _, err := a.rotate(context.Background(), f, FabricConfig{}); !errors.Is(err, ErrNodeIDChanged) {
+		if _, err := a.rotate(context.Background(), f, nil); !errors.Is(err, ErrNodeIDChanged) {
 			t.Fatalf("err %v, want ErrNodeIDChanged", err)
 		}
 	})

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -185,7 +186,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		// Mirrors the ExchangeManager DuplicateMessageError branch for a
 		// group session: reported as MessageReplay, then dropped.
 		port.ReportGroupMessage(groups.GroupMessageEvent{
-			Result: groups.TestResultMessageReplay, FabricIndex: msg.FabricIndex,
+			Result: groupcastdef.GroupcastTestResultMessageReplay, FabricIndex: msg.FabricIndex,
 			GroupID: msg.GroupID, HasGroupID: true, SourceIP: srcIP,
 		})
 		return nil
@@ -332,7 +333,7 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 		return nil
 	}
 	base := groups.GroupMessageEvent{
-		Result: groups.TestResultSuccess, FabricIndex: msg.FabricIndex,
+		Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: msg.FabricIndex,
 		GroupID: msg.GroupID, HasGroupID: true, SourceIP: srcIP,
 	}
 	var out []groups.GroupMessageEvent

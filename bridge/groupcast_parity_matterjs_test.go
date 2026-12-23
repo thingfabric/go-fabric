@@ -346,15 +346,15 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 	switch f.Element {
 	case "GroupcastTesting":
 		var fx struct {
-			SourceIPAddress      string                   `json:"sourceIpAddress"`
-			DestinationIPAddress string                   `json:"destinationIpAddress"`
-			GroupID              *datatype.GroupID        `json:"groupId"`
-			EndpointID           *datatype.EndpointNumber `json:"endpointId"`
-			ClusterID            *datatype.ClusterID      `json:"clusterId"`
-			ElementID            *datatype.CommandID      `json:"elementId"`
-			AccessAllowed        *bool                    `json:"accessAllowed"`
-			GroupcastTestResult  uint8                    `json:"groupcastTestResult"`
-			FabricIndex          datatype.FabricIndex     `json:"fabricIndex"`
+			SourceIPAddress      string                               `json:"sourceIpAddress"`
+			DestinationIPAddress string                               `json:"destinationIpAddress"`
+			GroupID              *datatype.GroupID                    `json:"groupId"`
+			EndpointID           *datatype.EndpointNumber             `json:"endpointId"`
+			ClusterID            *datatype.ClusterID                  `json:"clusterId"`
+			ElementID            *datatype.CommandID                  `json:"elementId"`
+			AccessAllowed        *bool                                `json:"accessAllowed"`
+			GroupcastTestResult  groupcastdef.GroupcastTestResultEnum `json:"groupcastTestResult"`
+			FabricIndex          datatype.FabricIndex                 `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -140,29 +141,29 @@ func TestParityOperationalCredentialsResults(t *testing.T) {
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
 	idx, debug := datatype.FabricIndex(3), "dbg"
 	rows := []struct {
-		context string
-		status  uint8
+		context datatype.CommandID
+		status  opcredsdef.NodeOperationalCertStatusEnum
 		kind    error
 		msg     string
 	}{
-		{"addNoc", nocStatusOk, nil, ""},
-		{"addNoc", nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "The device is on this fabric already and cannot join it twice."},
-		{"addNoc", nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "The device has no room for another fabric. Take it off one of its fabrics first."},
-		{"updateFabricLabel", nocStatusLabelConflict, ErrFabricLabelConflict, `The label "test" is taken on this device, by another of its fabrics. Give this fabric another label.`},
-		{"updateFabricLabel", nocStatusFabricConflict, ErrCommissioning, `Commission error for "updateFabricLabel": FabricConflict (9), dbg, fabricIndex: 3`},
-		{"addNoc", 3, ErrCommissioning, `Commission error for "addNoc": InvalidNoc (3), dbg, fabricIndex: 3`},
+		{opcredsdef.CmdAddNoc, nocStatusOk, nil, ""},
+		{opcredsdef.CmdAddNoc, nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "The device is on this fabric already and cannot join it twice."},
+		{opcredsdef.CmdAddNoc, nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "The device has no room for another fabric. Take it off one of its fabrics first."},
+		{opcredsdef.CmdUpdateFabricLabel, nocStatusLabelConflict, ErrFabricLabelConflict, `The label "test" is taken on this device, by another of its fabrics. Give this fabric another label.`},
+		{opcredsdef.CmdUpdateFabricLabel, nocStatusFabricConflict, ErrCommissioning, `Commission error for "updateFabricLabel": FabricConflict (9), dbg, fabricIndex: 3`},
+		{opcredsdef.CmdAddNoc, 3, ErrCommissioning, `Commission error for "addNoc": InvalidNoc (3), dbg, fabricIndex: 3`},
 	}
 	for _, r := range rows {
 		err := f.ensureOperationalCredentialsSuccess(r.context, nocResponse{status: r.status, fabricIndex: &idx, debugText: &debug})
 		if r.kind == nil {
 			if err != nil {
-				t.Errorf("%s %d: %v", r.context, r.status, err)
+				t.Errorf("0x%02X %d: %v", r.context, r.status, err)
 			}
 			continue
 		}
 		var ce *CommissioningError
 		if !errors.As(err, &ce) || ce.Kind != r.kind || ce.Message != r.msg { //nolint:errorlint // the identity of the kind
-			t.Errorf("%s %d: %v, want %v %q", r.context, r.status, err, r.kind, r.msg)
+			t.Errorf("0x%02X %d: %v, want %v %q", r.context, r.status, err, r.kind, r.msg)
 		}
 	}
 	err := f.ensureGeneralCommissioningSuccess("setRegulatoryConfig", gencomm.CommissioningErrorValueOutsideRange, "too far")

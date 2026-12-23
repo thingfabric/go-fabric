@@ -150,7 +150,7 @@ func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 		clk.Advance(20 * time.Second)
 		p.Resolve(k)
 	}
-	p.reapLocked(time.Minute)
+	p.reap(time.Minute)
 	if got := p.Active(); got != 0 {
 		t.Fatalf("an adapter Resolve kept for 100 s past its handshake's start survived a 60 s reap: %d adapters", got)
 	}

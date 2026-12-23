@@ -594,7 +594,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	if s == nil {
 		return nil, errors.New("core: OperationalCredentials store is required")
 	}
-	if !cfg.FailSafe.valid() {
+	if cfg.FailSafe == nil || cfg.FailSafe.g == nil {
 		return nil, errNoFailSafeControl
 	}
 	if len(cfg.InitialFabricLabel) > 32 {

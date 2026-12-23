@@ -141,7 +141,7 @@ func TestSustainedSubscriptionClose(t *testing.T) {
 		t.Parallel()
 		r := ssNewRig(t)
 		states := newSSStates()
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true, ActiveChanged: states.record})
+		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +169,7 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		t.Parallel()
 		r := ssNewRig(t)
 		states := newSSStates()
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true, ActiveChanged: states.record})
+		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,12 +195,13 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		states := newSSStates()
 		var self atomic.Pointer[interaction.Subscription]
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(_ context.Context, a bool) {
-				states.record(context.Background(), a)
-				if a {
-					self.Load().Close()
-				}
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
+				ActiveChanged: func(_ context.Context, a bool) {
+					states.record(context.Background(), a)
+					if a {
+						self.Load().Close()
+					}
+				},
 			},
 		})
 		if err != nil {
@@ -218,7 +219,7 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		t.Parallel()
 		r := ssNewRig(t)
 		states := newSSStates()
-		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true, ActiveChanged: states.record})
+		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +242,7 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		states := newSSStates()
 		keepalives := make(chan struct{}, 4)
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true, ActiveChanged: states.record,
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{ActiveChanged: states.record},
 			Updated:           func(context.Context, *interaction.Report) error { return nil },
 			KeepaliveReceived: func(_ context.Context) { keepalives <- struct{}{} },
 		})
@@ -273,7 +274,7 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, EventFilters: []im.EventMinimumNumber{{EventMin: 7}},
-			Sustain: true, ActiveChanged: states.record, Updated: consume,
+			Sustain: &interaction.SustainOptions{ActiveChanged: states.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -304,7 +305,7 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		var seenOK atomic.Bool
 		seen := make(chan struct{}, 1)
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record,
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record},
 			Updated: func(context.Context, *interaction.Report) error {
 				_, ok := self.Load().MaxEventNumber()
 				seenOK.Store(ok)
@@ -337,7 +338,7 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		r := ssNewRig(t)
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -361,11 +362,13 @@ func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 		r := ssNewRig(t)
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			RefreshRequest: func(req interaction.SubscribeRequest) interaction.SubscribeRequest {
-				req.EventFilters = []im.EventMinimumNumber{{EventMin: 1}}
-				return req
-			},
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
+				ActiveChanged: states.record,
+				RefreshRequest: func(req interaction.SubscribeRequest) interaction.SubscribeRequest {
+					req.EventFilters = []im.EventMinimumNumber{{EventMin: 1}}
+					return req
+				},
+			}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -7,18 +7,8 @@ import (
 	"net"
 	"slices"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
-)
-
-// GroupcastTestResultEnum values (groupcast.element.ts), the outcome a
-// received group message is reported with.
-const (
-	TestResultSuccess        uint8 = 0
-	TestResultGeneralError   uint8 = 1
-	TestResultMessageReplay  uint8 = 2
-	TestResultFailedAuth     uint8 = 3
-	TestResultNoAvailableKey uint8 = 4
-	TestResultSendFailure    uint8 = 5
 )
 
 // GroupMessageEvent is the outcome of one received group message. Mirrors
@@ -26,8 +16,8 @@ const (
 // SessionManager.ts), which SessionManager.onGroupMessage carries to the
 // Groupcast server's GroupcastTesting.
 type GroupMessageEvent struct {
-	// Result is a GroupcastTestResultEnum value.
-	Result uint8
+	// Result is the outcome.
+	Result groupcastdef.GroupcastTestResultEnum
 	// FabricIndex names the fabric whose key set authenticated the
 	// message, 0 when none did: then the event is the rejection of a
 	// message no candidate key passed ([DecodeError.Event]), and its
@@ -71,62 +61,34 @@ type GroupMessageEvent struct {
 // keys was tried in vain, FailedAuth, or it had none, NoAvailableKey. Mirrors
 // matter.js GroupMessageRejection.resultFor (packages/protocol/src/session/
 // GroupSession.ts:74-81 at effbe2151).
-func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) uint8 {
+func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) groupcastdef.GroupcastTestResultEnum {
 	if ev.FabricIndex != 0 {
 		return ev.Result
 	}
 	if slices.Contains(ev.CandidateFabrics, fabricIndex) {
-		return TestResultFailedAuth
+		return groupcastdef.GroupcastTestResultFailedAuth
 	}
-	return TestResultNoAvailableKey
+	return groupcastdef.GroupcastTestResultNoAvailableKey
 }
 
 // OnGroupMessage registers fn for the outcome of every received group
-// message and returns the function that removes it again. fn runs
-// synchronously on the receive path, outside the manager's locks, and must
-// not block. Mirrors matter.js SessionManager.onGroupMessage, which the
-// Groupcast server listens on only while a fabric is under test.
+// message and returns the function that removes it again. The listeners run
+// synchronously on the receive path, in the order they were registered and
+// outside the manager's locks, and must not block; one that panics is logged
+// and the others still run. Mirrors matter.js SessionManager.onGroupMessage,
+// which the Groupcast server listens on only while a fabric is under test.
 func (m *Manager) OnGroupMessage(fn func(GroupMessageEvent)) (unsubscribe func()) {
-	if fn == nil {
-		return func() {}
-	}
-	m.listenersMu.Lock()
-	if m.messageListeners == nil {
-		m.messageListeners = make(map[uint64]func(GroupMessageEvent))
-	}
-	m.nextListener++
-	id := m.nextListener
-	m.messageListeners[id] = fn
-	m.listenersMu.Unlock()
-	return func() {
-		m.listenersMu.Lock()
-		delete(m.messageListeners, id)
-		m.listenersMu.Unlock()
-	}
+	return m.groupMessages.Add(fn)
 }
 
 // ReportGroupMessage hands a group message's outcome to every listener
 // registered with OnGroupMessage; without one it costs nothing. The receive
 // path calls it. Mirrors matter.js SessionManager.emitGroupMessage.
 func (m *Manager) ReportGroupMessage(ev GroupMessageEvent) {
-	m.listenersMu.Lock()
-	if len(m.messageListeners) == 0 {
-		m.listenersMu.Unlock()
+	if m.groupMessages.Len() == 0 {
 		return
 	}
-	ids := make([]uint64, 0, len(m.messageListeners))
-	for id := range m.messageListeners {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	fns := make([]func(GroupMessageEvent), 0, len(ids))
-	for _, id := range ids {
-		fns = append(fns, m.messageListeners[id])
-	}
-	m.listenersMu.Unlock()
 	ev.SourceIP = slices.Clone(ev.SourceIP)
 	ev.CandidateFabrics = slices.Clone(ev.CandidateFabrics)
-	for _, fn := range fns {
-		fn(ev)
-	}
+	m.groupMessages.Emit(m.logger, "groups.observer_panic", "group_message", ev)
 }

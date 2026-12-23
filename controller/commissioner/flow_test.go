@@ -152,7 +152,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 }
 
 // advanceStep is a step that moves the fake clock.
-func advanceStep(clock *fakeClock, d time.Duration, n int) step {
+func advanceStep(clock *fakeClock, d time.Duration, n uint8) step {
 	return step{number: n, sub: 1, name: "advance", run: func(context.Context) (stepResult, error) {
 		clock.Advance(d)
 		return stepSuccess, nil
@@ -306,7 +306,7 @@ func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 // abortStep is a step during which the caller gives the commissioning up:
 // it ends the caller's context and returns that context's error bare, as a
 // step's read or invoke does.
-func abortStep(n int, end context.CancelFunc) step {
+func abortStep(n uint8, end context.CancelFunc) step {
 	return step{number: n, sub: 1, name: "abort", run: func(ctx context.Context) (stepResult, error) {
 		end()
 		<-ctx.Done()

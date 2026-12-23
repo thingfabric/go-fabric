@@ -379,7 +379,7 @@ client/interaction/report.go	b0d42150de3a	parallel structure	matter.js	packages/
 client/interaction/report_interruption_parity_matterjs_test.go	f1a5f02ab6ce	ported test	matter.js	packages/protocol/test/interaction/InteractionClientMessengerTest.ts	passages	-
 client/interaction/server.go	7820898d7662	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 client/interaction/server_large_message_parity_matterjs_test.go	becefb0632f1	mirrors behaviour	matter.js	packages/protocol/test/action/InvokeLargeMessageTest.ts	passages	-
-client/interaction/subscribe.go	41b05cc6546c	parallel structure	matter.js	packages/protocol/src/action/request/Subscribe.ts	whole	-
+client/interaction/subscribe.go	41b05cc6546c	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	passages	-
 client/interaction/subscriptions.go	2c98aa6df112	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	passages	-
 client/interaction/sustained.go	9727bbf0b50f	mirrors behaviour	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	whole	-
 client/interaction/tracing.go	b57ca29e47b6	own	-	-	whole	-
@@ -1193,7 +1193,7 @@ controller/commissioner/errors.go	55dca41969ca	mirrors behaviour	matter.js	packa
 controller/commissioner/export_test.go	8e081f04e9bb	mirrors behaviour	matter.js	packages/node/test/node/OperationalCertificateUpdateTest.ts	whole	-
 controller/commissioner/fabric.go	c6c974645d0d	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	whole	-
 controller/commissioner/fabric_record_test.go	00fd2f688a49	own	-	-	whole	-
-controller/commissioner/fabricauthority.go	3d6788c9565b	parallel structure	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	whole	-
+controller/commissioner/fabricauthority.go	3d6788c9565b	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	whole	-
 controller/commissioner/flow.go	9ba4873b3975	parallel structure	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
 controller/commissioner/give_up_test.go	a8030fdd6766	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 controller/commissioner/jcm.go	d9aa163c9c47	parallel structure	connectedhomeip	src/controller/jcm/DeviceCommissioner.cpp	passages	-
@@ -2367,7 +2367,7 @@ tlv/tlv.go	79f8b7d51781	mirrors behaviour	matter.js	packages/types/src/tlv/TlvSt
 tlv/tlv_test.go	9a7d4c9b42ee	mirrors behaviour	matter.js	packages/types/src/tlv/TlvNullable.ts	passages	-
 tlv/utf8.go	e2e337dda57a	mirrors behaviour	matter.js	packages/general/src/util/DataReader.ts	whole	-
 tlv/utf8_test.go	da02210b7d24	mirrors behaviour	matter.js	packages/general/src/util/DataReader.ts	passages	-
-transport/btp/accept.go	d6ceae6bba4d	parallel structure	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	whole	-
+transport/btp/accept.go	d6ceae6bba4d	mirrors behaviour	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	whole	-
 transport/btp/accept_parity_matterjs_test.go	ef80bf558f81	mirrors behaviour	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	passages	-
 transport/btp/accept_timer_test.go	14bd557aef1b	own	-	-	whole	-
 transport/btp/bleno_ble_server_parity_matterjs_test.go	2e31bac38933	ported test	matter.js	packages/nodejs-ble/test/BlenoBleServerTest.ts	passages	-

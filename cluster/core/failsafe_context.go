@@ -60,20 +60,20 @@ type FailSafeContext interface {
 
 // FailSafeControl is the control of one [GeneralCommissioning] server's
 // fail-safe: the operations that expire it, arm it outside an ArmFailSafe
-// command, re-stamp it and reset the terms with the last fabric. Only the
-// role the server was built with receives it ([FailSafeContext].BindFailSafe),
-// and the role hands it to the OperationalCredentials server it composes
-// ([OpcredsConfig].FailSafe) — so these operations are no exported method
-// of the server a host reaches through the node's root.
+// command, re-stamp it and reset the terms with the last fabric. The server
+// makes it and hands it to the role it was built with alone
+// ([FailSafeContext].BindFailSafe); the role hands it to the
+// OperationalCredentials server it composes ([OpcredsConfig].FailSafe) — so
+// these operations are no exported method of the server a host reaches
+// through the node's root. The zero value controls nothing: no server is
+// built with it, and its operations panic.
 type FailSafeControl struct {
-	// state is what OperationalCredentials reads and re-stamps: the server,
-	// or a fixed port a test stands in with.
-	state failSafeState
-	// g is the server's fail-safe operations; nil for a fixed port. An
-	// interface, not the server: the control is a handle on the server's
-	// fail-safe, never an owner of its watch timer, which the server's
-	// Close ends (script/quiescecheck).
-	g failSafeOperator
+	// g is the server. An interface, not the type: the control is a handle
+	// on the server's fail-safe, never an owner of its watch timer, which
+	// the server's Close ends; held by its type, it would make the control
+	// and every OperationalCredentials server timer users to
+	// script/quiescecheck.
+	g failSafeServer
 	// creds is the OperationalCredentials server built with this control
 	// ([OpcredsConfig].FailSafe): its pending state is what the role
 	// starts, commits and rolls back through the control. Set once, by
@@ -81,9 +81,10 @@ type FailSafeControl struct {
 	creds atomic.Pointer[OperationalCredentials]
 }
 
-// failSafeOperator is what the control operates on: the fail-safe of a
-// [GeneralCommissioning] server.
-type failSafeOperator interface {
+// failSafeServer is the fail-safe of a [GeneralCommissioning] server.
+type failSafeServer interface {
+	FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool)
+	setCurrentFabric(idx datatype.FabricIndex)
 	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
 	expireFailSafe(ctx context.Context)
@@ -96,11 +97,7 @@ type failSafeOperator interface {
 	restoreTermsAcceptance(ctx context.Context) error
 }
 
-// failSafeState is the fail-safe as OperationalCredentials reaches it.
-type failSafeState interface {
-	FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool)
-	setCurrentFabric(idx datatype.FabricIndex)
-}
+var _ failSafeServer = (*GeneralCommissioning)(nil)
 
 // errNoFailSafeContext answers [NewGeneralCommissioning] without a role.
 var errNoFailSafeContext = errors.New("core: GeneralCommissioning: FailSafeContext is required: without it no fail-safe rolls back")
@@ -109,17 +106,10 @@ var errNoFailSafeContext = errors.New("core: GeneralCommissioning: FailSafeConte
 // fail-safe's control.
 var errNoFailSafeControl = errors.New("core: OperationalCredentials: FailSafe is required: the NOC commands run only inside the fail-safe, and AddNOC re-stamps it")
 
-// valid reports whether c controls a fail-safe.
-func (c *FailSafeControl) valid() bool { return c != nil && c.state != nil }
-
 // FailSafeFabric reports whether the fail-safe is armed and, when it is,
-// for which fabric ([GeneralCommissioning.FailSafeFabric]). A zero
-// control reads as disarmed.
+// for which fabric ([GeneralCommissioning.FailSafeFabric]).
 func (c *FailSafeControl) FailSafeFabric() (fabricIndex datatype.FabricIndex, armed bool) {
-	if !c.valid() {
-		return 0, false
-	}
-	return c.state.FailSafeFabric()
+	return c.g.FailSafeFabric()
 }
 
 // FailSafeArmed reports whether the fail-safe is armed
@@ -139,9 +129,7 @@ func (c *FailSafeControl) FailSafeArmed() bool {
 // re-stamp has already reported its expiry, and its rollback removes the
 // AddNOC's pending row all the same (review II, R2-P6-fsm-1024).
 func (c *FailSafeControl) SetCurrentFabric(idx datatype.FabricIndex) {
-	if c.valid() {
-		c.state.setCurrentFabric(idx)
-	}
+	c.g.setCurrentFabric(idx)
 }
 
 // ArmFailSafeFor arms the fail-safe for seconds on behalf of fabricIndex
@@ -151,36 +139,26 @@ func (c *FailSafeControl) SetCurrentFabric(idx datatype.FabricIndex) {
 // ends a fail-safe —, for one armed for another fabric, and once the server
 // is closed.
 func (c *FailSafeControl) ArmFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex) error {
-	if c.g == nil {
-		return errNoServer
-	}
 	return c.g.armFailSafeFor(ctx, seconds, fabricIndex)
 }
 
 // ArmOnPaseSession arms the fail-safe for 60 s when the bridge receives
 // the new PASE session sessionID ([GeneralCommissioning.armOnPaseSession]).
 func (c *FailSafeControl) ArmOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error {
-	if c.g == nil {
-		return errNoServer
-	}
 	return c.g.armOnPaseSession(ctx, sessionID)
 }
 
 // ExpireFailSafe expires an armed fail-safe at once, with the rollback its
 // timeout runs ([GeneralCommissioning.expireFailSafe]).
 func (c *FailSafeControl) ExpireFailSafe(ctx context.Context) {
-	if c.g != nil {
-		c.g.expireFailSafe(ctx)
-	}
+	c.g.expireFailSafe(ctx)
 }
 
 // ExpireFailSafeArmedOverPASE is ExpireFailSafe for a fail-safe armed over
 // a PASE session only ([GeneralCommissioning.expireFailSafeArmedOverPASE]);
 // RevokeCommissioning uses it.
 func (c *FailSafeControl) ExpireFailSafeArmedOverPASE(ctx context.Context) {
-	if c.g != nil {
-		c.g.expireFailSafeArmedOverPASE(ctx)
-	}
+	c.g.expireFailSafeArmedOverPASE(ctx)
 }
 
 // ExpireFailSafeOfPASESession is ExpireFailSafeArmedOverPASE for the
@@ -188,43 +166,31 @@ func (c *FailSafeControl) ExpireFailSafeArmedOverPASE(ctx context.Context) {
 // also when id has extended it since, and so does one whose arm named no
 // session.
 func (c *FailSafeControl) ExpireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID) {
-	if c.g != nil {
-		c.g.expireFailSafeOfPASESession(ctx, id)
-	}
+	c.g.expireFailSafeOfPASESession(ctx, id)
 }
 
 // ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE session
 // the peer closed with CloseSession
 // ([GeneralCommissioning.expireFailSafeOnPASEClosed]); the bridge calls it.
 func (c *FailSafeControl) ExpireFailSafeOnPASEClosed(ctx context.Context) {
-	if c.g != nil {
-		c.g.expireFailSafeOnPASEClosed(ctx)
-	}
+	c.g.expireFailSafeOnPASEClosed(ctx)
 }
 
 // FabricRemoved expires the fail-safe armed for fabricIndex, a fabric
 // whose row is gone ([GeneralCommissioning.fabricRemoved]).
 func (c *FailSafeControl) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	if c.g != nil {
-		c.g.fabricRemoved(ctx, fabricIndex)
-	}
+	c.g.fabricRemoved(ctx, fabricIndex)
 }
 
 // LastFabricRemoved resets the terms-and-conditions acceptance once the
 // node's last fabric is gone ([GeneralCommissioning.lastFabricRemoved]).
 func (c *FailSafeControl) LastFabricRemoved(ctx context.Context) error {
-	if c.g == nil {
-		return errNoServer
-	}
 	return c.g.lastFabricRemoved(ctx)
 }
 
 // RestoreTermsAcceptance reads the committed terms acceptance from the
 // server's store ([GeneralCommissioning.restoreTermsAcceptance]).
 func (c *FailSafeControl) RestoreTermsAcceptance(ctx context.Context) error {
-	if c.g == nil {
-		return errNoServer
-	}
 	return c.g.restoreTermsAcceptance(ctx)
 }
 
@@ -234,11 +200,7 @@ func (c *FailSafeControl) RestoreTermsAcceptance(ctx context.Context) error {
 // at its stop, before its store goes. It is the control's, not the
 // server's — a host that reaches the server through the node's root
 // cannot stop the watcher of a fail-safe the facade armed (Fable W6 H3).
-// A control that stands for no server closes nothing.
 func (c *FailSafeControl) Close(ctx context.Context) error {
-	if c.g == nil {
-		return nil
-	}
 	return c.g.close(ctx)
 }
 
@@ -292,6 +254,3 @@ func (c *FailSafeControl) RollBackCredentials(ctx context.Context, fabricIndex d
 		o.onFailSafeExpiry(ctx, fabricIndex)
 	}
 }
-
-// errNoServer answers an operation of a control that stands for no server.
-var errNoServer = errors.New("core: FailSafeControl: no GeneralCommissioning server behind this control")

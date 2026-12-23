@@ -152,7 +152,7 @@ type GroupcastTestingEvent struct {
 	ClusterID            *datatype.ClusterID
 	ElementID            *datatype.CommandID
 	AccessAllowed        *bool
-	GroupcastTestResult  uint8
+	GroupcastTestResult  groupcastdef.GroupcastTestResultEnum
 	FabricIndex          datatype.FabricIndex
 }
 

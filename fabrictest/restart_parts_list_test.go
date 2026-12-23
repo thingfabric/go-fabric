@@ -139,7 +139,7 @@ func subscribePartsList(ctx context.Context, t *testing.T, p *fabrictest.Pair) (
 		}},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
-		Sustain: true,
+		Sustain: &interaction.SustainOptions{},
 	})
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)

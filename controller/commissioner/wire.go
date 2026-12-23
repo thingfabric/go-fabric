@@ -13,12 +13,15 @@ package commissioner
 // not a cluster payload (review II, R2-P6-doc-1857).
 
 import (
+	"fmt"
 	"math"
+	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // opCredsCluster is the OperationalCredentials cluster id.
@@ -26,17 +29,27 @@ const opCredsCluster = opcredsdef.ClusterID
 
 // The NodeOperationalCertStatusEnum values the flow acts on.
 const (
-	nocStatusOk             = uint8(opcredsdef.NodeOperationalCertStatusOk)
-	nocStatusTableFull      = uint8(opcredsdef.NodeOperationalCertStatusTableFull)
-	nocStatusFabricConflict = uint8(opcredsdef.NodeOperationalCertStatusFabricConflict)
-	nocStatusLabelConflict  = uint8(opcredsdef.NodeOperationalCertStatusLabelConflict)
+	nocStatusOk             = opcredsdef.NodeOperationalCertStatusOk
+	nocStatusTableFull      = opcredsdef.NodeOperationalCertStatusTableFull
+	nocStatusFabricConflict = opcredsdef.NodeOperationalCertStatusFabricConflict
+	nocStatusLabelConflict  = opcredsdef.NodeOperationalCertStatusLabelConflict
 )
 
 // nocStatusName is the NodeOperationalCertStatusEnum name of status the
 // flow's messages print (ControllerCommissioningFlow.ts:679, :705), as
 // [enumName] gives it: "undefined" for a value the enum does not name.
-func nocStatusName(status uint8) string {
+func nocStatusName(status opcredsdef.NodeOperationalCertStatusEnum) string {
 	return enumName(opcredsdef.NodeOperationalCertStatusEnumDef, uint64(status))
+}
+
+// commandText is a command's name as the flow's messages write it, its
+// first letter small: "addNoc".
+func commandText(cluster datatype.ClusterID, command datatype.CommandID) string {
+	name, ok := schema.CommandName(cluster, command)
+	if !ok {
+		return fmt.Sprintf("command 0x%02X", command)
+	}
+	return strings.ToLower(name[:1]) + name[1:]
 }
 
 // addNOCRequest is the AddNoc payload; IcacValue is always sent, empty
@@ -122,7 +135,7 @@ func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 // nocResponse is NocResponse {[0] StatusCode, [1] FabricIndex, [2]
 // DebugText}.
 type nocResponse struct {
-	status      uint8
+	status      opcredsdef.NodeOperationalCertStatusEnum
 	fabricIndex *datatype.FabricIndex
 	debugText   *string
 }
@@ -132,5 +145,5 @@ func decodeNOCResponse(n spec.Node) (nocResponse, error) {
 	if err := g.DecodeTLV(n); err != nil {
 		return nocResponse{}, err
 	}
-	return nocResponse{status: uint8(g.StatusCode), fabricIndex: g.FabricIndex, debugText: g.DebugText}, nil
+	return nocResponse{status: g.StatusCode, fabricIndex: g.FabricIndex, debugText: g.DebugText}, nil
 }

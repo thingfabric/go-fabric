@@ -13,6 +13,7 @@ import (
 	"net"
 	"slices"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -91,7 +92,7 @@ func (e *DecodeError) Is(target error) bool {
 // (packages/protocol/src/session/SessionManager.ts:901-912 at effbe2151).
 func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 	ev := GroupMessageEvent{
-		Result:                 TestResultNoAvailableKey,
+		Result:                 groupcastdef.GroupcastTestResultNoAvailableKey,
 		CandidateFabrics:       slices.Clone(e.CandidateFabrics),
 		HeaderGroupID:          e.GroupID,
 		HasHeaderGroupID:       e.HasGroupID,
@@ -99,7 +100,7 @@ func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 		SourceIP:               slices.Clone(sourceIP),
 	}
 	if len(e.CandidateFabrics) > 0 {
-		ev.Result = TestResultFailedAuth
+		ev.Result = groupcastdef.GroupcastTestResultFailedAuth
 	}
 	return ev
 }

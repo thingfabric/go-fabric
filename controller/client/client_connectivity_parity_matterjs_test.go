@@ -231,7 +231,7 @@ func TestClientConnectivityParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		var sub *interaction.Subscription
 		cp.run(t, func(ctx context.Context) (err error) {
-			sub, err = cp.node.Subscribe(ctx, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}, Sustain: true})
+			sub, err = cp.node.Subscribe(ctx, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}, Sustain: &interaction.SustainOptions{}})
 			return err
 		})
 		select {

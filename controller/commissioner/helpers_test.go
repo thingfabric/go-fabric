@@ -188,5 +188,5 @@ func (d *scriptedDevice) send(proto message.ProtocolHeader, payload []byte) {
 	if err != nil {
 		return
 	}
-	go d.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(deviceAddr))
+	go d.mgr.HandleMessage(append(headerBytes(hdr), sealed...), route.FromUDPAddr(deviceAddr))
 }

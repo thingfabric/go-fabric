@@ -86,6 +86,8 @@ client/interaction/provider.go	matter.js	packages/protocol/src/protocol/Exchange
 client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	82-91	protocol layout	laid down in Core §11.1.4.4
 client/interaction/server.go	matter.js	packages/node/src/node/server/InteractionServer.ts	240-268, 335-390, 422-441, 998-1027	mirrors behaviour	the order and the outcomes of the steps
 client/interaction/server.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	358-478, 362-438, 414-428	mirrors behaviour	the order and the outcomes of the steps
+client/interaction/subscribe.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1024-1069, 1071-1146	portion	the statements of the lines
+client/interaction/subscribe.go	matter.js	packages/protocol/src/action/request/Subscribe.ts	46-60	mirrors behaviour	the order and the outcomes of the steps
 client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171, 227-280	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/general/src/net/RetrySchedule.ts	44-58	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 120-121, 141-158, 160-200, 204-224, 225-229, 301-312, 339-364, 369-377, 379-384, 449-452, 459-508, 515-532, 539-551, 614-630	portion	the statements of the lines
@@ -425,6 +427,7 @@ groups/decode.go	matter.js	packages/protocol/src/groups/Groups.ts	78-81	portion	
 groups/decode.go	matter.js	packages/protocol/src/session/GroupSession.ts	42-102, 345-463, 383-419	portion	the statements of the lines
 groups/decode.go	matter.js	packages/protocol/src/session/SessionManager.ts	917-925	portion	the statements of the lines
 groups/events.go	matter.js	packages/protocol/src/session/GroupSession.ts	74-81	portion	the statements of the lines
+groups/events.go	matter.js	packages/protocol/src/session/SessionManager.ts	143-161	portion	the members of the event in the order of the source
 groups/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	99-116, 741-771	portion	the statements of the lines
 groups/ipk.go	matter.js	packages/protocol/src/groups/KeySets.ts	108-121	portion	the statements of the lines
 groups/keys.go	matter.js	packages/protocol/src/groups/Groups.ts	116-123	protocol layout	laid down in Core §2.5.6.2

@@ -203,8 +203,9 @@ func sendRoundAllocs(t *testing.T, m *Manager) float64 {
 // sendRoundAllocsBefore is sendRoundAllocs measured at e70ff625c, before
 // Send began spans: the round's own allocations — the seal, the peer's
 // ack, the receive path. A change of the send path that moves it updates
-// it in the same commit.
-const sendRoundAllocsBefore = 45
+// it in the same commit: two fewer since Encrypt returns the ciphertext
+// itself.
+const sendRoundAllocsBefore = 43
 
 // TestSendOffPathAllocs (rule T5): without a tracer a reliable send
 // allocates exactly what it did before the span was added — an equality

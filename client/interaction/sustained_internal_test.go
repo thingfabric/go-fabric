@@ -198,21 +198,21 @@ func TestSustainRetriesMergeOverTheDefault(t *testing.T) {
 		{"backoff and jitter", clock.RetrySchedule{BackoffFactor: 3, JitterFactor: 0.5}, clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}},
 		{"none", clock.RetrySchedule{MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}, clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter}},
 	} {
-		if got := sustainRetries(SubscribeRequest{Retries: tc.in}); got != tc.want {
+		if got := sustainRetries(tc.in); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
 
 	// "None" reaches the schedule: no cap at the default's hour, no
 	// jitter at a draw near 1.
-	r := sustainRetries(SubscribeRequest{Retries: clock.RetrySchedule{
+	r := sustainRetries(clock.RetrySchedule{
 		InitialInterval: 40 * time.Minute, MaximumInterval: NoMaximumInterval, JitterFactor: NoJitter,
-	}}).Intervals(func() float64 { return 0.9999 })
+	}).Intervals(func() float64 { return 0.9999 })
 	if a, b := next(r), next(r); a != 40*time.Minute || b != 80*time.Minute {
 		t.Fatalf("no maximum, no jitter: %v, %v", a, b)
 	}
 	// Without them the default's hour and quarter of jitter hold.
-	m := sustainRetries(SubscribeRequest{Retries: clock.RetrySchedule{InitialInterval: 40 * time.Minute}}).Intervals(func() float64 { return 0.5 })
+	m := sustainRetries(clock.RetrySchedule{InitialInterval: 40 * time.Minute}).Intervals(func() float64 { return 0.5 })
 	if a, b := next(m), next(m); a != 45*time.Minute || b != time.Hour {
 		t.Fatalf("merged: %v, %v", a, b)
 	}

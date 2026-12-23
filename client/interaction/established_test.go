@@ -33,8 +33,9 @@ func TestInteractionCloseEstablished(t *testing.T) {
 		plain := subscribed(t, s, c, req, 1)
 		active := make(chan bool, 4)
 		sustained, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
+				ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -97,10 +98,10 @@ func TestInteractionClosedEstablishesNothing(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock})
 		c.Close(nil)
-		for _, sustain := range []bool{false, true} {
+		for _, sustain := range []*interaction.SustainOptions{nil, {}} {
 			sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: sustain})
 			if !errors.Is(err, interaction.ErrClosed) || sub != nil {
-				t.Fatalf("sustain %v: %v, want ErrClosed", sustain, err)
+				t.Fatalf("sustain %v: %v, want ErrClosed", sustain != nil, err)
 			}
 		}
 		sub, err := interaction.RegisterPeerSubscription(c, 9)

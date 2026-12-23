@@ -92,7 +92,7 @@ func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) 
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), r.peerAddr)
+	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed...), r.peerAddr)
 }
 
 // giveUp drives the exchange's outstanding message to exhaustion without

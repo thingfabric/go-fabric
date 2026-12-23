@@ -82,7 +82,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 	arm := func(f *flow) step {
 		return step{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 	}
-	failing := func(n int, err error) step {
+	failing := func(n uint8, err error) step {
 		return step{number: n, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) { return 0, err }}
 	}
 	// ended is the device's ArmFailSafe(0) answered and the flow counting no

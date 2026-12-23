@@ -105,11 +105,14 @@ const (
 // four are matter.js's CommissioningStep (ControllerCommissioningFlow.ts:200-215
 // at effbe2151).
 type step struct {
-	number, sub int
+	number, sub uint8
 	name        string
 	reArm       bool
 	run         func(ctx context.Context) (stepResult, error)
 }
+
+// id identifies s in the reports.
+func (s step) id() stepID { return stepID{s.number, s.sub, s.name} }
 
 // networkFeature is one NetworkCommissioning instance's FeatureMap.
 type networkFeature struct {
@@ -323,7 +326,7 @@ func (f *flow) execute(ctx context.Context) error {
 		// The step is a span under the commissioning's (concept v16 §E):
 		// it runs under sctx, ended with every report that ends it.
 		var sctx context.Context
-		sctx, sp = startStep(ctx, f.c.trace, s.number, s.sub, s.name)
+		sctx, sp = startStep(ctx, f.c.trace, s.id())
 		f.log.InfoContext(sctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
 		f.report(sctx, s, StepStarted, nil)
 		var err error
@@ -449,7 +452,7 @@ func (f *flow) report(ctx context.Context, s step, phase StepPhase, err error) {
 	} else {
 		f.takeData() // a step starts without the previous one's
 	}
-	f.opts.report(ctx, uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (ControllerCommissioningFlow.ts:565-685)
+	s.id().report(ctx, f.opts.Progress, phase, err, ev)
 }
 
 // endStep reports the phase step s ended in and ends its span
@@ -666,7 +669,9 @@ func (f *flow) ensureGeneralCommissioningSuccess(what string, code gencomm.Commi
 }
 
 // ensureOperationalCredentialsSuccess is ControllerCommissioningFlow.ts:703-738.
-func (f *flow) ensureOperationalCredentialsSuccess(what string, r nocResponse) error {
+// command is the one r answers.
+func (f *flow) ensureOperationalCredentialsSuccess(command datatype.CommandID, r nocResponse) error {
+	what := commandText(opCredsCluster, command)
 	suffix := ""
 	if r.debugText != nil && *r.debugText != "" {
 		suffix += ", " + deviceText(*r.debugText)
@@ -676,16 +681,16 @@ func (f *flow) ensureOperationalCredentialsSuccess(what string, r nocResponse) e
 	}
 	f.log.Debug("matter.controller.commissioning.operational_credentials_result", slog.String("context", what), slog.String("status", nocStatusName(r.status)))
 	status := r.status
-	f.noteData(func(e *StepData) { e.NOCCommand, e.NOCStatus = what, &status })
+	f.noteData(func(e *StepData) { e.NOCCommand, e.NOCStatus = command, &status })
 	if r.status == nocStatusOk {
 		return nil
 	}
 	switch {
-	case what == "addNoc" && r.status == nocStatusFabricConflict:
+	case command == opcredsdef.CmdAddNoc && r.status == nocStatusFabricConflict:
 		return newError(ErrDeviceAlreadyCommissionedToThisFabric, "The device is on this fabric already and cannot join it twice.", nil)
-	case what == "addNoc" && r.status == nocStatusTableFull:
+	case command == opcredsdef.CmdAddNoc && r.status == nocStatusTableFull:
 		return newError(ErrMaximumCommissionedFabricsReached, "The device has no room for another fabric. Take it off one of its fabrics first.", nil)
-	case what == "updateFabricLabel" && r.status == nocStatusLabelConflict:
+	case command == opcredsdef.CmdUpdateFabricLabel && r.status == nocStatusLabelConflict:
 		return newError(ErrFabricLabelConflict, fmt.Sprintf("The label %q is taken on this device, by another of its fabrics. Give this fabric another label.", f.fabric.CurrentLabel()), nil)
 	}
 	return newError(ErrCommissioning, fmt.Sprintf("Commission error for %q: %s (%d)%s", what, nocStatusName(r.status), r.status, suffix), nil)
@@ -1535,7 +1540,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	}); err != nil {
 		return 0, err
 	}
-	if err := f.ensureOperationalCredentialsSuccess("addNoc", nr); err != nil {
+	if err := f.ensureOperationalCredentialsSuccess(opcredsdef.CmdAddNoc, nr); err != nil {
 		return 0, err
 	}
 	if nr.fabricIndex != nil {
@@ -1580,8 +1585,8 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	f.stopArmInterval()
 	last := probe.stop()
 	if last != nil {
-		summary, state := last.summary(), last.state()
-		f.noteData(func(e *StepData) { e.ReconnectProbe, e.Reconnect = summary, state })
+		state := last.state()
+		f.noteData(func(e *StepData) { e.Reconnect = state })
 	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"
@@ -1646,7 +1651,7 @@ func (f *flow) updateFabricLabel(ctx context.Context) (stepResult, error) {
 			return err
 		})
 		if err == nil {
-			err = f.ensureOperationalCredentialsSuccess("updateFabricLabel", nr)
+			err = f.ensureOperationalCredentialsSuccess(opcredsdef.CmdUpdateFabricLabel, nr)
 		}
 	}
 	if err != nil {

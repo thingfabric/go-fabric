@@ -78,7 +78,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		// ErrMalformedRequest, as the subscription's other request checks.
 		sub, err := lv.c.Subscribe(ctx, interaction.SubscribeRequest{
 			Attributes:    []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}},
-			Sustain:       true,
+			Sustain:       &interaction.SustainOptions{},
 			ClientRequest: interaction.ClientRequest{RequireExistingSession: true},
 		})
 		if !errors.Is(err, interaction.ErrMalformedRequest) {

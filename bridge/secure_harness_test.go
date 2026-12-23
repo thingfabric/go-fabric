@@ -252,7 +252,7 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 	if err != nil {
 		h.t.Fatalf("controller Encrypt: %v", err)
 	}
-	datagram := append(headerBytes(hdr), sealed.Ciphertext...)
+	datagram := append(headerBytes(hdr), sealed...)
 	src, _ := h.conn.LocalAddr().(*net.UDPAddr)
 	if err := h.bridge.dispatch(context.Background(), datagram, src); err != nil {
 		h.t.Fatalf("dispatch: %v", err)

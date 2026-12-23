@@ -423,7 +423,11 @@ func (n *Node) writeCacheFabricFiltered(io context.Context, filtered bool, forge
 // NetworkClient.#syncAutoSubscribe (NetworkClient.ts:131-238 at effbe2151).
 func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRequest, didRead bool) error {
 	sreq := req
-	sreq.Sustain = true
+	sustain := &interaction.SustainOptions{}
+	if req.Sustain != nil {
+		*sustain = *req.Sustain
+	}
+	sreq.Sustain = sustain
 	n.mu.RLock()
 	sreq.EventFilters = []EventMinimumNumber{{EventMin: n.settings.nextEventMin()}}
 	n.mu.RUnlock()
@@ -436,7 +440,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		return n.defaultSub == d
 	}
 	if !didRead {
-		sreq.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
+		sustain.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
 	// Once d is not the node's any more, its callbacks do nothing
 	// (NetworkClient.ts:164-237 at effbe2151).
@@ -447,7 +451,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.noteICDActive()
 		n.queueAlive(ctx, d, true)
 	}
-	n.icdSustainHooks(&sreq)
+	n.icdSustainHooks(sustain)
 	sreq.Updated = func(ctx context.Context, _ *Report) error { alive(ctx); return nil }
 	sreq.KeepaliveReceived = alive
 	sreq.Closed = func(ctx context.Context) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
@@ -460,7 +464,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// dropped: here the subscription's loop runs on its own goroutine and
 	// can go active before adoption. Repeats of true are announced, as the
 	// subscription's mode-flip re-announce needs (setActive).
-	sreq.ActiveChanged = func(ctx context.Context, active bool) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	sustain.ActiveChanged = func(ctx context.Context, active bool) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		n.mu.Lock()
 		if n.defaultSub == d {
 			d.active = active
@@ -938,9 +942,9 @@ func (n *Node) Seeded() bool {
 
 // icdSustainHooks gives the default subscription the ICD branches of the
 // sustained subscription (ClientNodeInteraction.ts:174, :178).
-func (n *Node) icdSustainHooks(req *SubscribeRequest) {
+func (n *Node) icdSustainHooks(sustain *interaction.SustainOptions) {
 	if n.icd != nil {
-		req.Wakefulness = n.icd.Wakefulness
-		req.PeerFed = n.icd.peerFed
+		sustain.Wakefulness = n.icd.Wakefulness
+		sustain.PeerFed = n.icd.peerFed
 	}
 }

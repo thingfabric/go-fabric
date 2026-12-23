@@ -95,7 +95,7 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID d
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc...)
 }
 
 // TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange pins

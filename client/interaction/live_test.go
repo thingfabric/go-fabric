@@ -345,7 +345,7 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	err := lv.run(context.Background(), func(ctx context.Context) error {
 		var err error
 		sub, err = lv.c.Subscribe(ctx, interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{lv.onOff()}, Sustain: true, MaxIntervalCeiling: interaction.Interval(time.Minute),
+			Attributes: []im.ConcreteAttributePath{lv.onOff()}, Sustain: &interaction.SustainOptions{}, MaxIntervalCeiling: interaction.Interval(time.Minute),
 			Updated: func(_ context.Context, r *interaction.Report) error { reports <- r; return nil },
 		})
 		return err

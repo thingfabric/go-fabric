@@ -385,7 +385,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	reports := make(chan bool, 32)
 	start := time.Now()
 	sub, err := c.Subscribe(ctx, interaction.SubscribeRequest{
-		Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
+		Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{},
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(_ context.Context, r *interaction.Report) error {
 			if v, ok := r.Value(datatype.EndpointNumber(light), 0x0006, 0x0000); ok {

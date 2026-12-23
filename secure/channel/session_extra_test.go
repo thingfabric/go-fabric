@@ -142,7 +142,7 @@ func TestDecryptFallsBackToPeerWhenSourceNodeIDAbsent(t *testing.T) {
 		t.Fatalf("alice Encrypt: %v", err)
 	}
 
-	plain, _, err := bob.Decrypt(&hdr, out.Ciphertext)
+	plain, _, err := bob.Decrypt(&hdr, out)
 	if err != nil {
 		t.Fatalf("bob Decrypt (source-node-id fallback): %v", err)
 	}

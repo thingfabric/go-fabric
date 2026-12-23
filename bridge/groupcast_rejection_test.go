@@ -119,7 +119,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		for _, row := range []struct {
 			name     string
 			datagram []byte
-			result   uint8
+			result   groupcastdef.GroupcastTestResultEnum
 			dest     net.IP
 		}{
 			{
@@ -127,7 +127,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// maps to another key set and holds endpoints for.
 				name:     "a key of another fabric authenticates a group it is not mapped to",
 				datagram: newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0101, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     fabric2Kitchen,
 			},
 			{
@@ -135,7 +135,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// 2 — which owns the id here — does not.
 				name:     "the owning fabric has not joined the group",
 				datagram: newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0303, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 			{
@@ -143,19 +143,19 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// message for the hall.
 				name:     "a key of the fabric under test authenticates another of its groups",
 				datagram: newGroupSender(t, kitchenKey).seal(0x0202, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultFailedAuth,
+				result:   groupcastdef.GroupcastTestResultFailedAuth,
 				dest:     fabric1Hall,
 			},
 			{
 				name:     "only another fabric held a candidate and it does not decrypt",
 				datagram: tamper(newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0505, im.OpcodeInvokeRequest, toggle)),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 			{
 				name:     "only an unmapped key set of another fabric would open it",
 				datagram: newFabricGroupSender(t, keyZ, rejectionCompressedID).seal(0x0505, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 		} {

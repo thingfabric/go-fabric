@@ -202,7 +202,7 @@ func subscribedPair(t *testing.T) subscribed {
 	sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
-		Sustain: true,
+		Sustain: &interaction.SustainOptions{},
 	})
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
