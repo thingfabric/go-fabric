@@ -3876,7 +3876,7 @@ docs/adr/0009-groups-and-group-messaging.md	28f647722763	0
 docs/adr/0010-groupcast-and-auxiliary-acl.md	4170546f5034	0
 docs/adr/0011-certifiability-is-a-goal.md	952527db4c94	0
 docs/adr/0012-scenesmanagement-server.md	311d3bdcac8a	0
-docs/adr/0013-generated-cluster-definitions.md	94d2fe33d08b	0
+docs/adr/0013-generated-cluster-definitions.md	fa4fff6e4ffd	0
 docs/adr/0014-transitions-optional-per-endpoint.md	a741d3222098	0
 docs/adr/0015-chip-data-model-read-at-run-time.md	323b6c9b9d6a	0
 docs/adr/0016-device-type-validation.md	9bf436d19108	0
@@ -3904,7 +3904,7 @@ docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224
 docs/adr/0038-operational-keystore-port.md	bda6506d6418	0
 docs/adr/README.md	afccee27e88a	0
 docs/architecture.md	7faf070a2eca	0
-docs/certifiability.md	a56260b87740	0
+docs/certifiability.md	ccc4ab40a290	0
 docs/chip-datamodel-crosscheck.md	4bdbda78ea58	0
 docs/concept-v13-roadmap-extension.md	bc41ac98d539	0
 docs/getting-started/controller.md	cbf353735ec0	0
@@ -3921,7 +3921,7 @@ docs/guides/icd.md	06269e55a6f0	0
 docs/guides/joint-fabric.md	8576d49268ab	0
 docs/guides/limits.md	71cb26ff2539	0
 docs/guides/linking.md	eb746bb1726a	0
-docs/guides/migrating-to-the-facade.md	32126b11bd44	0
+docs/guides/migrating-to-the-facade.md	36524342f3bc	0
 docs/guides/network-infrastructure.md	fd6571c96f27	0
 docs/guides/observability.md	f331675faf2b	0
 docs/guides/operations.md	2510ac708e6a	0
@@ -3942,7 +3942,7 @@ docs/reference/provenance.md	e7290efff85c	0
 docs/reference/software-map.md	dec5c555f156	0
 docs/reference/spec-levels.md	aba4738699fa	0
 docs/requirements.in	6217f02d828d	0
-docs/roadmap.md	0055bc08ad52	0
+docs/roadmap.md	bcb2d2b4e6a9	0
 docs/security.md	44ae94799548	0
 docs/why-go-fabric.md	2485483fe996	0
 eligibility/compat.go	80b753001e2c	0
@@ -4606,7 +4606,7 @@ internal/changetx/tx_test.go	75c8f2a910c0	0
 internal/chipdm/acknowledged.go	c762224d6733	0
 internal/chipdm/chipxml.go	b1ce47103af8	0
 internal/chipdm/chipxml_test.go	42795ef93d25	0
-internal/chipdm/compare.go	67608ea495ba	0
+internal/chipdm/compare.go	462d85fb57e7	0
 internal/chipdm/compare_test.go	4b840000a6ae	0
 internal/chipdm/conf.go	8d41794085c9	0
 internal/chipdm/conf_test.go	01df75e9bf75	0
@@ -4638,7 +4638,7 @@ internal/chiptool/controller_test.go	2405ce41fc86	0
 internal/chiptool/datamodel_test.go	4bb74da1e6b7	0
 internal/chiptool/doc.go	0a3f8bf8086c	0
 internal/chiptool/fabricsync_test.go	64f01872b508	0
-internal/chiptool/families_table_test.go	c07fbe96e164	0
+internal/chiptool/families_table_test.go	fdcbd1671bdc	0
 internal/chiptool/familyrun_test.go	cf188cc3c393	0
 internal/chiptool/fixture_test.go	06183efc8f37	0
 internal/chiptool/gocert_app_test.go	d39e8ac8d18b	0
@@ -5317,7 +5317,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	d359b3650d67	0
 node/window_salt_internal_test.go	493a695f352c	0
 node/wiring_internal_test.go	c1255eb20f01	0
-notes/parity/by_design.md	dcabca1d6edb	0
+notes/parity/by_design.md	bdb79251948c	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5331,11 +5331,11 @@ notes/parity/matter/generate-im-wire-fixtures.ts	0400a8cb0cd0	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
-notes/parity/matter_behaviour_findings.md	4768a818ea12	0
-notes/parity/matter_behaviour_findings_closed.md	b61a93ff3754	0
+notes/parity/matter_behaviour_findings.md	4949f7545119	0
+notes/parity/matter_behaviour_findings_closed.md	2dc52095bec7	0
 notes/parity/matterjs_tests.md	1d08b2febd1c	0
 notes/parity/matterjsserver_tests.md	99e91f06c513	0
-notes/parity/pin-lifts.md	405a12c0afa2	0
+notes/parity/pin-lifts.md	d13404802253	0
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	041ada25ffbf	0
 notes/reference/dcl-data-terms-2026-10-17.md	9e87cd289699	0
 notes/reference/matter-conformance.md	565612e2c1ad	0
@@ -5561,7 +5561,7 @@ script/headercheck/carried.tsv	b6d9b8512037	0
 script/headercheck/chip.tsv	e8d5acc7b4f4	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	bb93d96b033e	0
+script/headercheck/decided.tsv	8ffd0b3336ca	0
 script/headercheck/exempt.tsv	44b759935faa	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0

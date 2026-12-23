@@ -67,40 +67,40 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1495,
+    "line": 1494,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3052,
+    "line": 3051,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 4943,
+    "line": 4936,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 63,
+    "line": 62,
     "citation": "ValueValidator.ts:392-467",
     "at": "862ad75f",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 63,
+    "line": 62,
     "citation": "conformance.ts:19-60",
     "at": "862ad75f",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 483,
+    "line": 480,
     "citation": "ValueValidatorTest.ts:478-480",
     "error": "ambiguous"
   }
