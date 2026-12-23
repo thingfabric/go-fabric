@@ -98,21 +98,24 @@ const matterDefaultCommissioningPort = 5540
 func diagnoseCommissionable(svc *Service, name string) []Finding {
 	var out []Finding
 
-	// Apple Home and Google Home browse the subtype PTRs rather than the
-	// bare service type, so a record without them is discoverable by
-	// chip-tool and invisible to the two ecosystems most users have.
+	// A commissioner that has a discriminator browses the subtype PTRs rather
+	// than the bare service type (Apple Home's browse is recorded in
+	// OpenCCU-Loom's CHANGELOG, 0.26.5), so a record without them is invisible
+	// to it.
 	if len(svc.Subtypes) == 0 {
 		out = append(out, Finding{
 			Severity: SeverityError,
 			Code:     "no_subtypes",
 			Service:  name,
 			Message: "The commissionable record announces no service subtypes (`_L<discriminator>`, " +
-				"`_S<short>`, `_CM`). Apple Home and Google Home filter their discovery browse through " +
-				"these, so both will not offer the bridge even though it is advertising.",
+				"`_S<short>`, `_CM`). A controller that looks for a discriminator, as Apple Home does, browses " +
+				"through these and will not find the bridge even though it is advertising.",
 		})
 	}
 
-	// Alexa only ever contacts UDP 5540. A configured port is legitimate
+	// Alexa discovers a node on UDP 5540 only (matter.js docs/ECOSYSTEMS.md:127
+	// and docs/KNOWN_ISSUES.md:17 at effbe2151). A configured port is
+	// legitimate
 	// for the other ecosystems, which is why this is a warning attached
 	// to the record rather than a refusal to advertise.
 	if svc.Port != 0 && svc.Port != matterDefaultCommissioningPort {
@@ -120,8 +123,8 @@ func diagnoseCommissionable(svc *Service, name string) []Finding {
 			Severity: SeverityWarning,
 			Code:     "non_default_commissioning_port",
 			Service:  name,
-			Message: "Commissioning is advertised on a port other than 5540. Amazon Alexa commissions " +
-				"only on 5540 and will not find the bridge; Apple, Google and chip-tool honour the " +
+			Message: "Commissioning is advertised on a port other than 5540. Amazon Alexa is reported to discover " +
+				"nodes on 5540 only and will then not find the bridge; other controllers take the " +
 				"advertised port.",
 		})
 	}
@@ -180,16 +183,15 @@ func diagnoseAddresses(svc *Service, name string) []Finding {
 		})
 	}
 
-	// Matter operational discovery is IPv6-first, and Apple's controllers
-	// rely on it. An IPv4-only announcement pairs with chip-tool and then
-	// fails against a HomePod.
+	// Matter's operational traffic is IPv6 first: a controller that has no
+	// other way than IPv6 cannot reach a record that announces IPv4 alone.
 	if !hasIPv6 {
 		out = append(out, Finding{
 			Severity: SeverityWarning,
 			Code:     "no_ipv6_address",
 			Service:  name,
-			Message: "The record announces no IPv6 address. Matter discovery is IPv6-first and Apple's " +
-				"controllers depend on it, so pairing may work with chip-tool and fail with a HomePod.",
+			Message: "The record announces no IPv6 address. Matter is IPv6-first: a controller that uses IPv6 only " +
+				"cannot reach the bridge, although one that also uses IPv4 can.",
 		})
 	}
 	return out

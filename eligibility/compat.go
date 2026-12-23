@@ -126,8 +126,8 @@ func Compat(fabricVendorIDs []datatype.VendorID, deviceTypes map[datatype.Device
 			Ecosystem:  EcosystemGoogle,
 			Code:       "device_type_unsupported",
 			DeviceType: deviceTypeWaterValve,
-			Message: fmt.Sprintf("%d valve endpoint(s) are exposed. Google Home does not support the "+
-				"water-valve device type and will not show them, while Apple and Aqara will.",
+			Message: fmt.Sprintf("%d valve endpoint(s) are exposed. Google Home is reported not to show the "+
+				"water-valve device type, Apple Home and Aqara to show it.",
 				deviceTypes[deviceTypeWaterValve]),
 		})
 	}
@@ -137,8 +137,8 @@ func Compat(fabricVendorIDs []datatype.VendorID, deviceTypes map[datatype.Device
 				Ecosystem:  EcosystemAmazon,
 				Code:       "device_type_unsupported",
 				DeviceType: deviceTypeWaterValve,
-				Message: fmt.Sprintf("%d valve endpoint(s) are exposed. Alexa does not support the "+
-					"water-valve device type and will not show them.", deviceTypes[deviceTypeWaterValve]),
+				Message: fmt.Sprintf("%d valve endpoint(s) are exposed. Alexa is reported not to show the "+
+					"water-valve device type.", deviceTypes[deviceTypeWaterValve]),
 			})
 		}
 		if deviceTypes[deviceTypeWaterLeakDetector] > 0 {
@@ -146,17 +146,17 @@ func Compat(fabricVendorIDs []datatype.VendorID, deviceTypes map[datatype.Device
 				Ecosystem:  EcosystemAmazon,
 				Code:       "device_type_breaks_bridge",
 				DeviceType: deviceTypeWaterLeakDetector,
-				Message: "A water-leak-detector endpoint is exposed. Alexa becomes unresponsive for the " +
-					"entire bridge when it encounters this device type — not just for the endpoint " +
-					"itself, so every other device disappears with it.",
+				Message: "A water-leak-detector endpoint is exposed. Alexa is reported to stop responding for the " +
+					"entire bridge when it encounters this device type, not just for the endpoint " +
+					"itself.",
 			})
 		}
 		if endpointCount > amazonEndpointCeiling {
 			out = append(out, CompatFinding{
 				Ecosystem: EcosystemAmazon,
 				Code:      "endpoint_count_near_ceiling",
-				Message: fmt.Sprintf("%d endpoints are exposed. Alexa becomes unreliable with bridges "+
-					"beyond roughly %d and may drop devices without reporting an error; narrowing the "+
+				Message: fmt.Sprintf("%d endpoints are exposed. Alexa is reported to drop devices of bridges "+
+					"beyond roughly %d without reporting an error; narrowing the "+
 					"exposure allowlist is the remedy.", endpointCount, amazonEndpointCeiling),
 			})
 		}

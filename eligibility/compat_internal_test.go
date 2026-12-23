@@ -4,6 +4,7 @@
 package eligibility
 
 import (
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -69,6 +70,24 @@ func TestCompatWarnsNearTheAlexaEndpointCeiling(t *testing.T) {
 	if len(over) == 0 {
 		t.Error("one endpoint past the ceiling must warn — Alexa drops devices without reporting an error, " +
 			"so the symptom appears long after the exposure that caused it")
+	}
+}
+
+// TestCompatMessagesSayWhatIsReported holds every message to its evidence:
+// each rule is Reported (notes/parity/controller_profiles.md), so its text
+// says so and states no fact about the ecosystem.
+func TestCompatMessagesSayWhatIsReported(t *testing.T) {
+	t.Parallel()
+
+	types := map[datatype.DeviceTypeID]int{deviceTypeWaterValve: 1, deviceTypeWaterLeakDetector: 1}
+	findings := Compat([]datatype.VendorID{0x6006, 0x1217}, types, amazonEndpointCeiling+1)
+	if len(findings) != 4 {
+		t.Fatalf("%d findings, want one per rule (4): %+v", len(findings), findings)
+	}
+	for _, f := range findings {
+		if !strings.Contains(f.Message, "is reported") {
+			t.Errorf("%s/%s: %q does not say that it is a report", f.Ecosystem, f.Code, f.Message)
+		}
 	}
 }
 
