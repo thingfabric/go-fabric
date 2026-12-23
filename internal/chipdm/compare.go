@@ -78,7 +78,7 @@ var normalizationRules = map[string]string{
 // notCarried names the aspects one side states and the other does not carry,
 // so they are not compared; Result.NotCompared counts the elements stating one.
 var notCarried = map[string]string{
-	"cluster provisional status":                   "The snapshot does not record that a cluster is provisional; the clusters CHIP marks are listed below.",
+	"cluster provisional status":                   "The snapshot does not record that a cluster is provisional; the rule for them is below.",
 	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L).",
 	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality.",
 	"semantic namespaces":                          "The snapshot carries no semantic namespaces.",

@@ -373,7 +373,7 @@ func TestRender(t *testing.T) {
 		Compared:    map[string]int{"cluster": 2},
 		Normalized:  map[string]int{"type-alias": 3},
 		NotCompared: map[string]int{"semantic namespaces": 4},
-		Provisional: []string{"TemperatureAlarm"},
+		Provisional: []string{"BetaThing"},
 	}
 	rec := Reconcile([]Difference{
 		{Path: "A.B", Property: "default", Chip: "1", Ours: "2"},
@@ -384,10 +384,13 @@ func TestRender(t *testing.T) {
 		Chip: Provenance{Commit: "c", DataModel: "1.6.1"}, HarnessCommit: "other",
 		Result: res, Reconciliation: rec, Acknowledged: acks,
 	}.Render()
+	if strings.Contains(out, "BetaThing") {
+		t.Error("the report names a cluster CHIP marks provisional; it counts them")
+	}
 	for _, want := range []string{
 		"**a different commit** (`other`)", "| cluster | 2 |", "| **total** | **2** |",
 		"| (iii) representation, normalized in code | 3 |", "| unexplained | 0 |",
-		"| semantic namespaces | 4 |", "- TemperatureAlarm\n", `a \| reason`, "- **C.D** (type): CHIP `x`, snapshot `y` — 1 difference(s).",
+		"| semantic namespaces | 4 |", "CHIP marks 1 cluster ids provisional.", `a \| reason`, "- **C.D** (type): CHIP `x`, snapshot `y` — 1 difference(s).",
 		"| E.F | command | `absent` | `present` | 0 |",
 	} {
 		if !strings.Contains(out, want) {

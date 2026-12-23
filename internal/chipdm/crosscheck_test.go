@@ -138,6 +138,8 @@ func TestChipDataModelCrosscheck(t *testing.T) {
 			res.Compared["cluster"], len(ours.Clusters), res.Compared["deviceType"], len(ours.DeviceTypes))
 	}
 
+	t.Logf("provisional in CHIP's model: %s", strings.Join(res.Provisional, ", "))
+
 	block := ReportInput{
 		Snapshot:       info,
 		SnapshotSHA256: schema.SchemaSnapshotSHA256,

@@ -43,8 +43,7 @@ nicht Breite, sondern drei Dinge:
    LevelControl FQ, AirQuality-Stufen, Konzentrations-LEV/MED/CRI/PEA/AVG,
    ColorControl-Primaries) — Konsumentenfrage mit chip als Autorität. Dazu
    ARL (kein Konsument), NFC (matter.js hat es nicht), BLE-Geräteseite
-   (M7) und chips Datenmodell 1.7 (12 Cluster, 13 Gerätetypen über dem
-   Snapshot), das erst mit matter.js' Pin kommt.
+   (M7) und chips Datenmodell 1.7, das erst mit matter.js' Pin kommt.
 
 ## B. Ziel
 
@@ -117,7 +116,7 @@ HTTP/SSE-Vertrag statt die UI an den WS zu binden.
 | 36 | **Paritäts-Features** (matter.js hat sie): DoorLock FACE (`DoorLockServer.ts:84-96`), AdministratorCommissioning BC (`AdministratorCommissioningServer.ts:106-116`; Finding :551-555), OccupancySensing OTHER/US/PHY/AIR/RAD/RFS/VIS/OCCEVENT mit `occupancyChanged` (`OccupancySensingServer.ts:89`), PowerSource WIRED/RECHG/REPLC (`PowerSourceServer.ts:13-15`). | Vergleichszeilen ✅; Familien DRLK/CADMIN/OCC/PS |
 | 37 | **Konsumenten-Features** (chip als Autorität, Ahead-Zeilen): Auswahl §E.3 aus Descriptor TAGLIST (Apple Home: semantische Tags an zusammengesetzten Geräten; Finding :609, `BD-Matter-ClosureWithoutTagList`), Konzentrations-LEV/MED/CRI/PEA/AVG und AirQuality-Stufen (CO₂-/Luftsensoren), ClosureControl LT/IS/SP/CL (Tore, Kalibrierung), Valve LVL/TS (Ventile), Thermostat TSUGGEST, GeneralCommissioning TC, LevelControl FQ, ColorControl-Primaries. | Ahead-Zeilen, chip-Familien grün |
 | 38 | **Protokollreste**, konsumentengetrieben: OTA-Requestor über HTTPS, BTP-Neuverhandlung nach Stall (`NobleBleChannel`), Trusted-Time-Source-Client, Fabric-Sync-Rest; ARL und NFC bleiben Nicht-Ziele (kein Konsument; matter.js hat NFC nicht). | Vergleichszeilen |
-| 39 | **Pin 1.7.** Wenn matter.js' Snapshot auf 1.7 geht (chips `data_model/1.7`, winter2027: Humidistat, Electrical Distribution/Alarm/Protection Alarm, Proximity Ranging, AV Analysis, Network Identity Management, Commissioning Proxy, Media File Management, Audio Control, Ambient Sensing Union, Thermostat Mode): Pin-Lift, Generatoren, `chipdm-check` 1.7. Vorher nichts. | wöchentlicher `matterjs-pin`-Job meldet den Sprung |
+| 39 | **Pin 1.7.** Wenn matter.js' Snapshot auf 1.7 geht (chips `data_model/1.7`): Pin-Lift, Generatoren, `chipdm-check` 1.7. Vorher nichts. | wöchentlicher `matterjs-pin`-Job meldet den Sprung |
 
 **Besser als vorher, besser als andere — stimmt der Schnitt?** Die
 Prämisse „alles, was matter.js hat“ bleibt der Maßstab für Phase 36; Phase

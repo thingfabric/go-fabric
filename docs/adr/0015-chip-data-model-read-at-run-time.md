@@ -33,7 +33,9 @@ repository, is both a publication and a derivative work.
 
 ## Decision
 
-Read at test time (2); commit nothing derived from the XML.
+Read at test time (2); commit nothing taken over from the XML: no file of it,
+no extract and no list it enumerates. A finding of the comparison may name the
+element's path and the two values that differ (amended 2026-12-23, below).
 
 - The cross-check reads `data_model/<CHIP_DATA_MODEL_VERSION>` at the
   Makefile's `CHIP_TEST_IMAGE_COMMIT` from a connectedhomeip checkout:
@@ -87,3 +89,22 @@ unchanged: `internal/chipdm` compares the level files with
 commits only the acknowledged-difference table. The decision above
 — read at test time, commit nothing derived from the XML — holds for
 the levels as for the pin.
+
+## Amendment 2026-12-23 — what a finding may carry
+
+The decision's sentence was "commit nothing derived from the XML", while the
+list below it has always let an entry of the acknowledged-differences table
+name the path and the two differing values. The sentence now says what the
+list says: a finding is a result of the comparison, about one element, with
+this module's class and reason. What stays out is what the XML enumerates,
+whatever its form:
+
+- the report counts the clusters CHIP marks provisional and does not name
+  them; the test logs the names;
+- an acknowledged difference of the specification levels says that the two
+  sides differ and does not list which of CHIP's levels hold an element;
+- a PICS slice (`internal/chiptool/testdata/pics*/`) holds the codes of what
+  the endpoint has. The codes of everything else, which CHIP's parser reads
+  out of the XML, are added inside the harness image for a run
+  (`testdata/gen_pics.py`). `TestSlicesHoldOnlyWhatTheDeviceHas` and
+  `TestNoFileListsCodesTheDeviceLacks` hold the tree to it.

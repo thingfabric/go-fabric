@@ -76,7 +76,7 @@ What `spec_parsing.py`, `conformance.py` and `device_conformance_tests.py`
   the cross-check finds exactly those disagreements.
 - **Provisional clusters.** A cluster whose cluster id is marked provisional
   fails the run unless provisional elements are allowed; the generated
-  block lists them. go-fabric serves none of them.
+  block counts them. go-fabric serves none of them.
 - **Known-problem fix-ups** (`build_xml_clusters`): Descriptor's TAGLIST
   feature and every Actions command become optional, ColorControl's
   Primary1–6 attributes optional, TemperatureControl's attributes are
@@ -209,7 +209,7 @@ What CHIP states and the snapshot does not carry, counted in CHIP's model.
 
 | Aspect | CHIP elements | Why |
 | --- | ---: | --- |
-| cluster provisional status | 3 | The snapshot does not record that a cluster is provisional; the clusters CHIP marks are listed below. |
+| cluster provisional status | 3 | The snapshot does not record that a cluster is provisional; the rule for them is below. |
 | command quality | 0 | Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L). |
 | composition requirements CHIP does not state | 28 | A cluster requirement, or a feature, attribute, command or event requirement below one, that the snapshot states for a contained device type CHIP lists and CHIP's `clusterRequirements` do not. |
 | data model files not read | 0 | An XML file outside clusters/, device_types/, globals/ and namespaces/, or below a subdirectory of one: the loader does not read it. |
@@ -223,11 +223,7 @@ What CHIP states and the snapshot does not carry, counted in CHIP's model.
 
 ### Provisional clusters
 
-CHIP marks these cluster ids provisional. A certification run rejects a provisional cluster on a device under test (`device_conformance_tests.py` `check_conformance`), whatever the snapshot says.
-
-- TemperatureAlarm
-- AmbientContextSensing
-- ContentControl
+CHIP marks 3 cluster ids provisional. A certification run rejects a provisional cluster on a device under test (`device_conformance_tests.py` `check_conformance`), whatever the snapshot says. The names are CHIP's list and are not repeated here; `TestChipDataModelCrosscheck` logs them.
 
 ### (i) kept as matter.js models it
 

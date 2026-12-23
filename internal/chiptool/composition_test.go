@@ -384,6 +384,76 @@ func TestSlicesHoldOnlyWhatTheDeviceHas(t *testing.T) {
 	}
 }
 
+// maxForeignCodes is how many PICS codes of elements the device does not have a
+// tracked file may name. The findings and the case results name single ones,
+// each for a reason; docs/certifiability.md has the most, about forty.
+const maxForeignCodes = 60
+
+var rePICSServerCode = regexp.MustCompile(`\b[A-Z][A-Z0-9]*\.S(?:\.(?:A[0-9a-fA-F]{4}|C[0-9a-fA-F]{2}\.(?:Rsp|Tx)|[EF][0-9a-fA-F]{2}))?\b`)
+
+// foreignCodes are the server-side PICS codes text names that are not in has.
+func foreignCodes(text []byte, has map[string]bool) []string {
+	seen := map[string]bool{}
+	for _, code := range rePICSServerCode.FindAll(text, -1) {
+		if !has[string(code)] {
+			seen[string(code)] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
+}
+
+// TestNoFileListsCodesTheDeviceLacks: no tracked file, whatever its place and
+// form, holds a list of PICS codes of elements that no composition of the
+// reference daemon has. Such a list is CHIP's data model's
+// (docs/adr/0015-chip-data-model-read-at-run-time.md).
+func TestNoFileListsCodesTheDeviceLacks(t *testing.T) {
+	t.Parallel()
+	slicesOf, err := filepath.Glob(filepath.Join("testdata", "pics*", "ep*.txt"))
+	if err != nil || len(slicesOf) == 0 {
+		t.Fatalf("no committed slices (%v)", err)
+	}
+	has := map[string]bool{}
+	for _, f := range slicesOf {
+		codes, err := readPICS(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for code, v := range codes {
+			has[code] = has[code] || v == "1"
+		}
+	}
+	root := filepath.Join("..", "..")
+	out, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "-z").Output()
+	if err != nil {
+		t.Fatalf("git ls-files: %v", err)
+	}
+	read := 0
+	for name := range strings.SplitSeq(strings.TrimRight(string(out), "\x00"), "\x00") {
+		data, err := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // a tracked file
+		if err != nil {
+			continue // deleted in the working tree, or a link to a directory
+		}
+		read++
+		if foreign := foreignCodes(data, has); len(foreign) > maxForeignCodes {
+			t.Errorf("%s names %d PICS codes of elements the device does not have (at most %d): %s, ...",
+				name, len(foreign), maxForeignCodes, strings.Join(foreign[:5], ", "))
+		}
+	}
+	if read < 1000 {
+		t.Errorf("read %d tracked files, which is not this repository", read)
+	}
+}
+
+// TestForeignCodes is the scan's control: the codes it knows, in any form.
+func TestForeignCodes(t *testing.T) {
+	t.Parallel()
+	has := map[string]bool{"OO.S": true, "OO.S.A0000": true}
+	got := foreignCodes([]byte("OO.S=1 OO.S.A0000 LVL.S=0\n\"LVL.S.C00.Rsp\", LVL.S.F01|LVL.S.E0a LVL.S LVL.C.A0000"), has)
+	if want := []string{"LVL.S", "LVL.S.C00.Rsp", "LVL.S.E0a", "LVL.S.F01"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestSliceProblems is the check's negative control: each way a committed
 // slice and the composition part, and the composition that has none.
 func TestSliceProblems(t *testing.T) {
