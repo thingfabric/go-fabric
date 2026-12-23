@@ -499,17 +499,13 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		return nil, s.queued(by == nil && contract.SubjectOf(ctx).IsPeer(), func() error {
 			st := s.load()
 			st.by = by
-			onTime, offWaitTime := st.onTime, st.offWaitTime
 			if err := fn(ctx, &st, fields); err != nil {
 				return err
 			}
 			s.commit(ctx, st)
-			if st.onTime != onTime {
-				s.timedOn.countFrom(s.clock.Monotonic())
-			}
-			if st.offWaitTime != offWaitTime {
-				s.delayedOff.countFrom(s.clock.Monotonic())
-			}
+			now := s.clock.Monotonic()
+			s.timedOn.countFrom(now)
+			s.delayedOff.countFrom(now)
 			return nil
 		})
 	}

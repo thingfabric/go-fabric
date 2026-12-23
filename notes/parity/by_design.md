@@ -3102,11 +3102,12 @@ A countdown follows the clock, not the number of its ticks. matter.js takes one
 tenth off (`#timedOnTick`, `OnOffServer.ts:240-254`; `#delayedOffTick`,
 `OnOffServer.ts:311-323`) at every fire of a `setInterval` (`StandardTimer.start`,
 `packages/general/src/time/StandardTime.ts:128` at `effbe2151`), so ticks that
-fire late make its countdown longer. Here the ticks are due every 100 ms from the
+fire late make its countdown longer (inferred from `setInterval`, not in the
+cited lines). Here the ticks are due every 100 ms from the
 start, and one that is late by whole periods takes them off at once: TC-OO-2.3
 reads OffWaitTime 0 half a second after a countdown of 30 s. With ticks that are
 less than a period late every value is taken and reported as there. A value a
-command or a write sets counts from then. Pinned by
+command or a write sets loses nothing of the time before it. Pinned by
 `cluster/onoff:TestCountdownsFollowTheClock`, `TestCountdownAfterAStall`.
 
 ### BD-Daemon-GlobalSceneControlTrue — the daemon's lights start with GlobalSceneControl true

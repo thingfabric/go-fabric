@@ -138,6 +138,23 @@ func TestCountdownAfterAStall(t *testing.T) {
 		t.Errorf("OnTime took %v, want %v: the new value counts from its command", s.onTime, want)
 	}
 
+	// So does the value the attribute has already, set again after a stall of
+	// five periods.
+	clk = &lateClock{fakeClock: newFakeClock(), late: func(timer int) time.Duration {
+		if timer == 1 {
+			return 550 * time.Millisecond
+		}
+		return 0
+	}}
+	s = newCountdown(t, clk)
+	s.invoke(t, 20, 0)
+	clk.Advance(700 * time.Millisecond) // the second tick, due at 200 ms, has not run
+	s.invoke(t, 19, 0)
+	clk.Advance(100 * time.Millisecond)
+	if want := []uint16{20, 19, 18}; !slices.Equal(s.onTime, want) {
+		t.Errorf("OnTime took %v, want %v: the same value set again loses nothing", s.onTime, want)
+	}
+
 	// A stall past the end ends the countdown.
 	s = newCountdown(t, &lateClock{fakeClock: clk.fakeClock, late: func(int) time.Duration { return time.Second }})
 	s.invoke(t, 5, 0)
