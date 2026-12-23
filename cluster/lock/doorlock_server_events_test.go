@@ -142,7 +142,7 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	cases := []struct {
 		name   string
 		cmdID  datatype.CommandID
-		wantOp uint8
+		wantOp lockdef.LockOperationTypeEnum
 	}{
 		{"UnlockDoor", lockdef.CmdUnlockDoor, 1},
 		{"UnboltDoor", lockdef.CmdUnboltDoor, 1},

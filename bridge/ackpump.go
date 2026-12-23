@@ -766,8 +766,9 @@ func (b *Bridge) emitDueAcks(tracker *mrp.AckTracker, now time.Time) int {
 		routed     bool
 	}
 	b.routing.ackRouteMu.Lock()
-	var due []dueAck
-	for _, obl := range tracker.Due(now) {
+	obligations := tracker.Due(now)
+	due := make([]dueAck, 0, len(obligations))
+	for _, obl := range obligations {
 		ack := dueAck{obligation: obl, key: mrp.ExchangeKey{SessionID: obl.SessionID, ExchangeID: obl.ExchangeID, Initiator: obl.Initiator}}
 		ack.target, ack.routed = b.replyRoute(ack.key)
 		due = append(due, ack)

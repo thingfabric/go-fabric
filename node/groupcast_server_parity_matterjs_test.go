@@ -45,7 +45,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/datatype"

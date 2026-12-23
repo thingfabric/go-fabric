@@ -1249,7 +1249,7 @@ func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 		if _, st := f.invoke(admin, 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 0x0001, KeySetId: 2, Key: new(testKey)}); st != contract.StatusSuccess {
 			t.Fatal(st)
 		}
-		if ms := f.membership(t); len(ms) != 1 || ms[0].KeySetID == nil || *ms[0].KeySetID != 2 {
+		if ms := f.membership(t); len(ms) != 1 || ms[0].KeySetId != 2 {
 			t.Errorf("membership %+v, want KeySetId 2", ms)
 		}
 	})
@@ -1268,7 +1268,7 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 		if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x0001, UseAuxiliaryAcl: true}); st != contract.StatusSuccess {
 			t.Fatal(st)
 		}
-		if ms := f.membership(t); len(ms) != 1 || !ms[0].HasAuxiliaryACL {
+		if ms := f.membership(t); len(ms) != 1 || !*ms[0].HasAuxiliaryAcl {
 			t.Errorf("membership %+v, want hasAuxiliaryAcl", ms)
 		}
 		if p := f.gcProps(t, 1)[0x0001]; !p.HasAuxiliaryACL {
@@ -1390,11 +1390,11 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		f := newGCFixture(t, 1)
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		f.writeKeyMap(t, 1)
-		if ms := f.membership(t); len(ms) != 1 || *ms[0].KeySetID != groups.UnmappedKeySetID {
+		if ms := f.membership(t); len(ms) != 1 || ms[0].KeySetId != groups.UnmappedKeySetID {
 			t.Errorf("membership after clearing GroupKeyMap %+v, want KeySetId 0xFFFF", ms)
 		}
 		f.writeKeyMap(t, 1, gkmdef.GroupKeyMapStruct{GroupId: 1, GroupKeySetId: 1})
-		if ms := f.membership(t); len(ms) != 1 || *ms[0].KeySetID != 1 {
+		if ms := f.membership(t); len(ms) != 1 || ms[0].KeySetId != 1 {
 			t.Errorf("membership after restoring GroupKeyMap %+v, want KeySetId 1", ms)
 		}
 	})

@@ -100,8 +100,9 @@ func (m *valueMemory) changed(paths []im.ConcreteAttributePath) []im.ConcreteAtt
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []im.ConcreteAttributePath
-	for _, s := range m.lookLocked(paths) {
-		if s.moved() || !s.now.answered {
+	seen := m.lookLocked(paths)
+	for i := range seen {
+		if s := &seen[i]; s.moved() || !s.now.answered {
 			out = append(out, s.path)
 		}
 	}

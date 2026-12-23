@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -62,7 +61,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 
 	fabricIndex := datatype.FabricIndex(3)
 	sourceNode := datatype.NodeID(0x1122334455667788)
-	v := doorlockdef.LockOperationEvent{
+	v := lockdef.LockOperationEvent{
 		LockOperationType: 1, // Unlock
 		OperationSource:   7, // Remote
 		UserIndex:         spec.NullOf[uint16](),
@@ -98,7 +97,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 func TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil(t *testing.T) {
 	t.Parallel()
 
-	v := doorlockdef.LockOperationEvent{
+	v := lockdef.LockOperationEvent{
 		LockOperationType: 0, // Lock
 		OperationSource:   7, // Remote
 		UserIndex:         spec.NullOf[uint16](),

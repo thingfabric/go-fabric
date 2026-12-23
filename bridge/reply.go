@@ -183,6 +183,23 @@ func (b *Bridge) sendHandshakeReplyReliable(rx inbound, opcode mrp.SCOpcode, pay
 	return b.sendReplyBy(rx, uint8(opcode), payload, replyDelivery{reliable: true, peer: peer, installed: installed})
 }
 
+// replyProtocolHeader is the protocol header of the reply to rx: its exchange
+// from the other side, and with MRP the acknowledgement of the request.
+func replyProtocolHeader(rx inbound, opcode uint8, usesMRP, needsAck bool) message.ProtocolHeader {
+	h := message.ProtocolHeader{
+		Initiator:  !rx.proto.Initiator,
+		HasAck:     usesMRP,
+		Opcode:     opcode,
+		ExchangeID: rx.proto.ExchangeID,
+		ProtocolID: rx.proto.ProtocolID,
+		NeedsAck:   needsAck,
+	}
+	if usesMRP {
+		h.AckCounter = rx.hdr.MessageCounter
+	}
+	return h
+}
+
 // sendReplyBy assembles + (optionally encrypts +) ships a single
 // response datagram. The request's headers drive header assembly:
 //
@@ -229,18 +246,7 @@ func (b *Bridge) sendReplyBy(rx inbound, opcode uint8, payload []byte, by replyD
 	// at effbe2151; transport/mrp UsesMRP).
 	usesMRP := usesMRP(rx.src)
 	needsAck := by.reliable && tracker != nil && usesMRP
-
-	respProto := message.ProtocolHeader{
-		Initiator:  !rx.proto.Initiator,
-		HasAck:     usesMRP,
-		Opcode:     opcode,
-		ExchangeID: rx.proto.ExchangeID,
-		ProtocolID: rx.proto.ProtocolID,
-		NeedsAck:   needsAck,
-	}
-	if usesMRP {
-		respProto.AckCounter = rx.hdr.MessageCounter
-	}
+	respProto := replyProtocolHeader(rx, opcode, usesMRP, needsAck)
 	// Body = ProtocolHeader || payload. Encryption (when
 	// enabled) seals the body with the request's MessageHeader as
 	// AAD; for unsecured the body is shipped verbatim.
@@ -266,9 +272,9 @@ func (b *Bridge) sendReplyBy(rx inbound, opcode uint8, payload []byte, by replyD
 		// Never refused: a full table gives up its oldest entry, not this
 		// reply ([unsecuredEntryLimit]).
 		if needsAck {
-			message := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, by.peer)
-			message.installed = by.installed
-			_ = tracker.track(message, b.clk().Now())
+			sent := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, by.peer)
+			sent.installed = by.installed
+			_ = tracker.track(sent, b.clk().Now())
 		}
 		if err := b.sendRouted(listener, rx.src, 0, datagram); err != nil {
 			if needsAck {

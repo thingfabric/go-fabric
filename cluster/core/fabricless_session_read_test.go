@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -95,17 +96,20 @@ type fabricScopedReader interface {
 }
 
 // read reads one attribute of a fabric-scoped reader.
-func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
+func read[T spec.Encodable](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
 	v, ok := r.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X unreadable", attr)
 	}
-	list, ok := v.([]T)
-	if !ok {
-		t.Fatalf("attribute 0x%04X is %T", attr, v)
+	switch list := v.(type) {
+	case []T:
+		return list
+	case spec.List[T]:
+		return list
 	}
-	return list
+	t.Fatalf("attribute 0x%04X is %T", attr, v)
+	return nil
 }
 
 func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
