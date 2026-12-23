@@ -14,7 +14,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/cluster/core"
+	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	requestordef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -53,10 +57,11 @@ type OTABook struct {
 	// is released; it cuts the report off the caller's goroutine.
 	ended func(k OTAKey)
 
-	mu      sync.Mutex
-	peers   map[OTAKey]*otaPeer
-	lookups map[[2]uint16]*Bounded[diagreport.OTALookup]
-	order   [][2]uint16
+	mu    sync.Mutex
+	peers map[OTAKey]*otaPeer
+	// lookups are the product checks, by vendor and product id; the product
+	// first looked up longest ago goes when the book is full.
+	lookups ordered.Map[[2]uint16, *Bounded[diagreport.OTALookup]]
 }
 
 // otaPeer is one peer's record.
@@ -80,7 +85,7 @@ type otaPeer struct {
 // query answered with no image (that one only keeps the newest query) —
 // and must not block.
 func NewOTABook(side string, now func() time.Time, ended func(k OTAKey)) *OTABook {
-	return &OTABook{side: side, now: now, ended: ended, peers: map[OTAKey]*otaPeer{}, lookups: map[[2]uint16]*Bounded[diagreport.OTALookup]{}}
+	return &OTABook{side: side, now: now, ended: ended, peers: map[OTAKey]*otaPeer{}}
 }
 
 func (b *OTABook) key(e pairsignal.Event) OTAKey {
@@ -192,13 +197,14 @@ func (p *otaPeer) endedBy(side string, e pairsignal.Event) bool {
 	switch {
 	case e.Kind == pairsignal.OTARequestorEvent && (e.Cause == pairsignal.OTAVersionApplied || e.Cause == pairsignal.OTAVersionNotTaken):
 		return true
-	case side == diagreport.OTASideRequestor && e.Kind == pairsignal.OTAState && e.To == 1:
+	case side == diagreport.OTASideRequestor && e.Kind == pairsignal.OTAState && requestordef.UpdateStateEnum(e.To) == requestordef.UpdateStateIdle:
 		if p.attempted() {
 			return true
 		}
 		p.trim()
 	case side == diagreport.OTASideProvider && e.Kind == pairsignal.OTAQuery && !p.attempted():
-		p.trimBefore()
+		// The provider has no Idle to wait for: the query just recorded stays.
+		p.trim()
 	}
 	return false
 }
@@ -210,7 +216,7 @@ func (p *otaPeer) attempted() bool {
 		return true
 	}
 	for _, q := range p.queries.Items() {
-		if q.Status == nil || *q.Status != 2 || q.Error != "" {
+		if q.Status == nil || provdef.StatusEnum(*q.Status) != provdef.StatusNotAvailable || q.Error != "" {
 			return true
 		}
 	}
@@ -227,10 +233,6 @@ func (p *otaPeer) trim() {
 	}
 	p.states = Ring[diagreport.OTAState](otaEntries)
 }
-
-// trimBefore is trim on the provider side, which has no Idle to wait for:
-// the query just recorded stays.
-func (p *otaPeer) trimBefore() { p.trim() }
 
 // query records a query's answer, with the manager's reason for an answer
 // of no image.
@@ -409,16 +411,14 @@ func (b *OTABook) lookup(e pairsignal.Event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	k := [2]uint16{e.VendorID, e.ProductID}
-	r := b.lookups[k]
-	if r == nil {
-		if len(b.order) >= otaProducts {
-			delete(b.lookups, b.order[0])
-			b.order = b.order[1:]
+	r, ok := b.lookups.Get(k)
+	if !ok {
+		if first, _, held := b.lookups.First(); held && b.lookups.Len() >= otaProducts {
+			b.lookups.Delete(first)
 		}
 		ring := Ring[diagreport.OTALookup](otaLookups)
 		r = &ring
-		b.lookups[k] = r
-		b.order = append(b.order, k)
+		b.lookups.Set(k, r)
 	}
 	r.Add(l)
 }
@@ -438,12 +438,11 @@ func (b *OTABook) Transfer(s *bdx.ServerSession) {
 	b.mu.Unlock()
 	update := func(fn func(now time.Time)) {
 		now := b.now()
+		res, negotiated := s.Negotiated()
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		if t.BlockSize == 0 {
-			if res, ok := s.Negotiated(); ok {
-				t.BlockSize, t.Drive, t.Length = res.BlockSize, driveName(res.Mode), res.Length
-			}
+		if negotiated && t.BlockSize == 0 {
+			t.BlockSize, t.Drive, t.Length = res.BlockSize, driveName(res.Mode), res.Length
 		}
 		fn(now)
 	}
@@ -493,17 +492,16 @@ func (b *OTABook) Transfer(s *bdx.ServerSession) {
 	})
 }
 
-// Status records the provider's status of k's update attempt (the
-// core.OTAUpdateStatus names): Done and Cancelled end the attempt, the
-// others are events.
-func (b *OTABook) Status(k OTAKey, status string, version uint32) {
+// Status records the provider's status of k's update attempt: Done and
+// Cancelled end the attempt, the others are events, named in the text.
+func (b *OTABook) Status(k OTAKey, status core.OTAUpdateStatus, version uint32) {
 	at := b.now()
-	ev := diagreport.OTAEvent{At: at, Kind: diagreport.OTAEventStatus, Version: version, Text: status}
+	ev := diagreport.OTAEvent{At: at, Kind: diagreport.OTAEventStatus, Version: version, Text: status.String()}
 	ended := false
 	switch status {
-	case "Done":
+	case core.OTAUpdateDone:
 		ev.Kind, ev.Text, ended = diagreport.OTAEventDone, "", true
-	case "Cancelled":
+	case core.OTAUpdateCancelled:
 		ev.Kind, ev.Text, ended = diagreport.OTAEventCancelled, "", true
 	}
 	b.mu.Lock()
@@ -549,7 +547,7 @@ func (b *OTABook) snapshotLocked(k OTAKey, vid, pid *uint16) (rec *diagreport.OT
 		out.VendorID, out.ProductID = vid, pid
 	}
 	if out.VendorID != nil && out.ProductID != nil {
-		if r := b.lookups[[2]uint16{*out.VendorID, *out.ProductID}]; r != nil {
+		if r, ok := b.lookups.Get([2]uint16{*out.VendorID, *out.ProductID}); ok {
 			out.Lookups = r.Items()
 		}
 	}
@@ -594,12 +592,12 @@ func driveName(m bdx.DriverMode) string {
 
 // applyAction names an ApplyUpdateActionEnum.
 func applyAction(a uint8) string {
-	switch a {
-	case 0:
+	switch provdef.ApplyUpdateActionEnum(a) {
+	case provdef.ApplyUpdateActionProceed:
 		return diagreport.ApplyProceed
-	case 1:
+	case provdef.ApplyUpdateActionAwaitNextAction:
 		return diagreport.ApplyAwaitNextAction
-	case 2:
+	case provdef.ApplyUpdateActionDiscontinue:
 		return diagreport.ApplyDiscontinue
 	}
 	return fmt.Sprintf("action-%d", a)
@@ -607,24 +605,37 @@ func applyAction(a uint8) string {
 
 // queryStatusName names a QueryImageResponse StatusEnum.
 func queryStatusName(s uint8) string {
-	switch s {
-	case 0:
+	switch provdef.StatusEnum(s) {
+	case provdef.StatusUpdateAvailable:
 		return "UpdateAvailable"
-	case 1:
+	case provdef.StatusBusy:
 		return "Busy"
-	case 2:
+	case provdef.StatusNotAvailable:
 		return "NotAvailable"
-	case 3:
+	case provdef.StatusDownloadProtocolNotSupported:
 		return "DownloadProtocolNotSupported"
 	}
 	return fmt.Sprintf("status-%d", s)
 }
 
+// updateStateNames are the UpdateStateEnum values as the ota report spells
+// them.
+var updateStateNames = [...]string{
+	requestordef.UpdateStateUnknown:              "unknown",
+	requestordef.UpdateStateIdle:                 "idle",
+	requestordef.UpdateStateQuerying:             "querying",
+	requestordef.UpdateStateDelayedOnQuery:       "delayed-on-query",
+	requestordef.UpdateStateDownloading:          "downloading",
+	requestordef.UpdateStateApplying:             "applying",
+	requestordef.UpdateStateDelayedOnApply:       "delayed-on-apply",
+	requestordef.UpdateStateRollingBack:          "rolling-back",
+	requestordef.UpdateStateDelayedOnUserConsent: "delayed-on-user-consent",
+}
+
 // UpdateStateName names an UpdateStateEnum as the ota report spells it.
 func UpdateStateName(s uint8) string {
-	names := [...]string{"unknown", "idle", "querying", "delayed-on-query", "downloading", "applying", "delayed-on-apply", "rolling-back", "delayed-on-user-consent"}
-	if int(s) < len(names) {
-		return names[s]
+	if int(s) < len(updateStateNames) {
+		return updateStateNames[s]
 	}
 	return fmt.Sprintf("state-%d", s)
 }

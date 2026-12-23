@@ -132,7 +132,7 @@ func (n *Node) buildOTAProvider() error {
 		// whichever manager runs.
 		OnAttemptStatus: func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32) {
 			if rec := n.otaRec; rec != nil {
-				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status.String(), version)
+				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status, version)
 			}
 			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{ctx, peer, status, version})
 		},
