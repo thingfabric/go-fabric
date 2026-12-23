@@ -444,6 +444,16 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 	if !lost {
 		return false, true
 	}
+	// A subscription that closed before it was recorded left its Closed
+	// callback nothing to clear.
+	st := outer.sustained
+	st.mu.Lock()
+	st.inner, st.trusted = nil, false
+	st.mu.Unlock()
+	outer.mu.Lock()
+	outer.id = NoSubscription
+	outer.mu.Unlock()
+	st.releaseHold()
 	outer.setActive(false)
 	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
 	if lasted || requiresAwait(outer.wakefulness()) {
@@ -524,6 +534,12 @@ func (c *Interaction) sustainGate(ctx context.Context, outer *Subscription, w *i
 			}
 		}
 		return ctx.Err() == nil
+	}
+	if *awaitFreshSignal {
+		// The peer stopped requiring it since the attempt failed: no wake to
+		// wait for, and the delay of a peer that never required one.
+		*awaitFreshSignal = false
+		return c.sleep(ctx, SITRetryInterval)
 	}
 	st.mu.Lock()
 	trusted := st.trusted
