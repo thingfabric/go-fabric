@@ -55,9 +55,7 @@ func (c *connection) scheduleAttempts() {
 			}
 		}
 		if t, ok := c.shiftLocked(c.p.service.Addresses()); ok {
-			if exempt != exemptNone {
-				c.candidates.note(t.addr.AddrPort(), func(k *candidate) { k.beside = exempt })
-			}
+			c.candidates.grant(t.addr.AddrPort(), exempt)
 			c.initiateAttemptLocked(t)
 		}
 		c.mu.Unlock()

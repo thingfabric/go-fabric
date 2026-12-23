@@ -124,9 +124,22 @@ type candidate struct {
 	// fallback is the address, with its host, while it is the one the process
 	// tries for want of a discovered one: at most one is.
 	fallback *discovery.Address
-	// beside says which exemption from the stagger the address started by. A
+	// besideAnchor and besideHint: the address started by that exemption from
+	// the stagger. One address may have both, one after the other, and a
 	// process grants each once.
-	beside exemption
+	besideAnchor, besideHint bool
+}
+
+// started reports whether the address started by the exemption e.
+func (k *candidate) started(e exemption) bool {
+	switch e {
+	case exemptAnchor:
+		return k.besideAnchor
+	case exemptHint:
+		return k.besideHint
+	case exemptNone:
+	}
+	return false
 }
 
 // exemption is a reason why a discovered address starts without waiting
@@ -166,10 +179,23 @@ func (t *candidates) setFallback(a *discovery.Address) {
 	}
 }
 
+// grant records that the address ap starts by the exemption e.
+func (t *candidates) grant(ap netip.AddrPort, e exemption) {
+	t.note(ap, func(k *candidate) {
+		switch e {
+		case exemptAnchor:
+			k.besideAnchor = true
+		case exemptHint:
+			k.besideHint = true
+		case exemptNone:
+		}
+	})
+}
+
 // granted reports whether an address has started by the exemption e.
 func (t *candidates) granted(e exemption) bool {
 	for k := range t.known.Values() {
-		if k.beside == e {
+		if k.started(e) {
 			return true
 		}
 	}
