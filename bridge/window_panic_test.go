@@ -45,7 +45,7 @@ func TestAcceptorThatPanicsInOpenedOpensNoWindow(t *testing.T) {
 						t.Errorf("the open panics: %v", r)
 					}
 				}()
-				err = w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+				err = w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 			}()
 			if err == nil {
 				t.Error("the open is reported as done")

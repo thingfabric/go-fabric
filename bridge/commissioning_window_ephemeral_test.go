@@ -102,7 +102,7 @@ func TestCommissioningWindow_TransitionNamesItsWindow(t *testing.T) {
 	if err := w.OpenOwnWindow(t.Context(), 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: true}); err != nil {
+	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Kind: core.WindowKindBasic}); err != nil {
 		t.Fatal(err)
 	}
 	want := []seen{{true, 1}, {false, 1}, {false, 2}, {true, 2}}

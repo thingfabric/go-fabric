@@ -85,7 +85,7 @@ func TestWindowSnapshotGeneration(t *testing.T) {
 		t.Errorf("after a revoke without an open: %+v, want closed with the last generation %d", closed, reopen.Generation)
 	}
 	admin := step("an administrator's window", func() error {
-		return win.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true, IsUncommissioned: true})
+		return win.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic, IsUncommissioned: true})
 	})
 	if admin.Own {
 		t.Errorf("administrator's window %+v reads as the own one", admin)

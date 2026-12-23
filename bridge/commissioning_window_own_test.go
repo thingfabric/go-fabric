@@ -38,7 +38,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 		if !w.IsOpen(context.Background()) || !w.IsOwnWindow() {
 			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(context.Background()), w.IsOwnWindow())
 		}
-		if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
+		if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminFabricIndex != 0 || snap.AdminVendorID != 0 {
 			t.Fatalf("CurrentWindow = %+v; the node's own window reads WindowNotOpen", snap)
 		}
 		if got := w.RequestedDurationSeconds(); got != 0xFFFF {

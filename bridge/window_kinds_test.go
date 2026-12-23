@@ -27,9 +27,9 @@ func TestWindowKindTable(t *testing.T) {
 	t.Parallel()
 	admin := core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 0xABC, AdminFabricIndex: 3, AdminVendorID: 0xFFF1}
 	basic, enhanced := admin, admin
-	basic.IsBasicWindow, enhanced.PAKEPasscodeVerifier = true, kindVerifier
+	basic.Kind, enhanced.PAKEPasscodeVerifier = core.WindowKindBasic, kindVerifier
 	joint, anonymous := enhanced, enhanced
-	joint.JointFabric = true
+	joint.Kind = core.WindowKindJointFabric
 	anonymous.AdminFabricIndex, anonymous.AdminVendorID = 0, 0
 	for name, tc := range map[string]struct {
 		params              *core.OpenWindowParams // nil: the node's own window
@@ -64,7 +64,7 @@ func TestWindowKindTable(t *testing.T) {
 				t.Errorf("supplied %v, joint %v, discriminator %#x; want %v, %v, %#x", st.SuppliedVerifier, st.JointFabric, st.Discriminator, tc.supplied, tc.joint, tc.discriminator)
 			}
 			a := w.CurrentWindow(t.Context())
-			if a != st.Administrator || a.Status != tc.status || a.AdminFabricIsNull != tc.fabricNull || a.AdminVendorIsNull != tc.vendorN {
+			if a != st.Administrator || a.Status != tc.status || (a.AdminFabricIndex == 0) != tc.fabricNull || (a.AdminVendorID == 0) != tc.vendorN {
 				t.Errorf("AdministratorCommissioning %+v, want status %v, fabric null %v, vendor null %v", a, tc.status, tc.fabricNull, tc.vendorN)
 			}
 			if !tc.fabricNull && (a.AdminFabricIndex != 3 || a.AdminVendorID != 0xFFF1) {
@@ -77,7 +77,7 @@ func TestWindowKindTable(t *testing.T) {
 			closed := w.Snapshot()
 			want := WindowState{
 				Generation: 1, CloseReason: WindowClosedByHost,
-				Administrator: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true},
+				Administrator: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen},
 			}
 			if closed != want {
 				t.Errorf("closed: %+v, want %+v", closed, want)
@@ -127,7 +127,7 @@ func TestWindowOwnRestartIsANewWindow(t *testing.T) {
 func TestWindowFabricRemovedClearsOnlyTheFabric(t *testing.T) {
 	t.Parallel()
 	w := NewDisarmedWindowForTest()
-	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true, AdminFabricIndex: 3, AdminVendorID: 0xFFF1}); err != nil {
+	if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic, AdminFabricIndex: 3, AdminVendorID: 0xFFF1}); err != nil {
 		t.Fatal(err)
 	}
 	var told int
@@ -138,7 +138,7 @@ func TestWindowFabricRemovedClearsOnlyTheFabric(t *testing.T) {
 		t.Fatalf("another fabric's removal: %+v, told %d times", got, told)
 	}
 	w.FabricRemoved(3)
-	want.Administrator.AdminFabricIndex, want.Administrator.AdminFabricIsNull = 0, true
+	want.Administrator.AdminFabricIndex = 0
 	if got := w.Snapshot(); got != want || told != 1 {
 		t.Fatalf("the administrator's fabric removed: %+v, told %d times; want %+v, once", got, told, want)
 	}

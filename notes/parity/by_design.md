@@ -4343,7 +4343,8 @@ v0.36.0 the bridge decoded OpenCommissioningWindow with a hand-written
 decoder into `cluster/core.OpenWindowParams`; since then (O6) the request
 decodes through the definition like every other, and the server converts the
 generated `OpenCommissioningWindowRequest` into `OpenWindowParams`
-(`openWindowParams`, `cluster/core/administrator_commissioning.go`). The decoder had
+(`MatterInvoke`, `cluster/core/administrator_commissioning.go`), which it takes
+as a command's fields no more. The decoder had
 two reasons: the `WindowController` port a host implements takes
 `OpenWindowParams`, and matter.js extends the request schema before it validates — its
 `AdministratorCommissioningServer.ts:38-43` (at db021da0) relaxes the

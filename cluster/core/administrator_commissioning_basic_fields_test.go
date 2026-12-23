@@ -16,17 +16,14 @@ import (
 )
 
 // TestAdmComm_Basic_OpenBasicWindow_FieldShapes: OpenBasicCommissioningWindow
-// takes its one field from every shape the dispatcher or a host hands in —
-// the generated request by value and by pointer, and the window parameters
-// by value and by pointer — and a nil pointer is malformed (InvalidCommand).
+// takes its generated request by value and by pointer; a nil pointer and the
+// port's window parameters are malformed (InvalidCommand).
 func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for name, fields := range map[string]any{
 		"request":         admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
 		"request pointer": &admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
-		"params":          core.OpenWindowParams{CommissioningTimeoutSeconds: 200},
-		"params pointer":  &core.OpenWindowParams{CommissioningTimeoutSeconds: 200},
 	} {
 		ac := newBasicAdmComm()
 		ctrl := &fakeWindowController{}
@@ -35,13 +32,13 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if got := ctrl.capturedParams; !got.IsBasicWindow || got.CommissioningTimeoutSeconds != 200 {
+		if got := ctrl.capturedParams; got.Kind != core.WindowKindBasic || got.CommissioningTimeoutSeconds != 200 {
 			t.Errorf("%s: window %+v, want a basic window of 200 s", name, got)
 		}
 	}
 	for name, fields := range map[string]any{
 		"nil request pointer": (*admdef.OpenBasicCommissioningWindowRequest)(nil),
-		"nil params pointer":  (*core.OpenWindowParams)(nil),
+		"params":              core.OpenWindowParams{CommissioningTimeoutSeconds: 200},
 	} {
 		ac := newBasicAdmComm()
 		ac.SetControllerForTest(&fakeWindowController{})

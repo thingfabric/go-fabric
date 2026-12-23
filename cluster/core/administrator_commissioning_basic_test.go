@@ -56,7 +56,7 @@ func TestAdmComm_Basic_OpenBasicWindow_ForwardsABasicWindow(t *testing.T) {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
 	got := ctrl.capturedParams
-	if ctrl.openWindowCalls != 1 || !got.IsBasicWindow || got.CommissioningTimeoutSeconds != 180 ||
+	if ctrl.openWindowCalls != 1 || got.Kind != core.WindowKindBasic || got.CommissioningTimeoutSeconds != 180 ||
 		got.AdminFabricIndex != 3 || got.AdminVendorID != 0xFFF1 || len(got.PAKEPasscodeVerifier) != 0 {
 		t.Fatalf("OpenWindow called %d times with %+v; want one basic window of 180 s for fabric 3, vendor 0xFFF1, no verifier", ctrl.openWindowCalls, got)
 	}

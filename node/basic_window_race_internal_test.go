@@ -99,7 +99,7 @@ func TestRefusedBasicWindowLeavesTheAdministratorsAcceptor(t *testing.T) {
 	t.Parallel()
 	for name, params := range map[string]core.OpenWindowParams{
 		"enhanced": {CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: testVerifier(t), Iterations: 1000, Salt: stopTestSalt},
-		"basic":    {CommissioningTimeoutSeconds: 180, IsBasicWindow: true},
+		"basic":    {CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -141,7 +141,7 @@ func TestWindowOpenedWhileAnAcceptorIsMade(t *testing.T) {
 			return n.br.CommissioningWindow().OpenWindow(ctx, enhanced(good))
 		}},
 		"administrator's basic": {open: func(ctx context.Context, n *Node) error {
-			return n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+			return n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 		}},
 		"own":        {open: func(ctx context.Context, n *Node) error { return n.OpenOwnWindow(ctx, 0) }, replaced: true},
 		"node basic": {open: func(ctx context.Context, n *Node) error { return n.OpenBasicWindow(ctx, windowCreds(t)) }, replaced: true},
@@ -187,7 +187,7 @@ func TestOverlappingWindowTransitions(t *testing.T) {
 		func() { _ = n.OpenOwnWindow(ctx, 0) },
 		func() { _ = n.OpenBasicWindow(ctx, creds) },
 		func() {
-			_ = w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+			_ = w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 		},
 		func() {
 			_ = w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, PAKEPasscodeVerifier: verifier, Iterations: 1000, Salt: stopTestSalt})

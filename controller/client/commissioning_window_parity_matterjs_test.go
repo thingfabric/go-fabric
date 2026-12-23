@@ -81,7 +81,7 @@ func (wp *windowPair) openEnhanced(t *testing.T, timeout time.Duration) client.C
 // adminFabric is the device window's AdminFabricIndex, false for null.
 func (wp *windowPair) adminFabric() (datatype.FabricIndex, bool) {
 	snap := wp.pair.Device.Node().Bridge().CommissioningWindow().CurrentWindow(context.Background())
-	return snap.AdminFabricIndex, !snap.AdminFabricIsNull
+	return snap.AdminFabricIndex, snap.AdminFabricIndex != 0
 }
 
 // deviceFabric is the device's fabric index of the fabric whose node id
