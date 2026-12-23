@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package interaction
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
+)
+
+// TestSustainedKeepsTheSubscriptionOfAPeerThatStoppedRequiringAwait: an attempt
+// fails while the peer requires awaiting, and the peer stops requiring it
+// before the subscription parks for the next wake. The attempt after the
+// bounded delay ([SITRetryInterval]) is kept: it was given up for another, and
+// that one again, without a pause.
+func TestSustainedKeepsTheSubscriptionOfAPeerThatStoppedRequiringAwait(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const enough = 5
+		var lit, sit *icd.PeerWakefulness
+		failed, asked := false, false
+		r := newICDRig(t, func(n int) error {
+			if n == 1 {
+				failed = true
+				return errTransient
+			}
+			if n > enough { // a loop that does not settle: a failure lets it end
+				return errTransient
+			}
+			return nil
+		})
+		lit, sit = litWakefulness(r.fake), sitWakefulness(r.fake)
+		lit.NoteActive()
+		r.start(func() *icd.PeerWakefulness {
+			switch {
+			case !failed:
+				return lit
+			case !asked: // what the failed attempt asks
+				asked = true
+				return lit
+			}
+			return sit
+		}, nil)
+		r.advance(SITRetryInterval)
+		r.wantAttempts(2)
+		r.wantActive(true)
+	})
+}
+
+// TestSustainedForgetsASubscriptionClosedAtOnce: a subscription the peer drops
+// before the attempt that made it has returned is a loss as any other. It
+// leaves no id and no hold on the peer's wakefulness.
+func TestSustainedForgetsASubscriptionClosedAtOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, func(n int) error {
+			if n > 1 {
+				return errTransient
+			}
+			return nil
+		})
+		attempt := r.c.attemptHook
+		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+			inner, err := attempt(ctx, req, opts)
+			if err == nil {
+				inner.Close()
+			}
+			return inner, err
+		}
+		w := litWakefulness(r.fake)
+		w.NoteActive()
+		r.start(fixed(w), nil)
+		r.wantAttempts(2) // the second fails, and the peer's next wake is awaited
+		r.wantActive(false)
+		if id := r.sub.ID(); id != NoSubscription {
+			t.Errorf("the subscription still has the id %d", id)
+		}
+		w.NoteActive()
+		if _, ok := w.NextCheckInDue(); !ok {
+			t.Error("the wakefulness is still held")
+		}
+	})
+}
+
+// TestSustainedAttemptRequests: what each attempt asks. The first goes out as
+// asked. RefreshRequest rewrites every later one: a retry's from the attempt
+// before it, the one after a loss from the request as asked. A network the
+// caller pinned stays, but for the attempt that follows a change of the peer's
+// operating mode. A peer is probed after a loss only.
+func TestSustainedAttemptRequests(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const pinned = "pinned"
+		type asked struct {
+			paths   int
+			network string
+			probes  int
+		}
+		var got []asked
+		r := newICDRig(t, func(n int) error {
+			if n == 2 || n == 3 {
+				return errTransient
+			}
+			return nil
+		})
+		attempt := r.c.attemptHook
+		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+			got = append(got, asked{len(req.Attributes), opts.Network, r.prov.probeCount()})
+			return attempt(ctx, req, opts)
+		}
+		w := sitWakefulness(r.fake)
+		node := interactionseam.SustainNode{Wakefulness: fixed(w)}
+		sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), node), SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{{}},
+			Network:    pinned,
+			Sustain: &SustainOptions{RefreshRequest: func(req SubscribeRequest) SubscribeRequest {
+				req.Attributes = append(slices.Clone(req.Attributes), im.ConcreteAttributePath{})
+				return req
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { sub.Close(); <-sub.Done() }()
+		settle()
+		r.advance(time.Hour) // it lasted: replaced at once
+		r.lose()
+		r.advance(15 * time.Second)
+		r.advance(30 * time.Second)
+		w.NoteActive()
+		w.SetRequiresAwait(true)
+		settle()
+		w.NoteActive()
+		settle()
+		want := []asked{
+			{1, pinned, 0},
+			{2, pinned, 1}, {3, pinned, 1}, {4, pinned, 1},
+			{2, clientpeer.NetworkICDLit, 1},
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("attempts\n%+v\nwant\n%+v", got, want)
+		}
+	})
+}
+
+// TestSustainedSeesAModeChangeWhileTellingActive: a change of the peer's
+// operating mode while the host is told that the subscription is active
+// recreates the subscription, as one a moment later does.
+func TestSustainedSeesAModeChangeWhileTellingActive(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, nil)
+		w := sitWakefulness(r.fake)
+		w.NoteActive()
+		told := false
+		node := interactionseam.SustainNode{Wakefulness: fixed(w)}
+		sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), node), SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{{}},
+			Sustain: &SustainOptions{ActiveChanged: func(context.Context, bool) {
+				if !told {
+					told = true
+					w.SetOperatingMode(true, true)
+				}
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { sub.Close(); <-sub.Done() }()
+		r.wantAttempts(2)
+	})
+}

@@ -97,7 +97,8 @@ client/interaction/subscribe.go	matter.js	packages/protocol/src/action/request/S
 client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171	portion	the statements of the lines
 client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	227-280	mirrors behaviour	when a subscription times out
 client/interaction/sustained.go	matter.js	packages/general/src/net/RetrySchedule.ts	44-58	portion	the statements of the lines
-client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 120-121, 141-158, 160-200, 204-224, 225-229, 301-312, 339-364, 369-377, 379-384, 449-452, 459-508, 515-532, 539-551, 614-630	portion	the statements of the lines
+client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 141-158, 160-200, 204-224, 225-229, 301-312, 449-452, 515-532, 539-551	mirrors behaviour	the order and the outcomes of the steps
+client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	120-121, 339-364, 369-377, 379-384, 459-508, 614-630	portion	the statements of the lines
 client/interaction/write.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	1344-1407	portion	the statements of the lines
 client/jcm/vendorid.go	matter.js	packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts	252-292	mirrors behaviour	the order and the outcomes of the steps
 client/jcm/vendorid.go	matter.js	packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts	263-271	portion	the statements of the lines
@@ -597,6 +598,10 @@ tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	159-177	portion	the s
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvString.ts	66-80	portion	the statements of the lines
 tlv/decode.go	connectedhomeip	src/lib/core/TLVReader.cpp	842-875	mirrors behaviour	the order and the outcomes of the steps
 transport/btp/consts.go	matter.js	packages/protocol/src/ble/BleConsts.ts	12-30, 23-26, 32-82, 40-45, 76	portion	the statements of the lines
+transport/btp/reassembler.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	331-376	portion	the statements of the lines
+transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	258-393, 402-415, 417-537, 542-555, 557-577, 583-586, 598-608, 610-661, 663-701	mirrors behaviour	the order and the outcomes of the steps
+transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	95-164, 178-215	portion	the statements of the lines
+transport/btp/window.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	297-303, 310-327, 706-737	mirrors behaviour	the order and the outcomes of the steps
 transport/mrp/protocol_status.go	matter.js	packages/protocol/src/protocol/ProtocolStatusMessage.ts	10-16, 39-48, 50-66	portion	the statements of the lines
 transport/mrp/protocol_status.go	matter.js	packages/types/src/protocol/definitions/general.ts	7-60	protocol layout	laid down in Core Appendix D.3.1
 transport/mrp/protocol_status.go	matter.js	packages/types/src/protocol/definitions/secure-channel.ts	65-85	protocol layout	laid down in Core Table 19

@@ -31,7 +31,7 @@
 // Concurrency: matter.js runs the session on one event loop and yields
 // only at its awaits — the GATT write, the disconnect and the hand-over
 // of a reassembled message. The Go session keeps its state under one
-// mutex and releases it exactly at those points, so the interleavings a
+// mutex, held at none of those points, and writes from one call at a time, so the interleavings a
 // concurrent incoming segment, a timer and a send can produce are the
 // ones matter.js can produce.
 package btp
