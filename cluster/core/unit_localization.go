@@ -62,8 +62,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 	if len(supported) == 0 {
 		supported = []unitdef.TempUnitEnum{unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit}
 	}
-	// Each unit once: the model's text for the attribute, "Each entry in
-	// the list shall be unique" (matter.js unit-localization.resource.ts:43-45
+	// Each unit once, as the model's text for the attribute has it (matter.js unit-localization.resource.ts:43-45
 	// at effbe2151); neither matter.js's constraint ("2 to 3",
 	// unit-localization.element.ts:29-35 at effbe2151) nor connectedhomeip
 	// (UnitLocalizationCluster.cpp:52-66 at 043d5633, the size alone)

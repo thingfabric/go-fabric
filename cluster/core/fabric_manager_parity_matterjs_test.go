@@ -170,7 +170,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 			t.Fatalf("UpdateNOC = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 		}
 
-		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []datatype.EndpointNumber{1}, address: "ff05::fa"} // :117
+		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []datatype.EndpointNumber{1}, address: "ff05::fa"} // FabricManagerTest.ts:192
 		if seen == nil || seen.keySetID != want.keySetID || !slices.Equal(seen.endpoints, want.endpoints) || seen.address != want.address {
 			t.Fatalf("replaced listener saw %+v, want %+v", seen, want)
 		}

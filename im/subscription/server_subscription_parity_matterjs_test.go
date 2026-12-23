@@ -42,8 +42,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 		t.Parallel()
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
-		m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated[id] = true })
-		args := SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
+		args := SubscribeArgs{State: EndFunc(func(sub *Subscription, forGood bool) { terminated[sub.ID] = forGood }), FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		closed, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)

@@ -42,11 +42,11 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 				respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 				respID.FabricIndex = datatype.FabricIndex(baseline)
 				v := testVerifier{}
-				responder := NewResponder(respID, v, 0x2001)
-				responder.SetResumptionStore(store)
+				cfg := ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001, Resumption: store}
 				if resolver == "identity-only" {
-					responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
+					cfg.Resolver = stubIdentityOnlyResolver{identity: respID, verifier: v}
 				}
+				responder := NewResponder(cfg)
 
 				result, err := responder.ProcessSigma1(sigma1Bytes)
 				if err != nil {
@@ -80,9 +80,7 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 		respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 		respID.FabricIndex = 1
 		v := testVerifier{}
-		responder := NewResponder(nil, v, 0x2001)
-		responder.SetResumptionStore(store)
-		responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
+		responder := NewResponder(ResponderConfig{Verifier: v, SessionID: 0x2001, Resumption: store, Resolver: stubIdentityOnlyResolver{identity: respID, verifier: v}})
 
 		result, err := responder.ProcessSigma1(sigma1Bytes)
 		if err != nil {

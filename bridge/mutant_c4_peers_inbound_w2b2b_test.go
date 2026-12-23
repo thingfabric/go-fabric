@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -131,12 +132,16 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 		b := newStartedBridge(t)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
-		var mu sync.Mutex
-		var closed []uint32
-		mgr.SetOnSubscriptionClosed(func(id uint32) {
-			mu.Lock()
-			defer mu.Unlock()
-			closed = append(closed, id)
+		var (
+			mu     sync.Mutex
+			closed []uint32
+		)
+		b.gate.setPairingSink(func(e pairsignal.Event) {
+			if e.Kind == pairsignal.SubscriptionClosed {
+				mu.Lock()
+				defer mu.Unlock()
+				closed = append(closed, e.SubscriptionID)
+			}
 		})
 		attachPASETestPeer(t, b)
 		k := peerKey{fabricIndex: 1, nodeID: 0x10}

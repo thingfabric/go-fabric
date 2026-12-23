@@ -60,7 +60,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 
 // countAdvisories is countAdvisories (GeneralDiagnosticsFeaturesTest.ts:12-30):
 // the default server (DataModelTest selected) started against limit, and
-// the INFO lines naming "DataModelTest feature is enabled".
+// the INFO lines that call the feature optional.
 func countAdvisories(t *testing.T, limit uint16) int {
 	t.Helper()
 	var buf bytes.Buffer
@@ -69,7 +69,7 @@ func countAdvisories(t *testing.T, limit uint16) int {
 	if err := g.CheckDataModelTest(maxPathsOf(t, limit), logger); err != nil {
 		t.Fatalf("the default selection refused: %v", err)
 	}
-	return strings.Count(buf.String(), "DataModelTest feature is enabled")
+	return strings.Count(buf.String(), "data_model_test_optional")
 }
 
 // TestGeneralDiagnosticsFeatures ports the five cases of
@@ -77,7 +77,7 @@ func countAdvisories(t *testing.T, limit uint16) int {
 func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	t.Parallel()
 
-	// :33-43 — matter.js reads totalOperationalHours through the type
+	// GeneralDiagnosticsFeaturesTest.ts:68-78 — matter.js reads totalOperationalHours through the type
 	// without features; the Go server without DMTEST serves it, 0, and
 	// FeatureMap and the command lists drop the feature's PayloadTest pair.
 	t.Run("constructs with a feature selection of its own", func(t *testing.T) {
@@ -100,17 +100,17 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		}
 	})
 
-	// :45-60 — the default limit (10) without DataModelTest fails the start.
+	// GeneralDiagnosticsFeaturesTest.ts:80-95 — the default limit (10) without DataModelTest fails the start.
 	t.Run("rejects a node that accepts several paths per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
 		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		err := g.CheckDataModelTest(maxPathsOf(t, 0), nil)
-		if err == nil || !strings.Contains(err.Error(), "DataModelTest feature is mandatory with a maxPathsPerInvoke of 10") {
+		if err == nil || !strings.Contains(err.Error(), "maxPathsPerInvoke of 10 needs DataModelTest") {
 			t.Errorf("CheckDataModelTest = %v, want the mandatory-feature error for 10", err)
 		}
 	})
 
-	// :62-68
+	// GeneralDiagnosticsFeaturesTest.ts:97-103
 	t.Run("accepts a node that accepts one path per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
 		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
@@ -119,7 +119,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		}
 	})
 
-	// :70-72
+	// GeneralDiagnosticsFeaturesTest.ts:105-107
 	t.Run("advises disabling DataModelTest when only one path per invoke is accepted", func(t *testing.T) {
 		t.Parallel()
 		if n := countAdvisories(t, 1); n != 1 {
@@ -127,7 +127,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		}
 	})
 
-	// :74-77
+	// GeneralDiagnosticsFeaturesTest.ts:109-112
 	t.Run("stays silent when more than one path per invoke is accepted", func(t *testing.T) {
 		t.Parallel()
 		if n := countAdvisories(t, 0); n != 0 {

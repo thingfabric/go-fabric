@@ -159,7 +159,7 @@ var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selectio
 
 // ErrTagListNotEnabled is [Descriptor.AddTags] on a Descriptor without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts:124-126.
-var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "TagList" feature to set tags`)
+var ErrTagListNotEnabled = errors.New(`core: a descriptor without the feature "TagList" takes no tags`)
 
 // errDescriptorReadOnly is returned for any write attempt — the
 // Descriptor cluster has no writable attributes.
@@ -199,8 +199,8 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 // entry's revision. Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
-// nextInput` at :104-108 — "A device type that is already listed keeps its
-// listed revision", :86-87). It catches a bridged endpoint whose host
+// nextInput` at :104-108 — the listed revision
+// stays, :86-87). It catches a bridged endpoint whose host
 // device type is BridgedNode itself, which endpoint.ClusterServers lists
 // next to the BridgedNode entry it adds (descriptorDeviceTypes).
 func dedupeDeviceTypes(deviceTypes []descdef.DeviceTypeStruct) []descdef.DeviceTypeStruct {
@@ -256,7 +256,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 			return cloneTags(d.tagList), true
 		}
 		// TagList (Matter 1.4 §9.5.6.5) is conformance "TAGLIST" —
-		// only present when the TAGLIST feature bit is set in the
+		// it is there only with that feature in the
 		// FeatureMap. Without [Descriptor.EnableTagList] FeatureMap is 0
 		// and the attribute is reported as unsupported. Returning a
 		// generic `[]datatype.ClusterID{}` here makes Apple's iOS Matter SDK
@@ -293,10 +293,9 @@ func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) {
 	d.tagList = cloneTags(tags)
 }
 
-// AddTags adds semantic tags to TagList, deduplicated: a tag with the
-// manufacturer code, namespace and tag of a listed one is not added again;
-// a non-null label given with it replaces the listed label, a null or
-// missing label keeps it. It fails with [ErrTagListNotEnabled] without the
+// AddTags adds semantic tags to TagList. Manufacturer code, namespace and tag
+// identify one, so each is listed once: given again, it only brings its label,
+// and that only when the label is neither null nor missing. It fails with [ErrTagListNotEnabled] without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts addTags (:122-147).
 func (d *Descriptor) AddTags(tags ...descdef.Semtag) error {
 	d.mu.Lock()
@@ -415,7 +414,7 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // ServerList read; it overrides the static list set by [NewDescriptor].
 // The Root endpoint's Descriptor uses this so the actual mounted
 // MatterClusterServer set (assembled by the host after the full
-// endpoint composition completes) is the single source of truth and
+// endpoint composition completes) decides alone, and
 // the advertised ServerList cannot drift from it.
 //
 // Mirrors matter.js DescriptorServer.#serverList

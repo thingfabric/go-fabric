@@ -20,7 +20,7 @@ const (
 )
 
 // The MeterIdentification test event triggers, connectedhomeip's values
-// (src/app/clusters/meter-identification-server/MeterIdentificationTestEventTriggerHandler.h:47-49 at 043d5633; handler :61-69).
+// (src/app/clusters/meter-identification-server/MeterIdentificationTestEventTriggerHandler.h:47-49 at 043d5633; handler MeterIdentificationTestEventTriggerHandler.h:61-69).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -30,7 +30,7 @@ const (
 )
 
 // The EnergyEvse test event triggers, connectedhomeip's values
-// (src/app/clusters/energy-evse-server/EnergyEvseTestEventTriggerHandler.h:49-81 at 043d5633; handler :93-101).
+// (src/app/clusters/energy-evse-server/EnergyEvseTestEventTriggerHandler.h:49-81 at 043d5633; handler EnergyEvseTestEventTriggerHandler.h:93-101).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -82,7 +82,7 @@ const (
 )
 
 // The CommodityPrice test event triggers, connectedhomeip's values
-// (src/app/clusters/commodity-price-server/CommodityPriceTestEventTriggerHandler.h:48-53 at 043d5633; handler :61-69).
+// (src/app/clusters/commodity-price-server/CommodityPriceTestEventTriggerHandler.h:48-53 at 043d5633; handler CommodityPriceTestEventTriggerHandler.h:61-69).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -92,7 +92,7 @@ const (
 )
 
 // The ElectricalGridConditions test event triggers, connectedhomeip's values
-// (src/app/clusters/electrical-grid-conditions-server/ElectricalGridConditionsTestEventTriggerHandler.h:49-55 at 043d5633; handler :63-71).
+// (src/app/clusters/electrical-grid-conditions-server/ElectricalGridConditionsTestEventTriggerHandler.h:49-55 at 043d5633; handler ElectricalGridConditionsTestEventTriggerHandler.h:63-71).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -102,7 +102,7 @@ const (
 )
 
 // The CommodityTariff test event triggers, connectedhomeip's values
-// (src/app/clusters/commodity-tariff-server/CommodityTariffTestEventTriggerHandler.h:46-54 at 043d5633; handler :62-70).
+// (src/app/clusters/commodity-tariff-server/CommodityTariffTestEventTriggerHandler.h:46-54 at 043d5633; handler CommodityTariffTestEventTriggerHandler.h:62-70).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -115,7 +115,7 @@ const (
 )
 
 // The CommodityMetering test event triggers, connectedhomeip's values
-// (src/app/clusters/commodity-metering-server/CommodityMeteringTestEventTriggerHandler.h:48-50 at 043d5633; handler :62-70).
+// (src/app/clusters/commodity-metering-server/CommodityMeteringTestEventTriggerHandler.h:48-50 at 043d5633; handler CommodityMeteringTestEventTriggerHandler.h:62-70).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.

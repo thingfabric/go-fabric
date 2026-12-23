@@ -39,7 +39,7 @@ const stopSessionCloseBudget = 2500 * time.Millisecond
 // capabilities a registry may add are their own interfaces:
 // [PeerSessionLister],
 // [NewestPeerSessionFinder], [PeerActivityReader], [PeerLossOrder],
-// [PASESessionIDLister], [SessionCounter], [GracefulCloseNotifierSetter],
+// [SessionCounter], [GracefulCloseNotifierSetter],
 // [ReannounceTriggerSetter], [PASECloseNotifierSetter] and
 // [ReapExemptionSetter].
 type SessionRegistry interface {
@@ -74,9 +74,10 @@ type SessionRegistry interface {
 	// OperationalCredentials on endpoint 0.
 	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 	// Sessions lists the open sessions (operational.Manager.Sessions):
-	// how the bridge clears the PASE sessions when a commissioning ends —
-	// CommissioningComplete, a fail-safe that ends without one, a revoked
-	// commissioning window.
+	// how the bridge knows that a PASE session exists, which keeps a new
+	// PASE exchange out, and clears the PASE sessions when a commissioning
+	// ends — CommissioningComplete, a fail-safe that ends without one, a
+	// revoked commissioning window.
 	Sessions() []operational.SessionInfo
 }
 
@@ -88,7 +89,6 @@ var _ interface {
 	NewestPeerSessionFinder
 	PeerActivityReader
 	PeerLossOrder
-	PASESessionIDLister
 	SessionCounter
 	GracefulCloseNotifierSetter
 	ReannounceTriggerSetter

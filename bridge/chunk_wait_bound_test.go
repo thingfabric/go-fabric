@@ -279,7 +279,7 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
 				b.reports.setChunkTimeoutOverride(time.Minute)
 				p := chunkWaitPeers(t, b, nw, 65)[0]
-				target := subTarget{src: p.addr, sessionID: datatype.SessionID(p.id), exchangeID: 0x3500}
+				target := reportSend{subTarget: subTarget{src: p.addr, sessionID: datatype.SessionID(p.id)}, exchangeID: 0x3500}
 				reports := make([]im.AttributeReport, 200)
 				for i := range reports {
 					reports[i] = im.AttributeReport{

@@ -19,9 +19,9 @@ import (
 func (a *CaseAdapter) sigma3PickupFailed(step *establishStep) {
 	a.mu.Lock()
 	step.refused = true
-	mine := a.step == step
+	mine := a.last == step
 	if mine {
-		a.established, a.establishedSessionID, a.step = false, 0, nil
+		a.goBackLocked(caseAwaitSigma3, 0, a.stepPeer, nil)
 	}
 	a.mu.Unlock()
 	if mine {
@@ -35,20 +35,20 @@ func (a *CaseAdapter) sigma3PickupFailed(step *establishStep) {
 // adapter meanwhile; prev links the steps in the order they did, and a
 // refused step gives the state back only while it is still the last.
 type establishStep struct {
-	established bool
-	sessionID   datatype.SessionID
-	peer        *sessionparams.Parameters
-	prev        *establishStep
-	refused     bool
+	stage   caseStage
+	session datatype.SessionID
+	peer    *sessionparams.Parameters
+	prev    *establishStep
+	refused bool
 }
 
 // establishLocked marks the adapter established under sessionID, by a
 // handshake whose Sigma1 stated peer, and returns the step that did, for
 // [CaseAdapter.stepInstalled] or [CaseAdapter.stepRefused]. The caller holds
-// a.mu.
+// a.mu and checked that the handshake has not ended.
 func (a *CaseAdapter) establishLocked(sessionID datatype.SessionID, peer *sessionparams.Parameters) *establishStep {
-	step := &establishStep{established: a.established, sessionID: a.establishedSessionID, peer: a.stepPeer, prev: a.step}
-	a.established, a.establishedSessionID, a.stepPeer, a.step = true, sessionID, peer, step
+	step := &establishStep{stage: a.stage, session: a.session, peer: a.stepPeer, prev: a.last}
+	a.stage, a.session, a.stepPeer, a.last = caseEstablished, sessionID, peer, step
 	return step
 }
 
@@ -57,7 +57,7 @@ func (a *CaseAdapter) establishLocked(sessionID datatype.SessionID, peer *sessio
 // installs nothing and makes no step, since the host may still refuse the
 // session it repeats. The caller holds a.mu.
 func (a *CaseAdapter) resumeLocked(sessionID datatype.SessionID, peer *sessionparams.Parameters) (install bool, step *establishStep) {
-	if a.established && sessionID == a.establishedSessionID {
+	if a.establishedUnderLocked(sessionID) {
 		a.stepPeer = peer
 		return false, nil
 	}
@@ -83,9 +83,18 @@ func (a *CaseAdapter) stepRefused(step *establishStep) (begun bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	step.refused = true
-	for a.step != nil && a.step.refused {
-		s := a.step
-		a.established, a.establishedSessionID, a.stepPeer, a.step = s.established, s.sessionID, s.peer, s.prev
+	for a.last != nil && a.last.refused {
+		s := a.last
+		a.goBackLocked(s.stage, s.session, s.peer, s.prev)
 	}
-	return a.established || a.lastSigma2 != nil
+	return a.begunLocked()
+}
+
+// goBackLocked gives a handshake the state it had before a refused step. One
+// the router ended meanwhile stays ended. The caller holds a.mu.
+func (a *CaseAdapter) goBackLocked(stage caseStage, session datatype.SessionID, peer *sessionparams.Parameters, last *establishStep) {
+	if a.stage != caseEnded {
+		a.stage = stage
+	}
+	a.session, a.stepPeer, a.last = session, peer, last
 }

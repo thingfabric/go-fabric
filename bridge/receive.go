@@ -639,8 +639,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 		// re-invoking the handshake handler, mirroring matter.js
 		// UnsecuredSession's MessageReceptionState
 		// (packages/protocol/src/session/UnsecuredSession.ts). Without a
-		// source node id there is nothing stable to key on — treat as fresh
-		// (the handshake handler's own state-replay guard still catches it).
+		// source node id there is nothing stable to key on — treat as fresh.
 		if hdr.HasSourceNodeID && hdr.SourceNodeID != 0 {
 			if w := b.acquireUnsecuredWindow(datatype.NodeID(hdr.SourceNodeID), true); w != nil && !w.Accept(hdr.MessageCounter) {
 				return body, true, nil

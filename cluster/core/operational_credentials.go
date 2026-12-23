@@ -1908,8 +1908,8 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// packages/protocol/src/common/FailsafeContext.ts:61 (FabricBuilder.create
 	// once per context) and :180-189 (createCertificateSigningRequest over
 	// the builder's pair, :185). connectedhomeip draws a new pair on every
-	// CSRRequest (crypto/OperationalKeystore.h:65, "If a pending keypair already
-	// existed for the given fabricIndex, it is replaced by this call"); a
+	// CSRRequest (NewOpKeypairForFabric, crypto/OperationalKeystore.h:65, which replaces the
+	// one pending for the fabric); a
 	// request for another target — the fabric an UpdateNOC replaces the
 	// key of, or the fabric an AddNOC installs — draws one here too.
 	csr, err := o.failSafeCSR(ctx, req.IsForUpdateNOC)
@@ -2189,8 +2189,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// Enforce CSR session-ID binding per Matter §11.18.6.8 — reject
 	// AddNOC from a session that did not issue the pending CSRRequest.
 	// Mirrors matter.js OperationalCredentialsServer.ts:241-246 at effbe2151:
-	//   if (failsafeContext.csrSessionId !== this.context.session.id)
-	//       return { statusCode: MissingCsr, debugText: "CSR not found in failsafe context" }
+	// the csrSessionId of the FailsafeContext is another session's, MissingCsr.
 	//
 	// chip compares no session here (OperationalCredentialsCluster.cpp:476-478
 	// at 043d5633).
@@ -2222,7 +2221,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// a CSR on one session is consumed from no other, whichever stack
 	// holds either (review II, Fable R2-1).
 	if addNOCSession != pendingCSRSession {
-		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "CSR not found in failsafe context"), nil
+		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "no CSRRequest was made under this fail-safe"), nil
 	}
 	// A CSR issued with IsForUpdateNOC=true must NOT be consumed by AddNOC
 	// — that would let a commissioner update an existing fabric's NOC via
@@ -2233,7 +2232,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// StatusResponseError("AddNoc is illegal after CsrRequest for UpdateNOC
 	// in same failsafe context", Status.ConstraintError)).
 	if pendingForUpdate {
-		return addNOCValidated{}, nil, spec.Errorf(contract.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
+		return addNOCValidated{}, nil, spec.Errorf(contract.StatusConstraintError, "core: the CSRRequest of this fail-safe was for UpdateNOC, not for AddNOC")
 	}
 	// TableFull-Guard before persisting (matter.js
 	// OperationalCredentialsServer.ts:254-260), and before the fabric is
@@ -2276,7 +2275,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// below carries this subject, and chip reaches the same rejection one
 	// step later, when that entry fails AccessControl::Entry validation
 	// (chip src/access/AccessControl.cpp:76-88 IsValidCaseNodeId →
-	// GetCASEAuthTagVersion != 0, enforced at :736). A version-0 CAT
+	// GetCASEAuthTagVersion != 0, enforced with IsValidCaseNodeId at AccessControl.cpp:736). A version-0 CAT
 	// accepted here would be persisted as an Administer entry that no
 	// controller can ever rewrite, because every round-trip of the ACL
 	// attribute rejects it.
@@ -2419,7 +2418,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	if err := o.store.UpsertGroupKeySet(ctx, ipkRec); err != nil {
 		// Follows connectedhomeip
 		// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:528-529
-		// and :572-584 at 043d5633: a failed write of the IPK key set fails
+		// and OperationalCredentialsCluster.cpp:572-584 at 043d5633: a failed write of the IPK key set fails
 		// AddNOC, and the pending operational certificates, the fabric's group
 		// keys and its ACL entries are reverted; the trusted root stays. matter.js
 		// keeps the IPK in the fabric
@@ -2456,8 +2455,8 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	}
 
 	// The key signs for the fabric from here, before it is committed:
-	// connectedhomeip activates it for AddNOC and UpdateNOC so it "can be
-	// used for CASE while not committing it yet to permanent storage"
+	// connectedhomeip activates it for AddNOC and UpdateNOC, too, so that
+	// CASE has it before permanent storage does
 	// (OperationalKeystore.h:87-88, FabricTable.cpp:900 at 043d5633).
 	// It is the last step that can fail, so a failure before it leaves the
 	// key pending and unbound for a retry in this fail-safe.
@@ -2705,7 +2704,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// StatusResponseError("UpdateNoc is illegal after CsrRequest for AddNOC in
 	// same failsafe context", Status.ConstraintError)).
 	if !pendingForUpdate {
-		return nil, spec.Errorf(contract.StatusConstraintError, "core: UpdateNOC illegal after CSRRequest for AddNOC in same FailSafe context")
+		return nil, spec.Errorf(contract.StatusConstraintError, "core: the CSRRequest of this fail-safe was for AddNOC, not for UpdateNOC")
 	}
 	// A root added in this fail-safe (AddTrustedRootCertificate) belongs
 	// to an AddNOC: in-band MissingCsr, matter.js's certification
@@ -3167,7 +3166,7 @@ func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex datatype.Fabric
 
 // removeFabricRow is RemoveFabric's store removal, serialised with the
 // NOC commands, the commit and the rollback (nocMu): a removal never lands
-// between a command's writes. A deletion is final, whoever holds the
+// between a command's writes. A removal stands also against the holder of the
 // fail-safe (matter.js CommissioningServer.ts:119-121 at effbe2151): the
 // fail-safe context goes with it only when its fabric is the removed one —
 // another fabric's removal leaves an armed fail-safe and its pending row
@@ -3260,7 +3259,7 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 // packages/protocol/src/certificate/kinds/Noc.ts:86-88.
 func nocVerificationFailure(err error) *opcredsdef.NocResponse {
 	if errors.Is(err, mattercert.ErrNonOperationalNodeID) {
-		return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, "NOC node id is not an operational node id: "+err.Error())
+		return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, "the NOC names a node id no node can have: "+err.Error())
 	}
 	return refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "NOC chain verification failed: "+err.Error())
 }

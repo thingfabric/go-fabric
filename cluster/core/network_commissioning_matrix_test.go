@@ -103,6 +103,7 @@ func (r *netcommRadio) SetActiveDataset(ctx context.Context, ds []byte) error {
 type netcommUnderTest struct {
 	netcommServer
 	radio  *netcommRadio
+	clk    *clocktest.Fake // held: no rejoin runs
 	mu     sync.Mutex
 	armed  bool
 	crumbs []uint64
@@ -147,10 +148,10 @@ func netcommFlavors() []netcommFlavor {
 			other: netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("other"), Credentials: []byte("secret12"), Breadcrumb: bc(3)},
 			make: func(t *testing.T) *netcommUnderTest {
 				t.Helper()
-				u := &netcommUnderTest{radio: newNetcommRadio()}
+				u := &netcommUnderTest{radio: newNetcommRadio(), clk: clocktest.New(time.Unix(0, 0))}
 				w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
 					Driver: u.radio, ConnectMaxTimeSeconds: 2, ScanMaxTimeSeconds: 2,
-					Clock: clocktest.New(time.Unix(0, 0)), // held: no rejoin runs
+					Clock: u.clk,
 				}, u.failSafe, u.crumb)
 				if err != nil {
 					t.Fatal(err)
@@ -167,8 +168,8 @@ func netcommFlavors() []netcommFlavor {
 			other: netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: otherDataset(), Breadcrumb: bc(3)},
 			make: func(t *testing.T) *netcommUnderTest {
 				t.Helper()
-				u := &netcommUnderTest{radio: newNetcommRadio()}
-				n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: u.radio, ConnectMaxTimeSeconds: 2})
+				u := &netcommUnderTest{radio: newNetcommRadio(), clk: clocktest.New(time.Unix(0, 0))}
+				n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: u.radio, ConnectMaxTimeSeconds: 2, Clock: u.clk})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -471,14 +472,14 @@ func TestNetcommConnectBounded(t *testing.T) {
 					done <- u.call(t, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: f.id, Breadcrumb: bc(9)})
 				}()
 				<-u.radio.entered
-				time.Sleep(2*time.Second - time.Nanosecond)
+				u.clk.Advance(2*time.Second - time.Nanosecond)
 				synctest.Wait()
 				select {
 				case got := <-done:
 					t.Fatalf("answered %s before ConnectMaxTimeSeconds", got)
 				default:
 				}
-				time.Sleep(time.Nanosecond)
+				u.clk.Advance(time.Nanosecond)
 				synctest.Wait()
 				select {
 				case got := <-done:

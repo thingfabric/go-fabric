@@ -66,7 +66,7 @@ const featureReset = uint32(dwa.FeatureReset)
 // status the error names (a contract.StatusError or an im.StatusCodeError),
 // FAILURE for any other, and changes nothing. A nil Delegate accepts every
 // command, as
-// chip's default implementation does (Delegate.h:63, :82).
+// chip's default implementation does (Delegate.h:63, Delegate.h:82).
 //
 // The server asks it one command at a time: a second Reset or
 // ModifyEnabledAlarms waits until the first one's call returned and its

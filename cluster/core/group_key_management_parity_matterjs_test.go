@@ -230,7 +230,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:437-448
 // at effbe2151), and the checks read the key set so disabled (:450-497),
 // before the budget (:512-519). A disabled first slot is INVALID_COMMAND
-// ("EpochKey0 and EpochStartTime0 must be set", :461-463) and stores
+// (its key or its start time is missing, :461-463) and stores
 // nothing; a disabled slot 1 or 2 is an absent slot, so a null key beside
 // it is accepted and a slot 2 that needs slot 1 is refused. The order is
 // that of matter.js's handler and unit test, which pass the raw sentinel;
@@ -266,8 +266,8 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 		gks := validCoreKeySet(7)
 		gks.EpochStartTime0 = max64
 		_, err = gkm.MatterInvoke(ctx, 0x00, keySetWrite(gks))
-		if gkmStatus(t, err) != contract.StatusInvalidCommand || !strings.Contains(err.Error(), "EpochKey0 and EpochStartTime0 must be set") {
-			t.Fatalf("KeySetWrite: %v, want INVALID_COMMAND \"EpochKey0 and EpochStartTime0 must be set\"", err)
+		if gkmStatus(t, err) != contract.StatusInvalidCommand || !strings.Contains(err.Error(), "EpochKey0 or EpochStartTime0 is missing") {
+			t.Fatalf("KeySetWrite: %v, want INVALID_COMMAND \"EpochKey0 or EpochStartTime0 is missing\"", err)
 		}
 		if _, err := fs.GetGroupKeySet(context.Background(), 1, 7); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
 			t.Fatalf("GetGroupKeySet after the refusal: %v, want ErrGroupKeySetNotFound", err)

@@ -32,10 +32,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// ICDFastPollingInterval is the MRP backoff addend of a node operating as an
-// ICD: an ICD in active mode polls for the acknowledgement only at its
-// fast-poll cadence, so the sender pads its retransmission backoff by one
-// such interval (Core §4.12.2.1). Mirrors matter.js
+// ICDFastPollingInterval is what an ICD adds to its MRP backoff. Awake, it
+// looks for the acknowledgement only once per fast poll, so a retransmission
+// waits one poll longer (Core §4.12.2.1). Mirrors matter.js
 // IcdManagementServer.ts:53 (ICD_FAST_POLLING_INTERVAL).
 const ICDFastPollingInterval = 200 * time.Millisecond
 
@@ -176,7 +175,7 @@ func (c ICDManagementConfig) Validate() error {
 	if c.has(icddef.FeatureUserActiveModeTrigger) && c.UserActiveModeTriggerInstruction == "" {
 		for _, h := range instructionRequiredTriggerHints {
 			if c.UserActiveModeTriggerHint&h.bit != 0 {
-				fail("UserActiveModeTriggerHint.%s requires a non-empty UserActiveModeTriggerInstruction", h.name)
+				fail("UserActiveModeTriggerHint.%s says nothing without a UserActiveModeTriggerInstruction", h.name)
 				break
 			}
 		}
@@ -193,7 +192,7 @@ type ICDModeEvent uint8
 
 // The three events.
 const (
-	// ICDActiveModeEntered: the initial power-up or an idle→active wake,
+	// ICDActiveModeEntered: power-up, or a wake from idle,
 	// where a CIP ICD sends its Check-Ins.
 	ICDActiveModeEntered ICDModeEvent = iota
 	// ICDIdleModeEntered: the device went idle.
@@ -482,7 +481,7 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 	existing := s.counter
 	s.mu.Unlock()
 	if existing != nil {
-		return existing, nil // online re-fires across stop/start: once only (:259-260)
+		return existing, nil // online re-fires across stop/start: once only (IcdManagementServer.ts:259-260)
 	}
 	var persisted uint32
 	if st := s.cfg.Store; st != nil {
@@ -546,8 +545,8 @@ func (s *ICDManagement) coverCounter(ctx context.Context, counter *icd.Counter, 
 	return last-s.counterSaved <= icd.BootBump // uint32 arithmetic: the counter wraps (Core §4.6.3)
 }
 
-// loadClients reads the persisted registrations and prunes the keys of
-// fabrics that no longer exist, so a stale ICDToken is never replayed
+// loadClients reads the persisted registrations. Those of a removed fabric go,
+// key included: nothing is ever sent with their ICDToken
 // (IcdManagementServer.ts:311-326).
 func (s *ICDManagement) loadClients(ctx context.Context) ([]icdClient, error) {
 	st := s.cfg.Store
@@ -630,14 +629,14 @@ func (s *ICDManagement) Registrations(fabricIndex datatype.FabricIndex) []icd.Re
 // inactive observer).
 func (s *ICDManagement) NoteActivity() { s.mode.NoteActivity() }
 
-// RequestActiveMode wakes the device for a full active window — the
-// idle→active transition at which a CIP ICD sends its Check-Ins. A no-op
-// while stopped. Mirrors IcdManagementServer.ts:632-634.
+// RequestActiveMode wakes the device, which then stays active for
+// ActiveModeDuration; at such a wake a CIP ICD sends its Check-Ins. Nothing
+// happens while stopped. Mirrors IcdManagementServer.ts:632-634.
 func (s *ICDManagement) RequestActiveMode() {
 	s.mode.RequestActive(time.Duration(s.cfg.ActiveModeDuration) * time.Millisecond)
 }
 
-// TriggerUserActiveMode is the device-physical User Active Mode Trigger:
+// TriggerUserActiveMode is what the user does on the device to wake it (UAT):
 // every client's back-off resets and the device wakes. UAT has no Matter
 // command. Mirrors IcdManagementServer.ts:642-645.
 func (s *ICDManagement) TriggerUserActiveMode() {
@@ -682,7 +681,7 @@ func (s *ICDManagement) SetOperatingMode(ctx context.Context, mode icddef.Operat
 	if !s.cfg.has(icddef.FeatureDynamicSitLitSupport) {
 		if mode != s.registrationModeLocked() {
 			s.mu.Unlock()
-			return fmt.Errorf("%w: without DynamicSitLitSupport the operating mode follows registration state and cannot be forced", ErrICDOperatingMode)
+			return fmt.Errorf("%w: the operating mode follows the registrations, only DynamicSitLitSupport lets a host set it", ErrICDOperatingMode)
 		}
 	} else {
 		s.forced = &mode
@@ -794,16 +793,16 @@ func (s *ICDManagement) activeEntered() {
 }
 
 // takeCheckIns takes the counter's steps for the Check-Ins of a wake
-// ([ICDManagement.dueCheckIns]) and returns what sends them, in the
+// ([ICDManagement.dueCheckIns], [ICDManagement.stepCounter]) and returns what sends them, in the
 // background; while a pass is still sending, a wake has none. So the message
 // that woke the device is served with the new ICDCounter: connectedhomeip wakes, and advances
 // the counter, before it hands the message on
-// (src/messaging/ExchangeContext.cpp:600, :624 and
-// src/app/icd/server/ICDManager.cpp:716-728, :551-554, :227-235 at 043d5633),
+// (src/messaging/ExchangeContext.cpp:600, ExchangeContext.cpp:624 and
+// src/app/icd/server/ICDManager.cpp:716-728, ICDManager.cpp:551-554, ICDManager.cpp:227-235 at 043d5633),
 // matter.js as the message's activity begins
 // (packages/node/src/node/server/InteractionServer.ts:259,
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:300-304,
-// :404-439 at effbe2151). The store and the network are the pass's: the wake
+// IcdManagementServer.ts:404-439 at effbe2151). The store and the network are the pass's: the wake
 // runs on the receive path.
 //
 // The pass is counted work of the host (internal/inflight), from where it
@@ -821,12 +820,13 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 	s.mu.Unlock()
 	var due []icd.CheckInRequest
 	if started && send != nil && counter != nil {
-		due = s.dueCheckIns(counter)
+		due = s.dueCheckIns()
 	}
 	if len(due) == 0 {
 		s.sending.Store(false)
 		return none
 	}
+	stepped := s.stepCounter(counter, due, false)
 	return func() {
 		s.mu.Lock()
 		if !s.started {
@@ -843,16 +843,15 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 			defer s.passes.Done()
 			defer g.Leave(inflight.ICDCheckIns)
 			defer s.sending.Store(false)
-			s.sendCheckIns(ctx, send, counter, due)
+			s.sendCheckIns(ctx, send, counter, due, stepped)
 		}()
 	}
 }
 
 // dueCheckIns is the Check-Ins of a wake: one for each Permanent registration
 // whose monitored subject has no active subscription and whose back-off lets
-// it, each with a step of the counter, taken here at once. It neither stores
-// nor sends.
-func (s *ICDManagement) dueCheckIns(counter *icd.Counter) []icd.CheckInRequest {
+// it.
+func (s *ICDManagement) dueCheckIns() []icd.CheckInRequest {
 	s.mu.Lock()
 	subjects := s.subjects
 	fabrics := slices.Sorted(maps.Keys(s.fabrics))
@@ -883,23 +882,47 @@ func (s *ICDManagement) dueCheckIns(counter *icd.Counter) []icd.CheckInRequest {
 			}
 		}
 	}
-	if len(due) == 0 {
-		return nil
+	return due
+}
+
+// stepCounter takes a step of the counter for each of due, all at once, and
+// reports whether it did. It neither stores nor sends. Without stored — the
+// store has just taken the counter — it takes none that would lead the counter
+// past the value a restart begins with ([icd.BootBump] past the stored one), so
+// a store that keeps refusing cannot make a value that was served, or handed to
+// a registering client, one a restarted device falls behind.
+func (s *ICDManagement) stepCounter(counter *icd.Counter, due []icd.CheckInRequest, stored bool) bool {
+	n := uint32(len(due)) //nolint:gosec // a registration each
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !stored && counter.Value()+n-s.counterSaved > icd.BootBump { // uint32 arithmetic, as in coverCounter
+		return false
 	}
-	first := counter.Reserve(uint32(len(due))) //nolint:gosec // a registration each
+	first := counter.Reserve(n)
 	for i := range due {
 		due[i].Counter = first + uint32(i) //nolint:gosec // as above
 	}
 	s.dataVersion.Bump()
-	return due
+	return true
 }
 
 // sendCheckIns sends the Check-Ins of due once their counters are safe to use
 // ([ICDManagement.coverCounter]); otherwise none goes out, and the steps they
-// took are left unused. A failed send is logged, never returned. A stopped
+// took are left unused. Those the wake took no steps for (stepped is false) take
+// them here, once the store has the counter. A failed send is logged, never returned. A stopped
 // server sends nothing more and writes no counter (R2-C2-conc-1005).
-func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest) {
-	if ctx.Err() != nil || !s.coverCounter(ctx, counter, due[len(due)-1].Counter) {
+func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest, stepped bool) {
+	if ctx.Err() != nil {
+		return
+	}
+	if !stepped {
+		if err := s.saveCounter(ctx, counter); err != nil {
+			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
+			return
+		}
+		s.stepCounter(counter, due, true)
+	}
+	if !s.coverCounter(ctx, counter, due[len(due)-1].Counter) {
 		return
 	}
 	for _, req := range due {
@@ -1166,7 +1189,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 			}
 		}
 		if taken >= int(s.cfg.ClientsSupportedPerFabric) {
-			return none, spec.Errorf(contract.StatusResourceExhausted, "core: ICD client slots exhausted for fabric")
+			return none, spec.Errorf(contract.StatusResourceExhausted, "core: the fabric has no ICD client slot left")
 		}
 		at, next = len(next), append(next, entry)
 	} else if err := assertMayModify(ctx, next[at].key, req.VerificationKey); err != nil {

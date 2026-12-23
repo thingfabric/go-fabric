@@ -200,10 +200,11 @@ func TestCertificatesExtensionEdgesParityMatterJS(t *testing.T) {
 	rcac := certificatesExternalDER(t, "RCAC")
 	// basicConstraints (2.5.29.19) marked critical, no value.
 	valueless := certificatesHex(t, "3008"+"0603551d13"+"0101ff")
-	if _, err := DecodeDER(certificatesWithExtension(t, rcac, valueless)); err == nil || !strings.Contains(err.Error(), "missing its value octet string") {
+	if _, err := DecodeDER(certificatesWithExtension(t, rcac, valueless)); err == nil || !strings.Contains(err.Error(), "has no value") {
 		t.Errorf("valueless recognised extension: err = %v", err)
 	}
-	// OID 2.5.29.99 is not one we read; 0xff is not a DER tag.
+	// Nothing here looks into 2.5.29.99, so that its value is no DER does not
+	// matter.
 	opaque := certificatesHex(t, "300a"+"0603551d63"+"0403ffffff")
 	c, err := DecodeDER(certificatesWithExtension(t, rcac, opaque))
 	if err != nil || !c.Subject.Has(DNRCACID) || !c.Extensions.BasicConstraintsIsCA {

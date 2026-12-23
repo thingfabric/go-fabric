@@ -1758,44 +1758,36 @@ when Actions or another optional cluster lands.
 - Dirty-marking: matter.js `Set<AttributeKey>` ↔ Go
   `map[paramset.Path]struct{}` with `sync.Mutex`.
 
-**L10-D09 — Randomisation window absent (PFAD-ASYMMETRIE, by-design):**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:282` adds
-`subscriptionRandomizationWindow * Math.random()` to the heartbeat send
-interval to distribute publisher traffic across subscriptions sharing one
-JS event loop. chip `src/app/ReadHandler.cpp:769-809` applies NO such
-randomisation — it uses the negotiated MaxInterval directly. go-fabric
-follows the chip model: subscriptions are created at different wall-clock
-offsets so their `lastReport` stamps already diverge organically, providing
-natural phase scatter without explicit randomisation. The omission is
-unobservable by Apple Home or chip-tool. Code: `im/subscription/subscription.go`
-`sendIntervalLocked()` comment.
+**L10-D09 — No random part in the granted MaxInterval (by design):**
+matter.js adds a random part of its randomisation window, 10 s by default, to the
+MaxInterval it grants, so that devices powered on together do not all report at
+the same instant; its send interval follows from that value
+(`packages/node/src/node/server/ServerSubscription.ts:329-346` at effbe2151, the
+term at :341, the reason at :93-97, the send interval at :273-296).
+connectedhomeip's negotiation has no such term (`src/app/ReadHandler.cpp:761-803`
+at 043d5633). go-fabric grants no addition either: the MaxInterval never exceeds
+the requested ceiling, unless the floor, the 2 s minimum or an ICD's idle mode
+duration raises it, and the send
+interval follows from it. The subscriber sees a MaxInterval up to 10 s below the
+one matter.js would grant. Code: `im/subscription/manager.go` `Subscribe()`,
+`im/subscription/subscription.go` `sendIntervalLocked()`.
 
-**L10-D10 — MaxInterval publisher selection semantics (chip alignment, no drift):**
-Matter §8.5.3.2 requires the SubscribeResponse MaxInterval ≤ requested
-MaxInterval. chip `src/app/ReadHandler.cpp:769-809` (non-ICD path) accepts
-the subscriber's MaxInterval and bounds it by `kSubscriptionMaxIntervalPublisherLimit`
-(3600 s). matter.js `packages/node/src/node/server/ServerSubscription.ts:269-282`
-additionally lifts by `minIntervalFloor`. go-fabric clamps `maxCeil` down to
-`cfg.MaxIntervalCeilingSeconds` (default 3600 s) and `minFloor` up to
-`cfg.MinIntervalFloorSeconds` (default 0: the requested floor, as matter.js
-keeps it — a default of 1 s once delayed TC-CC-2.2's RemainingTime report
-past its tolerance); the post-clamp inversion check
-(`ErrCadenceInvertedAfterClamp`) rejects inverted cadences — equivalent to
-matter.js's lower-bound guarantee. The advertised MaxInterval in SubscribeResponse
-satisfies §8.5.3.2. Classified as ✓ (chip-aligned, no code change needed).
-Code: `im/subscription/manager.go` `Subscribe()` comment.
+**L10-D10 — The publisher's longest MaxInterval:** recorded under
+BD-Matter-Subscription-DefaultMaxInterval. Beside it: the floor is the requested
+one (`cfg.MinIntervalFloorSeconds` is 0 by default, as matter.js keeps the
+request's; a default of 1 s once delayed TC-CC-2.2's RemainingTime report past its
+tolerance), and a configuration whose floor exceeds the granted maximum refuses the
+request (`ErrCadenceInvertedAfterClamp`).
 
-**L10-D11 — Shared engine ticker vs. matter.js per-subscription timer (PFAD-ASYMMETRIE, by-design):**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:191` gives each
-ServerSubscription its own `Time.getTimer(sendInterval, callback)`. chip uses
-per-ReadHandler state in the IM engine. go-fabric uses one shared ticker at
-`cfg.TickInterval` (default 250 ms) that iterates all subscriptions and rests
-between the ticks at which none has anything due (`internal/restticker`). A
-subscription can fire up to 250 ms early compared to a strict per-timer model —
-unobservable by any Matter commissioner because it falls within the spec window
-and the MinIntervalFloor gate prevents over-reporting. The shared ticker is the
-idiomatic Go approach; per-subscription goroutines would create O(N) timers
-unnecessarily. Code: `im/subscription/engine.go` `run()` comment.
+**L10-D11 — One engine ticker instead of a timer per subscription (by design):**
+matter.js runs timers of each subscription's own
+(`packages/node/src/node/server/ServerSubscription.ts:197-202`, :473-476, :485-488
+at effbe2151). go-fabric walks all subscriptions on one ticker (`TickInterval`,
+250 ms by default) that rests until something is due (`internal/restticker`): a
+report goes at its due instant or up to one tick interval after it, never before.
+A keep-alive is therefore up to 250 ms later than a timer of its own would send it,
+which the distance of the send interval to the granted MaxInterval covers. Code:
+`im/subscription/engine.go` `run()`.
 
 ### Systematic Parity Run #02 — Closed Drift Items (2026-05-12)
 
@@ -1827,24 +1819,8 @@ does not request the attribute when the event is present. The matter.js spec-sam
 gendiagAttrBootReason: return nil, false`). By-design for v1.1; implement if a
 future Matter-certification test (PICS DT.S.A0004) requires it.
 
-**L10-D09 — Randomisation window absent in sendIntervalLocked (by-design).**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:282` incorporates
-`subscriptionRandomizationWindow * Math.random()` in the heartbeat interval. chip
-uses the negotiated max directly (no randomisation). go-fabric mirrors chip:
-`im/subscription/subscription.go:129-161` computes from
-`MaxIntervalCeiling` without randomisation. In Go, each subscription goroutine is
-independent so the TS-runtime jitter concern (multiple subscriptions sharing one
-event loop) does not apply. No commissioner correctness impact.
-
-**L10-D11 — Shared engine ticker vs. per-subscription timer (by-design).**
-matter.js `packages/node/src/node/server/ServerSubscription.ts:191` owns an
-independent `Time.getTimer(sendInterval, callback)` per subscription. chip has
-per-ReadHandler state machines. go-fabric uses a shared 250 ms engine ticker in
-`im/subscription/engine.go` (`Manager.run`) for all subscriptions, which rests
-until the first one has something due.
-Per-subscription goroutines would create O(N_subscriptions) goroutines with no
-functional advantage for a bridge with O(10) concurrent subscribers. Granularity
-is 250 ms vs. per-subscription precision — practically irrelevant.
+**L10-D09, L10-D11** — the granted MaxInterval without a random part, and the one
+engine ticker: stated above, under *L10 — Subscribe lifecycle*.
 
 **L4-D07 — Lenient timedFlag=false + pending TimedRequest (by-design).**
 chip `src/app/WriteHandler.cpp:669-673` rejects with `TimedRequestMismatch` when a
@@ -2034,7 +2010,7 @@ implementation wave.
 
 ### BD-Matter-PASE-EstablishedSessionGate — withdrawn: no new PASE exchange is accepted while a PASE session exists that is not closing
 
-**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `operational.Manager.PASESessionIDs`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
+**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `SessionRegistry.Sessions`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
 
 ---
 
@@ -5830,20 +5806,23 @@ implementation (brief CA).
 
 ### BD-Matter-Subscription-DefaultMaxInterval — the publisher grants up to one hour by default, where matter.js's internal default is three minutes
 
-matter.js caps a subscription's MaxInterval at `MAX_INTERVAL_PUBLISHER_LIMIT`
-(one hour, `packages/node/src/node/server/ServerSubscription.ts:71` at
-`862ad75f`) but applies `INTERNAL_INTERVAL_PUBLISHER_LIMIT` of three
-minutes by default (`:72`), with the reasoning at `:61-70`: after a
-reboot a controller may take the whole interval to notice, and chip-tool
-does not choose its own; a host that wants the specification's hour sets
-`subscriptionOptions.maxInterval`. The module grants up to
-`subscription.DefaultMaxIntervalCeilingSeconds = 3600`
-(`im/subscription/manager.go`) and a host lowers it
-through `node.Config.Limits.SubscriptionMaxInterval` (brief CC).
-Reasoning: the ceiling is the specification's, a shorter default is a
-product choice the host makes per deployment (a battery device wants
-the hour, a mains bridge may want minutes), and the knob is on the
-facade with the matter.js reasoning in its doc comment.
+matter.js grants at most its publisher maximum, three minutes by default
+(`INTERNAL_INTERVAL_PUBLISHER_LIMIT`,
+`packages/node/src/node/server/ServerSubscription.ts:71`, :109 at effbe2151),
+raised to the subscriber's floor and to its 2 s minimum, plus the random part of
+L10-D09, and never more than one hour (`MAX_INTERVAL_PUBLISHER_LIMIT`, :70,
+:329-346). Its reason is at :60-69: after a reboot a controller may take the whole
+interval to notice, and chip-tool does not choose its own; a host that wants the
+specification's hour sets `subscriptionOptions.maxInterval`. For a requested
+ceiling above three minutes matter.js so grants 190 s at most, unless the
+subscriber's floor is higher. The module grants
+the requested ceiling up to `subscription.DefaultMaxIntervalCeilingSeconds = 3600`
+(`im/subscription/manager.go`), raised to the floor and to 2 s, and a host lowers
+the limit through `node.Config.Limits.SubscriptionMaxInterval` (brief CC).
+Reasoning: the ceiling is the specification's, a shorter default is a product
+choice the host makes per deployment (a battery device wants the hour, a mains
+bridge may want minutes), and the knob is on the facade with the matter.js
+reasoning in its doc comment.
 
 Review II, phase 6a (R2-P6-par-0705): the 3600 s is not connectedhomeip's cap on its usual path. chip takes the subscriber's ceiling as it is and refuses only `min > max` (`src/app/ReadHandler.cpp:761-765` at `6170af84`); `kSubscriptionMaxIntervalPublisherLimit` enters only through `GetPublisherSelectedIntervalLimit` (`:42-52`), used as `std::max(…, mMaxInterval)` at `:780` inside the `#if CHIP_CONFIG_ENABLE_ICD_SERVER` block (`:767-803`). Whether an application's `OnSubscriptionRequested` (`:805-812`) caps it was not read; in both builds an application's `SetMaxReportingInterval` accepts at most the larger of that limit and the subscriber's ceiling (`src/app/ReadHandler.h:323-327`, `:325`). The non-ICD path has no cap for the request (`ReadHandler.cpp:761-765`). The ceiling is this module's.
 
@@ -6048,6 +6027,10 @@ activity counter whose close is observable without the counted-work seam
 of the test site; noting on receipt extends the window earlier by at most
 one exchange, never shorter, so a controller's follow-up still finds the
 device awake.
+
+### BD-Matter-ICD-CheckInStepsTakenAtOnce — a wake's Check-Ins take their counter steps together, before the waking message, and are stored once
+
+matter.js steps the ICDCounter once per client, as the argument of a send it awaits, and stores each step (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:433-439`, `:544-546` at `effbe2151`): the message that wakes the device can be served while the counter still steps. connectedhomeip advances it once per wake, whatever the number of clients, before the message goes on (`src/app/icd/server/ICDManager.cpp:226-235`, `:551-554`, `src/messaging/ExchangeContext.cpp:600`, `:624` at `043d5633`). This module takes one step per client, as matter.js does, but all of them as the wake begins and before the first send, and writes the store once per pass (`cluster/core:ICDManagement.stepCounter`, `coverCounter`). So the waking message reads the counter the pass ends with, each Check-In has a value of its own, and the receive path waits for no store. No Check-In goes out before the store has its value or a restart is sure to skip it, and with a store that keeps refusing the counter stays within the 1000 a restart skips (`stepCounter`); there the wake takes no step until a write succeeds. Pinned by `cluster/core:TestICDWakeStepsTheCounterBeforeTheMessage` and `TestICDCounterStaysWhereARestartResumes`.
 
 ### BD-Matter-ICD-FakeClockSingleReading — the fake clock has one reading, so matter.js's separate wall-clock steps are not ported
 
@@ -8525,25 +8508,13 @@ overwritten (R2-P0-rv-B08); the Ke the bridge's adapter hands to a host's
 `bridge.PaseSessionEstablished` callback — the slice is the callback's to
 overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
-the port states no rule that a store does not keep the slice. **The device
-side's gap:** the bridge's PASE adapter does not close its verifier.
-`PaseAdapter.consumePake3` takes the copy `SharedSecret` returns and sets
-its field to nil, as the adapter's other sites that drop a verifier do
-(`bridge/handlers.go`), so the verifier's own Ke — and KcA and Ke of a
-handshake that was given up — still goes to the collector there. A `Close`
-at those sites is not a line each: `NewPaseAdapter` hands the same verifier
-out for every Pake1 ("the verifier is reused for every Pake1 the adapter
-sees"), and a closed verifier answers the next one with its state error.
-Who owns and ends the verifier a factory returns is a contract decision,
-open for phase 5 of review II together with the two contract sentences
-W1-sec-05 would need — that the callback of `bridge.PaseSessionEstablished`
-overwrites its slice, and that a store does not keep the slice
-`store.Port.UpsertResumption` is handed. The CASE adapter clears its copy
+the port states no rule that a store does not keep the slice. The
+bridge's PASE adapter closes the verifier its factory made at every end of a
+pairing it sees (`bridge/handlers.go`, `endHandshakeLocked`), and at the
+latest when its provider lets it go. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
-that installs no session, a resume or Sigma3 whose `SetOnEstablished`
-callback refuses it, a Sigma3 with no callback, and one handed to the
-deprecated `CaseSessionEstablished` callback, which receives only the keys
-and the peer session id; a value a host's `SetOnEstablished` callback
+that installs no session, a resume or Sigma3 whose `CaseConfig.OnEstablished`
+refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
@@ -9680,15 +9651,13 @@ decisions 638, 643): the session the node installs is the value the
 handshake step that established it returns — keys, session ids, peer node
 id, CATs, fabric and the resumption record's secret and id
 (`sigma.Established`, built under the responder's lock in that step;
-`bridge.CaseAdapter.SetOnEstablished`) — and nothing is read back off the
+`bridge.CaseConfig.OnEstablished`) — and nothing is read back off the
 responder after the step. matter.js creates the secure session from the
 handshake's own values in one call: `createSecureSession({…})` at
 `CaseServer.ts:177-190` (resumption) and `:314-327` (Sigma3) at `db91886c`,
 every value a local of the handshake (`cx.resumptionRecord` `:155`,
 `responderSessionId` `:175`, `cx.peerSessionId` `:182` / `:319`, the NOC
-subject `:298-301`; fable-diff-h1 §2). The deprecated
-`CaseAdapter.SnapshotResponder` read-back keeps the hazard for a host that
-still uses it (decision 643: no step lock). Pinned by
+subject `:298-301`; fable-diff-h1 §2). Pinned by
 `bridge:TestCaseEstablishedIsTheStepsOwnSession`,
 `TestResumeAwaitsItsOwnInstalledSession`,
 `TestSigma3WithoutStepValueIsNoEstablishment` and

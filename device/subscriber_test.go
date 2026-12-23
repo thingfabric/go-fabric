@@ -32,11 +32,10 @@ type reportSpy struct {
 	calls [][]im.ConcreteAttributePath
 }
 
-func (s *reportSpy) send(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+func (s *reportSpy) send(_ context.Context, _ *subscription.Subscription, r subscription.Report) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls = append(s.calls, r.Paths)
-	return subscription.Sent
 }
 
 func (s *reportSpy) reported() []im.ConcreteAttributePath {

@@ -535,7 +535,7 @@ func (g *Groupcast) requireAdmin(ctx context.Context) error {
 	ep := g.endpoint
 	g.mu.RUnlock()
 	if !im.AuthorityAt(ctx, ep, GroupcastClusterID, datatype.PrivilegeAdminister).IsSuccess() {
-		return groupcastErr(contract.StatusUnsupportedAccess, "Admin privilege required for key or ACL operations")
+		return groupcastErr(contract.StatusUnsupportedAccess, "a key or an auxiliary ACL takes the Administer privilege")
 	}
 	return nil
 }
@@ -598,7 +598,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 		}
 	}
 	if !inTable && len(joinTarget(req, existing.Endpoints)) > 0 && len(table) >= g.groups.MaxGroupsPerFabric() {
-		return groupcastErr(contract.StatusResourceExhausted, "Too many groups for fabric %d, maximum is %d", fabric, g.groups.MaxGroupsPerFabric())
+		return groupcastErr(contract.StatusResourceExhausted, "fabric %d has no room for another group, it takes %d", fabric, g.groups.MaxGroupsPerFabric())
 	}
 	if err := g.gkm.checkGroupKeyMapping(ctx, fabric, req.GroupID, req.KeySetID); err != nil {
 		return err
@@ -812,8 +812,8 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 	return LeaveGroupResponse{GroupID: req.GroupID, Endpoints: removed}, nil
 }
 
-// leave withdraws the requested endpoints, or all of them, from one group.
-// Without an endpoint list the group is removed with its binding and its
+// leave takes endpoints out of one group. Without an endpoint list all go,
+// and the group is removed with its binding and its
 // properties; a list that removes the last endpoint keeps the group as a
 // sender-only member (the Sender feature's kKeepGroupIfEmpty). Mirrors
 // matter.js GroupcastServer #leave (GroupcastServer.ts:378-419 at
@@ -1009,8 +1009,8 @@ func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.Fabr
 // (GroupMessageEvent.ResultFor), and without its group id. The
 // destination address is derived from the group id — the datagram's own
 // is not available — and the fabric that owns it: the fabric under test
-// for an authenticated message or a plain header's id, the fabric whose
-// candidate key authenticated the id of a rejected one. It is that
+// for an authenticated message or a plain header's id; for a rejected one
+// whose id a candidate key authenticated, that key's fabric. It is that
 // fabric's address for the group when its group table holds endpoints
 // for the group (the address the node joined), the shared IANA address
 // otherwise — also for a fabric that is gone. Mirrors matter.js

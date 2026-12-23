@@ -226,9 +226,6 @@ func (h *commissioningHost) settleAcceptor(window *bridge.CommissioningWindow) (
 	h.opening = slices.DeleteFunc(h.opening, func(p *windowPASE) bool { return p == own })
 	if !st.Open {
 		basicClosed = prev.isBasic() || own.isBasic()
-		if own != nil && own != prev {
-			own.provider.Stop()
-		}
 		own = nil
 	}
 	h.active = own
@@ -263,9 +260,6 @@ func (h *commissioningHost) settleAcceptor(window *bridge.CommissioningWindow) (
 		if !st.Open {
 			h.salts.end()
 		}
-	}
-	if prev != nil && prev != own {
-		prev.provider.Stop()
 	}
 	return basicClosed
 }
@@ -434,7 +428,6 @@ func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierCo
 		defer h.installMu.Unlock()
 		if i := slices.Index(h.opening, b); i >= 0 {
 			h.opening = slices.Delete(h.opening, i, i+1)
-			b.provider.Stop()
 		}
 	}()
 	return bridgeseam.Of(h.br).OpenOwnWindow(ctx, timeout, b.generation.Store)
@@ -672,20 +665,16 @@ func (h *commissioningHost) InstallVerifier(generation uint64, verifier []byte, 
 	}
 	p := &windowPASE{provider: h.newWindowProvider(vc, iterations, salt)}
 	p.generation.Store(generation)
-	if h.active != nil {
-		h.active.provider.Stop()
-	}
 	h.active = p
 	h.setAcceptor(p.provider)
 	h.logger.Info("pase.window.verifier_installed", slog.Int("iterations", int(iterations)))
 	return func() { h.logger.Info("pase.window.verifier_restored") }, nil
 }
 
-// newWindowProvider is a running PASE acceptor over vc for one window: the
-// one an administrator's verifier (InstallVerifier) and
-// [Node.OpenBasicWindow]'s credentials get. installMu is held, and the node
-// has not stopped: none starts its reaper on a stopped node (review II,
-// R2-P2-stop-02).
+// newWindowProvider is a PASE acceptor over vc for one window: the one an
+// administrator's verifier (InstallVerifier) and [Node.OpenBasicWindow]'s
+// credentials get. The pairings it takes end when another acceptor takes its
+// place ([commissioningHost.setAcceptor]) and when the node stops.
 func (h *commissioningHost) newWindowProvider(vc *spake2.VerifierContext, iterations uint32, salt []byte) *bridge.PerExchangePaseProvider {
 	provider := bridge.NewPerExchangePaseProvider(func() *bridge.PaseAdapter {
 		adapter, err := buildPaseAdapterFromContext(h.life, h.sessions, h.root, vc, salt, int(iterations), h.responderParams)
@@ -696,25 +685,19 @@ func (h *commissioningHost) newWindowProvider(vc *spake2.VerifierContext, iterat
 		return adapter
 	})
 	provider.SetClock(h.br.Clock())
-	// On the node's lifetime: a provider no transition stops ends with the
-	// node.
-	provider.StartReaper(h.life, handshakeReapInterval, handshakeAdapterTTL)
 	return provider
 }
 
-// stop ends the window providers still running at shutdown; no verifier is
-// installed afterwards.
+// stop ends the pairing in progress at shutdown; no verifier is installed
+// afterwards.
 func (h *commissioningHost) stop() {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
 	h.stopped = true
-	for _, p := range h.opening {
-		p.provider.Stop()
-	}
 	h.opening = nil
-	if h.active != nil {
-		h.active.provider.Stop()
-		h.active = nil
+	h.active = nil
+	if h.acceptor != nil {
+		h.acceptor.Reset()
 	}
 }
 

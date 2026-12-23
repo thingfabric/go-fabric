@@ -7,7 +7,6 @@
   {"file":"bridge/interaction_protocol_parity_matterjs_test.go","noFile":3},
   {"file":"bridge/is1_write_bound_parity_matterjs_test.go","noFile":1},
   {"file":"bridge/log_redact_test.go","noFile":1},
-  {"file":"bridge/subscribe_encryption_test.go","noFile":1},
   {"file":"client/exchange/exchange.go","noFile":15,"beyondEnd":1},
   {"file":"client/exchange/manager.go","beyondEnd":1},
   {"file":"client/exchange/parity_matterjs_test.go","noFile":2},
@@ -131,8 +130,12 @@
   {"file":"node/sessions_parity_matterjs_test.go","noFile":1},
   {"file":"node/tls.go","noFile":1},
   {"file":"node/webrtc_requestor_acl.go","noFile":3},
+  {"file":"secure/attestation/product_test.go","noFile":6},
+  {"file":"secure/channel/group.go","noFile":12},
   {"file":"secure/mattercert/decode.go","beyondEnd":1},
   {"file":"secure/mattercert/verify.go","beyondEnd":2},
   {"file":"secure/mattercert/vvsc_parity_matterjs_test.go","noFile":2},
-  {"file":"secure/operational/peer_loss_registration_parity_matterjs_test.go","noFile":1}
+  {"file":"secure/operational/peer_loss_registration_parity_matterjs_test.go","noFile":1},
+  {"file":"secure/setup/decode.go","noFile":5,"beyondEnd":4},
+  {"file":"secure/setup/decode_test.go","noFile":31}
 ]

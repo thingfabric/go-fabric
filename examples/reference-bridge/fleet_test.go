@@ -438,11 +438,9 @@ func TestButtonPressWiringThroughTheDeviceLayer(t *testing.T) {
 // pathsSender is a [subscription.ReportSender] that hands the attribute
 // paths of a report, and the keep-alive, to report.
 func pathsSender(report func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath)) subscription.ReportSender {
-	return func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
-		if len(r.Paths) == 0 && !r.KeepAlive {
-			return subscription.NothingForSubscriber
+	return func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
+		if len(r.Paths) > 0 || r.KeepAlive {
+			report(ctx, sub, r.Paths)
 		}
-		report(ctx, sub, r.Paths)
-		return subscription.Sent
 	}
 }

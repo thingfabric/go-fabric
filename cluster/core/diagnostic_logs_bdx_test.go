@@ -22,8 +22,7 @@ import (
 )
 
 // The DiagnosticLogs BDX tests follow chip's diagnostic-logs-server at the
-// harness pin 043d5633 (DLC = DiagnosticLogsCluster.cpp, BDLP =
-// BDXDiagnosticLogsProvider.cpp).
+// harness pin 043d5633.
 
 // dlPipe is one end of an in-memory exchange.
 type dlPipe struct {
@@ -103,7 +102,7 @@ func (o *dlOpener) receive(t *testing.T, refuse bool) (*bytes.Buffer, chan error
 		// gap a test leaves between the SendAccept and the blocks (the
 		// response held back until after.Run) never times it out on a
 		// loaded machine, as 5 s could.
-		_, err := bdx.Serve(context.Background(), bdx.NewMessenger(p, time.Hour), bdx.ServeOptions{
+		_, err := bdx.Serve(context.Background(), bdx.NewMessenger(p, nil, time.Hour), bdx.ServeOptions{
 			InitType: bdx.MessageSendInit, Init: init, TransferFileDesignator: bdx.FileDesignator(init.FileDesignator),
 			Sink: &bufSink{buf: buf},
 		})
@@ -195,8 +194,8 @@ func dlStatusOf(t *testing.T, err error) contract.Status {
 }
 
 // TestDiagLogsBDX_RequestRules: BDX without a designator is
-// InvalidCommand, one over 32 characters ConstraintError (DLC:121-125); an
-// intent or protocol outside its enum InvalidCommand (DLC:194-197).
+// InvalidCommand, one over 32 characters ConstraintError (DiagnosticLogsCluster.cpp:121-125); an
+// intent or protocol outside its enum InvalidCommand (DiagnosticLogsCluster.cpp:194-197).
 func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: bytes.Repeat([]byte{1}, 5000)}}))
@@ -217,10 +216,10 @@ func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	}
 }
 
-// TestDiagLogsBDX_WithoutTransfer: no collector is NoLogs (DLC:126-131),
-// no logs NoLogs (:133-135), logs that fit the response Exhausted with the
-// content and no BDX session (:137-140), and a node without BDX the newest
-// 1024 bytes, Exhausted (:158-160).
+// TestDiagLogsBDX_WithoutTransfer: no collector is NoLogs (DiagnosticLogsCluster.cpp:126-131),
+// no logs NoLogs (DiagnosticLogsCluster.cpp:133-135), logs that fit the response Exhausted with the
+// content and no BDX session (DiagnosticLogsCluster.cpp:137-140), and a node without BDX the newest
+// 1024 bytes, Exhausted (DiagnosticLogsCluster.cpp:158-160).
 func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	t.Parallel()
 	opener := newDLOpener()
@@ -275,10 +274,10 @@ func mustResp(t *testing.T, d *core.DiagnosticLogs, ctx context.Context, req dia
 // TestDiagLogsBDX_Transfer: logs larger than the response go over BDX —
 // a new exchange on the command's session, a SendInit offering sender
 // drive and 1024-byte blocks with the request's designator and no length
-// (BDLP:67-79), Success with the collection's oldest-entry timestamps once
-// the receiver accepted (BDLP:167-174, :250-263), the blocks only after the
+// (BDXDiagnosticLogsProvider.cpp:67-79), Success with the collection's oldest-entry timestamps once
+// the receiver accepted (BDXDiagnosticLogsProvider.cpp:167-174, BDXDiagnosticLogsProvider.cpp:250-263), the blocks only after the
 // response is out, EndLogCollection on completion. While it runs a second
-// request is Busy (DLC:146-150).
+// request is Busy (DiagnosticLogsCluster.cpp:146-150).
 func TestDiagLogsBDX_Transfer(t *testing.T) {
 	t.Parallel()
 	logs := make([]byte, 5*1024)
@@ -352,8 +351,8 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 }
 
 // TestDiagLogsBDX_Denied: a receiver that refuses the SendInit
-// (BDLP:219-227), a collection that cannot start (DLC:152-157 through
-// BDLP:65), a collector that fails and a session without an exchange are
+// (BDXDiagnosticLogsProvider.cpp:219-227), a collection that cannot start (DiagnosticLogsCluster.cpp:152-157 through
+// BDXDiagnosticLogsProvider.cpp:65), a collector that fails and a session without an exchange are
 // Denied, and the collection ends.
 func TestDiagLogsBDX_Denied(t *testing.T) {
 	t.Parallel()

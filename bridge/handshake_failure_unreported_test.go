@@ -96,14 +96,14 @@ func refuseStep([]byte) (mrp.HandshakeReply, error) {
 func paseFailsAtPake1(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
 	hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(x))
-	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", replyWith(mrp.SCOpcodePBKDFParamResponse), parkedPeer); err != nil {
+	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitRequest, stepOf(replyWith(mrp.SCOpcodePBKDFParamResponse), parkedPeer)); err != nil {
 		t.Fatalf("handlePase: %v", err)
 	}
 	if acked {
 		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodePBKDFParamResponse)
 	}
 	hdr, proto = r.request(mrp.SCOpcodePake1, datatype.ExchangeID(x))
-	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", refuseStep, parkedPeer); err == nil {
+	if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitPake1, stepOf(refuseStep, parkedPeer)); err == nil {
 		t.Fatal("handlePase accepted a refused Pake1")
 	}
 }
@@ -152,14 +152,14 @@ func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 func caseFailsAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
 	hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(x))
-	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", replyWith(mrp.SCOpcodeSigma2), parkedPeer); err != nil {
+	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(replyWith(mrp.SCOpcodeSigma2), parkedPeer)); err != nil {
 		t.Fatalf("handleCase: %v", err)
 	}
 	if acked {
 		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodeSigma2)
 	}
 	hdr, proto = r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
-	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", refuseStep, parkedPeer); err == nil {
+	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, stepOf(refuseStep, parkedPeer)); err == nil {
 		t.Fatal("handleCase accepted a refused Sigma3")
 	}
 }

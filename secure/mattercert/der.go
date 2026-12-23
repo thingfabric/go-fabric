@@ -38,7 +38,7 @@ const MaxOperationalCertDERBytes = 600
 // form ([Encode]).
 func DecodeDER(der []byte) (*Certificate, error) {
 	if len(der) > MaxOperationalCertDERBytes {
-		return nil, fmt.Errorf("%w: DER certificate of %d bytes exceeds the %d byte limit", ErrMalformed, len(der), MaxOperationalCertDERBytes)
+		return nil, fmt.Errorf("%w: the DER certificate has %d bytes, more than %d are not taken", ErrMalformed, len(der), MaxOperationalCertDERBytes)
 	}
 	var outer asn1.RawValue
 	rest, err := asn1.Unmarshal(der, &outer)
@@ -68,7 +68,7 @@ func DecodeDER(der []byte) (*Certificate, error) {
 	innerAlg := fields[idx]
 	idx++
 	if !bytes.Equal(innerAlg.FullBytes, outerAlg.FullBytes) {
-		return nil, fmt.Errorf("%w: signature algorithm differs between the certificate and its TBSCertificate", ErrMalformed)
+		return nil, fmt.Errorf("%w: the certificate names two signature algorithms, one outside its TBSCertificate and another one in it", ErrMalformed)
 	}
 	algOID, err := derFirstOID(innerAlg)
 	if err != nil {
@@ -166,7 +166,7 @@ func EncodeDER(c *Certificate) ([]byte, error) {
 		return nil, fmt.Errorf("matter cert: certificate asn1.Marshal: %w", err)
 	}
 	if len(out) > MaxOperationalCertDERBytes {
-		return nil, fmt.Errorf("%w: DER certificate of %d bytes exceeds the %d byte limit", ErrMalformed, len(out), MaxOperationalCertDERBytes)
+		return nil, fmt.Errorf("%w: the DER certificate has %d bytes, more than %d are not taken", ErrMalformed, len(out), MaxOperationalCertDERBytes)
 	}
 	return out, nil
 }
@@ -277,7 +277,7 @@ func derP256Key(spki asn1.RawValue) ([]byte, error) {
 	}
 	var key asn1.BitString
 	if _, err := asn1.Unmarshal(parts[1].FullBytes, &key); err != nil || key.BitLength%8 != 0 {
-		return nil, fmt.Errorf("%w: public key must be a BIT STRING without unused bits", ErrMalformed)
+		return nil, fmt.Errorf("%w: the public key's BIT STRING has unused bits", ErrMalformed)
 	}
 	return append([]byte(nil), key.Bytes...), nil
 }
@@ -331,7 +331,7 @@ func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 		}
 		value := parts[valueIdx]
 		if value.Tag != asn1.TagOctetString || value.Class != asn1.ClassUniversal {
-			return ext, fmt.Errorf("%w: extension %v is missing its value octet string", ErrMalformed, oid)
+			return ext, fmt.Errorf("%w: extension %v has no value", ErrMalformed, oid)
 		}
 		if err := derExtension(&ext, tag, value.Bytes); err != nil {
 			return ext, err
@@ -471,7 +471,7 @@ func derSignatureInteger(v asn1.RawValue, name string) ([]byte, error) {
 	case len(b) == 33 && b[0] == 0:
 		b = b[1:]
 	case len(b) > 32:
-		return nil, fmt.Errorf("%w: signature %s: encoded integer contains too many bytes", ErrMalformed, name)
+		return nil, fmt.Errorf("%w: signature %s is longer than 32 bytes", ErrMalformed, name)
 	}
 	return append(make([]byte, 32-len(b), 32), b...), nil
 }

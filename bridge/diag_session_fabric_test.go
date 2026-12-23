@@ -23,6 +23,10 @@ func (h establishedSuccessHandler) establishedSession() (datatype.SessionID, boo
 	return h.sid, true
 }
 
+func (h establishedSuccessHandler) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
+}
+
 // sessionEvents are the KindSession events of ring.
 func sessionEvents(ring *diagevent.Ring) []diagevent.Event {
 	var out []diagevent.Event

@@ -54,7 +54,7 @@ func (r *logReceiver) serve(x *exchange.Exchange, first *exchange.Message) {
 	r.mu.Unlock()
 	init, err := bdx.DecodeInit(first.Payload)
 	if err == nil {
-		_, err = bdx.Serve(context.Background(), bdx.NewMessenger(exchange.NewBDXExchange(x), 30*time.Second), bdx.ServeOptions{
+		_, err = bdx.Serve(context.Background(), bdx.NewMessenger(exchange.NewBDXExchange(x), nil, 30*time.Second), bdx.ServeOptions{
 			InitType: bdx.MessageSendInit, Init: init, TransferFileDesignator: bdx.FileDesignator("logs.txt"), Sink: r,
 		})
 	}
@@ -200,7 +200,7 @@ func TestOTAProviderOnAClientSession(t *testing.T) {
 				return err
 			}
 			defer x.Close()
-			_, err = bdx.Receive(ctx, bdx.NewMessenger(exchange.NewBDXExchange(x), 0), bdx.ReceiveOptions{TransferFileDesignator: file, Sink: sink})
+			_, err = bdx.Receive(ctx, bdx.NewMessenger(exchange.NewBDXExchange(x), nil, 0), bdx.ReceiveOptions{TransferFileDesignator: file, Sink: sink})
 			return err
 		})
 	}()

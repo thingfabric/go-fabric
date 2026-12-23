@@ -90,12 +90,14 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 				var next atomic.Uint32
 				next.Store(0x2000)
 				adapter := func() *CaseAdapter {
-					responder := sigma.NewResponder(id, caseTestVerifier{}, 0)
-					responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-					responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return datatype.SessionID(next.Add(1)), true })
-					a := NewCaseAdapter(responder)
-					a.SetOnEstablished(func(sigma.Established) error { return nil })
-					a.SetOnEstablishmentCompletion(rec.hook)
+					responder := sigma.ResponderConfig{
+						Identity: id, Verifier: caseTestVerifier{},
+						Resumption:     &fakeResumptionStore{id: rid, secret: secret},
+						RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return datatype.SessionID(next.Add(1)), true },
+					}
+					a := NewCaseAdapter(CaseConfig{Responder: responder})
+					a.setOnEstablished(func(sigma.Established) error { return nil })
+					a.setOnCompletion(rec.hook)
 					return a
 				}
 				if provided {

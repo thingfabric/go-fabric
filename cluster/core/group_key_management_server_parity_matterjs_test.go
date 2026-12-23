@@ -127,7 +127,7 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 }
 
 // gkmWireKeySet is the describe "GroupKeyMulticastPolicy"'s keySet
-// (:94-103) with GroupKeyMulticastPolicy AllNodes, as KeySetWrite carries
+// (GroupKeyManagementServerTest.ts:96-105) with GroupKeyMulticastPolicy AllNodes, as KeySetWrite carries
 // it: TrustFirst, one epoch key, the other epochs null.
 type gkmWireKeySet struct{}
 

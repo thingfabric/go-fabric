@@ -24,7 +24,7 @@ func (s *lengthSink) Close(err error) error       { s.closed = err; return nil }
 // given sizes, the last as BlockEof when eof is set.
 func sendBlocks(ctx context.Context, t *testing.T, a *pipeEnd, eof bool, sizes ...int) {
 	t.Helper()
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageSendAccept); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestServe_SendInitHoldsItsDefiniteLength(t *testing.T) {
 			sink := &lengthSink{}
 			done := make(chan error, 1)
 			go func() {
-				_, err := bdx.Serve(ctx, bdx.NewMessenger(b, time.Second), bdx.ServeOptions{
+				_, err := bdx.Serve(ctx, bdx.NewMessenger(b, nil, time.Second), bdx.ServeOptions{
 					InitType: bdx.MessageSendInit,
 					Init: bdx.Init{
 						TransferControl: bdx.TransferControl{SenderDrive: true}, MaxBlockSize: 64,

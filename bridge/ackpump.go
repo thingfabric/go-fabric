@@ -725,7 +725,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 			// MessageExchange.ts:995-1006 at effbe2151, the budget spent
 			// while closing).
 			gaveUpOn = append(gaveUpOn, r.SessionID)
-			b.noteReportUndelivered(r.SessionID, r.Counter)
+			b.noteReportUndelivered(r.SessionID, r.ExchangeID, r.Counter)
 			// Exchange ids are the initiator's: a message given up ends
 			// the exchange of its role only; one tracked without a role
 			// is looked for in both.

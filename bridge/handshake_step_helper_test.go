@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package bridge
+
+import (
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/spake2"
+	"thingfabric.dev/go-fabric/transport/mrp"
+)
+
+// stepOf is a step the router takes that answers as process does, with what
+// handler names of its session and its initiator.
+func stepOf(process func([]byte) (mrp.HandshakeReply, error), handler any) func([]byte) (stepResult, error) {
+	return func(payload []byte) (stepResult, error) {
+		reply, err := process(payload)
+		return resultOf(reply, err, handler), err
+	}
+}
+
+// resultOf is the result of a step that answered with reply and err.
+func resultOf(reply mrp.HandshakeReply, err error, handler any) stepResult {
+	res := stepResult{reply: reply, peer: statedParams(handler)}
+	switch {
+	case err != nil || failureReport(reply):
+	case establishedBy(reply):
+		res.outcome, res.session = stepEstablished, namedSession(handler)
+	default:
+		res.outcome = stepAdvanced
+	}
+	return res
+}
+
+// establishedSession names the session the adapter's last handshake
+// established.
+func (a *CaseAdapter) establishedSession() (datatype.SessionID, bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.session, a.session != 0
+}
+
+// The tests set an adapter's callbacks after it was made, before its first
+// message, where a callback names the adapter itself.
+
+func (a *CaseAdapter) setOnEstablished(cb CaseEstablished) { a.cfg.OnEstablished = cb }
+
+func (a *CaseAdapter) setOnUnfinished(fn func(datatype.SessionID)) { a.cfg.OnUnfinished = fn }
+
+func (a *CaseAdapter) setOnCompletion(fn func(datatype.SessionID, bool) bool) {
+	a.cfg.OnCompletion = fn
+}
+
+func (a *PaseAdapter) setOnEstablished(cb PaseSessionEstablished) { a.cfg.OnEstablished = cb }
+
+func (a *PaseAdapter) setOnUnfinished(fn func(datatype.SessionID)) { a.cfg.OnUnfinished = fn }
+
+func (a *PaseAdapter) setPBKDFParams(iterations uint32, salt []byte, sessionID datatype.SessionID) {
+	a.cfg.Iterations, a.cfg.Salt, a.cfg.SessionID = iterations, salt, sessionID
+}
+
+// newPaseAdapterOn is an adapter whose pairings all run on v.
+func newPaseAdapterOn(v *spake2.Verifier) *PaseAdapter {
+	return NewPaseAdapter(PaseConfig{Verifier: func([]byte) *spake2.Verifier { return v }})
+}
+
+// establishedSessionReporter is a test's handler that names the session it
+// established.
+type establishedSessionReporter interface {
+	establishedSession() (sessionID datatype.SessionID, ok bool)
+}
+
+func namedSession(handler any) datatype.SessionID {
+	if r, ok := handler.(establishedSessionReporter); ok {
+		if id, established := r.establishedSession(); established {
+			return id
+		}
+	}
+	return 0
+}
+
+// namingCaseStep is a host's CASE step whose handler names its session.
+func namingCaseStep(h CaseHandler, stage caseStage, payload []byte) (stepResult, error) {
+	res, err := hostCaseHandler{h}.step(stage, payload)
+	if res.outcome == stepEstablished {
+		res.session = namedSession(h)
+	}
+	return res, err
+}

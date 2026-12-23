@@ -166,10 +166,10 @@ func TestPeripheralRegistersApplication(t *testing.T) {
 }
 
 // TestPeripheralAdvertisement: the LEAdvertisement1 connectedhomeip
-// registers (BluezAdvertisement.cpp:43-90, :144-189 at 043d5633) —
+// registers (BluezAdvertisement.cpp:43-90, BluezAdvertisement.cpp:144-189 at 043d5633) —
 // peripheral, the service UUID, the service data, Discoverable, the name
 // MATTER-<discriminator> (src/platform/Linux/BLEManagerImpl.cpp:379), the interval — and a
-// second Advertise that changes it in place (:144-152), then the
+// second Advertise that changes it in place (BluezAdvertisement.cpp:144-152), then the
 // unregistration.
 func TestPeripheralAdvertisement(t *testing.T) {
 	p, b := newTestPeripheral(t)

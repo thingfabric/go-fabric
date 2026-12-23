@@ -286,13 +286,11 @@ func TestManager_Get_AfterClose_Miss(t *testing.T) {
 	}
 }
 
-// TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap asserts that
-// a new CASE does not close the peer's previous sessions: the same
-// (fabricIndex, peerNodeID) pair holds up to MaxSessionsPerPeer
-// sessions concurrently, and the one beyond the cap evicts the least
-// recently active. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:202-206 and
-// :779-810 (#evictExcessSessionsFor) at effbe2151.
+// TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap: MaxSessionsPerPeer
+// sessions of one (fabricIndex, peerNodeID) pair are open side by side; one
+// more costs the least recently active its place.
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:202-206
+// and SessionManager.ts:779-810 (#evictExcessSessionsFor) at effbe2151.
 func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
@@ -345,10 +343,9 @@ func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	}
 }
 
-// TestManager_PeerCap_InitiatorSessionsNeverClaimASlot asserts that
-// sessions this node opened as the CASE initiator neither count
-// towards nor fall to the peer's cap (SessionManager.ts:650-652:
-// "ones we initiated are ours to manage").
+// TestManager_PeerCap_InitiatorSessionsNeverClaimASlot: a session this node
+// opened as the CASE initiator is not counted for the peer and not evicted for
+// it (SessionManager.ts:785-786).
 func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()

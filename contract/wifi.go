@@ -77,7 +77,7 @@ type WiFiInterfaceSwitcher interface {
 // same push: a NetworkStatusChangeCallback handed to the driver at Init,
 // whose OnNetworkingStatusChange reports "autonomous connection after
 // loss of connectivity" (src/include/platform/NetworkCommissioning.h:
-// 188-202, :207 at 043d5633). The cluster starts no rejoin of its own on a
+// 188-202, NetworkCommissioning.h:207 at 043d5633). The cluster starts no rejoin of its own on a
 // reported loss: the driver's radio rejoins by itself. Without it the
 // cluster learns of the link only from the joins it asks for.
 type WiFiLinkWatcher interface {
@@ -110,7 +110,7 @@ type WiFiLinkChange struct {
 // stay on a network the node was never committed to. connectedhomeip's
 // driver has RevertConfiguration for the fail-safe's expiry and a
 // DisconnectFromNetwork that is itself conditional
-// (src/include/platform/NetworkCommissioning.h:255-259, :291-296 at
+// (src/include/platform/NetworkCommissioning.h:255-259, NetworkCommissioning.h:291-296 at
 // 043d5633), which is why the capability is optional here. Without it the
 // radio stays where the last join left it.
 type WiFiDisconnector interface {

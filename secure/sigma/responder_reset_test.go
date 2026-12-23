@@ -62,7 +62,7 @@ func TestResponderResetForNewSigma1_ClearsPeerCATs(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	ver := &catsVerifier{cats: []uint32{0xABCD0001}}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 
 	runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA)
 	if got := responder.peerCATsForTest(); len(got) != 1 || got[0] != 0xABCD0001 {
@@ -90,10 +90,12 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	var renewCalls int
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
-		renewCalls++
-		return previous + 0x10, true
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) {
+			renewCalls++
+			return previous + 0x10, true
+		},
 	})
 
 	first := runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA)
@@ -125,10 +127,12 @@ func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	var renewCalls int
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
-		renewCalls++
-		return previous + 0x10, true
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) {
+			renewCalls++
+			return previous + 0x10, true
+		},
 	})
 
 	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
@@ -176,9 +180,11 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 		return datatype.SessionID(0x3000 + uint16(len(renewed))), true
 	}
 
-	refusing := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
-	refusing.SetSessionIDRenewer(renewer)
-	refusing.SetIdentityResolver(missingFabric{})
+	refusing := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{},
+		RenewSessionID: renewer,
+		Resolver:       missingFabric{},
+	})
 	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 	sigma1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -188,8 +194,10 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 		t.Fatalf("a Sigma1 addressing no fabric of the node: %v, want ErrNoSharedTrustRoots", err)
 	}
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
-	responder.SetSessionIDRenewer(renewer)
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{},
+		RenewSessionID: renewer,
+	})
 	if _, err := sigma2Of(responder.ProcessSigma1([]byte{0x15, 0x18})); err == nil {
 		t.Fatal("a Sigma1 that does not parse was accepted")
 	}

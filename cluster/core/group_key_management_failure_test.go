@@ -391,15 +391,15 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // constraint on all three slots: CONSTRAINT_ERROR. In matter.js the length
 // is the request schema's, not the handler's — the model bounds each epoch
 // key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117-120,
-// :122-125, :127-130 at effbe2151), TlvOfModel builds the bound into the request
-// TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, :320-326), and
+// group-key-management.element.ts:122-125, group-key-management.element.ts:127-130 at effbe2151), TlvOfModel builds the bound into the request
+// TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, TlvOfModel.ts:320-326), and
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
 // ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
 // ValidationError.ts:16-20); GroupKeyManagementServer.ts:431-522 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
-// :332-337, :371-376 at 043d5633). Storing a short key would leave the
+// GroupKeyManagementCluster.cpp:332-337, GroupKeyManagementCluster.cpp:371-376 at 043d5633). Storing a short key would leave the
 // bridge deriving group session keys from material the controller never
 // sent. Each subtest sets the accessing fabric, so the length check, not a
 // missing fabric (UNSUPPORTED_ACCESS), is what refuses.

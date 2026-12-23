@@ -49,9 +49,9 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 	})
 }
 
-// TestInitiateSkipsAnIDInUseOnTheSession: an exchange id an open exchange
-// this node started on the session still holds is skipped; another
-// session may use it. Mirrors matter.js ExchangeManager.ts:188-198
+// TestInitiateSkipsAnIDInUseOnTheSession: while an exchange the manager
+// opened on a session is open, the next one there gets another id; one on
+// another session may have the same. Mirrors matter.js ExchangeManager.ts:188-198
 // (#freeExchangeIdFor) at effbe2151 (review II, R2-P2-ctr-01).
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()

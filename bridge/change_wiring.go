@@ -6,7 +6,6 @@ package bridge
 import (
 	"sync"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -177,7 +176,7 @@ func (w *changeWiring) beginInvoke(key invokedCluster) { w.invokeCommits.begin(k
 
 // endInvoke closes the commit of a command against cluster key
 // ([invokeCommitTable.end]).
-func (w *changeWiring) endInvoke(key invokedCluster) (held []datatype.AttributeID, advance bool) {
+func (w *changeWiring) endInvoke(key invokedCluster) invokeEnd {
 	return w.invokeCommits.end(key)
 }
 

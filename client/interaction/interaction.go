@@ -212,11 +212,10 @@ func (c *Interaction) MaximumPeerResponseTime(ept time.Duration, includeSending 
 	return c.provider.MaximumPeerResponseTime(ept, includeSending)
 }
 
-// Close closes the interaction: the subscriptions it established close,
-// so none outlives it (a sustained one would retry forever) — those other
-// interactions established to the same peer stay open —, every running
-// exchange is aborted with reason, and Close returns once they have
-// ended. Later interactions fail with reason; nil is [ErrClosed].
+// Close ends what the interaction has open: its own subscriptions, a
+// sustained one with its retries, but none that another interaction made
+// with the peer; the queued commands; and every running exchange, aborted
+// with reason. It returns once those have ended. Later interactions fail with reason; nil is [ErrClosed].
 // Idempotent; the first reason stays. Mirrors matter.js
 // packages/protocol/src/action/client/ClientInteraction.ts:286-316 at
 // effbe2151 (ClientInteraction.close).
@@ -231,9 +230,9 @@ func (c *Interaction) Close(reason error) {
 	reason = c.closed
 	c.closeMu.Unlock()
 	c.closeEstablished()
-	// The queued commands are rejected, then the interaction aborts before
-	// it waits for what is in flight, so an in-flight batch cancels instead
-	// of running to completion (ClientInteraction.ts:301-312 at effbe2151).
+	// The queued commands are rejected. The abort comes before the wait
+	// below, which a batch already sent would otherwise hold until its answer
+	// (ClientInteraction.ts:301-315 at effbe2151).
 	c.closeBatches(reason)
 	c.abortFn(reason)
 	c.inflight.Wait()
@@ -333,16 +332,16 @@ type messenger struct {
 	reportAwaitsStatus   bool
 	reportSubscriptionID uint32
 	// reportInterruption is #reportInterruption
-	// (InteractionMessenger.ts:1008 at effbe2151): why the data report the
-	// peer sent did not complete, "" when it completed or failed for
-	// another reason.
+	// (InteractionMessenger.ts:1008 at effbe2151): which of the peer's
+	// messages was missing when the report ended early; "" for a whole report
+	// and for any other failure.
 	reportInterruption reportInterruption
 }
 
 // reportInterruption is matter.js ReportInterruption
-// (InteractionMessenger.ts:995-1004 at effbe2151): the peer did not
-// acknowledge our status to a chunk that more follow, or to the final
-// chunk, or it sent no next chunk after our status to a chunk.
+// (InteractionMessenger.ts:995-1004 at effbe2151): what the peer owed when a
+// report broke off — the acknowledgement of our StatusResponse, to the last
+// chunk or to an earlier one, or the chunk after an earlier one.
 type reportInterruption string
 
 const (

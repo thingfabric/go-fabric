@@ -5,10 +5,10 @@ package interaction
 
 // A port of the "resolved timestamps" describe matter.js #4832 added to
 // packages/protocol/test/action/client/InputChunkTest.ts at effbe2151
-// (:721-849): a delta timestamp resolves against the event directly
-// before it in the same ReportData message when that event used the same
-// clock (InputChunk.ts:368-415 EventTimestampChain); the chain never spans
-// messages. matter.js skips an entry whose payload fails to decode and
+// (InputChunkTest.ts:721-849): a delta timestamp counts from its predecessor
+// within one ReportData, and only when both are on one clock
+// (InputChunk.ts:368-415 EventTimestampChain); the next message starts
+// anew. matter.js skips an entry whose payload fails to decode and
 // keeps the chain; the Go assembler keeps every payload as a node tree, so
 // that case is ported as the chain running through an entry whose payload
 // is of an unexpected type.

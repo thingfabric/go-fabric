@@ -22,7 +22,7 @@ import (
 // actionsMaxListLength bounds ActionList and EndpointLists: connectedhomeip
 // reads at most kMaxActionListLength / kMaxEndpointListLength entries
 // from its delegate (src/app/clusters/actions-server/ActionsCluster.cpp
-// :34-35, :86, :103 at the harness pin
+// ActionsCluster.cpp:34-35, ActionsCluster.cpp:86, ActionsCluster.cpp:103 at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9), the definition's "max 256".
 const actionsMaxListLength = 256
 
@@ -98,16 +98,16 @@ type ActionsConfig struct {
 // logic. The rules are ActionsCluster.cpp's at 043d5633:
 //
 //   - ActionList and EndpointLists are the host's, read on every read
-//     (:70-77, :83-115).
+//     (ActionsCluster.cpp:70-77, ActionsCluster.cpp:83-115).
 //   - Every command first finds its action: an unknown ActionID is
-//     NOT_FOUND (ValidateActionExists :117-122); then the action must
+//     NOT_FOUND (ValidateActionExists ActionsCluster.cpp:117-122); then the action must
 //     list the command in SupportedCommands, else INVALID_COMMAND
-//     (ValidateCommandSupported :124-143, the bit test :141). A payload
-//     that does not decode is INVALID_COMMAND (:154).
-//   - The host's answer is the command's status (:165-212).
+//     (ValidateCommandSupported ActionsCluster.cpp:124-143, the bit test ActionsCluster.cpp:141). A payload
+//     that does not decode is INVALID_COMMAND (ActionsCluster.cpp:154).
+//   - The host's answer is the command's status (ActionsCluster.cpp:165-212).
 //   - StateChanged and ActionFailed are emitted on the host's word
 //     ([Actions.EmitStateChanged], [Actions.EmitActionFailed]), as the
-//     delegate generates them (:38-48).
+//     delegate generates them (ActionsCluster.cpp:38-48).
 type Actions struct {
 	*specserver.Server
 
@@ -183,7 +183,7 @@ func (a *Actions) EmitActionFailed(ctx context.Context, actionID uint16, invokeI
 func (a *Actions) ActionListChanged(ctx context.Context) { a.changed(ctx, actionsdef.AttrActionList) }
 
 // EndpointListsChanged reports that the host's EndpointLists moved
-// (EndpointListsModified :259-262). ctx is the host's, entered as
+// (EndpointListsModified ActionsCluster.cpp:259-262). ctx is the host's, entered as
 // [Actions.EmitStateChanged] enters it; the listeners see it.
 func (a *Actions) EndpointListsChanged(ctx context.Context) {
 	a.changed(ctx, actionsdef.AttrEndpointLists)
@@ -193,7 +193,7 @@ func (a *Actions) changed(ctx context.Context, attrID datatype.AttributeID) {
 	_ = a.MarkChanged(hostcall.Enter(ctx), attrID) // ActionList and EndpointLists are mandatory, computed on read and reportable: no refusal
 }
 
-// invoke validates one command as DECODE_AND_VALIDATE does (:152-161) and
+// invoke validates one command as DECODE_AND_VALIDATE does (ActionsCluster.cpp:152-161) and
 // hands it to the host.
 func (a *Actions) invoke(ctx context.Context, cmd datatype.CommandID, fields any) error {
 	req, ok := actionRequest(cmd, fields)

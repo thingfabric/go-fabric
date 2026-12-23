@@ -58,7 +58,8 @@ func parseBoundNode(raw json.RawMessage) *boundExpr {
 	case "reference":
 		return &boundExpr{op: "ref", name: node.Name}
 	case ".":
-		// The rhs names a member of the lhs (Constraint.ts:1065-1085).
+		// "a.b" is the member b of the struct a: only its name is kept
+		// (Constraint.ts:1065-1085).
 		if name := dottedReference(string(raw)); name != "" {
 			return &boundExpr{op: "ref", name: name}
 		}

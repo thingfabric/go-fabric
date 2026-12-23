@@ -249,11 +249,11 @@ func (s *Session) MaxPayloadSize() int {
 // (MAX_UDP_MESSAGE_SIZE = 1280 - 48).
 const MaxUDPMessageSize = 1280 - 48
 
-// PeerMaxTCPMessageSize is the largest message the peer accepts over TCP:
-// the MAX_TCP_MESSAGE_SIZE it announced, the spec default of 64000 when it
-// announced none or 0, and never below [MaxUDPMessageSize] — "a smaller
-// value would leave no room to send anything". Only meaningful for a
-// session on a TCP channel. Mirrors matter.js Session.peerMaxTcpMessageSize
+// PeerMaxTCPMessageSize is the peer's limit for one message on a TCP
+// channel; a session on UDP does not use it. It is the MAX_TCP_MESSAGE_SIZE
+// the peer announced, 64000 for none or 0, raised to [MaxUDPMessageSize]
+// when it is smaller: below the overhead of a message [Session.MaxPayloadSize]
+// would leave no payload. Mirrors matter.js Session.peerMaxTcpMessageSize
 // (packages/protocol/src/session/Session.ts:229-239 at effbe2151, matter.js
 // #4793; the fallback SessionParameters.ts:66-73, :187).
 func (s *Session) PeerMaxTCPMessageSize() int {
@@ -266,10 +266,10 @@ func (s *Session) PeerMaxTCPMessageSize() int {
 	return max(int(announced), MaxUDPMessageSize)
 }
 
-// maxTCPMessageSize is the largest message the session sends on its TCP
-// channel: the channel's own limit, capped at what the peer accepts,
-// "because the peer closes the connection when it receives a larger
-// message" (MessageChannel.ts:77-92 maxPayloadSize at effbe2151).
+// maxTCPMessageSize is what the session sends at most in one message on its
+// TCP channel: the smaller of the channel's own limit and the peer's
+// ([Session.PeerMaxTCPMessageSize]), as in matter.js
+// (MessageChannel.ts:77-92 maxPayloadSize at effbe2151).
 func (s *Session) maxTCPMessageSize() int {
 	return min(s.channel.MaxMessageSize(), s.PeerMaxTCPMessageSize())
 }

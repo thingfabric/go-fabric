@@ -100,8 +100,7 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	resume := func() Sigma1ProcessResult {
 		t.Helper()
-		responder := NewResponder(respID, testVerifier{}, 0x2001)
-		responder.SetResumptionStore(store)
+		responder := NewResponder(ResponderConfig{Identity: respID, Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 		result, err := responder.ProcessSigma1(sigma1Bytes)
 		if err != nil {
 			t.Fatalf("ProcessSigma1: %v", err)
@@ -148,7 +147,7 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 func TestResumeClaim_NoClaimForAFullHandshake(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, _, _ := buildValidSigma1WithResume(t)
-	full := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2002)
+	full := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2002})
 	result, err := full.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -169,8 +168,7 @@ func TestResumeClaim_RecordGoneUnderTheClaimIsAMiss(t *testing.T) {
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
 	store.onClaim = func(id []byte) { delete(store.records, string(id)) }
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -199,10 +197,12 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 	ours := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	commits := 0
 
-	refused := NewResponder(ours, testVerifier{}, 0)
-	refused.SetResumptionStore(store)
-	refused.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
-	refused.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
+	refused := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{},
+		Resumption:     store,
+		Resolver:       committingResolver{ours: ours, commits: &commits},
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false },
+	})
 	if _, err := refused.ProcessSigma1(sigma1Bytes); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("resume without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -216,9 +216,11 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 		t.Fatal("the refused resume left session keys or a resume record")
 	}
 
-	accepted := NewResponder(ours, testVerifier{}, 0x2001)
-	accepted.SetResumptionStore(store)
-	accepted.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
+	accepted := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{}, SessionID: 0x2001,
+		Resumption: store,
+		Resolver:   committingResolver{ours: ours, commits: &commits},
+	})
 	result, err := accepted.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -239,12 +241,14 @@ func TestResume_RenewerWithoutAnIDKeepsTheOneHeld(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 	store := newStubStore()
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
 	asked := 0
-	responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
-		asked++
-		return 0, false
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001,
+		Resumption: store,
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) {
+			asked++
+			return 0, false
+		},
 	})
 	for i := range 2 {
 		result, err := responder.ProcessSigma1(sigma1Bytes)
@@ -281,8 +285,7 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	commits := 0
 	resolver := committingResolver{dest: decoded.DestinationID, ours: ours, commits: &commits}
 
-	responder := NewResponder(ours, testVerifier{}, 0x2001)
-	responder.SetIdentityResolver(resolver)
+	responder := NewResponder(ResponderConfig{Identity: ours, Verifier: testVerifier{}, SessionID: 0x2001, Resolver: resolver})
 	for name, refused := range refusedSigma1s(t, ipk, decoded.DestinationID) {
 		if _, err := responder.ProcessSigma1(refused.payload); !errors.Is(err, refused.want) {
 			t.Fatalf("the Sigma1 %s: %v, want %v", name, err, refused.want)
@@ -292,9 +295,11 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 		t.Fatalf("refused Sigma1s committed the resolution %d times, want 0", commits)
 	}
 
-	noID := NewResponder(ours, testVerifier{}, 0)
-	noID.SetIdentityResolver(resolver)
-	noID.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
+	noID := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{},
+		Resolver:       resolver,
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false },
+	})
 	if _, err := sigma2Of(noID.ProcessSigma1(s1)); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("a Sigma1 on a responder without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -327,8 +332,10 @@ func TestResumeClaim_ThroughAWrappingStore(t *testing.T) {
 	store := newClaimingStore()
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
 	for i, resumes := range []bool{true, false} {
-		responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-		responder.SetResumptionStore(wrappedStore{store})
+		responder := NewResponder(ResponderConfig{
+			Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001,
+			Resumption: wrappedStore{store},
+		})
 		result, err := responder.ProcessSigma1(sigma1Bytes)
 		if err != nil {
 			t.Fatal(err)

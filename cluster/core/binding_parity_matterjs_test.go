@@ -74,7 +74,7 @@ func (d dormantLog) WithGroup(string) slog.Handler      { return d }
 func TestBindingServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :191-206.
+	// BindingServerTest.ts:191-206.
 	t.Run("resolves a stored entry for a behavior that observes established after the entries registered", func(t *testing.T) {
 		t.Parallel()
 		def, ok := schema.DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch

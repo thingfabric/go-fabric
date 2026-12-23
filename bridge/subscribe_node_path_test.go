@@ -69,7 +69,6 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 7}
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{{
 				Node: localNodeID, Endpoint: 1, Cluster: 0x0006,
@@ -78,13 +77,9 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		now := time.Now()
 		sub.EndPriming(now)
@@ -132,7 +127,6 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 8}
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{
 				{Node: localNodeID, Endpoint: 2, Cluster: 0x0008, HasNode: true, HasEndpoint: true, HasCluster: true},
@@ -142,13 +136,9 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		now := time.Now()
 		sub.EndPriming(now)

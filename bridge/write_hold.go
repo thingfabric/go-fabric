@@ -616,8 +616,19 @@ func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRec
 				marks = append(marks, hp)
 			}
 		}
-		for _, hp := range marks {
-			hp.mgr.OnAttributeChanged(hp.path)
+		for len(marks) > 0 {
+			mgr := marks[0].mgr
+			var paths []im.ConcreteAttributePath
+			var rest []heldPath
+			for _, hp := range marks {
+				if hp.mgr == mgr {
+					paths = append(paths, hp.path)
+				} else {
+					rest = append(rest, hp)
+				}
+			}
+			b.mark(ctx, mgr, paths)
+			marks = rest
 		}
 		settleQuiet(ctx, h, advancedIn)
 	}

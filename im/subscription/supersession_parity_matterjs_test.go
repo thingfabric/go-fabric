@@ -48,7 +48,7 @@ type recordingSender struct {
 	onRep func(sub *Subscription, r Report, index int)
 }
 
-func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) ReportOutcome {
+func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) {
 	s.mu.Lock()
 	index := len(s.sent)
 	s.sent = append(s.sent, sentReport{session: uint16(sub.CurrentSessionID()), report: r, at: s.clk.Now()})
@@ -57,7 +57,6 @@ func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) R
 	if on != nil {
 		on(sub, r, index)
 	}
-	return Sent
 }
 
 func (s *recordingSender) reports() []sentReport {
@@ -215,7 +214,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		if sub.CurrentSessionID() != 4 || sub.IsClosed() {
 			t.Fatalf("subscription on %d, closed %v; want on session 4, open", sub.CurrentSessionID(), sub.IsClosed())
 		}
-		if n := sub.failedUpdateCount(); n != 0 {
+		if n := sub.failedRequeueCount(); n != 0 {
 			t.Fatalf("%d failed updates counted; want none", n)
 		}
 	})

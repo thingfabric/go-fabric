@@ -38,8 +38,8 @@ func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.Endpo
 // effbe2151) and on one that is not a structure
 // (packages/types/src/tlv/TlvObject.ts:205-207); connectedhomeip's
 // ReadHandler returns CHIP_ERROR_INVALID_TLV_TAG for a tagged one
-// (src/app/ReadHandler.cpp:543-545, :597-599 at 043d5633) and fails a
-// non-structure in the filter's parser (:549, :601;
+// (src/app/ReadHandler.cpp:543-545, ReadHandler.cpp:597-599 at 043d5633) and fails a
+// non-structure in the filter's parser (ReadHandler.cpp:549, ReadHandler.cpp:601;
 // src/app/MessageDef/StructParser.cpp:21-24). Review II, F-db021da0-48.
 var errFilterElement = errors.New("im: malformed filter element")
 

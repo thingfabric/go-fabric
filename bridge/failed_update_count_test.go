@@ -26,23 +26,23 @@ func TestFailedUpdateCountIsOneStep(t *testing.T) {
 	errSend := errors.New("send failed")
 	for round := range rounds {
 		b := &Bridge{}
-		b.reports.targetMap().Store(subID, subTarget{})
-		b.reports.sendErrorCountMap().Store(subID, 1)
+		sub := b.plantTarget(subID, subTarget{})
+		b.setFailedUpdates(subID, 1)
 
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		wg.Go(func() {
 			<-start
-			b.noteSubscriptionSendError(subID, "report", errSend)
+			b.noteSubscriptionSendError(sub, "report", errSend)
 		})
 		wg.Go(func() {
 			<-start
-			b.noteUpdateDelivered(subID, nil, time.Time{})
+			b.noteUpdateDelivered(sub, nil, time.Time{})
 		})
 		close(start)
 		wg.Wait()
 
-		raw, counted := b.reports.sendErrorCountMap().Load(subID)
+		raw, counted := b.failedUpdatesOf(subID)
 		if counted && raw != 1 {
 			t.Fatalf("round %d: %v failed updates counted after a failed and a delivered update, want none or 1", round, raw)
 		}
@@ -59,17 +59,17 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 	const subID = uint32(91)
 	errSend := errors.New("send failed")
 	kept := func(b *Bridge) bool {
-		_, count := b.reports.sendErrorCountMap().Load(subID)
+		_, count := b.failedUpdatesOf(subID)
 		return count
 	}
 
 	t.Run("a failure after the release", func(t *testing.T) {
 		t.Parallel()
 		b := &Bridge{}
-		b.reports.targetMap().Store(subID, subTarget{})
-		b.releaseSubscriptionRouting(subID)
-		b.noteSubscriptionSendError(subID, "report", errSend)
-		if kept(b) {
+		sub := b.plantTarget(subID, subTarget{})
+		_ = b.subscriptionManagerLocked().Close(subID)
+		b.noteSubscriptionSendError(sub, "report", errSend)
+		if st := reportStateOf(sub); st.failed != 0 {
 			t.Error("after the release: failure count kept")
 		}
 	})
@@ -78,19 +78,19 @@ func TestFailedUpdateCountDoesNotOutliveItsSubscription(t *testing.T) {
 		t.Parallel()
 		for round := range 2000 {
 			b := &Bridge{}
-			b.reports.targetMap().Store(subID, subTarget{})
-			b.reports.sendErrorCountMap().Store(subID, sendErrorRetryLimit)
+			sub := b.plantTarget(subID, subTarget{})
+			b.setFailedUpdates(subID, sendErrorRetryLimit)
 			start := make(chan struct{})
 			var wg sync.WaitGroup
 			for range 2 {
 				wg.Go(func() {
 					<-start
-					b.noteSubscriptionSendError(subID, "report", errSend)
+					b.noteSubscriptionSendError(sub, "report", errSend)
 				})
 			}
 			close(start)
 			wg.Wait()
-			if _, live := b.reports.targetMap().Load(subID); live {
+			if _, live := b.plantedTarget(subID); live {
 				t.Fatalf("round %d: the subscription was not reaped", round)
 			}
 			if kept(b) {

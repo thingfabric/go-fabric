@@ -19,7 +19,7 @@ import (
 // bindingTableSize is connectedhomeip's Binding::Table::kMaxBindingEntries:
 // CHIP_CONFIG_MAX_BINDING_ENTRIES_PER_FABRIC (4) times CHIP_CONFIG_MAX_FABRICS
 // (16) (src/app/clusters/bindings/binding-table.h:135-136,
-// src/lib/core/CHIPConfig.h:1149 and :799 at 043d5633).
+// src/lib/core/CHIPConfig.h:1149 and CHIPConfig.h:799 at 043d5633).
 const bindingTableSize = 4 * 16
 
 // groupTargets is n group entries, groups first to first+n-1.

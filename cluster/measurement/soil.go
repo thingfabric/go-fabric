@@ -27,8 +27,7 @@ var soilInst = mustInstance(soildef.Definition, specserver.Selection{})
 // the host fixes. The limits are the SoilMoistureMeasurementLimits
 // attribute (quality F) as the host states it; connectedhomeip takes them
 // at construction and never changes them
-// (src/app/clusters/soil-measurement-server/SoilMeasurementCluster.cpp
-// :25-31 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
+// (src/app/clusters/soil-measurement-server/SoilMeasurementCluster.cpp:25-31 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 type SoilMoistureSource interface {
 	contract.FloatMeasurementSource
 	MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct

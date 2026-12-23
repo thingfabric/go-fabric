@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestBooleanStateServerParityMatterJS ports :12-17.
+// TestBooleanStateServerParityMatterJS ports BooleanStateServerTest.ts:12-17.
 func TestBooleanStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("enables the ChangeEvent feature by default", func(t *testing.T) {

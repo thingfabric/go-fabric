@@ -10,7 +10,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -314,8 +313,8 @@ func TestSessionShutdownParityMatterJS(t *testing.T) {
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
 		var mu sync.Mutex
-		m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { mu.Lock(); terminated[id] = true; mu.Unlock() })
-		args := SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 7, MaxIntervalCeiling: 60, KeepSubscriptions: true}
+		state := EndFunc(func(sub *Subscription, forGood bool) { mu.Lock(); terminated[sub.ID] = forGood; mu.Unlock() })
+		args := SubscribeArgs{State: state, FabricIndex: 1, PeerNodeID: 1, SessionID: 7, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		first, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)
