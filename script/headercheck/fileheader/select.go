@@ -36,6 +36,8 @@ const (
 	Port
 	// Listed: a row of carried.tsv.
 	Listed
+	// Kept: a row of kept.tsv.
+	Kept
 	// Registered: a register of ported tests (registers.go) records a test
 	// of the file as the Go test of a source's test file.
 	Registered
@@ -47,7 +49,7 @@ const (
 )
 
 var reasonNames = [reasonCount]string{
-	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed",
+	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept until it is read",
 	Registered: "register of ported tests", Declared: "declaration of structure", Follows: "a read",
 }
 
@@ -117,6 +119,7 @@ type Tree struct {
 	// serverTests are the base names in [ServerTests].
 	serverTests map[string]bool
 	carried     *List
+	kept        *List
 	decided     *Decisions
 	chip        CHIPSources
 	notices     Notices
@@ -169,6 +172,9 @@ func Read(root string, names []string) (*Tree, error) {
 		return nil, err
 	}
 	t := newTree(root, tests, carried)
+	if t.kept, err = ReadList(filepath.Join(root, filepath.FromSlash(KeptFile))); err != nil {
+		return nil, err
+	}
 	if t.chip, err = ReadCHIPSources(root); err != nil {
 		return nil, err
 	}
@@ -223,7 +229,7 @@ func Each(n int, f func(i int)) {
 
 func newTree(root string, serverTests map[string]bool, carried *List) *Tree {
 	return &Tree{
-		root: root, serverTests: serverTests, carried: carried, decided: &Decisions{}, registered: &Registers{}, compared: &Compared{},
+		root: root, serverTests: serverTests, carried: carried, kept: &List{}, decided: &Decisions{}, registered: &Registers{}, compared: &Compared{},
 		files: map[string]*file{}, verdicts: map[string]Verdict{}, packages: map[string]origins{},
 	}
 }
@@ -355,6 +361,7 @@ func (t *Tree) verdict(name string) Verdict {
 		v.add(Port, t.packages[path.Dir(name)])
 	}
 	v.add(Listed, t.carried.origins(name))
+	v.add(Kept, t.kept.origins(name))
 	v.add(Registered, f.registered)
 	v.add(Follows, t.compared.byPath[name])
 	for _, d := range f.declared {
@@ -368,6 +375,22 @@ func (t *Tree) verdict(name string) Verdict {
 // said reports whether a rule beside the committed list gives source s.
 func (v Verdict) said(s Source) bool {
 	return v.By[Generated][s] || v.By[NamesTest][s] || v.By[Port][s] || v.By[Registered][s] || v.By[Declared][s]
+}
+
+// Unkept are the rows of [KeptFile] that keep nothing: another rule gives
+// the file the source, or the file is gone.
+func (t *Tree) Unkept() []Row {
+	var out []Row
+	for _, r := range t.kept.Rows {
+		if t.files[r.Path] == nil {
+			out = append(out, r)
+			continue
+		}
+		if v := t.Verdict(r.Path); v.Generated || v.said(r.Source) || v.By[Listed][r.Source] || v.By[Follows][r.Source] {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // OnlyListed reports whether nothing but the committed list gives name the
