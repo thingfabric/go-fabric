@@ -51,6 +51,10 @@ var (
 	// [Batch.Add] of a key the batch already holds an Add of is refused at the
 	// call.
 	ErrDuplicateKey = errors.New("node: an endpoint with this StableKey is already added")
+	// ErrUniqueIDShared: an endpoint with the UniqueID, stated or derived, of
+	// another one of the node. It is [endpoint.ErrUniqueIDShared], for a host
+	// that reaches the module through this package only.
+	ErrUniqueIDShared = endpoint.ErrUniqueIDShared
 	// ErrUnknownKey: no endpoint with this key is added (to the partition
 	// asked), or a Forget of a part key another endpoint serves (in a
 	// [Batch] judged against its end state and returned from
@@ -410,7 +414,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
 // endpoint of any partition already serves ([ErrDuplicateKey]), or whose
-// UniqueID, stated or derived, one of them has ([endpoint.ErrUniqueIDShared]):
+// UniqueID, stated or derived, one of them has ([ErrUniqueIDShared]):
 // the device that comes later is refused, and the set does not take it. It
 // adds to the default partition.
 func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
@@ -477,7 +481,7 @@ func (a *Aggregator) Batch(ctx context.Context, fn func(b *Batch) error) error {
 
 // Add adds ep to the partition; see [Aggregator.Add]. A key added to any
 // partition is refused ([ErrDuplicateKey]), and so is a UniqueID
-// ([endpoint.ErrUniqueIDShared]).
+// ([ErrUniqueIDShared]).
 func (p *Partition) Add(ctx context.Context, ep Endpoint) error {
 	return p.Batch(ctx, func(b *Batch) error { return b.Add(ep) })
 }
@@ -540,7 +544,7 @@ func (p *Partition) Endpoints() []Endpoint {
 //     its own key or a part key — another endpoint serves: applied if no
 //     other endpoint serves any of its keys any more, refused with
 //     [ErrDuplicateKey] otherwise. A UniqueID another endpoint has is
-//     judged as a key is, and refused with [endpoint.ErrUniqueIDShared];
+//     judged as a key is, and refused with [ErrUniqueIDShared];
 //   - a Forget of a part key another endpoint serves: applied if no other
 //     endpoint serves it any more, refused with [ErrUnknownKey]
 //     otherwise.
@@ -1463,7 +1467,7 @@ func (a *Aggregator) servesLocked(key string) bool {
 // nil when the set may take it. A set that took it would assemble two Specs
 // under one key — its own or a part's ([ErrDuplicateKey]) — or two bridged
 // endpoints of one UniqueID, stated or derived
-// ([endpoint.ErrUniqueIDShared]), and that assembly and every later one would
+// ([ErrUniqueIDShared]), and that assembly and every later one would
 // fail until the endpoint went. a.mu is held.
 func (a *Aggregator) collisionLocked(entries []surfaceEntry, part *partition, i int) error {
 	for e := range entries {
@@ -1472,7 +1476,7 @@ func (a *Aggregator) collisionLocked(entries []surfaceEntry, part *partition, i 
 		}
 	}
 	if uid := a.n.uniqueIDOf(entries); a.uniqueIDExceptAtLocked(uid, part, i) {
-		return fmt.Errorf("%w: %s has another endpoint's: %q", endpoint.ErrUniqueIDShared, entries[0].key, uid)
+		return fmt.Errorf("%w: %s has another endpoint's: %q", ErrUniqueIDShared, entries[0].key, uid)
 	}
 	return nil
 }

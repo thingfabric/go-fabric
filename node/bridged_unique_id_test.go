@@ -65,7 +65,7 @@ func TestAddRefusesASharedUniqueID(t *testing.T) {
 		for _, start := range []bool{false, true} {
 			n := uidNode(t, start, uidLamp(t, "a", tc.first))
 			for _, part := range []*node.Partition{n.Aggregator().Partition(node.Scope), n.Aggregator().Partition("p")} {
-				if err := part.Add(ctx, uidLamp(t, "b", tc.second)); !errors.Is(err, endpoint.ErrUniqueIDShared) {
+				if err := part.Add(ctx, uidLamp(t, "b", tc.second)); !errors.Is(err, node.ErrUniqueIDShared) {
 					t.Errorf("%s, started %v: Add: %v, want ErrUniqueIDShared", name, start, err)
 				}
 				if got := len(part.Endpoints()); part == n.Aggregator().Partition("p") && got != 0 {
