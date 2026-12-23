@@ -106,11 +106,9 @@ type resumptionState struct {
 	// block is non-nil while ReestablishFormerSubscriptions runs.
 	block *peerBlockList
 
-	// initiated routes Secure-Channel replies on exchanges this node
-	// opened as CASE initiator: [HandshakeKey] (this node's ephemeral
-	// node id and the exchange id) → *initiatedExchange; the OTA link's
-	// secure exchanges share it under a secureExchangeKey.
-	initiated sync.Map
+	// handshakes routes the Secure Channel replies on the exchanges this node
+	// opened as CASE initiator, by its ephemeral node id and the exchange id.
+	handshakes table[HandshakeKey, *initiatedExchange]
 
 	// initiating are the CASE initiations this node runs ([Bridge.connectPeer]),
 	// each with its fabric, so a fabric update aborts the ones on its
