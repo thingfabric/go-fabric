@@ -189,7 +189,7 @@ func SetICDCounterStart(n *Node, start uint32) {
 func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	if c.reg != nil {
 		c.reg.CounterStart, c.reg.LastOffset = counterStart, lastOffset
 	}
@@ -209,7 +209,7 @@ func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 func SetICDFedOffset(n *Node, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	c.mu.Unlock()
 	t := c.env.table(fed.FabricIndex)
 	if e, ok := t.PeerFor(fed.NodeID); ok {

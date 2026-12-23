@@ -51,6 +51,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `controller/client`: `ICDRegisterOptions.MonitoredSubject` is a `uint64`, no longer a pointer; 0, which names no subject, is the controller's own node id, as nil was. Migration: the value itself for its address.
 - **Break:** `controller/softwareupdate`: `LocalImageOptions.MaxApplicable` is a `VersionBound`, no longer a `*uint32`. Migration: `softwareupdate.UpTo(v)` for a pointer to v; the zero value for nil.
 - `controller/softwareupdate`: the rules a download is under follow from where the `UpdateInfo` was made, also for one of `UpdateInfoFromURL` or `UpdateInfoFromImage` whose `Source` the host changed; such a one fell under the ledger's rules.
 - **Break:** `controller/dcl`: `InstalledRevocation` reports bytes, as `CertificateStore.IsRevoked` takes them: `Serials` is `[][]byte` and `Issuer`, the DER of the Name, replaces the hex string `IssuerDN`; nil is an entry without an issuer name, empty one with a blank name. Migration: `hex.EncodeToString` where the text is needed.
