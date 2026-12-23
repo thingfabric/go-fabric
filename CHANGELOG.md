@@ -52,6 +52,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `im/subscription`: `Manager.SetOnSessionSubscriptionsChanged(fn)` is `Manager.OnSessionSubscriptionsChanged(fn)`, which returns the function that ends the registration; several listeners may be registered, each told in the order of its registration. Instead of setting nil, call what it returned.
+- **Break:** `im/subscription`: `Manager.SubjectHasActiveSubscription` and `Manager.FabricHasAtLeastOneActiveSubscription` are removed; nothing called them. `Manager.CountByFabric` answers the second, `Manager.Snapshot` lists each subscription with its fabric and peer.
 - **Break:** `im.ConcreteAttributePath.WildcardPathFlags` and the `im.WildcardSkip…` bits have the type `im.WildcardPathFlags` (was `uint32`). An untyped constant and the bits compile as before; convert a `uint32` with `im.WildcardPathFlags(v)`.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.

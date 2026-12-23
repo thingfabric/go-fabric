@@ -28,7 +28,7 @@ func subTargetCount(b *Bridge) int {
 // reaper, a fabric removal, a per-peer eviction, Stop).
 func closeSessionOnFirstAdd(m *subscription.Manager) {
 	var fired atomic.Bool // the close fires the hook again
-	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) {
+	m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) {
 		if fired.CompareAndSwap(false, true) {
 			m.CloseSession(id)
 		}

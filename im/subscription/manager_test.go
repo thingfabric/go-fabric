@@ -1415,35 +1415,6 @@ func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 	}
 }
 
-// TestSubjectHasActiveSubscription verifies the diagnostic helper that
-// reports whether a (fabric, peer) pair holds any active subscription.
-func TestSubjectHasActiveSubscription(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 4}, nil)
-
-	if m.SubjectHasActiveSubscription(1, 0xABCD) {
-		t.Fatal("no subscriptions yet — must return false")
-	}
-
-	args := defaultArgs()
-	args.FabricIndex = 1
-	args.PeerNodeID = 0xABCD
-	_, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	if !m.SubjectHasActiveSubscription(1, 0xABCD) {
-		t.Error("should have active subscription for (fabric=1, peer=0xABCD)")
-	}
-	if m.SubjectHasActiveSubscription(1, 0x0000) {
-		t.Error("different peer should have no subscription")
-	}
-	if m.SubjectHasActiveSubscription(2, 0xABCD) {
-		t.Error("different fabric should have no subscription")
-	}
-}
-
 // TestCloseFabricExcept_PreservesExceptSession verifies that
 // CloseFabricExcept closes every subscription on the target fabric whose
 // SessionID != exceptSessionID while leaving the excepted subscription
@@ -1564,37 +1535,6 @@ func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 	}
 	if m.Active() != 1 {
 		t.Fatalf("Active() = %d, want 1 (only subF2 survives)", m.Active())
-	}
-}
-
-// TestFabricHasAtLeastOneActiveSubscription verifies the diagnostic
-// helper that reports whether a fabric holds any active subscription.
-func TestFabricHasAtLeastOneActiveSubscription(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 4}, nil)
-
-	if m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Fatal("no subscriptions yet — must return false")
-	}
-
-	args := defaultArgs()
-	args.FabricIndex = 1
-	sub, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	if !m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Error("fabric 1 should have at least one subscription")
-	}
-	if m.FabricHasAtLeastOneActiveSubscription(2) {
-		t.Error("fabric 2 should have no subscription")
-	}
-
-	// After closing, fabric should report no active subscription.
-	_ = m.Close(sub.ID)
-	if m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Error("after Close, fabric 1 should have no subscription")
 	}
 }
 

@@ -720,7 +720,7 @@ func wireSecurity(
 	// node's session events.
 	sessions.OnSessionClose(subs.CloseSession)
 	wireSupersession(sessions, br)
-	subs.SetOnSessionSubscriptionsChanged(events.subscriptionsChanged)
+	subs.OnSessionSubscriptionsChanged(events.subscriptionsChanged)
 	attachErrs = append(attachErrs, br.AttachSessionRegistry(sessions))
 	sessions.OnSessionClose(events.closed)
 
