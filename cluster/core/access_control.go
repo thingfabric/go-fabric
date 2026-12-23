@@ -159,6 +159,9 @@ type aclFabric struct {
 	// fabric marked here, and an empty answer is the Acl shrinking (review
 	// II, R4-par-4051).
 	aclHeld bool
+	// silenced counts the drops made while an event was told: an event
+	// queued before one is not told after it.
+	silenced uint64
 }
 
 // fabric is the record of the fabric at index, made on first use. The
@@ -437,11 +440,24 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // A drop that takes Acl rows (a fabric the server saw rows of, whose rows
 // the store no longer holds) or the Extension entry out of the attributes
 // advances the DataVersion once and reports the attributes that shrank
-// ([AccessControl.OnAttributeChange]); a drop that removes nothing — the
+// ([AccessControl.OnAttributeChange]). The events of the fabric's stored
+// writes have left when the drop returns, so that clearing the event log
+// after it leaves none to the next fabric at the index: the drop waits for
+// them, and an emitter's hook that makes it does so with the context it was
+// handed. A drop that removes nothing — the
 // second drop of a fabric, the drop at a new fabric's index whose rows
 // the store holds — moves and reports nothing (review II, R4-par-4051).
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
+	if a.tells(ctx) {
+		// The caller is told an event right now: it cannot wait for the ones
+		// behind it, so those of the fabric are not told any more.
+		a.mu.Lock()
+		a.fabric(fabricIndex).silenced++
+		a.mu.Unlock()
+	} else {
+		a.events.Deliver(true)
+	}
 	if len(moved) > 0 {
 		a.changes.Notify(ctx, moved...)
 	}
@@ -1118,9 +1134,7 @@ func (a *AccessControl) queueACLEvents(ctx context.Context, fabric datatype.Fabr
 				LatestValue:     spec.ValueOf(aclEntryStruct(latest)),
 				FabricIndex:     fabric,
 			}
-			a.events.Add(func() {
-				emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAccessControlEntryChanged, ev, contract.EventPriorityInfo)
-			})
+			a.queueEvent(ctx, emitter, endpoint, acldef.EventAccessControlEntryChanged, ev)
 		}
 		i := 0
 		if im.IsListAppendWrite(ctx) && len(out) > len(oldEntries) {
@@ -1150,12 +1164,36 @@ func (a *AccessControl) queueACLEvents(ctx context.Context, fabric datatype.Fabr
 // stored runs commit, a write's comparison and store, under writeMu and
 // delivers the events it queued once the lock is released. A peer's write
 // waits until its events have left, whichever goroutine delivers them, so
-// its response does not precede them.
+// its response does not precede them; a write of an emitter's hook, made with
+// the context it was handed, does not wait for itself, and its events follow
+// the ones queued before.
 func (a *AccessControl) stored(ctx context.Context, commit func() (changed bool, err error)) (changed bool, err error) {
-	defer func() { a.events.Deliver(contract.SubjectOf(ctx).IsPeer()) }()
+	defer func() { a.events.Deliver(contract.SubjectOf(ctx).IsPeer() && !a.tells(ctx)) }()
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 	return commit()
+}
+
+// tellingKey carries the server whose event the context was handed out with.
+type tellingKey struct{}
+
+// ModuleRequestKey marks tellingKey (internal/hostcall.RequestKey).
+func (tellingKey) ModuleRequestKey() {}
+
+// tells reports whether ctx is one an emitter was handed with an event of a.
+func (a *AccessControl) tells(ctx context.Context) bool {
+	return ctx != nil && ctx.Value(tellingKey{}) == a
+}
+
+// queueEvent queues ev for emitter. The caller holds writeMu.
+func (a *AccessControl) queueEvent(ctx context.Context, emitter contract.EventEmitter, endpoint datatype.EndpointNumber, id datatype.EventID, ev contract.FabricEvent) {
+	silenced := a.heldOf(ev.EventFabric()).silenced
+	ctx = context.WithValue(ctx, tellingKey{}, a)
+	a.events.Add(func() {
+		if a.heldOf(ev.EventFabric()).silenced == silenced {
+			emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, id, ev, contract.EventPriorityInfo)
+		}
+	})
 }
 
 // writeExtension is the Extension (0x0001) write, in the ACL write's four
@@ -1325,9 +1363,7 @@ func (a *AccessControl) queueExtensionEvent(ctx context.Context, fabric datatype
 			LatestValue:     latest,
 			FabricIndex:     fabric,
 		}
-		a.events.Add(func() {
-			emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAccessControlExtensionChanged, ev, contract.EventPriorityInfo)
-		})
+		a.queueEvent(ctx, emitter, endpoint, acldef.EventAccessControlExtensionChanged, ev)
 	}
 }
 

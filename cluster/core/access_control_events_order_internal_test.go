@@ -21,6 +21,13 @@ import (
 // emitterFunc is a contract.EventEmitter made of a function.
 type emitterFunc func(payload any)
 
+// ctxEmitter is an emitter whose hook gets the context as well.
+type ctxEmitter func(ctx context.Context, payload any)
+
+func (f ctxEmitter) MatterEmitEvent(ctx context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, payload any, _ contract.EventPriority) {
+	f(ctx, payload)
+}
+
 func (f emitterFunc) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, payload any, _ contract.EventPriority) {
 	f(payload)
 }
@@ -116,6 +123,82 @@ func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
 			t.Errorf("returned %v, events of %#x, want both writes' in their order", returned, got)
 		}
 	})
+}
+
+// TestDropOfAFabricWaitsForItsEvents: a fabric's drop returns only after the
+// events of the writes stored before it have left, so whoever clears the
+// event log after the drop clears them as well.
+func TestDropOfAFabricWaitsForItsEvents(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a, ctx := orderedACL(t)
+		gate, told := make(chan struct{}), 0
+		a.SetMatterEventEmitter(emitterFunc(func(any) {
+			<-gate
+			told++
+		}))
+		for _, subject := range []uint64{0x4003, 0x2003} {
+			go func() { _, _ = a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)) }()
+			synctest.Wait()
+		}
+		dropped := false
+		go func() {
+			if err := a.MatterDropFabric(context.Background(), 3); err != nil {
+				t.Error(err)
+			}
+			dropped = true
+		}()
+		synctest.Wait()
+		if dropped {
+			t.Error("the drop returned with two events still to be told")
+		}
+		close(gate)
+		synctest.Wait()
+		if !dropped || told != 2 {
+			t.Errorf("dropped %t, %d events told, want both", dropped, told)
+		}
+	})
+}
+
+// TestAccessControlHookMayUseTheContextItWasHanded: a hook that writes the
+// Acl, or drops the fabric, with the context it was handed does not wait for
+// itself. What a write inside it changes is told behind the event it hears;
+// what is queued of a fabric it drops is not told any more.
+func TestAccessControlHookMayUseTheContextItWasHanded(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		do   func(a *AccessControl, ctx context.Context) error
+		want []uint64
+	}{
+		{"write", func(a *AccessControl, ctx context.Context) error {
+			_, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x5003, 0x2003))
+			return err
+		}, []uint64{0x4003, 0x2003, 0x5003, 0x2003}}, // two entries of each write
+		{"drop", func(a *AccessControl, ctx context.Context) error { return a.MatterDropFabric(ctx, 3) }, []uint64{0x4003}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				a, ctx := orderedACL(t)
+				var told []uint64
+				a.SetMatterEventEmitter(ctxEmitter(func(ctx context.Context, payload any) {
+					told = append(told, payload.(acldef.AccessControlEntryChangedEvent).LatestValue.Value.Subjects.Value[0])
+					if len(told) == 1 {
+						if err := c.do(a, ctx); err != nil {
+							t.Error(err)
+						}
+					}
+				}))
+				if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x4003, 0x2003)); err != nil {
+					t.Error(err)
+				}
+				if !slices.Equal(told, c.want) {
+					t.Errorf("told %#x, want %#x", told, c.want)
+				}
+			})
+		})
+	}
 }
 
 // storeOrder records the subject of each list stored; the server's write
