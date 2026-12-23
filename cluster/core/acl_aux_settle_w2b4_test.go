@@ -25,7 +25,7 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	t.Parallel()
 	a, src, _ := newAuxACLW2B4(t, &dropACLStore{acl: map[uint8][]store.ACLEntry{}})
 	a.mu.Lock()
-	a.auxOwed = &auxDebt{}
+	a.auxOwed = auxOwesQuietly
 	a.mu.Unlock()
 	src.failing.Store(true)
 	rctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -72,7 +72,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	src.failing.Store(false)
 	a.MatterRead(rctx, spec.AttrClusterRevision) // settles
 	a.mu.RLock()
-	owed := a.auxOwed != nil
+	owed := a.auxOwed != auxOwesNothing
 	a.mu.RUnlock()
 	if owed {
 		t.Fatal("the recovered source left the debt owed")

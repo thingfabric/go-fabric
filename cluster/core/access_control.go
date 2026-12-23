@@ -99,29 +99,21 @@ type AccessControl struct {
 	emitter  contract.EventEmitter
 
 	// auxSource supplies the auxiliary entries of the Auxiliary (AUX)
-	// feature; nil keeps the feature off. auxApplied is the set the
-	// AuxiliaryAcl attribute last served, per fabric, so a change can be
-	// told from a recomputation. Mirrors matter.js AccessControlServer
-	// internal.auxiliaryAclProviders / state.auxiliaryAcl.
-	auxSource  AuxiliaryACLSource
-	auxApplied map[datatype.FabricIndex][]store.ACLEntry
+	// feature; nil keeps the feature off. What the attribute last served of
+	// each fabric is in the fabric's record (auxFabric); auxBaseline tells
+	// that a synchronisation put it there. Mirrors matter.js
+	// AccessControlServer internal.auxiliaryAclProviders /
+	// state.auxiliaryAcl.
+	auxSource   AuxiliaryACLSource
+	auxBaseline bool
 	// auxBatch defers synchronisation while a command changes several
 	// sources in a row, so it is evaluated once, as matter.js derives once
 	// per command transaction.
 	auxBatch int
-	// auxDeferred are the changes requests made while a batch is open: the
-	// event of a fabric names the node behind its own change, never the node
-	// of the command that closes the batch (review II, R2-P6-conc-1007).
-	auxDeferred auxChanges
-	// auxBatchEpochs is the drop epoch (aclDropEpoch) of each fabric whose
-	// request opened a batch, noted at its begin: a change of the fabric
-	// made in the batch is of the fabric as it was then, so one dropped
-	// while the batch is open owes nothing after it (#619).
-	auxBatchEpochs map[datatype.FabricIndex]uint64
-	// auxOwed is the synchronisation a failed read of the source owes, nil
-	// for none: the next read of the cluster or the next change runs it
-	// (settleOwedAuxiliary).
-	auxOwed *auxDebt
+	// auxOwed tells whether a failed read of the source owes a
+	// synchronisation: the next read of the cluster or the next change runs
+	// it (settleOwedAuxiliary).
+	auxOwed auxDebt
 	// auxSyncMu makes one synchronisation's read of the source and its
 	// apply one step, so two never apply in the other order than they read.
 	// It is taken before mu, never under it.
@@ -162,6 +154,8 @@ type aclFabric struct {
 	// silenced counts the drops made while an event was told: an event
 	// queued before one is not told after it.
 	silenced uint64
+	// aux is what the Auxiliary feature keeps of the fabric.
+	aux auxFabric
 }
 
 // fabric is the record of the fabric at index, made on first use. The
@@ -462,10 +456,7 @@ func (a *AccessControl) dropFabric(ctx context.Context, fabricIndex datatype.Fab
 	// with the fabric: an event of a later fabric at the index must not
 	// name its administrator (R4-err-4055). So does one an open batch
 	// recorded (#619).
-	if a.auxOwed != nil {
-		delete(a.auxOwed.changes, fabricIndex)
-	}
-	delete(a.auxDeferred, fabricIndex)
+	f.aux.deferred, f.aux.owed = nil, nil
 	a.mu.Unlock()
 	if aclHad {
 		// The store is asked under writeMu, as a write asks it; a list that

@@ -85,7 +85,8 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwed = &auxDebt{emit: true, changes: auxChanges{f: {}, 1: {}}}
+	a.auxOwed = auxOwesEvents
+	a.fabric(f).aux.owed, a.fabric(1).aux.owed = &auxChange{}, &auxChange{}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
@@ -93,10 +94,10 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	if _, ok := a.auxOwed.changes[f]; ok {
+	if a.fabrics[f].aux.owed != nil {
 		t.Error("the drop kept the dropped fabric's owed context")
 	}
-	if _, ok := a.auxOwed.changes[1]; !ok {
+	if a.fabrics[1].aux.owed == nil {
 		t.Error("the drop of fabric 3 forgot fabric 1's owed context")
 	}
 }
