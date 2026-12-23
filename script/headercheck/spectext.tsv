@@ -5684,7 +5684,7 @@ script/release-provenance.sh	3a6e1663b9cc	0
 script/requiredchecks/nested_release_test.go	a10293884256	0
 script/requiredchecks/pipeline_test.go	9e0e41969595	0
 script/requiredchecks/provenance_test.go	b084b3c836d9	0
-script/requiredchecks/release_notes_test.go	259267129513	0
+script/requiredchecks/release_notes_test.go	f7b2a633e732	0
 script/requiredchecks/required.txt	e58cd495581f	0
 script/requiredchecks/requiredchecks_test.go	4f40434b4330	0
 script/requiredchecks/workflow_test.go	29c100dd3b8e	0

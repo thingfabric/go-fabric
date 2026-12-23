@@ -2214,7 +2214,7 @@ script/reachability/rtaedges_test.go	22b6855830fa	own	-	-	whole	-
 script/reachability/testdata/edges/main.go	0f4a4f680c22	own	-	-	whole	-
 script/reachability/testdata/fixture/a/a.go	db0c1b3d056b	own	-	-	whole	-
 script/reachability/whitelist_audit.go	8998514812cc	own	-	-	whole	-
-script/release-notes.sh	4d9dc91f9956	own	-	-	whole	-
+script/release-notes.sh	74022ad6bc4d	own	-	-	whole	-
 script/release-provenance.sh	1c42f3fb01b1	own	-	-	whole	-
 script/requiredchecks/provenance_test.go	a5733e1ed7bb	own	-	-	whole	-
 script/requiredchecks/requiredchecks_test.go	6b530859c09c	own	-	-	whole	-
