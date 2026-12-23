@@ -124,8 +124,12 @@ type filterPair struct {
 func newFilterPair(t *testing.T, autoSubscribe bool) *filterPair {
 	t.Helper()
 	fp := &filterPair{store: &recordingStore{}, log: &levelLog{}}
+	auto := client.AutoSubscribeOff
+	if autoSubscribe {
+		auto = client.AutoSubscribeOn
+	}
 	fp.clientPair = newClientPair(t, clientPairOptions{
-		commission: client.CommissionOptions{AutoSubscribe: boolPtr(autoSubscribe)},
+		commission: client.CommissionOptions{AutoSubscribe: auto},
 		controller: fabrictest.ControllerOptions{
 			Logger: slog.New(fp.log),
 			Registry: func(c *client.RegistryConfig) {
