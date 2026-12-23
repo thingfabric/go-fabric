@@ -150,10 +150,10 @@ func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(
 	}
 	number := st.maxEvent
 	st.mu.Unlock()
-	if !raised || st.node.MaxEventNumberChanged == nil {
+	if !raised || st.opts.MaxEventNumberChanged == nil {
 		return nil
 	}
-	if err := st.node.MaxEventNumberChanged(ctx, number); err != nil {
+	if err := st.opts.MaxEventNumberChanged(ctx, number); err != nil {
 		st.logLocalFailure("telling the highest event number", err)
 	}
 	return nil
@@ -696,19 +696,18 @@ func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddre
 	return c.subscribeOnce(ctx, sp, peer, req, opts, c.subs.addPeer)
 }
 
-// refreshed is the attempt's request with the paths and filters the node's
-// Refresh gives it; without one the request as it is.
+// refreshed is the attempt's request as [SustainOptions].RefreshRequest
+// rewrites it, the interval bounds and the attempt's own callbacks kept;
+// without the hook the request as it is.
 func (st *sustainedState) refreshed(req SubscribeRequest) SubscribeRequest {
-	if st.node.Refresh == nil {
+	if st.opts.RefreshRequest == nil {
 		return req
 	}
-	x := st.node.Refresh(interactionseam.Selection{
-		Attributes: req.Attributes, Events: req.Events,
-		DataVersionFilters: req.DataVersionFilters, EventFilters: req.EventFilters, NoFabricFilter: req.NoFabricFilter,
-	})
-	req.Attributes, req.Events = x.Attributes, x.Events
-	req.DataVersionFilters, req.EventFilters, req.NoFabricFilter = x.DataVersionFilters, x.EventFilters, x.NoFabricFilter
-	return req
+	out := st.opts.RefreshRequest(req)
+	out.Sustain = nil
+	out.Updated, out.KeepaliveReceived, out.Closed = req.Updated, req.KeepaliveReceived, req.Closed
+	out.MinIntervalFloor, out.MaxIntervalCeiling = req.MinIntervalFloor, req.MaxIntervalCeiling
+	return out
 }
 
 // sleep waits d on the interaction's clock; false when ctx ended first.

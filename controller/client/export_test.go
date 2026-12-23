@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,17 +37,13 @@ type testRequests struct {
 
 func (q *testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
 	if r.Sustain != nil {
-		part, sent := interactionseam.NodeOf(ctx), r
-		refresh := part.Refresh
-		part.Refresh = func(x interactionseam.Selection) interactionseam.Selection {
+		sustain, refresh := *r.Sustain, r.Sustain.RefreshRequest
+		sustain.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
 			x = refresh(x)
-			seen := sent
-			seen.Attributes, seen.Events = x.Attributes, x.Events
-			seen.DataVersionFilters, seen.EventFilters, seen.NoFabricFilter = x.DataVersionFilters, x.EventFilters, x.NoFabricFilter
-			q.see(seen)
+			q.see(x)
 			return x
 		}
-		ctx = interactionseam.WithNode(ctx, part)
+		r.Sustain = &sustain
 	}
 	q.see(r)
 	q.mu.Lock()

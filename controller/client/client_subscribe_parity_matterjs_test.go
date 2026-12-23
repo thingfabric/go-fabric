@@ -118,14 +118,14 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 // persists them, so the port loses the underlying subscriptions to the
 // controller's registry instead (interaction.Subscriptions.CloseForPeer, as
 // TestLiveClientNode does) and keeps the device's versions.
-func resubscribedClusters(t *testing.T, req client.SubscribeRequest) map[uint32]uint32 {
+func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
-	return resubscribedClustersOf(t, req, interactionseam.SustainNode{})
+	return resubscribedClustersOf(t, req)
 }
 
-// resubscribedClustersOf is resubscribedClusters of a subscription node takes
-// part in.
-func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest, node interactionseam.SustainNode) map[uint32]uint32 {
+// resubscribedClustersOf is resubscribedClusters over a node subscription
+// request.
+func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
 	cp := newClientPair(t, clientPairOptions{})
 	req.Attributes = []im.ConcreteAttributePath{rootPath()}
@@ -151,7 +151,7 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest, node inte
 	var s *interaction.Subscription
 	cp.run(t, func(ctx context.Context) error {
 		var err error
-		s, err = cp.node.Subscribe(interactionseam.WithNode(ctx, node), req)
+		s, err = cp.node.Subscribe(ctx, req)
 		return err
 	})
 	defer s.Close()
@@ -343,7 +343,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 	// ClientSubscribeTest.ts:340-346.
 	t.Run("keeps includeKnownVersions when a sustained subscription replaces a lost one", func(t *testing.T) {
 		t.Parallel()
-		if !has(resubscribedClusters(t, client.SubscribeRequest{IncludeKnownVersions: true}), basicinfo.ClusterID) {
+		if !has(resubscribedClustersOf(t, client.SubscribeRequest{IncludeKnownVersions: true}), basicinfo.ClusterID) {
 			t.Fatal("the replacement's priming report lacks BasicInformation")
 		}
 	})
@@ -359,22 +359,22 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		var refreshed [][]im.DataVersionFilter
-		clusters := resubscribedClustersOf(t, client.SubscribeRequest{}, interactionseam.SustainNode{
-			Refresh: func(r interactionseam.Selection) interactionseam.Selection {
+		clusters := resubscribedClusters(t, interaction.SubscribeRequest{Sustain: &interaction.SustainOptions{
+			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
 				mu.Lock()
 				refreshed = append(refreshed, r.DataVersionFilters)
 				mu.Unlock()
 				return r
 			},
-		})
+		}})
 		mu.Lock()
 		defer mu.Unlock()
 		if len(refreshed) == 0 {
-			t.Fatal("the caller's Refresh never ran")
+			t.Fatal("the caller's RefreshRequest never ran")
 		}
 		for _, f := range refreshed {
 			if f != nil {
-				t.Fatalf("the caller's Refresh saw filters %+v, want the caller's own (none)", f)
+				t.Fatalf("the caller's RefreshRequest saw filters %+v, want the caller's own (none)", f)
 			}
 		}
 		if has(clusters, basicinfo.ClusterID) {
@@ -393,17 +393,15 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		// matter.js's case bootstraps with a read, which only the node's own
 		// subscription does here (interactionseam.SustainNode): the request
 		// is refreshed after it, before the first subscribe.
-		node := interactionseam.SustainNode{
-			BootstrapRead: func(context.Context) error { return nil },
-			Refresh: func(r interactionseam.Selection) interactionseam.Selection {
-				r.NoFabricFilter = false
-				return r
-			},
-		}
+		sustain := &interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+			r.NoFabricFilter = false
+			return r
+		}}
+		node := interactionseam.SustainNode{BootstrapRead: func(context.Context) error { return nil }}
 		req := interaction.SubscribeRequest{
 			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
-			Sustain:        &interaction.SustainOptions{},
+			Sustain:        sustain,
 			Updated: func(_ context.Context, r *interaction.Report) error {
 				for _, a := range r.Attributes {
 					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {

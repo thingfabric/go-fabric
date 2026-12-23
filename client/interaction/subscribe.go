@@ -14,6 +14,7 @@ import (
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/internal/tracing"
@@ -96,7 +97,8 @@ type SubscribeRequest struct {
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
 	// Every callback that tells the caller something — Updated,
-	// KeepaliveReceived, Closed, and of [SustainOptions] ActiveChanged — gets the registry's handler base as ctx
+	// KeepaliveReceived, Closed, and of [SustainOptions] ActiveChanged and
+	// MaxEventNumberChanged — gets the registry's handler base as ctx
 	// ([SubscriptionsConfig].BaseContext, without its cancellation): the
 	// values of the host's handler hook, never those of the context
 	// Subscribe was called with, the priming report included, and no
@@ -130,9 +132,29 @@ type SustainOptions struct {
 	// [clock.RetrySchedule] says (review II, R3-api-3580, owner decisions
 	// 562, 566).
 	Retries clock.RetrySchedule
+	// RefreshRequest rewrites the request before every attempt but the very
+	// first. A host uses it to change what a subscription asks for while it
+	// lasts, without closing it: the paths after it learned of another
+	// endpoint, or, without a client node, the DataVersionFilters of what it
+	// has by then. It gets the request without its Sustain; the interval
+	// bounds stay Subscribe's and the subscription keeps its callbacks, and
+	// once it delivered an event it asks for the events above that one,
+	// whatever EventFilters this returns. Mirrors matter.js refreshRequest
+	// (packages/protocol/src/action/client/subscription/ClientSubscribe.ts:32-39,
+	// packages/protocol/src/action/client/subscription/SustainedSubscription.ts:205-208
+	// at effbe2151).
+	RefreshRequest func(SubscribeRequest) SubscribeRequest
 	// ActiveChanged is called when the subscription gains or loses its
 	// underlying subscription (SustainedSubscription.ts:91-103).
 	ActiveChanged func(ctx context.Context, active bool)
+	// MaxEventNumberChanged is called with the new highest event number
+	// once a report raised it, after Updated returned and before the report
+	// counts as delivered (without an Updated none is delivered); an error is logged and the subscription
+	// continues. A host stores the number with it, and after a restart
+	// subscribes with EventFilters for the events above it. Mirrors matter.js maxEventNumberChanged
+	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:354-364
+	// at effbe2151).
+	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
 }
 
 // Interval is d as a subscription interval bound.

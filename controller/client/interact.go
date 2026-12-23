@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // The errors of a request the controller refuses before it sends
@@ -129,7 +128,7 @@ func (n *Node) noteICDActive() {
 // request's own event filters until then (SustainedSubscription.ts:379-384).
 //
 // A sustained subscription's re-subscription starts from the caller's own
-// filters, runs the Refresh ctx's node part has on them, then injects the
+// filters, runs the caller's RefreshRequest on them, then injects the
 // versions, and its reports are applied by the scope of the request that
 // produced them. Mirrors matter.js
 // packages/node/src/node/client/ClientNodeInteraction.ts:119-182 at
@@ -155,7 +154,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	}
 	callerFilters := slices.Clone(req.DataVersionFilters)
 	// sentMu guards sent and sentIn, the scope and the cache epoch the next
-	// report is applied by, which a re-subscription's Refresh
+	// report is applied by, which a re-subscription's RefreshRequest
 	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at effbe2151).
 	var sentMu sync.Mutex
 	sent := newScope(req.Attributes, req.NoFabricFilter)
@@ -181,12 +180,10 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		}
 		return nil
 	}
-	part := interactionseam.NodeOf(ctx)
-	callerRefresh := part.Refresh
-	part.Refresh = func(x interactionseam.Selection) interactionseam.Selection {
+	refresh := func(x SubscribeRequest) SubscribeRequest {
 		x.DataVersionFilters = slices.Clone(callerFilters)
-		if callerRefresh != nil {
-			x = callerRefresh(x)
+		if req.Sustain.RefreshRequest != nil {
+			x = req.Sustain.RefreshRequest(x)
 		}
 		sc := newScope(x.Attributes, x.NoFabricFilter)
 		// The event filters stay the request's: the sustained
@@ -205,6 +202,11 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sentMu.Unlock()
 		return x
 	}
+	if req.Sustain != nil {
+		sustain := *req.Sustain
+		sustain.RefreshRequest = refresh
+		r.Sustain = &sustain
+	}
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err
@@ -212,7 +214,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	n.mu.RLock()
 	out := n.requests
 	n.mu.RUnlock()
-	return out.subscribe(interactionseam.WithNode(ctx, part), ia, r)
+	return out.subscribe(ctx, ia, r)
 }
 
 // requests sends a node's subscriptions, and the RemoveFabric that ends its
