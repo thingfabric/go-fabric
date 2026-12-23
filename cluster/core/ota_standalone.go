@@ -20,10 +20,10 @@ import (
 // OTAUpdateManager is what the [OTAProvider] asks of the update manager
 // that owns its requestors' [OTAUpdateAttempt]s: exactly the calls
 // matter.js's OtaSoftwareUpdateProviderServer makes of its
-// SoftwareUpdateManager (beginQuery :154, endQuery :158, admitQuery :190,
-// mayDelegateConsentTo :202, reportAttemptStatus :204, :227, :250, :426,
-// offerUpdate :247, bdxTransferOptionsFor :263, offerAnswered :312,
-// attemptFor :339, applyUpdate :359, updateApplied :386 — packages/node/src/behaviors/
+// SoftwareUpdateManager (beginQuery OtaSoftwareUpdateProviderServer.ts:154, endQuery OtaSoftwareUpdateProviderServer.ts:158, admitQuery OtaSoftwareUpdateProviderServer.ts:190,
+// mayDelegateConsentTo OtaSoftwareUpdateProviderServer.ts:202, reportAttemptStatus OtaSoftwareUpdateProviderServer.ts:204, OtaSoftwareUpdateProviderServer.ts:227, OtaSoftwareUpdateProviderServer.ts:250, OtaSoftwareUpdateProviderServer.ts:426,
+// offerUpdate OtaSoftwareUpdateProviderServer.ts:247, bdxTransferOptionsFor OtaSoftwareUpdateProviderServer.ts:263, offerAnswered OtaSoftwareUpdateProviderServer.ts:312,
+// attemptFor OtaSoftwareUpdateProviderServer.ts:339, applyUpdate OtaSoftwareUpdateProviderServer.ts:359, updateApplied OtaSoftwareUpdateProviderServer.ts:386 — packages/node/src/behaviors/
 // ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at effbe2151).
 //
 // The manager decides; the provider asks. Each method takes the manager's
@@ -39,45 +39,45 @@ import (
 // for a status a transfer reports, the values of the query that offered
 // it.
 type OTAUpdateManager interface {
-	// BeginQuery starts the attempt of a QueryImage that just arrived
+	// BeginQuery makes the attempt a QueryImage gets at its arrival
 	// (SoftwareUpdateManager.ts:1733-1741 at effbe2151, as the lines below).
 	BeginQuery(ctx context.Context, peer OTAPeer) *OTAUpdateAttempt
-	// EndQuery ends the query: its attempt ends too, unless the provider
-	// answered the query with its offer (:1782-1791).
+	// EndQuery closes the query. The attempt goes on only if its offer is
+	// in the answer (SoftwareUpdateManager.ts:1782-1791).
 	EndQuery(ctx context.Context, a *OTAUpdateAttempt)
 	// AdmitQuery decides whether the query that arrived on the session of
 	// sessionID, from a requestor that reports reportedVersion, may get an
 	// offer while the requestor has an attempt with one; false answers
-	// Busy (:1802-1897).
+	// Busy (SoftwareUpdateManager.ts:1802-1897).
 	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool
 	// MayDelegateConsentTo reports whether the requestor may obtain the
-	// user's consent itself (:631-647).
+	// user's consent itself (SoftwareUpdateManager.ts:631-647).
 	MayDelegateConsentTo(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest) bool
-	// ReportAttemptStatus records a status of the attempt, other than
-	// Done (:2022-2035), and reports whether it did: an ended attempt
+	// ReportAttemptStatus gives the attempt a new status, any but
+	// Done (SoftwareUpdateManager.ts:2022-2035), and reports whether it did: an ended attempt
 	// takes none, and a status in unless leaves the attempt as it is. The
 	// check and the report are one step under the manager's lock — the
 	// transfer's closed listener checks the status
 	// (OtaSoftwareUpdateProviderServer.ts:288-297) and reports through
-	// endpoint.act (:424-430). The provider's [OTAProviderConfig].OnAttemptStatus
+	// endpoint.act (OtaSoftwareUpdateProviderServer.ts:424-430). The provider's [OTAProviderConfig].OnAttemptStatus
 	// learns a status that was recorded.
 	ReportAttemptStatus(ctx context.Context, a *OTAUpdateAttempt, status OTAUpdateStatus, unless ...OTAUpdateStatus) bool
 	// OfferUpdate records the offer of the query, after the provider's
 	// last wait; false when the attempt ended meanwhile, which the
-	// provider answers NotAvailable (:1743-1761).
+	// provider answers NotAvailable (SoftwareUpdateManager.ts:1743-1761).
 	OfferUpdate(ctx context.Context, a *OTAUpdateAttempt, token []byte, version uint32) bool
-	// OfferAnswered records that the provider answered the query with its
-	// offer (:1763-1780).
+	// OfferAnswered notes that the offer is in the query's answer
+	// (SoftwareUpdateManager.ts:1763-1780).
 	OfferAnswered(ctx context.Context, a *OTAUpdateAttempt)
-	// AttemptFor is the requestor's running attempt with an offer under
-	// token, nil when none (:1793-1800).
+	// AttemptFor is the requestor's attempt whose offer has token and that
+	// has not ended, else nil (SoftwareUpdateManager.ts:1793-1800).
 	AttemptFor(ctx context.Context, peer OTAPeer, token []byte) *OTAUpdateAttempt
 	// ApplyUpdate decides an ApplyUpdateRequest by the apply table and
 	// records the outcome, Applying with applyDelay or Cancelled; true
-	// answers Proceed, false Discontinue (:1913-1959).
+	// answers Proceed, false Discontinue (SoftwareUpdateManager.ts:1913-1959).
 	ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool
 	// UpdateApplied records the requestor's NotifyUpdateApplied
-	// (:1974-2020).
+	// (SoftwareUpdateManager.ts:1974-2020).
 	UpdateApplied(ctx context.Context, peer OTAPeer, token []byte, softwareVersion uint32)
 	// BDXTransferOptionsFor is how BDX carries the requestor's image: the
 	// block size and MRP margin of its scope
@@ -238,7 +238,7 @@ func transferOf(r *bdx.Responder, peer OTAPeer) interface {
 // [OTAProviderConfig].DelegateConsentToRequestor on, a requestor that says
 // it can consent may; off, none may. matter.js also refuses a node whose
 // Basic Information it has not cached or that has LocalConfigDisabled set
-// (:645-646); this manager holds no Basic Information of a requestor and
+// (SoftwareUpdateManager.ts:645-646); this manager holds no Basic Information of a requestor and
 // delegates on the switch and RequestorCanConsent alone
 // (BD-Matter-OTAProvider-StandaloneManager, F-b25ed960-21).
 //

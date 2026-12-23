@@ -428,9 +428,8 @@ func TestICDManagementRefusals(t *testing.T) {
 
 // TestICDVerificationKeyLengthIsTheHandlersToJudge: a VerificationKey of
 // the wrong length reaches the handler, as matter.js relaxes the field's
-// "16" constraint on RegisterClient and UnregisterClient so that "a
-// malformed key fails #assertMayModify's byte comparison rather than being
-// rejected with ConstraintError before the handler runs"
+// "16" constraint on RegisterClient and UnregisterClient and leaves such a key
+// to #assertMayModify, which finds it unequal
 // (IcdManagementServer.ts:59-74 at effbe2151): an Administrator's key is
 // ignored, a Manage caller's mismatch is FAILURE (:756-763). The generated
 // decoder used to answer CONSTRAINT_ERROR for both (W3-clusec-06); the

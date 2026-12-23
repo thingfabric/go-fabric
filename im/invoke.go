@@ -552,7 +552,7 @@ func readCommandPathFields(dec *tlv.Decoder) (CommandPath, error) {
 			// effbe2151 (TlvField). A path without one answers InvalidAction
 			// ([ErrMissingField]), found when the request is validated, as
 			// connectedhomeip answers it (src/app/CommandHandlerImpl.cpp:282,
-			// :343-344 at 043d5633).
+			// CommandHandlerImpl.cpp:343-344 at 043d5633).
 			if !hasCluster {
 				return nil, fmt.Errorf("%w: %w", ErrInvalidPath, missingField(tagCmdPathCluster, "CommandPathIB.Cluster"))
 			}

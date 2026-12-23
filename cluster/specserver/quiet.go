@@ -94,7 +94,7 @@ func (s *Server) MarkQuietChanged(ctx context.Context, attrID datatype.Attribute
 // no accessing fabric may filter what it sees.
 func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
-		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
+		return fmt.Errorf("%w: %s does not serve attribute 0x%04X and reports no change of it", ErrNotServed, s.def.Name, attrID)
 	}
 	qa := s.quiet[attrID]
 	if qa == nil {

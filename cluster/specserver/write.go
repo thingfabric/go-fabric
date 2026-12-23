@@ -69,7 +69,7 @@ func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers S
 		return nil, err
 	}
 	if c.In != "" && v != nil && !i.inPeer(c.In, v, peers) {
-		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", i.def.Name, a.Name, v, a.Constraint.Text)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %v is none of those %q lists", i.def.Name, a.Name, v, a.Constraint.Text)
 	}
 	return v, nil
 }
@@ -159,9 +159,9 @@ func (i *Elements) checkValueIn(name string, t spec.Type, nullable bool, c spec.
 		if n, ok := asUint(value); ok && why != "" && t.Kind == spec.KindEnum && n <= spec.UintMax(t.Bits, nullable) && enumUndefined(t.Enum, n) {
 			// Mirrors matter.js
 			// packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-			// at effbe2151 (createEnumValidator: UnknownEnumValueError, the
-			// only check for a value the enum does not define).
-			return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s: Matter does not define the enum value %d for %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
+			// at effbe2151 (createEnumValidator: UnknownEnumValueError). No
+			// other check refuses a value without a member.
+			return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s: %d has no member in %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
 		}
 		if n, ok := v.(uint64); ok && why == "" && scope.bits && t.Kind == spec.KindBitmap && t.Bitmap != nil {
 			if err := i.checkBitConformance(name, t.Bitmap, n); err != nil {
@@ -258,8 +258,8 @@ func enumUndefined(e *spec.Enum, v uint64) bool {
 // only where it refuses outright — a nonconformant or disallowed node, or
 // a value that is undefined. A conformance naming something only a record
 // decides (an attribute, an unknown name) or one the compiler cannot
-// decide leaves the bit unjudged, and a clear bit is never judged: a bit's
-// conformance says whether it may be set, never that it must be. The
+// decide leaves the bit unjudged. A clear bit is never judged, since the
+// conformance can forbid a bit but not demand it. The
 // refusal is CONSTRAINT_ERROR ([ErrConformance]), matter.js's
 // ConformanceError. Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:199-304
@@ -276,9 +276,9 @@ func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) er
 		c.unreadable = false
 		node := c.compile(m.Conformance)
 		if c.unreadable {
-			// A conformance the compiler cannot read is one matter.js
-			// cannot enforce; it leaves the bit unjudged rather than
-			// refuse to supervise the cluster (state/validation/ValueValidator.ts:235-243).
+			// Nothing can be held to an unreadable conformance: the bit
+			// stays unjudged and the cluster is served, as in matter.js
+			// (state/validation/ValueValidator.ts:235-243).
 			continue
 		}
 		refused := false
@@ -290,7 +290,7 @@ func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) er
 		default:
 		}
 		if refused {
-			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: Matter does not allow you to set this value: %w",
+			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: the bit must stay clear: %w",
 				i.def.Name, name, m.Name, m.Conformance.Text, ErrConformance)
 		}
 	}
@@ -591,8 +591,8 @@ func (i *Elements) boundExact(b *spec.Bound, peers Siblings) (*big.Rat, bool) {
 }
 
 // ratOf is a numeric value as an exact rational: an integer of any width
-// exactly, a float as the binary value it holds; NaN, an infinity and a
-// value that is no number have none.
+// exactly, a float as the binary value it holds. NaN, the infinities and
+// everything that is not numeric have none.
 func ratOf(v any) (*big.Rat, bool) {
 	v = specbase.Underlying(v)
 	if n, ok := asInt(v); ok {

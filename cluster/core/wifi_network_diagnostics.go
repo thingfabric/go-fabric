@@ -22,7 +22,7 @@ import (
 // (quality X, matter.js wi-fi-network-diagnostics.element.ts:28-69), and
 // connectedhomeip encodes a failed provider read as null
 // (src/app/clusters/wifi-network-diagnostics-server/
-// WiFiNetworkDiagnosticsCluster.cpp ReadIfSupported :41-58, at the harness
+// WiFiNetworkDiagnosticsCluster.cpp ReadIfSupported WiFiNetworkDiagnosticsCluster.cpp:41-58, at the harness
 // pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // A Linux host reads these from nl80211 (or `iw dev <if> link` and
@@ -31,8 +31,8 @@ import (
 // the host may answer with I/O and give up when the request is gone.
 type WiFiReporter interface {
 	// BSSID is the access point's BSSID, 6 bytes (constraint "6",
-	// element file :28). An empty value reads as null as well, as
-	// connectedhomeip's ReadWiFiBssId does (:62-81).
+	// element file wi-fi-network-diagnostics.element.ts:28). An empty value reads as null as well, as
+	// connectedhomeip's ReadWiFiBssId does (wi-fi-network-diagnostics.element.ts:62-81).
 	BSSID(ctx context.Context) (bssid []byte, ok bool)
 	// SecurityType is the security of the current association.
 	SecurityType(ctx context.Context) (wifidiagdef.SecurityTypeEnum, bool)
@@ -41,7 +41,7 @@ type WiFiReporter interface {
 	// ChannelNumber is the channel the interface is on.
 	ChannelNumber(ctx context.Context) (uint16, bool)
 	// RSSI is the current signal strength in dBm, within -120 to 0
-	// (element file :41).
+	// (element file wi-fi-network-diagnostics.element.ts:41).
 	RSSI(ctx context.Context) (int8, bool)
 	// BeaconLostCount is the ERRCNT counter of missed beacons.
 	BeaconLostCount(ctx context.Context) (uint32, bool)
@@ -91,20 +91,20 @@ type WiFiNetworkDiagnosticsConfig struct {
 // harness pin:
 //
 //   - Every attribute is the host's, read through its reporter on every
-//     read (ReadAttribute :114-176), so a change is not reported to a
-//     subscriber; null where the host cannot tell (:41-58, :62-81).
+//     read (ReadAttribute WiFiNetworkDiagnosticsCluster.cpp:114-176), so a change is not reported to a
+//     subscriber; null where the host cannot tell (WiFiNetworkDiagnosticsCluster.cpp:41-58, WiFiNetworkDiagnosticsCluster.cpp:62-81).
 //   - The counters are served with their feature: BeaconLostCount and
 //     OverrunCount with ERRCNT, the packet counters with PKTCNT
-//     (Attributes :207-220).
-//   - ResetCounts is accepted with ERRCNT only (AcceptedCommands :224-234,
-//     conformance "ERRCNT", element file :83); it resets the host's
+//     (Attributes WiFiNetworkDiagnosticsCluster.cpp:207-220).
+//   - ResetCounts is accepted with ERRCNT only (AcceptedCommands WiFiNetworkDiagnosticsCluster.cpp:224-234,
+//     conformance "ERRCNT", element file wi-fi-network-diagnostics.element.ts:83); it resets the host's
 //     counters and answers SUCCESS whatever the reset did (InvokeCommand
-//     :242-248).
+//     WiFiNetworkDiagnosticsCluster.cpp:242-248).
 //   - The three events are the host's to raise
 //     ([WiFiNetworkDiagnostics.OnDisconnectionDetected],
 //     [WiFiNetworkDiagnostics.OnAssociationFailureDetected],
 //     [WiFiNetworkDiagnostics.OnConnectionStatusChanged]), as the
-//     platform raises them through the cluster's delegate (:84-112).
+//     platform raises them through the cluster's delegate (WiFiNetworkDiagnosticsCluster.cpp:84-112).
 type WiFiNetworkDiagnostics struct {
 	*specserver.Server
 
@@ -113,8 +113,8 @@ type WiFiNetworkDiagnostics struct {
 	endpoint datatype.EndpointNumber
 }
 
-// wifiDiagEvents are the three events (element file :70-82, all optional),
-// every one of which connectedhomeip's cluster can generate (:84-112).
+// wifiDiagEvents are the three events (element file wi-fi-network-diagnostics.element.ts:70-82, all optional),
+// every one of which connectedhomeip's cluster can generate (WiFiNetworkDiagnosticsCluster.cpp:84-112).
 var wifiDiagEvents = []datatype.EventID{
 	wifidiagdef.EventDisconnection,
 	wifidiagdef.EventAssociationFailure,
@@ -157,7 +157,7 @@ func (w *WiFiNetworkDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // OnDisconnectionDetected emits Disconnection (event 0x00, info) with the
-// 802.11 reason code — connectedhomeip's OnDisconnectionDetected (:84-92).
+// 802.11 reason code — connectedhomeip's OnDisconnectionDetected (WiFiNetworkDiagnosticsCluster.cpp:84-92).
 // ctx is the host's, entered as every host call that changes module state
 // is (internal/hostcall.Enter): not abortable, no module request value;
 // the event emitter sees it.
@@ -167,7 +167,7 @@ func (w *WiFiNetworkDiagnostics) OnDisconnectionDetected(ctx context.Context, re
 
 // OnAssociationFailureDetected emits AssociationFailure (event 0x01, info)
 // with the cause and the 802.11 status code — connectedhomeip's
-// OnAssociationFailureDetected (:94-102).
+// OnAssociationFailureDetected (WiFiNetworkDiagnosticsCluster.cpp:94-102).
 // ctx is the host's, entered as [WiFiNetworkDiagnostics.OnDisconnectionDetected]
 // enters it.
 func (w *WiFiNetworkDiagnostics) OnAssociationFailureDetected(ctx context.Context, cause wifidiagdef.AssociationFailureCauseEnum, status uint16) error {
@@ -177,7 +177,7 @@ func (w *WiFiNetworkDiagnostics) OnAssociationFailureDetected(ctx context.Contex
 }
 
 // OnConnectionStatusChanged emits ConnectionStatus (event 0x02, info) —
-// connectedhomeip's OnConnectionStatusChanged (:104-112).
+// connectedhomeip's OnConnectionStatusChanged (WiFiNetworkDiagnosticsCluster.cpp:104-112).
 // ctx is the host's, entered as [WiFiNetworkDiagnostics.OnDisconnectionDetected]
 // enters it.
 func (w *WiFiNetworkDiagnostics) OnConnectionStatusChanged(ctx context.Context, status wifidiagdef.ConnectionStatusEnum) error {

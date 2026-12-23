@@ -85,7 +85,7 @@ func TestStartChecksDataModelTest(t *testing.T) {
 	t.Run("fails without DataModelTest above one path", func(t *testing.T) {
 		t.Parallel()
 		for _, maxPaths := range []uint16{0, 2} { // 0 is the default, 10
-			if _, _, err := start(t, noDMTest, maxPaths); err == nil || !strings.Contains(err.Error(), "DataModelTest feature is mandatory") {
+			if _, _, err := start(t, noDMTest, maxPaths); err == nil || !strings.Contains(err.Error(), "needs DataModelTest") {
 				t.Errorf("MaxPathsPerInvoke %d without DataModelTest: Start = %v, want the DataModelTest error", maxPaths, err)
 			}
 		}

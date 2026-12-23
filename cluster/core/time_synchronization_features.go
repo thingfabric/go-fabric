@@ -36,13 +36,13 @@ import (
 // behaviour with no command handlers (TimeSynchronizationServer.ts:14 at
 // effbe2151), so chip's src/app/clusters/time-synchronization-server at
 // 043d5633 is the authority — the attribute gating
-// (TimeSynchronizationCluster.cpp:186-248), the reads (:250-331), the
-// stored state (:333-353, TimeSyncDataProvider.h:58-75), the four command
-// handlers (:1141-1278) with the setters they call (:573-832) and the
-// state updates LocalTime runs (:877-1010), and the fabric removal
-// (:1023-1031). The node's UTC is an offset over the server's clock: chip's
+// (TimeSynchronizationCluster.cpp:186-248), the reads (TimeSynchronizationCluster.cpp:250-331), the
+// stored state (TimeSynchronizationCluster.cpp:333-353, TimeSyncDataProvider.h:58-75), the four command
+// handlers (TimeSynchronizationCluster.cpp:1141-1278) with the setters they call (TimeSynchronizationCluster.cpp:573-832) and the
+// state updates LocalTime runs (TimeSynchronizationCluster.cpp:877-1010), and the fabric removal
+// (TimeSynchronizationCluster.cpp:1023-1031). The node's UTC is an offset over the server's clock: chip's
 // SetUTCTime sets the system clock (TimeSynchronizationCluster.cpp:74-86,
-// :858-875); this server sets the offset, and so do the
+// TimeSynchronizationCluster.cpp:858-875); this server sets the offset, and so do the
 // trusted-time-source client and the NTP fallback
 // (TimeSynchronizationCluster.cpp:379-571, time_synchronization_client.go).
 
@@ -71,7 +71,7 @@ type TimeSynchronizationConfig struct {
 	DSTOffsetsFor func(ctx context.Context, name string) ([]timesyncdef.DSTOffsetStruct, bool)
 	// SupportsDNSResolve is the SupportsDNSResolve attribute (NTPC): the
 	// node resolves a DefaultNTP domain name; without it SetDefaultNTP
-	// refuses a domain (:1262-1268).
+	// refuses a domain (TimeSynchronizationCluster.cpp:1262-1268).
 	SupportsDNSResolve bool
 	// NTPServerAvailable is the NTPServerAvailable attribute (NTPS): the
 	// node runs an NTP server ([TimeSynchronization.SetNTPServerAvailable]
@@ -122,8 +122,7 @@ const (
 )
 
 // The store keys: the module's own names for the four values chip's
-// TimeSyncDataProvider persists (TimeSyncDataProvider.cpp; chip's keys are
-// g/ts/tts, g/ts/dntp, g/ts/tz and g/ts/dsto,
+// TimeSyncDataProvider persists (TimeSyncDataProvider.cpp; chip has its keys at
 // src/lib/support/DefaultStorageKeyAllocator.h:287-290 at 043d5633).
 const (
 	timeSyncKeyTrustedTimeSource = "timesync.trusted_time_source"
@@ -164,7 +163,7 @@ type timeSyncState struct {
 // zero config serves no feature: UTCTime, Granularity and TimeSource of
 // the node's UTC, SetUTCTime. It
 // does no I/O: [TimeSynchronization.MatterStart] loads the stored state,
-// as chip's Startup does (:333-353), or the first command or change of the
+// as chip's Startup does (LoadTimeZone and the others, TimeSynchronizationCluster.cpp:333-353), or the first command or change of the
 // node's UTC does when no start came first; until then the server serves
 // the defaults — no trusted time source, the one default time zone
 // (offset 0) and no DST offsets.
@@ -185,7 +184,7 @@ func NewTimeSynchronization(cfg TimeSynchronizationConfig) (*TimeSynchronization
 }
 
 // loadLocked loads the stored state as chip's Startup loads it
-// (:333-353): the trusted time source, the time zones (else the one
+// (TimeSynchronizationCluster.cpp:333-353): the trusted time source, the time zones (else the one
 // default entry, offset 0) and the DST offsets (else none). t.mu is held.
 func (t *TimeSynchronization) loadLocked(ctx context.Context) {
 	t.loaded = true
@@ -266,7 +265,7 @@ func (t *TimeSynchronization) loadedDSTOffset(list []timesyncdef.DSTOffsetStruct
 	return list
 }
 
-// defaultTimeZone is chip's InitTimeZone (:610-619): one entry, offset 0,
+// defaultTimeZone is chip's InitTimeZone (TimeSynchronizationCluster.cpp:610-619): one entry, offset 0,
 // valid at 0, no name.
 func defaultTimeZone() []timesyncdef.TimeZoneStruct {
 	return []timesyncdef.TimeZoneStruct{{}}
@@ -324,7 +323,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 }
 
 // emit emits one of the cluster's events on the root endpoint, as chip's
-// helpers do (kRootEndpointId, :91-168); an event outside the selection's
+// helpers do (kRootEndpointId, TimeSynchronizationCluster.cpp:91-168); an event outside the selection's
 // EventList is dropped (the helpers' feature checks).
 func (t *TimeSynchronization) emit(ctx context.Context, eventID datatype.EventID, data any) {
 	if err := t.events.Emit(ctx, t.instance(), 0, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
@@ -364,7 +363,7 @@ func (t *TimeSynchronization) chipEpochMicros() (uint64, bool) {
 
 // settleTimeZoneLocked makes the TimeZone list what it is now
 // ([timeZoneAt]) and stores a shortened one: chip's UpdateTimeZoneState
-// (:916-952). It answers Changed when another zone became the active one,
+// (TimeSynchronizationCluster.cpp:916-952). It answers Changed when another zone became the active one,
 // Invalid without a UTC and, with the error, when the store refused the
 // list, which is then shortened in memory alone.
 func (t *TimeSynchronization) settleTimeZoneLocked(ctx context.Context) (timeState, error) {
@@ -384,10 +383,10 @@ func (t *TimeSynchronization) settleTimeZoneLocked(ctx context.Context) (timeSta
 }
 
 // settleDSTOffsetLocked makes the DSTOffset list what it is now
-// ([dstOffsetAt]): chip's UpdateDSTOffsetState (:954-1010). A shortened list
+// ([dstOffsetAt]): chip's UpdateDSTOffsetState (TimeSynchronizationCluster.cpp:954-1010). A shortened list
 // is stored, one whose last entry expired is cleared (DSTTableEmpty), and
 // an entry that expired before the next starts takes offset 0 in memory, as
-// chip keeps it (:995). The state is Invalid without a UTC and, with the
+// chip keeps it (TimeSynchronizationCluster.cpp:995). The state is Invalid without a UTC and, with the
 // error, when the store refused the shortened list.
 func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pending) (timeState, error) {
 	now, ok := t.chipEpochMicros()
@@ -409,7 +408,7 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 	return state, nil
 }
 
-// clearDSTOffsetLocked is chip's ClearDSTOffset (:826-832): the list
+// clearDSTOffsetLocked is chip's ClearDSTOffset (TimeSynchronizationCluster.cpp:826-832): the list
 // emptied and stored, and DSTTableEmpty. A refused store leaves the list
 // empty in memory, reports nothing and answers the store's error, which
 // SetDSTOffset([]) returns (R3-store-3151) and the other callers only log.
@@ -427,7 +426,7 @@ func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pendi
 	return nil
 }
 
-// timeZoneStatusEvent is EmitTimeZoneStatusEvent (:124-141): the active
+// timeZoneStatusEvent is EmitTimeZoneStatusEvent (TimeSynchronizationCluster.cpp:124-141): the active
 // time zone's offset and name.
 func (t *TimeSynchronization) timeZoneStatusEventLocked(p *pending) {
 	if len(t.state.timeZone) == 0 {
@@ -448,7 +447,7 @@ func (t *TimeSynchronization) dstStatusEvent(p *pending, active bool) {
 	})
 }
 
-// localTime is the LocalTime attribute: chip's GetLocalTime (:877-914)
+// localTime is the LocalTime attribute: chip's GetLocalTime (TimeSynchronizationCluster.cpp:877-914)
 // answered from memory — UTC with the active time zone's offset and, when
 // the first DST offset has started, its offset; null without a DST list.
 // It reads what chip's read would answer at this instant
@@ -542,7 +541,7 @@ func timeZoneAt(tz []timesyncdef.TimeZoneStruct, now uint64) []timesyncdef.TimeZ
 }
 
 // settleLocked is what chip's GetLocalTime does besides answering
-// (:877-914): the DST offset state updated — expired entries dropped and
+// (TimeSynchronizationCluster.cpp:877-914): the DST offset state updated — expired entries dropped and
 // stored, the table cleared with DSTTableEmpty when the last expired —
 // the time-zone state updated and stored with TimeZoneStatus, and
 // DSTStatus when the DST state changed. The transition timer runs it.
@@ -663,7 +662,7 @@ func (t *TimeSynchronization) onTransition() {
 }
 
 // MatterStart implements [contract.Lifecycle]: the first start loads the
-// stored state, as chip's Startup does (:333-353); every start reports an
+// stored state, as chip's Startup does (LoadTimeZone and the others, TimeSynchronizationCluster.cpp:333-353); every start reports an
 // empty DST list ([TimeSynchronization.runLocked]), settles what passed
 // while the server was not running and sets the transition timer.
 // Idempotent while started.
@@ -685,7 +684,7 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 // ensureLoadedLocked loads the stored state when nothing loaded it yet —
 // for the fabric-state reconcile (MatterHeldFabrics, MatterDropFabric),
 // which the node runs while it assembles a topology, before the bridge
-// starts the servers (node/client.go:586, :598; decision A41). It arms
+// starts the servers (node/client.go:586, client.go:598; decision A41). It arms
 // nothing: that topology may never be served, and a server it is not is
 // never closed. t.mu is held.
 func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
@@ -709,7 +708,7 @@ func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
 // ClearDSTOffset :826-832 at 043d5633): chip stores no empty list — it
 // deletes the key (:763-766, :989-993, :829) — so its load fails at every
 // start with no DST offsets, and here "empty after the load" stands for
-// it: nothing stored, [] stored, a store error, a value that does not
+// it: nothing stored, [] stored, a store error, a value that fails to
 // decode or one loadedDSTOffset drops (decision A42,
 // notes/review/fact-w4-b6.md §A42). The node's UTC is not asked, as chip's
 // Startup asks none; settleLocked emits only when a non-empty list runs
@@ -749,7 +748,7 @@ func (t *TimeSynchronization) MatterClose(ctx context.Context) error {
 	return t.life.Close(ctx)
 }
 
-// readFeatureLocked reads the features' attributes (:250-331); false for
+// readFeatureLocked reads the features' attributes (TimeSynchronizationCluster.cpp:250-331); false for
 // any other attribute.
 func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
@@ -783,7 +782,7 @@ func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (an
 	return nil, false
 }
 
-// setTrustedTimeSource is chip's SetTrustedTimeSource (:573-595): the
+// setTrustedTimeSource is chip's SetTrustedTimeSource (TimeSynchronizationCluster.cpp:573-595): the
 // source set in memory, then stored (null clears it). The change is
 // reported only once the store took it: a refused store leaves the new
 // source served and unreported (review II, R4-store-4152, decision 603).
@@ -802,7 +801,7 @@ func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tt
 }
 
 // handleSetTrustedTimeSource is chip's HandleSetTrustedTimeSource
-// (:1141-1161): the source with the accessing fabric, or null, which
+// (TimeSynchronizationCluster.cpp:1141-1161): the source with the accessing fabric, or null, which
 // emits MissingTrustedTimeSource; SUCCESS, a store failure ignored.
 func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetTrustedTimeSourceRequest](fields)
@@ -827,13 +826,13 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 	}
 	t.flush(ctx, contract.OriginFrom(ctx), &p)
-	t.requestTime() // :586-589
+	t.requestTime() // TimeSynchronizationCluster.cpp:586-589
 	return nil
 }
 
 // MatterDropFabric implements [contract.FabricScopedState], the one way
 // a removed fabric leaves the server. It is chip's OnFabricRemoved
-// (:1023-1031): a trusted time source of the removed fabric is cleared,
+// (TimeSynchronizationCluster.cpp:1023-1031): a trusted time source of the removed fabric is cleared,
 // with MissingTrustedTimeSource. A source of the removed fabric that the
 // store still holds — its clear, or a later source's store, was refused —
 // is stored over again with what memory serves, so the reconcile's next
@@ -871,7 +870,7 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 		t.emit(ctx, timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{})
 	})
 	t.flush(ctx, contract.OriginHostSet, &p)
-	t.requestTime() // SetTrustedTimeSource, :586-589
+	t.requestTime() // SetTrustedTimeSource, TimeSynchronizationCluster.cpp:586-589
 	return err
 }
 
@@ -903,8 +902,8 @@ var (
 	errTimeSyncInvalid = errors.New("core: malformed list")
 )
 
-// statusOf is the handlers' answer to a setter's error (:1168-1178,
-// :1225-1235): RESOURCE_EXHAUSTED for too many entries, CONSTRAINT_ERROR
+// statusOf is the handlers' answer to a setter's error (TimeSynchronizationCluster.cpp:1171-1181,
+// TimeSynchronizationCluster.cpp:1228-1238): RESOURCE_EXHAUSTED for too many entries, CONSTRAINT_ERROR
 // otherwise.
 func timeSyncStatusOf(what string, err error) error {
 	if errors.Is(err, errTimeSyncTooMany) {
@@ -913,7 +912,7 @@ func timeSyncStatusOf(what string, err error) error {
 	return spec.Errorf(contract.StatusConstraintError, "core: %s: %w", what, err)
 }
 
-// setTimeZoneLocked is chip's SetTimeZone (:621-732): at most two
+// setTimeZoneLocked is chip's SetTimeZone (TimeSynchronizationCluster.cpp:621-732): at most two
 // entries, the first valid at 0 and every later one at a set time, each
 // offset within -43200 to 50400 and each name at most 64 bytes; none is
 // the default entry. It reports whether the active time zone's offset or
@@ -931,7 +930,7 @@ func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, list []time
 	if len(list) > 0 {
 		next = deepcopy.Each(list)
 		for i := range next {
-			if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (:681-698)
+			if name := next[i].Name; name != nil && *name == "" { // an empty name is no name (TimeSynchronizationCluster.cpp:681-698)
 				next[i].Name = nil
 			}
 		}
@@ -968,7 +967,7 @@ func checkTimeZoneEntry(i int, tz timesyncdef.TimeZoneStruct) error {
 	return nil
 }
 
-// handleSetTimeZone is chip's HandleSetTimeZone (:1164-1216).
+// handleSetTimeZone is chip's HandleSetTimeZone (TimeSynchronizationCluster.cpp:1164-1216).
 func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[timesyncdef.SetTimeZoneRequest](fields)
 	if !ok {
@@ -1015,7 +1014,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	return resp, nil
 }
 
-// validDSTOffsets is chip's SetDSTOffset list check (:785-810): each
+// validDSTOffsets is chip's SetDSTOffset list check (validStarting, validUntil, TimeSynchronizationCluster.cpp:787-812): each
 // entry ends after it starts, starts no earlier than the previous ended,
 // and only the last may run open-ended.
 func validDSTOffsets(list []timesyncdef.DSTOffsetStruct) error {
@@ -1037,7 +1036,7 @@ func validDSTOffsets(list []timesyncdef.DSTOffsetStruct) error {
 	return nil
 }
 
-// setDSTOffsetLocked is chip's SetDSTOffset (:752-818): at most two
+// setDSTOffsetLocked is chip's SetDSTOffset (TimeSynchronizationCluster.cpp:752-818): at most two
 // entries, validDSTOffsets' order; none clears the list (DSTTableEmpty).
 func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []timesyncdef.DSTOffsetStruct, p *pending) error {
 	if len(list) > dstOffsetListMaxSize {
@@ -1068,7 +1067,7 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 	return nil
 }
 
-// handleSetDSTOffset is chip's HandleSetDSTOffset (:1219-1246): a change
+// handleSetDSTOffset is chip's HandleSetDSTOffset (TimeSynchronizationCluster.cpp:1219-1246): a change
 // of the DST state emits DSTStatus.
 func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetDstOffsetRequest](fields)
@@ -1101,10 +1100,10 @@ func ntpAddressValid(s string) bool {
 	return err == nil && a.Is6() && !a.Is4In6()
 }
 
-// ntpAddressDomain is IsNTPAddressDomain (:33-39): no address, and a dot.
+// ntpAddressDomain is IsNTPAddressDomain (DefaultTimeSyncDelegate.cpp:33-39): no address, and a dot.
 func ntpAddressDomain(s string) bool { return !ntpAddressValid(s) && strings.Contains(s, ".") }
 
-// handleSetDefaultNTP is chip's HandleSetDefaultNTP (:1249-1278): a
+// handleSetDefaultNTP is chip's HandleSetDefaultNTP (TimeSynchronizationCluster.cpp:1249-1278): a
 // non-empty address must fit 128 bytes (CONSTRAINT_ERROR) and be an IPv6
 // address, or a domain the node resolves (INVALID_COMMAND); a store
 // failure is FAILURE. Null clears it.
@@ -1208,10 +1207,10 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime carried %T", fields)
 	}
-	if req.Granularity > timesyncdef.GranularityMicrosecondsGranularity { // :1121-1124
+	if req.Granularity > timesyncdef.GranularityMicrosecondsGranularity { // TimeSynchronizationCluster.cpp:1121-1124
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime granularity %d", req.Granularity)
 	}
-	if ts := req.TimeSource; ts != nil && *ts > timesyncdef.TimeSourceGnss { // :1125-1128
+	if ts := req.TimeSource; ts != nil && *ts > timesyncdef.TimeSourceGnss { // TimeSynchronizationCluster.cpp:1125-1128
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime time source %d", *ts)
 	}
 	var p pending
@@ -1221,7 +1220,7 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
 	err := spec.ClusterErrorf(contract.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
-		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1130-1132
+		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // TimeSynchronizationCluster.cpp:1130-1132
 		if serr := t.setUTCLocked(ctx, req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {
 			err = nil
 		} else {

@@ -91,7 +91,7 @@ func TestOTAProviderRefusesARequestorAfterAnOfferParity(t *testing.T) {
 			if got.Len() != 0 {
 				t.Fatalf("the requestor received %d bytes", got.Len())
 			}
-			// The requestor's own download of the offered image still works.
+			// The offered image is still there for the requestor.
 			got.Reset()
 			if err := otaRequestorTransfer(t, f, peer, false, offered, &got); err != nil {
 				t.Fatalf("the offered image: %v", err)

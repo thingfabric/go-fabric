@@ -128,7 +128,7 @@ func TestDclVendorInfoServiceParity(t *testing.T) {
 	t.Run("normalizes DCL field names to camelCase", func(t *testing.T) {
 		t.Parallel()
 		// By meaning: a record without the optional preferred name and
-		// landing page has them "" (#normalizeDclVendor, :394-403).
+		// landing page has them "" (#normalizeDclVendor, DclVendorInfoService.ts:394-403).
 		r := newVendorRig()
 		r.mock.addResponse(vendorsPath, vendorsPage(map[string]any{"vendorID": 4447, "vendorName": "Acme", "companyLegalName": "Acme Inc.", "creator": "c", "schemaVersion": 0}))
 		v, _ := r.open(t, nil).InfoFor(4447)

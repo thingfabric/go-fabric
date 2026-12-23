@@ -925,9 +925,9 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 		return nil, err
 	}
 	// An auxiliary entry is synthesised, never written. Mirrors
-	// matter.js AccessControlServer #validateAccessControlListChanges:
-	// "The spec forbids the field here without naming a status; CHIP
-	// answers FAILURE".
+	// matter.js AccessControlServer #validateAccessControlListChanges
+	// (AccessControlServer.ts:149-152 at effbe2151). Its comment says
+	// that no status is laid down and that chip answers FAILURE.
 	for i, e := range written {
 		if e.AuxiliaryType != nil {
 			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
@@ -1142,7 +1142,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 		// and NO_MEMORY (ResourceExhausted) on this write and returns
 		// every other error unchanged
 		// (src/app/clusters/access-control-server/access-control-cluster.cpp:376-401
-		// at 043d5633, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
+		// at 043d5633, applied in WriteAttribute access-control-cluster.cpp:529-535), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
 		return nil, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
 	}
@@ -1465,7 +1465,7 @@ func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 // ReadPrivilege: ACL (0x0000), Extension (0x0001) and AuxiliaryACL
 // require Administer (5) per Matter §9.10.6. Mirrors chip
 // zzz_generated/app-common/clusters/AccessControl/Metadata.h:24-33 at
-// 043d5633 (kMetadataEntry of Acl and Extension; AuxiliaryACL :66-69), and
+// 043d5633 (kMetadataEntry of Acl and Extension; AuxiliaryACL Metadata.h:66-69), and
 // matter.js packages/model/src/standard/elements/access-control.element.ts:31,35,66
 // at effbe2151 (access "RW F A", "R F A").
 //
@@ -1609,10 +1609,10 @@ func aclIsValidGroupSubject(id uint64) bool {
 // fabric-scoped read of it can wedge a strict controller's decoder.
 func validateAccessControlExtensionData(data []byte) error {
 	if len(data) < 2 || data[0] != byte(tlv.TypeList) || data[len(data)-1] != byte(tlv.TypeEndContainer) {
-		return errors.New("core: extension must be a valid TLV")
+		return errors.New("core: the extension data is not one TLV list")
 	}
 	if err := tlv.Validate(data); err != nil {
-		return fmt.Errorf("extension must be a valid TLV: %w", err)
+		return fmt.Errorf("core: the extension data does not decode: %w", err)
 	}
 	// The list decodes as a tagged list (TlvTaggedList(…, true)): each of
 	// its members carries a context or profile tag, never an anonymous
@@ -1627,7 +1627,7 @@ func validateAccessControlExtensionData(data []byte) error {
 			continue
 		}
 		if depth == 1 && el.Tag.Kind == tlv.TagKindAnonymous {
-			return errors.New("core: extension must be a valid TLV: list member without a tag")
+			return errors.New("core: the extension data has a list member without a tag")
 		}
 		if el.Type == tlv.TypeStructure || el.Type == tlv.TypeArray || el.Type == tlv.TypeList {
 			depth++

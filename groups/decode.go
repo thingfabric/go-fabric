@@ -222,7 +222,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// at effbe2151); connectedhomeip's group key attempt fails when
 		// SecureMessageCodec::Decrypt, which decodes the payload header
 		// after the decryption, fails, and goes on to the next key
-		// (src/transport/SessionManager.cpp:1175-1178, :1240-1257;
+		// (src/transport/SessionManager.cpp:1175-1178, SessionManager.cpp:1240-1257;
 		// src/transport/SecureMessageCodec.cpp:91-93 at 043d5633). Review
 		// II, F-db021da0-35.
 		proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)

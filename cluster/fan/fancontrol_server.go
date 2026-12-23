@@ -25,7 +25,7 @@
 // and Speed Rules (§4.4.6.6.1) the resource refers to are not in the
 // matter.js tree; the two formulas used for them are the ones
 // connectedhomeip's FanControlCluster applies
-// (src/app/clusters/fan-control-server/FanControlCluster.cpp:197, :224
+// (src/app/clusters/fan-control-server/FanControlCluster.cpp:197, FanControlCluster.cpp:224
 // at 043d5633).
 //
 // The cluster's identity is the generated definition (cluster/spec/

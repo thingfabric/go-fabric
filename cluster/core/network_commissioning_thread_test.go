@@ -6,7 +6,7 @@ package core
 // The Thread NetworkCommissioning server against connectedhomeip at the
 // harness pin 043d5633: src/app/clusters/network-commissioning/
 // NetworkCommissioningCluster.cpp and src/platform/OpenThread/
-// GenericNetworkCommissioningThreadDriver.cpp (GTD). matter.js's server is
+// GenericNetworkCommissioningThreadDriver.cpp. matter.js's server is
 // a generated stub (NetworkCommissioningServer.ts at effbe2151).
 
 import (
@@ -132,9 +132,9 @@ func networksOf(t *testing.T, n *ThreadNetworkCommissioning) spec.List[netcommde
 }
 
 // The attributes: MaxNetworks 1 (GenericNetworkCommissioningThreadDriver.h
-// :103), the Thread feature, the border router's capabilities and
-// version, the staged network from the active dataset (GTD :46-50,
-// :354-385).
+// GenericNetworkCommissioningThreadDriver.h:103), the Thread feature, the border router's capabilities and
+// version, the staged network from the active dataset (GenericNetworkCommissioningThreadDriver.cpp:46-50,
+// GenericNetworkCommissioningThreadDriver.cpp:354-385).
 func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{active: slices.Clone(threadDataset), attached: true, enabled: true}
@@ -179,7 +179,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 }
 
-// ScanNetworks (:309-371, :909-933) under ADR 0027 owner decision 3: the
+// ScanNetworks (NetworkCommissioningCluster.cpp:309-371, NetworkCommissioningCluster.cpp:909-933) under ADR 0027 owner decision 3: the
 // border router's own network from its active dataset; an empty list
 // without one.
 func TestThreadNetworkCommissioningScan(t *testing.T) {
@@ -218,8 +218,8 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 	}
 }
 
-// AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GTD :101-250;
-// NetworkCommissioningCluster.cpp :560-730, :848-907, :989-1019).
+// AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GenericNetworkCommissioningThreadDriver.cpp:101-250;
+// NetworkCommissioningCluster.cpp NetworkCommissioningCluster.cpp:560-730, NetworkCommissioningCluster.cpp:848-907, NetworkCommissioningCluster.cpp:989-1019).
 func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{}
@@ -320,8 +320,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	resp, _ = invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
 	// ErrorValue and LastConnectErrorValue are 0, non-null, as chip's
 	// driver reports the failed attach with interface status 0 (owner
-	// decision 673; GTD :246-249 → NetworkCommissioningCluster.cpp
-	// :876-880 at 043d5633).
+	// decision 673; GenericNetworkCommissioningThreadDriver.cpp:246-249 → NetworkCommissioningCluster.cpp
+	// NetworkCommissioningCluster.cpp:876-880 at 043d5633).
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
 	}

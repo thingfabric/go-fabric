@@ -442,7 +442,7 @@
     {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 911,
+      "line": 910,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -475,7 +475,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2673,
+      "line": 2672,
       "citation": "OperationalCredentialsCluster.cpp:640",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -486,7 +486,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2891,
+      "line": 2890,
       "citation": "OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -497,7 +497,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3050,
+      "line": 3049,
       "citation": "OperationalCredentialsCluster.cpp:760",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1289,7 +1289,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 139,
+      "line": 116,
       "citation": "CHIPCert.cpp:1131",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
