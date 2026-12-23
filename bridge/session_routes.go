@@ -314,19 +314,26 @@ func (s *sessionRoutes) releaseCASEEverywhere(key HandshakeKey) {
 	}
 }
 
+// evictedSession is a session whose connection dropped, with the route it was
+// bound to.
+type evictedSession struct {
+	id    datatype.SessionID
+	route *connRoute
+}
+
 // evict forgets the route of connection c and returns the sessions bound
-// to it with their routes ([Bridge.evictConn]).
-func (s *sessionRoutes) evict(c transport.Conn) (sids []datatype.SessionID, routes []*connRoute) {
+// to it ([Bridge.evictConn]).
+func (s *sessionRoutes) evict(c transport.Conn) []evictedSession {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.conns, c)
+	var out []evictedSession
 	for sid, bound := range s.bound {
 		if r := connectionOf(bound.addr); r != nil && r.conn == c {
-			sids = append(sids, sid)
-			routes = append(routes, r)
+			out = append(out, evictedSession{id: sid, route: r})
 		}
 	}
-	return sids, routes
+	return out
 }
 
 // connRouteOf returns the route of connection c, nil when it has none.
