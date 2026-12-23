@@ -200,7 +200,7 @@ const (
 	// meets the Sigma2 with the corrupt ICAC.
 	sc35Prompts = 5
 	// sc35Search ends the search for a TH_SERVER that is not there before the
-	// script stops waiting at 90 s (ATTEMPT_DISCOVERY_TIMEOUT, :34).
+	// script stops waiting at 90 s (ATTEMPT_DISCOVERY_TIMEOUT, TC-SC-3.5.test.ts:34).
 	sc35Search = 30 * time.Second
 )
 
@@ -333,7 +333,7 @@ var (
 // caseDA19 mirrors TC-DA-1.9: the DUT is given the revocation set the prompt
 // names and refuses the six vectors it revokes, as revoked, and commissions
 // the seventh. matter.js answers "N" for a vector that timed out as well and
-// fails the case itself afterwards (:196-203, :337-342); here a time limit is
+// fails the case itself afterwards (TC-DA-1.9.test.ts:196-203, :337-342); here a time limit is
 // no answer at all.
 func caseDA19() goCertCase {
 	r := &da19Run{}

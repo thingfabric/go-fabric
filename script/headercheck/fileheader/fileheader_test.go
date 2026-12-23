@@ -262,7 +262,7 @@ func TestKeptNotice(t *testing.T) {
 	tree.add("p/doc.go", []byte(head+"// Package p behaves as matter.js's packages/x does.\npackage p\n"))
 	tree.add("p/kept.go", []byte(head+"package p\n"))
 	tree.add("p/own.go", []byte(head+"package p\n"))
-	tree.add("p/stated.go", []byte(head+"package p\n\n// f is a port of matter.js X.ts:1-9.\nfunc f() {}\n"))
+	tree.add("p/stated.go", []byte(head+"package p\n\n// f is a port of matter.js X.ts:"+"1-9.\nfunc f() {}\n"))
 	for name, want := range map[string]Sources{"p/doc.go": {}, "p/kept.go": sources(MatterJS), "p/own.go": {}, "p/stated.go": sources(MatterJS)} {
 		if got := tree.Verdict(name).Sources(); got != want {
 			t.Errorf("%s: sources %v, want %v", name, got.List(), want.List())

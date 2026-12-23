@@ -110,7 +110,7 @@ func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: lp.ep, Cluster: cluster, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-// write is labelDevice.write (:55-59): the controller's write of value,
+// write is labelDevice.write (UserLabelServerTest.ts:55-59): the controller's write of value,
 // as one REPLACE_ALL with chunking off (replaceAll, :87-89) or as an
 // empty REPLACE_ALL followed by one ADD per entry (replaceAllThenAppend,
 // :92-94); it returns the status of each write path in order.
@@ -141,7 +141,7 @@ func (lp *labelPair) replaceAllThenAppend(t *testing.T, value []userlabeldef.Lab
 	return lp.write(t, userlabeldef.ClusterID, spec.List[userlabeldef.LabelStruct](value), true)
 }
 
-// rawWrite is rawWrite (:105-117): write paths with hand-made TLV, past
+// rawWrite is rawWrite (UserLabelServerTest.ts:103-117): write paths with hand-made TLV, past
 // the controller's own formulation; an element of writes is a REPLACE_ALL
 // of a rawLabels list or an ADD of one rawLabel.
 func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []contract.Status {
@@ -169,12 +169,12 @@ func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes
 	return out
 }
 
-// stored is labelDevice.stored (:52): the labels the device holds.
+// stored is labelDevice.stored (UserLabelServerTest.ts:52): the labels the device holds.
 func (lp *labelPair) stored() []userlabeldef.LabelStruct {
 	return lp.light.UserLabel().Get(context.Background()).LabelList
 }
 
-// read is labelDevice.read (:62-78): LabelList over the wire.
+// read is labelDevice.read (UserLabelServerTest.ts:62-78): LabelList over the wire.
 func (lp *labelPair) read(t *testing.T) []userlabeldef.LabelStruct {
 	t.Helper()
 	values, err := fabrictest.ReadCluster(parityCtx(t), lp.pair, lp.ep, userlabeldef.ClusterID)
@@ -187,7 +187,7 @@ func (lp *labelPair) read(t *testing.T) []userlabeldef.LabelStruct {
 
 // rawLabel is one LabelStruct with neither length limit nor mandatory
 // field: UnconstrainedLabel, LabelWithoutValue and LabelWithoutLabel
-// (:97-99); a nil field is left out.
+// (UserLabelServerTest.ts:97-99); a nil field is left out.
 type rawLabel struct{ label, value *string }
 
 func (r rawLabel) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -203,7 +203,7 @@ func (r rawLabel) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 func entry(label, value string) rawLabel { return rawLabel{label: &label, value: &value} }
 
-// rawLabels is TlvArray(UnconstrainedLabel) (replaceAllWith, :119-122).
+// rawLabels is TlvArray(UnconstrainedLabel) (replaceAllWith, UserLabelServerTest.ts:119-122).
 type rawLabels []rawLabel
 
 func (r rawLabels) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -299,7 +299,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 
 	// "list length limit" (UserLabelServerTest.ts:175-223): a LabelList longer than maxLabels is
 	// RESOURCE_EXHAUSTED (UserLabelServer.ts:24-31 at effbe2151), maxLabels
-	// 255 by default (:39).
+	// 255 by default (UserLabelServer.ts:39).
 	t.Run("accepts exactly 4 entries when maxLabels is the spec minimum", func(t *testing.T) {
 		lp := userLabelPair(t, 4)
 		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(4))), success)
@@ -335,7 +335,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		}
 	})
 
-	// "LabelStruct constraints" (:225-294): a 17-character label or value
+	// "LabelStruct constraints" (UserLabelServerTest.ts:225-304): a 17-character label or value
 	// is CONSTRAINT_ERROR in a REPLACE_ALL and in an ADD.
 	for _, c := range []struct {
 		name  string
@@ -359,7 +359,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		})
 	}
 
-	// :255-263 at effbe2151 (#4995): the bound counts UTF-8 bytes, so a
+	// UserLabelServerTest.ts:255-263 at effbe2151 (#4995): the bound counts UTF-8 bytes, so a
 	// label of nine "é" — nine characters, 18 bytes — is over it.
 	t.Run("rejects a label of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
@@ -369,7 +369,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	})
 
 	// Value is mandatory: matter.js refuses an entry without it, where chip
-	// decodes it as empty (:255-256).
+	// decodes it as empty (UserLabelServerTest.ts:265-266).
 	t.Run("rejects an entry without value in a REPLACE_ALL", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		expectStatuses(t, lp.rawWrite(t, rawLabels{{label: &labelOnly}}), []contract.Status{contract.StatusConstraintError})
@@ -392,7 +392,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
-	// "write rules of the interaction model" (:296-331).
+	// "write rules of the interaction model" (UserLabelServerTest.ts:306-341).
 	t.Run("answers a lone ADD to a non-empty list with BUSY and keeps the list", func(t *testing.T) {
 		// matter.js answers an ADD not preceded by a write path to the same
 		// attribute in the same interaction BUSY, as chip does
@@ -406,7 +406,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), userLabels(2))
 	})
 
-	// LabelList is "RW VM": writing needs Manage (:309).
+	// LabelList is "RW VM": writing needs Manage (UserLabelServerTest.ts:319-340).
 	t.Run("refuses a writer with only Operate privilege with UNSUPPORTED_ACCESS", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		if err := lp.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
@@ -416,7 +416,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
-	// "persistence" (:333-357): LabelList is nonvolatile. As matter.js
+	// "persistence" (UserLabelServerTest.ts:343-367): LabelList is nonvolatile. As matter.js
 	// does, the restarted node on the same store serves a new light of the
 	// same key, whose list must come back from the store.
 	for _, c := range []struct {
@@ -477,7 +477,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 		}
 	})
 
-	// "R V" has no write privilege (:58-87): every write path is
+	// "R V" has no write privilege (FixedLabelServerTest.ts:58-87): every write path is
 	// UNSUPPORTED_WRITE, the REPLACE_ALL and each ADD alike.
 	for _, c := range []struct {
 		name  string
@@ -512,7 +512,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 	})
 
 	// Nothing writes the application's labels to storage, so a changed
-	// application value wins after a restart (:89-91).
+	// application value wins after a restart (FixedLabelServerTest.ts:89-91).
 	t.Run("takes the labels from the application after a restart", func(t *testing.T) {
 		lp := fixedLabelPair(t)
 		ctx := parityCtx(t)

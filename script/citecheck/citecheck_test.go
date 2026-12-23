@@ -46,7 +46,7 @@ import (
 // citation moved to the lines that name what it mirrors.
 //
 // 262 after brief BV-1: the NativeSwitcher doc moved into the generator
-// (levelcontroldef) and its LevelControlServer.ts:529-550 citation now names
+// (levelcontroldef) and its LevelControlServer.ts citation now names
 // transition there and #turnOnForLevel at :597.
 //
 // 251 after review 2026-11 W6-reg-13: the drifted citations of
@@ -198,7 +198,7 @@ import (
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
 // The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
-// and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
+// and with it its OperationalCredentialsServer.ts drift row: 398.
 // The B-2 review lifts bridge.go's fabric-close citations to db91886c,
 // which closes its NodeSession.ts initiateForceClose drift row: 397.
 // B-4a (#169) moves client.Config's AutoSubscribe and
@@ -242,7 +242,7 @@ import (
 // were read at to effbe2151.
 // Lower with the reading of the rows -moves left: ranges corrected at the
 // pin, unit by unit.
-const citecheckDriftRatchet = 128
+const citecheckDriftRatchet = 125
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -447,7 +447,7 @@ const citecheckDriftRatchet = 128
 // comparing commits, a citation recorded as wrong.
 // Lower with that reading. What stays off the pin says where a test port
 // was taken from, compares commits, or waits for a change of the code.
-const citecheckOffPinRatchet = 29
+const citecheckOffPinRatchet = 17
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1285,7 +1285,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // time: each new row was read, and its lines hold the statement although no
 // name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 23
+	citecheckChipHardRatchet  = 19
 	citecheckChipDriftRatchet = 110
 )
 
@@ -1319,13 +1319,13 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // nothing a reader can open: no file stands before them in their paragraph,
 // or the file or the lines do not exist (bare.json, counted per Go file).
 // Exact in both directions, as citecheckDriftRatchet: a new one names its
-// file. The goal is 0.
+// file.
 //
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
-// Lower with the reading of the rows -moves left.
-const citecheckBareRatchet = 363
+// 0 after the last were given their file.
+const citecheckBareRatchet = 0
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

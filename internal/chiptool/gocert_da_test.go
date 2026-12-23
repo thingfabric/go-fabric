@@ -216,7 +216,7 @@ const (
 	// daCommission bounds one vector (COMMISSIONING_TIMEOUT,
 	// TC-DA-1.4.test.ts:200, TC-DA-1.8.test.ts:75).
 	daCommission = time.Minute
-	daReady      = "Server initialization complete" // SERVER_READY, :181
+	daReady      = "Server initialization complete" // SERVER_READY, TC-DA-1.4.test.ts:181
 	daUnsigned   = "OpCreds: Failed AttestationRequest request"
 	dacType      = 1 // the CertificateType of a DAC, §11.18.6.3
 )
@@ -434,7 +434,7 @@ func (r *daRun) presents(th *goTH, n *client.Node, set *certificateSet) error {
 	return nil
 }
 
-// caseDA14 mirrors TC-DA-1.4 (certTest :458).
+// caseDA14 mirrors TC-DA-1.4 (certTest TC-DA-1.4.test.ts:458).
 func caseDA14() goCertCase {
 	r := &daRun{}
 	return goCertCase{
@@ -479,7 +479,7 @@ func caseDA14() goCertCase {
 	}
 }
 
-// caseDA18 mirrors TC-DA-1.8 (certTest :200).
+// caseDA18 mirrors TC-DA-1.8 (certTest TC-DA-1.8.test.ts:200).
 func caseDA18() goCertCase {
 	r := &daRun{}
 	return goCertCase{

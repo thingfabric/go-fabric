@@ -20,7 +20,7 @@ import (
 // A NodeLabel write is bounded by the length it arrived with before the
 // decoder cut it at its IS1: matter.js decodes the write with the
 // attribute's TlvString ("max 32"), which checks the byte length
-// (`byteLengthOf(value) > this.maxLength`, :72-73) before it slices
+// (`byteLengthOf(value) > this.maxLength`, TlvString.ts:72-73) before it slices
 // (TlvString.ts:66-81 at effbe2151), so a
 // 40-byte label whose sixth byte is 0x1F is CONSTRAINT_ERROR, not the
 // accepted "ABCDE". A label that fits is written truncated.

@@ -61,7 +61,7 @@ var (
 // report is due: the node's event log, which [im.EventLog] is. A
 // subscription keeps only the lowest event number it owes, never the
 // events (matter.js packages/node/src/node/server/ServerSubscription.ts
-// :393-397, :545-546), so without a source no event report is sent.
+// :393-397, :546), so without a source no event report is sent.
 type EventSource interface {
 	Query(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) []im.EventRecord
 }

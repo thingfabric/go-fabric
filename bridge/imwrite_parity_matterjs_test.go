@@ -159,7 +159,7 @@ func onTimePath() im.ConcreteAttributePath {
 // TestWriteWildcardPathFlagsEndsTheInteractionParity: a path with
 // WildcardPathFlags ends the write with StatusResponse(INVALID_ACTION) when
 // it is reached — the check is the first step of each element of
-// AttributeWriteResponse.process (:59-66 at effbe2151), so the elements before
+// AttributeWriteResponse.process (AttributeWriteResponse.ts:68-75 at effbe2151), so the elements before
 // it have been written.
 func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()

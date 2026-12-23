@@ -550,7 +550,7 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 // its provider ([CaseAdapter.endHandshake]) — returning its staked id unless
 // the handshake completed — so a Sigma1 again on the key begins afresh, as
 // matter.js begins a fresh run once the last one ended
-// (packages/protocol/src/protocol/ExchangeManager.ts:311-326, :470-489 at
+// (packages/protocol/src/protocol/ExchangeManager.ts:311-326, :472-489 at
 // effbe2151); and the source's duplicate window goes once no other exchange
 // of it holds state ([Bridge.sweepUnsecuredWindows]). The adapter leaves
 // its provider without the provider's eviction hook

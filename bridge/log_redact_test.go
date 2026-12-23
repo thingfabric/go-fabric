@@ -184,7 +184,8 @@ func TestValueLogsRedactSecrets(t *testing.T) {
 			attrReport(onoffdef.ClusterID, onoffdef.AttrOnTime, im.AttributeValue{Value: uint16(31337)}),
 			attrReport(dldef.ClusterID, dldef.AttrNumberOfTotalUsersSupported, im.AttributeValue{Value: uint16(31337)}),
 			// A cluster no definition describes: no model, no redaction
-			// (SecretRedaction.redact without a model, :33).
+			// (SecretRedaction.redact without a model,
+			// SecretRedaction.ts:33).
 			attrReport(0xFFF1FC00, 0, im.AttributeValue{Value: uint16(31337)}),
 		} {
 			for _, site := range redactLogSites {

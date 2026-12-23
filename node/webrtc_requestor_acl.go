@@ -90,7 +90,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 		n.logger.WarnContext(ctx, "webrtc.requestor.acl_list_failed", slog.Any("err", err))
 		return
 	}
-	if len(fabrics) == 0 { // :146-149
+	if len(fabrics) == 0 { // WebRtcTransportRequestorServer.ts:145-148
 		return
 	}
 	for i := range fabrics {
@@ -104,8 +104,8 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 }
 
 // ensureRequestorACLOn adds the requestor's Operate/CASE entry to
-// fabricIndex's ACL unless it is there (the duplicate check :154-167, the
-// entry :168-177) through AccessControl.EnsureEntry
+// fabricIndex's ACL unless it is there (the duplicate check WebRtcTransportRequestorServer.ts:153-166, the
+// entry :167-176) through AccessControl.EnsureEntry
 // (addLocalOperateEntry).
 func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {

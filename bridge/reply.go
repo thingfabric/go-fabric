@@ -387,7 +387,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// in the CHIP SDK`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
-		// MessageCodec.ts:250-253).
+		// MessageCodec.ts:252-255).
 		Control:      requestHdr.Control,
 		HasExtension: false,
 		SessionType:  requestHdr.SessionType,
@@ -861,7 +861,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		_ = enc.EndContainer()
 	case mattercore.AccessControlEntryChangedEvent:
 		// AccessControl §9.10.9.1. Field tags per matter.js
-		// access-control.element.ts:62-74:
+		// access-control.element.ts:72-86:
 		//   [1] AdminNodeID        node-id (uint64) nullable
 		//   [2] AdminPasscodeID    uint16          nullable
 		//   [3] ChangeType         enum8

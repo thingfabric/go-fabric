@@ -45,7 +45,7 @@ var (
 // A host's read returns its events in the Report only: they reach neither
 // OnEvent nor the persisted event cursor — matter.js
 // ClientNodeInteraction.ts:97-98 passes the request's own emitEvents,
-// which a plain read leaves unset (ClientStructure.ts:412).
+// which a plain read leaves unset (ClientStructure.ts:426).
 func (n *Node) Read(ctx context.Context, req ReadRequest) (*Report, error) {
 	return n.read(ctx, req, false)
 }
@@ -173,7 +173,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		// store writes and the hooks run on the node's job queue, so the
 		// report's final StatusResponse waits for neither (W4-ctlim-04,
 		// ClientStructure.ts:417-439; the caller's updated iterates the
-		// mutate inline, ClientNodeInteraction.ts:146-158).
+		// mutate inline, ClientNodeInteraction.ts:147-158).
 		n.applyDeferred(ctx, sc, rep, emitEvents != nil && emitEvents(), in)
 		if req.Updated != nil {
 			return req.Updated(ctx, rep)

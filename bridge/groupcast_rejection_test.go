@@ -53,7 +53,7 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 // when a key of that fabric was a candidate, NoAvailableKey otherwise
 // (:74-81) — from the owning fabric's address for the group when its
 // table holds endpoints for it, the IANA address otherwise
-// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:529-538,
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:530-538,
 // :565-571). None of these messages reaches a lamp.
 func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 	t.Parallel()

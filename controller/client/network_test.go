@@ -378,7 +378,7 @@ func TestIncludeKnownVersions(t *testing.T) {
 	})
 }
 
-// TestConnectionStateTable is NetworkClient.ts:223-235.
+// TestConnectionStateTable is NetworkClient.ts:382-395.
 func TestConnectionStateTable(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -403,7 +403,7 @@ func TestConnectionStateTable(t *testing.T) {
 }
 
 // TestWriteAndInvokeForward: Write and Invoke go to the peer
-// (ClientNodeInteraction.ts:175-186, :197-210); the image is not touched.
+// (ClientNodeInteraction.ts:188-199, :212-225); the image is not touched.
 func TestWriteAndInvokeForward(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -556,7 +556,7 @@ func (s *scripted) nextAdvancing(t *testing.T) msg {
 // a newly commissioned node's initial read runs leaves the node without a
 // default subscription — the sync re-checks the node after the read, and
 // a subscription that completes after the Stop closes. Mirrors matter.js
-// NetworkClient.ts:113-131 and :207-221 (isCurrent after subscribe).
+// NetworkClient.ts:114-132 and :208-222 (isCurrent after subscribe).
 func TestStopDuringInitialReadEstablishesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -40,7 +40,8 @@ type TLSConfig struct {
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// MaxProvisioned is the per-fabric endpoint capacity, 5 to 254; 0 is
-	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS, :2063).
+	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS,
+	// CHIPConfig.h:2063).
 	MaxProvisioned uint8
 	// CertificateStore and EndpointStore persist the tables; nil is the
 	// node's store.

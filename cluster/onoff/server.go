@@ -38,7 +38,7 @@ const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateComplete
 const tickPeriod = 100 * time.Millisecond
 
 // hold is the OnTime / OffWaitTime value that holds a countdown
-// indefinitely (OnOffServer.ts:219, :241, :312).
+// indefinitely (OnOffServer.ts:219-220, :241, :312).
 const hold = 0xFFFF
 
 // Sink is the optional host port: told about every OnOff change the

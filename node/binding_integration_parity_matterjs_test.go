@@ -8,15 +8,15 @@
 // binding:TestDormantThenWoken.
 //
 // The describe "kind=client with a default subscription of one attribute"
-// (:352-474) commissions a switch (OnOffLightSwitchDevice on a root with
+// (BindingIntegrationTest.ts:353-510) commissions a switch (OnOffLightSwitchDevice on a root with
 // ControllerBehavior) and a light onto one controller, grants any CASE
 // subject of the fabric Operate on the light, binds the switch's endpoint
 // to the light's and sets a sustained default subscription of the light's
-// onOff on the bound ClientNode (boundLight :62-174, subscribeToOnOff
-// :180-219). The port does the same on fabrictest: the switch is a
+// onOff on the bound ClientNode (boundLight :62-175, subscribeToOnOff
+// :181-221). The port does the same on fabrictest: the switch is a
 // bqSwitch whose node runs its client stack on the site (node.Client), the
 // light a second device commissioned by the switch's controller, and the
-// default subscription is what NetworkClient builds (NetworkClient.ts:168-210):
+// default subscription is what NetworkClient builds (NetworkClient.ts:169-211):
 // a sustained subscription through the resolution's interaction. The
 // switch's onOff$Changed is the subscription's reports; matter.js's
 // isolation (router.intercept) is Network.Filter dropping every datagram
@@ -127,7 +127,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 	return out
 }
 
-// groupSwitch is the describe's switchNode (:610-623):
+// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:649-659):
 // OnOffLightSwitchDevice.withClientClusters(GroupsClient), its established
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
@@ -137,7 +137,7 @@ func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
 }
 
 // bindGroup writes the group binding and waits for its resolution
-// (writeGroupBinding and awaitResolution, :641-671).
+// (writeGroupBinding and awaitResolution, BindingIntegrationTest.ts:677-708).
 func (b *bqSwitch) bindGroup(t *testing.T, h *bqHost) binding.Resolution {
 	t.Helper()
 	b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(bqGroup)})
@@ -163,7 +163,7 @@ var onPath = onoffdef.OnRequest{}
 func TestBindingIntegrationParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :529-600.
+	// BindingIntegrationTest.ts:566-636.
 	t.Run("kind=group: binding resolves to ClientGroup with OnOffClient installed on materialized endpoint", func(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
@@ -192,7 +192,7 @@ func TestBindingIntegrationParityMatterJS(t *testing.T) {
 func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :692-714. matter.js starts the ClientGroup and finds its node store
+	// BindingIntegrationTest.ts:729-751. matter.js starts the ClientGroup and finds its node store
 	// without a cache fabric filter and NetworkClient silent; a Go group
 	// resolution has no client node, and so no cache: no peer, no
 	// interaction, only the group target — and from the provisioning on,
@@ -213,7 +213,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :716-737.
+	// BindingIntegrationTest.ts:753-774.
 	t.Run("sends a command through a binding as a group command without an endpoint", func(t *testing.T) {
 		b, h := groupSwitch(t)
 		b.provisionKey(t, bqGroup, bqKeySet)
@@ -239,7 +239,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :739-759. matter.js's line is "ClientInteraction Invoke » … group: 5
+	// BindingIntegrationTest.ts:776-796. matter.js's line is "ClientInteraction Invoke » … group: 5
 	// dest: … *.onOff.on"; the Go record is matter.groups.invoke with the
 	// group, the destination, the cluster and the command.
 	t.Run("names the group on the log line of a group command it sends", func(t *testing.T) {
@@ -261,7 +261,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :761-776. The resolution's group target carries no timed option; the
+	// BindingIntegrationTest.ts:798-813. The resolution's group target carries no timed option; the
 	// group interaction beneath it — the node's group sender of the
 	// fabric's group, the one the target wraps — refuses a timed invoke
 	// (InvalidGroupOperationError is groups.ErrInvalidGroupOperation).
@@ -282,7 +282,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :778-793. GroupTarget.Invoke answers no response at all; AddGroup's
+	// BindingIntegrationTest.ts:815-830. GroupTarget.Invoke answers no response at all; AddGroup's
 	// AddGroupResponse never comes.
 	t.Run("resolves a command with a response to undefined on a group", func(t *testing.T) {
 		b, h := groupSwitch(t)
@@ -293,7 +293,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :795-818.
+	// BindingIntegrationTest.ts:832-851.
 	t.Run("resolves a group binding written before the sender holds the group's key once it does, and sends", func(t *testing.T) {
 		b, h := groupSwitch(t)
 		b.writeBinding(t, 0, bindingdef.TargetStruct{Group: new(bqGroup)})
@@ -312,7 +312,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :820-836. GroupKeySetMissingError "No group key set found for
+	// BindingIntegrationTest.ts:857-873. GroupKeySetMissingError "No group key set found for
 	// groupId 5" is groups.ErrNoKey with that text; the Go sender fails
 	// when it is asked for, before anything is sent.
 	t.Run("fails a group send for which the sender holds no key", func(t *testing.T) {
@@ -327,7 +327,7 @@ func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :838-855. "Invoking a concrete command on a group address is not
+	// BindingIntegrationTest.ts:875-893. "Invoking a concrete command on a group address is not
 	// supported." Here a group invoke cannot name an endpoint at all:
 	// GroupTarget.Invoke takes the request alone, which names the cluster
 	// and the command (review #48), so the refusal is the compiler's.
@@ -369,7 +369,7 @@ type boundLightSite struct {
 	surfaces []string
 }
 
-// boundLight is matter.js boundLight (:62-174): a switch and a light on one
+// boundLight is matter.js boundLight (BindingIntegrationTest.ts:62-175): a switch and a light on one
 // controller's fabric, the light granting any CASE subject Operate, and
 // the switch's endpoint bound to the light's.
 func boundLight(t *testing.T) *boundLightSite {
@@ -429,7 +429,7 @@ func (s *boundLightSite) isolate(on bool) {
 	s.mu.Unlock()
 }
 
-// subscribeToOnOff is subscribeToOnOff (:180-219): the sustained default
+// subscribeToOnOff is subscribeToOnOff (BindingIntegrationTest.ts:181-221): the sustained default
 // subscription of the light's onOff, returned once it is active.
 func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscription {
 	t.Helper()
@@ -477,7 +477,7 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 	return sub
 }
 
-// switchLight is switchLight (:222-241): the light switches locally and the
+// switchLight is switchLight (BindingIntegrationTest.ts:223-244): the light switches locally and the
 // bound endpoint's subscription reports the new value.
 func (s *boundLightSite) switchLight(t *testing.T, on bool) {
 	t.Helper()
@@ -502,11 +502,11 @@ func (s *boundLightSite) takeStatuses() []bool {
 
 // TestBindingDefaultSubscriptionParityMatterJS ports the describe
 // "kind=client with a default subscription of one attribute"
-// (BindingIntegrationTest.ts:352-474).
+// (BindingIntegrationTest.ts:353-511).
 func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :409-427. matter.js asserts the bound ClientNode installed no
+	// BindingIntegrationTest.ts:399-416. matter.js asserts the bound ClientNode installed no
 	// BasicInformation, Descriptor or OperationalCredentials client (no read
 	// of the root endpoint) and reads Connected; the Go resolution holds no
 	// client node, so the observable is the wire: every attribute the
@@ -538,7 +538,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :429-452.
+	// BindingIntegrationTest.ts:418-449.
 	t.Run("detects a lost peer by the subscription timeout and resubscribes once it is back", func(t *testing.T) {
 		s := boundLight(t)
 		sub := s.subscribeToOnOff(t)
@@ -569,7 +569,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :454-473.
+	// BindingIntegrationTest.ts:483-509.
 	t.Run("detects a restarting peer by the subscription timeout and resubscribes after its restart", func(t *testing.T) {
 		s := boundLight(t)
 		sub := s.subscribeToOnOff(t)

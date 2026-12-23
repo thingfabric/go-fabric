@@ -157,7 +157,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 	didRead := false
 	if newly && !n.noInitialRead {
 		// The newly-commissioned read emits its events and raises the
-		// cursor (NetworkClient.ts:303-308, emitEvents: true). The flag is
+		// cursor (NetworkClient.ts:304-308, emitEvents: true). The flag is
 		// cleared once the read succeeded: a read that failed is made
 		// again, as that read, by the next sync (SetAutoSubscribe,
 		// SetDefaultSubscription, or Stop and Start). A failed read applied
@@ -339,7 +339,7 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	n.adoptMu.Lock()
 	defer n.adoptMu.Unlock()
 	// The deferred report writes and a flush in hand land before a
-	// version is forgotten (DatasourceCache.ts:324-325).
+	// version is forgotten (DatasourceCache.ts:331-332).
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
@@ -477,7 +477,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
 	// stopped: no default subscription is established on it. Mirrors
-	// matter.js NetworkClient.ts:113-131 (each sync re-reads the node's
+	// matter.js NetworkClient.ts:114-132 (each sync re-reads the node's
 	// runtime) (W4-ctlim-09).
 	n.mu.Lock()
 	if !n.started || n.closing {

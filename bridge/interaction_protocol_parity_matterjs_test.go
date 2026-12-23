@@ -263,7 +263,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :2401-2416: a StatusResponseError(Busy) is the command's BUSY status.
+	// InteractionProtocolTest.ts:2496-2511: a StatusResponseError(Busy) is the command's BUSY status.
 	t.Run("handles StatusResponseError gracefully", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -279,7 +279,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :2570-2595 and :2597-2614: a group invoke that ran but whose command
+	// InteractionProtocolTest.ts:2665-2692 and :2694-2713: a group invoke that ran but whose command
 	// answered a non-success status reports AccessAllowed true, and the
 	// source address of its own message (Groupcast §11.27.7.6.3).
 	t.Run("group invoke reports accessAllowed:true when the dispatched command returns a non-Success status", func(t *testing.T) {

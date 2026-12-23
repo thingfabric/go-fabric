@@ -79,7 +79,7 @@ type Connection interface {
 	// in order, on a goroutine of the implementation's.
 	SubscribeC2(ctx context.Context, on func(data []byte)) error
 	// UnsubscribeC2 is the client's way to close the session (§4.19.4.10,
-	// NobleBleChannel.ts:573-576).
+	// NobleBleChannel.ts:575-590).
 	UnsubscribeC2(ctx context.Context) error
 	// ReadC3 reads the additional commissioning data; an error when the
 	// peripheral has none.

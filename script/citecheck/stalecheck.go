@@ -22,7 +22,7 @@ import (
 // the line the code has now; citecheckStaleRatchet holds their number.
 //
 // Not every row is wrong: a sentence may name one thing and cite another.
-// The rows left were read. Bare line parts have no names of their own here
+// Such a sentence gives the name of what it cites, and the row goes. Bare line parts have no names of their own here
 // and are not compared.
 //
 // Only -earlier (make cite-report) compares: it reads the files at every
@@ -228,6 +228,9 @@ func staleAt(now *gitTree, old []*gitTree, p string, lo, hi int, idents []string
 		if at < 0 || slices.Contains(lines[at+1:], first) {
 			continue // gone, or no line to tell it by
 		}
+		if encloses(lines, at, lo-1) {
+			continue // the range is a part of what declares the name
+		}
 		for _, id := range idents {
 			if namedIn([]string{first}, id) {
 				return staleEntry{Resolved: p, Identifier: id, Fits: t.sha[:8], Now: at + 1}, true, nil
@@ -235,6 +238,26 @@ func staleAt(now *gitTree, old []*gitTree, p string, lo, hi int, idents []string
 		}
 	}
 	return row, false, nil
+}
+
+// encloses reports whether the body lines[at] opens still holds line to:
+// every line between them stands deeper, or closes the head's parameters.
+func encloses(lines []string, at, to int) bool {
+	if at >= to {
+		return false
+	}
+	depth := func(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
+	head := depth(lines[at])
+	for _, l := range lines[at+1 : to+1] {
+		if strings.TrimSpace(l) == "" || depth(l) > head {
+			continue
+		}
+		if s := strings.TrimSpace(l); s == "{" || strings.HasPrefix(s, ")") && strings.HasSuffix(s, "{") {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // namedIn reports whether one of lines names id, in Go's spelling or in

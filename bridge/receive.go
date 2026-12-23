@@ -368,7 +368,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 // the reception state in the UnsecuredSession, and an unsecured session
 // created for an inbound message does not outlive that message unless a
 // protocol handler adopts it — PASE and CASE do, until their exchange ends
-// (packages/protocol/src/protocol/ExchangeManager.ts:243-255,
+// (packages/protocol/src/protocol/ExchangeManager.ts:244-255,
 // packages/protocol/src/session/UnsecuredSession.ts:94-102 at effbe2151).
 //
 // Here a window is bound to the exchanges of its source's new messages and

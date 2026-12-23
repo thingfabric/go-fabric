@@ -633,7 +633,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 	// waitForAck=true)`): send one ReportData chunk, block on the
 	// peer's IM:StatusResponse for this exchange, then send the next.
 	//
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
+	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:568-626`
 	// → `OnMessageReceived`) emits exactly one StatusResponse per
 	// inbound ReportData and stays in the per-chunk read state until
 	// that response is on the wire. matter.js's successful Apple-pair
