@@ -64,6 +64,7 @@ bridge/attribute_data_encoder_parity_matterjs_test.go	f2a4df0c6887	ported test	m
 bridge/attribute_value_reader.go	44f7a3b5ad74	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	whole	-
 bridge/attribute_value_reader_listappend_test.go	9b2119860f51	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	passages	-
 bridge/attribute_value_reader_test.go	88cbc3a71f8b	own	-	-	passages	-
+bridge/auxiliary_access_event_wire_test.go	07f9b784e8d0	own	-	-	whole	-
 bridge/bdx_ack_wait_test.go	8f1cbe06e4d9	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/bdx_responder.go	c67905e16e53	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	passages	-
 bridge/bdx_retransmission_cap_parity_matterjs_test.go	7f8e16cd40bc	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
@@ -291,6 +292,7 @@ bridge/value_compare.go	b4f197b192e8	mirrors behaviour	matter.js	packages/node/s
 bridge/value_compare_test.go	45b878714d32	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
 bridge/value_isolation.go	aadf2e8a322d	own	-	-	whole	-
 bridge/value_writer_cases_test.go	cc9e9f765dd7	own	-	-	whole	-
+bridge/window_change_test.go	db8310bba0ee	own	-	-	whole	-
 bridge/window_credentials.go	a0cd1d3c23b8	own	-	-	passages	-
 bridge/window_state.go	bc046eb2cee1	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/write_commit_siblings_test.go	7def0a9ae586	own	-	-	whole	-
@@ -497,6 +499,7 @@ cluster/closure/typed_test.go	92eac1306a07	own	-	-	whole	-
 cluster/coerce.go	e48c99b5b217	own	-	-	whole	-
 cluster/core/access_control.go	b15ce3d43d26	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	passages	-
 cluster/core/access_control_auxiliary.go	210298d4f7ba	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	whole	-
+cluster/core/access_control_auxiliary_view_test.go	8c3e1c4a5495	own	-	-	whole	-
 cluster/core/access_control_drop_fabric_internal_test.go	60a3d96811d4	own	-	-	whole	-
 cluster/core/access_control_ensure_test.go	6d0d8b8713db	own	-	-	whole	-
 cluster/core/access_control_extension_test.go	8007ccc5fe16	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	passages	-
@@ -562,6 +565,7 @@ cluster/core/general_commissioning_waited_rollback_test.go	0b6fd3f9997f	own	-	-	
 cluster/core/general_diagnostics.go	4fcaa31daf0f	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	-
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	4ec2996e2013	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	-
+cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
 cluster/core/gkm_request_helper_test.go	f28f7df5cd6e	own	-	-	whole	-
 cluster/core/gkm_stale_groups_test.go	c0df90e027a8	own	-	-	whole	-
 cluster/core/group_key_management.go	bc2ea70eb924	mirrors behaviour	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	passages	-
@@ -572,6 +576,7 @@ cluster/core/groups.go	f3257213c58f	mirrors behaviour	matter.js	packages/node/sr
 cluster/core/helpers_c5b_test.go	7375d308db69	own	-	-	whole	-
 cluster/core/icd_management.go	43eec30583b4	parallel structure	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	passages	-
 cluster/core/icd_management_internal_test.go	66920cee76e6	own	-	-	whole	-
+cluster/core/icd_registrations_parity_matterjs_test.go	d534d658f30f	ported test	matter.js	packages/protocol/test/icd/FabricIcdTest.ts	passages	-
 cluster/core/identify.go	f8ad74b88bab	mirrors behaviour	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	whole	-
 cluster/core/identify_countdown_parity_matterjs_test.go	92a1d5c0ddfe	ported test	matter.js	packages/node/test/behaviors/identify/IdentifyServerTest.ts	passages	-
 cluster/core/identify_owner_test.go	2f713fbaea83	own	-	-	whole	-
@@ -595,6 +600,7 @@ cluster/core/network_commissioning_wifi_c5b_test.go	1d79d794f7b4	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_link_test.go	548cbc29c488	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_p6_test.go	009e26d6b4fe	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_rejoin_test.go	ae3a3c46916b	own	-	-	whole	-
+cluster/core/network_commissioning_wifi_store_test.go	45b3d76d0233	own	-	-	whole	-
 cluster/core/opcreds_requests.go	c01aa0ab5b58	own	-	-	whole	-
 cluster/core/opcreds_responses.go	94227f32d7de	own	-	-	whole	-
 cluster/core/operational_credentials.go	a8f0f08b56ed	parallel structure	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	whole	-
@@ -602,6 +608,7 @@ cluster/core/operational_credentials_addnoc_length_cap_test.go	45a60ce20a03	mirr
 cluster/core/operational_credentials_addnoc_rollback_test.go	72f8a5a05d91	mirrors behaviour	connectedhomeip	src/lib/core/NodeId.h	whole	-
 cluster/core/operational_credentials_fabricfilter_test.go	4eb517ff0425	own	-	-	passages	-
 cluster/core/operational_credentials_keystore.go	75cb73a3b7f9	parallel structure	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	passages	-
+cluster/core/operational_credentials_listeners_test.go	99b0ef122a10	own	-	-	whole	-
 cluster/core/operational_credentials_nocvalidation_test.go	95143bd41dab	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	passages	-
 cluster/core/operational_credentials_parity_test.go	2cd9005878ff	ported test	matter.js	packages/protocol/test/fabric/FabricManagerTest.ts	passages	-
 cluster/core/operational_credentials_pending.go	63743109a881	own	-	-	whole	-
@@ -624,13 +631,14 @@ cluster/core/ota_software_update_requestor_test.go	fbe8acee4b5b	mirrors behaviou
 cluster/core/ota_standalone.go	87ea82f72042	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 cluster/core/ota_u5_parity_matterjs_test.go	74e1db9d9e11	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 cluster/core/power_source_configuration.go	ef21b77182f6	mirrors behaviour	connectedhomeip	src/app/clusters/power-source-configuration-server/power-source-configuration-server.cpp	whole	-
-cluster/core/responses.go	318921c78a0c	mirrors behaviour	-	-	whole	-
+cluster/core/responses_wire_test.go	8999cae92c3b	own	-	-	whole	-
 cluster/core/same_port.go	1ab3c2928e89	own	-	-	whole	-
 cluster/core/scenes_attributes.go	06701e544e64	parallel structure	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	whole	-
 cluster/core/scenes_fabric_list_error_test.go	08c9db4606fa	own	-	-	whole	-
 cluster/core/scenes_management.go	78d5149703a4	parallel structure	matter.js	packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts	whole	-
 cluster/core/scenes_management_server_parity_matterjs_test.go	6c319a51644e	ported test	matter.js	packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts	passages	-
 cluster/core/scenes_management_test.go	a58765f1bd94	ported test	matter.js	packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts	passages	-
+cluster/core/scenes_pair_internal_test.go	a685c3f4d7c9	own	-	-	whole	-
 cluster/core/seam.go	0842c58dcc19	own	-	-	whole	-
 cluster/core/set_one_commit_test.go	9ef5c34351a6	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 cluster/core/software_diagnostics.go	04ba30b0526a	mirrors behaviour	connectedhomeip	src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp	whole	-
@@ -1660,7 +1668,6 @@ icd/peer_schedule.go	23783ba40e56	parallel structure	matter.js	packages/protocol
 icd/peer_table.go	3bef6f6428c3	parallel structure	matter.js	packages/protocol/src/icd/FabricIcd.ts	whole	-
 icd/peer_wakefulness.go	ac341e38d56e	mirrors behaviour	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	whole	-
 icd/registrations.go	bc59d9d5daf9	mirrors behaviour	matter.js	packages/protocol/src/icd/FabricIcd.ts	whole	-
-icd/registrations_alias_test.go	e418d12af79b	own	-	-	whole	-
 icd/sender.go	f9db9184de6e	parallel structure	matter.js	packages/protocol/src/icd/IcdCheckInSender.ts	whole	-
 icd/suppression.go	6c726dde6ea5	mirrors behaviour	matter.js	packages/protocol/src/interaction/subjectMatches.ts	whole	-
 im/access_gates_test.go	b6995e28e80e	mirrors behaviour	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	passages	-

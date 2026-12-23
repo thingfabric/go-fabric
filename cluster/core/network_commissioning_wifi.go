@@ -350,9 +350,9 @@ func (w *WiFiNetworkCommissioning) saveCommitted(ctx context.Context) {
 // logged.
 //
 // The cluster answers while the store writes. A network staged meanwhile is
-// not part of the commit; a fail-safe that expires meanwhile leaves nothing
-// written ahead, so OnCommissioningComplete commits, and stores, the
-// reverted list.
+// not part of the commit. After a fail-safe that expired meanwhile the store
+// holds the staged list, and it is not taken as written ahead: undo or
+// OnCommissioningComplete, whichever follows, stores the reverted one over it.
 func (w *WiFiNetworkCommissioning) PrepareCommit(ctx context.Context) (undo func(ctx context.Context), err error) {
 	w.storeMu.Lock()
 	defer w.storeMu.Unlock()

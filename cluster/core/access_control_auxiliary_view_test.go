@@ -83,3 +83,23 @@ func TestAuxiliaryACLViewIsTheReaders(t *testing.T) {
 		}
 	}
 }
+
+// TestAuxiliaryACLUnfilteredOverPASE: an unfiltered read of the AuxiliaryAcl
+// by a commissioner without a fabric is served every fabric's entries by the
+// server, and the dispatcher leaves the peer their FabricIndex alone: no
+// privilege, subject or target of any fabric.
+func TestAuxiliaryACLUnfilteredOverPASE(t *testing.T) {
+	t.Parallel()
+	src := &auxSource{fabrics: []datatype.FabricIndex{1, 2}}
+	for _, fabric := range src.fabrics {
+		src.entries = append(src.entries, contract.ACLEntry{
+			FabricIndex: fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup,
+			Subjects: []uint64{0x0101}, Targets: []contract.ACLTarget{{Endpoint: ptrTo(datatype.EndpointNumber(3))}},
+		})
+	}
+	acl, _ := newAuxACL(t, src)
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	wantWire(t, "unfiltered read over PASE", readWire(pase, t, acl, acldef.AttrAuxiliaryAcl), fabricIndexOnly(1), fabricIndexOnly(2))
+	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: true})
+	wantWire(t, "filtered read over PASE", readWire(filtered, t, acl, acldef.AttrAuxiliaryAcl))
+}

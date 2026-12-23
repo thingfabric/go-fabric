@@ -71,13 +71,22 @@ func expireAgainstNOC(ctx context.Context, t *testing.T, oc *core.OperationalCre
 	}()
 	self := <-header
 	buf := make([]byte, 1<<20)
+	stacks := func() string {
+		for {
+			// A full buffer may have cut the goroutine off.
+			if n := runtime.Stack(buf, true); n < len(buf) {
+				return string(buf[:n])
+			}
+			buf = make([]byte, 2*len(buf))
+		}
+	}
 	for range 1_000_000 {
 		select {
 		case <-ended:
 			return ended, false
 		default:
 		}
-		for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+		for g := range strings.SplitSeq(stacks(), "\n\n") {
 			if strings.HasPrefix(g, self+"[") && strings.Contains(g, "sync.(*Mutex).Lock") && !strings.Contains(g, "sync.(*RWMutex)") {
 				return ended, true
 			}
