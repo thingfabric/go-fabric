@@ -4582,7 +4582,7 @@ switch-on before the first one stays a call of its own.
 
 By design. A device that ramps natively reports its level when it gets
 there; the server cannot step what it does not drive. Tests:
-`device/level_joined_test.go`.
+`cluster/levelcontrol/joined_ramp_test.go`.
 
 ### BD-Matter-SqliteStore-WrapOrder — after a wrap the store takes the lowest free number and starts at 2
 

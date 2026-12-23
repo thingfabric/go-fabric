@@ -348,8 +348,9 @@ var _ source = (*heldLevel)(nil)
 // when OnOff may have changed again and a later command may run. There the
 // server follows each change as it is stored, its value and who switched with
 // it ([onoffseam.Follower]): the mark is the engine's when the Off was stored,
-// and an On moves to the OnLevel of then, unless a command or the host moved
-// the level since. matter.js runs the reaction with the change, so nothing
+// and an On moves to the OnLevel of then, unless since then a transition
+// started (the mark) or anything moved the level: the host, a command, or a
+// step of a transition that was running. matter.js runs the reaction with the change, so nothing
 // comes between the two there.
 // A host's own On/Off port is followed by its change listener and the OnOff it
 // reads then.

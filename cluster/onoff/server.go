@@ -438,9 +438,11 @@ func (s *Server) module() *Server { return s }
 
 // storeIn and writeIn are a Set and a controller's write whose telling is
 // handed over ([changetx.Set], [changetx.Write]).
+//
+//nolint:errcheck,forcetypeassert // a seam of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)        //nolint:forcetypeassert // its documented type; a mismatch fails every test of the package
-	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error)) //nolint:forcetypeassert // as above
+	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)
+	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error))
 )
 
 // commit stores st and starts or stops the timers to match it; a

@@ -5,6 +5,7 @@ package onoff_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -55,12 +56,14 @@ func TestObserverCallsTheServerBack(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				s := onoffServer(t, onoff.Config{})
 				calls := 0
 				var answer error
 				s.OnAttributeChange(func(ctx context.Context, _ contract.Change) {
-					if calls++; calls == 1 {
+					calls++
+					if calls == 1 {
 						answer = off(ctx, s)
 					}
 				})
@@ -314,4 +317,107 @@ func TestRestoreTellsItsResult(t *testing.T) {
 			t.Errorf("%s: OnOff %v, switched %v, told %+v; want one change, switched %v", name, s.OnOff(), switched, told, tc.want)
 		}
 	}
+}
+
+// TestRestoreRefusesWhole: a restore with a value the model refuses changes
+// nothing and tells nothing, whichever value it is.
+func TestRestoreRefusesWhole(t *testing.T) {
+	t.Parallel()
+	for id, bad := range map[datatype.AttributeID]any{
+		onoffdef.AttrOnOff: "on", onoffdef.AttrStartUpOnOff: uint8(9), onoffdef.AttrOnTime: "soon",
+	} {
+		s := onoffServer(t, onoff.Config{})
+		told := 0
+		s.OnAttributeChange(func(context.Context, contract.Change) { told++ })
+		values := specbase.Values{onoffdef.AttrOnOff: true, onoffdef.AttrStartUpOnOff: uint8(onoffdef.StartUpOnOffOn), onoffdef.AttrOnTime: uint16(7)}
+		values[id] = bad
+		if err := s.RestoreAttributes(t.Context(), values); err == nil {
+			t.Errorf("attribute 0x%04X: %v was restored", uint32(id), bad)
+		}
+		if v, _ := s.MatterRead(t.Context(), onoffdef.AttrOnTime); s.OnOff() || v != uint16(0) || told != 0 {
+			t.Errorf("attribute 0x%04X refused, yet OnOff %v, OnTime %v, %d changes told", uint32(id), s.OnOff(), v, told)
+		}
+	}
+}
+
+// TestFollowersHearEachChangeBeforeTheListeners: a follower gets a change with
+// its value, origin and author as it is stored, and what it makes of it runs
+// before the change listeners, in the order of the followers; a server that is
+// not the module's is not followed.
+func TestFollowersHearEachChangeBeforeTheListeners(t *testing.T) {
+	t.Parallel()
+	if onoffseam.Follow(struct{}{}, nil) {
+		t.Error("a foreign server is followed")
+	}
+	s := onoffServer(t, onoff.Config{})
+	var log []string
+	for _, name := range []string{"first", "second"} {
+		onoffseam.Follow(s, func(sw onoffseam.Switched) func(ctx context.Context) {
+			if sw.By != "level" || sw.Origin != contract.OriginCommand {
+				t.Errorf("%s: %+v", name, sw)
+			}
+			return func(context.Context) { log = append(log, name) }
+		})
+	}
+	s.OnAttributeChange(func(context.Context, contract.Change) { log = append(log, "listener") })
+	if err := s.Switch(onoffseam.WithAuthor(t.Context(), "level"), true); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(log, []string{"first", "second", "listener"}) {
+		t.Errorf("told %q", log)
+	}
+}
+
+// joinedScenes recalls by one call of a device that takes On and level
+// together, as cluster/core does for a natively ramping one.
+type joinedScenes struct {
+	panickingScenes
+	s     *onoff.Server
+	calls int
+}
+
+func (j *joinedScenes) RecallGlobalScene(ctx context.Context, _ datatype.FabricIndex) {
+	_ = j.s.Switch(onoffseam.With(ctx, func(context.Context) error { j.calls++; return nil }), true)
+}
+
+// TestDeviceInTheSinksPlace: a switch that brings the device's own call asks it
+// instead of the Sink; its refusal is the answer and changes nothing. Inside
+// OnWithRecallGlobalScene the switch is that command's, and the Sink is not
+// called for the On that follows.
+func TestDeviceInTheSinksPlace(t *testing.T) {
+	t.Parallel()
+	sink := &insideSink{run: func(context.Context) error { return errors.New("the Sink was called") }}
+	scenes := &joinedScenes{}
+	s := onoffServer(t, onoff.Config{Sink: sink, Scenes: scenes})
+	scenes.s = s
+	refused := errors.New("no answer")
+	if err := s.Switch(onoffseam.With(t.Context(), func(context.Context) error { return refused }), true); !errors.Is(err, refused) || s.OnOff() {
+		t.Errorf("a refused device: %v, OnOff %v", err, s.OnOff())
+	}
+	peer := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	if _, err := s.MatterInvoke(peer, onoffdef.CmdOnWithRecallGlobalScene, nil); err != nil || !s.OnOff() || scenes.calls != 1 {
+		t.Errorf("the recall: %v, OnOff %v, %d device calls", err, s.OnOff(), scenes.calls)
+	}
+	if sink.got != nil {
+		t.Error(sink.got)
+	}
+}
+
+// TestDelayedSceneRefused: a scene's OnOff the Sink refuses when its time has
+// come leaves OnOff where it was.
+func TestDelayedSceneRefused(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sink := &closingSink{refuse: true}
+		s := onoffServer(t, onoff.Config{Sink: sink})
+		sink.close = func(context.Context) error { return nil }
+		if err := s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		synctest.Wait()
+		if s.OnOff() || sink.close != nil {
+			t.Errorf("OnOff %v, the Sink asked %v; want a refused On", s.OnOff(), sink.close == nil)
+		}
+	})
 }

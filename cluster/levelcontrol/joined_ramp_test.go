@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package device_test
+package levelcontrol_test
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/device"
+	kit "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -101,7 +101,7 @@ func (d *joinedDimmer) take() []string {
 }
 
 type joinedLight struct {
-	*device.DimmableLight
+	*kit.DimmableLight
 	dev *joinedDimmer
 	// told are the clusters whose change the listeners heard.
 	told []string
@@ -109,7 +109,7 @@ type joinedLight struct {
 
 func newJoinedLight(t *testing.T, dev *joinedDimmer, on bool) *joinedLight {
 	t.Helper()
-	d, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("dimmer")},
+	d, err := kit.NewDimmableLight(context.Background(), kit.Options{StableKey: endpoint.StringKey("dimmer")},
 		onoffdef.Declare{Sink: dev, Initial: onoffdef.Patch{OnOff: &on}},
 		lvldef.Declare{Ramp: dev})
 	if err != nil {
@@ -150,7 +150,7 @@ func (l *joinedLight) invoke(t *testing.T, cluster datatype.ClusterID, cmd datat
 func TestLevelWithOnOffIsOneCall(t *testing.T) {
 	t.Parallel()
 	const up, down = lvldef.MoveModeUp, lvldef.MoveModeDown
-	tenths := func(v uint16) spec.Nullable[uint16] { return spec.ValueOf(v) }
+	tenths := spec.ValueOf[uint16]
 	for name, tc := range map[string]struct {
 		on    bool
 		level uint8
@@ -174,6 +174,7 @@ func TestLevelWithOnOffIsOneCall(t *testing.T) {
 		"MoveToLevel, execute if off": {false, 1, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, OptionsMask: 1, OptionsOverride: 1}, []string{"Ramp 200 0s false"}, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				dev := &joinedDimmer{level: tc.level}
 				l := newJoinedLight(t, dev, tc.on)
@@ -376,6 +377,66 @@ func TestSceneRecallSwitchesOnAtItsLevel(t *testing.T) {
 		recall(0)
 		if got := dev.take(); !slices.Equal(got, []string{"Ramp 200 0s true"}) || l.OnOff().Get(t.Context()).OnOff {
 			t.Errorf("refused: the host got %q, OnOff %v; want the one call and off", got, l.OnOff().Get(t.Context()).OnOff)
+		}
+	})
+}
+
+// TestReplacedRampKeepsTheDeviceOn: what replaces a ramp to the minimum — a
+// Stop, or a ramp elsewhere — takes the switch-off with it, however long the
+// first one would have taken.
+func TestReplacedRampKeepsTheDeviceOn(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cmd  datatype.CommandID
+		req  any
+		want string
+	}{
+		"a Stop":              {lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}, "Stop"},
+		"a ramp":              {lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 90}, "Ramp 90 0s false"},
+		"a ramp, with On/Off": {lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 90}, "Ramp 90 0s true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				dev := &joinedDimmer{level: 200}
+				l := newJoinedLight(t, dev, true)
+				if err := l.invoke(t, lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: spec.ValueOf(uint16(100))}); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(time.Second)
+				if err := l.invoke(t, lvldef.ClusterID, tc.cmd, tc.req); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				if got := dev.take(); !l.OnOff().Get(t.Context()).OnOff || !slices.Equal(got, []string{"Ramp 1 10s true", tc.want}) {
+					t.Errorf("OnOff %v, the host got %q; want it on", l.OnOff().Get(t.Context()).OnOff, got)
+				}
+			})
+		})
+	}
+}
+
+// TestJoinedOffFollowsTheReport: the OnOff of a ramp to off follows the level
+// the device reports, before the ramp is due to end.
+func TestJoinedOffFollowsTheReport(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dev := &joinedDimmer{level: 200}
+		l := newJoinedLight(t, dev, true)
+		if err := l.invoke(t, lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: spec.ValueOf(uint16(100))}); err != nil {
+			t.Fatal(err)
+		}
+		dev.arrive(t.Context(), 50)
+		if !l.OnOff().Get(t.Context()).OnOff {
+			t.Error("off at 50")
+		}
+		dev.arrive(nil, 0) //nolint:staticcheck // a host that hands no context
+		if l.OnOff().Get(t.Context()).OnOff {
+			t.Error("on at the minimum the device reported")
+		}
+		if got := dev.take(); !slices.Equal(got, []string{"Ramp 1 10s true"}) {
+			t.Errorf("the host got %q", got)
 		}
 	})
 }

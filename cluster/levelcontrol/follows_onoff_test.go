@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package device_test
+package levelcontrol_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/device"
+	kit "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -52,8 +52,9 @@ func TestLevelFollowsEveryOnOffChange(t *testing.T) {
 		"On, then a transition":    {false, nil, []step{on, start}, 0, 200},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				light, err := device.NewDimmableLight(t.Context(), device.Options{StableKey: endpoint.StringKey("light")},
+				light, err := kit.NewDimmableLight(t.Context(), kit.Options{StableKey: endpoint.StringKey("light")},
 					onoffdef.Declare{Initial: onoffdef.Patch{OnOff: &tc.startOn}},
 					lvldef.Declare{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Initial: lvldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(100)))}, Transitions: true})
 				if err != nil {

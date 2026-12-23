@@ -468,10 +468,10 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 	}
 	// joins: On/Off goes with the ramp, which nothing else then switches. Only
 	// that is what the device is told as withOnOff.
-	_, joins := n.onOff.(onoffseam.Joiner)
+	joiner, joins := n.onOff.(onoffseam.Joiner)
 	if coupled && !toOff && !n.onOff.OnOff() {
 		if joins {
-			return n.rampOn(ctx, target, duration)
+			return n.rampOn(ctx, joiner, target, duration)
 		}
 		if err := n.onOff.SetOnOff(ctx, true); err != nil {
 			return fmt.Errorf("levelcontrol: switch on: %w", err)
@@ -504,14 +504,14 @@ func (n *NativeSource) drive(ctx context.Context, target uint8, d time.Duration,
 
 // rampOn switches the device on with the ramp to target, which it gets even
 // when its level is there already: the call is what switches it.
-func (n *NativeSource) rampOn(ctx context.Context, target uint8, duration func(current uint8) time.Duration) error {
+func (n *NativeSource) rampOn(ctx context.Context, joiner onoffseam.Joiner, target uint8, duration func(current uint8) time.Duration) error {
 	current, _ := n.dev.Level(ctx)
 	d := duration(current)
 	n.mu.Lock()
 	n.joining++
 	n.mu.Unlock()
 	defer n.deliver()
-	return n.onOff.(onoffseam.Joiner).SwitchJoined(onoffseam.WithAuthor(ctx, n), true, func(ctx context.Context) error {
+	return joiner.SwitchJoined(onoffseam.WithAuthor(ctx, n), true, func(ctx context.Context) error {
 		return n.drive(ctx, target, d, true)
 	})
 }
