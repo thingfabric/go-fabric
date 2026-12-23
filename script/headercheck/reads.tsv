@@ -76,7 +76,7 @@ bridge/bridge.go	d15f7aefbd02	mirrors behaviour	matter.js	packages/protocol/src/
 bridge/bridge_advertise.go	5263bf2bd244	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	whole	-
 bridge/bridge_assembly.go	1a10af00a0da	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 bridge/bridge_attach.go	741606133ad0	own	-	-	passages	-
-bridge/bridge_components_guard_test.go	9f4291a04271	own	-	-	whole	-
+bridge/bridge_components_guard_test.go	a20c1da26511	own	-	-	whole	-
 bridge/bridge_helpers_test.go	b684bf9b2e42	own	-	-	passages	-
 bridge/bridge_lifecycle.go	b7dc99ce8f5c	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	whole	-
 bridge/bridgetest/bridgetest.go	59c4036301e7	own	-	-	whole	-
@@ -208,7 +208,7 @@ bridge/reachsignal.go	34fc0cdb1873	own	-	-	passages	-
 bridge/read_lazy_chunks_test.go	58cb9c482219	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	passages	-
 bridge/reannounce.go	3be6e5d4ad43	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	whole	-
 bridge/reassemble_removed_endpoint_parity_matterjs_test.go	1c9a0235758e	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	passages	-
-bridge/receive.go	520a7b54d689	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
+bridge/receive.go	24e669b2f4cd	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
 bridge/receive_awaits_ack_test.go	ef69c07efa48	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/receive_dispatch.go	223f09bced57	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 bridge/receive_incorrect_ack_test.go	e7a43027be17	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
@@ -1479,8 +1479,8 @@ diagreport/report.go	e0709318897d	own	-	-	whole	-
 diagreport/startup.go	4b5ea90a5bf4	own	-	-	whole	-
 diagreport/troubleshooting_doc_test.go	23663c1a664f	own	-	-	whole	-
 doc.go	9a75a7275fb5	own	-	-	whole	-
-eligibility/compat.go	be8a398c3d05	own	-	-	whole	-
-eligibility/compat_internal_test.go	9d9ace4144da	own	-	-	whole	-
+eligibility/compat.go	ad16d859b334	own	-	-	whole	-
+eligibility/compat_internal_test.go	d6570ba7addc	own	-	-	whole	-
 eligibility/eligibility.go	983bc35189d7	own	-	-	whole	-
 eligibility/eligibility_test.go	ed2cbb56fdfb	own	-	-	whole	-
 eligibility/vendor_name.go	657f228e5675	own	-	-	whole	-
@@ -1906,7 +1906,7 @@ mdns/announce.go	bcff9bf0f8fa	mirrors behaviour	matter.js	packages/protocol/src/
 mdns/answer.go	c22089efe130	mirrors behaviour	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	whole	-
 mdns/answer_link_read_test.go	a0eaff5c6565	own	-	-	whole	-
 mdns/commissioner.go	e7e95c17ec90	mirrors behaviour	matter.js	packages/protocol/src/advertisement/mdns/CommissionerMdnsAdvertisement.ts	whole	-
-mdns/diagnose.go	e79d7964f1b0	own	-	-	whole	-
+mdns/diagnose.go	462decbccdaa	own	-	-	whole	-
 mdns/diagnose_browse.go	fa078de148c6	own	-	-	whole	-
 mdns/diagnose_failure.go	1df4c818e141	own	-	-	whole	-
 mdns/diagnose_failure_test.go	ff2007fd03c4	own	-	-	whole	-
