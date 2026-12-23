@@ -151,7 +151,7 @@ type Identity struct {
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
-	// the node sets it so [Responder.SessionIdentity] can
+	// the node sets it so [Established] and [Responder.Fabric] can
 	// report which fabric the multi-fabric resolver landed on without
 	// a second FabricID-to-index lookup.
 	FabricIndex datatype.FabricIndex
@@ -200,56 +200,32 @@ type PeerVerifier interface {
 	Verify(noc, icac []byte) (PeerIdentity, error)
 }
 
-// IdentityResolver picks the per-fabric operational identity that a
-// Sigma1 datagram is addressed to. Apple Home's Multi-Admin pairing
-// installs two fabrics in quick succession (primary Hub then iCloud
-// system commissioner); after pair the iPhone reconnects under
-// fabric #1 while the iCloud Hub uses fabric #2, both targeting the
-// same bridge over the same UDP listener. Sigma1 carries a
-// `DestinationID = HMAC-SHA256(opIPK, random || rootPubKey ||
-// fabricID || nodeID)` (Matter Core §4.14.2.4) that uniquely
-// identifies which fabric the initiator means to address. A
-// single-identity Responder that signs Sigma2 with whichever fabric
-// happened to be installed last produces a NOC the commissioner
-// cannot verify — Apple responds with StatusReport(SecureChannel,
-// INVALID_PARAMETER) and the post-pair ongoing CASE never lands,
-// surfacing as an unsupported-device error in Home.
-//
-// Implementations iterate every installed fabric, compute the
-// candidate destinationID, and return the matching (Identity,
-// PeerVerifier) tuple. Returning (_, _, false) makes the responder
-// refuse the Sigma1 ([ErrNoSharedTrustRoots]); it never answers a resolver's
-// miss with its own identity, which serves a responder without a resolver.
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:
-// `findFabricFromDestinationId`.
+// IdentityResolver chooses the operational identity a handshake answers under,
+// for a node on more than one fabric: a Sigma2 signed with another fabric's NOC
+// than the initiator addressed is one it cannot verify. Its methods run under
+// the responder's lock and must not call back into it.
 type IdentityResolver interface {
+	// ResolveSigma1Destination is the identity, with its verifier, of the
+	// fabric a Sigma1's destination id names: the one whose
+	// [ComputeDestinationID] over the Sigma1's random is that id. ok false
+	// refuses the Sigma1 ([ErrNoSharedTrustRoots]); the responder never answers
+	// with its own identity instead. Mirrors matter.js
+	// FabricManager.findFabricFromDestinationId
+	// (packages/protocol/src/fabric/FabricManager.ts).
 	ResolveSigma1Destination(destinationID [32]byte, initiatorRandom [RandomSize]byte) (*Identity, PeerVerifier, bool)
+	// ResolveFabricIndex is the identity of the fabric a resumption record
+	// names. A resumption has no Sigma3 that would prove the fabric, so the
+	// record alone says it, as in matter.js
+	// (packages/protocol/src/session/case/CaseServer.ts:162 at effbe2151). ok
+	// false — the fabric is gone since the record was made — gives the
+	// resumption up for a full handshake.
+	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 	// CommitResolution says that the Sigma1 the last resolution served was
 	// accepted: from here on the handshake answers under that resolution. A
 	// resolution for a Sigma1 the responder then refuses — a bad ephemeral
-	// key, no session id — is never committed (review II, decision 244). It
-	// runs under the responder's lock and must not call back into it. A
+	// key, no session id — is never committed (review II, decision 244). A
 	// resolver that keeps nothing between the two does nothing here.
 	CommitResolution()
-}
-
-// FabricIndexResolver is the optional companion to [IdentityResolver]
-// used on the Sigma2_Resume path. A resuming Sigma1 carries no
-// DestinationID worth trusting for identity selection — the fabric is
-// authoritative from the stored [ResumptionRecord] instead (matter.js
-// CaseServer.ts:162 destructures `fabric` from the record). Resolvers
-// that manage multiple fabric identities should implement this so the
-// resumed session is registered under the record's fabric; without it
-// (no resolver, or one that only implements [IdentityResolver]) the
-// responder resumes under its baseline identity only a record of the
-// baseline's own fabric — a record whose FabricIndex is set resumes only
-// under a baseline whose [Identity.FabricIndex] is the same — an
-// unstamped baseline (0) included; only an unstamped record (0) is not
-// compared — and otherwise falls through to Full Sigma. Returning
-// (_, _, false) means the record's fabric no longer has an installed
-// identity — the responder then falls through to Full Sigma.
-type FabricIndexResolver interface {
-	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 }
 
 // --- Sigma1 ---

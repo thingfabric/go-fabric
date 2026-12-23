@@ -85,9 +85,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 			t.Fatalf("ProcessSigma2: %v", err)
 		}
 		_, _ = adapter.ProcessSigma3(sigma3)
-		if snap := bridgeseam.AdapterOf(adapter).Responder(); snap != nil {
-			est.complete(snap.SessionID(), true)
-		}
+		est.complete(bridgeseam.AdapterOf(adapter).StakedSessionID(), true)
 		if rec, err := st.GetResumptionByPeer(context.Background(), 1, fx.peer.NodeID); err == nil {
 			t.Fatalf("a resumption record made under the replaced identity outlived the update: %x", rec.ResumptionID)
 		}

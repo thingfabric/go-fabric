@@ -29,8 +29,9 @@ import (
 	"context"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
-	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 )
 
@@ -71,14 +72,14 @@ type Bridge interface {
 	CommissionableInstance() string
 }
 
-// Adapter is the test-support view of a *bridge.CaseAdapter.
+// Adapter is the view node's internal tests have of a *bridge.CaseAdapter; a
+// host installs a session from the [sigma.Established] value its callback
+// receives.
 type Adapter interface {
-	// Responder returns the responder the adapter wraps as it stands when
-	// read, nil when it holds none. Test support for node's internal
-	// tests, which read the session id a handshake staked and the
-	// parameters the responder announces; a host installs a session from
-	// the [sigma.Established] value its callback receives instead.
-	Responder() *sigma.Responder
+	// StakedSessionID is the session id set aside for the adapter's handshake.
+	StakedSessionID() datatype.SessionID
+	// SessionParameters are those the adapter's responder states, nil for none.
+	SessionParameters() *sessionparams.Parameters
 }
 
 // The resolvers. Each is set by bridge's init; nil until that package is

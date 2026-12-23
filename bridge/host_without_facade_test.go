@@ -407,4 +407,12 @@ func (r lateResolver) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	return c.ResolveSigma1Destination(dest, random)
 }
 
+func (r lateResolver) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	c := r.c.Load()
+	if c == nil {
+		return nil, nil, false
+	}
+	return c.ResolveFabricIndex(index)
+}
+
 func (lateResolver) CommitResolution() {}

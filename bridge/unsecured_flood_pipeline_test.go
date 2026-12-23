@@ -37,6 +37,10 @@ func (r oneFabricResolver) ResolveSigma1Destination(destinationID [32]byte, init
 	return r.ours, caseTestVerifier{}, true
 }
 
+func (r oneFabricResolver) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return r.ours, caseTestVerifier{}, index == r.ours.FabricIndex
+}
+
 func (oneFabricResolver) CommitResolution() {}
 
 // pipelinePeer is a node on the link that speaks to the bridge on the

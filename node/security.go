@@ -259,12 +259,12 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.Fa
 	c.logger.InfoContext(ctx, "case.identity.ipk_rotated", slog.Int("fabric_index", int(fabricIndex)), slog.Int("keys", len(ipks)))
 }
 
-// ResolveFabricIndex implements [sigma.FabricIndexResolver]: a resumed
+// ResolveFabricIndex is the identity of a fabric by its index: a resumed
 // session answers as the fabric its resumption record names, not as the
 // most recently installed one. Without it a controller resuming on fabric
 // 1 after fabric 2 was installed got a session on fabric 2, and every
 // access check failed (TC-ACL-2.10 after the reboot).
-func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
+func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.IdentityResolver's signature
 	id, ver, _, ok := c.resolveFabricIndex(fabricIndex)
 	return id, ver, ok
 }
@@ -291,10 +291,7 @@ type handshakeResolver struct {
 	held *handshakeStake
 }
 
-var (
-	_ sigma.IdentityResolver    = handshakeResolver{}
-	_ sigma.FabricIndexResolver = handshakeResolver{}
-)
+var _ sigma.IdentityResolver = handshakeResolver{}
 
 // CommitResolution implements [sigma.IdentityResolver]: the
 // Sigma1 the last resolution served was accepted, so the handshake answers

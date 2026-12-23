@@ -44,7 +44,7 @@ func TestInitiator_SessionKeys_BeforeComplete(t *testing.T) {
 func TestResponder_SessionIdentity_BeforeSigma1(t *testing.T) {
 	t.Parallel()
 	r := &Responder{}
-	_, _, ok := r.SessionIdentity()
+	_, _, ok := r.identityForTest()
 	if ok {
 		t.Error("SessionIdentity returned ok=true before Sigma1")
 	}

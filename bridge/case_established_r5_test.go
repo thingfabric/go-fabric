@@ -228,8 +228,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if established || id != 0 {
 		t.Fatalf("adapter reads established %v (session %#x) after a step without a value", established, id)
 	}
-	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != a.responder.SessionID() {
+	if detached != 1 || len(released) != 1 || datatype.SessionID(released[0]) != a.staked {
 		t.Fatalf("the failed step: detached %d times, released %#x; want once each, the responder's id %#x",
-			detached, released, a.responder.SessionID())
+			detached, released, a.staked)
 	}
 }

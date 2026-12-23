@@ -8524,8 +8524,8 @@ refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
-`TestDroppedSessionValuesClearTheirSecret`); the value types `Keys` and
-`ResumeKeys` of a dropped value are not overwritten. Best effort in any
+`TestDroppedSessionValuesClearTheirSecret`); the value type `Keys`
+of a dropped value is not overwritten. Best effort in any
 case: Go gives no guarantee against copies (stack growth, values passed by
 value, `math/big`, `crypto/ecdh`, `crypto/aes` key schedules, `crypto/hkdf`,
 `hmac`), stated at `secure/sigma/zero.go` and `spake2.zero`. Two behaviour

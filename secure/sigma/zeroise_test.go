@@ -294,7 +294,7 @@ func TestResumptionKeysOverwritten(t *testing.T) {
 		t.Fatal("a resumption record's shared secret was overwritten while the record is valid")
 	}
 	res, ok := second.Result()
-	if !ok || !constantTimeKeysEqual(res.Keys, result.ResumeKeys) || !bytes.Equal(res.SharedSecret, want) {
+	if !ok || !constantTimeKeysEqual(res.Keys, result.Established.Keys) || !bytes.Equal(res.SharedSecret, want) {
 		t.Fatal("the resumed session's keys or shared secret did not survive")
 	}
 	if got := resp2.ecdhSharedSecretForTest(); !bytes.Equal(got, want) {

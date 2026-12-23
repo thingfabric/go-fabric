@@ -17,7 +17,7 @@ func TestSigma1OnAResponderWithoutIdentity(t *testing.T) {
 	t.Parallel()
 	for name, resolver := range map[string]IdentityResolver{
 		"no resolver":                    nil,
-		"a resolver without an identity": stubIdentityOnlyResolver{identity: nil, verifier: testVerifier{}},
+		"a resolver without an identity": oneIdentityResolver{identity: nil, verifier: testVerifier{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

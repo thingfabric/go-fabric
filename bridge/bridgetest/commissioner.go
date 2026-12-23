@@ -519,6 +519,16 @@ func (c *Commissioner) ResolveSigma1Destination(destinationID [32]byte, initiato
 	return f.Identity, f.Verifier, true
 }
 
+// ResolveFabricIndex implements [sigma.IdentityResolver]: the controller
+// identity of the fabric a resumption record names.
+func (c *Commissioner) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	f, ok := identityFabrics{c}.FabricByIndex(fabricIndex)
+	if !ok || f.Identity == nil {
+		return nil, nil, false
+	}
+	return f.Identity, f.Verifier, true
+}
+
 // CommitResolution implements [sigma.IdentityResolver]; the commissioner
 // keeps nothing of a resolution.
 func (*Commissioner) CommitResolution() {}

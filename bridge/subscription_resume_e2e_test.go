@@ -182,6 +182,10 @@ func (f resumeFabric) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	return nil, nil, false
 }
 
+func (f resumeFabric) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return f.controller, f.verifier, index == f.controller.FabricIndex
+}
+
 func (resumeFabric) CommitResolution() {}
 
 // silentAnswer makes the fake controller swallow ReportData without a
