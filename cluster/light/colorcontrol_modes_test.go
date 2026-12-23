@@ -17,7 +17,7 @@ func TestColorOfAnotherMode(t *testing.T) {
 	t.Parallel()
 	const hs, xy, ct = ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature
 	for _, enhanced := range []bool{false, true} {
-		features := ccdef.FeatureHueSaturation | ccdef.FeatureXY | ccdef.FeatureColorTemperature
+		features := ccdef.FeatureHueSaturation | ccdef.FeatureXy | ccdef.FeatureColorTemperature
 		if enhanced {
 			features |= ccdef.FeatureEnhancedHue
 		}
@@ -94,4 +94,4 @@ func TestColorOfAnotherMode(t *testing.T) {
 
 type alwaysOn struct{}
 
-func (alwaysOn) IsOn() bool { return true }
+func (alwaysOn) OnOff() bool { return true }

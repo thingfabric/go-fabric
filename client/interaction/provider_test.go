@@ -276,11 +276,17 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 			first.Close()
 			held[0].Close()
 			if errors.Is(tc.want, context.Canceled) {
-				until(t, func() bool { return slots.Count() == 0 && slots.Running() == len(held)-1 })
+				// The connection's Sigma1; it holds the slot the exchange
+				// gave back.
 				select {
+				case <-s.conn.ch:
 				case r := <-done:
 					t.Fatalf("returned %v, %v without connecting again", r.x, r.err)
-				case <-time.After(20 * time.Millisecond):
+				case <-time.After(10 * time.Second):
+					t.Fatal("no connection")
+				}
+				if n := slots.Running(); n != len(held) {
+					t.Errorf("%d slots held while connecting, want %d", n, len(held))
 				}
 				cancel()
 			}
@@ -297,6 +303,7 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 				}
 				r.x.Close()
 			}
+			set.Close(t.Context()) // ends the connection, which outlives the call
 			until(t, func() bool { return slots.Running() == len(held)-1 })
 		})
 	}
