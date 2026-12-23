@@ -44,7 +44,6 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 		// The servers' own payloads.
 		"core AccessControlEntryChanged":     {acldef.ClusterID, 0, func(f datatype.FabricIndex) any { return core.AccessControlEntryChangedEvent{FabricIndex: f} }},
 		"core AccessControlExtensionChanged": {acldef.ClusterID, 1, func(f datatype.FabricIndex) any { return core.AccessControlExtensionChangedEvent{FabricIndex: f} }},
-		"core AuxiliaryAccessUpdated":        {acldef.ClusterID, 3, func(f datatype.FabricIndex) any { return core.AuxiliaryAccessUpdatedEvent{FabricIndex: f} }},
 		"core GroupcastTesting":              {gcdef.ClusterID, 0, func(f datatype.FabricIndex) any { return core.GroupcastTestingEvent{FabricIndex: f} }},
 	}
 	for name, ev := range events {

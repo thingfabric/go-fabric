@@ -375,14 +375,13 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
 		}
-		ev := mattercore.AuxiliaryAccessUpdatedEvent{FabricIndex: fx.FabricIndex}
+		ev := acldef.AuxiliaryAccessUpdatedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), FabricIndex: fx.FabricIndex}
 		if fx.AdminNodeID != nil {
 			n, err := strconv.ParseUint(*fx.AdminNodeID, 10, 64)
 			if err != nil {
 				t.Fatal(err)
 			}
-			an := datatype.NodeID(n)
-			ev.AdminNodeID = &an
+			ev.AdminNodeId = spec.ValueOf(datatype.NodeID(n))
 		}
 		if got := encodeValue(t, ev); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)

@@ -737,13 +737,13 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	f.emitter.take()
 	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4, 5, 6, 7}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)})
 	evs := f.emitter.take()
-	var updates []core.AuxiliaryAccessUpdatedEvent
+	var updates []acldef.AuxiliaryAccessUpdatedEvent
 	for _, e := range evs {
 		if e.cluster == 0x001F && e.event == 0x0003 {
-			updates = append(updates, e.data.(core.AuxiliaryAccessUpdatedEvent))
+			updates = append(updates, e.data.(acldef.AuxiliaryAccessUpdatedEvent))
 		}
 	}
-	if len(updates) != 1 || updates[0].FabricIndex != 1 || updates[0].AdminNodeID == nil || *updates[0].AdminNodeID != gcAdminNode {
+	if len(updates) != 1 || updates[0].FabricIndex != 1 || updates[0].AdminNodeId.Null || updates[0].AdminNodeId.Value != gcAdminNode {
 		t.Fatalf("AuxiliaryAccessUpdated = %+v, want one naming node 0x77 for fabric 1", updates)
 	}
 

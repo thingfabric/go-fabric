@@ -39,10 +39,10 @@ func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric datatype.Fab
 	return s.auxSource.AuxiliaryACL(ctx, fabric)
 }
 
-func auxUpdates(e *gcRecordingEmitter) []core.AuxiliaryAccessUpdatedEvent {
-	var out []core.AuxiliaryAccessUpdatedEvent
+func auxUpdates(e *gcRecordingEmitter) []acldef.AuxiliaryAccessUpdatedEvent {
+	var out []acldef.AuxiliaryAccessUpdatedEvent
 	for _, ev := range e.take() {
-		if u, ok := ev.data.(core.AuxiliaryAccessUpdatedEvent); ok {
+		if u, ok := ev.data.(acldef.AuxiliaryAccessUpdatedEvent); ok {
 			out = append(out, u)
 		}
 	}
@@ -216,7 +216,7 @@ func TestAuxiliaryEventAdminNode(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("%s: events %+v, want one", tc.name, got)
 		}
-		switch a := got[0].AdminNodeID; {
+		switch a := nodeOrNil(got[0].AdminNodeId); {
 		case tc.want == 0 && a != nil:
 			t.Errorf("%s: AdminNodeID %#x, want none", tc.name, *a)
 		case tc.want != 0 && (a == nil || *a != tc.want):
