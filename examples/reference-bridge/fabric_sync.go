@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -67,6 +68,10 @@ const (
 	fabricSyncWindow = 180
 )
 
+// fabricSyncDB is the controller's store in memory, as [surfaceDB] is the
+// node's.
+const fabricSyncDB = "file:reference-bridge-fabric-sync?mode=memory&cache=shared&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+
 // demoFabricSync is the simulated administrator.
 type demoFabricSync struct {
 	logger  *slog.Logger
@@ -116,10 +121,21 @@ func (s *demoFabricSync) configure(cfg *node.Config) {
 	}
 }
 
+// openFabricSyncDB opens the store in memory; controller.OpenDB would open a
+// file, whatever the name.
+func openFabricSyncDB() (*sql.DB, error) {
+	db, err := sql.Open("sqlite", fabricSyncDB)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // the store is gone when its last connection closes
+	return db, nil
+}
+
 // openFabricSyncController is the controller of the simulation: a fabric of
 // its own in memory, on a port of its own.
 func openFabricSyncController(ctx context.Context, logger *slog.Logger) (*controller.Controller, func(), error) {
-	db, err := controller.OpenDB(":memory:")
+	db, err := openFabricSyncDB()
 	if err != nil {
 		return nil, nil, err
 	}

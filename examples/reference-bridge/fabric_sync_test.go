@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -348,6 +349,25 @@ func TestFabricSyncTakesOverFromAnotherAdministrator(t *testing.T) {
 	from, _ := bdbidef.StateFrom(s.read(theirs, ep, bdbidef.ClusterID))
 	if mine.UniqueId == "" || mine.UniqueId != from.UniqueId {
 		t.Errorf("UniqueID %q, the other administrator's is %q", mine.UniqueId, from.UniqueId)
+	}
+}
+
+// TestFabricSyncStoreIsInMemory: the simulation's controller leaves no file, so
+// that a daemon never finds the fabric of the one before.
+func TestFabricSyncStoreIsInMemory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	db, err := openFabricSyncDB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(t.Context(), "CREATE TABLE t (x INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := os.ReadDir("."); err != nil || len(left) != 0 {
+		t.Errorf("the store left %v (%v)", left, err)
 	}
 }
 
