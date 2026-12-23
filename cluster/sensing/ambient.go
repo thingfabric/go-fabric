@@ -74,8 +74,9 @@ var (
 // [AmbientContext]; the attribute-named fields are the values the host
 // persisted or fixed (the declaration's Initial).
 type AmbientContextConfig struct {
-	// Features is the FeatureMap: at least one of HA, OC, OI and AUD
-	// (chip AmbientContextSensingCluster.cpp:52-54).
+	// Features is the FeatureMap: at least one of HA, OC, OI and AUD.
+	// chip takes its SensorFusion alone too
+	// (AmbientContextSensingCluster.cpp:52-54), which the model lacks.
 	Features def.Feature
 	// ServeObjectCount serves the optional ObjectCount attribute (OC & OI;
 	// chip's OptionalAttributeSet, AmbientContextSensingCluster.h:76).
@@ -201,7 +202,7 @@ var sourced = []datatype.AttributeID{
 
 // NewAmbientContext builds an AmbientContextSensing server. Mirrors chip
 // AmbientContextSensingCluster.cpp:48-89 (the constructor and Startup) and
-// :161-188 (the attribute list, which the generated definition's
+// :181-208 (the attribute list, which the generated definition's
 // conformance yields).
 func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	f := cfg.Features
@@ -264,7 +265,8 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 // matter.js Conformance.ts computeApplicability) and the server opts in what
 // chip serves for the feature selection — the three mandatory ones, the
 // detection attributes of HA, OI and AUD, the counting ones of OC & OI
-// (ObjectCount when asked for), PredictedActivity of PRED.
+// (ObjectCount when asked for), PredictedActivity of PRED. chip's
+// SensorFusionSupported (:204) is not in the model.
 func servedAttributes(f def.Feature, objectCount bool) []datatype.AttributeID {
 	ha, oi, aud := f&def.FeatureHumanActivity != 0, f&def.FeatureObjectIdentification != 0, f&def.FeatureSoundIdentification != 0
 	counting := f&def.FeatureObjectCounting != 0 && oi

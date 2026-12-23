@@ -23,9 +23,10 @@ const (
 // EventDataIB tag numbers (Matter Core Spec §10.6.9, table 80).
 // Mirrors matter.js `packages/types/src/protocol/types/TlvEventData.ts`.
 // The previous (incorrect) layout used tag=3 for SystemTimestamp, tag=4 for
-// EpochTimestamp, and tag=5 for Data — chip-tool's `EventDataIB.Parser`
-// at `src/app/MessageDef/Parser.h:123` decodes by tag-position-into-type
-// and fails the EventDataIB with `CHIP Error 0x26: Wrong TLV type` the
+// EpochTimestamp, and tag=5 for Data — chip-tool's EventDataIB::Parser
+// finds a member by its tag and refuses one of another type
+// (`src/app/MessageDef/Parser.h:113-123` at 043d5633), so it
+// fails the EventDataIB with `CHIP Error 0x26: Wrong TLV type` the
 // moment it reads the wrong wire shape at tag 5 (expects uint64 for
 // DeltaEpochTimestamp, gets a TLV null/struct from the data writer).
 const (

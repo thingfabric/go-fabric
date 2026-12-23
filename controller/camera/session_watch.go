@@ -145,7 +145,7 @@ func (w *sessionWatch) endpoint(t target) *endpointWatch {
 
 // currentSessionsChanged records a CurrentSessions change of the endpoint
 // for the batch end. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:91-98
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:95-102
 // at 0bd06f2.
 func (w *sessionWatch) currentSessionsChanged(t target) {
 	w.mu.Lock()
@@ -169,7 +169,8 @@ func (w *sessionWatch) startedUp(nodeID datatype.NodeID) {
 // establishingDo holds the sweep off while work runs, for in that time a
 // session on the camera without a local entry is a new one and no leftover.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
+// Mirrors matterjs-server
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:109-120
 // at 0bd06f2.
 func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T, error) {
 	w.mu.Lock()
@@ -320,7 +321,7 @@ func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 // this controller that no local record names, one after the other in id
 // order on a goroutine of the watch. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:196-222
-// at 0bd06f2.
+// at 0bd06f2, which sends them all at once (:203-217).
 func (w *sessionWatch) sweep(t target, ours map[uint16]bool) {
 	w.mu.Lock()
 	e := w.endpoint(t)

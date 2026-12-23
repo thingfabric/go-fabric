@@ -57,9 +57,12 @@ func NewCounterFromSeed(seed datatype.MessageCounter) *Counter {
 
 // Next returns the current value and advances by 1. Wrap-around is
 // well-defined for unsigned 32-bit overflow. Only the UNENCRYPTED
-// (session-0) counter may use this — matter.js allows rollover solely
-// for the global unencrypted counter; secure sessions use
-// [Counter.NextNoRollover].
+// (session-0) counter may use this; secure sessions use
+// [Counter.NextNoRollover]. matter.js names rollover as allowed for the
+// global unencrypted and the group counters
+// (packages/protocol/src/protocol/MessageCounter.ts:16-32), but its
+// unencrypted one, made without a rollover callback, throws at the end
+// (:65-70, packages/protocol/src/session/SessionManager.ts:307).
 func (c *Counter) Next() datatype.MessageCounter {
 	// atomic.Add returns the *new* value, so subtract 1 to retrieve
 	// the value that should appear on the wire.

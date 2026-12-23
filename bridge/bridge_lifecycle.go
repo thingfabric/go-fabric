@@ -562,7 +562,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
 	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
-	// (:475-490). The CloseSession is this module's: closeAllSessions
+	// (ServerNetworkRuntime.ts:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of
 	// operational.Manager.CloseAllGraceful; owner decision 49). What the
 	// subscriptions owe goes out before the sessions close.

@@ -212,7 +212,7 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 				// matter.js: an empty Block, InboundFlow.ts:87-89 at effbe2151, or
 				// one above the negotiated size, :90-95 (fact note
 				// §D.1); the verdict is inferred, [otaImageRejectInferred].
-				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block, not for a refused image.")
+				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse or the image is longer than its header states; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block or one above the negotiated size, not for a refused image.")
 				return CodeOTAImageRejected
 			}
 			note("From a connectedhomeip Linux requestor 0x1F means a block could not be written; a matter.js requestor that cannot store the image sends no status at all, so the device's stack decides.")

@@ -33,7 +33,7 @@ type Handler func(c *Conn, msg []byte, release func())
 // the peer sees as TCP backpressure — a reliable stream is never
 // dropped from, unlike the UDP listener's saturated pool. matter.js
 // consumes the socket by async iteration for the same backpressure
-// (TcpChannel.ts:81-82).
+// (TcpChannel.ts:77-86).
 const maxInFlightPerConn = 64
 
 // defaultSendTimeout bounds the write of one [Conn.Send]: a peer that
@@ -350,7 +350,7 @@ func (c *Conn) isClosed() bool {
 	}
 }
 
-// String names the connection the way matter.js TcpChannel.ts:100-108
+// String names the connection the way matter.js TcpChannel.ts:97-104
 // does: the scheme, the peer and, for an inbound connection, the
 // peer's ephemeral port marked as such.
 func (c *Conn) String() string {
@@ -449,7 +449,7 @@ func (c *Conn) serve(handler Handler) {
 // error, framing violation) until every message completed before it
 // has reached the handler, so the close is observed after them. A
 // local Close cuts the wait. Mirrors matter.js
-// packages/protocol/src/transport/tcp/TcpChannel.ts:85-98 (the close
+// packages/protocol/src/transport/tcp/TcpChannel.ts:83-94 (the close
 // follows the last chunk's #handleData) and :263-282 (a completed
 // message is delivered within #extractMessages, before the bad
 // header's close); the iterator drains its queue first (:176-178 at

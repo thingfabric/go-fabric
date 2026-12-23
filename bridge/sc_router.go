@@ -53,8 +53,9 @@ type scRouter struct {
 	// same exchange id is not the claimed handshake. An abandoned handshake
 	// self-expires after [pasePairingTimeout] so a crashed
 	// commissioner cannot lock pairing out for the whole window.
-	// Mirrors matter.js PaseServer.ts:82-88 onNewExchange (reject
-	// while a pairing messenger / timer is active) + :129 the 60 s
+	// Mirrors matter.js PaseServer.ts:82-93 onNewExchange (ignore a new
+	// exchange while a PASE session, the pairing timer or a pairing
+	// messenger is there) + :129 the 60 s
 	// pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time

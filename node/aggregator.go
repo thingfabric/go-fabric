@@ -74,7 +74,7 @@ var (
 
 // Aggregator is the Aggregator endpoint's set of bridged endpoints —
 // matter.js `server.add(aggregator)` and `aggregator.add(endpoint)`
-// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:77-78). It keeps
+// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:77-78, :102). It keeps
 // the set in insertion order and produces the [endpoint.Snapshot]s the
 // assembler consumes (ADR 0018 decision 4). Before [Node.Start] an Add or
 // Remove only changes the set (Start's assembly is the first); after it,

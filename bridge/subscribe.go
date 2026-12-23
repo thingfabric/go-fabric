@@ -193,7 +193,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 	if m != nil {
 		// A subscription owes events as a number; its report reads
 		// them from the bridge's log (matter.js ServerSubscription.ts
-		// :541-542 reads the occurrence store at send time).
+		// :912-917 reads the occurrence store at send time).
 		m.SetEventSource(b.eventLog)
 		// The one hook every report goes through.
 		m.SetReportSender(b.sendSubscriptionReport)
@@ -348,8 +348,9 @@ func (b *Bridge) subscribeWith(
 	// FabricFiltered the same way ReadRequests do (Matter §10.7.4);
 	// fabric-scoped cluster servers (OperationalCredentials.Fabrics,
 	// AccessControl.ACL) must project their lists accordingly.
-	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
-	// OnlineContext.forFabricFilteredRead.
+	// Mirrors matter.js InteractionServer.#prepareOnlineContext, which carries
+	// the request's isFabricFiltered into the read context
+	// (InteractionServer.ts:306-319, :833).
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
 	// The priming report is read for the transport it goes out on, as a

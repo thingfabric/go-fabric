@@ -27,7 +27,7 @@ import (
 
 // The atomic writes of the Thermostat server: the port of matter.js
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts and
-// AtomicWriteState.ts at 862ad75f for this server (matter.js runs one
+// AtomicWriteState.ts at effbe2151 for this server (matter.js runs one
 // handler per node environment; the Thermostat is its only user, so here
 // each server holds the states of its own endpoint).
 
@@ -37,7 +37,7 @@ import (
 const maxAtomicTimeout = 9 * time.Second
 
 // atomicPeer is the Atomic Writer of a state: matter.js's PeerAddress of
-// fabric index and operational node id (AtomicWriteHandler.ts:474-482).
+// fabric index and operational node id (AtomicWriteHandler.ts:484-492).
 type atomicPeer struct {
 	fabricIndex datatype.FabricIndex
 	nodeID      datatype.NodeID
@@ -185,7 +185,7 @@ func (w *atomicWrites) live(now time.Time) []*atomicWriteState {
 }
 
 // forPeer is the state peer holds on this endpoint and cluster
-// (AtomicWriteHandler.ts:393-400).
+// (AtomicWriteHandler.ts:401-408).
 func (w *atomicWrites) forPeer(now time.Time, peer atomicPeer) *atomicWriteState {
 	for _, s := range w.live(now) {
 		if s.peer == peer {
@@ -286,7 +286,7 @@ func (s *ThermostatServer) handleAtomicRequest(ctx context.Context, fields any) 
 
 // atomicSupported reports whether attrID is an attribute of the server:
 // served, or a global attribute (matter.js #validateRequest,
-// AtomicWriteHandler.ts:111-114: conformant and present in the state).
+// AtomicWriteHandler.ts:119-122: conformant and present in the state).
 func (s *ThermostatServer) atomicSupported(attrID datatype.AttributeID) bool {
 	if _, ok := s.inst.ReadGlobal(attrID); ok || isGlobalAttribute(uint32(attrID)) {
 		return true
@@ -428,7 +428,7 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 // in the attributes' statuses. The state closes whatever the outcome.
 //
 // The unit runs in three passes, as matter.js's does: every staged
-// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:306-320,
+// attribute's $AtomicChanging and store (AtomicWriteHandler.ts:298-312,
 // [atomicValue].staged), then the $AtomicChanged checks of the ones that
 // passed (:314-320, changed) — which read the other attributes of the same
 // unit as staged — and, only when all passed, the commit
@@ -529,7 +529,7 @@ type atomicUnit struct {
 // commit.
 type atomicValue interface {
 	// staged is the attribute's $AtomicChanging and store
-	// (AtomicWriteHandler.ts:306-320 at effbe2151).
+	// (AtomicWriteHandler.ts:298-312 at effbe2151).
 	staged() error
 	// changed is the attribute's $AtomicChanged, after every value of the
 	// unit was staged (AtomicWriteHandler.ts:314-320).

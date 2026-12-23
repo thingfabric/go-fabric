@@ -538,6 +538,7 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 // (packages/protocol/src/protocol/MessageExchange.ts:301 and :309 at
 // effbe2151). connectedhomeip has a table for all sessions whose default
 // size happens to be the same number (src/messaging/ReliableMessageMgr.h:267,
+// src/messaging/ReliableMessageProtocolConfig.h:125-150,
 // src/lib/core/CHIPConfig.h:303-305 at 043d5633) and does not send a
 // message that does not fit (src/messaging/ReliableMessageMgr.cpp:254-263,
 // src/messaging/ExchangeMessageDispatch.cpp:63-64) — a bound it enforces

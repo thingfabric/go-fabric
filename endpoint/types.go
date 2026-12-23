@@ -54,7 +54,7 @@ type Snapshot struct {
 //
 //   - ID 0 = RootNode endpoint (DeviceType 0x0016). Carries
 //     BasicInformation, OperationalCredentials, GeneralCommissioning,
-//     NetworkCommissioning, etc.; PartsList=[1].
+//     NetworkCommissioning, etc.; PartsList names every other endpoint.
 //   - ID 1 = Aggregator endpoint (DeviceType 0x000E). Carries only
 //     Descriptor (mandatory) + optional Identify; PartsList enumerates
 //     every bridged endpoint.
@@ -65,8 +65,9 @@ type Snapshot struct {
 // EP 0 carries both RootNode + Aggregator device types and lists
 // bridged endpoints directly: HMMTRAccessoryServerBrowser fails to
 // locate the Aggregator and renders the bridge as empty even though
-// the pair lands. matter.js HEAD has never supported that layout —
-// `ServerNode.create` always produces the three-tier shape above.
+// the pair lands. matter.js's bridge example has the three tiers above: it
+// adds an Aggregator endpoint to the node and the devices to that
+// (BridgedDevicesNode.ts:77-78 at effbe2151).
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
 	// 2..65534 = bridged.

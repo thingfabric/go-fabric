@@ -346,8 +346,8 @@ const (
 // intervalBounds fills in the reporting interval a subscription asks for; a
 // bound the caller gave is kept, a ceiling at least at the floor. The default
 // floor is 0, but 1 s for a Thread node older than Matter 1.3 without a
-// Generic Switch. An ICD's floor is 0 in any case, and is sent only when the
-// caller gave one. The default ceiling follows from how the node is powered
+// Generic Switch. An ICD's floor is 0 in any case; replacing a floor the
+// caller gave is logged. The default ceiling follows from how the node is powered
 // and connected, or is an ICD's IdleModeDuration when that is no shorter; the
 // former is spread by a random share, a tenth of it or 10 s if that is more,
 // in whole seconds. No ceiling is above 65535 s. Mirrors matter.js

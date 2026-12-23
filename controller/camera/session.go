@@ -298,7 +298,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 // provideCandidates sends the candidates in sends that fit the byte
 // budget, each with provide, and answers with the first failure, else
 // success. Mirrors matterjs-server
-// packages/ws-controller/src/server/startingSessionSignalling.ts:181-226
+// packages/ws-controller/src/server/startingSessionSignalling.ts:178-228
 // at 0bd06f2.
 func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
 	var first error

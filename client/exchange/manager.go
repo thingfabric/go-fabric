@@ -46,7 +46,7 @@ const initiatedExchangeFlag uint32 = 0x10000
 
 // sessionIDUpperBound is the largest local session id; ids cycle through
 // 1..sessionIDUpperBound — matter.js session/SessionManager.ts:200
-// (ID_SPACE_UPPER_BOUND = 0xffff), :552-557.
+// (ID_SPACE_UPPER_BOUND = 0xffff), :647-652.
 const sessionIDUpperBound datatype.SessionID = 0xFFFF
 
 // maxSessionsPerPeer bounds the sessions the CASE responder keeps for one
@@ -194,7 +194,7 @@ type Manager struct {
 	inflight *inflight.Group
 
 	// counter is the global unencrypted message counter every unsecured
-	// session sends with (SessionManager.ts:265, :439).
+	// session sends with (SessionManager.ts:266, :307, :536).
 	counter *mrp.Counter
 
 	// work is the goroutines the manager starts — the protocol handler of
@@ -286,7 +286,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		channels:      make(map[route.Route]Channel),
 		channelRoutes: make(map[Channel]route.Route),
 		// The exchange counter and the session-id cursor start at a
-		// random value (ExchangeManager.ts:729-734, SessionManager.ts:264).
+		// random value (ExchangeManager.ts:806-808, SessionManager.ts:306).
 		exchangeID:     datatype.ExchangeID(binary.LittleEndian.Uint16(seed[0:2])),
 		sessionIDLimit: sessionIDUpperBound,
 	}
@@ -536,7 +536,7 @@ type SecureSessionConfig struct {
 	// Channel carries the keys, the node ids and the peer's session id.
 	Channel channel.Config
 	// PeerParameters is the peer's parameters: the fallbacks overlaid by
-	// what it reported (SessionParameters.ts:42-81).
+	// what it reported (SessionParameters.ts:48-91).
 	PeerParameters sessionparams.Parameters
 	// ReportedParameters is what the peer reported, nil for nothing.
 	ReportedParameters *sessionparams.Parameters
@@ -573,7 +573,7 @@ type SecureSessionConfig struct {
 }
 
 // NewSecureSession registers the secure session a handshake established.
-// It counts the peer as active from the start (NodeSession.ts:119).
+// It counts the peer as active from the start (NodeSession.ts:130).
 func (m *Manager) NewSecureSession(cfg SecureSessionConfig) (*Session, error) {
 	return m.newSecureSession(cfg, false)
 }
@@ -810,7 +810,7 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // on a fresh exchange — a StatusReport (Success, CloseSession) without an
 // acknowledgement request — then is dropped. Mirrors matter.js
 // ExchangeManager.ts:790-800 (#sendCloseSession) and
-// SecureChannelMessenger.ts:193-195 (sendCloseSession, suppressAck). A
+// SecureChannelMessenger.ts:199-204 (sendCloseSession, suppressAck). A
 // failure to send is logged, never returned: the session is gone either
 // way.
 //
@@ -820,7 +820,7 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // counted for the per-peer cap, not handed over, its record not saved.
 // The mark is taken under s.mu, the lock that completion checks and flips
 // under. Mirrors matter.js packages/protocol/src/session/Session.ts:311
-// before :332 at effbe2151 (initiateClose: closing, then the close). Only
+// before :319 at effbe2151 (initiateClose: closing, then the close). Only
 // the close emits the graceful close that sends CloseSession
 // (NodeSession.ts:490-492 at effbe2151). From :311 on the establishment
 // is declined (NodeSession.ts:245-247 at effbe2151). [Manager.Initiate]
@@ -1253,7 +1253,7 @@ const (
 	// maxInboundUnsecuredSessions is how many inbound unsecured sessions
 	// are held; the next one closes the oldest. The number is the device
 	// side's bound on per-source state of unauthenticated traffic
-	// (bridge/securechannel.go:518, maxUnsecuredWindows). A flood that
+	// (bridge/securechannel.go:760, maxUnsecuredWindows). A flood that
 	// fills it within one handshake's round trips closes that handshake;
 	// one that fills it more slowly costs a legitimate peer nothing.
 	maxInboundUnsecuredSessions = 256
@@ -1262,13 +1262,13 @@ const (
 	// the oldest wait — the message went out, it loses its retransmissions
 	// and nothing else, and its send returns as if acknowledged. The
 	// number and the rule are the device side's unsecured retransmit
-	// table (bridge/outbound_reliable.go:296, unsecuredEntryLimit). A
+	// table (bridge/outbound_reliable.go:550, unsecuredEntryLimit). A
 	// flood that ends a legitimate handshake's wait costs it a lost
 	// datagram's retransmission only.
 	inboundUnsecuredAckWaitLimit = 16
 	// inboundUnsecuredLifetime is how long an inbound unsecured session
 	// lives, whatever its handshake waits for: the device side's lifetime
-	// of a message on the unsecured session (bridge/outbound_reliable.go:312,
+	// of a message on the unsecured session (bridge/outbound_reliable.go:568,
 	// unsecuredEntryLifetime, matter.js's PASE_PAIRING_TIMEOUT at
 	// PaseServer.ts:35 as cited there).
 	inboundUnsecuredLifetime = 60 * time.Second
@@ -1279,13 +1279,13 @@ const (
 	// session bound bounds the CASE handlers too (review II,
 	// R2-P2-dr-ctl-04). One, because a session carries one handshake: the
 	// CASE responder closes the session when its handshake ends
-	// (client/handshake/server.go:148, CaseServer.ts:95-99 as cited
-	// there). An ICD Check-In's exchange, which ends with its message, and
+	// (client/handshake/server.go:275, CaseServer.ts:97-101). An ICD
+	// Check-In's exchange, which ends with its message, and
 	// a refused PBKDFParamRequest's, whose answer's wait
 	// inboundUnsecuredAckWaitLimit bounds, are not counted. The rule is
 	// the device side's for a second PASE handshake while one is in
-	// progress (bridge/securechannel.go:456-464, matter.js
-	// PaseServer.ts:82-88 as cited there): the running attempt is kept. A
+	// progress (bridge/securechannel.go:706-713, matter.js
+	// PaseServer.ts:82-92 as cited there): the running attempt is kept. A
 	// device whose Sigma1 opens a second exchange on its source's session,
 	// while its earlier handshake still runs, is answered Busy with the
 	// time to wait; its retry after that handshake ended (its session lives
@@ -1397,8 +1397,8 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 		return false
 	}
 	// A Secure Channel message that opens an exchange on a secure session
-	// goes to the Secure Channel handler (ExchangeManager.ts:407-440); an
-	// unsolicited standalone ack opens nothing (:413-420).
+	// goes to the Secure Channel handler (ExchangeManager.ts:440-488); an
+	// unsolicited standalone ack opens nothing (:462-470).
 	if s.secure != nil && msg.of(mrp.SecureChannelProtocolID) && msg.Initiator && !duplicate {
 		if msg.isStandaloneAck() && !msg.RequiresAck {
 			m.log.Debug("matter.controller.drop", slog.String("reason", "unsolicited standalone ack"), slog.Int("session_id", int(s.id)))
@@ -1415,7 +1415,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 		return false
 	}
 	// A handler takes the first message of an exchange the peer opens
-	// (ExchangeManager.ts:407-440): on an unsecured session a Sigma1 or a
+	// (ExchangeManager.ts:440-488): on an unsecured session a Sigma1 or a
 	// PBKDFParamRequest, on a secure session any other protocol's message.
 	if msg.Initiator && !duplicate {
 		if h := m.handlerFor(s, msg); h != nil {

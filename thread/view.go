@@ -66,8 +66,8 @@ func ValidDataset(blob []byte) bool {
 }
 
 // DatasetView reads an operational dataset the way connectedhomeip's
-// OperationalDatasetView does (src/lib/support/ThreadOperationalDataset.cpp
-// ThreadOperationalDataset.cpp:150-335 at 043d5633): each getter takes the first sub-TLV of its type
+// OperationalDatasetView does
+// (src/lib/support/ThreadOperationalDataset.cpp:150-335 at 043d5633): each getter takes the first sub-TLV of its type
 // ([DatasetView.Locate]) and holds it to the size chip demands. It is the
 // view a server checks a dataset with — the Thread Network Directory, the
 // Thread Border Router Management cluster — where [DecodeDataset], the

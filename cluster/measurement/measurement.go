@@ -171,12 +171,13 @@ const (
 )
 
 // Measurement-range bounds of an Accuracy entry. The contract carries no
-// manufacturer uncertainty specification, so an entry has the placeholder
-// shape matter.js's measuring-socket template has: the whole permitted range
-// with a one-unit fixed accuracy, the FixedMax half of the choice group
-// PercentMax and FixedMax form. matter.js
-// constrains MinMeasuredValue / MaxMeasuredValue / RangeMin / RangeMax to
-// "-2^62 to 2^62"; math.MinInt64 / math.MaxInt64 sit outside that and are
+// manufacturer uncertainty specification, so an entry is a placeholder: the
+// whole permitted range with a one-unit fixed accuracy, the FixedMax half of
+// the choice group PercentMax and FixedMax form. matter.js's measuring-socket
+// example has the same one-unit FixedMax over the safe integers of JavaScript
+// (examples/device-measuring-socket/src/MeasuredSocketDevice.ts:31-42 at
+// effbe2151). Its model constrains MinMeasuredValue / MaxMeasuredValue /
+// RangeMin / RangeMax to
 // rejected by a constraint-checking controller.
 const (
 	accuracyRangeMin int64 = -(1 << 62)
@@ -207,7 +208,8 @@ var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement:
 // feature is required (matter.js OccupancySensingServer.ts:23-26 at
 // effbe2151 logs an error for a server without one), and matter.js's
 // server derives OccupancySensorTypeBitmap and OccupancySensorType from
-// these bits (OccupancySensingServer.ts:27-65 at effbe2151).
+// three of them, PIR, US and PHY, when the host leaves them unset
+// (OccupancySensingServer.ts:27-65 at effbe2151).
 func OccupancyFeatures(sel contract.OccupancySelection) uint32 {
 	f := uint32(sel.Detectors)
 	if f == 0 {
@@ -365,8 +367,9 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 		return s.optional(ctx, contract.ElectricalReadings.Voltage, 1000, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrActiveCurrnt:
 		// CURRENT is reported in milliamperes and the attribute is
-		// milliamperes (spec §2.13.6.5), so no scaling. Verified against the
-		// reference stack, which types it UnitOfElectricCurrent.MILLIAMPERE.
+		// milliamperes (spec §2.13.6.5), so no scaling: amperage-mA in
+		// matter.js's model (electrical-power-measurement.element.ts:58 at
+		// effbe2151).
 		return s.optional(ctx, contract.ElectricalReadings.Current, 1, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrFrequency:
 		if s.dc { // "[ALTC]": not served under DIRC
@@ -1015,7 +1018,8 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		// one power source per bridged device endpoint, so the list is the
 		// single stamped endpoint. An unset (zero) endpoint reports the empty
 		// list, which Matter §11.7.7.32 permits as "unspecified".
-		// matter.js: power-source.element.ts EndpointList (0x001F).
+		// matter.js: power-source-cluster.element.ts:129-132 at effbe2151,
+		// EndpointList (0x001F).
 		if s.endpoint == 0 {
 			return []datatype.EndpointNumber{}, true
 		}

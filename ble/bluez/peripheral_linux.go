@@ -1414,7 +1414,7 @@ func (p *peripheral) unexportApplication() {
 
 // readC3 is C3's ReadValue: the additional data from the requested
 // offset; an offset beyond it is refused (matter.js
-// BlenoBleServer.ts:344-350, RESULT_INVALID_OFFSET :106-109).
+// BlenoBleServer.ts:364-370, RESULT_INVALID_OFFSET :113-122).
 func (p *peripheral) readC3(sender dbus.Sender, options map[string]dbus.Variant) ([]byte, *dbus.Error) {
 	if derr := p.fromBluez(sender); derr != nil {
 		return nil, derr
@@ -1577,9 +1577,10 @@ func (p *peripheral) acquireWrite(sender dbus.Sender, options map[string]dbus.Va
 }
 
 // acquireNotify is C2's AcquireNotify: a socket pair whose writes are C2's
-// indications, refused while one is acquired (chip
-// BluezCharacteristicAcquireNotify, BluezEndpoint.cpp:148-197); the
-// subscription it is reaches the connection (:193).
+// indications (chip BluezCharacteristicAcquireNotify,
+// BluezEndpoint.cpp:148-197); the subscription it is reaches the
+// connection (:193). It is refused while one is acquired; chip refuses it
+// by C2's Notifying property (:162-163).
 func (p *peripheral) acquireNotify(sender dbus.Sender, options map[string]dbus.Variant) (dbus.UnixFD, uint16, *dbus.Error) {
 	if derr := p.fromBluez(sender); derr != nil {
 		return 0, 0, derr

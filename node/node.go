@@ -80,11 +80,11 @@ var ErrStopIncomplete = bridge.ErrStopIncomplete
 var ErrNotStarted = errors.New("node: not started")
 
 // operationalTimeInterval is how often the operational time is persisted
-// while the node runs (the daemon's time.Minute, main.go:430 at b4ea1f96^).
+// while the node runs (the daemon's time.Minute, main.go:420 at b4ea1f96^).
 const operationalTimeInterval = time.Minute
 
 // stopTimeout bounds the Stop [Node.Run] performs once its context ends
-// (the daemon's 5 s, main.go:432 at b4ea1f96^).
+// (the daemon's 5 s, main.go:422 at b4ea1f96^).
 const stopTimeout = 5 * time.Second
 
 // Node is a Matter node: the bridge, its root and Aggregator endpoints and
@@ -412,7 +412,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// A nil advertiser is the node's own (mdns.go), on the node's clock.
 	n.resolveAdvertiser()
 
-	// --- persistence (main.go:146-165 at b4ea1f96^, persist.go openDB) ---------------
+	// --- persistence (main.go:138-157 at b4ea1f96^, persist.go openDB) ---------------
 	begun = rec.Now()
 	err = n.openStores(ctx)
 	n.storeStep(rec, begun, err)
@@ -438,7 +438,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		n.groups.SetClock(n.cfg.Clock)
 	}
 
-	// --- the topology assembler and the Aggregator (main.go:167-186 at b4ea1f96^) ----
+	// --- the topology assembler and the Aggregator (main.go:159-179 at b4ea1f96^) ----
 	// A host with its own assembler supplies the bridge's Snapshotter
 	// instead (Config.Snapshotter), as the daemon did before the facade.
 	pd, bi := cfg.ProductDescription, cfg.BasicInformation
@@ -471,7 +471,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// The binding manager reads the topology the bridge serves.
 	snapshotter = n.observeTopology(snapshotter)
 
-	// --- the bridge (main.go:188-228 at b4ea1f96^) -----------------------------------
+	// --- the bridge (main.go:181-218 at b4ea1f96^) -----------------------------------
 	n.br, err = bridge.New(snapshotter, n.advertiser, bridge.Config{
 		Listen:       cfg.Network.Listen,
 		PreferIPv4:   cfg.Network.PreferIPv4,
@@ -496,19 +496,19 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.br.SetOnEvent(n.eventEmitted)
 
 	// Access control fails closed without a lister; the stored ACL is what
-	// a commissioner writes (main.go:230-233 at b4ea1f96^).
+	// a commissioner writes (main.go:220-223 at b4ea1f96^).
 	if err := n.br.AttachACLLister(mattercore.StoredACL{Store: n.st}); err != nil {
 		return nil, fmt.Errorf("node: ACL lister: %w", err)
 	}
 	// Group messaging and the auxiliary ACL, over the restored group state
-	// (main.go:234-246 at b4ea1f96^).
+	// (main.go:224-234 at b4ea1f96^).
 	if err := n.groups.Load(ctx); err != nil {
 		return nil, fmt.Errorf("node: group state: %w", err)
 	}
 	n.br.AttachGroupMessaging(n.groups) //nolint:contextcheck // the reconcile hook runs per group change, for the node's lifetime, not New's call
 	n.br.AttachAuxiliaryACL(n.groups)
 	// A bounded trace of the moments that explain a failed pairing
-	// (main.go:247-251 at b4ea1f96^).
+	// (main.go:235-239 at b4ea1f96^).
 	n.diagRing = diagevent.NewRing(n.cfg.Diagnostics.Effective())
 	n.diagRing.SetClock(n.cfg.Clock)
 	n.br.AttachDiagnosticEvents(n.diagRing)
@@ -518,7 +518,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// The spans (tracing.go), before the bridge serves its first request.
 	n.br.AttachTracer(n.cfg.Tracer)
 
-	// --- root + Aggregator endpoints (main.go:253-321 at b4ea1f96^) ------------------
+	// --- root + Aggregator endpoints (main.go:241-305 at b4ea1f96^) ------------------
 	// UniqueID is pinned before the root is built: the host's value, or
 	// the one the store keeps (persist.go uniqueID).
 	if n.cfg.BasicInformation.UniqueID == "" {
@@ -575,7 +575,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		return nil, err
 	}
 
-	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
+	// --- sessions, PASE, CASE (main.go:307-312 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
 	n.sec, err = wireSecurity(n.life, n.br, n.st, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents) //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 	if err != nil {
@@ -587,7 +587,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.wireOTARecorder()
 	n.wireICD()
 
-	// --- the commissioning window (main.go:329-360 at b4ea1f96^) ---------------------
+	// --- the commissioning window (main.go:313-340 at b4ea1f96^) ---------------------
 	advert, err := n.advertisement()
 	if err != nil {
 		return nil, err
@@ -614,7 +614,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// Every CASE identity signs through the node's operational keystore.
 	n.caseIDs.keys = n.root.OperationalCredentials.Keystore()
 
-	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
+	// --- fabric hooks (main.go:342-385 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
 	n.root.OperationalCredentials.OnFabricLeaving(n.fabricLeaving)
 	// The facade's callbacks are the server's first: the root is not yet
@@ -633,7 +633,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	n.wireEventsUTC()
 
-	// Event numbers continue across a reboot (main.go:416-426 at b4ea1f96^).
+	// Event numbers continue across a reboot (main.go:387-397 at b4ea1f96^).
 	// A ceiling the store cannot read fails New, as the reboot count does:
 	// numbering from 1 would write a lower ceiling over the stored one and
 	// hand out numbers a controller has seen.
@@ -806,7 +806,7 @@ func (n *Node) closeOwnedDB() {
 }
 
 // advertisement is the commissionable record of the node's own window
-// (main.go:329-347 at b4ea1f96^): CM=1, the configured discriminator, the product
+// (main.go:313-333 at b4ea1f96^): CM=1, the configured discriminator, the product
 // description's name and device type — zero when the host states none,
 // which the window infers each time it advertises
 // (commissionableDeviceType).
@@ -922,7 +922,7 @@ func (r *rotatingDeviceID) uniqueID(ctx context.Context) ([]byte, error) {
 // fabricInstalled is OperationalCredentials' OnFabricInstalled: the CASE
 // identity is rebuilt from the new fabric and its operational record
 // published — the only publish a freshly commissioned fabric gets
-// (main.go:263-289 at b4ea1f96^).
+// (main.go:253-275 at b4ea1f96^).
 func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, _, _ uint64, _ []byte) {
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
@@ -996,7 +996,7 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricInd
 }
 
 // fabricRemoved is OperationalCredentials' OnFabricRemoved
-// (main.go:362-385 at b4ea1f96^), the one function that runs every
+// (main.go:342-363 at b4ea1f96^), the one function that runs every
 // consequence of a fabric's removal once the store no longer holds it:
 // first every server's state for the fabric, through the removal
 // contract on the root, the Aggregator and every endpoint
@@ -1148,7 +1148,7 @@ func (n *Node) goKeeper(fn func()) bool {
 }
 
 // fabricUpdated is OperationalCredentials' OnFabricUpdated
-// (main.go:387-406 at b4ea1f96^): UpdateNOC moves the CASE identity and the
+// (main.go:365-385 at b4ea1f96^): UpdateNOC moves the CASE identity and the
 // operational record, and ends the fabric's other sessions, each told
 // with a CloseSession (Bridge.CloseFabricSessionsExcept). The fabric's
 // resumption records go with the replaced identity, so no peer resumes a
@@ -1549,7 +1549,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 }
 
 // Start brings the node online: the bridge starts, and the daemon's
-// post-start sequence runs (main.go:428-489 at b4ea1f96^) — the diagnostic-log
+// post-start sequence runs (main.go:402-485 at b4ea1f96^) — the diagnostic-log
 // provider, the StartUp and BootReason events, the operational-time
 // keeper, the PartsList providers, the CASE identities of the fabrics a
 // previous run installed, the re-establishment of their subscriptions,
@@ -1687,7 +1687,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	n.startHealthProbe()
 
 	// BasicInformation StartUp, then GeneralDiagnostics BootReason, the
-	// order matter.js emits them in (main.go:439-444 at b4ea1f96^).
+	// order matter.js emits them in (main.go:402-419 at b4ea1f96^).
 	n.root.BasicInformation.EmitStartUp(ctx)
 	n.root.GeneralDiagnostics.EmitBootReason(ctx)
 	n.keeperWG.Add(1)
@@ -1714,7 +1714,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 
 	// Fabrics of a previous run: their CASE identities, the subscriptions
 	// their controllers held, then their operational records — matter.js
-	// re-establishes before entering operational mode (main.go:461-489 at b4ea1f96^).
+	// re-establishes before entering operational mode (main.go:447-473 at b4ea1f96^).
 	begun = rec.Now()
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
@@ -1762,10 +1762,11 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// and its CASE identities are loaded (BindingManager.ts:65-78: the
 	// queue flushes on the node's online event).
 	n.startBindings()
-	// An uncommissioned node opens its own window (main.go:491-501 at b4ea1f96^;
-	// matter.js CommissioningServer enterCommissionableMode, which asks
-	// whether the fabric table is empty — not whether its identities
-	// loaded). A node with stored fabrics none of which loaded is a broken
+	// An uncommissioned node opens its own window (main.go:475-485 at b4ea1f96^;
+	// matter.js CommissioningServer.ts:275-287 at effbe2151, which asks,
+	// before enterCommissionableMode, whether the fabric table is empty —
+	// not whether its identities loaded). A node with stored fabrics none
+	// of which loaded is a broken
 	// commissioned node, not a new one: advertising it as commissionable
 	// would invite a stranger onto a bridge its owners still administer.
 	// A store that cannot list its fabrics fails closed the same way.
@@ -1789,7 +1790,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 }
 
 // Stop takes the node offline and releases what New and Start began, in
-// the daemon's shutdown order (main.go:430-450 at b4ea1f96^): an armed
+// the daemon's shutdown order (main.go:421-436 at b4ea1f96^): an armed
 // fail-safe expired and rolled back (a fabric an unfinished commissioning
 // added goes, and [Observers].OnFabricRemoved runs before Stop returns),
 // the OTA requestor, the
@@ -2109,7 +2110,7 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // providers, the CASE identity and the operational record, the sessions
 // and subscriptions, the group state, the node's own window once the last
 // fabric is gone) followed by the host's OnFabricRemoved observer. matter.js
-// reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
+// reaches it the same way from the host, Fabric.leave() (Fabric.ts:456-466),
 // the call the command itself makes (OperationalCredentialsServer.ts:426).
 // An unknown index is [ErrFabricNotFound].
 //

@@ -16,10 +16,11 @@ import (
 // EthernetReporter is the host port for EthernetNetworkDiagnostics, read
 // on every attribute read. Each method answers ok=false when the host
 // cannot tell: PHYRate, FullDuplex and CarrierDetect then read as null,
-// TimeSinceReset as 0 — what connectedhomeip encodes when its provider
-// fails (src/app/clusters/ethernet-network-diagnostics-server/
-// EthernetDiagnosticsCluster.cpp ReadAttribute EthernetDiagnosticsCluster.cpp:69-118 for the nullable
-// three, EncodeU64Value EthernetDiagnosticsCluster.cpp:38-49 and EthernetDiagnosticsCluster.cpp:119-121 for TimeSinceReset, at the
+// as connectedhomeip encodes them on any error of its provider
+// (src/app/clusters/ethernet-network-diagnostics-server/
+// EthernetDiagnosticsCluster.cpp:69-118), and TimeSinceReset as 0, as it
+// encodes that for a provider that does not support the value; another
+// error of the provider is the read's there (:38-49, :119-121, at the
 // harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O

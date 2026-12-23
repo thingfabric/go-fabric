@@ -602,7 +602,8 @@ func (s *Server) setAutoClose(at *uint64) (changed bool) {
 // openRequestFrom reads the Open request: the generated [valvedef.OpenRequest], by
 // value or by pointer ([specserver.RequestOf]) — what the bridge decodes
 // through the definition, with matter.js's field checks (OpenDuration "min
-// 1", TargetLevel "1 to 100"), and what an in-process caller builds. A
+// 1", TargetLevel "min 1" and at most the 100 of its type percent), and
+// what an in-process caller builds. A
 // parameterless Open arrives as nil (or a nil pointer); any other payload
 // is INVALID_COMMAND.
 func openRequestFrom(fields any) (valvedef.OpenRequest, error) {

@@ -535,8 +535,8 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 
 // takeLeftSessionResend is asked after each send: did it fail only because the
 // subscription moved to another session meanwhile (leftSessionRequeue)? Then
-// it
-// carried the keep-alive owes it to the resend. The resend is held by a
+// what it carried is resent, and a keep-alive it carried is owed to the
+// resend. The resend is held by a
 // deferral as any report is: then the owed data asks for the report the
 // deferral's end lets through.
 //

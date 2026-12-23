@@ -1268,7 +1268,7 @@ func (s *DoorLockServer) uint16Attr(attrID datatype.AttributeID) (uint16, bool) 
 
 // modeSupported reports whether SupportedOperatingModes supports mode: a
 // set bit marks it as not supported (§ 5.2.9.25). Mirrors matter.js
-// DoorLockServer.ts:1600-1603.
+// DoorLockServer.ts:1605-1608 at effbe2151 (isOperatingModeSupported).
 func modeSupported(supported lockdef.OperatingModesBitmap, mode lockdef.OperatingModeEnum) bool {
 	if mode > lockdef.OperatingModePassage {
 		return false

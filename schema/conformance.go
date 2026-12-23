@@ -305,7 +305,7 @@ func rhsOf(c Conformance) Conformance {
 // and elements — in the order they appear, each once. A chain of "." over
 // plain names is one name ("RootNode.GroupcastListenerCond"). It answers what
 // matter.js's collectNames does
-// (packages/model/src/logic/device-types/ModelLookups.ts:234-260 at effbe2151).
+// (packages/model/src/logic/device-types/ModelLookups.ts:234-276 at effbe2151).
 func (c Conformance) Names() []string { return c.appendNames(nil) }
 
 func (c Conformance) appendNames(names []string) []string {

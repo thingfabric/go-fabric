@@ -181,7 +181,7 @@ func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.Attrib
 // (specserver.CheckWrite, specserver.Elements.ValidateWrite), and the rest of the
 // write request goes on. A value of another type than the attribute's is
 // an [im.UndecodableValue] instead ([refusedValue], owner decision 161):
-// matter.js AttributeWriteResponse.ts:429, :454-459 and
+// matter.js AttributeWriteResponse.ts:436, :455, :463-470 and
 // InteractionMessenger.ts:439-473: a value the attribute's schema cannot
 // decode (TlvNumber.ts:124-131, TlvObject.ts:205-207) is not a per-path
 // status; the write interaction is answered StatusResponse FAILURE.
@@ -320,8 +320,8 @@ func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValu
 // stampFabricPlaceholder sets the FabricIndex field (context tag 254) of
 // every struct in a fabric-scoped list write to 1 before the generated
 // decoder judges it. A writer's fabric index is noise the server replaces
-// with the accessing fabric — matter.js AttributeWriteResponse.ts:461-467
-// (the accessing fabric is assigned before validation) — but the
+// with the accessing fabric — matter.js AttributeWriteResponse.ts:477-484
+// (#decodeWithSchema injects it into the decoded value) — but the
 // generated decoder requires 1..254, so a client that encodes 0 (the
 // generated encoders do) would be refused at the codec.
 func stampFabricPlaceholder(n *spec.Node) {

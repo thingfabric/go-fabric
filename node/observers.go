@@ -117,9 +117,10 @@ type Observers struct {
 	// the new surface and recorded the change ([Node.Surface] lists it
 	// under Changed) — once per changed endpoint, with the change. The
 	// announcement is this module's (concept v11 §D, by_design
-	// BD-Matter-SurfaceChange-ConfigurationVersion); matter.js raises the
-	// versions and has no event for it, so a host that mirrors a change
-	// to its own pages (a stream event) observes it here.
+	// BD-Matter-SurfaceChange-ConfigurationVersion); matter.js leaves the
+	// raise to the application and has no event for a surface change, so
+	// a host that mirrors one to its own pages (a stream event) observes
+	// it here.
 	//
 	// It runs after the assembly's locks are released, with no node lock
 	// held, so it may call back into the [Aggregator] (Add, Replace,

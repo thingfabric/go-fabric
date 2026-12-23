@@ -57,7 +57,7 @@ type source struct {
 // endpoints' first entries came. An endpoint with nothing tracked is not in
 // it, and comes last when it is tracked again. The orders are matter.js's,
 // which keeps a Map of such records with a Map per state
-// (packages/node/src/behaviors/binding/BindingManager.ts:34-44, :62 at
+// (packages/node/src/behaviors/binding/BindingManager.ts:34-44, :58 at
 // effbe2151). The manager's mu guards it.
 type table struct {
 	sources ordered.Map[datatype.EndpointNumber, *source]

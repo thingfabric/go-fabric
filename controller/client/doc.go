@@ -48,7 +48,7 @@
 //
 // # Not here
 //
-// Groups, split commissioning, matter.js's discovery runners
+// Groups, matter.js's discovery runners
 // (the host runs discovery.Scanner and hands the registry a device), TCP
 // and the transport preference, matter.js's remote API
 // (applyWireChanges), writes through the cache (RemoteWriter.ts) and

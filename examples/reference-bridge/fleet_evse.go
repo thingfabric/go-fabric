@@ -629,8 +629,10 @@ func ptr[T any](v T) *T { return &v }
 
 // conform is a copy of a trigger's forecast held to the fields'
 // conformance under the device's features, which the server holds every
-// stored value to (review II, R2-P6-par-1304): chip's trigger file fills
-// the slots whatever the features. EarliestStartTime and LatestEndTime are
+// stored value to (review II, R2-P6-par-1304): chip's trigger file asks for
+// PFR before the power fields and for SFR before the manufacturer state
+// (DEMTestEventTriggers.cpp:90-102, :117-129) and fills the others whatever
+// the features. EarliestStartTime and LatestEndTime are
 // "STA" — a cleared one is null and the EndTime under STA, absent
 // without; the pause fields "PAU", the power fields "PFR", the
 // manufacturer state "SFR", the duration adjustments "FA" and the power

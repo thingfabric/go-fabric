@@ -156,7 +156,7 @@ var retryAddr = portbind.RetryAddr
 // ServerNode.ts:130-132): the TCP transport listens on the UDP
 // interface's port, and when that port is taken for TCP and was
 // auto-assigned the UDP socket is closed and the pair is bound again
-// (matter.js closes its UDP interfaces, :224-227; the TCP listener that
+// (matter.js closes its UDP interfaces, ServerNetworkRuntime.ts:224-227; the TCP listener that
 // failed was never open), up to maxPortAssignmentRetries times. A socket the host gave is not
 // replaced: its port is the host's choice, as a configured one is.
 // "Taken" is portbind.Taken, shared with the bridge's openTransports: the

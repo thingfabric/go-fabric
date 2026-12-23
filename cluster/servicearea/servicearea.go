@@ -17,7 +17,8 @@
 //
 //   - SupportedMaps: MapID and Name unique (#assertSupportedMaps, ServiceAreaServer.ts:75-92);
 //   - SupportedAreas: AreaID unique; an area has LocationInfo or
-//     LandmarkInfo, and a LocationInfo is not empty; no two areas of one
+//     LandmarkInfo, and a LocationInfo without a LandmarkInfo beside it
+//     is not empty; no two areas of one
 //     map with equal AreaInfo; with SupportedMaps non-empty no area has a
 //     null MapID, otherwise every area has (#assertSupportedAreas
 //     :94-147);

@@ -192,7 +192,7 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 				ActiveTextTrack:      new(spec.NullOf[mpdef.TrackStruct]()),
 			},
 		},
-		// tv-app.matter:4515 (KeypadInput featureMap 0x0007).
+		// tv-app.matter:4546-4547 (KeypadInput featureMap 0x0007).
 		keypaddef.Declare{
 			Keypad:   tvKeys{},
 			Features: keypaddef.FeatureNavigationKeyCodes | keypaddef.FeatureLocationKeys | keypaddef.FeatureNumberKeys,
@@ -659,10 +659,11 @@ func tvChannels() []channeldef.ChannelInfoStruct {
 }
 
 // tvTuner is ChannelManager.cpp: ChangeChannel by name, call sign or
-// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed channel
-// (ChannelManager.cpp:199-219; FAILURE otherwise,
-// channel-server/ChannelCluster.cpp:45-48, ChannelCluster.cpp:97-101), SkipChannel wrapping around the list (ChannelManager.cpp:221-237
-// at 043d5633).
+// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed
+// channel (ChannelManager.cpp:199-219; FAILURE otherwise,
+// channel-server/ChannelCluster.cpp:45-48, :97-101 — there also for the
+// current channel, here Success), SkipChannel wrapping around the list
+// (ChannelManager.cpp:221-237 at 043d5633).
 type tvTuner struct{}
 
 func (tvTuner) ChangeChannel(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {

@@ -49,7 +49,7 @@ const (
 )
 
 // icdConfig is the node's ICD configuration of the flags
-// (IcdTestInstance.ts:171-190): LIT with DynamicSitLit — registration
+// (IcdTestInstance.ts:52-57, :156-175): LIT with DynamicSitLit — registration
 // driven, SIT until a client registers —, the LIT threshold of 5 s,
 // two clients per fabric, no Check-In back-off beyond the idle duration,
 // and the app's User Active Mode Trigger hint and instruction.

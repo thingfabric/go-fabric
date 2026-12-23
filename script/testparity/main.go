@@ -85,7 +85,7 @@
 // helpers.
 //
 // left is the per-case counterpart of an exclusion: an it case of a ported or
-// partial file that leaves missing without a port, with one of the five
+// partial file that leaves missing without a port, with one of the six
 // classes above or by-design (the Go behaviour deliberately differs; the
 // reason names the notes/parity/by_design.md entry) or skip (an existing
 // t.Skip subtest of the Go port names the case and its reason). A case is

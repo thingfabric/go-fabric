@@ -28,13 +28,13 @@ var writeTimeout = 30 * time.Second
 // (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
-	// of two minutes (NobleBleClient.ts:203).
+	// of two minutes (NobleBleChannel.ts:203).
 	connectTimeout = 2 * time.Minute
 	// interviewTimeout bounds the wait for the resolved GATT database —
-	// the "BLE interview timeout" of one minute (NobleBleClient.ts:220).
+	// the "BLE interview timeout" of one minute (NobleBleChannel.ts:220).
 	interviewTimeout = time.Minute
 	// disconnectTimeout bounds StopNotify and Disconnect, which wait on a
-	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleClient.ts:38).
+	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleChannel.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 
@@ -435,7 +435,7 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 
 // serviceData reports the Matter service data in a device's ServiceData
 // (org.bluez.Device.rst, Properties, "dict ServiceData": UUID → bytes) —
-// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:172-209), which ignores data of
+// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:164-201), which ignores data of
 // any length but eight.
 func (c *central) serviceData(addr string, props map[string]dbus.Variant) {
 	sd, ok := variantAs[map[string]dbus.Variant](props["ServiceData"], hasKey(props, "ServiceData"))

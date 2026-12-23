@@ -17,7 +17,7 @@ import (
 // endpoint and its removal from the fabric. The service observes the
 // controller's registry for them from [New] to its Close (attach,
 // detach). matterjs-server feeds the same four from its controller's node
-// events (packages/ws-controller/src/controller/WebRtcProviderSessions.ts:122-155
+// events (packages/ws-controller/src/controller/WebRtcProviderSessions.ts:146-163
 // at 0bd06f2).
 type nodeReports struct {
 	mu  sync.Mutex
@@ -106,7 +106,7 @@ func (r *nodeReports) with(id string, fn func(s *Service, nodeID datatype.NodeID
 
 // isStartUp reports whether an event is the root's BasicInformation
 // StartUp, the one event that marks a restart. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:139-143
+// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:146-150
 // at 0bd06f2.
 func isStartUp(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) bool {
 	return endpoint == 0 && cluster == basicinformation.ClusterID && event == basicinformation.EventStartUp

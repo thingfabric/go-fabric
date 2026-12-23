@@ -341,8 +341,9 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 // independently of whether the endpoint's source has a notifier of its
 // own. On a bridged endpoint a fire advances the cluster's endpoint-hosted
 // DataVersion once, before the named attributes are marked dirty, so the
-// report carries the post-change version (matter.js Datasource.ts
-// advanceVersion, then broadcastChanges for the changed properties only)
+// report carries the post-change version (matter.js Datasource.ts:1673
+// advanceVersion, then its onChange, BehaviorBacking.broadcastChanges, for
+// the changed properties only, Datasource.ts:1527, BehaviorBacking.ts:312)
 // — but for a change from a controller's write, whose version the
 // dispatcher advanced already: one write, one advance.
 // A root or aggregator server with a tracker of its own
@@ -672,7 +673,8 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		// Only the attributes whose value moved are reported, and only
 		// their clusters' DataVersions advance: matter.js Datasource
 		// compares the new state with the old one and broadcasts the
-		// changed properties alone (Datasource.ts, broadcastChanges). A
+		// changed properties alone (Datasource.ts:1692-1697, :1527,
+		// BehaviorBacking.ts:312 broadcastChanges). A
 		// source that notifies once per change of any of its values
 		// otherwise reported every attribute each time — FanMode on every
 		// SpeedSetting step (TC-FAN-3.2).

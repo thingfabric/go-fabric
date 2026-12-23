@@ -40,7 +40,7 @@ const (
 
 // Transport is one way a discovery searches — a matter.js Scanner of the
 // node's ScannerSet, its findCommissionableDevicesContinuously
-// (Discovery.ts:279-289).
+// (Discovery.ts:285-296).
 type Transport interface {
 	// Kind is the transport's kind.
 	Kind() TransportKind

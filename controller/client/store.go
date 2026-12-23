@@ -35,7 +35,7 @@ type Store interface {
 	// EraseEndpoint removes an endpoint (ClientEndpointStore.erase).
 	EraseEndpoint(ctx context.Context, nodeID string, ep datatype.EndpointNumber) error
 	// EraseNode removes the node, its image and its entries
-	// (ClientNodeStore.erase, ClientNodeStore.ts:88-107).
+	// (ClientNodeStore.erase, ClientNodeStore.ts:111-135).
 	EraseNode(ctx context.Context, nodeID string) error
 	// LoadEntry returns the fields of one of the node's own entries (the
 	// settings, the commissioning record, the ICD registration, the

@@ -1279,7 +1279,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 		return 0, ErrUnsolicitedListenerMissing
 	}
 	// Over a reliable connection MRP is off: no R flag, no piggybacked
-	// acknowledgement (matter.js MessageExchange.ts:706, :685-691).
+	// acknowledgement (matter.js MessageExchange.ts:706, :725-732).
 	usesMRP := usesMRP(dest)
 
 	// sendUnsolicitedIM is the low-level primitive that ships an IM

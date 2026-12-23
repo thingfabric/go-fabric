@@ -295,11 +295,12 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	return s, nil
 }
 
-// streamEvicted tells the observer of an eviction, and sessionVanished
-// takes a session a report dropped out of the requestor's table. Mirrors
-// matterjs-server
-// packages/ws-controller/src/controller/MatterController.ts:557-593 at
-// 0bd06f2.
+// streamEvicted tells the observer of an eviction, and sessionVanished takes a
+// session a report dropped out of the requestor's table. Mirrors
+// matterjs-server at 0bd06f2:
+// packages/ws-controller/src/server/WebSocketControllerHandler.ts:743 for the
+// first, packages/ws-controller/src/controller/MatterController.ts:581-585 for
+// the second.
 func (s *Service) streamEvicted(e StreamEvicted) {
 	if s.cfg.Observer.StreamEvicted != nil {
 		s.cfg.Observer.StreamEvicted(context.WithoutCancel(s.life), e)
@@ -758,9 +759,9 @@ func validateStreamID(kind StreamKind, id uint16) error {
 	return nil
 }
 
-// usagesAllowed are the stream usages a session may ask for: Internal is
+// usageAllowed reports whether a session may ask for the usage: Internal is
 // device-only. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:519-523 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts:441-445 at 0bd06f2.
 func usageAllowed(u csdef.StreamUsageEnum) bool {
 	return u == csdef.StreamUsageRecording || u == csdef.StreamUsageAnalysis || u == csdef.StreamUsageLiveView
 }

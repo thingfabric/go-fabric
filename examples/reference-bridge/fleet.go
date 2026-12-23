@@ -102,7 +102,7 @@ func newDemoLight(name string) *demoLight { return &demoLight{name: name} }
 
 // device builds the light: OnOffLight (on-off-light.element.ts: Identify,
 // Groups and ScenesManagement are the assembler's; OnOff with LIGHTING
-// :24-25 is the device layer's default server) with GlobalSceneControl
+// :27-30 is the device layer's default server) with GlobalSceneControl
 // starting true, as the daemon has always served it.
 //
 // FixedLabel rides along: the harness points the certification cases

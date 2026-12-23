@@ -50,8 +50,10 @@ func SameCATs(a, b []uint32) bool {
 // same identifier, held in at least the subject's version. A subject's tag of
 // version 0 is invalid and covers none, as in connectedhomeip
 // (src/lib/core/CASEAuthTag.h:184-200 at 043d5633,
-// CheckSubjectAgainstCATs); matter.js has no rule for it
-// (BD-Matter-ACL-CATVersionZero).
+// CheckSubjectAgainstCATs); matter.js's subject match has no rule for it,
+// its server refuses the entry when it is written
+// (AccessControlServer.ts:205-212 at effbe2151;
+// BD-Matter-ACL-CATVersionZero).
 func CoversCAT(tag, held uint32) bool {
 	version := tag & 0xFFFF
 	return version != 0 && tag>>16 == held>>16 && held&0xFFFF >= version

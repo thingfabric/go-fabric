@@ -286,8 +286,8 @@ func (c *ICDClient) peerFed(fn func(peerNodeID datatype.NodeID)) func() {
 // hold holds an interaction ctx carries with a sleeping LIT peer until it
 // wakes — matter.js ClientNodeInteraction.#holdUntilAwake
 // (ClientNodeInteraction.ts:333-346): the default timeout the time to the
-// peer's next Check-In, WithICDAwaitTimeout's override, none for the ICD
-// client's own interactions.
+// peer's next Check-In, WithICDAwaitTimeout's override. This module's:
+// none for the ICD client's own interactions.
 func (c *ICDClient) hold(ctx context.Context) error {
 	var timeout time.Duration
 	if a, ok := ctx.Value(icdAwaitKey{}).(icdAwait); ok {
@@ -1226,7 +1226,7 @@ func (t *icdCommit) pendKey(table *icd.PeerTable, addr PeerAddress, own datatype
 }
 
 // noteActive restarts the peer's awake time: it has just answered or reported
-// (IcdClient.ts:156-158; NodeSession.ts:278-283).
+// (IcdClient.ts:156-158; NodeSession.ts:367-372).
 func (c *ICDClient) noteActive() {
 	if w := c.Wakefulness(); w != nil {
 		w.NoteActive()

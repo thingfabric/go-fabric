@@ -32,7 +32,7 @@
 // Three attributes carry conformance "M": CurrentLevel (0x0), Options (0xf)
 // and OnLevel (0x11) (matter.js
 // packages/model/src/standard/elements/level-control.element.ts:29-32, :65,
-// :47-52), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O" makes
+// :49-52), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O" makes
 // them mandatory at the revision served (:34-41; matter.js sets both on every
 // LevelControl, LevelControlServer.ts:114-120). With LT in its Features the
 // server advertises the LT feature and adds the two attributes LT makes
@@ -140,7 +140,7 @@ const optionsSupportedMask = OptionExecuteIfOff
 //
 // CurrentLevel and OnLevel report (value, known). known=false becomes a TLV
 // null, which is what quality X asks for on both
-// (level-control.element.ts:29-32, :47-52) — the spec's own way of saying the
+// (level-control.element.ts:29-32, :49-52) — the spec's own way of saying the
 // value is not known, as opposed to reporting level 0 for a device that has
 // not answered yet. Options carries no X quality (:65), so it has no unknown
 // reading: the host names the bitmap a controller should see.
@@ -244,7 +244,7 @@ type PortConfig struct {
 	// at effbe2151, `LevelControlBaseServer.with()`).
 	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
 	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
-	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
+	// option (level-control.element.ts:25, :33, :66-69, :127-130). A light
 	// needs it — every lighting device type marks LT mandatory. This server
 	// keeps StartUpCurrentLevel itself and reports it, but does not apply
 	// it: the level is the host's port's, and a host that powers up its

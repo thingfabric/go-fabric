@@ -44,7 +44,8 @@ import (
 // value the sensor starts at is the declaration's Initial, and a new
 // reading reaches the cluster through the device's typed Set, which
 // reports it — a matter.js host setting the measurement behavior's state
-// (packages/node/src/behavior/state/managed/Datasource.ts:261-264). The
+// (packages/node/src/endpoint/Endpoint.ts:329-345, setStateOf, at
+// effbe2151). The
 // cluster's units are the host's to convert to; the helpers below convert
 // as the module's measurement servers do for a host that hands over a
 // live reading instead (cluster/measurement).

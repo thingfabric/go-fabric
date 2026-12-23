@@ -485,7 +485,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(_ context.Context, attrID dat
 // :1695 at effbe2151) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
-// Datasource.ts:1406-1407 and :1695).
+// Datasource.ts:1404-1408 and :1695).
 func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	b.mu.RLock()
 	served := b.nodeLabelServedLocked()
@@ -665,7 +665,8 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // an error, checked before the change) and
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146:
 // overflow from 0xffffffff to 1). Raising the bridge's version with it is
-// the caller's (bridge.Bridge.IncreaseConfigurationVersion, :79-88).
+// the caller's (bridge.Bridge.IncreaseConfigurationVersion;
+// BridgedDeviceBasicInformationServer.ts:78-88).
 // ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
 // enters it; the listeners see it.
 func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion(ctx context.Context) (uint32, error) {

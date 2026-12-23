@@ -111,8 +111,9 @@ func hasMember(m map[string]any, f *spec.Field) bool {
 // MandatoryDefaultValue (SelectDefaultValue.ts:78-137 at effbe2151): the
 // stated default when there is one, else null when nullable, 0 for a
 // number or bitmap, false for a boolean, "" for a string, empty bytes, an
-// empty list, a struct of its mandatory members' fallbacks; false for an
-// enum, whose fallback is manufacturer-specific.
+// empty list, a struct of its mandatory members' fallbacks. An enum has
+// none (undefined there, ok false here): its fallback is
+// manufacturer-specific.
 func mandatoryFallback(f *spec.Field) (any, bool) {
 	switch d := f.Default.(type) {
 	case spec.NumberDefault:

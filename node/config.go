@@ -51,7 +51,7 @@ type Groups = groups.Manager
 // at effbe2151; the root's behaviours, :284-291) — `network`,
 // `commissioning`, `productDescription`, `basicInformation` — for
 // the subset the reference daemon uses; the rest is what the daemon's
-// bring-up needs beyond them (examples/reference-bridge/main.go:84-497 at b4ea1f96^).
+// bring-up needs beyond them (examples/reference-bridge/main.go:76-500 at b4ea1f96^).
 type Config struct {
 	// Network mirrors matter.js `network` (NetworkServer.ts:202-223 at
 	// effbe2151).
@@ -185,7 +185,7 @@ type Config struct {
 	// assembles its endpoints itself (its own endpoint.Assembler over its
 	// own device model, one endpoint.Snapshot per scope, its own label and
 	// scene persistence) hands the bridge its Snapshotter here, as the
-	// reference daemon did before the facade (main.go:188 at b4ea1f96^, bridge.New's
+	// reference daemon did before the facade (main.go:208 at b4ea1f96^, bridge.New's
 	// first argument). The facade then builds no assembler and no
 	// [Aggregator] ([Node.Aggregator] is nil); the root and Aggregator
 	// endpoints' servers, the PartsList providers and every port stay the
@@ -198,7 +198,7 @@ type Config struct {
 	EndpointState EndpointState
 	// AggregatorServers are mounted on the Aggregator endpoint after
 	// Identify, Descriptor, FixedLabel and UserLabel — an Actions server,
-	// say (the daemon's buildAggregatorClusters extra, wiring.go:330-345 at b4ea1f96^).
+	// say (the daemon's buildAggregatorClusters extra, wiring.go:359-375 at b4ea1f96^).
 	AggregatorServers []contract.ClusterServer
 	// AggregatorIdentify is how the Aggregator endpoint identifies the
 	// node: the IdentifyType its Identify server serves and the host's
@@ -276,8 +276,8 @@ type Config struct {
 	// a zero field takes matter.js's default (the Matter floor of 3 for
 	// CaseSessionsPerFabric and SubscriptionsPerFabric, 20 for the four
 	// revision-6 fields, BasicInformationServer.ts initialize), a value
-	// the host sets wins (CapabilityMinimaTest.ts "caller-provided values
-	// win").
+	// the host sets wins (CapabilityMinimaTest.ts "preserves
+	// caller-provided values over the derived defaults").
 	CapabilityMinima CapabilityMinimaStruct
 	// Limits are the capacity limits a host may set ([Limits]); the zero
 	// value keeps every default.
@@ -555,7 +555,7 @@ func (c *Config) rootDeviceConditions() []string {
 // Commissioning is matter.js `commissioning` (the State of
 // CommissioningServer.ts:409-419 at effbe2151: passcode, discriminator)
 // plus the SPAKE2+ PBKDF parameters the daemon configures
-// (main.go:91-92 at b4ea1f96^).
+// (main.go:84-85 at b4ea1f96^).
 type Commissioning struct {
 	// Passcode is the setup passcode; it must pass setup.IsValidSetupPIN.
 	Passcode uint32
@@ -750,7 +750,7 @@ func (t *TimeFormatConfig) core() mattercore.TimeFormatLocalizationConfig {
 // (ProductDescriptionServer.ts:70-90).
 type ProductDescription struct {
 	// Name is the advertised device name; empty is
-	// BasicInformation.NodeLabel, as the daemon advertises (main.go:285 at b4ea1f96^).
+	// BasicInformation.NodeLabel, as the daemon advertises (main.go:327 at b4ea1f96^).
 	// The name advertised — this one, or the NodeLabel standing in — is at
 	// most 32 bytes; a longer one fails [Config.Validate] (decision 26).
 	Name string
@@ -770,7 +770,7 @@ type ProductDescription struct {
 }
 
 // BasicInformation is the root BasicInformation the daemon configures
-// (examples/reference-bridge/wiring.go:105-116 at b4ea1f96^, buildRootClusters), plus
+// (examples/reference-bridge/wiring.go:103-114 at b4ea1f96^, buildRootClusters), plus
 // ProductLabel from matter.js's example (BridgedDevicesNode.ts:29-65).
 type BasicInformation struct {
 	VendorName   string
@@ -1055,7 +1055,7 @@ type OTAConfig struct {
 	// image and restart into it. matter.js has no installing default
 	// either — its applyUpdate and requestUserConsent throw until a product
 	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1337-1339,
-	// :1297-1304). The reference daemon's (examples/reference-bridge/ota.go)
+	// :1341-1348 at effbe2151). The reference daemon's (examples/reference-bridge/ota.go)
 	// validates the image and keeps it under Dir/applied.
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
@@ -1098,7 +1098,7 @@ var ErrInvalidConfig = errors.New("node: invalid configuration")
 var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 
 // setupPasscodeMax is the Matter §5.1.1.6 upper bound the daemon checks
-// (main.go:121-125 at b4ea1f96^).
+// (main.go:112-117 at b4ea1f96^).
 const setupPasscodeMax = 99999998
 
 // Fabric-table bounds: Matter §11.18.5.3 limits SupportedFabrics to 1..254
@@ -1175,7 +1175,7 @@ type AggregatorIdentify struct {
 }
 
 // Validate holds the checks the daemon applies to its flags
-// (main.go:113-131 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
+// (main.go:108-124 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
 // and the trivially-guessable list, the PBKDF iteration range and salt
 // length the SPAKE2+ verifier needs, and the identity the bridge and the
 // assembler refuse to start without. The bounds are this package's

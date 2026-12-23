@@ -68,7 +68,7 @@ type primingSource struct {
 	// (matter.js AttributeReadResponse.counts.existent,
 	// packages/protocol/src/action/server/
 	// AttributeReadResponse.ts:125-131, the values and the version-filtered
-	// ones, read by ServerSubscription.ts:674, :707-711): a status
+	// ones, read by ServerSubscription.ts:694, :727-731): a status
 	// (unsupported endpoint, cluster or attribute) does not count.
 	matched int
 	// reports counts the reports handed out.
@@ -578,7 +578,8 @@ func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.N
 // minIntervalFloor / maxIntervalCeiling constraint it checks. A quota
 // rejection is ResourceExhausted — the request is well-formed, the
 // publisher has no room for it (Matter §8.10 ResourceExhausted, the code
-// chip's ReadHandler returns once the subscription table is full).
+// connectedhomeip answers when it has no read handler left,
+// src/app/InteractionModelEngine.cpp:960-966 at 043d5633).
 func subscribeRejectStatus(err error) contract.Status {
 	switch {
 	case errors.Is(err, subscription.ErrFabricQuotaExceeded):
@@ -722,7 +723,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// pair-success byte-dump) sends *only* the chunked
 	// ReportData burst followed by exactly one SubscribeResponse and
 	// stops; Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:
-	// ProcessSubscribeResponse:1124`) MoveToState(SubscriptionActive)
+	// ProcessSubscribeResponse:1158, :1185-1187`) MoveToState(SubscriptionActive)
 	// + OnSubscriptionEstablished synchronously on the SubscribeResponse
 	// itself, which is what flips MTRDevice from `Subscribing` to
 	// `InitialSubscriptionEstablished`. Sending an extra ReportData

@@ -752,7 +752,7 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
 		// "Concrete" means endpoint AND cluster AND attribute are
 		// all named — the split matter.js makes before it picks a
-		// write path (AttributeWriteResponse.ts:68). A wildcard
+		// write path (AttributeWriteResponse.ts:75-88). A wildcard
 		// endpoint is a wildcard path even with a concrete
 		// attribute, and reporting a status per resolved endpoint
 		// would both diverge from the spec and enumerate which
@@ -1292,7 +1292,9 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // DataVersion: the cluster's current DataVersion ([clusterDataVersionFor])
 // is stamped on the ReadResult with HasDataVersion. The IM layer uses
 // this in HandleReadRequest for DataVersionFilter evaluation.
-// Mirrors matter.js InteractionServer.ts attributeReportPayload building.
+// Mirrors matter.js, whose attribute value carries the cluster's version
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
+// :508-515 at effbe2151).
 func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
 	if !isGlobalAttribute(path.Attribute) && !slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
@@ -2130,9 +2132,10 @@ func hasDeviceTypeOn(ep *Endpoint) func(datatype.DeviceTypeID) bool {
 // DataVersion ([clusterDataVersionFor]): every cluster that exists has
 // one, and 0 is an ordinary version.
 //
-// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts
-// DataVersion check before write dispatch. Returns (0, false) only when
-// the cluster is not found.
+// Mirrors what matter.js compares a write's DataVersion with
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
+// effbe2151, cluster.version). Returns (0, false) only when the cluster is
+// not found.
 func (d *TopologyDispatcher) CurrentDataVersion(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) (datatype.DataVersion, bool) {
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {

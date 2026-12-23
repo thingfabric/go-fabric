@@ -163,7 +163,7 @@ var (
 
 // NewPushTransport builds a PushAvStreamTransport server on cfg.Port with
 // the connections the host persisted; SupportedFormats is chip's CMAF over
-// CMAF ingest (Logic.cpp:88-95).
+// CMAF ingest (PushAVStreamTransportLogic.cpp:88-92).
 func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoPushTransportPort
@@ -250,7 +250,7 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 // transports it was built or restored with, in place of what it held before.
 // An endpoint's ReferenceCount is the sum over the servers that use it (Core
 // §14.5.4.2). chip raises the stored count to each server's own number instead
-// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384 at
+// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:317-384 at
 // 043d5633). A share that cannot be stated stays the stored one.
 func (p *PushTransport) holdEndpoints(ctx context.Context) {
 	p.mu.Lock()
@@ -742,7 +742,7 @@ func (p *PushTransport) checkZones(t padef.TransportTriggerOptionsStruct) error 
 // segmentDuration is the camera app's ValidateSegmentDuration
 // (push-av-stream-manager.cpp:592-629): the segment duration a multiple
 // of the deprecated video stream's key-frame interval (InvalidOptions,
-// Logic.cpp:1256-1269).
+// PushAVStreamTransportLogic.cpp:1257-1270).
 func (p *PushTransport) segmentDuration(o padef.TransportOptionsStruct) error {
 	if o.VideoStreamId == nil || o.VideoStreamId.Null {
 		return nil

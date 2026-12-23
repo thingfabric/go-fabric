@@ -31,7 +31,7 @@ import (
 
 // DefaultFabricID is the fabric a controller of the site administers when
 // its options name none — matter.js MockSite.addController's admin fabric
-// id 1 (mock-site.ts:112).
+// id 1 (mock-site.ts:117-120).
 const DefaultFabricID datatype.FabricID = 1
 
 // ControllerOptions configures [Site.AddController].
@@ -483,7 +483,7 @@ type PairOptions struct {
 }
 
 // pairTimeout bounds the commissioning of [Site.CommissionedPair] —
-// MockSite.addCommissionedPair's 90 s (mock-site.ts:156), on the wall clock.
+// MockSite.addCommissionedPair's 90 s (mock-site.ts:170), on the wall clock.
 const pairTimeout = 90 * time.Second
 
 // UncommissionedPair adds a controller and a device without commissioning

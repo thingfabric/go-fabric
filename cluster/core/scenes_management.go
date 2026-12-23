@@ -32,7 +32,8 @@ import (
 // min((SceneTableSize-1)/2, 253), a scene's group must be 0 or a group with
 // a GroupKeyMap entry on the fabric, StoreScene captures the scene-able
 // ("S" quality) attributes of the endpoint's other clusters, RecallScene
-// applies them through those clusters' commands. The cluster servers are
+// applies them through those servers' own apply functions, or their
+// commands for a server without one. The cluster servers are
 // rebuilt per dispatch, so the table lives in a ScenesState the endpoint
 // keeps.
 

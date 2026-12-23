@@ -69,8 +69,9 @@ type SinkStorage interface {
 // messages and files the peer may use.
 type ScopeConfig struct {
 	// AllowedInitMessages lists the messages by which the peer may open a
-	// transfer. An empty list is a read-only scope, [MessageReceiveInit] alone
-	// (BdxProtocol.ts:355-362, default :204).
+	// transfer. nil is a read-only scope, [MessageReceiveInit] alone; an
+	// empty list that is not nil allows none (BdxProtocol.ts:355-362, default
+	// :204).
 	AllowedInitMessages []MessageType
 	// FileDesignators, unless nil, is the list a requested file has to be on,
 	// in the form of [FileDesignator.Text]; the answer to any other is
@@ -721,7 +722,7 @@ func (s *ServerSession) OnCancelled(fn func(ctx context.Context)) {
 }
 
 // OnClosed registers fn for the session's end, success or not
-// (BdxSession.closed, BdxSession.ts:235-237).
+// (BdxSession.closed, BdxSession.ts:242-244).
 func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 	s.onClosed.Add(func(ctx context.Context, _ struct{}) { fn(ctx) })
 }

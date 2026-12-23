@@ -112,10 +112,11 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 // CheckValue holds a value of the attribute attrID to its type, its
 // nullability and its constraint — the checks [Elements.ValidateWrite]
 // makes after access — whether the attribute is served or not, and
-// returns it normalised as ValidateWrite does. matter.js validates a
-// behavior's state against the model on every commit, not only on a
-// controller's write (packages/node/src/behavior/state/validation/
-// ValueValidator.ts, constraint.ts); a server holds the values its host
+// returns it normalised as ValidateWrite does. matter.js holds every value
+// assigned to a behavior's state to the model, a host's as a controller's
+// (packages/node/src/behavior/state/managed/values/StructManager.ts:278-298
+// at effbe2151), and the whole state after the initializer
+// (ServerBehaviorBacking.ts:64-67); a server holds the values its host
 // sets to the same checks, and — the device being the actor — a bitmap
 // value to the conformance of the bits it sets ([Elements.ValidateWrite]
 // does not). A refusal is a [spec.StatusError] with CONSTRAINT_ERROR,

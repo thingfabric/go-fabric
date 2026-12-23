@@ -21,8 +21,8 @@ import (
 
 // actionsMaxListLength bounds ActionList and EndpointLists: connectedhomeip
 // reads at most kMaxActionListLength / kMaxEndpointListLength entries
-// from its delegate (src/app/clusters/actions-server/ActionsCluster.cpp
-// ActionsCluster.cpp:34-35, ActionsCluster.cpp:86, ActionsCluster.cpp:103 at the harness pin
+// from its delegate (src/app/clusters/actions-server/ActionsCluster.cpp:34-35,
+// :86, :103 at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9), the definition's "max 256".
 const actionsMaxListLength = 256
 

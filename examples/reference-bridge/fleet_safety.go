@@ -124,8 +124,9 @@ var selfTestBusy = []smokedef.ExpressedStateEnum{
 	smokedef.ExpressedStateInterconnectSmoke, smokedef.ExpressedStateInterconnectCo,
 }
 
-// pressTestButton is the test button on the alarm (CHIP's smoke-co-alarm
-// app's LongPress). It starts a self-test by the same rule a
+// pressTestButton is the test button on the alarm, the app pipe's LongPress of
+// CHIP's SMOKECO cases (src/python_testing/support_modules/smokeco_support.py:152-157
+// at 043d5633). It starts a self-test by the same rule a
 // SelfTestRequest follows — refused while the alarm sounds or already
 // tests (TC-SMOKECO-2.2 step 9) — and a refused press does nothing, as on
 // the device.

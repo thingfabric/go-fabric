@@ -4,7 +4,8 @@
 #
 # The virtual OTBR of ADR 0027 decision 7: an otbr-agent with its REST API
 # on the simulation RCP, built as connectedhomeip's CI builds it
-# (.github/workflows/tests.yaml:327-359 at 6170af84, plus -DOTBR_REST=ON),
+# (.github/workflows/tests.yaml:327-359 at 6170af84, plus -DOTBR_REST=ON
+# and -DOTBR_WEB=OFF),
 # then thread/otbr's live test against it. UNVERIFIED until a dispatched
 # run has passed: that the simulation RCP runs on the ubuntu-24.04 runner,
 # and the agent's REST flags at OTBR_REF.

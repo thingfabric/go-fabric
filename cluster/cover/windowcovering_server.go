@@ -1108,7 +1108,7 @@ func (s *WindowCoveringServer) MatterDescribe() contract.ClusterDescription {
 
 // liftPercent100ths and tiltPercent100ths read LiftPercent100thsValue /
 // TiltPercent100thsValue (field 0, window-covering-cluster.element.ts:95,
-// :99) from the command's generated request,
+// :104) from the command's generated request,
 // [wcdef.GoToLiftPercentageRequest] or [wcdef.GoToTiltPercentageRequest],
 // by value or by pointer ([specserver.RequestOf]) — what the bridge's
 // definition decoder hands over (a missing field already answered
@@ -1133,10 +1133,10 @@ func tiltPercent100ths(fields any) (uint16, error) {
 }
 
 // checkPercent100ths refuses a value above 10000 with CONSTRAINT_ERROR
-// (window-covering-cluster.element.ts:72, :76 constraint "max 10000") for
+// (the percent100ths type's "max 10000", matter.js
+// packages/model/src/standard/elements/percent100ths.element.ts:12) for
 // an in-process caller the definition decoder did not hold.
 func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
-	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
 		return 0, spec.Errorf(contract.StatusConstraintError, "cover: %s value %d exceeds constraint max 10000", cmd, pct)
 	}

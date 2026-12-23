@@ -32,7 +32,7 @@ type AttributeValue struct {
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
 // at effbe2151 (a write whose DataVersion differs from the cluster's answers
 // DataVersionMismatch before the write is dispatched), and chip
-// src/app/WriteHandler.cpp AttributeAccessInterface DataVersion verification.
+// src/app/WriteHandler.cpp:813-825 at 043d5633 (CheckWriteAllowed).
 type DataVersionReader interface {
 	// CurrentDataVersion returns the current DataVersion for the cluster at
 	// (endpoint, clusterID). Returns (0, false) when it has no version

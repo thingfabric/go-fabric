@@ -798,10 +798,10 @@ func (o *OperationalCredentials) notifyFabricChanged(ctx context.Context, fabric
 // The keystore's pending key goes with it: the caller reverts it once o.mu
 // is released ([OperationalCredentials.revertPendingKey]).
 //
-// Mirrors matter.js OperationalCredentialsServer.ts:#handleFailsafeClosed
-// which calls #updateFabrics (re-derives from FabricManager) and drops the
-// ephemeral FabricBuilder; chip FailSafeContext::Reset() deallocates the
-// PendingFabric pointer.
+// matter.js re-derives the fabric lists when the fail-safe closes
+// (OperationalCredentialsServer.ts:590-592, #handleFailsafeClosed); chip's
+// FailSafeContext::ResetState clears its flags (FailSafeContext.h:172-178
+// at 043d5633).
 func (o *OperationalCredentials) clearPendingState() {
 	o.pendingCSR = nil
 	o.pendingCSRKey = nil
@@ -874,9 +874,10 @@ func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, f
 
 // prepareFreshFailSafe resets the fail-safe-scoped state of this server
 // for a fresh fail-safe ([FailSafeControl.PrepareCredentials], the role's
-// [FailSafeContext].FailSafeStarting): Matter §11.10.7.2 and matter.js
-// OperationalCredentialsServer.ts require a fresh fail-safe context for
-// every commissioning attempt, so Apple's multi-admin "SystemCommissioner"
+// [FailSafeContext].FailSafeStarting): Matter §11.10.7.2 has a fresh
+// fail-safe context for every commissioning attempt, and matter.js builds
+// one when it arms afresh (GeneralCommissioningServer.ts:101-113 at
+// effbe2151), so Apple's multi-admin "SystemCommissioner"
 // flow (a second CSRRequest + AddTrustedRootCertificate + AddNOC on the
 // same CASE session after the iPhone fabric is installed) does not trip
 // on the pendingFabric / pendingTrustRoot of the previous arm. It takes
@@ -1235,8 +1236,9 @@ var (
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful fabric mutation (AddNOC, UpdateNOC, UpdateFabricLabel,
-// RemoveFabric). Mirrors matter.js OperationalCredentialsServer.ts
-// DataVersion tracking on fabric-list attribute mutations.
+// RemoveFabric). matter.js advances its version in the cluster's datasource
+// (packages/node/src/behavior/state/managed/Datasource.ts:856-865 at
+// effbe2151).
 func (o *OperationalCredentials) MatterDataVersion() datatype.DataVersion {
 	return o.dataVersion.Current()
 }
@@ -1361,10 +1363,9 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 // Non-fabric attributes fall through to (nil, false) so that MatterRead
 // handles them on the regular path.
 //
-// Mirrors matter.js OperationalCredentialsServer.ts:fabrics getter —
-// packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts — which returns a filtered list when
-// fabric-filtered is true.
+// matter.js has the same view of its fabric-scoped lists from ListManager
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:490 at
+// effbe2151, FabricFilteredListProxyHandler).
 //
 // A request from a session with no fabric yet — PASE before AddNOC,
 // FabricIndex 0 — reads CurrentFabricIndex 0 and, fabric-filtered, empty
@@ -1620,8 +1621,8 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 //
 // Note: UpdateNOC (0x07) is included — it is implemented (handleUpdateNOC).
 // SetVidVerificationStatement (0x0C) and SignVidVerificationRequest (0x0D)
-// are mandatory per the cluster schema and return InvalidCommand when
-// VID-Verification mode is not supported.
+// are mandatory per the cluster schema and implemented
+// (vid_verification.go).
 //
 // The description's GeneratedCommands ([contract.ClusterDescription]).
 // Lists the response command IDs this server may emit.
@@ -1678,7 +1679,7 @@ func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, f
 //	[1] CertificationDeclaration (octets)
 //	[2] AttestationNonce         (octets, 32 bytes)
 //	[3] Timestamp                (uint32, fixed-width 4 bytes; 0 per matter.js
-//	                              OperationalCredentialsServer.ts:110)
+//	                              OperationalCredentialsServer.ts:111)
 //	[4] FirmwareInformation      (octets, optional — omitted when empty per
 //	                              matter.js protocol/src/common/
 //	                              OperationalCredentialsTypes.ts:14)
@@ -1691,11 +1692,11 @@ func encodeAttestationElements(cd, nonce []byte) []byte {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutOctets(tlv.ContextTag(1), cd)
 	enc.PutOctets(tlv.ContextTag(2), nonce)
-	// Matter §11.18.4.7 — Timestamp is uint32 epoch-seconds. PutUint
-	// auto-downsizes a value < 65536 to uint16 (or uint8); chip-tool's
-	// AttestationVerifier reads exactly 4 bytes per the spec schema and
-	// rejects a narrower encoding with `WrongTLVType`. matter.js sets
-	// timestamp to 0; wire-byte parity requires PutUint32 with value 0.
+	// Matter §11.18.4.7 — Timestamp is uint32 epoch-seconds, 0 as in
+	// matter.js (OperationalCredentialsServer.ts:111), written here in 4
+	// bytes. matter.js writes the shortest width, 1 byte for 0
+	// (packages/types/src/tlv/TlvNumber.ts:289-294 at effbe2151); chip reads
+	// any width (src/lib/core/TLVReader.cpp:231-258 at 043d5633).
 	enc.PutUint32(tlv.ContextTag(3), 0)
 	// FirmwareInformation (field 4) is TlvOptionalField per matter.js
 	// OperationalCredentialsTypes.ts:14. matter.js omits it when empty;
@@ -2282,8 +2283,9 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// checks:
 	//   • cert type (IsNOC / IsICA), validity window, ECDSA signatures,
 	//   • chain linkage (ICAC.Issuer == Root.Subject when ICAC present).
-	// Mirrors chip OperationalCredentialsCluster.cpp:496-501 and
-	// matter.js Fabric.ts:627-633 (icaCert.verify, nocCert.verify).
+	// Mirrors chip FabricTable.cpp:880-882 at 043d5633
+	// (ValidateIncomingNOCChain) and matter.js Fabric.ts:627-633
+	// (icaCert.verify, nocCert.verify).
 	verifier, verr := nocVerifier(rootDER, root)
 	if verr != nil {
 		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "trust root invalid: "+verr.Error()), nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
@@ -2695,8 +2697,8 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// shall target the fabric of the invoking session). Read the
 	// FabricIndex from the IM context, NOT a globally stamped
 	// currentFabric (only ever set on a successful AddNOC). Mirrors
-	// matter.js OperationalCredentialsServer.ts:#updateNoc which reads
-	// `session.fabric.fabricIndex`.
+	// matter.js OperationalCredentialsServer.ts:356 (updateNoc), which
+	// reads `session.associatedFabric.fabricIndex`.
 	// A request without an accessing fabric is refused, as
 	// SetVIDVerificationStatement refuses it: no server-wide fabric stands
 	// in for the request's (review II, R2-P6-sec-1006). The IM gate
@@ -2808,8 +2810,8 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 	// stamped `currentFabric` (which is only ever set on a successful
 	// AddNOC and on ACL writes — zero on every other CASE session
 	// touching this cluster). Mirrors matter.js
-	// OperationalCredentialsServer.ts:#updateFabricLabel where the
-	// FabricIndex is read from `session.fabric.fabricIndex`.
+	// OperationalCredentialsServer.ts:391-395 (updateFabricLabel), where
+	// the FabricIndex is read from `session.associatedFabric`.
 	//
 	// Strict controllers invoke UpdateFabricLabel right after CASE
 	// re-connect with the human-set hub label. The pre-fix path
@@ -2969,9 +2971,9 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// already wiped the DB rows (matter_node_identities, matter_group_keys,
 	// matter_group_key_map, matter_acl_entries). Clear any pending
 	// commissioning state that belongs to this fabric so a subsequent pair
-	// attempt does not reuse stale CSR / trust-root state. Mirrors matter.js
-	// FabricManager.ts:291-302 #handleFabricDeleted (at effbe2151) which calls
-	// fabric.storage?.clearAll() for all fabric-scoped in-memory state.
+	// attempt does not reuse stale CSR / trust-root state. matter.js drops
+	// the fabric and clears its storage in FabricManager.ts:291-302 at
+	// effbe2151 (#handleFabricDeleted).
 	// Also bumps DataVersion — see [OperationalCredentials.NotifyFabricRemoved],
 	// which every fabric-removal surface (this wire command, REST revoke,
 	// factory reset) runs so none of them skip a consequence the others apply.
@@ -2993,8 +2995,9 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// fabric — without the eviction stale state survives the fabric's
 	// death and a subsequent pair retry collides on session-id 1. A later
 	// callback's panic is contained and does not stop it.
-	// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts
-	// removeFabric (which fans out to SessionManager + InteractionServer).
+	// matter.js closes a deleted fabric's sessions in Fabric.ts:487-491
+	// (#delete) and drops its resumption records on the deleting event
+	// (SessionManager.ts:310 at effbe2151).
 	o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", fabricIndex)
 	if withdrawHook != nil && gerr == nil {
 		// Withdraw the removed fabric's operational _matter._tcp
@@ -3082,7 +3085,7 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 	//   - pendingTrustRootDER: full Matter RCAC TLV bytes, served verbatim
 	//     by OperationalCredentials.TrustedRootCertificates (Matter
 	//     §11.18.5.5). Mirrors matter.js Fabric.rootCert
-	//     (Fabric.ts:68); Apple validates each list entry as a Matter
+	//     (Fabric.ts:70); Apple validates each list entry as a Matter
 	//     Certificate TLV — bare pubkey trips Bug I.
 	o.mu.Lock()
 	o.pendingTrustRoot = append([]byte(nil), root.PublicKey...)
@@ -3282,8 +3285,8 @@ func nocVerificationFailure(err error) *opcredsdef.NocResponse {
 //
 //   - 0x0000 is the "anonymous / unspecified" placeholder — rejected.
 //   - 0xFFFF is the "not-applicable" reserved value — rejected.
-//   - 0xFFF5..0xFFFE are reserved by CHIPVendorIdentifiers.hpp and are
-//     rejected by chip; the bridge matches chip's stricter gate.
+//   - 0xFFF5..0xFFFE are rejected, as both references do (chip
+//     CHIPVendorIdentifiers.hpp:62 at 043d5633).
 //   - 0xFFF1..0xFFF4 (Test-VID range) are INTENTIONALLY accepted:
 //     chip-tool commissions with VID 0xFFF1 by default. Rejecting the
 //     Test-VID range would break every development and CSA-cert path.

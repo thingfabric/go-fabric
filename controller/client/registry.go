@@ -81,14 +81,14 @@ var (
 	// effbe2151).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
-	// (CommissioningClient.ts:343-345); an unbound node's interactions
+	// (CommissioningClient.ts:391-393); an unbound node's interactions
 	// fail with it too.
 	ErrNotCommissioned = errors.New("client: node is not commissioned")
 	// ErrAlreadyCommissioned: a commission of a node with a peer address
-	// (CommissioningClient.ts:173-175).
+	// (CommissioningClient.ts:221-223).
 	ErrAlreadyCommissioned = errors.New("client: node is already commissioned")
 	// ErrNotLocated: a commission without an address
-	// (CommissioningClient.ts:220-223).
+	// (CommissioningClient.ts:268-271).
 	ErrNotLocated = errors.New("client: node has not been located")
 	// ErrForeignFabric: a peer address of a fabric that is not ours
 	// (Peers.ts:464-466).
@@ -166,7 +166,8 @@ type Registry struct {
 // — Peers.initialize (Peers.ts:139-168): synchronous, nothing started. A
 // commissioned node's protocol peer is bound from its record
 // (CommissioningClient.ts:187-190, #bindPeer :810-839). A node that fails
-// to load is logged and skipped (Peers.ts:160-164). The id counter moves past
+// to load is logged and kept, unavailable
+// (Peers.ts:157-166). The id counter moves past
 // every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
 // from cfg.Store.
 func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {

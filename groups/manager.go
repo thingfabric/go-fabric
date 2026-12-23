@@ -1147,7 +1147,7 @@ func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 // kKeepGroupIfEmpty. The Groupcast server uses it where matter.js
 // GroupcastServer marks a group retainedSenderOnly (GroupcastServer.ts:341 for
 // a join, GroupcastServer.ts:366 for a leave, at effbe2151), a mark its prune
-// consumes instead of deleting the group (GroupcastServer.ts:685-700). Here the
+// consumes instead of deleting the group (GroupcastServer.ts:699-714). Here the
 // prune runs inside the removal, so this call is the mark.
 func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID) (bool, error) {
 	return m.removeEndpoint(ctx, fabricIndex, endpoint, groupID, false, true)

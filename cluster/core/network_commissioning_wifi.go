@@ -420,8 +420,8 @@ const (
 // cancels it and runs once it ended ([WiFiNetworkCommissioning.MatterInvoke]),
 // and a fail-safe expiry does not release it. chip
 // leaves the reconnect to wpa_supplicant, which holds the network it
-// saved (CommitConfig, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282 of
-// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp); this
+// saved (CommitConfig,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
 // the cluster's (review II, R2-P3-net-01).
 func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {

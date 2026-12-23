@@ -1087,7 +1087,7 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 			tc = *t.trigger.MotionTimeControl
 		}
 		sec := func(v uint32) time.Duration { return time.Duration(v) * time.Second }
-		// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:421-530
+		// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:421-561
 		// (HandleTriggerDetected) at 043d5633, whether or not the
 		// transport is Active. A motion in the blind period is dropped
 		// before it changes anything (pushav-transport.cpp:450-456). The

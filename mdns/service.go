@@ -478,8 +478,9 @@ type OperationalServiceConfig struct {
 	// SessionActiveThreshold is the SAT TXT key (Matter 1.4), how long a peer
 	// may count on the node being active after its last message
 	// (matter.js packages/protocol/src/session/SessionIntervals.ts:48, default
-	// 4000 ms). Apple Home's and chip-tool's MRP timer size their retry budget
-	// by it; absence collapses retries to a stale 4000 ms hardcode. Zero
+	// 4000 ms). connectedhomeip takes its own default, also 4000 ms, for a
+	// record without the key (src/lib/dnssd/Types.h:114-120,
+	// src/messaging/ReliableMessageProtocolConfig.h:186 at 043d5633). Zero
 	// triggers the matter.js default.
 	SessionActiveThreshold uint32
 	// SessionIdleInterval / SessionActiveInterval are the MRP idle /
@@ -611,10 +612,10 @@ type CommissionableServiceConfig struct {
 	// §4.3.1.6 `RI` TXT key). When non-empty, emitted verbatim so
 	// controllers that use the rotating ID for "already added?"
 	// checks can correlate devices.
-	// matter.js CommissionableMdnsAdvertisement.ts (Scanner.ts:47
-	// `RI?: string`) and chip
-	// Advertiser_ImplMinimalMdns.cpp:890-892 both emit RI only when
-	// the platform supplies it; go-fabric does the same.
+	// chip Advertiser_ImplMinimalMdns.cpp:890-892 at 043d5633 emits RI only
+	// when the platform supplies it; go-fabric does the same. matter.js
+	// emits none (CommissionableMdnsAdvertisement.ts:85-97 at effbe2151); it
+	// has the field for a discovered device (Scanner.ts:47).
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given
 	// operating-mode value per Matter §4.3.1.6.
@@ -831,7 +832,8 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	// VP (Vendor+Product) only when a vendor id is set: VendorID 0 is
 	// reserved/invalid, so "VP=0+0" is non-conformant. chip emits the
 	// vendor-only form when ProductID is absent and omits VP entirely when
-	// no vendor (Advertiser_ImplMinimalMdns.cpp AddCommonTxtEntries).
+	// no vendor (Advertiser_ImplMinimalMdns.cpp:836-850 at 043d5633,
+	// GetCommissioningTxtEntries).
 	if cfg.VendorID != 0 {
 		vp := strconv.FormatUint(uint64(cfg.VendorID), 10)
 		if cfg.ProductID != 0 {
@@ -852,9 +854,10 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	if cfg.PairingInstruction != "" {
 		txt = append(txt, TXTRecord{Key: "PI", Value: cfg.PairingInstruction})
 	}
-	// RI (Rotating Device Identifier) per Matter §4.3.1.10, matter.js
-	// Scanner.ts:47 `RI?: string` — emitted only when the platform
-	// supplies it. Absent on a non-RI bridge; present once a rotating
+	// RI (Rotating Device Identifier) per Matter §4.3.1.10 — emitted only
+	// when the platform supplies it, as chip does
+	// (Advertiser_ImplMinimalMdns.cpp:890-892 at 043d5633). Absent on a
+	// non-RI bridge; present once a rotating
 	// ID generator is wired.
 	if cfg.RotatingID != "" {
 		txt = append(txt, TXTRecord{Key: "RI", Value: cfg.RotatingID})

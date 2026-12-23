@@ -116,7 +116,7 @@ func (b *Bridge) setBLERunning(on bool) {
 // `commissioning.ble.aad` is set, BleAdvertisement.ts:35, :82), accepts one
 // central at a time — a second one that connects meanwhile is
 // disconnected, as matter.js's peripheral serves a single connection
-// (BlenoBleServer.ts:129-133) — and serves each central's BTP session
+// (BlenoBleServer.ts:144-145) — and serves each central's BTP session
 // through the receive path in delivery order, without MRP (the session is
 // reliable; matter.js Session.ts:368-370). A lost connection evicts the
 // sessions bound to it (matter.js Ble.ts:17-22, BleChannelClosedError).

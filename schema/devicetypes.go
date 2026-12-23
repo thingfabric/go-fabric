@@ -827,10 +827,11 @@ var deviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
 
 // deviceTypeMandatoryServerClusters maps every device-type ID to the server
 // clusters the Matter Device Library makes unconditionally mandatory for it
-// (conformance exactly M) — the set matter.js mounts by default for a device
-// type (its `requirements.server.mandatory`). A cluster whose conformance
-// carries a condition, a feature or a revision gate is absent: whether it
-// applies is the projection's decision, not the schema's.
+// (conformance exactly M), those of the type it derives from included.
+// matter.js's `requirements.server.mandatory` differs: it has the type's own
+// ones and the servers Base mandates for it, such as Binding. A cluster whose
+// conformance carries a condition, a feature or a revision gate is absent:
+// whether it applies is the projection's decision, not the schema's.
 //
 // Generated from parity/schema.json.
 var deviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{

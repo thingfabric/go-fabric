@@ -106,7 +106,7 @@ type typeModel struct {
 // matter.js places a component on an endpoint below the composite (DeviceTypeConformance.ts:596-613: only a
 // utility device type counts on the composing endpoint itself), and its
 // StandardDeviceTypeCorpusTest pins the missing components as "component
-// endpoints are the developer's to add" (:310, :328-358). Every component
+// endpoints are the developer's to add" (:307, :328-359). Every component
 // must be a committed device type, so the generated constructor can take
 // it. nil for any other device type.
 func compositeComponents(dt *deviceType, committedTypes map[string]bool) ([]string, error) {

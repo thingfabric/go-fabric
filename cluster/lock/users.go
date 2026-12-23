@@ -284,8 +284,10 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	if s.findUser(userIndex) == nil {
-		// CHIP clears a user that does not exist silently
-		// (DoorLockServer.ts:403-407).
+		// matter.js clears a user that does not exist without an error and
+		// without an event (DoorLockServer.ts:403-407 at effbe2151);
+		// connectedhomeip answers SUCCESS too, and reports LockUserChange
+		// (CodegenIntegration.cpp:626-635, :2170-2187 at 043d5633).
 		return nil
 	}
 	s.clearCredentialsForUserLocked(userIndex)

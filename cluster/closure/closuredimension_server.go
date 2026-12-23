@@ -57,7 +57,8 @@ import (
 //     LimitRange can step to a target still outside it (R2-P6-fsm-1587) —
 //     and put on no Resolution grid;
 //   - the host's handler runs before TargetState changes, and its error is
-//     FAILURE (:562, :663), as is a target TargetState refuses (:564,
+//     FAILURE (:562, :663) — here the status it names, if it names one —,
+//     as is a target TargetState refuses (:564,
 //     :666) — after the handler ran: a SetTarget Position the rounding
 //     takes above 100.00 % (a Resolution that does not divide 10000) and
 //     a Step target off the Resolution grid (a StepValue, a current

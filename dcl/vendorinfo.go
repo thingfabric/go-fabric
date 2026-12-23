@@ -94,7 +94,7 @@ func staticVendors() []VendorInfo {
 }
 
 // DefaultVendorUpdateInterval is the period of the vendor refresh —
-// matter.js's Days.one (DclVendorInfoService.ts:194-198).
+// matter.js's Days.one (DclVendorInfoService.ts:199-205).
 const DefaultVendorUpdateInterval = 24 * time.Hour
 
 // VendorInfoOptions configure a [VendorInfoService] — matter.js
@@ -352,7 +352,7 @@ func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.Ven
 	}, true, nil
 }
 
-// loadVendors is #loadVendors (DclVendorInfoService.ts:344-356).
+// loadVendors is #loadVendors (DclVendorInfoService.ts:344-352).
 func (s *VendorInfoService) loadVendors(ctx context.Context) error {
 	b, err := s.store.Load(ctx)
 	if err != nil {
@@ -397,7 +397,7 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 	return nil
 }
 
-// addStaticVendors is #addStaticVendors (DclVendorInfoService.ts:358-367): a static vendor only
+// addStaticVendors is #addStaticVendors (DclVendorInfoService.ts:358-364): a static vendor only
 // for an id no record names. The static vendors are never stored.
 func (s *VendorInfoService) addStaticVendors() {
 	s.mu.Lock()

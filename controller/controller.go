@@ -242,7 +242,7 @@ type Config struct {
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends: matter.js ownNetworkProfileId
 	// (NetworkServer.ts:244-248, "fast" by default, "thread" on a Thread
-	// node; applied at ServerNetworkRuntime.ts:405-406). "" is "fast"; a
+	// node; applied at ServerNetworkRuntime.ts:409-410). "" is "fast"; a
 	// name no profile has is [ErrConfiguration].
 	OwnNetworkProfile string
 	// TCP selects the controller's TCP roles ([TCPConfig]); the zero value
@@ -1186,7 +1186,8 @@ type BorderRouterConfig struct {
 // BorderRouters is the passive registry of the Thread border routers the
 // controller's DNS-SD cache sees (`_meshcop`, `_trel`), which
 // controller/topology classifies Thread neighbours by — matterjs-server's
-// controller keeps one always (NetworkTopologyService.ts:88-89 of
+// controller keeps one always
+// (packages/ws-controller/src/controller/MatterController.ts:315 of
 // matterjs-server at 0bd06f2). Nil when [BorderRouterConfig].Disabled;
 // the registry's methods are safe on nil (no entries, no events). Nil
 // once Close has begun.

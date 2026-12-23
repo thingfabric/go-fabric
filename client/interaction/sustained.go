@@ -54,7 +54,7 @@ const NoJitter float64 = -1
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
 // at effbe2151. matter.js sets that configuration per ClientInteraction
-// (ClientInteraction.ts:178, :1176), this module per request (review II,
+// (ClientInteraction.ts:178, :1177), this module per request (review II,
 // R3-api-3580, owner decision 566).
 func sustainRetries(asked clock.RetrySchedule) clock.RetrySchedule {
 	s := asked.WithDefaults(defaultSustainRetries)
@@ -105,7 +105,7 @@ func (s *Subscription) MaxEventNumber() (datatype.EventNumber, bool) {
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-364)
 // at effbe2151, the maxEventNumberChanged hook included: a failure of the
 // consumer is the subscriber's own, logged by #logLocalFailure's rule
-// (:345-347), and the report's events still count (:348-350).
+// (:344-348), and the report's events still count (:349-351).
 func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(context.Context, *Report) error) error {
 	if err := consumer(ctx, r); err != nil {
 		st.logLocalFailure("processing a report", err)
@@ -186,7 +186,7 @@ func (st *sustainedState) current() *Subscription {
 
 // Active reports whether a sustained subscription holds an established
 // underlying subscription — SustainedSubscription.active
-// (SustainedSubscription.ts:83-95); a plain subscription is active until
+// (SustainedSubscription.ts:91-96); a plain subscription is active until
 // closed.
 func (s *Subscription) Active() bool {
 	if s.sustained == nil {

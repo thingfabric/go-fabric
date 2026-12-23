@@ -222,7 +222,7 @@ var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selec
 // change events, served with a fault port: matter.js serves the three
 // optional attributes once they are enabled and emits each list's change
 // event from its $Changed reactor (GeneralDiagnosticsServer.ts:173-177,
-// :296-411 at effbe2151).
+// :300-412 at effbe2151).
 var (
 	gendiagFaultAttrs = []datatype.AttributeID{
 		gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults,

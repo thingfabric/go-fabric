@@ -1718,7 +1718,7 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(ctx context.Context, attrID 
 // ([specserver.RequestOf]) — what the bridge's definition decoder hands over
 // and what an in-process caller builds. Any other payload, a nil pointer
 // included, is INVALID_COMMAND: both fields are conformance M
-// (thermostat-cluster.element.ts:322-325), so no payload is not a no-op.
+// (thermostat-cluster.element.ts:343-344), so no payload is not a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil

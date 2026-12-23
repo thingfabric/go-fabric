@@ -21,7 +21,8 @@ type Limits struct {
 	// number of fabrics the node admits (Matter §11.18.5.3: 1 to 254); 0
 	// is 5, the facade's value before it was configurable. matter.js
 	// defaults it to 254 when unset (OperationalCredentialsServer.ts:
-	// 84-88 initialize), which cluster/core does too; the facade keeps 5.
+	// 86-90 at effbe2151, initialize), which cluster/core does too; the
+	// facade keeps 5.
 	SupportedFabrics uint8
 	// MaxPathsPerInvoke is the most commands one InvokeRequest may carry:
 	// the root BasicInformation advertises it, the PASE and CASE session
@@ -58,7 +59,7 @@ type Limits struct {
 	// MaxGroupsPerFabric is GroupKeyManagement's attribute of that name and
 	// the most groups one fabric may hold; a group beyond it is refused
 	// with ResourceExhausted. 0 is 22 (mattercore.DefaultMaxGroupsPerFabric,
-	// matter.js GroupKeyManagementServer.ts:713). Bound: the attribute's
+	// matter.js GroupKeyManagementServer.ts:789 at effbe2151). Bound: the attribute's
 	// uint16 range.
 	MaxGroupsPerFabric uint16
 	// MaxGroupKeysPerFabric is GroupKeyManagement's attribute of that name

@@ -22,7 +22,7 @@ import (
 // published services on the interface it arrived on. It mirrors matter.js
 // packages/protocol/src/mdns/InterfaceResponder.ts answer and #sendAnswer
 // (:247-396 at effbe2151) and MdnsServer.ts #handleMessage and
-// #prepareMessage (:111-128, :470-510):
+// #prepareMessage (:108-128, :516-558):
 //
 //   - a query for no name the responder owns is dropped before anything
 //     else, and an interface without records is not answered on;
@@ -46,7 +46,7 @@ import (
 //     response carries (sendable, :934-962);
 //   - a response that outgrows 1232 bytes is split, answers first and the
 //     additionals spilled after them (packages/general/src/net/dns-sd/
-//     MdnsSocket.ts:131-201, MAX_MDNS_MESSAGE_SIZE DnsCodec.ts:26).
+//     MdnsSocket.ts:175-248, MAX_MDNS_MESSAGE_SIZE DnsCodec.ts:26).
 
 const (
 	// maxMessageSize is the largest message the responder sends,
@@ -58,7 +58,7 @@ const (
 	dnsHeaderSize = 12
 	// recordCacheLifetime ends two things kept per interface: the addresses,
 	// which are then read anew, and, on an interface without use, its whole
-	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
+	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-41 at
 	// effbe2151, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 

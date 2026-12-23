@@ -9,7 +9,7 @@
 // (0x0099); both are built on a generated cluster definition (ADR 0013;
 // cluster/spec/deviceenergymanagement, cluster/spec/energyevse) and the
 // generated server ([specserver.Server]). matter.js's
-// DeviceEnergyManagementServer and EvseServer
+// DeviceEnergyManagementServer and EnergyEvseServer
 // (packages/node/src/behaviors/device-energy-management/,
 // packages/node/src/behaviors/energy-evse/) are empty subclasses of the
 // generated behaviors. The server is a port of connectedhomeip's
@@ -607,7 +607,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustRequest(ctx context.Context, f
 		return nil, err
 	}
 	// The cluster verifies the delegate's post-condition
-	// (DeviceEnergyManagementCluster.cpp:362-376).
+	// (DeviceEnergyManagementCluster.cpp:373-388).
 	want := powerAdjustReason(r.Cause)
 	if c := s.PowerAdjustmentCapability(); c == nil || c.Cause != want {
 		return nil, demConstraint("PowerAdjustmentCapability cause not updated")
@@ -1070,7 +1070,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 		}
 	}
 	// The overlap check adds in uint32, as chip's
-	// (DeviceEnergyManagementCluster.cpp:778-779): a start near 2^32 wraps
+	// (DeviceEnergyManagementCluster.cpp:790-791): a start near 2^32 wraps
 	// (R2-P6-wire-1617, kept as chip's).
 	for i := 1; i < len(r.Constraints); i++ {
 		prev, c := r.Constraints[i-1], r.Constraints[i]

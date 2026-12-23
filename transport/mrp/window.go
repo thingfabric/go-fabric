@@ -78,7 +78,7 @@ func NewWindow() *Window { return &Window{rollover: true, initialBitmap: 0} }
 // counter with the full bitmap — matter.js
 // MessageReceptionStateEncryptedWithoutRollover constructed with a
 // counter. A secure unicast session starts it at 0, as both references
-// do (matter.js packages/protocol/src/session/NodeSession.ts:124;
+// do (matter.js packages/protocol/src/session/NodeSession.ts:133;
 // connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50,
 // `SetCounter(Transport::PeerMessageCounter::kInitialSyncValue)`): the
 // peer's first counter, drawn well above 32, then clears the bitmap, so

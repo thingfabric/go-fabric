@@ -469,7 +469,7 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 	list = cloneTargets(list)
 	if w.request {
 		// The accessing fabric is the entries' fabric before the
-		// definition judges them (AttributeWriteResponse.ts:461-467).
+		// definition judges them (AttributeWriteResponse.ts:477-484).
 		for i := range list {
 			list[i].FabricIndex = w.fabric
 		}
@@ -491,9 +491,9 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 // writeSubject): the write replaces that fabric's entries only, each
 // stamped with the fabric index whatever it carried — matter.js injects
 // the session's fabric into every written struct
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:461-467)
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484)
 // — and a session without a fabric is refused with UNSUPPORTED_ACCESS
-// (:246-249). Without a request (a local writer) the list is replaced as
+// (:255-258). Without a request (a local writer) the list is replaced as
 // given.
 //
 // After the write commits, every [Binding.OnChange] observer is told the

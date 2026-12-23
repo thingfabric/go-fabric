@@ -47,7 +47,7 @@ type HeldConfig struct {
 	// two optional attributes start with; nil leaves the attribute out. The
 	// first, in tenths of a second, is the TransitionTime of a MoveToLevel that
 	// gives none, the second the Rate of a Move that gives none
-	// (LevelControlServer.ts:340, :395 at effbe2151); a controller may write
+	// (LevelControlServer.ts:395, :340 at effbe2151); a controller may write
 	// both, and neither is kept over a restart.
 	OnOffTransitionTime *uint16
 	DefaultMoveRate     *spec.Nullable[uint8]

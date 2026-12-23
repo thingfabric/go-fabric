@@ -130,7 +130,7 @@ type structure struct {
 // newStructure is a structure with its root endpoint (ClientStructure.ts:178-188
 // at effbe2151):
 // the node itself, installed, of the RootNode device type with an unknown
-// revision (ClientNode.ts:401-404).
+// revision (ClientNode.ts:447-450).
 func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 	s := &structure{
 		mu: mu, log: log, p: p,

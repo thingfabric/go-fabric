@@ -691,8 +691,8 @@ func NewCaseAdapter(cfg CaseConfig) *CaseAdapter {
 // transports stated: the SupportedTransports bitmap
 // ([sessionparams.TransportTCPClient], [sessionparams.TransportTCPServer])
 // and, when it names TCP, MaxTCPMessageSize — matter.js's fallback of
-// 64000 bytes unless the host passes its own bound (SessionParameters.ts:58-63,
-// :152). A node without TCP states the bitmap as 0 and no size, as matter.js
+// 64000 bytes unless the host passes its own bound (SessionParameters.ts:65-74,
+// :187). A node without TCP states the bitmap as 0 and no size, as matter.js
 // does ([sessionparams.Parameters.Encode]; review II, R2-P6-par-2905).
 func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
 	p := DefaultSessionParameters()
@@ -765,10 +765,12 @@ func (a *CaseAdapter) install(est *sigma.Established) (installed bool, err error
 // ProcessSigma1 hands the wire payload to [sigma.Responder.ProcessSigma1].
 // When the Sigma1 carries a valid resumptionId + initiatorResumeMic pair AND the
 // responder has a ResumptionStore wired, the fast Sigma2_Resume path is taken:
-// the reply uses opcode SCOpcodeSigma2Resume and the session is established
-// immediately — no Sigma3 is expected. Otherwise Full Sigma runs as before.
+// the reply uses opcode SCOpcodeSigma2Resume and the session is installed
+// at once — no Sigma3 is expected; with [CaseConfig.OnCompletion] it is
+// established by the initiator's Success. Otherwise Full Sigma runs.
 //
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#handleSigma1.
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:104-143
+// (#handleSigma1) and :157-229 (#resume).
 func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	res, err := a.processSigma1(payload)
 	return res.reply, err

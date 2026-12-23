@@ -160,7 +160,10 @@ type Manager struct {
 // applied, since §2.11 never puts it below the IdleModeDuration. Zero restores
 // the generic negotiation.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:305-315
-// at effbe2151 (#icdIdleMaxInterval) and chip's ReadHandler.
+// at effbe2151 (#icdIdleMaxInterval). chip rounds a floor above the
+// IdleModeDuration up to a multiple of it and caps the interval at the larger
+// of its own limit and the requested ceiling (src/app/ReadHandler.cpp:777-802
+// at 043d5633).
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }
 
 // SetEventSource wires the log the engine reads a subscription's owed
@@ -404,8 +407,9 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// blocks the change report. Reject early so callers can surface
 	// a SubscribeResponse.Status = CONSTRAINT_ERROR rather than silently
 	// delivering a subscription that never reports dirty changes.
-	// matter.js ref: packages/node/src/node/server/ServerSubscription.ts
-	// — cadence validation runs on negotiated values.
+	// The module's own: matter.js checks the requested values only
+	// (packages/node/src/node/server/InteractionServer.ts:723-728 at
+	// effbe2151).
 	if minFloor > maxCeil {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("%w: min=%d > max=%d (after clamp)", ErrCadenceInvertedAfterClamp, minFloor, maxCeil)
@@ -1079,7 +1083,8 @@ func (m *Manager) snapshot() []*Subscription {
 // it). matter.js builds the same record per subscription in
 // SubscriptionsServer (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:148-158
 // at effbe2151: subscriptionId, peerAddress, minIntervalFloor,
-// maxIntervalCeiling, attributeRequests, eventRequests, sendInterval),
+// maxIntervalCeiling, attributeRequests, eventRequests, sendInterval, and
+// isFabricFiltered and maxInterval, which this one leaves out),
 // keeps it in internal.subscriptions (:161) and persists it through
 // SubscriptionStore.save (:212).
 type Info struct {

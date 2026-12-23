@@ -359,7 +359,7 @@ var cameraPorts = map[string]portSet{
 		types: []string{
 			"// OfferArgs is a SolicitOffer or ProvideOffer the server validated",
 			"// (connectedhomeip Delegate::OfferRequestArgs and",
-			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:80-98):",
+			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:80-97):",
 			"// the session id the server allocated (or the re-offered session's),",
 			"// the stream usage, the streams after the server's checks and",
 			"// selection (nil: the kind was not requested), the ICE settings, the",

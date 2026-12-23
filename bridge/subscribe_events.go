@@ -132,7 +132,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// matter.js answers it with a standalone ack and drops it
 	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
-	// fresh server-initiated exchanges (ServerSubscription.ts:900).
+	// fresh server-initiated exchanges (ServerSubscription.ts:938).
 	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
 	if !sent {
 		return

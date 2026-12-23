@@ -177,7 +177,7 @@ func (f *demoFan) setPower(ctx context.Context, on bool) {
 }
 
 // followSettingsLocked sets the currents after a change: zero while the
-// fan is off (LoggingFanDelegate.cpp:247-249), else each non-null setting.
+// fan is off (LoggingFanDelegate.cpp:233-237), else each non-null setting.
 func (f *demoFan) followSettingsLocked() {
 	st := &f.state
 	if f.off {
@@ -561,11 +561,12 @@ func (p *demoPump) reportEvent(ctx context.Context, event datatype.EventID) erro
 // activated-carbon filter (HepaFilterMonitoring and
 // ActivatedCarbonFilterMonitoring, both optional for the device type). The
 // filters start where matter.js's all-clusters test app starts them
-// (support/chip-testing/src/cluster/TestHEPAFilterMonitoringServer.ts and
-// TestActivatedCarbonFilterMonitoringServer.ts): 20 % left, degrading
-// downwards, one replacement product; the HEPA filter with the Warning
-// feature in Warning, the carbon filter without it in Critical. Replacing a
-// filter (ResetCondition) brings it back to 100 % and Ok.
+// (support/chip-testing/src/AllClustersTestInstance.ts:614-626, :809-821 at
+// effbe2151): 20 % left, degrading downwards, one replacement product; the
+// HEPA filter with the Warning feature in Warning, the carbon filter without
+// it in Critical. Replacing a filter (ResetCondition) brings it back to 100 %
+// and Ok (support/chip-testing/src/cluster/TestHEPAFilterMonitoringServer.ts:17-20,
+// TestActivatedCarbonFilterMonitoringServer.ts:17-20).
 type demoAirPurifier struct {
 	*demoFan
 }

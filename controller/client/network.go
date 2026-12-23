@@ -758,7 +758,8 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // deliverEvent hands an event to the Event hook and stores its number as the
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
-// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
+// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151,
+// which ignores an event it does not know (:46-54, :143-159).
 func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing

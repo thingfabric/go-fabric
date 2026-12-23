@@ -39,8 +39,9 @@ func NewConn(s *Session, remote Addr) *Conn { return &Conn{s: s, remote: remote}
 func (c *Conn) Session() *Session { return c.s }
 
 // Send sends one Matter message. A message above [MaxMatterPayloadSize]
-// is refused, as matter.js's exchange layer refuses one above the
-// channel's maxPayloadSize.
+// is refused; matter.js's MessageChannel refuses one above the channel's
+// maxPayloadSize over TCP only, else it logs a warning and sends it
+// (packages/protocol/src/protocol/MessageChannel.ts:106-121 at effbe2151).
 func (c *Conn) Send(msg []byte) error {
 	if len(msg) > MaxMatterPayloadSize {
 		return &FlowError{Message: fmt.Sprintf("Matter message of %d bytes exceeds the BTP maximum of %d bytes", len(msg), MaxMatterPayloadSize)}

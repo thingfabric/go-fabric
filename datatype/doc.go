@@ -19,7 +19,8 @@
 // name is the matter.js name with the Go initialism (ClusterId becomes
 // ClusterID; EndpointNumber and FabricIndex keep theirs), and the Go width is
 // the width of that TLV schema, which connectedhomeip's
-// src/lib/core/DataModelTypes.h states alike. With a value of the wrong kind —
+// src/lib/core/DataModelTypes.h and its includes NodeId.h, GroupId.h and
+// CHIPVendorIdentifiers.hpp state alike. With a value of the wrong kind —
 // an attribute id where a command id belongs — the code does not compile,
 // where a plain number would give a wrong path on the wire.
 //

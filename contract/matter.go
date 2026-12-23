@@ -872,7 +872,7 @@ type ChangeNotifier interface {
 // Each change carries the attributes that moved and where the change came
 // from ([Change], [Origin]) — the session matter.js hands every change
 // observer with the new and the old value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1488-1491);
+// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708);
 // a server that cannot tell reports [OriginUnknown]. The ids are the
 // listener's own.
 //

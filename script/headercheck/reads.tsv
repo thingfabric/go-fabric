@@ -1445,7 +1445,7 @@ diagreport/classify_camera.go	f7b0b1d6cfc6	own	-	-	whole	-
 diagreport/classify_command.go	84d301244271	own	-	-	whole	-
 diagreport/classify_commissionee.go	4458336d8716	own	-	-	whole	-
 diagreport/classify_composition.go	cc41d5b02398	own	-	-	whole	-
-diagreport/classify_ota.go	62ba9cb5fecb	own	-	-	whole	-
+diagreport/classify_ota.go	eb736c378052	own	-	-	whole	-
 diagreport/classify_ota_test.go	121176d96fc4	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
 diagreport/classify_reachability.go	43a5afb43533	own	-	-	whole	-
 diagreport/classify_reachability_test.go	e059fa91684d	own	-	-	whole	-
@@ -1582,7 +1582,7 @@ examples/reference-bridge/fleet_servicearea.go	b47c335b26b4	mirrors behaviour	ma
 examples/reference-bridge/icd.go	89a678a69eae	mirrors behaviour	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	whole	-
 examples/reference-bridge/jointfabric.go	636df16cc368	mirrors behaviour	-	-	whole	-
 examples/reference-bridge/light_switch.go	9607e8f33647	parallel structure	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts	whole	-
-examples/reference-bridge/main.go	80accb3063ae	own	-	-	whole	-
+examples/reference-bridge/main.go	d3a2d751407a	own	-	-	whole	-
 examples/reference-bridge/media.go	a672af954698	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestAccountLoginServer.ts	whole	-
 examples/reference-bridge/messages.go	324d8ddcd1a4	mirrors behaviour	connectedhomeip	examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp	whole	-
 examples/reference-bridge/metrics.go	693d55bfb0f6	own	-	-	whole	-
@@ -1808,7 +1808,7 @@ internal/chiptool/gocert_app_test.go	973bf812fc26	ported test	matter.js	packages
 internal/chiptool/gocert_appliance_test.go	66071351158f	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
 internal/chiptool/gocert_br_test.go	5479bdbccfa7	ported test	matter.js	support/chip-testing/test/cert/TC-BR-4.test.ts	whole	-
 internal/chiptool/gocert_camera_test.go	7322526f1c58	mirrors behaviour	matter.js	support/chip-testing/test/cert/tc-webrtcr-support.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
-internal/chiptool/gocert_commissioning_test.go	7023ad08f687	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
+internal/chiptool/gocert_commissioning_test.go	2ecd2203c7ee	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
 internal/chiptool/gocert_dddut_test.go	7f783beee4f1	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
 internal/chiptool/gocert_icd_test.go	820de8098335	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
 internal/chiptool/gocert_light_test.go	6eaeec038ea8	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
@@ -2151,9 +2151,9 @@ script/clustergen/hosts_jointfabric.go	f634d5f18efa	mirrors behaviour	connectedh
 script/clustergen/hull.go	ac4312c9af84	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
-script/clustergen/ports_camera.go	38b6b4733272	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
-script/clustergen/ports_device.go	afaed8bf373f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
-script/clustergen/ports_jointfabric.go	d1a231d60211	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
+script/clustergen/ports_camera.go	7f4f8c8f2ea9	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
+script/clustergen/ports_device.go	60142761408f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
+script/clustergen/ports_jointfabric.go	0744991c8237	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	0315f7d0b6e8	mirrors behaviour	-	-	whole	-
 script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
@@ -2179,7 +2179,7 @@ script/devicegen/snapshot.go	bf213471bec9	mirrors behaviour	matter.js	packages/m
 script/docscheck/symbols_test.go	7afeb81c574c	own	-	-	whole	-
 script/fabricscopecheck/doc.go	ab55cd1b3f6e	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/FabricScopedDataHandler.ts	whole	-
 script/generate-level.sh	58a5c8a1a8e2	own	-	-	whole	-
-script/generate_matter_schema.go	a9b0f89a44a0	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
+script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-
 script/levelgen/leveltable/leveltable.go	24616493eb5b	own	-	-	whole	-
 script/levelgen/leveltable/leveltable_test.go	6c472b955c28	own	-	-	whole	-
@@ -2225,7 +2225,7 @@ script/surfacecheck/main.go	cc6138886f56	own	-	-	whole	-
 script/testparity/main.go	e35f72e1adc3	own	-	-	whole	-
 script/testparity/register.go	c077e44f23ad	own	-	-	whole	-
 script/testparity/register_test.go	3ed016405c0e	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
-script/testparity/render.go	f01a71d32ae6	own	-	-	whole	-
+script/testparity/render.go	c529b92c89a1	own	-	-	whole	-
 secure/aesccm/aesccm.go	fd36fb474ad5	own	-	-	whole	-
 secure/aesccm/ccm_parity_matterjs_test.go	7c3d16ed2c9b	ported test	matter.js	packages/general/test/crypto/aes/CcmTest.ts	passages	-
 secure/aesccm/doc.go	7c24a9de1fc9	own	-	-	whole	-

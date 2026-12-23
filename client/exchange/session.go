@@ -239,7 +239,8 @@ func (s *Session) Parameters() sessionparams.Parameters {
 }
 
 // ReportedParameters is what the peer reported in the handshake, nil when
-// it reported nothing — matter.js NodeSession reportedSessionParameters.
+// it reported nothing — matter.js
+// NodeSession.reportedParameters (NodeSession.ts:189-195).
 func (s *Session) ReportedParameters() *sessionparams.Parameters {
 	if s.reported == nil {
 		return nil
@@ -283,7 +284,7 @@ func (s *Session) SetTimingParameters(p sessionparams.Parameters) {
 func (s *Session) CaseAuthenticatedTags() []uint32 { return append([]uint32(nil), s.cats...) }
 
 // AttestationChallenge is the attestation challenge the session keys
-// yielded (the third 16 bytes of the key schedule; NodeSession.ts:88).
+// yielded (the third 16 bytes of the key schedule; NodeSession.ts:88-98).
 func (s *Session) AttestationChallenge() []byte {
 	return append([]byte(nil), s.attestationChallenge...)
 }
@@ -311,8 +312,8 @@ func (s *Session) CreatedAt() time.Time { return s.createdAt }
 
 // IsPeerActive reports whether the peer sent a message within its active
 // threshold — matter.js Session.ts:150-152. The unsecured session of an
-// initiator starts idle (UnsecuredSession.ts:30), a secure one active
-// (NodeSession.ts:119).
+// initiator starts idle (UnsecuredSession.ts:36), a secure one active
+// (NodeSession.ts:130).
 func (s *Session) IsPeerActive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -446,7 +447,7 @@ func (s *Session) IsPeerLost() bool {
 // Closing is closed once the session begins to close — [Session.Close],
 // [Manager.CloseSession], a peer loss or its outbound counter nearing
 // exhaustion ([Session.IsClosing]) — matter.js Session.closing
-// (Session.ts:70, emitted at :299), which a peer watches to drop the
+// (Session.ts:71, emitted at :311), which a peer watches to drop the
 // session (Peer.ts:169-174).
 func (s *Session) Closing() <-chan struct{} { return s.closing }
 
@@ -475,7 +476,7 @@ func (s *Session) markClosing() {
 // marked lost, the manager's PeerLost hook is called, every exchange on it
 // is aborted with cause, and it is closed without a CloseSession on the
 // wire. Mirrors matter.js NodeSession.ts:412-415 (handlePeerLoss) and
-// :438-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
+// :450-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
 // a session already closed or lost.
 func (s *Session) HandlePeerLoss(cause error) { s.handlePeerLoss(cause, nil) }
 
@@ -537,7 +538,7 @@ func (s *Session) closeIfDeferred() {
 	s.mu.Lock()
 	ready := s.deferredClose && len(s.exchanges) == 0
 	if ready {
-		// Cleared first, as NodeSession.ts:388 does: the CloseSession's own
+		// Cleared first, as NodeSession.ts:459 does: the CloseSession's own
 		// exchange ends before the session closes.
 		s.deferredClose = false
 	}

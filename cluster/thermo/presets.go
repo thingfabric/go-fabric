@@ -150,7 +150,7 @@ func (s *ThermostatServer) presetRules() presetRules {
 // keeps those apart (#presetsIn, ThermostatServer.ts:1818-1829); no list seen
 // here carries one. Preset by preset the handle is checked first, then
 // the scenario and whether its type takes a name, then the total and
-// per-scenario counts, then the duplicate name (:1897-1919), so an unknown
+// per-scenario counts, then the duplicate name (:1861-1927), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for a
 // full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool) error {

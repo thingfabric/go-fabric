@@ -441,7 +441,7 @@ type EventDataReader func(path ConcreteEventPath, el tlv.Element, dec *tlv.Decod
 // (7, optional) through eventReader) — TlvAttributeReport.ts,
 // TlvAttributeReportData.ts, TlvEventReport.ts, TlvEventData.ts. A nil
 // reader skips the values. The path's EnableTagCompression flag is kept on
-// the report for the client to resolve (InputChunk.ts:252-273).
+// the report for the client to resolve (InputChunk.ts:261-275).
 func UnmarshalReportDataTLV(dec *tlv.Decoder, valueReader AttributeValueReader, eventReader EventDataReader) (ReportData, error) {
 	if err := openStruct(dec, ErrInvalidReportData); err != nil {
 		return ReportData{}, err

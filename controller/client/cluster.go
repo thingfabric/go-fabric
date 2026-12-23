@@ -359,7 +359,7 @@ func (c *Cluster) Extra() (attrs []datatype.AttributeID, cmds []datatype.Command
 }
 
 // Version is the cluster's DataVersion; ok false is an unknown version
-// (DatasourceCache.ts:47-48).
+// (DatasourceCache.ts:87-88).
 func (c *Cluster) Version() (version datatype.DataVersion, ok bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

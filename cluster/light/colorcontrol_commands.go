@@ -46,7 +46,8 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	// command that fails afterwards keeps the scene with the rest of the
 	// state its rollback restores, as LevelControl's
 	// transitionAndInvalidate does (R2-P6-err-1404).
-	// matter.js invalidates where the command marks (ColorControlServer.ts:597), inside the command's
+	// matter.js invalidates in #invalidateScenes (ColorControlServer.ts:664,
+	// :792, :839, :1110, :1175 at effbe2151), inside the command's
 	// transaction, whose rollback (CommandInvokeResponse.ts:516) restores state, sceneValid included
 	// (ScenesManagementServer.ts:978; inferred, not run).
 	if s.endsScene {
@@ -757,8 +758,8 @@ func (s *ColorControlServer) stopColorLoop(ctx context.Context) error {
 // (ColorControlServer.ts:1294-1305 at effbe2151): the enhanced hue
 // starts at startHue and moves without end, one turn per ColorLoopTime
 // seconds, in the loop's direction. A ColorLoopTime of 0 turns once a
-// second, as connectedhomeip guards it ("loopTimeSec = (timeSec == 0) ?
-// 1u : timeSec", ColorControlCluster.cpp:913 at 043d5633); the attribute
+// second, as connectedhomeip guards it (loopTimeSec is 1 for a timeSec of
+// 0, ColorControlCluster.cpp:913 at 043d5633); the attribute
 // keeps reading 0. matter.js divides by `colorLoopTime`
 // (ColorControlServer.ts:1301 at effbe2151), an infinite rate the engine
 // takes as immediate and, without a target, drops — ColorLoopActive set

@@ -111,7 +111,7 @@ func (b *BorderRouter) Client() *Client { return b.c }
 func (b *BorderRouter) BorderRouterName(context.Context) string { return b.cfg.Name }
 
 // BorderAgentID implements [threadborderroutermanagement.BorderRouter]: /node/ba-id
-// (GetBorderAgentId, GenericThreadBorderRouterDelegate.cpp:79-99).
+// (GetBorderAgentId, GenericThreadBorderRouterDelegate.cpp:72-92).
 func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return b.c.BorderAgentID(ctx)
 }
@@ -166,12 +166,13 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 // then PUT /node/dataset/active, PUT /node/state "enable", and /node/state
 // is read every PollInterval until the role is attached — or ctx ends,
 // which the fail-safe's expiry does. The empty dataset clears the active
-// one, as chip attaches an empty dataset to clear it (:202-210). A PUT
+// one, as chip attaches an empty dataset to clear it
+// (GenericThreadBorderRouterDelegate.cpp:211-219). A PUT
 // the border router refuses with a 4xx wrote nothing and takes only this
 // activation off the uncommitted ones, ahead of chip (review II,
 // R4-fsm-4302, R5-fsm-5401; decision 545); a transport failure or a 5xx
 // leaves the revert owed, as chip leaves the flag on every error
-// (:136-140).
+// (GenericThreadBorderRouterDelegate.cpp:137-146).
 func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) error {
 	current, err := b.c.ActiveDataset(ctx)
 	if err != nil {
@@ -287,7 +288,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 		// /node/dataset/active (rest_web_server.cpp, RegisterGet/RegisterPut
 		// of OT_REST_RESOURCE_PATH_NODE_DATASET_ACTIVE) and answers DELETE
 		// with 405; matter.js's deleteActiveDataset (OtbrRestClient.ts:428-433)
-		// targets a firmware that had the route. chip's revert attaches an
+		// sends the same request. chip's revert attaches an
 		// empty dataset (GenericThreadBorderRouterDelegate.cpp:201-218), which
 		// REST cannot express, so the revert ends with the interface disabled
 		// and the dataset left in place.

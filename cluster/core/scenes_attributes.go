@@ -61,8 +61,8 @@ func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr
 // constraint's when it is a number, else the type's, less the one a
 // nullable number gives up for its null; a bound named by another attribute
 // ("minLevel to maxLevel") bounds nothing here, as in matter.js's schemas
-// (packages/types/src/tlv/TlvOfModel.ts:336-338, a bound that is no number
-// is none).
+// (packages/types/src/common/ModelBounds.ts:89-108, a bound that is no
+// number is none).
 func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
 	out := sceneAttr{id: a.ID, nullable: a.Quality.Nullable}
 	switch {
@@ -159,7 +159,9 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 // clusters the endpoint does not have are skipped, a repeated cluster
 // keeps its last set, an attribute that is not scene-able there or a pair
 // that does not carry exactly one value of the attribute's type rejects the
-// whole command (false → INVALID_COMMAND).
+// whole command (false → INVALID_COMMAND). A value that decodes to null is
+// stored as null here; matter.js rejects the command for it too
+// (ScenesManagementServer.ts:622-625 at effbe2151).
 func (s *ScenesManagement) decodeExtensionFieldSets(sets []scenesdef.ExtensionFieldSetStruct) ([]SceneClusterValues, bool) {
 	siblings := s.sceneSiblings()
 	var out []SceneClusterValues

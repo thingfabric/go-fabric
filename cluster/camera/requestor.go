@@ -46,7 +46,7 @@ type RequestorConfig struct {
 // host registered for the peer's fabric and node, tracks the sessions in
 // CurrentSessions, and hands the signalling to the [wrdef.RequestorPort].
 // This file ports parts of matter.js
-// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:26-48.
+// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:48-389.
 //
 // CurrentSessions is the host's to keep: [Requestor.UpsertSession],
 // [Requestor.RemoveSession]; only the peer's End and the removal of its
@@ -80,8 +80,8 @@ type Requestor struct {
 	// through the port call, End and MatterDropFabric hold it exclusively
 	// while they remove sessions, so the port never sees a signal for a
 	// session after its End (matter.js holds the behaviour lock from the lookup through the
-	// event, #lockSession WebRtcTransportRequestorServer.ts:317-318, and
-	// End removes under the same lock, :294-296). It is not pub: a port
+	// event, #lockSession WebRtcTransportRequestorServer.ts:316-317, and
+	// End removes under the same lock, :293-295). It is not pub: a port
 	// may call UpsertSession or RemoveSession from inside a signal. The
 	// lock order is deliver, pub, the spec server's, mu.
 	deliver sync.RWMutex
@@ -600,8 +600,8 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 // ([Requestor.awaitSession]). An unknown session is reported to the
 // port's [wrdef.RequestorRefusals] and answered NOT_FOUND. The caller holds
 // deliver shared. Mirrors matter.js WebRtcTransportRequestorServer.ts:305-336
-// (#lockSession and #sessionOrRefuse: the lookup after the wait :317-318,
-// :327, the refusal :328-335).
+// (#lockSession and #sessionOrRefuse: the lookup after the wait :316-317,
+// :326, the refusal :327-334).
 func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) (wrdef.WebRTCSessionStruct, error) {
 	r.mu.Lock()
 	idx := slices.IndexFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
@@ -618,8 +618,8 @@ func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, 
 
 // refuse reports a signal for an unknown session to the port's
 // [wrdef.RequestorRefusals] and returns its NOT_FOUND. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:328-335 (refused.emit :333; the
-// debug line's wait outcome :329-332 has no Go counterpart, see
+// WebRtcTransportRequestorServer.ts:327-334 (refused.emit :332; the
+// debug line's wait outcome :328-331 has no Go counterpart, see
 // notes/parity/by_design.md).
 func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) error {
 	if obs, ok := r.port.(wrdef.RequestorRefusals); ok {

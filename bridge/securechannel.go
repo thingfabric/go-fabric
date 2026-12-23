@@ -820,7 +820,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // guard ([Bridge.handshakeReplyUnacknowledged]) is reached over UDP only in
 // a residue — two waiting messages on one handshake, or two dispatches of
 // it that overlap — and never over TCP, where nothing is tracked
-// (bridge/reply.go:262-263). It is kept as the stated second line (owner
+// (bridge/reply.go:247-248, :274). It is kept as the stated second line (owner
 // decision 282): matter.js keeps the same guard although its receive rules
 // shield it the same way (packages/protocol/src/session/case/CaseServer.ts:84-88,
 // packages/protocol/src/session/pase/PaseServer.ts:215-218 at effbe2151),
@@ -1145,7 +1145,7 @@ func (b *Bridge) answerEstablished(m handshakeRequest, stage caseStage, res step
 // and since review II, phase 7 (decision 277) it does not here either: it
 // is refused on receive, so over UDP the guard is reached only in a residue
 // and over TCP never, nothing being tracked there (bridge/reply.go,
-// routeUsesMRP); it stays as matter.js's own guard stays (CaseServer.ts:84-88,
+// usesMRP); it stays as matter.js's own guard stays (CaseServer.ts:84-88,
 // PaseServer.ts:215-218; owner decision 282, [Bridge.endHandshakeUnreported]),
 // and matter.js goes on retransmitting a message whose send still waits for
 // its acknowledgement when its exchange is closed without a cause
@@ -1233,8 +1233,8 @@ func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *ha
 // pending reply throws a flow error before it reaches the CASE server,
 // and nothing answers it — the exchange manager catches the error and
 // logs it (ExchangeManager.ts:429-432, :547-558). matter.js throws before
-// it takes up the message's acknowledgement
-// (MessageExchange.ts:553-561); this module acknowledges it, as it
+// it registers the acknowledgement the message asks for
+// (MessageExchange.ts:566-574); this module acknowledges it, as it
 // acknowledges a Sigma3 or Sigma2_Resume no handshake takes (owner
 // decision 70).
 //

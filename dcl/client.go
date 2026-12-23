@@ -552,8 +552,8 @@ func (c *Client) fetchJSON(ctx context.Context, path string, out any) error {
 // and the strings of at most maxListingBytes: a misbehaving endpoint
 // costs bounded memory (W4-ctlint-10). matter.js reads the whole answer
 // (DclClient.ts:91-121, Github.ts:120-141) and follows next_key without a
-// bound (:62-89); the bounds sit far above the production ledger's
-// answers.
+// bound (DclClient.ts:62-89); the bounds sit far above the production
+// ledger's answers.
 const (
 	maxResponseBody = dclguard.MaxResponseBody
 	maxPages        = 1000

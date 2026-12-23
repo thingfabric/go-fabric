@@ -138,7 +138,7 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// A StatusResponse that opens an exchange — the peer speaks as the
 	// initiator and no exchange of ours waits for it — is no answer to
 	// anything: it is answered like any other unsupported opcode.
-	// matter.js InteractionMessenger.ts:347-419 has no case for it in the
+	// matter.js InteractionMessenger.ts:366-433 has no case for it in the
 	// request switch, so it reaches the default arm (InvalidAction).
 	if !waited && rx.proto.Initiator {
 		return b.rejectUnsupportedOpcode(rx)
@@ -185,7 +185,7 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 // instead of timing out. Mirrors
 // matter.js packages/protocol/src/interaction/InteractionMessenger.ts
 // :429-433 (the default arm throws StatusResponseError InvalidAction) and
-// :431-461 (sendStatus unless the session is a group session); chip
+// :472-474 (sendStatus unless the session is a group session); chip
 // src/app/InteractionModelEngine.cpp:1121-1125 ("Msg type %d not
 // supported", InvalidAction) and :1141 (StatusResponse::Send for a
 // non-group exchange). A responder-role message no exchange waits for,
@@ -239,8 +239,9 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	// into the context so fabric-scoped cluster servers
 	// (OperationalCredentials, AccessControl) can project their
 	// fabric-sensitive list attributes to the requesting fabric.
-	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
-	// OnlineContext.forFabricFilteredRead + fabricIndex.
+	// Mirrors matter.js InteractionServer.ts:306-326 at effbe2151, which
+	// hands isFabricFiltered and the exchange to the read's context
+	// (#prepareOnlineContext).
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07):
 	// readSubject.LocalNodeID.
@@ -800,7 +801,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	}
 	// All but the last chunk wait for the controller's StatusResponse
 	// before the next goes out, as for a chunked read (matter.js
-	// InteractionMessenger.ts sendInvokeResponse → waitForSuccess).
+	// InteractionMessenger.ts:954-975, sendInvokeResponseChunk → waitForSuccess).
 	leg := b.replyChunkLeg(ctx, "invoke", rx, im.OpcodeInvokeResponse)
 	for i, chunk := range chunks[:len(chunks)-1] {
 		if _, err := b.sendChunk(leg, i, chunk, im.ReportData{MoreChunkedMessages: true}, chunkWaitHere); err != nil {

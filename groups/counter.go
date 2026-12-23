@@ -61,7 +61,7 @@ var ErrNoCounterStore = errors.New("groups: the store cannot persist the group d
 // handed out, a new mark 1000 ahead is stored, so a restart — clean or not
 // — resumes above every value already sent. The same reserve-before-use
 // pattern keeps event numbers monotonic in this module
-// (im/eventlog.go:173, "Persist a fresh ceiling BEFORE handing the number
+// (im/eventlog.go:242, "Persist a fresh ceiling BEFORE handing the number
 // out").
 type dataCounter struct {
 	st     CounterStore

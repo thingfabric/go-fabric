@@ -249,7 +249,8 @@ func (listAppendWriteKey) ModuleRequestKey() {}
 // list with one element appended, and only that element is new. A server
 // that reports per-element changes (AccessControl's
 // AccessControlEntryChanged) reports just the appended one, as chip's list
-// append (AccessControlAttribute CreateEntry) does.
+// append does (src/app/clusters/access-control-server/access-control-cluster.cpp:151-160
+// at 043d5633, WriteAcl: CreateEntry).
 func WithListAppendWrite(ctx context.Context) context.Context {
 	return context.WithValue(ctx, listAppendWriteKey{}, true)
 }

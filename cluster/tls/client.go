@@ -145,7 +145,7 @@ var (
 
 // NewClientManagement builds a TlsClientManagement server with the
 // endpoints the store saved for cfg.Key. Mirrors chip's constructor
-// (TLSClientManagementCluster.cpp:53-63). The server installs itself as
+// (TLSClientManagementCluster.cpp:58-68). The server installs itself as
 // cfg.Certificates' dependency checker
 // ([CertificateLookup.SetDependencyChecker]); a refusal is the
 // constructor's error.

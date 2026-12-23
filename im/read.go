@@ -104,8 +104,9 @@ type ReadRequest struct {
 // write nothing for an empty list); Read.ts:75-89
 // sets every list that is not undefined, so an empty array its caller
 // passed, or one a selector with an empty attributes or events list
-// creates (:137-139, :179-181), is set — whether its encoder then writes
-// the empty list was not read. See notes/parity/by_design.md
+// creates (:137-139, :179-181), is set, and its encoder writes an empty
+// array (packages/types/src/tlv/TlvObject.ts:128-134, :143,
+// packages/types/src/tlv/TlvArray.ts:66-70). See notes/parity/by_design.md
 // BD-Matter-ReadRequest-EmptyListLeftOut.
 func (r ReadRequest) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
@@ -177,7 +178,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
-			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
+			// Mirrors chip src/app/ReadHandler.cpp:591 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
 				// Refused, not read as no filter: the report would hold
 				// events the client asked to leave out.
@@ -388,7 +389,7 @@ type AttributeReport struct {
 	HasDataVersion bool
 	// TagCompression is the received path's EnableTagCompression flag
 	// (TlvAttributePath.ts tag 0): the omitted path fields are the
-	// previous path's (InputChunk.ts:252-273). Set by
+	// previous path's (InputChunk.ts:261-275). Set by
 	// [UnmarshalReportDataTLV]; the encoder ignores it.
 	TagCompression bool
 	// FabricScope is the [ReadResult.FabricScope] the report was built
@@ -563,8 +564,9 @@ func (rep AttributeReport) failure() AttributeReport {
 // req.DataVersionFilters, if the cluster's current DataVersion matches
 // the cached version the controller sent, the cluster's attributes are
 // omitted from the report — the controller already has a fresh copy.
-// Matter §10.7.2.4 / mirrors matter.js InteractionServer.ts
-// startReadInteraction DataVersionFilter check.
+// Matter §10.7.2.4 / mirrors matter.js
+// packages/protocol/src/action/server/AttributeReadResponse.ts:69-85,
+// :366-386 at effbe2151 (process, readClusterForWildcard).
 //
 // ACL gate: when d implements [ACLChecker], every RESOLVED result is
 // authorized at its concrete (endpoint, cluster) using the resolved

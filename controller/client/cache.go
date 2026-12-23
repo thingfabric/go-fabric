@@ -53,7 +53,7 @@ type cache struct {
 	forgets uint64
 }
 
-// newCache is a cache seeded with stored values (DatasourceCache.ts:38-49).
+// newCache is a cache seeded with stored values (DatasourceCache.ts:78-89).
 func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID]spec.Node, version *datatype.DataVersion) *cache {
 	c := &cache{p: p, ep: ep, cluster: cluster, values: values, sizes: map[datatype.AttributeID]int{}, dirty: map[datatype.AttributeID]struct{}{}}
 	if c.values == nil {
@@ -69,7 +69,7 @@ func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.Cluster
 }
 
 // externalSet applies what the peer reported — DatasourceCache.externalSet
-// and #applyExternal (DatasourceCache.ts:161-235): a nil value deletes the
+// and its #settle and #apply (DatasourceCache.ts:161-235): a nil value deletes the
 // key (EndpointStore.ts:86-87), a version replaces the cluster's
 // (DatasourceCache.ts:191-194); buffered, the keys are marked dirty and the node's flusher
 // armed (DatasourceCache.ts:198-204), else the write of them is returned, for
@@ -229,8 +229,8 @@ type saveJob struct {
 }
 
 // save is the write of the keys and the version, none when they do not encode,
-// which is logged (DatasourceCache.ts:297-303). The caller holds the node's
-// lock.
+// which is logged (the persist of DatasourceCache.ts:206-213). The caller
+// holds the node's lock.
 func (c *cache) save(keys []datatype.AttributeID) []saveJob {
 	values, err := c.encode(keys)
 	if err != nil {

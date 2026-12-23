@@ -346,7 +346,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// enhancements, as matter.js sends it
 		// (packages/protocol/src/protocol/MessageExchange.ts:748 at
 		// effbe2151, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
-		// before it reached here (bridge/privacy.go maybeUnmaskPrivacy, as
+		// before it reached here (bridge/privacy.go refuseUnicastPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
 		// MessageCodec.ts:252-255).
 		Control:      requestHdr.Control,

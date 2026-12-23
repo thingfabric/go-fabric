@@ -331,7 +331,7 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // certification case expects (TC_EWATERHTR_2_2.py:196-197, :470-473:
 // "status SUCCESS(0x00) and no event sent"). With one, the host cancels
 // it; on success BoostState is Inactive and BoostEnded is emitted
-// (:272, :287).
+// (WaterHeaterDelegateImpl.cpp:272, :287).
 func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (_ any, err error) {
 	tx := s.srv.Begin(ctx)
 	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu

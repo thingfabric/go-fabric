@@ -10,7 +10,7 @@
 // WiFiNetworkManagementServer.ts:14 and packages/node/src/behaviors/
 // thread-network-directory/ThreadNetworkDirectoryServer.ts:14 at
 // effbe2151, `export class …Server extends …Behavior {}`), so the rules
-// here follow connectedhomeip at the harness image's CHIP commit 6170af84:
+// here follow connectedhomeip at the harness image's CHIP commit 043d5633:
 // src/app/clusters/wifi-network-management-server/
 // WiFiNetworkManagementCluster.cpp and src/app/clusters/
 // thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp, cited

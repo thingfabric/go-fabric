@@ -80,7 +80,7 @@ func selectWebRTCStreamFields(o offer, revision uint16, known bool) (offer, erro
 // resolve is the session's streams of the kind: a non-empty list verbatim;
 // a stated id; for a null id the one the camera answered; nil when the
 // request left the kind out. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionStreams.ts:24-39 at
+// packages/ws-controller/src/controller/webRtcSessionStreams.ts:20-46 at
 // 0bd06f2.
 func (s offeredStreams) resolve(answered *spec.Nullable[uint16]) []uint16 {
 	switch {
@@ -116,7 +116,7 @@ func (o offer) checksClock() bool {
 }
 
 // providerNodes is what the session layer needs from the camera nodes.
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:24-50
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:31-52
 // at 0bd06f2.
 type providerNodes interface {
 	// providerRevision is the provider's ClusterRevision, known false
@@ -151,7 +151,7 @@ type requestorTable interface {
 // provider, and the local requestor has to know each session before the camera
 // signals.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:79-278
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:89-278
 // at 0bd06f2.
 type providerSessions struct {
 	nodes       providerNodes
@@ -321,7 +321,7 @@ func (p *providerSessions) tracks(k sessionKey) bool {
 // knows the session. registered may be nil; it is told a new session's id and
 // returns the registration the entry belongs to, if there is one.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:181-233
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:181-238
 // at 0bd06f2.
 func (p *providerSessions) establish(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
 	revision, known, err := p.nodes.providerRevision(t)
@@ -374,7 +374,7 @@ func (p *providerSessions) offerWithClockRetry(ctx context.Context, t target, o 
 // isTrackableWebRTCSession guards the write of a WebRTCSessionStruct, which
 // cannot do without a stream usage and a stream.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:106-124
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:117-136
 // at 0bd06f2.
 func isTrackableWebRTCSession(usage *wpdef.StreamUsageEnum, video, audio []uint16) bool {
 	return usage != nil && (video != nil || audio != nil)
@@ -415,7 +415,7 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // newSession sends an offer that opens a session. After it either the
 // requestor holds the session or it is ended on the camera.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:271-317
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:277-321
 // at 0bd06f2.
 //
 // The session is registered at the response's arrival, on the receive path
@@ -597,7 +597,7 @@ func (a *arrivedSession) forget() bool {
 // requestor's entry is left as it is; a missing one is added if
 // trackableSession allows. Once the service's Close began it is [ErrClosed].
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:240-268
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:246-275
 // at 0bd06f2.
 func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offerAnswer, error) {
 	k := sessionKey{t, *o.live}
@@ -713,7 +713,7 @@ func (p *providerSessions) endSession(ctx context.Context, k sessionKey, reason 
 // removeTracked forgets a session after this side ended it; after an End from
 // the camera the requestor has done so itself.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:235-258
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:240-262
 // at 0bd06f2.
 func (p *providerSessions) removeTracked(k sessionKey) {
 	if s, ok := p.entry(k); ok {
@@ -735,7 +735,7 @@ func (p *providerSessions) removeTrackedOf(k sessionKey, life *lifecycle) {
 
 // abandon stops tracking a session this controller gave up and could not
 // end; the next batch end sweeps the endpoint. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:261-267
+// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:264-271
 // at 0bd06f2.
 func (p *providerSessions) abandon(k sessionKey) {
 	p.removeTracked(k)
@@ -745,7 +745,7 @@ func (p *providerSessions) abandon(k sessionKey) {
 }
 
 // nodeRemoved forgets a node and drops its requestor sessions. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:157-176
+// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:161-179
 // at 0bd06f2.
 func (p *providerSessions) nodeRemoved(nodeID datatype.NodeID) {
 	if p.watch != nil {

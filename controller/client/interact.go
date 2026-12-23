@@ -107,7 +107,7 @@ func (n *Node) holdICD(ctx context.Context) error {
 	return n.icd.hold(ctx)
 }
 
-// noteICDActive records the peer's answer (NodeSession.ts:278-283).
+// noteICDActive records the peer's answer (NodeSession.ts:367-372).
 func (n *Node) noteICDActive() {
 	if n.icd != nil {
 		n.icd.noteActive()
@@ -123,7 +123,8 @@ func (n *Node) noteICDActive() {
 // report is applied to the image before req.Updated sees it (:147-159),
 // its store writes and hooks on the node's job queue, off the report's
 // exchange (ClientStructure.ts:431-453); a sustained subscription's
-// re-subscriptions send the versions then current (:161-168) and the
+// re-subscriptions send the versions then current
+// (ClientNodeInteraction.ts:161-168) and the
 // event minimum past the highest event it delivered itself, the
 // request's own event filters until then (SustainedSubscription.ts:379-384).
 //

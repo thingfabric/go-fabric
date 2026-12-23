@@ -170,8 +170,9 @@ func (l *leases) dropLease(t target, lease *streamLease) {
 // forgetNode drops every lease of a node that left the fabric: they are
 // dead state, which a camera commissioned later under the same node id
 // would inherit as this controller's allocations (review II,
-// R2-P1-cam-a-02). Whether matterjs-server drops them was not read; this
-// is the module's own rule.
+// R2-P1-cam-a-02). matterjs-server forgets such a node's sessions only
+// (CameraStreamManager.ts:2297-2300 at 0bd06f2) and keeps its leases;
+// dropping them is the module's own rule.
 func (l *leases) forgetNode(nodeID datatype.NodeID) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

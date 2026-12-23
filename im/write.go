@@ -337,8 +337,7 @@ type WriteOutcome struct {
 // DataVersion mismatch check: mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
 // effbe2151 (the DataVersion check before the value is written), and chip
-// src/app/WriteHandler.cpp
-// AttributeAccessInterface DataVersion verification. When the caller
+// src/app/WriteHandler.cpp:817-825 at 043d5633 (CheckWriteAllowed). When the caller
 // supplies a DataVersion in an AttributeDataIB (0 included) and d implements
 // [DataVersionReader], the cluster's current version is queried; a mismatch
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
@@ -793,7 +792,7 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.S
 // DataVersion are judged at all: matter.js answers a path that does not
 // exist, an attribute that is not writable and a timed attribute outside a
 // timed interaction with their own statuses before it looks at either
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-257 —
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-264 —
 // existence, writable, write privilege, timed, then the accessing fabric and
 // the version), so the dispatcher's answer is left to those.
 // InteractionProtocolTest.ts:558-627 (WRITE_REQUEST: the read-only

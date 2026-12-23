@@ -448,7 +448,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	})
 	// Close is the peer-lost close: no CloseSession echo, subscription
 	// cascade through the manager's close hook (secure/operational
-	// Manager.Close, NodeSession.ts:408-417 handlePeerClose →
+	// Manager.Close, NodeSession.ts:406-415 handlePeerClose →
 	// initiateForceClose).
 	if err := reg.Close(sid); err != nil {
 		b.logger.Debug("matter.tcp.evict.miss",

@@ -141,7 +141,7 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 	counts := map[tdef.SystemModeEnum]int{}
 	for _, sc := range deepcopy.Each(list) {
 		// The schema's field sizes, which answer first on the wire
-		// (thermostat-cluster.element.ts:634-657); kept for the host's
+		// (thermostat-cluster.element.ts:621-624, :641); kept for the host's
 		// SetSchedules, which no schema check precedes with the same order.
 		if err := checkScheduleSizes(sc); err != nil {
 			return nil, err
@@ -277,11 +277,11 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 // CONSTRAINT_ERROR. Where two rules hit one transition the order is
 // ours (decision C-7, D11: no wire difference, every one answers
 // CONSTRAINT_ERROR). The feature a transition's SystemMode needs is
-// matter.js's SystemModeEnum value conformance (:2911-2915), here a rule
+// matter.js's SystemModeEnum value conformance (:2892-2896), here a rule
 // of its own with the same status; the empty list and a TransitionTime
-// beyond 1439 are the schema's (thermostat-cluster.element.ts:639-645,
-// :614-617), held here as well for the host's SetSchedules.
-func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check, in its order
+// beyond 1439 are the schema's (thermostat-cluster.element.ts:626-632,
+// :640), held here as well for the host's SetSchedules.
+func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check
 	constraint := func(i int, format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
 	}

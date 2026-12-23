@@ -198,7 +198,7 @@ var (
 )
 
 // NewEnergyEvse builds an EnergyEvse server. The attributes start as
-// chip's cluster starts them (EnergyEvseCluster.h:198-224): NotPluggedIn,
+// chip's cluster starts them (EnergyEvseCluster.h:207-235): NotPluggedIn,
 // Disabled, NoError, MinimumChargeCurrent 6000 mA, RandomizationDelayWindow
 // 600 s, every other number 0 and every nullable null.
 func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {

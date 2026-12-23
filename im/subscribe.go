@@ -58,7 +58,7 @@ var (
 //
 // Mirrors Matter Core Spec §10.6.6 EventFilterIB and matter.js
 // packages/types/src/protocol/types/TlvEventFilter.ts. chip
-// src/app/ReadHandler.cpp:598 ProcessEventFilters stores EventMin
+// src/app/ReadHandler.cpp:591 ProcessEventFilters stores EventMin
 // from EventFilterIB.EventMin and uses it to gate the event query.
 type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
@@ -216,7 +216,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
-			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
+			// Mirrors chip src/app/ReadHandler.cpp:591 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
 				return SubscribeRequest{}, fmt.Errorf("%w: EventFilters not array", ErrInvalidSubscribeRequest)
 			}

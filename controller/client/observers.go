@@ -19,7 +19,7 @@ import (
 // then the registry's, each in registration order, after the node's lock
 // is released and in the order the structure produced the events (the
 // events delivered at once, the structure events, Changed, then the
-// delayed events — ClientStructure.ts:375-379). A panic in an observer is
+// delayed events — ClientStructure.ts:503-512). A panic in an observer is
 // logged (matter.controller.client.hook_failed) and the others run
 // (ClientStructureEvents.ts:155-161).
 //
@@ -183,7 +183,7 @@ func (n *Node) OnClusterDeleted(fn func(ctx context.Context, ep *Endpoint, c *Cl
 }
 
 // OnChanged registers fn for every applied read or report
-// (ClientStructure.ts:166-168, :1550).
+// (ClientStructure.ts:168, :1828-1831).
 func (n *Node) OnChanged(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.changed, fn)
 }
@@ -218,7 +218,7 @@ func (n *Node) OnSubscriptionAlive(fn func(ctx context.Context)) (stop func()) {
 // payload. Only the default subscription while it is current, its
 // bootstrap read and the newly-commissioned read deliver here (and raise
 // the event cursor); a host's own Read or Subscribe returns its events in
-// its Report only (matter.js ClientStructure.ts:412,
+// its Report only (matter.js ClientStructure.ts:409-411, :426,
 // NetworkClient.ts:171-173). The event is in [Node.EventHistory] when fn
 // runs, so fn is the history's change notification.
 func (n *Node) OnEvent(fn func(ctx context.Context, e RecordedEvent)) (stop func()) {
@@ -235,7 +235,7 @@ func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 // OnDecommissioned registers fn for the node's removal from its fabric by
 // a [Registry], or the peer's leaving it — matter.js
 // lifecycle.decommissioned (node/NodeLifecycle.ts:105-110), emitted when
-// the peer address is cleared (CommissioningClient.ts:637-646) and on a
+// the peer address is cleared (CommissioningClient.ts:762-771) and on a
 // leave event (node/client/Peers.ts:884 at effbe2151). It runs before the
 // node is deleted (Peers.ts:883-890), with no lock of the registry held: fn may
 // call the registry. The node itself is on its way out: a fabric operation
@@ -271,7 +271,7 @@ func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 // the ConfigurationVersion of the node's BasicInformation (ep the root) or
 // of a bridged endpoint's BridgedDeviceBasicInformation — matter.js
 // lifecycle.configurationVersionChanged (node/client/Peers.ts:775,
-// :803-814). The first value the image takes is no change.
+// :822-832). The first value the image takes is no change.
 func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *Endpoint)) (stop func()) {
 	return own(&n.on.configurationVersionChanged, fn)
 }

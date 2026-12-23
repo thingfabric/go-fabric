@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12982,
+  "entry_points": 12979,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -38641,21 +38641,21 @@
       "identifier": "TestHandleReadRequest_ACL_CASEAllowed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 476
+      "line": 478
     },
     {
       "package": "im",
       "identifier": "TestHandleReadRequest_ACL_CASEDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 446
+      "line": 448
     },
     {
       "package": "im",
       "identifier": "TestHandleReadRequest_ACL_PASEBypass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 505
+      "line": 507
     },
     {
       "package": "im",
@@ -38725,7 +38725,7 @@
       "identifier": "TestIMACLFailsClosedWithoutFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 537
+      "line": 539
     },
     {
       "package": "im",
@@ -39334,7 +39334,7 @@
       "identifier": "TestReadParity_PerChunkStatusResponseWait",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 301
+      "line": 303
     },
     {
       "package": "im",
@@ -39684,7 +39684,7 @@
       "identifier": "TestValidateReadPaths_FullyConcrete_ReturnsSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 358
+      "line": 360
     },
     {
       "package": "im",
@@ -39705,28 +39705,28 @@
       "identifier": "TestValidateReadPaths_PureWildcard_ReturnsSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 372
+      "line": 374
     },
     {
       "package": "im",
       "identifier": "TestValidateReadPaths_WildcardCluster_ConcreteEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 344
+      "line": 346
     },
     {
       "package": "im",
       "identifier": "TestValidateReadPaths_WildcardCluster_GlobalAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 329
+      "line": 331
     },
     {
       "package": "im",
       "identifier": "TestValidateReadPaths_WildcardCluster_NonGlobalAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 314
+      "line": 316
     },
     {
       "package": "im",
@@ -39810,7 +39810,7 @@
       "identifier": "TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 361
+      "line": 363
     },
     {
       "package": "im",
@@ -39824,7 +39824,7 @@
       "identifier": "TestWriteParity_DataVersion_WildcardEndpoint_Ignored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 298
+      "line": 300
     },
     {
       "package": "im",
@@ -39845,56 +39845,56 @@
       "identifier": "TestWriteParity_Handler_VersionMatch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 105
+      "line": 106
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_Handler_VersionMismatch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 143
+      "line": 145
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_InvalidMessage_EmptyWriteRequest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 265
+      "line": 267
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_InvalidMessage_MalformedTLV",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 281
+      "line": 283
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_MoreChunkedMessages_DefaultFalse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 234
+      "line": 236
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_MoreChunkedMessages_Preserved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 205
+      "line": 207
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_SuppressResponse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 175
+      "line": 177
     },
     {
       "package": "im",
       "identifier": "TestWriteParity_WriteResponseMarshal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/write_parity_test.go",
-      "line": 402
+      "line": 404
     },
     {
       "package": "im",
@@ -50037,7 +50037,7 @@
       "identifier": "TestSession_AcksWhatArrivedWhileAnAckWasWritten",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/btp/session_ack_test.go",
-      "line": 68
+      "line": 69
     },
     {
       "package": "transport/btp",
@@ -50065,7 +50065,7 @@
       "identifier": "TestSession_RepeatedAckIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/btp/session_ack_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "transport/btp",

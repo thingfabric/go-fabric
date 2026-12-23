@@ -349,8 +349,9 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 // semantic is "no value"; passing the sentinel as a regular value would
 // cause the commissioner to interpret the field as null on read.
 //
-// Mirrors the boundary value documented in matter.js
-// packages/types/src/tlv/TlvNumber.ts (TlvInt8 nullable min sentinel).
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 — NullableSchema raises min to baseTypeMin+1 for nullable
+// signed types.
 func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 	if v == -128 {
 		return fmt.Errorf("%w: int8 sentinel −128 must be encoded as null, not as a value", ErrInt8NullableSentinel)
@@ -367,8 +368,8 @@ func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 // nullable-int16 sentinel (−32768 / 0x8000). See [Encoder.PutInt8Bounded]
 // for the encoding rationale.
 //
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt16
-// nullable sentinel.
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 (the nullable int16's min is -32767).
 func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 	if v == -32768 {
 		return fmt.Errorf("%w: int16 sentinel −32768 must be encoded as null", ErrInt16NullableSentinel)
@@ -385,8 +386,8 @@ func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 // nullable-int32 sentinel (−2147483648 / 0x80000000). See
 // [Encoder.PutInt8Bounded] for the encoding rationale.
 //
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt32
-// nullable sentinel.
+// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:45-52 at
+// effbe2151 (the nullable int32's min is -2147483647).
 func (e *Encoder) PutInt32Bounded(tag Tag, v int32) error {
 	if v == -2147483648 {
 		return fmt.Errorf("%w: int32 sentinel −2147483648 must be encoded as null", ErrInt32NullableSentinel)

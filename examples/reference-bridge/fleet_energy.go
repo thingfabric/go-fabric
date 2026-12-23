@@ -375,7 +375,8 @@ type demoMeter struct {
 	mu  sync.Mutex
 	srv *mtrid.Server
 	// saved holds the identification before the first test event; nil
-	// when none is pending (the app's mInstance, EventTriggers.cpp:32).
+	// when none is pending (the app's mInstance,
+	// MeterIdentificationEventTriggers.cpp:32).
 	saved      *mtrid.State
 	presetsIdx int
 }

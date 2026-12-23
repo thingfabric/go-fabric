@@ -148,8 +148,10 @@ func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 // dispatcher: a Groupcast auxiliary grant is then not honoured, so group
 // commands relying on it are dropped — fails closed, silently, since a
 // group message is never answered. Mirrors matter.js AccessControlServer
-// #applyFabricAcl installing `[...realAcl, ...auxiliary]` and
-// FabricAccessControl.auxiliaryFeatureEnabled.
+// #applyFabricAcl, which installs a fabric's real entries followed by its
+// auxiliary ones and sets FabricAccessControl.auxiliaryFeatureEnabled
+// (packages/node/src/behaviors/access-control/AccessControlServer.ts:463-473
+// at effbe2151).
 func (b *Bridge) AttachAuxiliaryACL(src endpoint.AuxiliaryACLLister) {
 	if b == nil {
 		return

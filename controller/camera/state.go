@@ -345,7 +345,7 @@ func snapshotPrivacyModes(p privacyState) []PrivacyMode {
 
 // deviceStatusOf is the Matter status a device answered a command with, ok
 // false for any other failure (a timeout, a local error). Mirrors
-// matterjs-server packages/ws-controller/src/camera/deviceStatus.ts:9-15 at
+// matterjs-server packages/ws-controller/src/camera/deviceStatus.ts:9-19 at
 // 0bd06f2.
 func deviceStatusOf(err error) (contract.Status, bool) {
 	var se *interaction.StatusError

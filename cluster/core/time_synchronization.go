@@ -221,7 +221,7 @@ func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.At
 		if v, ok := t.localTime(); ok {
 			return v, true
 		}
-		return nil, true // null without a DST list, as chip answers it (TimeSynchronizationCluster.cpp:309-317)
+		return nil, true // null without a DST list, as chip answers it (TimeSynchronizationCluster.cpp:309-312)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

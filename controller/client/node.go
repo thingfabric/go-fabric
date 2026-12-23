@@ -85,7 +85,7 @@ type Node struct {
 	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:100-133).
 	props  *Properties
 	frozen bool
-	// closing: Close began; events are dropped (ClientEventEmitter.ts:47-53).
+	// closing: Close began; events are dropped.
 	closing bool
 	// erased: Erase forgot the node, its store included. The record and
 	// the settings are saved no longer: a peer's descriptor save runs its
@@ -229,7 +229,7 @@ func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool
 // the store writes and the hooks run on the node's ordered job queue, so
 // the report's final StatusResponse waits for neither. Mirrors matter.js
 // ClientStructure.ts:417-439 (the deferred persist/emit queue, bounded at
-// :57, :469-471) and InteractionMessenger.ts:1020-1045 (the status sent
+// :57, :483-485) and InteractionMessenger.ts:1038-1075 (the status sent
 // once the consumer took the chunk) (W4-ctlim-04).
 func (n *Node) applyDeferred(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
 	n.applyWith(ctx, sc, r, emitEvents, true, in)
@@ -375,8 +375,8 @@ func (n *Node) pathLimits() (l peer.PathLimits) {
 // node, the caller's floor and ceiling (left, the node's default)
 // adjusted to its physical properties —
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:64-164), as ClientNodeInteraction.subscribe
-// applies it (ClientNodeInteraction.ts:129-133).
+// (PhysicalDeviceProperties.ts:64-177), as ClientNodeInteraction.subscribe
+// applies it (ClientNodeInteraction.ts:137-141).
 func (n *Node) IntervalBounds(floor, ceiling peer.Setting[time.Duration]) (minFloor, maxCeiling time.Duration) {
 	return intervalBounds(n.Properties(), floor, ceiling, n.rand, n.log)
 }
@@ -576,7 +576,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 // Stop takes the node offline: the default subscription closes and, when
 // it was reported subscribed, [Node.OnSubscriptionStatusChanged] gets
 // false, the peer's signals are released, the
-// properties freeze, the store is flushed (ClientCacheBuffer.ts:94-101)
+// properties freeze, the store is flushed (ClientCacheBuffer.ts:98-108)
 // and the connection state is recomputed. It waits, within ctx, for the
 // subscription to end and for the node's queued report jobs — their store
 // writes and hooks (the observers) — to drain, so a hook must not call it.
@@ -883,7 +883,7 @@ func (n *Node) ID() string { return n.cfg.ID }
 
 // bind sets the node's peer and interaction — a [Registry] binds a node
 // it created unbound once the node is commissioned
-// (CommissioningClient.ts:637-641, #bindPeer :810-839).
+// (CommissioningClient.ts:762-766, #bindPeer :810-839).
 func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 	n.mu.Lock()
 	defer n.mu.Unlock()

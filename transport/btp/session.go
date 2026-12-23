@@ -425,11 +425,11 @@ func (s *Session) WindowSize() int { return s.window.size }
 func (s *Session) Closed() <-chan struct{} { return s.closed }
 
 // OnStall gives a central's transport the chance to save a connection on which
-// the peer went silent right after the handshake. The usual cause is a segment
-// size it cannot take, so this is for sessions with more than the smallest. f
-// gets every message the peer has not acknowledged, in the order they were
-// sent, and the session is suspended: f may open another one on the
-// connection, or not. Without an f the session closes, as at any other timeout
+// the peer went silent right after the handshake. matter.js reports peripherals
+// that do so with large segments and names no cause (BtpSessionHandler.ts:73-74),
+// so this is for sessions with more than the smallest. f gets every message the
+// peer has not acknowledged, in the order they were sent, and the session is
+// suspended: f may open another one on the connection, or not. Without an f the session closes, as at any other timeout
 // (matter.js stalledAfterHandshake, BtpSessionHandler.ts:67-84).
 func (s *Session) OnStall(f func(replay [][]byte)) {
 	s.mu.Lock()

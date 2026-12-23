@@ -599,7 +599,7 @@ func powerSource(cfg *specserver.Config, features uint32, self func() (datatype.
 }
 
 // powerSourceDefaults fills what matter.js's PowerSourceServer.initialize
-// sets when the state leaves it unset (packages/node/src/behaviors/power-source/PowerSourceServer.ts:37-62
+// sets when the state leaves it unset (packages/node/src/behaviors/power-source/PowerSourceServer.ts:36-62
 // at effbe2151): Status Unspecified; Description "Mains power" with WIRED,
 // else "Battery power" with BAT; with BAT, BatChargeLevel Ok and
 // BatReplaceability Unspecified; with WIRED, WiredCurrentType AC.

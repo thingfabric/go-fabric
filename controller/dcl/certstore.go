@@ -55,7 +55,7 @@ func (c TestCertificates) or(byDefault bool) bool {
 
 // CertificateOptions configures a [CertificateStore] — the subset of
 // matter.js DclCertificateService.Options (DclCertificateService.ts:
-// 2016-2071) this port has.
+// 2131-2188) this port has.
 type CertificateOptions struct {
 	// Client asks the production ledger. With nil the store works from Store
 	// and AddCertificate alone, which is matter.js's offline
@@ -96,13 +96,14 @@ type CertificateOptions struct {
 	Logger *slog.Logger
 	// Revocations is revocation information from outside the DCL,
 	// installed before the first update as InstallRevocations does —
-	// matter.js's revocations option (DclCertificateService.ts:328-330).
+	// matter.js's revocations option (DclCertificateService.ts:336-338,
+	// :2175-2176).
 	Revocations []RevocationSetEntry
 }
 
 // CertificateMetadata is a stored certificate's record — matter.js
 // DclCertificateService.CertificateMetadata (DclCertificateService.ts:
-// 2094-2108).
+// 2208-2225).
 type CertificateMetadata struct {
 	Subject       string            `json:"subject,omitempty"`
 	SubjectAsText string            `json:"subjectAsText,omitempty"`
@@ -184,7 +185,7 @@ var _ attestation.PAAStore = (*CertificateStore)(nil)
 // OpenCertificateStore loads the stored trust store, runs the first update
 // and starts the periodic one — the service's construction
 // (DclCertificateService.ts:332-352). A failed update is logged, not
-// returned (update :952-972); a store that cannot be read is an error, one
+// returned (update :1062-1082); a store that cannot be read is an error, one
 // whose content does not parse is logged and read as empty. The first
 // update runs on ctx: it fetches up to maxRootsPerUpdate roots and
 // maxGitHubFilesPerUpdate files (1024 each), one request of at most
@@ -481,7 +482,8 @@ type GetOrFetchCertificateOptions struct {
 // [ErrCertificateNotFound] is an answer — neither has it, or the trust
 // policy filters it out; any other error is a failed fetch or the end of
 // ctx. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:755-800 (getOrFetchCertificate).
+// DclCertificateService.ts:755-800 (getOrFetchCertificate), which logs
+// a failed fetch and answers undefined.
 func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, error) {
 	id := normalizeKeyID(skid)
 	if m, ok := s.Certificate(id, o.GetCertificateOptions); ok {

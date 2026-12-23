@@ -610,7 +610,7 @@ func (s *Server) Host() Host {
 // node's entries have no list id, so the datastore reads the list,
 // edits one entry in by its value and writes the list back; the
 // delegate's writes of one binding and of one ACL entry
-// (JointFabricDatastore.h:337-391 at 043d5633) have no counterpart
+// (JointFabricDatastore.h:336-342, :370-376 at 043d5633) have no counterpart
 // here. A fetched entry needs no list id and goes back as fetched.
 //
 // An error is recorded on the entry as CommitFailed: the FailureCode is
@@ -643,7 +643,8 @@ type DatastoreSync interface {
 // DatastoreStore persists the datastore's tables as one settings
 // record under the device's StableKey; the node's store
 // (node.Node.Store) is one. Without one the tables stay in memory, as
-// connectedhomeip keeps them (JointFabricDatastore.h:885-893 at
+// connectedhomeip keeps all but the node list, which it stores
+// (JointFabricDatastore.h:884-893, JointFabricDatastore.cpp:216-227 at
 // 043d5633).
 //
 // Every method takes the context of the server's work that calls it,

@@ -29,7 +29,7 @@ import (
 type ErrorHandler func(err error) (delay time.Duration, replace bool, fatal error)
 
 // Context is what a [Set] works with — matter.js PeerSetContext
-// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:677-681): its
+// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:693-697): its
 // collaborators only; the set's and its peers' events are observed with
 // the On… registrations (observer.go). Exchanges, Names and Fabrics are
 // required.
@@ -216,10 +216,11 @@ func (s *Set) Size() int {
 var ErrNoFabric = errors.New("peer: no fabric")
 
 // AddKnownPeer adds the peer d describes, or updates the known peer: its
-// operational address and CATs replace the peer's when d gives them, its
+// operational address replaces the peer's when d gives one, its
 // discovery data fills only what the peer does not know, its reported
 // session parameters only when the peer has none. Mirrors matter.js
-// PeerSet.addKnownPeer (PeerSet.ts:306-338).
+// PeerSet.addKnownPeer (PeerSet.ts:306-338) but for the CATs it replaces
+// too, which a Descriptor does not hold.
 func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 	d.OperationalAddress = located(d.OperationalAddress)
 	if p := s.Get(d.Address); p != nil {

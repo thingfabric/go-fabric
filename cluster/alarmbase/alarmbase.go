@@ -30,10 +30,11 @@
 //     emits nothing (AlarmBaseCluster.cpp:73-81, DishwasherAlarmCluster.cpp:25-37,
 //     RefrigeratorAlarmCluster.cpp:25-37);
 //   - Reset: alarms not a subset of Supported answer INVALID_COMMAND, a
-//     host refusal FAILURE; otherwise the alarms are cleared from State,
+//     host refusal FAILURE (here the status the error names, if it names
+//     one: [Delegate]); otherwise the alarms are cleared from State,
 //     latch or not (HandleReset, AlarmBaseCluster.cpp:162-175, ResetLatchedAlarms, :84-91);
 //   - ModifyEnabledAlarms: a mask not a subset of Supported answers
-//     INVALID_COMMAND, a host refusal FAILURE; otherwise the mask is set as
+//     INVALID_COMMAND, a host refusal as for Reset; otherwise the mask is set as
 //     SetMask sets it (HandleModifyEnabledAlarms :177-190);
 //   - the initial Mask is set before the initial State
 //     (dishwasher-alarm-server/CodegenIntegration.cpp:158-167).

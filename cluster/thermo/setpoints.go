@@ -26,7 +26,7 @@ import (
 // Ported from matter.js packages/node/src/behaviors/thermostat/
 // ThermostatServer.ts — #reconcileSetpoints and its helpers
 // (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
-// #setpointsValid), themselves ports of chip's FixUserLimits /
+// #setpointViolation), themselves ports of chip's FixUserLimits /
 // FixUserLimitDeadband / FixRange.
 type setpointState struct {
 	heat, cool modeSetpoints

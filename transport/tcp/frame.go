@@ -43,7 +43,7 @@ var (
 )
 
 // encodeFrame prefixes msg with its 4-byte little-endian length; msg may
-// carry maxPayloadSize bytes. Mirrors TcpChannel.ts:110-127 send at
+// carry maxPayloadSize bytes. Mirrors TcpChannel.ts:110-126 send at
 // effbe2151.
 func encodeFrame(msg []byte, maxPayloadSize int) ([]byte, error) {
 	if len(msg) > maxPayloadSize {

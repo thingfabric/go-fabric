@@ -118,9 +118,9 @@ const CrossDeviceStagger = time.Second
 // most maxRaceUnwinding ended attempts still run while they unwind. The
 // count is the module's bound on the
 // handshakes of honest peers awaiting an acknowledgement at one moment:
-// the device side's unsecuredEntryLimit (bridge/outbound_reliable.go:301)
+// the device side's unsecuredEntryLimit (bridge/outbound_reliable.go:550)
 // and the controller's inboundUnsecuredAckWaitLimit
-// (client/exchange/manager.go:1120). matter.js starts every candidate's
+// (client/exchange/manager.go:1268). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
 // the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151;
 // review II, owner decision 55, R2-P3-ctl-lan-06, R2-P3-ble-01).

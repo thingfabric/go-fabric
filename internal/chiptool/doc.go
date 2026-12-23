@@ -120,7 +120,7 @@
 //
 // # The Go-TH leg
 //
-// matter.js automated 68 certification cases in
+// matter.js has 121 certification cases at effbe2151 in
 // support/chip-testing/test/cert/TC-*.test.ts, and in most of them its own
 // controller is the DUT and a device app the TH
 // (support/chip-testing/README.md:114-120): the controller halves of the

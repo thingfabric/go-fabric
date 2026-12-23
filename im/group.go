@@ -285,7 +285,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		}
 		groupAuthorize := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 			// A group write skips an attribute a chunked write holds
-			// (matter.js AttributeWriteResponse.ts:355-358).
+			// (matter.js AttributeWriteResponse.ts:362-365).
 			if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
 				return contract.StatusBusy
 			}

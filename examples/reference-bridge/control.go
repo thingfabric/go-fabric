@@ -246,11 +246,14 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 	case "SimulateSwitchIdle":
 		return f.button.simulateIdle(ctx)
 	case "LongPress":
-		// CHIP's smoke-co-alarm app: a long press of the test button starts
-		// the self-test (TC-SMOKECO-2.4 step 37).
+		// The self-test started at the device (TC-SMOKECO-2.4 step 37), by
+		// the daemon's choice on LongPress: CHIP's all-clusters app takes
+		// that name for its switch (AllClustersCommandDelegate.cpp:443-447
+		// at 043d5633).
 		return f.smoke.pressTestButton(ctx)
 	case "SetUnmounted":
-		// CHIP's smoke-co-alarm app (TC-SMOKECO-2.7).
+		// CHIP's all-clusters app (AllClustersCommandDelegate.cpp:644-658 at
+		// 043d5633; TC-SMOKECO-2.7).
 		if cmd.Unmounted == nil {
 			return errors.New("SetUnmounted needs Unmounted")
 		}
@@ -498,8 +501,11 @@ func (f *fleet) ovenOperation(ctx context.Context, cmd pipeCommand) error {
 	return fmt.Errorf("OperationalStateChange operation %q: %w", cmd.Operation, errUnknownPipeCommand)
 }
 
-// rvcErrors maps the rvc-app's ErrorEvent names to ErrorStateEnum values
-// (CHIP examples/rvc-app, RvcAppCommandDelegate).
+// rvcErrors maps CHIP's ErrorEvent names to ErrorStateEnum values
+// (SimulatedRoboticVacuumCleaner::HandleErrorEvent, examples/all-devices-app/
+// all-devices-common/device/types/robotic-vacuum-cleaner/impl/
+// SimulatedRoboticVacuumCleaner.cpp:888-935 at 043d5633); NoError is the
+// daemon's own.
 var rvcErrors = map[string]rvcopdef.ErrorStateEnum{
 	"NoError":                   rvcopdef.ErrorStateNoError,
 	"UnableToStartOrResume":     rvcopdef.ErrorStateUnableToStartOrResume,
@@ -560,8 +566,10 @@ func (f *fleet) HandleTestEventTrigger(ctx context.Context, trigger uint64) erro
 }
 
 // testEventTrigger is the daemon's GeneralDiagnostics TestEventTrigger
-// handler. It mirrors what CHIP's smoke-co-alarm app does for each trigger
-// (HandleSmokeCOTestEventTrigger): set one condition, or clear it.
+// handler. It mirrors what CHIP's all-clusters app does for each trigger
+// (HandleSmokeCOTestEventTrigger, examples/all-clusters-app/
+// all-clusters-common/src/smco-stub.cpp:78 at 043d5633): set one condition,
+// or clear it.
 func (f *fleet) testEventTrigger(ctx context.Context, trigger uint64) error { //nolint:gocyclo,cyclop,funlen // a flat dispatch table: one case per trigger
 	set := func(change func(*smokedef.State)) error {
 		f.smoke.update(ctx, change)

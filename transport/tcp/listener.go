@@ -259,7 +259,7 @@ func (l *Listener) Conns() int {
 // the ordering contract); onClose, when non-nil, runs once per
 // accepted connection after it closed — the disconnect notification
 // matter.js's ExchangeManager subscribes to for session eviction
-// (TcpTransport.ts:216-223, ExchangeManager.ts:679-688). It is safe to
+// (TcpTransport.ts:216-223, ExchangeManager.ts:674-683). It is safe to
 // call Serve at most once.
 //
 // An accept that fails for any reason other than the listener's close —

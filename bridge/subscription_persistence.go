@@ -19,9 +19,11 @@ import (
 
 // SubscriptionStore is the durable home of the subscriptions of the
 // bridge's CASE sessions, so they can be re-established under their old
-// SubscriptionId after a restart (docs/adr/0008). It mirrors the persisted
-// `subscriptions` state of matter.js SubscriptionsServer
-// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts).
+// SubscriptionId after a restart (docs/adr/0008). It mirrors matter.js's
+// SubscriptionStore, in which SubscriptionsServer keeps each peer's
+// subscriptions
+// (packages/node/src/behavior/system/subscriptions/SubscriptionStore.ts:16-46,
+// SubscriptionsServer.ts:206-213 at effbe2151).
 //
 // The payload is the bridge's encoding of one subscription
 // ([subscription.MarshalPeerSubscription]) and is opaque to the store; the

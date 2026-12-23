@@ -20,7 +20,7 @@ import (
 const UnknownDeviceType datatype.DeviceTypeID = math.MaxUint32
 
 // rootNodeDeviceType is the RootNode device type the image's endpoint 0
-// starts with (ClientNode.ts:401-404 over Node.CommonRootEndpoint,
+// starts with (ClientNode.ts:447-450 over Node.CommonRootEndpoint,
 // packages/node/src/endpoints/root.ts:314-319).
 const rootNodeDeviceType datatype.DeviceTypeID = 0x0016
 

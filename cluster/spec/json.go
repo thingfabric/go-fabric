@@ -55,6 +55,8 @@ import (
 //     a string an octet string with "hex:", a number with "u:", "s:", "f:"
 //     or "d:", otherwise a character string; a whole number is unsigned
 //     when not negative, signed otherwise; any other number a double.
+//     chip-tool does so within 32 bits only (jsoncpp's isUInt and isInt,
+//     CustomArgument.h:95-108) and writes a larger whole number as a double.
 //
 // Decoding writes the same forms: integers as numbers, octet strings as
 // "hex:…", structs as objects keyed by the camelCase field name (a field
@@ -339,8 +341,9 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 		key, val, ok := memberOf(m, f)
 		if !ok {
 			// A fabric-scoped struct's FabricIndex (254) is the server's to
-			// set on a write; chip-tool's encoder leaves it out then
-			// (CustomArgument.h:292-294 — kIsFabricScoped).
+			// set on a write; connectedhomeip's EncodeForWrite leaves it out
+			// (zzz_generated/app-common/clusters/AccessControl/Structs.ipp:106-109,
+			// :133-136 at 043d5633).
 			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
 				return Node{}, jsonErr(path, "no %s; its key is %q", f.Name, camel(f.Name))
 			}

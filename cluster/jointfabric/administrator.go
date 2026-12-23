@@ -67,7 +67,7 @@ type AdministratorConfig struct {
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
 	// connectedhomeip whose GetDelegate has none
-	// (joint-fabric-administrator-server.cpp:470, :728 at 043d5633).
+	// (joint-fabric-administrator-server.cpp:470, :709 at 043d5633).
 	Port jfadef.AdministratorPort
 	// Reach reads the announcing commissioner; without one
 	// AnnounceJointFabricAdministrator fails.

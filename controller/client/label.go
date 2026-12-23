@@ -117,9 +117,10 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // SubscriptionAlive — matter.js CommissioningController.updateFabricLabel
 // (packages/matter.js/src/CommissioningController.ts:998-1045 at
 // effbe2151): the fabric's setLabel (MatterController.ts:798-800), then
-// validateAndUpdateFabricLabel for each connected node (:953-992), an
-// offline node updated on its next connection. matter.js returns after
-// the first connected node it updated (:1008-1010); every connected node
+// validateAndUpdateFabricLabel for each connected node
+// (CommissioningController.ts:953-992), an offline node updated on its next
+// connection. matter.js returns after the first connected node it updated
+// (CommissioningController.ts:1008-1010); every connected node
 // gets the label here. A label longer than 32 bytes (UTF-8) is
 // commissioner.ErrLabel; the error of each node it could not update is
 // joined into the returned error, a refusal of the name

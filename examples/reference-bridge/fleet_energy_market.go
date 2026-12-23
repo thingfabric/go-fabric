@@ -158,7 +158,7 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // device builds the ElectricalEnergyTariff: CommodityPrice in GBP with 5
 // decimal points (AppInit, commodity-price/src/CommodityPriceDelegate.cpp:
 // 38, :56-60; kCurrencyGBP = 826, src/app/clusters/commodity-price-server/
-// commodity-price-server/CodegenIntegration.h:43), ElectricalGridConditions with local generation
+// CodegenIntegration.h:43), ElectricalGridConditions with local generation
 // available (AppInit, electrical-grid-conditions/src/
 // ElectricalGridConditionsDelegate.cpp:41-46), and CommodityTariff on the
 // test clock — the kit's server syncs itself every 30 s, the app's
