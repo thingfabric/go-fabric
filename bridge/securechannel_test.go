@@ -666,11 +666,11 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
 		// Resolve but Sigma3 never came).
 		provider.mu.Lock()
-		provider.entries[onExchange(datatype.ExchangeID(exch))] = &caseEntry{adapter: nil, lastTouched: time.Now().Add(-10 * time.Minute)}
+		provider.entries[onExchange(datatype.ExchangeID(exch))] = &caseEntry{adapter: NewCaseAdapter(CaseConfig{}), lastTouched: time.Now().Add(-10 * time.Minute)}
 		provider.mu.Unlock()
 
 		// Trigger the reaper with an immediate TTL (1 ms).
-		provider.reapLocked(time.Millisecond)
+		provider.reap(time.Millisecond)
 
 		// The onEvict callback must have been called → sigma1Replied pruned.
 		b.mu.RLock()

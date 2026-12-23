@@ -379,7 +379,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 			t.Fatalf("after the retransmission: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
 		}
 		clk.Advance(2 * time.Second)
-		c.provider.reapLocked(ttl)
+		c.provider.reap(ttl)
 		if got := c.provider.Active(); got != 0 {
 			t.Fatalf("the provider holds %d adapters one TTL after the handshake, want 0", got)
 		}
