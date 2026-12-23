@@ -201,7 +201,7 @@ func TestOTAProvider_UpdateAvailable(t *testing.T) {
 	}
 	r2 := f.query(t, 7, bdxQuery())
 	if r2.Status != provdef.StatusUpdateAvailable || bytes.Equal(*r2.UpdateToken, *r.UpdateToken) {
-		t.Fatal("a second query without a running transfer is a fresh update (OtaSoftwareUpdateProviderServer.ts:194-196)")
+		t.Fatal("a second query without a running transfer is a fresh update (OtaSoftwareUpdateProviderServer.ts:189-195)")
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,8 +36,8 @@ func (c dialCentral) Connect(ctx context.Context, _ ble.Peripheral) (ble.Connect
 //
 // In matter.js opening the channel is part of the attempt
 // (ControllerCommissioner.ts:459-466 at effbe2151). A connection that fails,
-// a radio that refuses it included, is tried three times and is a BleError
-// then (NobleBleChannel.ts:152-160, :294), without a BLE interface the
+// a radio that refuses it included, is tried three times, as ble.Dial does, and
+// is a BleError then (NobleBleChannel.ts:152-160, NobleBleChannel.ts:294), without a BLE interface the
 // attempt ends with PairRetransmissionLimitReachedError at once; either way
 // commission rejects with PeerCommunicationError
 // (ControllerCommissioner.ts:419-427). An abort is an AbortedError
@@ -82,9 +83,13 @@ func TestPairBLEDialFailureClass(t *testing.T) {
 	t.Run("the radio refuses the connection", func(t *testing.T) {
 		t.Parallel()
 		refused := errors.New("bletest: adapter off")
-		r, err := pair(t, func(context.Context, context.CancelFunc) error { return refused }, nil)
+		var attempts atomic.Int32
+		r, err := pair(t, func(context.Context, context.CancelFunc) error { attempts.Add(1); return refused }, nil)
 		if !unreached(err) || !errors.Is(err, refused) {
 			t.Fatalf("Pair: %v, want a PeerCommunicationError around the radio's error", err)
+		}
+		if n := attempts.Load(); n != 3 {
+			t.Errorf("%d connections tried, want 3", n)
 		}
 		cands := r.Pairing.Discovery.Candidates
 		if len(cands) == 0 || cands[0].Error == nil || !slices.Contains(cands[0].Error.Kinds, diagreport.KindPASEUnreachable) {

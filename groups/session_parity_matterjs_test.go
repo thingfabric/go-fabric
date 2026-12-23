@@ -304,8 +304,8 @@ func secureSessionDatagram(t *testing.T, st *memStore, groupID datatype.GroupID)
 }
 
 // secureSessionAddTwin is addTwinFabric (SecureSessionTest.ts:588-610 at
-// effbe2151): fabric 2 is a copy of fabric 1, keys included, so a session id
-// has a candidate in each.
+// effbe2151): fabric 2 is a copy of fabric 1 with a fabric id of its own,
+// keys included, so a session id has a candidate in each.
 func secureSessionAddTwin(t *testing.T, m *Manager, st *memStore) {
 	t.Helper()
 	st.mu.Lock()

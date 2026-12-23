@@ -98,7 +98,7 @@ var gencommTCAttrs = []datatype.AttributeID{
 }
 
 // acceptanceLocked is the acceptance in force: a tentative one over the
-// committed one (DefaultTermsAndConditionsProvider::GetAcceptance GeneralCommissioningCluster.cpp:167-189).
+// committed one (DefaultTermsAndConditionsProvider::GetAcceptance DefaultTermsAndConditionsProvider.cpp:167-189).
 func (g *GeneralCommissioning) acceptanceLocked() *termsAcceptance {
 	if g.tcTemporal != nil {
 		return g.tcTemporal
@@ -108,7 +108,7 @@ func (g *GeneralCommissioning) acceptanceLocked() *termsAcceptance {
 
 // acknowledgementsRequiredLocked is TCAcknowledgementsRequired: no
 // acceptance, or one that does not satisfy the requirement
-// (GetAcknowledgementsRequired GeneralCommissioningCluster.cpp:192-217).
+// (GetAcknowledgementsRequired DefaultTermsAndConditionsProvider.cpp:192-217).
 func (g *GeneralCommissioning) acknowledgementsRequiredLocked() bool {
 	acc := g.acceptanceLocked()
 	return acc == nil || !acc.satisfies(*g.tc)
@@ -254,7 +254,7 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 
 // revertTermsLocked drops a tentative acceptance the expired fail-safe
 // window set (RevertAcceptance DefaultTermsAndConditionsProvider.cpp:243-246; only after a
-// SetTCAcknowledgements of that window, DefaultTermsAndConditionsProvider.cpp:149-157). It reports whether the
+// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157). It reports whether the
 // attributes moved.
 func (g *GeneralCommissioning) revertTermsLocked() bool {
 	touched := g.tcTouched
@@ -305,7 +305,7 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 
 // restoreTermsAcceptance reads the committed acceptance from the server's
 // store ([GeneralCommissioningConfig.Settings]) — what a restart comes back
-// with (DefaultTermsAndConditionsStorageDelegate::Get GeneralCommissioningCluster.cpp:63-115). A missing
+// with (DefaultTermsAndConditionsStorageDelegate::Get DefaultTermsAndConditionsProvider.cpp:63-115). A missing
 // or empty value is no acceptance; a malformed one is an error.
 func (g *GeneralCommissioning) restoreTermsAcceptance(ctx context.Context) error {
 	g.mu.Lock()
