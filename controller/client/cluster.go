@@ -45,11 +45,11 @@ type Cluster struct {
 	in shapeInput
 	// current is the shape the structure built and keeps (the cluster's
 	// behavior), nil until there is one or after a definition change reset
-	// it (:632-659); pending is one built for an installed endpoint, which
-	// the next structural change applies (pendingBehavior); injected is the
-	// shape the endpoint exposes (endpoint.behaviors.supported).
+	// it; pending is one built for an installed endpoint, which the next
+	// structural change applies (pendingBehavior); injected is the shape the
+	// endpoint exposes (endpoint.behaviors.supported).
 	current, pending, injected *shape
-	// pendingDelete: the peer's ServerList dropped the cluster (:922-934).
+	// pendingDelete: the peer's ServerList dropped the cluster.
 	pendingDelete bool
 }
 
@@ -300,17 +300,14 @@ func (c *Cluster) GeneratedCommands() []datatype.CommandID {
 	return nil
 }
 
-// Supports reports whether the peer supports the attribute: a global
-// attribute always (PeerBehavior.ts:488-492); any other when the peer
-// lists it — the support override of maybeOverrideSupport (:478-507),
-// which for a named or unknown cluster the lists alone decide (:484-486)
-// — and, for a cluster of the model, its conformance under the peer's
-// features and revision allows it: an element the peer implements
-// although its conformance deprecates it counts as optional
-// (supportOverrideOf, :381-397), a disallowed one or one its features
-// exclude before a trailing "D" stays out (PeerBehaviorTest "omits a
-// disallowed attribute the peer reports", "omits an attribute the peer
-// reports whose conformance before a trailing deprecation excludes it").
+// Supports reports whether the peer supports the attribute. A global
+// attribute always is. Of any other the peer's list decides, and in a cluster
+// of the model its conformance too, taken with the peer's features and
+// revision: listed though deprecated it is optional, disallowed or excluded
+// by the features it is not there at all. Mirrors matter.js
+// packages/node/src/node/client/PeerBehavior.ts:386-397 and
+// PeerBehavior.ts:478-507 at effbe2151; the cases are in
+// PeerBehaviorTest.ts:275-351.
 func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 	if isGlobal(attr) {
 		return true
@@ -327,8 +324,8 @@ func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 		return true
 	}
 	ctx := peerContext{FeatureContext: spec.Context(c.def, s.featureMap), revision: c.Revision()}
-	return a.Conformance.Applicability(ctx) != spec.ApplicabilityNone ||
-		a.Conformance.ApplicabilityDeprecatedOptional(ctx) != spec.ApplicabilityNone
+	return a.Conformance.Applicability(ctx) != schema.ApplicabilityNone ||
+		a.Conformance.ApplicabilityDeprecatedOptional(ctx) != schema.ApplicabilityNone
 }
 
 // peerContext is a cluster definition's conformance context under the
@@ -336,7 +333,7 @@ func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 // judged against it, PeerBehaviorTest "judges a revision-conformant
 // element against the revision the peer sent").
 type peerContext struct {
-	spec.FeatureContext
+	schema.FeatureContext
 	revision uint16
 }
 

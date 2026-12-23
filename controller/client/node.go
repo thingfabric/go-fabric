@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -81,15 +83,10 @@ type Node struct {
 	// the disabled mark is set; a Start in that window is refused.
 	disabling int
 	connState ConnectionState
-	// pendingStates are the connection-state transitions whose
-	// ConnectionStateChanged hook has not run yet, in transition order;
-	// draining marks the one recompute that delivers them. In matter.js a
-	// transition and its emit are one synchronous step
-	// (ClientNodeLifecycle.ts:104-110); here the hook runs with mu
-	// released, so the queue keeps the order and a hook that re-enters the
-	// node cannot deadlock.
-	pendingStates []ConnectionState
-	draining      bool
+	// states carries the ConnectionStateChanged announcements, one added
+	// with each transition under mu: they are told in the order the state
+	// moved, and an observer may call the node.
+	states outbox.Queue
 	// props are the physical properties, nil until computed after a change;
 	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:100-133).
 	props  *Properties
@@ -103,23 +100,25 @@ type Node struct {
 	// land after the erase and bring the node back into the store (the
 	// TestRegistryDecommission flake, brief CG §3).
 	erased bool
-	// newlyCommissioned is Internal.isNewlyCommissioned (NetworkClient.ts:570-576).
+	// newlyCommissioned makes the next start read the node first
+	// (NetworkClient.ts:570-576).
 	newlyCommissioned bool
-	// sub is the default subscription, activeSubscription (:380-382).
-	sub *Subscription
-	// subOwner names the default subscription being established or held —
-	// matter.js internal.subscriptionOwner (NetworkClient.ts:165-167,
-	// :207, :245): its callbacks and event emits act only while it is
-	// current, so a replaced or ended one never acts for its successor.
-	subOwner *subscriptionOwner
-	// subReported is the subscription status last announced for the
-	// current default subscription — subscriptionActive as
-	// #endDefaultSubscription reads it (NetworkClient.ts:243-252 at effbe2151).
-	subReported bool
-	// subLatched is the last ActiveChanged of the current owner's
-	// subscription before adoption, announced at adoption
-	// (adoptDefaultSubscription); reset wherever subOwner is cleared.
-	subLatched bool
+	// noInitialRead leaves out the read a newly commissioned node starts
+	// with ([CommissionOptions].NoInitialRead).
+	noInitialRead bool
+	// boundPeer is the remote node and ia the interaction with it, nil while
+	// the node is not commissioned ([Node.bind]). Without a peer the
+	// connection state follows the subscription alone (NetworkClient.ts:223).
+	boundPeer *peer.Peer
+	ia        *interaction.Interaction
+	// defaultSub is the default subscription being established or held, nil
+	// for none — matter.js internal.subscriptionOwner and
+	// activeSubscription (NetworkClient.ts:165-167, :207, :245, :380-382).
+	defaultSub *defaultSub
+	// statuses carries the announcements of the default subscription's
+	// status, each added under mu with the change it tells: they are told
+	// in the order the status changed, whichever goroutine changed it.
+	statuses outbox.Queue
 	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151.
 	likelyOffline bool
 	seeded        bool
@@ -130,20 +129,8 @@ type Node struct {
 	stopObserve     func()
 	warned          map[[2]uint64]bool
 	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
-	// adoptAnnouncing is a test seam: adoptDefaultSubscription calls it
-	// once it adopted a subscription whose ActiveChanged latched true,
-	// before it announces it.
-	adoptAnnouncing func()
-	// subOwnerLocking is a test seam: lockSubOwner calls it before it
-	// takes a current owner's announce lock.
-	subOwnerLocking func()
-	// requestObserver is a test seam: it sees each subscription request the
-	// node hands to the interaction.
-	requestObserver func(SubscribeRequest)
-	// subscribeInterceptor is a test seam: it runs each subscription
-	// request in place of the interaction's Subscribe, which subscribe
-	// performs (matter.js ClientSubscribeTest's interceptSubscribe).
-	subscribeInterceptor func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
+	// requests sends the node's subscriptions and its RemoveFabric.
+	requests requests
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
 	// storedICD its stored registration until the registry built it.
 	icd       *ICDClient
@@ -168,7 +155,16 @@ type Node struct {
 // effbe2151), synchronous; here nothing is installed but the image. An
 // uncommissioned node is built unbound and bound when it is commissioned.
 func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
-	n := &Node{base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	n := unloadedNode(ctx, cfg)
+	if err := n.load(ctx); err != nil {
+		return nil, err
+	}
+	return n, nil
+}
+
+// unloadedNode is the node cfg describes, its store not read yet.
+func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
+	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
 	}
@@ -191,36 +187,31 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 	if cfg.owner != nil {
 		io = cfg.owner.storeIO()
 	}
-	n.persist = &persister{store: n.store, io: io, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, image: &n.mu}
+	n.persist = &persister{store: n.store, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, writes: storeWrites{io: io, inflight: inflight.Of(n.clock)}, image: &n.mu}
+	return n
+}
+
+// load reads the node's image and entries from the store and tells its
+// observers what the image installs.
+func (n *Node) load(ctx context.Context) error {
+	cfg := &n.cfg
 	stored, err := n.store.Load(ctx, cfg.ID)
 	if err != nil {
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	if err := n.loadEntries(ctx); err != nil {
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
-	}
-	if cfg.observe != nil {
-		cfg.observe(n)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	n.s = newStructure(&n.mu, n.log, n.persist)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	if err := n.s.loadCache(stored); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
-	changed := false
-	if cfg.AutoSubscribe && !n.settings.autoSubscribe {
-		n.settings.autoSubscribe, changed = true, true
-	}
-	if cfg.DefaultSubscription != nil {
-		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
-	}
-	if changed {
-		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	}
+	_ = n.persist.writes.drain(ctx) // what the load dropped from the store; a failure is logged
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
 	n.deliver(n.values(), n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.backfillFabricIndexOnPeer()                     //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	return n, nil
+	return nil
 }
 
 // applyIn applies a report of an interaction that started in the epoch
@@ -296,7 +287,7 @@ func (n *Node) deliverApplied(ctx context.Context, em []emission, live, icdChang
 	n.backfillFabricIndexOnPeer() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	// IcdManagementClient.operatingMode$Changed (IcdClient.ts:118-123).
 	if n.icd != nil && icdChanged {
-		n.icd.onOperatingModeChanged()
+		n.icd.onOperatingModeChanged() //nolint:contextcheck // the ICD client works under its own lifetime, not this report's
 	}
 	for _, ep := range changed {
 		fire(ctx, n, "configuration_version_changed", &n.on.configurationVersionChanged, &n.all.configurationVersionChanged, ep)
@@ -456,17 +447,26 @@ func (n *Node) loadEntries(ctx context.Context) error {
 	return nil
 }
 
-// saveSettingsLocked persists the settings; a store error is returned as
-// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
-func (n *Node) saveSettingsLocked() error {
+// saveSettingsLocked adds the write of the settings; settingsSaved is its
+// outcome. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveSettingsLocked() *storeWrite {
 	if n.erased {
 		return nil
 	}
 	values, err := n.settings.encode()
-	if err == nil {
-		err = n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
-	}
 	if err != nil {
+		return notStored(err)
+	}
+	return n.persist.writes.add(func(io context.Context) error {
+		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
+	})
+}
+
+// settingsSaved waits within ctx for w, a write of the settings; one that
+// failed, or whose end ctx did not see, is [ErrNotPersisted]. The caller
+// holds no lock of the node.
+func (n *Node) settingsSaved(ctx context.Context, w *storeWrite) error {
+	if err := w.wait(ctx); err != nil {
 		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
 	}
 	return nil
@@ -548,7 +548,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	n.mu.Unlock()
 	n.persist.restart() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	if n.icd != nil {
-		// The peer coming online is proof it is awake (IcdClient.ts:156-158).
+		// A started node counts as heard from (IcdClient.ts:156-158).
 		n.icd.noteActive()
 	}
 	stop := n.observePeer() //nolint:contextcheck // the observation outlives Start's ctx; Stop ends it
@@ -585,13 +585,11 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 // flush and returns nil once the stop is complete. Erase and the
 // registry's delete stop first and do nothing after a Stop that failed.
 func (n *Node) Stop(ctx context.Context) error {
-	// The owner's announce lock serialises the end's announcement after the
-	// subscription's own (lockSubOwner); it is released before Stop waits.
-	owner := n.lockSubOwner()
+	n.mu.Lock()
 	n.started = false
 	n.labelReconciled = false
-	sub, stop, wasActive := n.sub, n.stopObserve, n.subReported
-	n.sub, n.stopObserve, n.subOwner, n.subReported, n.subLatched = nil, nil, nil, false, false
+	sub, stop := n.takeDefaultSubLocked(ctx), n.stopObserve
+	n.stopObserve = nil
 	if !n.frozen {
 		n.propertiesLocked()
 		n.frozen = true
@@ -610,17 +608,14 @@ func (n *Node) Stop(ctx context.Context) error {
 	// cancelWithMutex closes the interaction
 	// (packages/node/src/node/ClientNode.ts:326-335), and through
 	// #endDefaultSubscription when the behaviour is disposed still reported
-	// active (NetworkClient.ts:469-471, :243-251). Here Stop clears the owner
+	// active (NetworkClient.ts:469-471, :243-251). Here Stop clears the default
 	// first, so the subscription's own ActiveChanged(false) says nothing and
 	// Stop announces it itself (review II, R2-P6-fsm-2350).
-	if wasActive {
-		n.announceSubscriptionStatus(ctx, false, nil) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	}
-	owner.unlockAnnounce()
+	told := n.tellStatuses()
 	// The flush timer stops before anything is waited for: no path out of
 	// Stop leaves it armed (review II, R2-P0-rv-C03).
 	n.persist.halt()
-	var err error
+	err := until(ctx, told)
 	if sub != nil {
 		sub.Close()
 		select {
@@ -639,8 +634,10 @@ func (n *Node) Stop(ctx context.Context) error {
 		n.recompute()       //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 		return werr
 	}
-	n.persist.stop() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.recompute()    //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
+	if serr := n.persist.stop(ctx); serr != nil {
+		err = serr
+	}
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
 
@@ -713,9 +710,10 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return nil
 	}
 	n.settings.autoSubscribe = on
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	started := n.started && !n.closing
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	if !started {
 		return perr
 	}
@@ -735,16 +733,15 @@ func (n *Node) AutoSubscribe() bool {
 // Disable takes the node offline and keeps it so, persisted —
 // ClientNode.disable (ClientNode.ts:274-288 at effbe2151).
 //
-// As there, the node is marked disabled, and the mark saved, only after it
-// is stopped (:283-286). While the stop is under way the node is
-// disabling: a Start that runs then — the registry's AutoStart, a host's
-// Start on another goroutine, a hook — is refused with [ErrDisabled]
-// instead of bringing back online a node that ends up persisted as
-// disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
-// finds the node not yet disabled and returns without starting it
-// (:295-302), so the node ends disabled. A Stop that fails returns its
-// error and leaves the node enabled as before. A mark that could not be
-// saved leaves the node disabled and returns [ErrNotPersisted].
+// The mark is set and saved once the node is stopped. While the stop is under
+// way the node is disabling: a Start that runs then — the registry's
+// AutoStart, a host's Start on another goroutine, a hook — is refused with
+// [ErrDisabled] instead of bringing back online a node that ends up persisted
+// as disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
+// finds the node not yet disabled and returns without starting it, so the
+// node ends disabled. A Stop that fails returns its error and leaves the node
+// enabled as before. A mark that could not be saved leaves the node disabled
+// and returns [ErrNotPersisted].
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
@@ -770,8 +767,9 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	n.disabling--
 	n.settings.disabled = true
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return perr
 }
@@ -787,8 +785,9 @@ func (n *Node) Enable(ctx context.Context) error {
 		return nil
 	}
 	n.settings.disabled = false
-	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	w := n.saveSettingsLocked()
 	n.mu.Unlock()
+	perr := n.settingsSaved(ctx, w)
 	return errors.Join(n.Start(ctx), perr)
 }
 
@@ -832,14 +831,28 @@ func (n *Node) Erase(ctx context.Context) error {
 	n.props = nil
 	n.frozen = false
 	n.erased = true
+	// The rows go behind every write added before, and no write is added
+	// after: the node is erased. An erase whose turn comes after ctx ended
+	// is not begun.
+	erase := n.persist.writes.add(func(context.Context) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return n.store.EraseNode(ctx, n.cfg.ID)
+	})
 	n.mu.Unlock()
-	// The store is the host's (SQLite in the reference controller): it is
-	// erased with the node's lock released (ADR 0026 P6).
 	n.events.clear()
-	if err := n.store.EraseNode(ctx, n.cfg.ID); err != nil {
+	if err := erase.wait(ctx); err != nil {
 		return fmt.Errorf("client: erase node %s from the store: %w", n.cfg.ID, err)
 	}
 	return nil
+}
+
+// isErased reports that [Node.Erase] forgot the image and the record.
+func (n *Node) isErased() bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.erased
 }
 
 // ConnectionState is the node's connection state
@@ -859,7 +872,7 @@ func (n *Node) ID() string { return n.cfg.ID }
 func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.cfg.Peer, n.cfg.Interaction = p, ia
+	n.boundPeer, n.ia = p, ia
 }
 
 // interaction is the node's interaction; [ErrNotCommissioned] while the
@@ -867,10 +880,10 @@ func (n *Node) bind(p *peer.Peer, ia *interaction.Interaction) {
 func (n *Node) interaction() (*interaction.Interaction, error) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	if n.cfg.Interaction == nil {
+	if n.ia == nil {
 		return nil, ErrNotCommissioned
 	}
-	return n.cfg.Interaction, nil
+	return n.ia, nil
 }
 
 // values is the context of the node's observers when no host operation
@@ -891,5 +904,5 @@ func (n *Node) values() context.Context {
 func (n *Node) peer() *peer.Peer {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.cfg.Peer
+	return n.boundPeer
 }

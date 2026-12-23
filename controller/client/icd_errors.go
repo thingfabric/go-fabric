@@ -33,8 +33,8 @@ type ICDMultiAdminError struct {
 }
 
 func (e *ICDMultiAdminError) Error() string {
-	return fmt.Sprintf("client: ICD registration refused: peer has %d administrator fabrics from other vendors; "+
-		"register with AllowMultiAdmin or add their vendor ids to IgnoredVendors", len(e.AdminVendorIDs))
+	return fmt.Sprintf("client: no ICD registration beside %d administrators of other vendors: "+
+		"allow it with AllowMultiAdmin, or name their vendor ids in IgnoredVendors", len(e.AdminVendorIDs))
 }
 
 // Unwrap makes the error an [ErrICDOperation], as matter.js's is an
@@ -73,7 +73,7 @@ type ICDPeerAsleepError struct {
 }
 
 func (e *ICDPeerAsleepError) Error() string {
-	return fmt.Sprintf("client: LIT ICD peer %s did not wake within %v", peerAddressString(e.Peer), e.Timeout)
+	return fmt.Sprintf("client: the LIT ICD %s slept on for %v", peerAddressString(e.Peer), e.Timeout)
 }
 
 // Errors of the ICD client.
@@ -99,10 +99,9 @@ type icdAwait struct {
 	timeout time.Duration
 }
 
-// WithICDAwaitTimeout bounds the hold of the Read, Write or Invoke ctx
-// carries for a sleeping LIT ICD peer to d, in place of the time to the
-// peer's next Check-In — matter.js's per-request icdAwaitTimeout
-// (ClientRequest.ts:65).
+// WithICDAwaitTimeout sets how long the Read, Write or Invoke under ctx waits
+// for a LIT ICD that sleeps, instead of up to its next Check-In — matter.js's
+// per-request icdAwaitTimeout (ClientRequest.ts:65).
 func WithICDAwaitTimeout(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, icdAwaitKey{}, icdAwait{timeout: d})
 }

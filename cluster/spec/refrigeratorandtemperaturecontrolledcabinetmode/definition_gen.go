@@ -121,9 +121,9 @@ func (v ModeOptionStruct) Clone() ModeOptionStruct {
 
 // ModeOptionStructDef describes ModeOptionStruct.
 var ModeOptionStructDef = &spec.Struct{Name: "ModeOptionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
-	{ID: 1, Name: "Mode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}},
-	{ID: 2, Name: "ModeTags", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ModeTagStruct", Kind: spec.KindStruct, Struct: ModeTagStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
+	{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 1, Name: "Mode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}},
+	{ID: 2, Name: "ModeTags", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ModeTagStruct", Kind: spec.KindStruct, Struct: ModeTagStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
 }}
 
 // ModeTagStruct is the ModeTagStruct struct.
@@ -165,8 +165,8 @@ func (v ModeTagStruct) Clone() ModeTagStruct {
 
 // ModeTagStructDef describes ModeTagStruct.
 var ModeTagStructDef = &spec.Struct{Name: "ModeTagStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "Value", Type: spec.Type{Name: "ModeTag", Kind: spec.KindEnum, Bits: 16, Enum: ModeTagDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "Value", Type: spec.Type{Name: "ModeTag", Kind: spec.KindEnum, Bits: 16, Enum: ModeTagDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ModeTag is the ModeTag enum16.
@@ -275,13 +275,13 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "ModeBase",
 	Features: []spec.Feature{
-		{Name: "DEPONOFF", Title: "OnOff", Bit: 0, Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
+		{Name: "DEPONOFF", Title: "OnOff", Bit: 0, Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedModes, Name: "SupportedModes",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ModeOptionStruct", Kind: spec.KindStruct, Struct: ModeOptionStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 255", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 255}},
@@ -290,7 +290,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentMode, Name: "CurrentMode",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -298,7 +298,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrStartUpMode, Name: "StartUpMode",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -306,7 +306,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOnMode, Name: "OnMode",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -316,20 +316,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdChangeToMode, Name: "ChangeToMode", Direction: spec.Request,
 			Response:    "ChangeToModeResponse",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewMode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "NewMode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeChangeToModeRequest,
 		},
 		{
 			ID: CmdChangeToModeResponse, Name: "ChangeToModeResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "ModeChangeStatus", Kind: spec.KindEnum, Bits: 8, Enum: ModeChangeStatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "[Status == Success], M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}}}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "ModeChangeStatus", Kind: spec.KindEnum, Bits: 8, Enum: ModeChangeStatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "[Status == Success], M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}}}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 			},
 			Decode: decodeChangeToModeResponse,
 		},

@@ -851,8 +851,7 @@ func (th *goTH) controllerWith(label string, edit func(*gocontroller.Config)) (*
 func (th *goTH) pair(c *gocontroller.Controller, code string) (*client.Node, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 	defer cancel()
-	off := false
-	return c.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: &off, OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+	return c.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 }
 
 // commission is the TS's `dut.commission({passcode, discriminator})`: a

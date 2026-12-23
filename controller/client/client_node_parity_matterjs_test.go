@@ -219,8 +219,8 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 1 {
 			t.Fatalf("registry size %d, want 1", reg.Size())
 		}
-		// "Currently we only store 'last known good' address": one, the
-		// device's.
+		// One address is kept, the one last reached: the device's
+		// (ClientNodeTest.ts:231).
 		rec := cp.node.Record()
 		if len(rec.Addresses) != 1 || rec.Addresses[0].UDPAddr().String() != cp.pair.Device.Addr().String() {
 			t.Fatalf("addresses %v, want the device's %v", rec.Addresses, cp.pair.Device.Addr())
@@ -326,7 +326,7 @@ func TestClientNodeParity(t *testing.T) {
 	t.Run("initializes a newly-commissioned node with autoSubscribe:false without a manual reconnect", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{
-			commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)},
+			commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff},
 			configure:  func(c *node.Config) { c.BasicInformation.VendorName = "Matter.js Test Vendor" },
 		})
 		if err := cp.site.Settle(parityCtx(t)); err != nil {
@@ -346,7 +346,7 @@ func TestClientNodeParity(t *testing.T) {
 
 	t.Run("skips the post-commission read when autoStateInitialize is false", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false), NoInitialRead: true}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff, NoInitialRead: true}})
 		if cp.pair.Controller.Registry().Get(cp.node.ID()) == nil {
 			t.Fatal("the node is not in the registry")
 		}
@@ -659,7 +659,7 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 0 {
 			t.Fatalf("registry size %d", reg.Size())
 		}
-		n, err := reg.ForAddress(p.Address, "")
+		n, err := reg.ForAddress(t.Context(), p.Address, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -687,7 +687,7 @@ func TestClientNodeParity(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				nodes[i], _ = reg.ForAddress(p.Address, "")
+				nodes[i], _ = reg.ForAddress(t.Context(), p.Address, "")
 			}()
 		}
 		wg.Wait()
@@ -844,7 +844,7 @@ func TestClientNodeAcceptedWriteParity(t *testing.T) {
 
 	t.Run("but not a declined one, with no subscription to repair the cache", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		vendor := attributePath(0, basicinfo.ClusterID, basicinfo.AttrVendorName)
 		original, _ := imageValue(cp.node, vendor)
 		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != contract.StatusUnsupportedWrite {

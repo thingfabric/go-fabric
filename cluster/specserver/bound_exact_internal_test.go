@@ -44,9 +44,8 @@ func TestBoundExactArithmetic(t *testing.T) {
 		}
 		return nil, false
 	}
-	ref := func(name string) string { return `{"type":"reference","name":"` + name + `"}` }
-	op := func(o, l, r string) *spec.Bound {
-		return &spec.Bound{Expr: `{"type":"` + o + `","lhs":` + l + `,"rhs":` + r + `}`}
+	op := func(o spec.BoundOp, args ...spec.BoundExpr) *spec.Bound {
+		return &spec.Bound{Expr: &spec.BoundExpr{Op: o, Args: args}}
 	}
 	rat := func(s string) *big.Rat {
 		r, ok := new(big.Rat).SetString(s)
@@ -66,19 +65,20 @@ func TestBoundExactArithmetic(t *testing.T) {
 		{"float sibling", &spec.Bound{Ref: "half"}, rat("3/2")},
 		{"NaN sibling", &spec.Bound{Ref: "notANumber"}, nil},
 		{"string sibling", &spec.Bound{Ref: "text"}, nil},
-		{"difference", op("-", "7", "2"), rat("5")},
-		{"product", op("*", "3", ref("big")), rat("55340232221128654845")},
-		{"quotient", op("/", "7", "2"), rat("7/2")},
-		{"division by zero", op("/", "7", "0"), nil},
-		{"negative base", op("^", "-2", "3"), rat("-8")},
-		{"negative exponent as float64", op("^", "2", "-1"), rat("1/2")},
-		{"fractional exponent as float64", op("^", "4", "0.5"), rat("2")},
-		{"float64 power beyond range", op("^", "10", "400"), nil},
-		{"unresolved operand", op("+", ref("unserved"), "1"), nil},
-		{"maxOf skips what does not resolve", &spec.Bound{Expr: `{"type":"maxOf","args":[` + ref("unserved") + `,1,3]}`}, rat("3")},
-		{"minOf", &spec.Bound{Expr: `{"type":"minOf","args":[3,1,2]}`}, rat("1")},
-		{"minOf without a number", &spec.Bound{Expr: `{"type":"minOf","args":[` + ref("unserved") + `]}`}, nil},
-		{"opaque", &spec.Bound{Expr: `{"type":"celsius","value":12.7}`}, nil},
+		{"difference", op(spec.BoundSub, num(7), num(2)), rat("5")},
+		{"product", op(spec.BoundMul, num(3), ref("big")), rat("55340232221128654845")},
+		{"quotient", op(spec.BoundDiv, num(7), num(2)), rat("7/2")},
+		{"division by zero", op(spec.BoundDiv, num(7), num(0)), nil},
+		{"negative base", op(spec.BoundPow, num(-2), num(3)), rat("-8")},
+		{"negative exponent as float64", op(spec.BoundPow, num(2), num(-1)), rat("1/2")},
+		{"fractional exponent as float64", op(spec.BoundPow, num(4), num(0.5)), rat("2")},
+		{"float64 power beyond range", op(spec.BoundPow, num(10), num(400)), nil},
+		{"unresolved operand", op(spec.BoundAdd, ref("unserved"), num(1)), nil},
+		{"maxOf skips what does not resolve", op(spec.BoundMax, ref("unserved"), num(1), num(3)), rat("3")},
+		{"minOf", op(spec.BoundMin, num(3), num(1), num(2)), rat("1")},
+		{"minOf without a number", op(spec.BoundMin, ref("unserved")), nil},
+		{"unscaled unit", op(spec.BoundUnresolved), nil},
+		{"NaN literal", &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundNumber, Num: math.NaN()}}, nil},
 	} {
 		got, ok := inst.boundExact(c.bound, peers)
 		switch {
@@ -87,8 +87,5 @@ func TestBoundExactArithmetic(t *testing.T) {
 		case c.want != nil && (!ok || got.Cmp(c.want) != 0):
 			t.Errorf("%s: boundExact = %v, %v; want %v", c.name, got, ok, c.want)
 		}
-	}
-	if v, ok := inst.evalBoundExact(&boundExpr{op: "num", num: math.NaN()}, peers); ok {
-		t.Errorf("a NaN literal evaluated to %v, want no number", v)
 	}
 }

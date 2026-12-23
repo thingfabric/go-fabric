@@ -305,11 +305,16 @@ controller/camera/types.go	matterjs-server	packages/ws-client/src/models/model.t
 controller/camera/types.go	matterjs-server	packages/ws-controller/src/camera/cameraTypes.ts	14-17, 23-33, 36-39, 41-47, 50-63, 65-74, 80-94, 138-144, 146-157	portion	the statements of the lines
 controller/camera/types.go	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	131-133, 248-250	portion	the statements of the lines
 controller/camera/wire_names.go	matterjs-server	packages/ws-controller/src/camera/wireNames.ts	16-21, 23-26, 28-31, 33-42, 44-46, 48-54, 56-58, 60-62, 64-66, 69-73, 80-82, 85-87, 89-91	portion	the statements of the lines
+controller/client/addresses.go	matter.js	packages/node/src/node/client/Peers.ts	661-680, 712-752	portion	the statements of the lines
+controller/client/addresses.go	matter.js	packages/node/src/node/client/Peers.ts	377-396, 682-695	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/ClientCacheBuffer.ts	71-73	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/ClientCacheBuffer.ts	64-66, 101-108, 110-160	portion	the statements of the lines
 controller/client/cache.go	matter.js	packages/node/src/storage/client/DatasourceCache.ts	78-89	mirrors behaviour	the order and the outcomes of the steps
 controller/client/cache.go	matter.js	packages/node/src/storage/client/DatasourceCache.ts	161-167, 178-215, 321-323, 325-339, 348-353, 358-361, 367-374, 382-445	portion	the statements of the lines
 controller/client/complete.go	matter.js	packages/node/src/node/client/Peers.ts	242-250, 251-278, 282-283, 284-347, 348-360, 362-363	portion	the statements of the lines
+controller/client/fabricops.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	397-417, 426-437, 442-473	portion	the statements of the lines
+controller/client/fabricops.go	matter.js	packages/node/src/node/ClientNode.ts	200-210	mirrors behaviour	the order and the outcomes of the steps
+controller/client/held.go	matter.js	packages/node/src/node/client/Peers.ts	513-532, 638-656	mirrors behaviour	the order and the outcomes of the steps
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/IcdMultiAdminError.ts	16-27, 37-41, 56-73, 67-69	portion	the statements of the lines
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/IcdPeerAsleepError.ts	17-25	portion	the statements of the lines
 controller/client/icd_errors.go	matter.js	packages/node/src/behavior/system/icd/holdUntilIcdPeerAwake.ts	21-69	portion	the statements of the lines
@@ -319,6 +324,12 @@ controller/client/opcreds.go	matter.js	packages/node/src/behavior/system/commiss
 controller/client/opcreds.go	matter.js	packages/protocol/src/fabric/FabricManager.ts	395-403	mirrors behaviour	the order and the outcomes of the steps
 controller/client/ping.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1396-1411	portion	the statements of the lines
 controller/client/ping.go	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	26-27, 202-211, 229-237	portion	the statements of the lines
+controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	852-881, 894-915, 921-948	portion	the statements of the lines
+controller/client/reactions.go	matter.js	packages/node/src/node/client/Peers.ts	883-890	mirrors behaviour	the order and the outcomes of the steps
+controller/client/record.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	475-479	portion	the statements of the lines
+controller/client/registry.go	matter.js	packages/node/src/node/ClientNode.ts	251-263	mirrors behaviour	the order and the outcomes of the steps
+controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	170-185	portion	the statements of the lines
+controller/client/registry.go	matter.js	packages/node/src/node/client/Peers.ts	150-167, 187-192, 463-504, 534-545	mirrors behaviour	the order and the outcomes of the steps
 controller/client/window.go	matter.js	packages/node/src/behavior/system/commissioning/CommissioningClient.ts	579-590, 610-659, 663-674, 913-926	portion	the statements of the lines
 controller/client/window.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts	33, 50-53, 55-67, 69-71	portion	the statements of the lines
 controller/code.go	matter.js	packages/matter.js/src/CommissioningController.ts	922	portion	the statements of the lines
@@ -437,14 +448,14 @@ im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	11
 im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp	494-519, 549-570	portion	the statements of the lines
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	404-412, 629-644	mirrors behaviour	the order and the outcomes of the steps
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	72, 74, 273-296, 388-402, 435-441, 464-489, 494-499, 508-514, 541-555, 569-577, 612-624	portion	the statements of the lines
-im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	429-432	mirrors behaviour	the order and the outcomes of the steps
-im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	475-500	portion	the statements of the lines
-im/wildcard_path_flags.go	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	137-144, 164-178	portion	the statements of the lines
+im/wildcard_path_flags.go	matter.js	packages/node/src/node/integration/ProtocolService.ts	429-432, 475-500	mirrors behaviour	the order and the outcomes of the steps
+im/wildcard_path_flags.go	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	137-144, 164-178	mirrors behaviour	the order and the outcomes of the steps
 im/wildcard_path_flags.go	matter.js	packages/types/src/globals/WildcardPathFlags.ts	18-60	protocol layout	laid down in Core §8.9.2.5
 internal/aclrule/aclrule.go	matter.js	packages/protocol/src/interaction/FabricAccessControl.ts	148-173	portion	the statements of the lines
 internal/aclrule/aclrule.go	connectedhomeip	src/access/AccessControl.cpp	512-541	mirrors behaviour	the order and the outcomes of the steps
 internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/CASEAuthTag.h	32-34, 184-200	portion	the statements of the lines
 internal/aclrule/aclrule.go	connectedhomeip	src/lib/core/NodeId.h	47-49	portion	the statements of the lines
+internal/aclsubject/aclsubject.go	connectedhomeip	src/lib/core/CASEAuthTag.h	184-200	portion	the statements of the lines
 internal/chipdm/acknowledged.go	matter.js	support/codegen/src/chipdm/by-design.ts	33-46, 48-308, 310-329, 344-356	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	100-141, 143-151, 153-172, 174-185, 187-192, 194-228, 230-249, 251-264, 266-280, 319-334, 336-342, 344-354	portion	the statements of the lines
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-aspects.ts	11-16, 18-27, 29-32, 40-78, 85-109, 111-123	portion	the statements of the lines
@@ -491,7 +502,7 @@ node/nonvolatile.go	matter.js	packages/node/src/behavior/state/managed/Datasourc
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	20	portion	the statements of the lines
 node/root.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts	42-79	mirrors behaviour	the order and the outcomes of the steps
 node/session_events.go	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	50-95	portion	the statements of the lines
-schema/devicetype_requirements.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
+schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/DeviceClassification.ts	12-48	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/EndpointComposition.ts	16-31	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/elements/ClusterElement.ts	71-75	portion	the statements of the lines

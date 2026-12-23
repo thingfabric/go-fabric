@@ -227,8 +227,9 @@ type CommandPathChecker interface {
 // access check ([ACLChecker]), the read, write and invoke privileges, the
 // timed quality of a command ([TimedCommandProvider]), the existence of a
 // concrete attribute or command path ([AttributePathChecker],
-// [CommandPathChecker]) and the DataVersion of a cluster
-// ([DataVersionReader]). None of them is optional, so a dispatcher cannot
+// [CommandPathChecker]), the DataVersion of a cluster
+// ([DataVersionReader]) and the qualities a wildcard path's flags skip by
+// ([ElementQualities]). None of them is optional, so a dispatcher cannot
 // lose a gate by leaving a method out. What a dispatcher may leave out is
 // what fails visibly when it is missing: [EndpointExpander],
 // [CommandTargeter], [EventPathChecker], [AuthorizingWriter] and
@@ -243,6 +244,7 @@ type Dispatcher interface {
 	AttributePathChecker
 	CommandPathChecker
 	DataVersionReader
+	ElementQualities
 
 	// Read resolves attribute reads. The path may carry wildcards;
 	// the implementation expands them to one ReadResult per match.

@@ -149,6 +149,9 @@ was not read for this decision.
    (`server.go:1146, :1169`). One method of a vocabulary type,
    `Command.payloadType` (`payload_form.go:177`), becomes a runtime
    function. No public surface nobody asked for.
+   *Since 0.46.0* the conformance expression and its evaluation are
+   `schema.Conformance`'s, one type for the cluster definitions and the
+   device-type tables, and `arg`, `lhsOf` and `rhsOf` no longer cross.
 7. **The names are cleaned up at the move**, after the table below — with
    one addition against the brief's recommendation: **`Instance` becomes
    `specserver.Elements`**, matter.js's name being `ValidatedElements`

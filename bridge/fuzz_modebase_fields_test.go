@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -38,7 +40,7 @@ func FuzzChangeToModeFieldsReader(f *testing.F) {
 		}
 		generic := tlv.NewDecoder(payload)
 		_, _ = generic.Next()
-		fields, err := decodeGenericTagMap(generic)
+		fields, err := wire.DecodeGenericTagMap(generic)
 		if err != nil {
 			return // the generic salvage is stricter about nesting; nothing to compare
 		}

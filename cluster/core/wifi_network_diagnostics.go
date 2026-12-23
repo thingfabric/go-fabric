@@ -32,7 +32,7 @@ import (
 type WiFiReporter interface {
 	// BSSID is the access point's BSSID, 6 bytes (constraint "6",
 	// element file wi-fi-network-diagnostics.element.ts:28). An empty value reads as null as well, as
-	// connectedhomeip's ReadWiFiBssId does (wi-fi-network-diagnostics.element.ts:62-81).
+	// connectedhomeip's ReadWiFiBssId does (WiFiNetworkDiagnosticsCluster.cpp:62-81).
 	BSSID(ctx context.Context) (bssid []byte, ok bool)
 	// SecurityType is the security of the current association.
 	SecurityType(ctx context.Context) (wifidiagdef.SecurityTypeEnum, bool)

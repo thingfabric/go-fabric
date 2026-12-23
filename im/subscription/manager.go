@@ -278,7 +278,7 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js Sample uses a random
 		// uint32 (observed: 1561508961 / 5f7d1e3c hex) — Apple's
-		// ReadClient (`src/app/ReadClient.cpp:676`) reads the id from
+		// ReadClient (`src/app/ReadClient.cpp:687-694`) reads the id from
 		// the first priming report, stores it, and matches every
 		// follow-up. A uniform low value `1` across every Subscribe
 		// looks like a placeholder / uninitialised state; randomising

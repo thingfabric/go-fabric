@@ -28,33 +28,13 @@
   },
   {
     "file": "bridge/attribute_value_reader.go",
-    "line": 43,
+    "line": 36,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "effbe2151",
     "identifier": "TlvSchema",
     "nearest": 477,
     "occurrences": 2
-  },
-  {
-    "file": "bridge/attribute_value_reader.go",
-    "line": 453,
-    "citation": "AttributeWriteResponse.ts:463-471",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "effbe2151",
-    "identifier": "writeValue",
-    "nearest": 419,
-    "occurrences": 3
-  },
-  {
-    "file": "bridge/attribute_value_reader.go",
-    "line": 457,
-    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "effbe2151",
-    "identifier": "writeValue",
-    "nearest": 419,
-    "occurrences": 3
   },
   {
     "file": "bridge/attribute_value_reader_listappend_test.go",
@@ -197,7 +177,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 673,
+    "line": 675,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -207,7 +187,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 755,
+    "line": 757,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -350,7 +330,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 38,
+    "line": 34,
     "citation": "InteractionServer.ts:1022-1027",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "identifier": "InvokeRequest",
@@ -359,7 +339,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 380,
+    "line": 376,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -369,7 +349,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 488,
+    "line": 482,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -553,7 +533,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 751,
+    "line": 741,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "effbe2151",
@@ -686,16 +666,6 @@
     "occurrences": 3
   },
   {
-    "file": "cluster/spec/conformance.go",
-    "line": 70,
-    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
-    "resolved": "packages/model/src/aspects/Conformance.ts",
-    "at": "effbe2151",
-    "identifier": "computeApplicability",
-    "nearest": 913,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/spec/decode_value.go",
     "line": 28,
     "citation": "packages/protocol/src/action/client/InputChunk.ts:300-330",
@@ -707,7 +677,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 230,
+    "line": 255,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "effbe2151",
@@ -787,7 +757,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 476,
+    "line": 477,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -796,7 +766,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 67,
+    "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -806,7 +776,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 256,
+    "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -816,7 +786,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 498,
+    "line": 528,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -825,7 +795,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 522,
+    "line": 552,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -919,7 +889,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 772,
+    "line": 759,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "effbe2151",
@@ -1069,7 +1039,7 @@
   },
   {
     "file": "im/read_expansion.go",
-    "line": 357,
+    "line": 355,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "effbe2151",
@@ -1088,7 +1058,7 @@
   },
   {
     "file": "im/timed.go",
-    "line": 58,
+    "line": 39,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -1202,6 +1172,16 @@
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
+  },
+  {
+    "file": "schema/conformance.go",
+    "line": 107,
+    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
+    "resolved": "packages/model/src/aspects/Conformance.ts",
+    "at": "effbe2151",
+    "identifier": "computeApplicability",
+    "nearest": 913,
+    "occurrences": 2
   },
   {
     "file": "script/devicegen/coverage_test.go",

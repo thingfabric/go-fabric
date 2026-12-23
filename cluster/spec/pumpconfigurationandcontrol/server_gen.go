@@ -860,6 +860,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.StateSource != nil
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
 	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.NoFeatures && d.Features != 0 {

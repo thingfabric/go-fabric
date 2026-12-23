@@ -82,6 +82,14 @@ type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
 
+func (pathDispatcher) DiagnosticsCluster(c datatype.ClusterID) bool {
+	return caps.DiagnosticsCluster(c)
+}
+
+func (pathDispatcher) AttributeFixed(c datatype.ClusterID, a datatype.AttributeID) bool {
+	return caps.AttributeFixed(c, a)
+}
+
 func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) contract.Status {
 	return caps.CheckACL(ctx, s, e, c, p)
 }

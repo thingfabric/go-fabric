@@ -53,16 +53,16 @@ func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "NODE", Title: "NodeTopology", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "TREE", Title: "TreeTopology", Bit: 1, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "SET", Title: "SetTopology", Bit: 2, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "DYPF", Title: "DynamicPowerFlow", Bit: 3, Conformance: spec.Conformance{Text: "[SET]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SET"}}}},
+		{Name: "NODE", Title: "NodeTopology", Bit: 0, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "TREE", Title: "TreeTopology", Bit: 1, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "SET", Title: "SetTopology", Bit: 2, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "DYPF", Title: "DynamicPowerFlow", Bit: 3, Conformance: schema.Conformance{Text: "[SET]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SET"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAvailableEndpoints, Name: "AvailableEndpoints",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}},
-			Conformance: spec.Conformance{Text: "SET", Op: schema.ConfName, Name: "SET"},
+			Conformance: schema.Conformance{Text: "SET", Op: schema.ConfName, Name: "SET"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
@@ -70,7 +70,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrActiveEndpoints, Name: "ActiveEndpoints",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}},
-			Conformance: spec.Conformance{Text: "DYPF", Op: schema.ConfName, Name: "DYPF"},
+			Conformance: schema.Conformance{Text: "DYPF", Op: schema.ConfName, Name: "DYPF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},

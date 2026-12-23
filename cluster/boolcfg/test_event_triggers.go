@@ -30,7 +30,7 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 // the suppressed alarms ([Server.ClearAllAlarms]), as connectedhomeip's
 // all-clusters app does — the app on its endpoint 1, the server on its own
 // (boolcfg-stub.cpp:27-49, endpoint 1 at :35 and
-// BooleanStateConfigurationTestEventTriggerHandler.h:40); the app ignores the
+// boolcfg-stub.cpp:40); the app ignores the
 // result of either call and reports the trigger handled, and so does the
 // server. Any other trigger is not its
 // ([contract.ErrUnknownTestEventTrigger]).

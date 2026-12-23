@@ -218,6 +218,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.LowPower != nil
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleSleep != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdSleep)

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -58,7 +59,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	if !r.IncludeKnownVersions {
 		r.DataVersionFilters = n.s.withKnownVersions(sc, r.DataVersionFilters, true)
 	}
-	// The read records versions only while its epoch stays current
+	// The versions of the answer count for this epoch only
 	// (ClientStructure.ts:349-355 at effbe2151).
 	in := n.s.epoch
 	n.mu.RUnlock()
@@ -78,16 +79,14 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	return rep, nil
 }
 
-// routeICD routes a one-shot interaction with an await-mode LIT ICD peer
-// through the unthrottled "icdLit" network profile, so an interaction a
-// wake releases is not queued behind bulk traffic; a non-LIT peer, a node
-// without an ICD client, and a caller that named a network keep theirs.
-// The routing is applied to the caller's copy, so a reused request never
-// caches it across a SIT⇄LIT flip. Mirrors matter.js
-// ClientNodeInteraction.#awaitModeIcdRouting
+// routeICD sends a one-shot interaction with an await-mode LIT ICD over the
+// network "icdLit", which has no throttle: a peer that is awake for a moment
+// must not wait behind bulk traffic. Other peers, and a request with a
+// network of its own, are left as they are. It works on the caller's copy, so
+// a reused request does not carry the network along after a SIT⇄LIT flip.
+// Mirrors matter.js ClientNodeInteraction.#awaitModeIcdRouting
 // (packages/node/src/node/client/ClientNodeInteraction.ts:321-324 at
-// effbe2151), applied at :81-84 (read) and :189-192 (write). An invoke
-// takes routeInvoke instead.
+// effbe2151). An invoke takes routeInvoke instead.
 func (n *Node) routeICD(r *interaction.ClientRequest) {
 	if n.icd == nil || r.Network != "" {
 		return
@@ -205,31 +204,34 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sentMu.Lock()
 		sent, sentIn = sc, in
 		sentMu.Unlock()
-		n.observeRequest(x)
 		return x
 	}
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err
 	}
-	n.observeRequest(r)
 	n.mu.RLock()
-	intercept := n.subscribeInterceptor
+	out := n.requests
 	n.mu.RUnlock()
-	if intercept != nil {
-		return intercept(r, func() (*Subscription, error) { return ia.Subscribe(ctx, r) })
-	}
+	return out.subscribe(ctx, ia, r)
+}
+
+// requests sends a node's subscriptions, and the RemoveFabric that ends its
+// membership, to its peer.
+type requests interface {
+	subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error)
+	removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error)
+}
+
+// peerRequests sends over the node's interaction.
+type peerRequests struct{}
+
+func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
 	return ia.Subscribe(ctx, r)
 }
 
-// observeRequest hands a subscription request to the test seam.
-func (n *Node) observeRequest(r SubscribeRequest) {
-	n.mu.RLock()
-	f := n.requestObserver
-	n.mu.RUnlock()
-	if f != nil {
-		f(r)
-	}
+func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
+	return n.Invoke(ctx, 0, operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
 }
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a

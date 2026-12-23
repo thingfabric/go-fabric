@@ -55,7 +55,7 @@ const (
 
 // SupportedDeviceCategoryBitmapDef describes SupportedDeviceCategoryBitmap.
 var SupportedDeviceCategoryBitmapDef = &spec.Bitmap{Name: "SupportedDeviceCategoryBitmap", Bits: 32, Members: []spec.BitmapMember{
-	{Name: "FabricSynchronization", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Name: "FabricSynchronization", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // RequestCommissioningApprovalRequest is the RequestCommissioningApproval command payload.
@@ -248,46 +248,46 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSupportedDeviceCategories, Name: "SupportedDeviceCategories",
 			Type:        spec.Type{Name: "SupportedDeviceCategoryBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: SupportedDeviceCategoryBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 	},
 	Commands: []spec.Command{
 		{
 			ID: CmdRequestCommissioningApproval, Name: "RequestCommissioningApproval", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "ProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 			},
 			Decode: decodeRequestCommissioningApprovalRequest,
 		},
 		{
 			ID: CmdCommissionNode, Name: "CommissionNode", Direction: spec.Request,
 			Response:    "ReverseOpenCommissioningWindow",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ResponseTimeoutSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "30 to 120", Min: &spec.Bound{Int: 30}, Max: &spec.Bound{Int: 120}}, Default: float64(30)},
+				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ResponseTimeoutSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "30 to 120", Min: &spec.Bound{Int: 30}, Max: &spec.Bound{Int: 120}}, Default: spec.NumberDefault(30)},
 			},
 			Decode: decodeCommissionNodeRequest,
 		},
 		{
 			ID: CmdReverseOpenCommissioningWindow, Name: "ReverseOpenCommissioningWindow", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true},
-				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4095", Max: &spec.Bound{Int: 4095}}},
-				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}},
-				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}},
+				{ID: 0, Name: "CommissioningTimeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "PakePasscodeVerifier", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "97", Value: &spec.Bound{Int: 97}}, Secret: true},
+				{ID: 2, Name: "Discriminator", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4095", Max: &spec.Bound{Int: 4095}}},
+				{ID: 3, Name: "Iterations", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1000 to 100000", Min: &spec.Bound{Int: 1000}, Max: &spec.Bound{Int: 100000}}},
+				{ID: 4, Name: "Salt", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16 to 32", Min: &spec.Bound{Int: 16}, Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeReverseOpenCommissioningWindowResponse,
 		},
@@ -295,13 +295,13 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventCommissioningRequestResult, Name: "CommissioningRequestResult", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricSensitive},
 			Fields: []spec.Field{
-				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-				{ID: 1, Name: "ClientNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-				{ID: 2, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
-				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+				{ID: 0, Name: "RequestId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 1, Name: "ClientNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 2, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
+				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeCommissioningRequestResultEvent,
 		},

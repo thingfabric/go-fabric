@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"sync"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -48,65 +47,80 @@ func (n *Node) defaultRequest() SubscribeRequest {
 	return r
 }
 
-// endDefaultSubscription ends the default subscription and reports it not
-// subscribed if it was reported subscribed. Mirrors matter.js
+// endDefaultSubscription closes the default subscription and announces its
+// end when its start had been announced: one that closes before its adoption
+// ends without a word, whatever its ActiveChanged latched. Mirrors matter.js
 // NetworkClient.#endDefaultSubscription
 // (packages/node/src/behavior/system/network/NetworkClient.ts:243-252 at
-// effbe2151). A subscription that closes before it was adopted was never
-// reported subscribed — matter.js's subscriptionActive reads false while
-// activeSubscription is unset (NetworkClient.ts:362-367) — so it ends
-// without an announcement, whatever its ActiveChanged latched.
-func (n *Node) endDefaultSubscription(ctx context.Context) {
-	owner := n.lockSubOwner()
-	s, wasActive := n.sub, n.subReported
-	n.sub, n.subOwner, n.subReported, n.subLatched = nil, nil, false, false
-	n.mu.Unlock()
-	if wasActive {
-		n.announceSubscriptionStatus(ctx, false, nil)
+// effbe2151).
+//
+// only, when not nil, is the subscription to end: another one that took its
+// place meanwhile stays.
+func (n *Node) endDefaultSubscription(ctx context.Context, only *defaultSub) {
+	n.mu.Lock()
+	if only != nil && n.defaultSub != only {
+		n.mu.Unlock()
+		return
 	}
-	owner.unlockAnnounce()
+	s := n.takeDefaultSubLocked(ctx)
+	n.mu.Unlock()
+	n.statuses.Deliver(false)
 	if s != nil {
 		s.Close()
 	}
 }
 
-// dropSubOwner clears owner, a default subscription whose subscribe
-// failed, when it is still current; it was never adopted, so there is
-// nothing to announce. It takes owner's announce lock as every ender does
-// (lockSubOwner).
-func (n *Node) dropSubOwner(owner *subscriptionOwner) {
-	owner.announce.Lock()
-	defer owner.announce.Unlock()
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.subOwner == owner {
-		n.subOwner, n.subLatched = nil, false
-	}
+// defaultSub is one default subscription, from before it is established
+// until it ends; the pointer is its identity: a callback compares its own
+// with the node's and does nothing once they differ. The node's mu guards
+// the fields.
+type defaultSub struct {
+	// sub is nil until the subscription is adopted.
+	sub *Subscription
+	// active is the last value of its ActiveChanged: what the observers
+	// were told once it is adopted, and what adoption tells them before
+	// that.
+	active bool
 }
 
-// lockSubOwner takes the announce lock of the current default
-// subscription's owner, then n.mu, and returns the owner with n.mu held and
-// n.subOwner still naming it (nil when there is none). An ender clears the
-// owner and announces the end under that lock, so every announcement of
-// one owner — its ActiveChanged, its adoption's, its end — is serialised
-// and the end's is the last. The order is owner.announce before n.mu,
-// everywhere.
-func (n *Node) lockSubOwner() *subscriptionOwner {
-	for {
-		n.mu.RLock()
-		owner, seam := n.subOwner, n.subOwnerLocking
-		n.mu.RUnlock()
-		if owner != nil && seam != nil {
-			seam()
-		}
-		owner.lockAnnounce()
-		n.mu.Lock()
-		if n.subOwner == owner {
-			return owner
-		}
-		n.mu.Unlock()
-		owner.unlockAnnounce()
+// takeDefaultSubLocked ends the node's default subscription for the node
+// and returns it for the caller to close, nil when none was adopted. One
+// reported subscribed is announced not subscribed; the caller delivers
+// statuses once it released n.mu, which it holds here.
+func (n *Node) takeDefaultSubLocked(ctx context.Context) *Subscription {
+	d := n.defaultSub
+	n.defaultSub = nil
+	if d == nil || d.sub == nil {
+		return nil
 	}
+	if d.active {
+		n.announceStatusLocked(ctx, false, nil)
+	}
+	return d.sub
+}
+
+// adoptedLocked is the adopted default subscription, nil for none. The
+// caller holds n.mu.
+func (n *Node) adoptedLocked() *Subscription {
+	if n.defaultSub == nil {
+		return nil
+	}
+	return n.defaultSub.sub
+}
+
+// announceStatusLocked queues the announcement of a status; the caller
+// holds n.mu, under which the status changed, and delivers after it.
+func (n *Node) announceStatusLocked(ctx context.Context, active bool, d *defaultSub) {
+	n.statuses.Add(func() { n.announceSubscriptionStatus(ctx, active, d) })
+}
+
+// tellStatuses delivers the queued announcements; told is closed when they
+// have been told, by this goroutine or by the one that was telling others.
+func (n *Node) tellStatuses() (told <-chan struct{}) {
+	done := make(chan struct{})
+	n.statuses.Add(func() { close(done) })
+	n.statuses.Deliver(false)
+	return done
 }
 
 // syncAutoSubscribe is NetworkClient.#syncAutoSubscribe with the node's
@@ -134,14 +148,14 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		desired = *desire && !n.settings.disabled
 	}
 	newly := n.newlyCommissioned
-	if n.cfg.NoInitialRead {
+	if n.noInitialRead {
 		n.newlyCommissioned = false
 	}
 	req := n.defaultRequest()
-	held := n.subOwner != nil
+	held := n.defaultSub != nil
 	n.mu.Unlock()
 	didRead := false
-	if newly && !n.cfg.NoInitialRead {
+	if newly && !n.noInitialRead {
 		// The newly-commissioned read emits its events and raises the
 		// cursor (NetworkClient.ts:303-308, emitEvents: true). The flag is
 		// cleared once the read succeeded: a read that failed is made
@@ -166,7 +180,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		return nil
 	}
 	if !desired {
-		n.endDefaultSubscription(ctx) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.endDefaultSubscription(ctx, nil) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		return nil
 	}
 	return n.establishDefaultSubscription(ctx, req, didRead)
@@ -212,23 +226,24 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	}
 	before := n.settings.defaultSubscription
 	n.settings.defaultSubscription = o.clone()
-	if err := n.saveSettingsLocked(); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		n.settings.defaultSubscription = before
-		n.mu.Unlock()
-		return err
-	}
+	w := n.saveSettingsLocked()
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	// notReplaced puts the previous request back: the one whose filter the
 	// cache still has is the node's again, so a later start or change
 	// adopts from a state that agrees with itself.
-	notReplaced := func(err error) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	notReplaced := func(err error) error {
 		n.mu.Lock()
 		n.settings.defaultSubscription = before
-		perr := n.saveSettingsLocked()
+		w := n.saveSettingsLocked()
 		n.mu.Unlock()
-		n.recompute()
-		return errors.Join(err, perr)
+		n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
+		bound, cancel := n.storeBound(ctx)
+		defer cancel()
+		return errors.Join(err, n.settingsSaved(bound, w))
+	}
+	if err := n.settingsSaved(ctx, w); err != nil {
+		return notReplaced(err)
 	}
 	if started {
 		off := false
@@ -266,20 +281,20 @@ func sameSubscribeOptions(a, b *SubscribeOptions) bool {
 	return errA == nil && errB == nil && bytes.Equal(ea, eb)
 }
 
-// adoptDefaultFabricFilter makes the fabric filter the default
-// subscription sends the filter of the node's cache. The node still starts
-// and subscribes after a storage failure: when the cache keeps the other
-// filter, it takes no data from that subscription until the switch
-// succeeds at the next start or the next change of the default
-// subscription. Mirrors matter.js NetworkClient.#adoptFabricFilter
-// (packages/node/src/behavior/system/network/NetworkClient.ts:274-298 at
-// effbe2151): a record that failed while the filter is already the cache's
-// is a warning, a failed switch an error. The caller holds subSync.
+// adoptDefaultFabricFilter switches the cache to the default subscription's
+// fabric filter before that subscription starts. A store that refuses the
+// switch does not keep the node from starting: the cache then passes over
+// what the subscription reports, and the next start or the next
+// SetDefaultSubscription tries again. It is logged as an error; as a warning
+// when the cache had that filter and only the record failed. Mirrors
+// matter.js NetworkClient.#adoptFabricFilter
+// (packages/node/src/behavior/system/network/NetworkClient.ts:280-298 at
+// effbe2151). The caller holds subSync.
 //
-// Its error is ctx's and nothing else: ctx ended while the node's report
-// jobs were still queued, the adoption did not begin, and the caller
-// answers with it — a storage failure is logged here and is no error of
-// the caller's, so the two are never taken for each other.
+// Its error is ctx's and nothing else: ctx ended while the node's report jobs
+// were still queued, the adoption did not begin, and the caller answers with
+// it — a storage failure is logged here and is no error of the caller's, so
+// the two are never taken for each other.
 func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 	n.mu.RLock()
 	filtered := !n.defaultRequest().NoFabricFilter
@@ -302,25 +317,24 @@ func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 	return nil
 }
 
-// adoptFabricFilter makes filtered the fabric filter of the cache; calls
-// run one after the other. Data versions do not depend on the fabric
-// filter, but cached values of fabric-scoped data do: when the cache was
-// filled under the other filter every cached data version becomes unknown,
-// in memory and in the store, while the values stay, and the next full
-// report refreshes them. A cache without a recorded filter is trusted to
-// hold data of the first filter adopted, which is recorded, its versions
-// kept. Each change starts a new epoch, so an interaction that began
-// before it records no data version. A failed store write is returned and
-// the old record stays — written last, so the next attempt forgets the
-// versions again. Mirrors matter.js ClientStructure.adoptFabricFilter
-// (packages/node/src/node/client/ClientStructure.ts:357-404 at effbe2151).
+// adoptFabricFilter records filtered as the cache's fabric filter. Under
+// another filter than before, the cached fabric-scoped values may be another
+// view of the same data version, so the versions of all clusters are
+// forgotten, here and in the store, and the peer sends the clusters again;
+// the values stay readable until then. The first filter ever recorded forgets
+// nothing. The record is written behind the forgotten versions: when a write
+// fails the old filter stands, and a later call does it all again.
+// Interactions that began before the change belong to an older epoch and
+// leave no version. One call runs at a time. Mirrors matter.js
+// ClientStructure.adoptFabricFilter
+// (packages/node/src/node/client/ClientStructure.ts:371-404 at effbe2151).
 //
 // The drain it starts with ends with ctx, and it is the adoption's first
-// step: when ctx ends while jobs are still queued (a hook that blocks),
-// begun is false, err is ctx's and nothing was adopted — no version
-// forgotten, no filter recorded, no epoch started. With begun true err is
-// the store's. The callers (Start, SetDefaultSubscription) tell the two
-// apart by begun, never by the error's value.
+// step: when ctx ends while jobs are still queued (a hook that blocks), begun
+// is false, err is ctx's and nothing was adopted — no version forgotten, no
+// filter recorded, no epoch started. With begun true err is the store's. The
+// callers (Start, SetDefaultSubscription) tell the two apart by begun, never
+// by the error's value.
 func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool, err error) {
 	n.adoptMu.Lock()
 	defer n.adoptMu.Unlock()
@@ -329,63 +343,79 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
-	return true, n.adoptFabricFilterDrained(filtered) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	bound, cancel := n.storeBound(ctx)
+	defer cancel()
+	return true, n.adoptFabricFilterDrained(bound, filtered)
 }
 
 // adoptFabricFilterDrained is adoptFabricFilter past its drain. The
-// caller holds adoptMu.
-func (n *Node) adoptFabricFilterDrained(filtered bool) error {
-	n.persist.flushMu.Lock()
-	defer n.persist.flushMu.Unlock()
+// caller holds adoptMu. What a store that did not answer within ctx still
+// takes is in effect from then on.
+func (n *Node) adoptFabricFilterDrained(ctx context.Context, filtered bool) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	s := n.s
 	recorded := s.recordedFabricFiltered
-	if recorded != nil && *recorded == filtered {
+	if n.erased || recorded != nil && *recorded == filtered {
+		n.mu.Unlock()
 		return nil
 	}
-	if recorded == nil {
-		if s.cacheFabricFiltered() != filtered {
-			s.epoch = &epoch{trusted: true}
-		}
-		return n.recordCacheFabricFilteredLocked(filtered)
-	}
-	s.epoch = &epoch{trusted: false}
-	defer func() { s.epoch = &epoch{trusted: true} }()
-	for _, epNo := range slices.Sorted(maps.Keys(s.endpoints)) {
-		ep := s.endpoints[epNo]
-		for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
-			// Also when unknown in memory only: the store can still hold a
-			// version of the old filter (:381).
-			if c := ep.clusters[id]; c.cache != nil {
-				if err := c.cache.forgetVersion(); err != nil {
-					return err
+	var forgets []*storeWrite
+	switch {
+	case recorded == nil && s.cacheFabricFiltered() != filtered:
+		s.epoch = &epoch{trusted: true}
+	case recorded != nil:
+		s.epoch = &epoch{trusted: false}
+		for _, epNo := range slices.Sorted(maps.Keys(s.endpoints)) {
+			ep := s.endpoints[epNo]
+			for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
+				// A version this cache does not know may be in the store all
+				// the same.
+				if c := ep.clusters[id]; c.cache != nil {
+					forgets = append(forgets, c.cache.forgetVersion())
 				}
 			}
 		}
 	}
-	return n.recordCacheFabricFilteredLocked(filtered)
+	w := n.recordCacheFabricFilteredLocked(filtered, forgets)
+	n.mu.Unlock()
+	return w.wait(ctx)
 }
 
-// recordCacheFabricFilteredLocked records the cache's fabric filter in the
-// store — ClientNodeStore.recordCacheFabricFiltered
+// recordCacheFabricFilteredLocked adds the write that records the cache's
+// fabric filter — ClientNodeStore.recordCacheFabricFiltered
 // (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at effbe2151),
-// in the settings' entry. The caller holds n.mu.
-func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
-	if n.erased {
-		return nil
+// in the settings' entry — unless one of the forgets added before it
+// failed. Once it ended the filter is the cache's, or stays the old one, and
+// a new epoch begins. The caller holds n.mu.
+func (n *Node) recordCacheFabricFilteredLocked(filtered bool, forgets []*storeWrite) *storeWrite {
+	s := n.s
+	return n.persist.writes.add(func(io context.Context) error {
+		err := n.writeCacheFabricFiltered(io, filtered, forgets)
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if err == nil {
+			s.recordedFabricFiltered = &filtered
+		}
+		if !s.epoch.trusted {
+			s.epoch = &epoch{trusted: true}
+		}
+		return err
+	})
+}
+
+func (n *Node) writeCacheFabricFiltered(io context.Context, filtered bool, forgets []*storeWrite) error {
+	for _, f := range forgets {
+		if f != nil && f.err != nil {
+			return f.err
+		}
 	}
 	e := tlv.NewEncoder()
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
-	if err == nil {
-		err = n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
-	}
 	if err != nil {
 		return err
 	}
-	n.s.recordedFabricFiltered = &filtered
-	return nil
+	return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
 }
 
 // establishDefaultSubscription establishes the default subscription of
@@ -399,62 +429,47 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	n.mu.RUnlock()
 	// Mirrors matter.js NetworkClient.ts:164-173: the default subscription
 	// emits events (and raises the cursor) only while it is current.
-	owner := &subscriptionOwner{}
+	d := &defaultSub{}
 	isCurrent := func() bool {
 		n.mu.RLock()
 		defer n.mu.RUnlock()
-		return n.subOwner == owner
+		return n.defaultSub == d
 	}
 	if !didRead {
 		sreq.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
-	var sub *Subscription
-	// The callbacks act only while this is the node's default
-	// subscription, so a replaced or ended one never acts for its
-	// successor (NetworkClient.ts:166-167, :179-205, :208-237 at effbe2151).
+	// Once d is not the node's any more, its callbacks do nothing
+	// (NetworkClient.ts:164-237 at effbe2151).
 	alive := func(ctx context.Context) {
-		n.mu.RLock()
-		current := n.subOwner == owner
-		n.mu.RUnlock()
-		if !current {
+		if !isCurrent() {
 			return
 		}
 		n.noteICDActive()
-		n.queueAlive(ctx, owner, true)
+		n.queueAlive(ctx, d, true)
 	}
 	n.icdSustainHooks(&sreq)
 	sreq.Updated = func(ctx context.Context, _ *Report) error { alive(ctx); return nil }
 	sreq.KeepaliveReceived = alive
 	sreq.Closed = func(ctx context.Context) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		if isCurrent() {
-			n.endDefaultSubscription(ctx)
-		}
+		n.endDefaultSubscription(ctx, d)
 	}
 	// The status is announced only for the adopted subscription, and only
 	// while it is current: matter.js observes `active` once
 	// activeSubscription is set (NetworkClient.ts:225-228 at effbe2151).
-	// Before adoption the value is latched for adoptDefaultSubscription,
-	// not dropped: here the subscription's loop runs on its own goroutine
-	// and can go active before adoption (adoptDefaultSubscription). Every
-	// call is latched or announced, never both; owner.announce orders the
-	// announcements after the adoption's. Repeats of true are announced, as
-	// the subscription's mode-flip re-announce needs (setActive).
+	// Before adoption the value is kept for adoptDefaultSubscription, not
+	// dropped: here the subscription's loop runs on its own goroutine and
+	// can go active before adoption. Repeats of true are announced, as the
+	// subscription's mode-flip re-announce needs (setActive).
 	sreq.ActiveChanged = func(ctx context.Context, active bool) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		owner.announce.Lock()
-		defer owner.announce.Unlock()
 		n.mu.Lock()
-		if n.subOwner != owner {
-			n.mu.Unlock()
-			return
+		if n.defaultSub == d {
+			d.active = active
+			if d.sub != nil {
+				n.announceStatusLocked(ctx, active, d)
+			}
 		}
-		if sub == nil {
-			n.subLatched = active
-			n.mu.Unlock()
-			return
-		}
-		n.subReported = active
 		n.mu.Unlock()
-		n.announceSubscriptionStatus(ctx, active, owner)
+		n.statuses.Deliver(false)
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
 	// stopped: no default subscription is established on it. Mirrors
@@ -465,17 +480,22 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.mu.Unlock()
 		return nil
 	}
-	n.subOwner, n.subLatched = owner, false
+	n.defaultSub = d
 	n.mu.Unlock()
 	s, err := n.subscribe(ctx, sreq, isCurrent)
 	if err != nil {
-		n.dropSubOwner(owner)
+		// Never adopted, so there is nothing to announce.
+		n.mu.Lock()
+		if n.defaultSub == d {
+			n.defaultSub = nil
+		}
+		n.mu.Unlock()
 		return err
 	}
-	// Ended or replaced while it was being established — Stop cleared the
-	// owner: the new subscription closes instead of running on a stopped
-	// node (NetworkClient.ts:219-223 at effbe2151, W4-ctlim-09).
-	if !n.adoptDefaultSubscription(s, &sub, owner) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	// A Stop or a replacement took d away during the establishment: nobody
+	// would close s later (NetworkClient.ts:219-223 at effbe2151,
+	// W4-ctlim-09).
+	if !n.adoptDefaultSubscription(s, d) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		s.Close()
 	}
 	return nil
@@ -483,12 +503,12 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 
 // announceSubscriptionStatus is subscriptionStatusChanged with its
 // reactions (NetworkClient.ts:226-235): the status hook, the ICD client,
-// and on going live the alive hook of owner's subscription and a flush of
+// and on going live the alive hook of d's subscription and a flush of
 // the cache.
-func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owner *subscriptionOwner) {
+func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, d *defaultSub) {
 	fire(ctx, n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
 	if n.icd != nil {
-		n.icd.onSubscriptionActive(active)
+		n.icd.onSubscriptionActive(active) //nolint:contextcheck // the ICD client works under its own lifetime, not this report's
 	}
 	if active {
 		// matter.js goes live only once the priming report's updated has
@@ -499,7 +519,7 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 		// needs no subscription id, and it is the only alive of a
 		// subscription going live: the priming report's was dropped when it
 		// was queued (see queueAlive).
-		n.queueAlive(ctx, owner, false)
+		n.queueAlive(ctx, d, false)
 		if n.cfg.FlushInterval > 0 {
 			n.persist.flush() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		}
@@ -527,13 +547,13 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 // the job queue, by when the SubscribeResponse has usually set the id, so
 // a report's alive (needID) is decided by the id when it is queued — while
 // the report's Updated runs, before the SubscribeResponse is read — not
-// when its job runs. The job still asks whether owner's subscription is
+// when its job runs. The job still asks whether d's subscription is
 // the node's, so a subscription ended meanwhile (Stop, a replacement)
 // emits no alive for its successor.
-func (n *Node) queueAlive(ctx context.Context, owner *subscriptionOwner, needID bool) {
+func (n *Node) queueAlive(ctx context.Context, d *defaultSub, needID bool) {
 	if needID {
 		n.mu.RLock()
-		s := n.sub
+		s := n.adoptedLocked()
 		n.mu.RUnlock()
 		if s == nil || s.ID() == interaction.NoSubscription {
 			return
@@ -541,7 +561,7 @@ func (n *Node) queueAlive(ctx context.Context, owner *subscriptionOwner, needID 
 	}
 	n.jobs.enqueue(func() {
 		n.mu.RLock()
-		current := n.subOwner == owner
+		current := n.defaultSub == d
 		n.mu.RUnlock()
 		if !current {
 			return
@@ -556,68 +576,33 @@ func (n *Node) queueAlive(ctx context.Context, owner *subscriptionOwner, needID 
 	})
 }
 
-// subscriptionOwner is the identity of one default subscription; not
-// zero-sized, so two owners never share an address. announce serialises
-// its status announcements: the subscription's ActiveChanged and the
-// adoption's.
-type subscriptionOwner struct{ announce sync.Mutex }
-
-// lockAnnounce takes o's announce lock; a nil owner has none.
-func (o *subscriptionOwner) lockAnnounce() {
-	if o != nil {
-		o.announce.Lock()
-	}
-}
-
-// unlockAnnounce releases what lockAnnounce took.
-func (o *subscriptionOwner) unlockAnnounce() {
-	if o != nil {
-		o.announce.Unlock()
-	}
-}
-
-// adoptDefaultSubscription makes s the default subscription, also in the
-// caller's own variable its callbacks compare against, and announces it
-// active when its ActiveChanged latched true before adoption.
+// adoptDefaultSubscription makes s the subscription of d and announces it
+// active when it went active before that. It adopts s only while d is
+// current, and reports whether it did.
 //
 // The announcement at adoption is not matter.js's: matter.js announces
 // only through the `active` observer it adds after adoption, which does
 // not replay the current value, and its subscription cannot go live
 // before that observer is added (the exchange completes only after the
 // adoption's continuation ran). Here the subscription's loop starts on
-// its own goroutine and can go active before n.sub names it; announcing
-// the latched value at adoption restores matter.js's observable order —
-// adopted, then status true, then alive. The latch is taken in the
-// n.mu section that sets n.sub, so each ActiveChanged is either latched
-// here or announced by the hook, and owner.announce keeps a later hook
-// announcement, and an ender's (lockSubOwner), from overtaking this one.
+// its own goroutine and can go active before d names it; announcing the
+// kept value at adoption restores matter.js's observable order — adopted,
+// then status true, then alive. The value is taken in the n.mu section that
+// adopts, so each ActiveChanged is either announced here or by the hook.
 // announceSubscriptionStatus also gives the ICD client the edge it may
 // have missed while SubscriptionActive read false.
-//
-// It adopts s only while owner is current, checked under the lock that
-// Stop clears the owner under, and reports whether it did.
-func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, owner *subscriptionOwner) bool {
-	owner.announce.Lock()
-	defer owner.announce.Unlock()
+func (n *Node) adoptDefaultSubscription(s *Subscription, d *defaultSub) bool {
 	n.mu.Lock()
-	if n.subOwner != owner {
+	if n.defaultSub != d {
 		n.mu.Unlock()
 		return false
 	}
-	*own, n.sub = s, s
-	active := n.subLatched
-	n.subLatched = false
-	if active {
-		n.subReported = true
+	d.sub = s
+	if d.active {
+		n.announceStatusLocked(n.values(), true, d)
 	}
-	seam := n.adoptAnnouncing
 	n.mu.Unlock()
-	if active {
-		if seam != nil {
-			seam()
-		}
-		n.announceSubscriptionStatus(n.values(), true, owner)
-	}
+	n.statuses.Deliver(false)
 	return true
 }
 
@@ -651,7 +636,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEven
 // established subscription (NetworkClient.ts:362-367 at effbe2151).
 func (n *Node) SubscriptionActive() bool {
 	n.mu.RLock()
-	s := n.sub
+	s := n.adoptedLocked()
 	n.mu.RUnlock()
 	return s != nil && s.Active()
 }
@@ -729,7 +714,8 @@ func (n *Node) recompute() {
 	p := n.peer()
 	noAddress := p != nil && !hasAnyAddress(p)
 	n.mu.Lock()
-	active := n.sub != nil && n.sub.Active()
+	s := n.adoptedLocked()
+	active := s != nil && s.Active()
 	hasSession := p == nil || len(p.Sessions()) > 0
 	st := connectionStateFor(active, hasSession, n.settings.disabled || !n.started, n.likelyOffline || noAddress)
 	if st == Connected || st == Disconnected {
@@ -738,29 +724,12 @@ func (n *Node) recompute() {
 	changed := st != n.connState
 	n.connState = st
 	if changed {
-		n.pendingStates = append(n.pendingStates, st)
+		n.states.Add(func() {
+			fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, st)
+		})
 	}
-	if n.draining || len(n.pendingStates) == 0 {
-		n.mu.Unlock()
-		return
-	}
-	n.draining = true
 	n.mu.Unlock()
-	// Deliver the queued transitions in order, mu released around each
-	// hook; a transition that arrives meanwhile — from another goroutine or
-	// from the hook itself — joins the queue and is delivered here.
-	for {
-		n.mu.Lock()
-		if len(n.pendingStates) == 0 {
-			n.draining = false
-			n.mu.Unlock()
-			return
-		}
-		next := n.pendingStates[0]
-		n.pendingStates = n.pendingStates[1:]
-		n.mu.Unlock()
-		fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
-	}
+	n.states.Deliver(false)
 }
 
 // connectionStateFor is the decision of NetworkClient.ts:383-396 at
@@ -777,11 +746,10 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 	return Reconnecting
 }
 
-// deliverEvent hands an event to the Event hook — ClientEventEmitter
-// (node/client/ClientEventEmitter.ts:41-91): dropped while the node closes
-// (:47-53); decoded through the event's definition; an unknown cluster or
-// event noted once (:156-175) and delivered raw; the event cursor raised
-// and persisted (:70-76).
+// deliverEvent hands an event to the Event hook and stores its number as the
+// cursor; a closing node drops it. A known event is decoded, any other
+// delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
+// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 	n.mu.RLock()
 	closing := n.closing
@@ -821,11 +789,13 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 	}
 	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
+	var w *storeWrite
 	if e.Number > n.settings.maxEventNumber {
 		n.settings.maxEventNumber = e.Number
-		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		w = n.saveSettingsLocked()
 	}
 	n.mu.Unlock()
+	n.persist.writes.then(w, n.warnUnsaved)
 }
 
 // maxUnknownWarned bounds the unknown clusters and events a node logs:
@@ -874,15 +844,12 @@ func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, i
 	n.log.Info("matter.controller.client.unknown_cluster_events", slog.Uint64("cluster", uint64(cluster)))
 }
 
-// evaluateSeeded marks the node seeded once its structure is known.
-// Mirrors matter.js packages/node/src/node/client/Peers.ts:778-816
-// (#evaluateSeeded at effbe2151): BasicInformation is present and every
-// endpoint the root's reported PartsList names (the valid endpoint
-// numbers) is installed — an empty PartsList is a node of its root only;
-// a node whose PartsList was not reported needs an endpoint beyond the
-// root. A root-only node whose reported DeviceTypeList names nothing but
-// Root Node is logged as offering no function beyond node management
-// (:805-815).
+// evaluateSeeded marks the node seeded when its image holds the root's
+// BasicInformation and all the parts the root listed; without a list, as soon
+// as there is a second endpoint. It logs a node that turns out to be a root
+// and nothing else, a Root Node by its device types. Mirrors matter.js
+// Peers.#evaluateSeeded (packages/node/src/node/client/Peers.ts:784-816 at
+// effbe2151).
 func (n *Node) evaluateSeeded(ctx context.Context) {
 	n.mu.Lock()
 	if n.seeded || n.s.root == nil || readyCluster(n.s.root, basicinformation.ClusterID) == nil {
@@ -919,7 +886,7 @@ func (n *Node) evaluateSeeded(ctx context.Context) {
 	if rootOnly {
 		n.log.Warn("matter.controller.client.root_only",
 			slog.String("node", n.cfg.ID),
-			slog.String("reason", "has no endpoint besides its root and no device type besides Root Node, so it offers no function beyond node management"))
+			slog.String("reason", "a root endpoint of type Root Node is all the node has: there is nothing to operate"))
 	}
 	fire(ctx, n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
 }

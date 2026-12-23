@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestVocabularyHelpers holds the small helpers of the vocabulary that the
@@ -127,7 +128,7 @@ func TestDecodeRequestRefusal(t *testing.T) {
 // refusing anything else.
 func TestVocabSeamInstalled(t *testing.T) {
 	t.Parallel()
-	if vocabseam.Held == nil || vocabseam.Stored == nil || vocabseam.Arg == nil || vocabseam.LHSOf == nil || vocabseam.RHSOf == nil ||
+	if vocabseam.Held == nil || vocabseam.Stored == nil ||
 		vocabseam.CheckElementIDs == nil || vocabseam.FeaturesOnly == nil || vocabseam.NullValue == nil ||
 		vocabseam.NullableType == nil {
 		t.Fatal("a helper of the seam is not installed")
@@ -141,7 +142,7 @@ func TestVocabSeamInstalled(t *testing.T) {
 	if _, _, ok := vocabseam.NullValue(3); ok {
 		t.Error("3 is a Nullable")
 	}
-	only := vocabseam.FeaturesOnly.(func(FeatureContext) FeatureContext)(Context(&Cluster{Revision: 4}, 0))
+	only := vocabseam.FeaturesOnly.(func(schema.FeatureContext) schema.FeatureContext)(Context(&Cluster{Revision: 4}, 0))
 	if _, ok := only.(interface{ Revision() uint16 }); ok {
 		t.Error("the features-only context still carries the revision")
 	}

@@ -269,11 +269,10 @@ func (r *sc35Run) attempt(th *goTH, prompt string) (promptAnswer, error) {
 	r.ctrl, r.cancel, r.done = ctrl, cancel, done
 	started := make(chan string, 1)
 	ended := make(chan error, 1)
-	off := false
 	go func() {
 		defer close(done)
 		_, err := ctrl.Pair(ctx, code, gocontroller.PairOptions{
-			AutoSubscribe: &off, SearchTimeout: sc35Search, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
+			AutoSubscribe: client.AutoSubscribeOff, SearchTimeout: sc35Search, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, s gocontroller.PairingStep) {
 				if s.Name == commissioner.StepPASE && s.Phase == gocontroller.PairingStarted {
 					select {

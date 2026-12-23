@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -538,7 +537,7 @@ func (s *dtScopeConditions) assertionsOf(ep datatype.EndpointNumber) []dtAsserti
 			if r.Element != schema.RequirementCondition || !r.Referent.Resolved {
 				continue
 			}
-			if s.p.l.requirementApplicability(r, names, known) == spec.ApplicabilityMandatory {
+			if s.p.l.requirementApplicability(r, names, known) == schema.ApplicabilityMandatory {
 				out = append(out, dtAssertion{req: r, owner: dt.Name, declarer: r.Referent.Declarer, condition: r.Referent.Name})
 			}
 		}
@@ -848,7 +847,7 @@ func (c *dtContext) judgeCluster(r *schema.DeviceTypeRequirement, side string) (
 // judgement is one requirement judged against the endpoint.
 type judgement struct {
 	req                *schema.DeviceTypeRequirement
-	applicability      spec.Applicability
+	applicability      schema.Applicability
 	trueNames          map[string]bool
 	present            bool
 	provisional        bool
@@ -867,9 +866,9 @@ func (c *dtContext) judge(j judgement) ViolationKind {
 	var kind ViolationKind
 	var detail string
 	switch {
-	case j.applicability == spec.ApplicabilityMandatory && !j.present && !j.provisional:
+	case j.applicability == schema.ApplicabilityMandatory && !j.present && !j.provisional:
 		kind, detail = ViolationMissing, "Mandatory "+j.subject+" is missing"
-	case j.applicability == spec.ApplicabilityNone && j.present && c.deviceType.Classification != schema.DeviceClassBase:
+	case j.applicability == schema.ApplicabilityNone && j.present && c.deviceType.Classification != schema.DeviceClassBase:
 		// Base's requirements are duties, not restrictions.
 		kind, detail = ViolationDisallowed, "Disallowed "+j.subject+" is present"
 	default:
@@ -878,7 +877,7 @@ func (c *dtContext) judge(j judgement) ViolationKind {
 	v := DeviceTypeViolation{
 		DeviceType: c.deviceType.Name, DeviceTypeID: c.deviceType.ID,
 		Requirement: j.path, Kind: kind, Detail: detail,
-		Conformance: j.req.Conformance.Text, Conditions: heldNames(c.p.l.conformanceOf(j.req), j.trueNames),
+		Conformance: j.req.Conformance.Text, Conditions: heldNames(j.req.Conformance, j.trueNames),
 	}
 	if j.hasCluster {
 		v.Cluster, v.HasCluster = j.cluster, true
@@ -895,7 +894,7 @@ func (c *dtContext) judge(j judgement) ViolationKind {
 
 // heldNames are the names a conformance references that hold: the
 // conditions (and features) that made the requirement apply.
-func heldNames(c spec.Conformance, trueNames map[string]bool) []string {
+func heldNames(c schema.Conformance, trueNames map[string]bool) []string {
 	var out []string
 	for _, n := range c.Names() {
 		if trueNames[n] {
@@ -911,14 +910,14 @@ func heldNames(c spec.Conformance, trueNames map[string]bool) []string {
 // composing endpoint's conditions.
 type dtInstance struct {
 	req           *schema.DeviceTypeRequirement
-	applicability spec.Applicability
+	applicability schema.Applicability
 }
 
 func (i dtInstance) applies() bool {
-	return i.applicability == spec.ApplicabilityMandatory || i.applicability == spec.ApplicabilityOptional
+	return i.applicability == schema.ApplicabilityMandatory || i.applicability == schema.ApplicabilityOptional
 }
 
-func (i dtInstance) tolerated() bool { return i.applicability == spec.ApplicabilityConditional }
+func (i dtInstance) tolerated() bool { return i.applicability == schema.ApplicabilityConditional }
 
 // dtComponent collects dt's requirements for one other device type; each is an
 // instance to fill.
@@ -965,7 +964,7 @@ func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, un
 			found = append(found, entry)
 		}
 		entry.instances = append(entry.instances, dtInstance{req: r, applicability: a})
-		if a != spec.ApplicabilityNone {
+		if a != schema.ApplicabilityNone {
 			entry.disallowed = false
 		}
 	}
@@ -1042,12 +1041,12 @@ func (c *dtContext) checkCount(comp *dtComponent, count int) {
 	for _, inst := range comp.instances {
 		var rng schema.CountRange
 		switch {
-		case inst.applicability == spec.ApplicabilityMandatory:
+		case inst.applicability == schema.ApplicabilityMandatory:
 			rng = inst.req.Count
 			if !rng.Set {
 				rng = schema.CountRange{Set: true, Min: 1, HasMin: true}
 			}
-		case inst.applicability == spec.ApplicabilityOptional && count > 0:
+		case inst.applicability == schema.ApplicabilityOptional && count > 0:
 			rng = inst.req.Count
 		default:
 		}
@@ -1067,7 +1066,7 @@ func (c *dtContext) checkCount(comp *dtComponent, count int) {
 func (c *dtContext) checkInstances(comp *dtComponent, candidates []*dtResolved, collection *dtScopeConditions) {
 	var mandatory []*schema.DeviceTypeRequirement
 	for _, inst := range comp.instances {
-		if inst.applicability == spec.ApplicabilityMandatory {
+		if inst.applicability == schema.ApplicabilityMandatory {
 			mandatory = append(mandatory, inst.req)
 		}
 	}

@@ -273,6 +273,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.Targets != nil
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleNavigateTarget != nil {

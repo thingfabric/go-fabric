@@ -467,7 +467,7 @@ func (p *Pair) Node() (*client.Node, error) {
 	if !p.Commissioned() {
 		return nil, errors.New("fabrictest: the pair is not commissioned")
 	}
-	return p.Controller.Registry().ForAddress(p.Address, "")
+	return p.Controller.Registry().ForAddress(context.Background(), p.Address, "")
 }
 
 // PairOptions configures [Site.CommissionedPair] and

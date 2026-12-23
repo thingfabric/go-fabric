@@ -177,17 +177,16 @@ func (r *rtcRun) start(th *goTH) (err error) {
 	return nil
 }
 
+// close ends what the run started. The node stays commissioned: TH_SERVER went
+// with its script, and the controller's store goes with the test.
 func (r *rtcRun) close() {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if r.peer != nil {
 		r.peer.close()
 	}
 	if r.svc != nil {
 		_ = r.svc.Close(ctx)
-	}
-	if r.node != nil {
-		_ = r.ctrl.Registry().Decommission(ctx, r.node)
 	}
 }
 

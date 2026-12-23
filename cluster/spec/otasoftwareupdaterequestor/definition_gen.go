@@ -61,9 +61,9 @@ const (
 
 // AnnouncementReasonEnumDef describes AnnouncementReasonEnum.
 var AnnouncementReasonEnumDef = &spec.Enum{Name: "AnnouncementReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "SimpleAnnouncement", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "UpdateAvailable", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "UrgentUpdateAvailable", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "SimpleAnnouncement", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "UpdateAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "UrgentUpdateAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ChangeReasonEnum is the ChangeReasonEnum enum8.
@@ -80,11 +80,11 @@ const (
 
 // ChangeReasonEnumDef describes ChangeReasonEnum.
 var ChangeReasonEnumDef = &spec.Enum{Name: "ChangeReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Failure", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "TimeOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "DelayByProvider", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Failure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "TimeOut", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "DelayByProvider", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // ProviderLocation is the ProviderLocation struct.
@@ -114,9 +114,9 @@ func (v *ProviderLocation) DecodeTLV(n spec.Node) error {
 
 // ProviderLocationDef describes ProviderLocation.
 var ProviderLocationDef = &spec.Struct{Name: "ProviderLocation", Fields: []spec.Field{
-	{ID: 1, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 1, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // UpdateStateEnum is the UpdateStateEnum enum8.
@@ -137,15 +137,15 @@ const (
 
 // UpdateStateEnumDef describes UpdateStateEnum.
 var UpdateStateEnumDef = &spec.Enum{Name: "UpdateStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Idle", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Querying", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "DelayedOnQuery", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Downloading", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "Applying", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "DelayedOnApply", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 7, Name: "RollingBack", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "DelayedOnUserConsent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Idle", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Querying", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "DelayedOnQuery", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Downloading", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Applying", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "DelayedOnApply", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "RollingBack", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "DelayedOnUserConsent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // AnnounceOtaProviderRequest is the AnnounceOtaProvider command payload.
@@ -312,7 +312,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDefaultOtaProviders, Name: "DefaultOtaProviders",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProviderLocation", Kind: spec.KindStruct, Struct: ProviderLocationDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -322,21 +322,21 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrUpdatePossible, Name: "UpdatePossible",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     true,
+			Default:     spec.BoolDefault(true),
 		},
 		{
 			ID: AttrUpdateState, Name: "UpdateState",
 			Type:        spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUpdateStateProgress, Name: "UpdateStateProgress",
 			Type:          spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance:   schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}},
@@ -348,14 +348,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdAnnounceOtaProvider, Name: "AnnounceOtaProvider", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "AnnouncementReason", Type: spec.Type{Name: "AnnouncementReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: AnnouncementReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "MetadataForNode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
-				{ID: 4, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ProviderNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "AnnouncementReason", Type: spec.Type{Name: "AnnouncementReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: AnnouncementReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "MetadataForNode", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
+				{ID: 4, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAnnounceOtaProviderRequest,
 		},
@@ -363,35 +363,35 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventStateTransition, Name: "StateTransition", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "NewState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Reason", Type: spec.Type{Name: "ChangeReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "TargetSoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+				{ID: 0, Name: "PreviousState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 1, Name: "NewState", Type: spec.Type{Name: "UpdateStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: UpdateStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Reason", Type: spec.Type{Name: "ChangeReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "TargetSoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 			},
 			Decode: decodeStateTransitionEvent,
 		},
 		{
 			ID: EventVersionApplied, Name: "VersionApplied", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeVersionAppliedEvent,
 		},
 		{
 			ID: EventDownloadError, Name: "DownloadError", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "BytesDownloaded", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ProgressPercent", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: spec.NullDefault{}},
-				{ID: 3, Name: "PlatformCode", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+				{ID: 0, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "BytesDownloaded", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "ProgressPercent", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "0 to 100", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 100}}, Default: spec.NullDefault{}},
+				{ID: 3, Name: "PlatformCode", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 			},
 			Decode: decodeDownloadErrorEvent,
 		},

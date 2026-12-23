@@ -937,7 +937,7 @@ func TestOTARequestor_Consent(t *testing.T) {
 // TestOTARequestor_DownloadFailure: three BDX attempts (OtaSoftwareUpdateRequestorServer.ts:974-1028), then a
 // DownloadError whose platform code is the protocol status of the peer's
 // StatusReport (OtaSoftwareUpdateRequestorServer.ts:1011-1018 at effbe2151) and no bytes counted, Idle
-// (Failure), the partial file deleted (OtaSoftwareUpdateRequestorServer.ts:931-936).
+// (Failure), the partial file deleted (OtaSoftwareUpdateRequestorServer.ts:940-945).
 func TestOTARequestor_DownloadFailure(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

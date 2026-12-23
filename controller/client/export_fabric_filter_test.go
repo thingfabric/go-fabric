@@ -36,8 +36,9 @@ func RecordedCacheFabricFiltered(n *Node) *bool {
 // forgetting nothing — ClientNodeStore.recordCacheFabricFiltered.
 func RecordCacheFabricFiltered(n *Node, filtered bool) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.recordCacheFabricFilteredLocked(filtered)
+	w := n.recordCacheFabricFilteredLocked(filtered, nil)
+	n.mu.Unlock()
+	return w.wait(context.Background())
 }
 
 // AdoptFabricFilter is ClientStructure.adoptFabricFilter.
@@ -62,9 +63,7 @@ func InvalidateVersion(n *Node, ep datatype.EndpointNumber, cluster datatype.Clu
 // in place of the interaction's Subscribe, which subscribe performs —
 // ClientSubscribeTest's interceptSubscribe; nil ends it.
 func InterceptSubscribe(n *Node, f func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.subscribeInterceptor = f
+	setRequests(n, func(q *testRequests) { q.intercept = f })
 }
 
 // DefaultSubscriptionOf is the node's default subscription, nil without
@@ -72,7 +71,7 @@ func InterceptSubscribe(n *Node, f func(r SubscribeRequest, subscribe func() (*S
 func DefaultSubscriptionOf(n *Node) *Subscription {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.sub
+	return n.adoptedLocked()
 }
 
 // DefaultSubscriptionOwned reports whether a default subscription is held
@@ -80,7 +79,7 @@ func DefaultSubscriptionOf(n *Node) *Subscription {
 func DefaultSubscriptionOwned(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subOwner != nil
+	return n.defaultSub != nil
 }
 
 // apply is applyIn in the current epoch: the internal tests feed the image

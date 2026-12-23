@@ -95,8 +95,7 @@ type AttributeExpansion struct {
 	ascending bool
 
 	path         ConcreteAttributePath
-	flags        uint32
-	qualities    ElementQualities
+	filter       wildcardFilter
 	endpoints    []datatype.EndpointNumber
 	nextEndpoint int
 	batch        []ReadResult
@@ -121,11 +120,10 @@ type expandedResult struct {
 // subject. A repeat of an identical path is read once ([DedupAttributePaths]).
 func NewAttributeExpansion(ctx context.Context, d Dispatcher, subject contract.Subject, paths []ConcreteAttributePath) *AttributeExpansion {
 	e := &AttributeExpansion{
-		ctx:       ctx,
-		d:         d,
-		subject:   subject,
-		paths:     DedupAttributePaths(paths),
-		qualities: elementQualitiesFrom(ctx),
+		ctx:     ctx,
+		d:       d,
+		subject: subject,
+		paths:   DedupAttributePaths(paths),
 	}
 	e.expander, _ = d.(EndpointExpander)
 	return e
@@ -250,7 +248,7 @@ func (e *AttributeExpansion) Next() (requested ConcreteAttributePath, result Rea
 			if r.Status != contract.StatusSuccess && !isConcreteAttributePath(e.path) {
 				continue
 			}
-			if e.flags != 0 && wildcardPathSkipped(r.Path, e.flags, e.qualities) {
+			if e.filter.skips(r.Path) {
 				continue
 			}
 			return e.path, r, true
@@ -282,7 +280,7 @@ func (e *AttributeExpansion) fill() bool {
 			// A concrete path whose status went first: what is left of
 			// its results, unread again.
 			delete(e.held, e.nextPath-1)
-			e.flags = 0
+			e.filter = wildcardFilter{}
 			e.setBatch(rest)
 			return true
 		}
@@ -293,13 +291,13 @@ func (e *AttributeExpansion) fill() bool {
 			// AttributeReadResponse.ts:205-208 (addConcrete) and
 			// :160-162 (addWildcard) at effbe2151.
 			if e.path.HasEndpoint && e.path.HasCluster && e.path.HasAttribute {
-				e.flags = 0
+				e.filter = wildcardFilter{}
 				e.setBatch([]ReadResult{{Path: e.path, Status: contract.StatusUnsupportedNode}})
 				return true
 			}
 			continue
 		}
-		e.flags = effectiveWildcardPathFlags(e.ctx, e.d, e.subject, e.path)
+		e.filter = wildcardFilterOf(e.ctx, e.d, e.subject, e.path)
 		if !e.path.HasEndpoint && e.expander != nil {
 			// No endpoint to visit: Read answers the path whole (a status
 			// it returns is not handed out: the path is a wildcard).

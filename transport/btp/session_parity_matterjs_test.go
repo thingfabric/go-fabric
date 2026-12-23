@@ -713,7 +713,7 @@ func TestBtpSessionNoStandaloneAckWhileDataWriteInFlight(t *testing.T) {
 
 // pair wires a peripheral and a central back to back, each write the
 // other's HandleIncoming — the in-memory GATT pair of the matter.js
-// cases at BtpSessionHandlerTest.ts:1102-1161 and :1163-1206.
+// cases at BtpSessionHandlerTest.ts:1102-1158 and :1163-1206.
 type pair struct {
 	peripheral, central *Session
 	received            [][]byte

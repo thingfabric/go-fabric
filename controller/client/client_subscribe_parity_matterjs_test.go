@@ -109,14 +109,14 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 	return maps(got)
 }
 
-// resubscribedClusters is ClientSubscribeTest.ts:103-131
-// resubscribedClusters: a sustained subscription of endpoint 0 through one
-// loss of its peer, and the clusters of the replacement's priming report.
+// resubscribedClusters is resubscribedClusters
+// (ClientSubscribeTest.ts:103-131): the clusters of the priming report a
+// sustained subscription of endpoint 0 gets when it is established anew.
 // matter.js stops and starts the device; the Go node draws new random data
 // versions at every start (contract.DataVersionTracker) where matter.js
 // persists them, so the port loses the underlying subscriptions to the
-// controller's registry instead (interaction.Subscriptions.CloseForPeer,
-// as TestLiveClientNode does) and keeps the device's versions.
+// controller's registry instead (interaction.Subscriptions.CloseForPeer, as
+// TestLiveClientNode does) and keeps the device's versions.
 func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
 	return resubscribedClustersOf(t, req)
@@ -382,7 +382,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 	t.Parallel()
 	t.Run("applies reports of a sustained subscription by the fabric filter its refreshRequest returned", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		var once sync.Once
 		reported := make(chan struct{})
 		// BootstrapRead stands for bootstrapWithRead: the Go node layer
@@ -436,7 +436,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 	})
 	t.Run("keeps data versions on restart with an unchanged fabric filter", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		before := filteredClusters(cp.node, true)
 		if !slices.Contains(before, basicinfo.ClusterID) {
 			t.Fatalf("filters before the restart %v lack BasicInformation", before)

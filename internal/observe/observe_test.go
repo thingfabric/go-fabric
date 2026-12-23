@@ -249,3 +249,30 @@ func TestContextListeners(t *testing.T) {
 		t.Fatalf("ran %q, want %q", got, want)
 	}
 }
+
+// TestLogToNamesTheLoggerOfAnEmission: an emission without a logger logs its
+// panics to the first one a callback names, wherever that callback stands
+// among them, and one with a logger keeps its own.
+func TestLogToNamesTheLoggerOfAnEmission(t *testing.T) {
+	t.Parallel()
+	text := func(b *bytes.Buffer) *slog.Logger { return slog.New(slog.NewTextHandler(b, nil)) }
+	var own, named, late bytes.Buffer
+	var l observe.ContextListeners[int]
+	var kept context.Context
+	l.Add(func(context.Context, int) { panic("first") })
+	l.Add(func(ctx context.Context, _ int) { observe.LogTo(ctx, text(&named)); kept = ctx })
+	l.Add(func(ctx context.Context, _ int) { observe.LogTo(ctx, text(&late)); panic("third") })
+	l.Emit(t.Context(), nil, "x.panic", "ev", 1)
+	if s := named.String(); !strings.Contains(s, "first") || !strings.Contains(s, "third") || late.Len() != 0 {
+		t.Errorf("named logger %q, the later one %q", s, late.String())
+	}
+	if kept == nil || kept.Value(struct{}{}) != nil {
+		t.Error("the callback got no context")
+	}
+	named.Reset()
+	l.Emit(t.Context(), text(&own), "x.panic", "ev", 1)
+	if s := own.String(); !strings.Contains(s, "first") || !strings.Contains(s, "third") || named.Len() != 0 {
+		t.Errorf("own logger %q, the named one %q", s, named.String())
+	}
+	observe.LogTo(t.Context(), text(&own)) // no emission: nothing to name it for
+}

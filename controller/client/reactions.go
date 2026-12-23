@@ -31,9 +31,8 @@ import (
 // by the report's live flag: each acts only when the subscription was
 // active both when the report arrived and when the reaction runs.
 
-// onEvent dispatches a root BasicInformation event: StartUp, ShutDown,
-// Leave (basicinformation.EventStartUp 0, EventShutDown 1, EventLeave 2).
-// A Leave first reaches a decommission's latch
+// onEvent runs the registry's reaction to a node's event as background
+// work (goWork). A Leave first reaches a decommission's latch
 // (CommissioningClient.ts:426-437 at effbe2151). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (Node.deliveryLive).
@@ -41,33 +40,31 @@ func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster da
 	if endpoint != 0 || cluster != basicinformation.ClusterID {
 		return
 	}
-	switch event {
-	case basicinformation.EventLeave:
-		idx, ok := leaveFabricIndex(value)
-		if !ok {
-			return
-		}
+	if idx, ok := leaveFabricIndex(value); ok && event == basicinformation.EventLeave {
 		r.noteLeave(n, idx, live)
-		r.goReaction(n, event, func() { r.onLeave(n, idx, live) })
-	case basicinformation.EventShutDown:
-		r.goReaction(n, event, func() { r.onShutdown(n, live) })
-	case basicinformation.EventStartUp:
-		r.goReaction(n, event, func() { r.onStartUp(n, live) })
+	}
+	if react := r.reactionTo(n, event, value, live); react != nil {
+		r.goWork(react)
 	}
 }
 
-// goReaction runs a reaction to n's event as background work (goWork),
-// behind the test seam reactionGate when one is set.
-func (r *Registry) goReaction(n *Node, event datatype.EventID, fn func()) {
-	r.mu.Lock()
-	gate := r.reactionGate
-	r.mu.Unlock()
-	r.goWork(func() {
-		if gate != nil {
-			gate(n, event)
+// reactionTo is what the registry does about a root BasicInformation event
+// — StartUp, ShutDown, Leave (basicinformation.EventStartUp 0, EventShutDown
+// 1, EventLeave 2) — nil for another one, or a Leave without its fabric
+// index. It may run at any later time: what was true when the event arrived
+// is bound here, live among it.
+func (r *Registry) reactionTo(n *Node, event datatype.EventID, value any, live bool) func() {
+	switch event {
+	case basicinformation.EventLeave:
+		if idx, ok := leaveFabricIndex(value); ok {
+			return func() { r.onLeave(n, idx, live) }
 		}
-		fn()
-	})
+	case basicinformation.EventShutDown:
+		return func() { r.onShutdown(n, live) }
+	case basicinformation.EventStartUp:
+		return func() { r.onStartUp(n, live) }
+	}
+	return nil
 }
 
 // goWork runs fn as background work of the registry, unless it is
@@ -77,13 +74,16 @@ func (r *Registry) goReaction(n *Node, event datatype.EventID, fn func()) {
 func (r *Registry) goWork(fn func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.closed {
+	if !r.beginWorkLocked() {
 		return
 	}
-	r.work.Add(1)
 	r.inflight.Enter(inflight.RegistryReactions)
 	go func() {
-		defer r.work.Done()
+		defer func() {
+			r.mu.Lock()
+			r.work.endLocked()
+			r.mu.Unlock()
+		}()
 		defer r.inflight.Leave(inflight.RegistryReactions)
 		fn()
 	}()
@@ -119,35 +119,69 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 	return nil
 }
 
-// onLeave is Peers.#onLeave (Peers.ts:842-892 at effbe2151): under the
-// mutex a closing node, or one under decommission, is left alone
-// (:843-850); the peer's fabric entry of the event's index (:852-856), the
-// node's peer address (:858-861) and our fabric for that entry, of the
-// address's index (:863-867), must all exist; a leave without an active
-// subscription may be stale and is ignored (:869-881); then the peer has
-// left: the node is decommissioned (:883-884), its sessions given up
-// (:885-889) and the node deleted (:890).
+// onLeave decommissions and deletes a node whose device says that it left our
+// fabric ([Registry.peerLeft]), unless the node is closing or a decommission
+// has it. The observers hear of it, then the sessions go, then the node.
+// Mirrors matter.js Peers.#onLeave (Peers.ts:842-892 at effbe2151).
 //
 // live is whether the subscription was active when the event's report
 // arrived. The reaction runs on a goroutine of its own, after the report's
 // hooks ran on the node's job queue, so a Leave of the priming report can
-// reach the check below after the subscription became established; read
-// then, the subscription is active and the stale Leave would delete the
-// node it was just commissioned as (issue #628). The leave counts only
-// when the subscription was active at both points — the rule matter.js
-// states (:869-873), independent of scheduling; notes/parity/by_design.md
-// records the difference.
+// reach the check after the subscription became established; read then, the
+// subscription is active and the stale Leave would delete the node it was
+// just commissioned as (issue #628). The leave counts only when the
+// subscription was active at both points, independent of scheduling;
+// matter.js ignores one without an active subscription for the same reason
+// (Peers.ts:869-881). notes/parity/by_design.md records the difference.
 func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
-	if n.isClosing() {
+	r.mu.Lock()
+	h := r.heldLocked(n)
+	r.mu.Unlock()
+	if h == nil || !r.peerLeft(h, fabricIndex, live) {
 		return
 	}
-	r.op.Lock()
-	defer r.op.Unlock()
-	if n.isClosing() {
+	release, err := r.claim(r.ctx, h)
+	if err != nil {
+		return // gone, or the registry closes
+	}
+	// Asked again: a decommission or a Forget may have begun meanwhile.
+	if n.isClosing() || r.decommissioning(h) {
+		release()
 		return
 	}
-	if op := r.operationOf(n); op != nil && op.kind == opDecommission {
-		return
+	// The device is off the fabric whatever becomes of the delete: a restart
+	// that finds the node must not drive it.
+	n.warnUnsaved(n.updateRecord(r.ctx, func(rec *Record) { rec.leaving = true }))
+	if n.icd != nil {
+		_ = n.icd.onDecommissioned(r.ctx) // logged
+	}
+	fire(r.values(), n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
+	if p := n.peer(); p != nil {
+		p.Disconnect(r.ctx, ErrPeerLeft)
+	}
+	dropped, err := r.deleteNode(r.ctx, n, nil)
+	release()
+	if err != nil {
+		r.log.Warn("matter.controller.client.registry.delete_failed", slog.String("node", n.ID()), slog.Any("err", err))
+	}
+	if dropped {
+		tellDeleted(r.ctx, n)
+	}
+}
+
+// decommissioning reports h's node under decommission.
+func (r *Registry) decommissioning(h *held) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return h.op != nil && h.op.kind == opDecommission
+}
+
+// peerLeft is onLeave's question: does the event say that h's node left our
+// fabric?
+func (r *Registry) peerLeft(h *held, fabricIndex datatype.FabricIndex, live bool) bool {
+	n := h.node
+	if n.isClosing() || r.decommissioning(h) {
+		return false
 	}
 	var entry *fabricDescriptor
 	for _, f := range peerFabrics(n.opCreds()) {
@@ -157,30 +191,21 @@ func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool)
 		}
 	}
 	if entry == nil {
-		return
+		return false
 	}
 	addr, ok := n.PeerAddress()
 	if !ok {
-		return
+		return false
 	}
 	if local := r.fabricForDescriptor(*entry); local == nil || local.FabricIndex != addr.FabricIndex {
-		return
+		return false
 	}
 	if !live || !n.SubscriptionActive() {
 		r.log.Info("matter.controller.client.registry.leave_ignored", slog.String("node", n.ID()))
-		return
+		return false
 	}
 	r.log.Info("matter.controller.client.registry.peer_left", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
-	if n.icd != nil {
-		n.icd.onDecommissioned()
-	}
-	fire(r.values(), n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
-	if p := n.peer(); p != nil {
-		p.Disconnect(r.ctx, ErrPeerLeft)
-	}
-	if err := r.deleteNode(r.ctx, n, nil); err != nil {
-		r.log.Warn("matter.controller.client.registry.delete_failed", slog.String("node", n.ID()), slog.Any("err", err))
-	}
+	return true
 }
 
 // onShutdown is Peers.#onShutdown (Peers.ts:894-915 at effbe2151): a node

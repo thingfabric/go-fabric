@@ -1220,6 +1220,18 @@ func (c *Controller) Nodes() []*client.Node {
 	return st.reg.Commissioned()
 }
 
+// UnfinishedDecommissions is [client.Registry.UnfinishedDecommissions]: the
+// nodes whose removal from the fabric began and whose end is not known.
+// They are among [Controller.Nodes] and not started; decommission, forget or
+// keep each through the [Controller.Registry]. None once Close has begun.
+func (c *Controller) UnfinishedDecommissions() []*client.Node {
+	st, ok := c.open()
+	if !ok {
+		return nil
+	}
+	return st.reg.UnfinishedDecommissions()
+}
+
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {
@@ -1289,10 +1301,10 @@ func (c *Controller) Commissioner() *Commissioner {
 // PairOptions configure [Controller.Pair] and [Controller.PairDiscovered];
 // the zero value pairs with the defaults.
 type PairOptions struct {
-	// AutoSubscribe, when non-nil, overrides the registry's default
-	// subscription of the new node (client.CommissionOptions.AutoSubscribe);
-	// nil keeps it, as a resident program wants.
-	AutoSubscribe *bool
+	// AutoSubscribe is whether the new node keeps the default subscription
+	// (client.CommissionOptions.AutoSubscribe); the zero value does, as a
+	// resident program wants.
+	AutoSubscribe client.AutoSubscribe
 	// OnAttestationFailure decides about a node whose attestation has
 	// findings; the zero value rejects it.
 	OnAttestationFailure AttestationPolicy

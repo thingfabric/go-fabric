@@ -219,8 +219,8 @@ func TestClientNodePhysicalPropertiesIcdParity(t *testing.T) {
 }
 
 // registeredLITPair is ClientNodeInteractionIcdTest.ts:51-71: a LIT-operating
-// DSLS device, re-registered under a subject the subscription does not
-// cover, the awake window of the registration lapsed.
+// DSLS device, registered anew for a subject without a subscription, the
+// awake window of the registration lapsed.
 func registeredLITPair(t *testing.T) *icdPair {
 	t.Helper()
 	p := litOperatingPair(t)

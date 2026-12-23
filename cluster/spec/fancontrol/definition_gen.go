@@ -78,8 +78,8 @@ const (
 
 // AirflowDirectionEnumDef describes AirflowDirectionEnum.
 var AirflowDirectionEnumDef = &spec.Enum{Name: "AirflowDirectionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Forward", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Reverse", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Forward", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Reverse", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // FanModeEnum is the FanModeEnum enum8.
@@ -98,13 +98,13 @@ const (
 
 // FanModeEnumDef describes FanModeEnum.
 var FanModeEnumDef = &spec.Enum{Name: "FanModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "On", Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated}},
-	{Value: 5, Name: "Auto", Conformance: spec.Conformance{Text: "AUT", Op: schema.ConfName, Name: "AUT"}},
-	{Value: 6, Name: "Smart", Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated}},
+	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Medium", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "On", Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
+	{Value: 5, Name: "Auto", Conformance: schema.Conformance{Text: "AUT", Op: schema.ConfName, Name: "AUT"}},
+	{Value: 6, Name: "Smart", Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
 }}
 
 // FanModeSequenceEnum is the FanModeSequenceEnum enum8.
@@ -122,12 +122,12 @@ const (
 
 // FanModeSequenceEnumDef describes FanModeSequenceEnum.
 var FanModeSequenceEnumDef = &spec.Enum{Name: "FanModeSequenceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "OffLowMedHigh", Conformance: spec.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
-	{Value: 1, Name: "OffLowHigh", Conformance: spec.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
-	{Value: 2, Name: "OffLowMedHighAuto", Conformance: spec.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
-	{Value: 3, Name: "OffLowHighAuto", Conformance: spec.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
-	{Value: 4, Name: "OffHighAuto", Conformance: spec.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
-	{Value: 5, Name: "OffHigh", Conformance: spec.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
+	{Value: 0, Name: "OffLowMedHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
+	{Value: 1, Name: "OffLowHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
+	{Value: 2, Name: "OffLowMedHighAuto", Conformance: schema.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
+	{Value: 3, Name: "OffLowHighAuto", Conformance: schema.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
+	{Value: 4, Name: "OffHighAuto", Conformance: schema.Conformance{Text: "[AUT].b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}},
+	{Value: 5, Name: "OffHigh", Conformance: schema.Conformance{Text: "[!AUT].a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUT"}}}}}}}},
 }}
 
 // RockBitmap is the RockBitmap map8.
@@ -142,9 +142,9 @@ const (
 
 // RockBitmapDef describes RockBitmap.
 var RockBitmapDef = &spec.Bitmap{Name: "RockBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "RockLeftRight", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RockUpDown", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RockRound", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RockLeftRight", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RockUpDown", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RockRound", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StepDirectionEnum is the StepDirectionEnum enum8.
@@ -158,8 +158,8 @@ const (
 
 // StepDirectionEnumDef describes StepDirectionEnum.
 var StepDirectionEnumDef = &spec.Enum{Name: "StepDirectionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Increase", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Decrease", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Increase", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Decrease", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // WindBitmap is the WindBitmap map8.
@@ -173,8 +173,8 @@ const (
 
 // WindBitmapDef describes WindBitmap.
 var WindBitmapDef = &spec.Bitmap{Name: "WindBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "SleepWind", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "NaturalWind", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SleepWind", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "NaturalWind", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StepRequest is the Step command payload.
@@ -235,18 +235,18 @@ func decodeStepRequest(n spec.Node) (any, error) { return spec.DecodeStruct[Step
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "SPD", Title: "MultiSpeed", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "AUT", Title: "Auto", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "RCK", Title: "Rocking", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "WND", Title: "Wind", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "STEP", Title: "Step", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "DIR", Title: "AirflowDirection", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "SPD", Title: "MultiSpeed", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AUT", Title: "Auto", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "RCK", Title: "Rocking", Bit: 2, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "WND", Title: "Wind", Bit: 3, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "STEP", Title: "Step", Bit: 4, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "DIR", Title: "AirflowDirection", Bit: 5, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrFanMode, Name: "FanMode",
 			Type:        spec.Type{Name: "FanModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: FanModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -254,14 +254,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrFanModeSequence, Name: "FanModeSequence",
 			Type:        spec.Type{Name: "FanModeSequenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: FanModeSequenceEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrPercentSetting, Name: "PercentSetting",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
@@ -269,14 +269,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPercentCurrent, Name: "PercentCurrent",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrSpeedMax, Name: "SpeedMax",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
+			Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}},
@@ -284,7 +284,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSpeedSetting, Name: "SpeedSetting",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
+			Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max speedMax", Max: &spec.Bound{Ref: "speedMax"}},
@@ -292,14 +292,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSpeedCurrent, Name: "SpeedCurrent",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
+			Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max speedMax", Max: &spec.Bound{Ref: "speedMax"}},
 		},
 		{
 			ID: AttrRockSupport, Name: "RockSupport",
 			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RockBitmapDef},
-			Conformance: spec.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
+			Conformance: schema.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
@@ -307,14 +307,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrRockSetting, Name: "RockSetting",
 			Type:        spec.Type{Name: "RockBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RockBitmapDef},
-			Conformance: spec.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
+			Conformance: schema.Conformance{Text: "RCK", Op: schema.ConfName, Name: "RCK"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrWindSupport, Name: "WindSupport",
 			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WindBitmapDef},
-			Conformance: spec.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
+			Conformance: schema.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
@@ -322,14 +322,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrWindSetting, Name: "WindSetting",
 			Type:        spec.Type{Name: "WindBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WindBitmapDef},
-			Conformance: spec.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
+			Conformance: schema.Conformance{Text: "WND", Op: schema.ConfName, Name: "WND"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrAirflowDirection, Name: "AirflowDirection",
 			Type:        spec.Type{Name: "AirflowDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: AirflowDirectionEnumDef},
-			Conformance: spec.Conformance{Text: "DIR", Op: schema.ConfName, Name: "DIR"},
+			Conformance: schema.Conformance{Text: "DIR", Op: schema.ConfName, Name: "DIR"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 	},
@@ -337,12 +337,12 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdStep, Name: "Step", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "STEP", Op: schema.ConfName, Name: "STEP"},
+			Conformance: schema.Conformance{Text: "STEP", Op: schema.ConfName, Name: "STEP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Wrap", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: false},
-				{ID: 2, Name: "LowestOff", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: true},
+				{ID: 0, Name: "Direction", Type: spec.Type{Name: "StepDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepDirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Wrap", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(false)},
+				{ID: 2, Name: "LowestOff", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(true)},
 			},
 			Decode: decodeStepRequest,
 		},

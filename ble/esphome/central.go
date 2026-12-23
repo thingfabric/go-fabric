@@ -508,21 +508,24 @@ func (c *Central) choose(addr uint64) (*proxy, sighting, error) {
 func (c *Central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	addr, err := parseMAC(p.Address)
 	if err != nil {
-		return nil, err
+		return nil, ble.NotRetried(err)
 	}
 	h, err := c.reserve(addr)
 	if err != nil {
-		return nil, fmt.Errorf("esphome: connect %s: %w", p.Address, err)
+		return nil, ble.NotRetried(fmt.Errorf("esphome: connect %s: %w", p.Address, err))
 	}
 	px, s, err := c.choose(addr)
 	if err != nil {
 		c.release(addr, h)
-		return nil, fmt.Errorf("esphome: connect %s: %w", p.Address, err)
+		return nil, ble.NotRetried(fmt.Errorf("esphome: connect %s: %w", p.Address, err))
 	}
 	c.log.Debug("ble.esphome.connect", slog.String("address", p.Address), slog.String("proxy", px.name), slog.Int("rssi", int(s.rssi)))
 	k, err := px.connect(ctx, addr, s.addrType)
 	if err != nil {
 		c.release(addr, h)
+		if errors.Is(err, ErrTimeout) || errors.Is(err, ErrNoMatterService) {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	c.mu.Lock()

@@ -178,8 +178,7 @@ func caseSC42() goCertCase {
 				}
 				ctx, cancel := context.WithTimeout(th.ctx, 20*time.Second) // ABSENT_DEVICE_GIVE_UP (tc-dd-support.ts:928)
 				defer cancel()
-				off := false
-				if _, err := ctrl.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: &off}); !errors.Is(err, gocontroller.ErrNoDevice) {
+				if _, err := ctrl.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: client.AutoSubscribeOff}); !errors.Is(err, gocontroller.ErrNoDevice) {
 					return fmt.Errorf("a code naming discriminator %d, which nothing advertises, answered %w; want no device", absent, err)
 				}
 				if _, err := th.commissionable(th.dut.info.discriminator, th.dut.info.port, 30*time.Second); err != nil {

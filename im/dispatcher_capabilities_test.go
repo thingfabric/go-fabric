@@ -60,6 +60,12 @@ func (testCapabilities) CurrentDataVersion(context.Context, datatype.EndpointNum
 	return 0, false
 }
 
+// DiagnosticsCluster marks no cluster.
+func (testCapabilities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
+
+// AttributeFixed marks no attribute.
+func (testCapabilities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool { return false }
+
 const (
 	privilegeView    = datatype.PrivilegeView
 	privilegeOperate = datatype.PrivilegeOperate

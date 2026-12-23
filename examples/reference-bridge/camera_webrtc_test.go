@@ -29,7 +29,7 @@ import (
 // src/controller/webrtc/WebRTCClient.cpp:252-263 at 043d5633): a recvonly
 // H264 video track, mid "video", payload type 96, and a recvonly opus
 // audio track, mid "audio", payload type 111
-// (WebRTCClient.cpp:187-245, WebRTCClient.h:28-38), bundled. Written by hand by the rules for an
+// (WebRTCClient.cpp:184-250, WebRTCClient.h:28-38), bundled. Written by hand by the rules for an
 // initial offer (RFC 8829 §5.2.1), not captured from a run.
 const simTHOffer = "v=0\r\n" +
 	"o=- 2890844526 1 IN IP4 0.0.0.0\r\n" +

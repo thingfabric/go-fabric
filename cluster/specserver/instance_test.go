@@ -24,12 +24,12 @@ import (
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,
 	Features: []spec.Feature{
-		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
-		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
+		{Name: "BB", Title: "Beta", Bit: 1, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
 		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(schema.ConfOptionalIf, name("AA"))},
 		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(schema.ConfDisallowed)},
-		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
-		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
+		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1}, Args: []schema.Conformance{op(schema.ConfOptional)}}},
 	},
 	Attributes: []spec.Attribute{
 		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}},

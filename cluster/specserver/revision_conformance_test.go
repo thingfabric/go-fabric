@@ -22,21 +22,21 @@ import (
 // (IllegalFeatureCombinations.ts:441-443, 464-468).
 func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 	t.Parallel()
-	rev7 := spec.Conformance{Op: schema.ConfRevision, Rev: 7}
+	rev7 := schema.Conformance{Op: schema.ConfRevision, Rev: 7}
 	cases := []struct {
 		name     string
-		c        spec.Conformance
+		c        schema.Conformance
 		revision uint16
-		want     spec.Applicability
+		want     schema.Applicability
 	}{
-		{"Rev >= v7 on v7", rev7, 7, spec.ApplicabilityMandatory},
-		{"Rev >= v7 on v8", rev7, 8, spec.ApplicabilityMandatory},
-		{"Rev >= v7 on v6", rev7, 6, spec.ApplicabilityNone},
-		{"Rev >= v7, O on v7", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 7, spec.ApplicabilityMandatory},
-		{"Rev >= v7, O on v6", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 6, spec.ApplicabilityOptional},
-		{"[Rev >= v7] on v7", op(schema.ConfOptionalIf, rev7), 7, spec.ApplicabilityOptional},
-		{"[Rev >= v7] on v6", op(schema.ConfOptionalIf, rev7), 6, spec.ApplicabilityNone},
-		{"Rev >= v1 on unset revision", spec.Conformance{Op: schema.ConfRevision, Rev: 1}, 0, spec.ApplicabilityMandatory},
+		{"Rev >= v7 on v7", rev7, 7, schema.ApplicabilityMandatory},
+		{"Rev >= v7 on v8", rev7, 8, schema.ApplicabilityMandatory},
+		{"Rev >= v7 on v6", rev7, 6, schema.ApplicabilityNone},
+		{"Rev >= v7, O on v7", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 7, schema.ApplicabilityMandatory},
+		{"Rev >= v7, O on v6", op(schema.ConfOtherwise, rev7, op(schema.ConfOptional)), 6, schema.ApplicabilityOptional},
+		{"[Rev >= v7] on v7", op(schema.ConfOptionalIf, rev7), 7, schema.ApplicabilityOptional},
+		{"[Rev >= v7] on v6", op(schema.ConfOptionalIf, rev7), 6, schema.ApplicabilityNone},
+		{"Rev >= v1 on unset revision", schema.Conformance{Op: schema.ConfRevision, Rev: 1}, 0, schema.ApplicabilityMandatory},
 	}
 	for _, tc := range cases {
 		def := &spec.Cluster{Name: "Synthetic", Revision: tc.revision}
@@ -45,17 +45,17 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 		}
 		// Without a revision the condition stays conditional
 		// (Conformance.ts computeApplicability).
-		if got := tc.c.Applicability(features{}); tc.c.Op == schema.ConfRevision && got != spec.ApplicabilityConditional {
+		if got := tc.c.Applicability(features{}); tc.c.Op == schema.ConfRevision && got != schema.ApplicabilityConditional {
 			t.Errorf("%s without a revision: %v", tc.name, got)
 		}
 	}
 
-	attr := func(c spec.Conformance) spec.Attribute {
+	attr := func(c schema.Conformance) spec.Attribute {
 		return spec.Attribute{ID: 2, Name: "MinLevel", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: c}
 	}
 	for _, tc := range []struct {
 		name     string
-		c        spec.Conformance
+		c        schema.Conformance
 		revision uint16
 		declared bool
 		served   bool
