@@ -202,6 +202,7 @@ func TestLockoutKeptByTheCapsCloseOnly(t *testing.T) {
 			defer func() { _ = recover() }()
 			reachCap(t, b)
 		}()
+		w.SetPaseAcceptorSource(acceptorSource(accepting))
 		if !b.paseLockedOut() {
 			t.Error("the panicking close lifted the lockout")
 		}
