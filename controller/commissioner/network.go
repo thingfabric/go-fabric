@@ -553,7 +553,7 @@ func (f *flow) addWiFiNetwork(ctx context.Context, wifi *WiFiNetwork, hint strin
 	if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
 		return netcomm.NetworkInfoStruct{}, err
 	}
-	f.noteNetwork("addOrUpdateWiFiNetwork", resp.NetworkingStatus, nil, resp.DebugText)
+	f.noteNetwork(netcomm.CmdAddOrUpdateWiFiNetwork, resp.NetworkingStatus, nil, resp.DebugText)
 	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
 		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "The device refused the Wi-Fi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
 	}
@@ -574,7 +574,7 @@ func (f *flow) addThreadNetwork(ctx context.Context, dataset []byte, hint string
 	if err := response(res, "NetworkConfigResponse", resp.DecodeTLV); err != nil {
 		return netcomm.NetworkInfoStruct{}, err
 	}
-	f.noteNetwork("addOrUpdateThreadNetwork", resp.NetworkingStatus, nil, resp.DebugText)
+	f.noteNetwork(netcomm.CmdAddOrUpdateThreadNetwork, resp.NetworkingStatus, nil, resp.DebugText)
 	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
 		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "The device refused the Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
 	}
@@ -660,7 +660,7 @@ func (f *flow) connectNetwork(ctx context.Context, networkID []byte, connectMax 
 		v := resp.ErrorValue.Value
 		errorValue = &v
 	}
-	f.noteNetwork("connectNetwork", resp.NetworkingStatus, errorValue, resp.DebugText)
+	f.noteNetwork(netcomm.CmdConnectNetwork, resp.NetworkingStatus, errorValue, resp.DebugText)
 	return resp, nil
 }
 

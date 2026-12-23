@@ -452,9 +452,9 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 // are: the PASE session over opts.Channel, or to one of the device's
 // addresses.
 func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Session, error) {
-	ctx, sp := startStep(ctx, c.trace, paseNumber, paseSub, StepPASE)
+	ctx, sp := startStep(ctx, c.trace, paseStep)
 	defer tracing.EndOnPanic(&sp)
-	opts.report(ctx, paseNumber, paseSub, StepPASE, StepStarted, nil, nil)
+	paseStep.report(ctx, opts.Progress, StepStarted, nil, nil)
 	var session *exchange.Session
 	var err error
 	if opts.Channel != nil {
@@ -471,7 +471,7 @@ func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Se
 	if err != nil {
 		phase = StepFailed
 	}
-	opts.report(ctx, paseNumber, paseSub, StepPASE, phase, err, nil)
+	paseStep.report(ctx, opts.Progress, phase, err, nil)
 	endStep(&sp, phase, err)
 	return session, err
 }

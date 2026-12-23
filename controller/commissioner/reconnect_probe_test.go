@@ -667,8 +667,8 @@ func TestReconnectProbeStateIsData(t *testing.T) {
 		got.RoutableAddresses == nil || *got.RoutableAddresses != 0 || got.MeshLocalAddresses != 2 {
 		t.Fatalf("reconnect state %+v", got)
 	}
-	if !strings.Contains(ev.ReconnectProbe, "Thread role=Leader") || !strings.Contains(ev.ReconnectProbe, "no routable address, 2 mesh-local addresses omitted") {
-		t.Fatalf("summary %q", ev.ReconnectProbe)
+	if !strings.Contains(got.Summary, "Thread role=Leader") || !strings.Contains(got.Summary, "no routable address, 2 mesh-local addresses omitted") {
+		t.Fatalf("summary %q", got.Summary)
 	}
 }
 

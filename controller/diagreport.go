@@ -23,13 +23,17 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/attestids"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -604,6 +608,16 @@ func (rec *pairRecorder) stepError(err error) *diagreport.StepError {
 	return e
 }
 
+// reportCommand is a command as the report names it: its schema name with a
+// small first letter, "connectNetwork"; "" for one the schema does not name.
+func reportCommand(cluster datatype.ClusterID, command datatype.CommandID) string {
+	name, ok := schema.CommandName(cluster, command)
+	if !ok {
+		return ""
+	}
+	return strings.ToLower(name[:1]) + name[1:]
+}
+
 // stepData is the commissioner's evidence of a step, nil for none. rec.mu
 // is held.
 func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepData {
@@ -611,12 +625,13 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepDat
 		return nil
 	}
 	d := &diagreport.StepData{
-		NetworkCommand: ev.NetworkCommand, NetworkErrorValue: ev.NetworkErrorValue, NetworkDebugText: rec.scrub(ev.NetworkDebugText),
-		ScanResults: ev.ScanResults, ScanMatched: ev.ScanMatched, NOCCommand: ev.NOCCommand, NOCStatus: ev.NOCStatus,
-		CommissionedFabrics: ev.CommissionedFabrics, SupportedFabrics: ev.SupportedFabrics, ReconnectProbe: rec.scrub(ev.ReconnectProbe),
+		NetworkErrorValue: ev.NetworkErrorValue, NetworkDebugText: rec.scrub(ev.NetworkDebugText),
+		ScanResults: ev.ScanResults, ScanMatched: ev.ScanMatched,
+		CommissionedFabrics: ev.CommissionedFabrics, SupportedFabrics: ev.SupportedFabrics,
 		DatasetChannel: ev.DatasetChannel, ScanExtPANIDMatched: ev.ScanExtPANIDMatched, ScanChannels: slices.Clone(ev.ScanChannels),
 	}
 	if rs := ev.Reconnect; rs != nil {
+		d.ReconnectProbe = rec.scrub(rs.Summary)
 		d.Reconnect = &diagreport.ReconnectState{
 			ThreadRole: rs.ThreadRole, ThreadChannel: rs.ThreadChannel, Connected: rs.Connected,
 			RoutableAddresses: rs.RoutableAddresses, MeshLocalAddresses: rs.MeshLocalAddresses,
@@ -624,7 +639,11 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepDat
 	}
 	if ev.NetworkingStatus != nil {
 		s := uint8(*ev.NetworkingStatus)
-		d.NetworkingStatus = &s
+		d.NetworkCommand, d.NetworkingStatus = reportCommand(netcommdef.ClusterID, ev.NetworkCommand), &s
+	}
+	if ev.NOCStatus != nil {
+		s := uint8(*ev.NOCStatus)
+		d.NOCCommand, d.NOCStatus = reportCommand(opcredsdef.ClusterID, ev.NOCCommand), &s
 	}
 	if ev.ScanStatus != nil {
 		s := uint8(*ev.ScanStatus)

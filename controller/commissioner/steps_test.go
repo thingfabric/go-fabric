@@ -87,9 +87,13 @@ func TestConfigureRegulatoryInformation(t *testing.T) {
 }
 
 // nocDevice answers every invoke with a NocResponse of status.
-type nocDevice struct{ status uint8 }
+type nocDevice struct {
+	status opcredsdef.NodeOperationalCertStatusEnum
+}
 
-type nocResponseValue struct{ status uint8 }
+type nocResponseValue struct {
+	status opcredsdef.NodeOperationalCertStatusEnum
+}
 
 func (v nocResponseValue) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 	e.StartStruct(tag)

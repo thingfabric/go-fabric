@@ -24,7 +24,7 @@ import (
 
 // closingStep is matter.js's "Leave the commissioning channel": it takes
 // advance on the clock and then closes the session.
-func closingStep(f *flow, clock *fakeClock, number, sub int, advance time.Duration) step {
+func closingStep(f *flow, clock *fakeClock, number, sub uint8, advance time.Duration) step {
 	return step{number: number, sub: sub, name: "Leave the commissioning channel", run: func(context.Context) (stepResult, error) {
 		clock.Advance(advance)
 		f.interaction().Session().Close()

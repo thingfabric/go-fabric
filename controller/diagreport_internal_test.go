@@ -5,11 +5,14 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
 	"testing"
 
+	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
@@ -162,5 +165,34 @@ func TestStepDataCarriesThreadComparison(t *testing.T) {
 	want := diagreport.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3}
 	if d.Reconnect == nil || *d.Reconnect != want {
 		t.Fatalf("reconnect %+v", d.Reconnect)
+	}
+}
+
+// TestStepDataNamesCommandsAsTheReportFormat: the report's JSON names the
+// command a status answers as it always has, whichever types the
+// commissioner's data has, and names none without a status.
+func TestStepDataNamesCommandsAsTheReportFormat(t *testing.T) {
+	t.Parallel()
+	c, _ := traced()
+	rec := c.newPairRecorder("pair")
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	net, noc := netcommdef.NetworkCommissioningStatusAuthFailure, opcredsdef.NodeOperationalCertStatusTableFull
+	for _, tc := range []struct {
+		data *commissioner.StepData
+		want string
+	}{
+		{&commissioner.StepData{NetworkCommand: netcommdef.CmdAddOrUpdateWiFiNetwork, NetworkingStatus: &net}, `{"networking_status":7,"network_command":"addOrUpdateWiFiNetwork"}`},
+		{&commissioner.StepData{NetworkCommand: netcommdef.CmdAddOrUpdateThreadNetwork, NetworkingStatus: &net}, `{"networking_status":7,"network_command":"addOrUpdateThreadNetwork"}`},
+		{&commissioner.StepData{NetworkCommand: netcommdef.CmdConnectNetwork, NetworkingStatus: &net}, `{"networking_status":7,"network_command":"connectNetwork"}`},
+		{&commissioner.StepData{NOCCommand: opcredsdef.CmdAddNoc, NOCStatus: &noc}, `{"noc_command":"addNoc","noc_status":5}`},
+		{&commissioner.StepData{NOCCommand: opcredsdef.CmdUpdateFabricLabel, NOCStatus: &noc}, `{"noc_command":"updateFabricLabel","noc_status":5}`},
+		{&commissioner.StepData{Reconnect: &commissioner.ReconnectState{Summary: "the device reports no network state"}}, `{"reconnect_probe":"the device reports no network state","reconnect":{}}`},
+		{&commissioner.StepData{}, `{}`},
+	} {
+		got, err := json.Marshal(rec.stepData(tc.data))
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%s (%v), want %s", got, err, tc.want)
+		}
 	}
 }
