@@ -2932,7 +2932,7 @@ controller/client/addresses_internal_test.go	385ad62cba88	0
 controller/client/adopt_window_internal_test.go	92cc9214abea	0
 controller/client/apply_order_internal_test.go	c05a195cdf5f	0
 controller/client/attested_product_test.go	ec4bd8b95fc0	0
-controller/client/cache.go	a5591588d26c	0
+controller/client/cache.go	f3f9c390b245	0
 controller/client/cache_internal_test.go	cb066c959c7f	0
 controller/client/case_connection_timeout_parity_matterjs_test.go	6505811fba92	0
 controller/client/certificate_update_parity_matterjs_test.go	b85bd26689be	0
@@ -2995,7 +2995,7 @@ controller/client/fabricops.go	16c6bf3c2e04	0
 controller/client/fire_nil_ctx_internal_test.go	c7adfe12fd11	0
 controller/client/flush_erase_internal_test.go	13b0825bf34e	0
 controller/client/header_bytes_ext_test.go	4e8b40e3aa12	0
-controller/client/held.go	4b62ea20d4f1	0
+controller/client/held.go	cde3803cadd3	0
 controller/client/held_internal_test.go	b40774134905	0
 controller/client/helpers_test.go	92b2f8738e3d	0
 controller/client/icd.go	4e9997bcc4f0	0
@@ -3118,7 +3118,7 @@ controller/client/start_context_test.go	1eaf24cad29c	0
 controller/client/stop_completion_test.go	84d62621121f	0
 controller/client/stop_context_test.go	c5e84d6bfa17	0
 controller/client/stop_status_test.go	e3d4b832f7d0	0
-controller/client/store.go	867240ba80bc	0
+controller/client/store.go	febc59176ff3	0
 controller/client/store_io_internal_test.go	463c2bc0f9d8	0
 controller/client/structure.go	000c1bd4a7c1	0
 controller/client/structure_internal_test.go	cb9b888bd81a	0
@@ -3140,7 +3140,7 @@ controller/client/unjudged_test.go	1c680cfe6218	0
 controller/client/unknown_warned_internal_test.go	063ad07a13e7	0
 controller/client/window.go	3f1c4817ed50	0
 controller/client/window_internal_test.go	fd2f1ed865b7	0
-controller/client/writes.go	a149d06c4917	0
+controller/client/writes.go	7ce0dc607d91	0
 controller/client_node_tcp_parity_matterjs_test.go	b8e1d76309f4	0
 controller/close_callbacks_internal_test.go	a3611896afd1	0
 controller/closed_gate_test.go	df91fd3da789	0

@@ -17,6 +17,8 @@ import (
 // waiting ends. The zero value is ready.
 type storeWrites struct {
 	queue jobQueue
+	// io is the context of the writes ([storeWrites.storeIO]).
+	io context.Context
 	// inflight counts the writes added and not finished, nil outside a
 	// fabrictest site.
 	inflight *inflight.Group
@@ -29,13 +31,15 @@ type storeWrite struct {
 }
 
 // add queues write as the last.
-func (w *storeWrites) add(write func() error) *storeWrite {
+//
+//nolint:contextcheck // a write runs under storeIO: a caller's context that ends must not cut it off from state the node holds in memory
+func (w *storeWrites) add(write func(io context.Context) error) *storeWrite {
 	s := &storeWrite{done: make(chan struct{})}
 	w.inflight.Enter(inflight.StoreCalls)
 	w.queue.add(func() {
 		defer w.inflight.Leave(inflight.StoreCalls)
 		defer close(s.done)
-		s.err = write()
+		s.err = write(w.storeIO())
 	})
 	return s
 }

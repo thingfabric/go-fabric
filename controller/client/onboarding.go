@@ -334,8 +334,8 @@ func (n *Node) ClearOnboardingCode() error {
 		n.mu.Unlock()
 		return nil
 	}
-	w := n.persist.writes.add(func() error {
-		err := n.store.EraseEntries(n.persist.storeIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode)
+	w := n.persist.writes.add(func(io context.Context) error {
+		err := n.store.EraseEntries(io, n.cfg.ID, entryOnboarding, entryOnboardingCode)
 		return n.onboardingStored(nil, err)
 	})
 	n.mu.Unlock()
@@ -445,8 +445,8 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 		n.mu.Unlock()
 		return ErrClosed
 	}
-	w := n.persist.writes.add(func() error {
-		err := n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode))
+	w := n.persist.writes.add(func(io context.Context) error {
+		err := n.store.SaveEntries(io, n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode))
 		return n.onboardingStored(&c, err)
 	})
 	n.mu.Unlock()

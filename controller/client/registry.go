@@ -727,11 +727,11 @@ func (r *Registry) Close(ctx context.Context) error {
 // effbe2151), closes the nodes and waits for the fabric operations and what
 // they still had to store.
 func (r *Registry) finishClose(ctx context.Context) error {
-	errs := []error{r.work.wait(ctx, &r.mu), r.closeNodes(ctx), r.operations.wait(ctx, &r.mu)}
+	err := errors.Join(r.work.wait(ctx, &r.mu), r.closeNodes(ctx), r.operations.wait(ctx, &r.mu))
 	for _, n := range r.Nodes() {
-		errs = append(errs, n.persist.writes.drain(ctx))
+		err = errors.Join(err, n.persist.writes.drain(ctx))
 	}
-	return errors.Join(errs...)
+	return err
 }
 
 // closeNodes stops following each node's peer and closes the node, in

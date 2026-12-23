@@ -123,8 +123,8 @@ func (c *cache) forgetVersion() *storeWrite {
 	}
 	c.hasVersion, c.versionDirty = false, false
 	c.forgets++
-	return c.p.writes.add(func() error {
-		return c.p.store.Save(c.p.storeIO(), c.p.nodeID, c.ep, c.cluster, map[datatype.AttributeID][]byte{}, nil)
+	return c.p.writes.add(func(io context.Context) error {
+		return c.p.store.Save(io, c.p.nodeID, c.ep, c.cluster, map[datatype.AttributeID][]byte{}, nil)
 	})
 }
 
@@ -197,9 +197,7 @@ func decodeValue(b []byte) (spec.Node, error) {
 // and LocalWriter: with an interval, dirty caches are written by one timer
 // per node in one pass; without, every change is written at once.
 type persister struct {
-	store Store
-	// io is the context of the writes ([persister.storeIO]).
-	io       context.Context
+	store    Store
 	nodeID   string
 	interval time.Duration
 	clock    clock.Clock
@@ -276,8 +274,8 @@ func (p *persister) addLocked(jobs []saveJob) {
 		if j.forgets != j.c.forgets {
 			ver = nil
 		}
-		p.writes.add(func() error {
-			err := p.store.Save(p.storeIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, ver)
+		p.writes.add(func(io context.Context) error {
+			err := p.store.Save(io, p.nodeID, j.c.ep, j.c.cluster, j.values, ver)
 			if err != nil {
 				p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 			}
@@ -289,8 +287,8 @@ func (p *persister) addLocked(jobs []saveJob) {
 // eraseCluster adds the erase of a cluster's rows; a failure is logged. The
 // caller holds the node's lock.
 func (p *persister) eraseCluster(ep datatype.EndpointNumber, id datatype.ClusterID) {
-	p.writes.add(func() error {
-		err := p.store.EraseCluster(p.storeIO(), p.nodeID, ep, id)
+	p.writes.add(func(io context.Context) error {
+		err := p.store.EraseCluster(io, p.nodeID, ep, id)
 		if err != nil {
 			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
 		}
@@ -300,8 +298,8 @@ func (p *persister) eraseCluster(ep datatype.EndpointNumber, id datatype.Cluster
 
 // eraseEndpoint is eraseCluster for a whole endpoint.
 func (p *persister) eraseEndpoint(ep datatype.EndpointNumber) {
-	p.writes.add(func() error {
-		err := p.store.EraseEndpoint(p.storeIO(), p.nodeID, ep)
+	p.writes.add(func(io context.Context) error {
+		err := p.store.EraseEndpoint(io, p.nodeID, ep)
 		if err != nil {
 			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
 		}
@@ -394,14 +392,14 @@ func (p *persister) addFlush() {
 		job.values = values
 		clear(c.dirty)
 		c.versionDirty = false
-		p.writes.add(func() error { return p.writeFlush(job) })
+		p.writes.add(func(io context.Context) error { return p.writeFlush(io, job) })
 	}
 }
 
 // writeFlush writes one cache's flush, which is dirty again when the store
 // refuses it.
-func (p *persister) writeFlush(j flushJob) error {
-	err := p.store.Save(p.storeIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver)
+func (p *persister) writeFlush(io context.Context, j flushJob) error {
+	err := p.store.Save(io, p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver)
 	if err == nil {
 		return nil
 	}

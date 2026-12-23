@@ -630,8 +630,8 @@ func (n *Node) saveICD(reg *ICDRegistration) *storeWrite {
 	if n.erased {
 		return nil
 	}
-	return n.persist.writes.add(func() error {
-		err := n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
+	return n.persist.writes.add(func(io context.Context) error {
+		err := n.store.SaveEntries(io, n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
 		if err != nil {
 			n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "icd registration"), slog.Any("err", err))
 		}

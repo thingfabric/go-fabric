@@ -400,13 +400,13 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool, forgets []*storeWr
 	if err != nil {
 		return notStored(err)
 	}
-	return n.persist.writes.add(func() error {
+	return n.persist.writes.add(func(io context.Context) error {
 		for _, f := range forgets {
 			if f != nil && f.err != nil {
 				return f.err
 			}
 		}
-		return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
+		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
 	})
 }
 

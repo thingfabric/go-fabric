@@ -192,7 +192,7 @@ func (r *Registry) runFabricOperation(ctx context.Context, n *Node, kind operati
 	defer r.endOperation(h, op)
 	opCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	defer context.AfterFunc(r.ctx, cancel)()
+	defer context.AfterFunc(r.ctx, cancel)() //nolint:contextcheck // the registry's end, beside the caller's
 	err = fn(opCtx, h)
 	if err != nil && r.ctx.Err() != nil && ctx.Err() == nil && !errors.Is(err, ErrClosed) {
 		return fmt.Errorf("%w: %w", ErrClosed, err)

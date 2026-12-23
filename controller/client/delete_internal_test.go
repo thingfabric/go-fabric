@@ -384,13 +384,14 @@ func TestDecommissionRestartBetweenAnyTwoSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep("the end")
-	unfinished := func(t *testing.T, r *Registry) { h.expectUnfinished(t, r) }
-	left := func(t *testing.T, r *Registry) { h.expectLeft(t, r) }
+	unfinished := func(t *testing.T, r *Registry) { t.Helper(); h.expectUnfinished(t, r) }
+	left := h.expectLeft
 	want := []struct {
 		at    string
 		check func(t *testing.T, r *Registry)
 	}{
 		{"before save record", func(t *testing.T, r *Registry) {
+			t.Helper()
 			if again := r.Get("peer1"); again == nil || !again.IsCommissioned() || !again.icd.Registered() || again.DecommissionUnfinished() {
 				t.Errorf("restored %v", again)
 			}
@@ -400,6 +401,7 @@ func TestDecommissionRestartBetweenAnyTwoSteps(t *testing.T) {
 		{"before save icd", left},
 		{"before erase", left},
 		{"the end", func(t *testing.T, r *Registry) {
+			t.Helper()
 			if r.Size() != 0 {
 				t.Errorf("%d nodes", r.Size())
 			}
@@ -592,6 +594,7 @@ func TestNoCheckInIsTakenTwiceAcrossARestart(t *testing.T) {
 	for name, fail := range map[string]func(t *testing.T, r *Registry, n *Node, st *faultStore){
 		"nothing failed": func(*testing.T, *Registry, *Node, *faultStore) {},
 		"the erase failed": func(t *testing.T, r *Registry, n *Node, st *faultStore) {
+			t.Helper()
 			st.on(failing("erase"))
 			if err := r.Forget(t.Context(), n); err == nil {
 				t.Fatal("the delete did not fail")
@@ -599,6 +602,7 @@ func TestNoCheckInIsTakenTwiceAcrossARestart(t *testing.T) {
 			st.on(nil)
 		},
 		"the stop failed": func(t *testing.T, r *Registry, n *Node, _ *faultStore) {
+			t.Helper()
 			release := holdStop(n)
 			defer release()
 			if err := r.Forget(shortly(t), n); err == nil {

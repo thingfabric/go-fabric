@@ -840,8 +840,8 @@ func (n *Node) saveRecordLocked() *storeWrite {
 	if err != nil {
 		return notStored(err)
 	}
-	return n.persist.writes.add(func() error {
-		return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
+	return n.persist.writes.add(func(io context.Context) error {
+		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
 	})
 }
 

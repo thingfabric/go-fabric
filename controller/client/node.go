@@ -178,7 +178,7 @@ func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
 	if cfg.owner != nil {
 		io = cfg.owner.storeIO()
 	}
-	n.persist = &persister{store: n.store, io: io, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, writes: storeWrites{inflight: inflight.Of(n.clock)}, image: &n.mu}
+	n.persist = &persister{store: n.store, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, writes: storeWrites{io: io, inflight: inflight.Of(n.clock)}, image: &n.mu}
 	return n
 }
 
@@ -458,8 +458,8 @@ func (n *Node) saveSettingsLocked() *storeWrite {
 	if err != nil {
 		return notStored(err)
 	}
-	return n.persist.writes.add(func() error {
-		return n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
+	return n.persist.writes.add(func(io context.Context) error {
+		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
 	})
 }
 
@@ -836,7 +836,7 @@ func (n *Node) Erase(ctx context.Context) error {
 	// The rows go behind every write added before, and no write is added
 	// after: the node is erased. An erase whose turn comes after ctx ended
 	// is not begun.
-	erase := n.persist.writes.add(func() error {
+	erase := n.persist.writes.add(func(context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
