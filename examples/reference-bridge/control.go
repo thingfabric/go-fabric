@@ -502,8 +502,7 @@ func (f *fleet) ovenOperation(ctx context.Context, cmd pipeCommand) error {
 }
 
 // rvcErrors maps CHIP's ErrorEvent names to ErrorStateEnum values
-// (SimulatedRoboticVacuumCleaner::HandleErrorEvent, examples/all-devices-app/
-// all-devices-common/device/types/robotic-vacuum-cleaner/impl/
+// (SimulatedRoboticVacuumCleaner::HandleErrorEvent,
 // SimulatedRoboticVacuumCleaner.cpp:888-935 at 043d5633); NoError is the
 // daemon's own.
 var rvcErrors = map[string]rvcopdef.ErrorStateEnum{
@@ -567,8 +566,7 @@ func (f *fleet) HandleTestEventTrigger(ctx context.Context, trigger uint64) erro
 
 // testEventTrigger is the daemon's GeneralDiagnostics TestEventTrigger
 // handler. It mirrors what CHIP's all-clusters app does for each trigger
-// (HandleSmokeCOTestEventTrigger, examples/all-clusters-app/
-// all-clusters-common/src/smco-stub.cpp:78 at 043d5633): set one condition,
+// (HandleSmokeCOTestEventTrigger, smco-stub.cpp:78 at 043d5633): set one condition,
 // or clear it.
 func (f *fleet) testEventTrigger(ctx context.Context, trigger uint64) error { //nolint:gocyclo,cyclop,funlen // a flat dispatch table: one case per trigger
 	set := func(change func(*smokedef.State)) error {
