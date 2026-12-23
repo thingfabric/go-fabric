@@ -812,3 +812,51 @@ func TestConsentsUnreadableStoreOverwritten(t *testing.T) {
 		t.Errorf("RemoveConsent = %v over a store that works", err)
 	}
 }
+
+// TestConsentsOfAStoreThatCannotBeWritten: stored consents count once the store took
+// a write of this manager: before, a removal could not be stored either. They are not
+// lost: they count as soon as it does, but for what was removed meanwhile.
+func TestConsentsOfAStoreThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	for name, removed := range map[string]bool{"kept": false, "removed meanwhile": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPersistRig()
+			r.store.stored = []softwareupdate.StoredConsent{{Peer: testPeer, Target: storedTarget(2)}}
+			r.store.failNext(1)
+			m := r.manager(t)
+			heard := storeEvents(m)
+			m.Start()
+			if m.HasConsent(testPeer, 0) || len(m.QueuedUpdates()) != 0 {
+				t.Error("a stored consent counts though the store refuses writes")
+			}
+			if got := heard(); len(got) != 1 || !errors.Is(got[0], errSaveFailed) {
+				t.Errorf("the host heard %v, want the refused write", got)
+			}
+			if removed {
+				if err := m.RemoveConsent(testPeer, 0); !errors.Is(err, softwareupdate.ErrConsentNotStored) {
+					t.Errorf("RemoveConsent = %v", err)
+				}
+			}
+			r.clock.Advance(storeRetryFirst)
+			m.work.Wait()
+			if got := m.HasConsent(testPeer, 2); got == removed {
+				t.Errorf("once the store works the consent counts: %t", got)
+			}
+			if stored, _ := r.store.snapshot(); (len(stored) == 1) == removed {
+				t.Errorf("stored %+v", stored)
+			}
+		})
+	}
+}
+
+// TestConsentsWithNoneStoredWriteNothing: a start without a stored consent does not
+// write.
+func TestConsentsWithNoneStoredWriteNothing(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	r.start(t)
+	if _, n := r.store.snapshot(); n != 0 {
+		t.Errorf("%d writes", n)
+	}
+}

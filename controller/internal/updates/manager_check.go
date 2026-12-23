@@ -336,6 +336,7 @@ func (m *Manager) forgetGone() {
 	maps.DeleteFunc(m.startUpSuppress, func(p exchange.PeerAddress, _ datatype.SessionID) bool { return gone(p) })
 	for p, c := range m.consents {
 		if gone(p) {
+			m.rememberRemovedLocked(p, 0)
 			delete(m.consents, p)
 			m.consentsKept.dirty = true
 			m.postConsentChangedLocked(p, c.Target, false)

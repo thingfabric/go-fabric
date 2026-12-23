@@ -444,7 +444,7 @@ func TestManagerNodeGoneParity(t *testing.T) {
 			t.Fatalf("consent %v, attempt ended %v, found %v, observed %v, cancels %d; want all gone and one cancel",
 				r.m.HasConsent(testPeer, 0), a.Ended(), r.m.AvailableUpdates(), r.m.isObserved(testPeer), *cancels)
 		}
-		if held := pp.MatterHeldFabrics(); len(held) != 0 {
+		if held := r.m.attempts.Fabrics(); len(held) != 0 {
 			t.Fatalf("attempts left on the fabrics %v", held)
 		}
 		r.m.mu.Lock()

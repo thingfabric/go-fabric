@@ -53,11 +53,16 @@ type recordedEvent struct {
 type eventRecorder struct {
 	mu     sync.Mutex
 	events []recordedEvent
+	// on, when set, hears each event as it is emitted.
+	on func(id uint32, data any)
 }
 
 func (e *eventRecorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != otadef.ClusterID {
 		return
+	}
+	if e.on != nil {
+		e.on(uint32(eventID), data)
 	}
 	e.mu.Lock()
 	e.events = append(e.events, recordedEvent{uint32(eventID), data})

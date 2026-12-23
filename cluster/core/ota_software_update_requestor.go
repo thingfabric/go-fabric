@@ -320,6 +320,8 @@ type updateInProgress struct {
 type pendingApply struct {
 	version uint32
 	file    string
+	// hasProvider: a provider offered the update, whose fabric's drop takes it.
+	hasProvider bool
 }
 
 // The matter.js constants of the requestor.
@@ -906,18 +908,27 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 	r.persist(ctx)
 }
 
-// MatterDropFabric drops the removed fabric's DefaultOTAProviders entries, as
-// the removal of a fabric drops every fabric-scoped entry it owned. The
-// store's rows go with the fabric's own row. Its active providers, the
-// provider an announcement of it selected and its announcements deferred
-// behind a query go too, and the stored state is written without them: a
-// later fabric that receives the index inherits none (review II,
-// R2-P6-store-1204 — matter.js keeps activeOtaProviders node-wide and has
-// no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:111-118
-// at effbe2151). A query that runs against a provider of the fabric ends without
-// bringing it back, and what it was offered is not applied. An update that is being
-// applied already stays recorded, without the provider: once the node runs it, it
-// is reported, but notified to nobody.
+// MatterDropFabric drops what a removed fabric left in the requestor: its
+// DefaultOTAProviders entry, whose stored row goes with the fabric's own, its active
+// providers, the provider to ask next and the announcements deferred behind a query.
+// The stored state is written without them, so a later fabric on the index inherits
+// none (review II, R2-P6-store-1204).
+//
+// A query under way against a provider of the fabric ends without bringing it back,
+// and an update it was offered is not applied, up to the moment the host is handed it.
+// An update the host has stays recorded by its version, without the provider: once
+// the node runs it, VersionApplied says so, and nobody is notified.
+//
+// matter.js has no rule for it. connectedhomeip has: its cluster removes the
+// fabric's default provider (src/app/clusters/ota-requestor/OTARequestorCluster.cpp:68-78
+// at 043d5633), and its requestor, when the provider in hand is of the fabric, ends
+// the download, cancels the driver's timers and clears provider, token and target
+// version (src/app/clusters/ota-requestor/DefaultOTARequestor.cpp:408-423, :312-324
+// at 043d5633). Two things differ here: the query ends in Idle with reason Failure
+// where connectedhomeip gives Success, as every query that failed does
+// (BD-Spec-OTARequestor-QueryFailureReason); and the version of an update the host
+// has is kept, for it names no fabric and says what the node runs
+// (BD-Matter-OTARequestor-FabricRemoval).
 //
 // It implements [contract.FabricScopedState], the one way a removed fabric
 // leaves the server. The error is a refused save of the state without the
@@ -969,10 +980,10 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 	return nil
 }
 
-// MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
-// of the DefaultOTAProviders entries and of the active providers (review
-// II, R2-P6-store-1204), and every fabric whose drop is owed to the store
-// (R4-store-4102).
+// MatterHeldFabrics implements [contract.FabricScopedState]: the fabric of
+// everything [OTASoftwareUpdateRequestor.MatterDropFabric] would take, and every
+// fabric whose drop is owed to the store (R4-store-4102). The node finds a fabric that
+// was removed before a crash by this list alone.
 func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -980,6 +991,15 @@ func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex 
 	out = append(out, fabricsOf(r.active, func(a activeProvider) datatype.FabricIndex { return a.Location.FabricIndex })...)
 	for f := range r.dropOwed {
 		out = append(out, f)
+	}
+	if r.selected != nil {
+		out = append(out, r.selected.FabricIndex)
+	}
+	if d := r.inProgress; d != nil && d.Location != nil {
+		out = append(out, d.Location.FabricIndex)
+	}
+	for _, a := range r.announcedDuringQuery {
+		out = append(out, a.fabric)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

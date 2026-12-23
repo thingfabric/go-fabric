@@ -109,18 +109,23 @@ const (
 	// drops while it restores them. Go-only
 	// (BD-Matter-OTAManager-KnownUpdatesKept).
 	UpdateWithdrawn
-	// UpdateConsentStoreFailed: the [ConsentStore] could not be read at Start or
-	// written after a change of the consents; Err tells why. A consent that
-	// could not be read counts as not given, and one removed since may still be
-	// in the store, from which a restart would take it again. The manager goes
-	// on trying; it reports the first failure and none after it until the store
-	// has worked again. Go-only.
+	// UpdateConsentStoreFailed: the [ConsentStore] could not be read or written; Err
+	// tells why. The stored consents a manager could not read, or could not write
+	// back, count as not given. A consent removed since may still be stored. If
+	// the controller ends before UpdateConsentStoreWorks and the store works again
+	// at the next start, that consent is given again: a host that shows consents
+	// tells its user so. The manager goes on trying and does not repeat the
+	// report. Go-only.
 	UpdateConsentStoreFailed
+	// UpdateConsentStoreWorks: the store that failed took what the manager holds;
+	// what was removed meanwhile is out of it. Go-only.
+	UpdateConsentStoreWorks
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
 // applying, done, failed, queued, transfer_started, status,
-// transfer_progress, withdrawn, consent_store_failed.
+// transfer_progress, withdrawn, consent_store_failed,
+// consent_store_works.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -147,6 +152,8 @@ func (k UpdateEventKind) String() string {
 		return "withdrawn"
 	case UpdateConsentStoreFailed:
 		return "consent_store_failed"
+	case UpdateConsentStoreWorks:
+		return "consent_store_works"
 	}
 	return "unknown"
 }

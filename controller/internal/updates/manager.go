@@ -483,7 +483,11 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m.deps = liveDeps{m}
 	m.consentsKept = kept[softwareupdate.StoredConsent]{m: m, name: "consents", set: m.storedConsentsLocked, read: m.readConsents, report: func(err error) {
-		m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateConsentStoreFailed, Err: err})
+		kind := softwareupdate.UpdateConsentStoreFailed
+		if err == nil {
+			kind = softwareupdate.UpdateConsentStoreWorks
+		}
+		m.postEventLocked(softwareupdate.UpdateEvent{Kind: kind, Err: err})
 	}}
 	m.saved = sync.NewCond(&m.saveMu)
 	if cfg.Consents != nil {
@@ -522,7 +526,7 @@ func New(cfg Config) (*Manager, error) {
 // first ([ConsentStore]), with [Config].AvailableUpdates the stored
 // updates found ([AvailableUpdateStore]).
 func (m *Manager) Start() {
-	restored, consentsErr := m.loadConsents()
+	restored, consentsErr := m.confirmedConsents()
 	available, availableErr := m.loadAvailable()
 	m.mu.Lock()
 	if m.closed {

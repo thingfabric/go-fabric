@@ -269,12 +269,18 @@ func TestManagerDropFabricForgetsItsPeers(t *testing.T) {
 		r.m.startUpSuppress[p] = 7
 		r.m.mu.Unlock()
 	}
+	if got := (providerPorts{r.m}).MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		t.Errorf("holds the fabrics %v, want 1 and 2 for what a drop would take", got)
+	}
 	var events []softwareupdate.UpdateEvent
 	r.mu.Lock()
 	r.on = func(ev softwareupdate.UpdateEvent) { events = append(events, ev) }
 	r.mu.Unlock()
 	if err := (providerPorts{r.m}).MatterDropFabric(t.Context(), testPeer.FabricIndex); err != nil {
 		t.Fatal(err)
+	}
+	if got := (providerPorts{r.m}).MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
+		t.Errorf("holds the fabrics %v after the drop, want 2", got)
 	}
 	if r.m.HasConsent(testPeer, 0) || !r.m.HasConsent(other, 2) {
 		t.Errorf("consent of the removed fabric's node: %t, of the other's: %t", r.m.HasConsent(testPeer, 0), r.m.HasConsent(other, 2))

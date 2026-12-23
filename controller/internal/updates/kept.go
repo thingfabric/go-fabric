@@ -38,13 +38,13 @@ type kept[T any] struct {
 	// read reads the stored set and takes it over; it ends in readLocked or
 	// failedLocked. Called without m.mu.
 	read func()
-	// report, when set, tells the host that the store failed, once until it works
-	// again. m.mu is held.
+	// report, when set, tells the host that the store failed, once, and with nil that
+	// it works again. m.mu is held.
 	report func(err error)
 
-	// dirty marks a change no save has taken yet. loaded is set once the stored
-	// set was read: nothing is saved before, so the stored set is not overwritten
-	// unread.
+	// dirty marks a change no save has taken yet. loaded is set once the stored set
+	// is the manager's: no change is saved before, so what is stored is not
+	// overwritten unread.
 	dirty, loaded bool
 	// seq numbers the snapshots, attempted is the newest a save was tried for: an
 	// older one never overwrites it.
@@ -68,6 +68,9 @@ func (k *kept[T]) readLocked() {
 
 // worksLocked notes that the store works. m.mu is held.
 func (k *kept[T]) worksLocked() {
+	if k.err != nil && k.report != nil {
+		k.report(nil)
+	}
 	k.err, k.wait = nil, 0
 	k.stopLocked()
 }
@@ -111,19 +114,18 @@ func (k *kept[T]) tryAgain() {
 }
 
 // notStored is the store's error while it does not have what the manager holds, nil
-// once it does. It waits for a save under way. Called without m.mu.
+// once it does. It waits for the saves under way. Called without m.mu.
 func (k *kept[T]) notStored() error {
 	m := k.m
-	m.mu.Lock()
-	taken := k.seq
-	m.mu.Unlock()
 	m.saveMu.Lock()
-	for k.attempted < taken {
-		m.saved.Wait()
-	}
-	m.saveMu.Unlock()
+	defer m.saveMu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	for k.attempted < k.seq {
+		m.mu.Unlock()
+		m.saved.Wait()
+		m.mu.Lock()
+	}
 	switch {
 	case k.save == nil || k.loaded && !k.dirty:
 		return nil
@@ -172,6 +174,6 @@ func (k *kept[T]) saveSnapshot(seq uint64, snapshot []T) {
 	case seq == k.seq:
 		k.dirty = true
 		k.failedLocked(err)
-		m.emitEventsLocked()
 	}
+	m.emitEventsLocked()
 }

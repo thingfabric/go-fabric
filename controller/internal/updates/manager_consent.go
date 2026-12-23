@@ -307,43 +307,45 @@ func (m *Manager) forgetPeerLocked(p exchange.PeerAddress) {
 	m.scheduleExpiryLocked()
 }
 
+// keptPeersLocked are the nodes the manager keeps anything by. m.mu is held.
+func (m *Manager) keptPeersLocked() map[exchange.PeerAddress]bool {
+	peers := map[exchange.PeerAddress]bool{}
+	for p := range m.consents {
+		peers[p] = true
+	}
+	for p := range m.known {
+		peers[p] = true
+	}
+	for p := range m.startUpSuppress {
+		peers[p] = true
+	}
+	for p := range m.observed {
+		peers[p] = true
+	}
+	for _, a := range m.attempts.All() {
+		peers[peerOf(a.Peer())] = true
+	}
+	for _, e := range m.queue {
+		peers[e.peer] = true
+	}
+	return peers
+}
+
 // forgetFabricLocked is [Manager.forgetPeerLocked] for every node of a removed
 // fabric, its queued update included, whether the registry still lists the node
 // or not. It returns the nodes. m.mu is held.
 func (m *Manager) forgetFabricLocked(fabricIndex datatype.FabricIndex) []exchange.PeerAddress {
-	peers := map[exchange.PeerAddress]bool{}
-	note := func(p exchange.PeerAddress) {
-		if p.FabricIndex == fabricIndex {
-			peers[p] = true
-		}
-	}
-	for p := range m.consents {
-		note(p)
-	}
-	for p := range m.known {
-		note(p)
-	}
-	for p := range m.startUpSuppress {
-		note(p)
-	}
-	for p := range m.observed {
-		note(p)
-	}
-	for _, a := range m.attempts.All() {
-		note(peerOf(a.Peer()))
-	}
-	for _, e := range m.queue {
-		note(e.peer)
-	}
 	m.rememberRemovedLocked(exchange.PeerAddress{FabricIndex: fabricIndex}, 0)
-	sorted := slices.SortedFunc(maps.Keys(peers), comparePeers)
-	for _, p := range sorted {
+	peers := slices.DeleteFunc(slices.SortedFunc(maps.Keys(m.keptPeersLocked()), comparePeers), func(p exchange.PeerAddress) bool {
+		return p.FabricIndex != fabricIndex
+	})
+	for _, p := range peers {
 		if e := m.entryOfLocked(p); e != nil {
 			m.dequeueLocked(e, 0, nil)
 		}
 		m.forgetPeerLocked(p)
 	}
-	return sorted
+	return peers
 }
 
 // updateAppliedLocked records the node's NotifyUpdateApplied under token:

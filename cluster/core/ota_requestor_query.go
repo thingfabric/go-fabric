@@ -143,7 +143,7 @@ func (r *OTASoftwareUpdateRequestor) performUpdateQuery(ctx context.Context) {
 	r.queryRunning = true
 	r.mu.Unlock()
 	if pending := r.runUpdateQuery(ctx); pending != nil {
-		r.applyPreparedUpdate(ctx, pending.version, pending.file)
+		r.applyPreparedUpdate(ctx, *pending)
 	}
 }
 
@@ -1147,7 +1147,7 @@ func (r *OTASoftwareUpdateRequestor) prepareApplyUpdate(ctx context.Context, ver
 		return false
 	}
 	r.mu.Lock()
-	r.pendingApply = &pendingApply{version: version, file: file}
+	r.pendingApply = &pendingApply{version: version, file: file, hasProvider: loc != nil}
 	r.mu.Unlock()
 	v := version
 	r.updateState(ctx, otadef.UpdateStateApplying, otadef.ChangeReasonSuccess, &v)
@@ -1155,10 +1155,24 @@ func (r *OTASoftwareUpdateRequestor) prepareApplyUpdate(ctx context.Context, ver
 }
 
 // applyPreparedUpdate mirrors #applyPreparedUpdate (:1306-1329).
-func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, version uint32, file string) {
+//
+// The update of a provider whose fabric was dropped since it released it is not
+// applied: from here on the host has it.
+func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, p pendingApply) {
+	version, file := p.version, p.file
 	r.mu.Lock()
 	prepared := r.state == otadef.UpdateStateApplying && r.inProgress != nil && r.inProgress.NewSoftwareVersion == version
+	dropped := prepared && p.hasProvider && r.inProgress.Location == nil
+	if dropped {
+		r.inProgress = nil
+	}
 	r.mu.Unlock()
+	if dropped {
+		r.logger.InfoContext(ctx, "matter.ota.apply_fabric_removed", slog.Uint64("version", uint64(version)))
+		r.persist(ctx)
+		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
+		return
+	}
 	if !prepared {
 		r.logger.InfoContext(ctx, "matter.ota.apply_not_prepared", slog.Uint64("version", uint64(version)))
 		r.scheduleUpdateQuery(nil, reasonNewQuery, nil)

@@ -6,6 +6,8 @@ package updates
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -327,10 +329,14 @@ func (s providerPorts) MatterDropFabric(_ context.Context, fabricIndex datatype.
 	return nil
 }
 
-// MatterHeldFabrics implements contract.FabricScopedState: the fabrics of
-// the running attempts.
+// MatterHeldFabrics implements contract.FabricScopedState: the fabrics of the nodes
+// the manager keeps anything by, which a drop would take.
 func (s providerPorts) MatterHeldFabrics() []datatype.FabricIndex {
 	s.m.mu.Lock()
-	defer s.m.unlock()
-	return s.m.attempts.Fabrics()
+	defer s.m.mu.Unlock()
+	fabrics := map[datatype.FabricIndex]bool{}
+	for p := range s.m.keptPeersLocked() {
+		fabrics[p.FabricIndex] = true
+	}
+	return slices.Sorted(maps.Keys(fabrics))
 }

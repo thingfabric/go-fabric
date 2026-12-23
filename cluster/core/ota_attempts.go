@@ -561,7 +561,7 @@ type OTAAdmission struct {
 }
 
 // OTAQueryAdmission is what [OTAUpdateAttempts.AdmitQuery] needs of the owner of
-// the attempts.
+// the attempts. Lock, Unlock, Transfer and Cancel are required.
 type OTAQueryAdmission struct {
 	// Lock and Unlock are the owner's lock, which guards the attempts; the
 	// caller of AdmitQuery does not hold it.

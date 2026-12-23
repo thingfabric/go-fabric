@@ -36,16 +36,20 @@ type StoredConsent struct {
 // A Load whose error wraps [ErrConsentsUnreadable] found a record that is no consents
 // and never will be: it counts as none, and the first save replaces it.
 //
-// A store that fails never makes a consent. Consents that could not be loaded
-// count as not given until they are; nothing is saved before, so they are not
-// overwritten, and one that is removed or replaced meanwhile is left out once they
-// are. A change that could not be saved stays in force in memory. The observers
-// hear of the first failure ([UpdateConsentStoreFailed]), and RemoveConsent
-// returns [ErrConsentNotStored]. The manager tries again with the next change of its
-// state, by itself after a minute and then less and less often, once an hour at the
-// least, and a last time in [Manager.Close]. A removal that never reaches the store
-// is undone by the next start: a host that hears of the failure can take the consent
-// out of its store itself.
+// A store that fails never makes a consent. Loaded consents count once the store took
+// them in a Save of this manager; one that reads and does not write gives none. Until
+// then they count as not given, and one that is removed or replaced meanwhile is left
+// out. A change that could not be saved stays in force in memory. The observers hear
+// of the first failure ([UpdateConsentStoreFailed]) and of the end of it
+// ([UpdateConsentStoreWorks]), and RemoveConsent returns [ErrConsentNotStored]. The
+// manager tries again with the next change of its state, by itself after a minute and
+// then less and less often, once an hour at the least, and a last time in
+// [Manager.Close].
+//
+// One case is left. A removal is lost when the store fails from then on until the
+// process ends and works again at the next start: the store then holds what it would
+// hold had nothing been removed. Only an UpdateConsentStoreWorks, or a later
+// RemoveConsent without an error, says that it is safe.
 type ConsentStore interface {
 	Load(ctx context.Context) ([]StoredConsent, error)
 	Save(ctx context.Context, consents []StoredConsent) error
