@@ -269,9 +269,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	if _, ok := h.bridge.routes.loadPeer(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
-	n := 0
-	h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
-	if n != 0 {
+	if n := h.bridge.routes.connCount(); n != 0 {
 		t.Fatalf("%d connection routes left after the drop", n)
 	}
 }
@@ -323,9 +321,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	}
 	recvWall(t, conn.Closed(), "the peer's side of the connection closing")
 	pollWall(t, "no connection route after the close", func() bool {
-		n := 0
-		h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
-		return n == 0
+		return h.bridge.routes.connCount() == 0
 	})
 }
 

@@ -13,7 +13,6 @@ package bridge
 import (
 	"errors"
 	"fmt"
-	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -940,9 +939,9 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 			if raw, ok := r.b.routes.loadPeer(datatype.SessionID(other)); ok {
 				t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
 			}
-			raw, ok := r.b.routes.loadPeer(datatype.SessionID(resumed))
-			if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
-				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
+			addr, ok := r.b.routes.loadPeer(datatype.SessionID(resumed))
+			if !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
+				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, addr, p.conn.LocalAddr())
 			}
 		})
 	})
