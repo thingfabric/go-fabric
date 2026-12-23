@@ -323,7 +323,7 @@ ahead-check: ## check the Ahead-of-matter.js markers of notes/parity/by_design.m
 	exit $$rc
 
 .PHONY: cite-report
-cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json, bare.json and chip.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
+cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json, bare.json, chip.json and edges.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
 	@# Reads MATTERJS_DIR, MATTERJS_SERVER_DIR and CHIP_ROOT through git
 	@# plumbing only (a clone may stand at any commit that has the cited ones;
 	@# CHIP_ROOT must hold CHIP_TEST_IMAGE_COMMIT). Exit 2 when a clone or the
@@ -342,7 +342,7 @@ cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a
 	@bin=$$(mktemp -d)/citecheck; $(GO) build -o $$bin ./script/citecheck || exit 1; \
 	$$bin -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); \
 	if [ $$rc -eq 2 ]; then echo "cite-check: no matter.js clone with the pin at $(MATTERJS_DIR), no matterjs-server clone at $(MATTERJS_SERVER_DIR), or no connectedhomeip clone with CHIP_TEST_IMAGE_COMMIT at $(CHIP_ROOT)"; exit 2; fi; \
-	git diff --quiet HEAD -- script/citecheck/drift.json script/citecheck/summary.md script/citecheck/registers.json script/citecheck/chip.json script/citecheck/bare.json || { \
+	git diff --quiet HEAD -- script/citecheck/drift.json script/citecheck/summary.md script/citecheck/registers.json script/citecheck/chip.json script/citecheck/bare.json script/citecheck/edges.json || { \
 		echo ""; \
 		echo "The committed citation artefacts are stale: regenerating them changed the files."; \
 		echo "Run 'make cite-report', read the diff, and commit it with the change that moved"; \

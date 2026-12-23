@@ -384,6 +384,9 @@ type result struct {
 	// checked at when that is its own `at <sha>` (the pin included);
 	// empty when it was checked at the pin for naming none.
 	commit string
+	// edge is what the first cited line is when no range should start
+	// there ([edgeOf]).
+	edge string
 }
 
 // check checks one citation against t (concept v4 §A.2 step 3).
@@ -440,6 +443,7 @@ func checkLines(t tree, r result, resolved string) result {
 		r.hard = errLine
 		return r
 	}
+	r.edge = edgeOf(lines, c.Lo)
 	if len(found) == 0 {
 		return r
 	}

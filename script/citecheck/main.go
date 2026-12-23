@@ -80,6 +80,10 @@
 //     and drift go to chip.json, held by citecheckChipHardRatchet and
 //     citecheckChipDriftRatchet, not hard errors of the run. Without -chip
 //     the check is skipped and summary.md says so.
+//  7. Where a range starts (edgecheck.go). A citation or bare line part of
+//     any tree whose first line is a closing bracket, the end of a block
+//     comment or empty goes to edges.json, held by citecheckEdgeRatchet:
+//     the code moved and the range did not, or it takes a line too many.
 //
 // All git access is plumbing on MATTERJS_DIR (default ../matter.js):
 // rev-parse, ls-tree and one cat-file --batch. The working tree is never
@@ -132,7 +136,7 @@
 // # Regenerating
 //
 // `make cite-report` regenerates drift.json, summary.md,
-// bare.json, chip.json and registers.json. `make cite-check` regenerates them and fails when one
+// bare.json, chip.json, edges.json and registers.json. `make cite-check` regenerates them and fails when one
 // moved or a hard error exists. When a change legitimately moves the drift count, regenerate,
 // read the diff and commit it with citecheckDriftRatchet adjusted in the
 // same commit. Neither target is in `make ci` (they need the matter.js
@@ -489,6 +493,7 @@ type summary struct {
 	drift                  []driftEntry
 	hard                   []string
 	hardByKind             map[string]int
+	edges                  []edgeEntry // the citations of [edgeOf]; allEdges adds the other checks'
 	// The bare line parts bound to a .ts file named without a line:
 	// checked, counted, outside the citations, drift and hard errors.
 	bare, bareHard int
@@ -560,6 +565,9 @@ func summarise(pin string, results []result) summary {
 		if r.drift != nil {
 			s.drift = append(s.drift, *r.drift)
 		}
+		if r.edge != "" {
+			s.edges = append(s.edges, edgeEntry{File: r.cite.File, Line: r.cite.Line, Citation: r.cite.Text, Resolved: r.resolved, Starts: r.edge})
+		}
 	}
 	s.files = len(files)
 	sort.Slice(s.drift, func(i, j int) bool {
@@ -614,6 +622,11 @@ func writeArtefacts(dir string, s summary) error {
 	}
 	writeChipSummary(&b, s.chip)
 	if err := writeChip(dir, s.chip); err != nil {
+		return err
+	}
+	edges := s.allEdges()
+	writeEdgeSummary(&b, edges)
+	if err := writeEdges(dir, edges); err != nil {
 		return err
 	}
 	if len(s.hard) > 0 {

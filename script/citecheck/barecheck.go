@@ -37,6 +37,7 @@ type bareSummary struct {
 	read  int // the bare parts of Go files that cite a source
 	other int // of them, those after a file of another language or tree
 	files []bareFindings
+	edges []edgeEntry // the references of [edgeOf]
 }
 
 func (s *bareSummary) findings() int {
@@ -145,6 +146,8 @@ func (mv *mover) bareOf(name string, seg segment, row *bareFindings, sum *bareSu
 		}
 		if lo, hi := lineRange(seg.text[r.numLo:r.numHi]); lo < 1 || hi < lo || hi > len(lines) {
 			row.Beyond++
+		} else if e := edgeOf(lines, lo); e != "" {
+			sum.edges = append(sum.edges, edgeEntry{File: name, Line: seg.lines[r.numHi-1], Citation: seg.text[r.numLo:r.numHi], Resolved: file, Starts: e})
 		}
 	}
 	return nil
