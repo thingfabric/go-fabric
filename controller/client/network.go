@@ -150,14 +150,14 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		desired = *desire && !n.settings.disabled
 	}
 	newly := n.newlyCommissioned
-	if n.cfg.NoInitialRead {
+	if n.noInitialRead {
 		n.newlyCommissioned = false
 	}
 	req := n.defaultRequest()
 	held := n.defaultSub != nil
 	n.mu.Unlock()
 	didRead := false
-	if newly && !n.cfg.NoInitialRead {
+	if newly && !n.noInitialRead {
 		// The newly-commissioned read emits its events and raises the
 		// cursor (NetworkClient.ts:303-308, emitEvents: true). The flag is
 		// cleared once the read succeeded: a read that failed is made

@@ -237,14 +237,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	d := p.Descriptor()
 	perr = errors.Join(perr, n.updateRecord(ctx, func(rec *Record) { rec.applyPeer(d) }))
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.mu.Lock()
-	n.settings.defaultSubscription = o.DefaultSubscription.clone()
-	n.settings.autoSubscribe = o.AutoSubscribe.on()
-	n.cfg.NoInitialRead = o.NoInitialRead
-	n.newlyCommissioned = true
-	w := n.saveSettingsLocked()
-	n.mu.Unlock()
-	perr = errors.Join(perr, n.settingsSaved(ctx, w))
+	perr = errors.Join(perr, n.newlyCommission(ctx, o.AutoSubscribe, o.DefaultSubscription, o.NoInitialRead))
 	if o.OnboardingCode != "" {
 		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
@@ -260,6 +253,19 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepSucceeded, nil)
 	return perr
+}
+
+// newlyCommission gives the node a commission's choices, which it saves with
+// its settings, before the start that follows a commissioning.
+func (n *Node) newlyCommission(ctx context.Context, auto AutoSubscribe, o *SubscribeOptions, noInitialRead bool) error {
+	n.mu.Lock()
+	n.settings.defaultSubscription = o.clone()
+	n.settings.autoSubscribe = auto.on()
+	n.noInitialRead = noInitialRead
+	n.newlyCommissioned = true
+	w := n.saveSettingsLocked()
+	n.mu.Unlock()
+	return n.settingsSaved(ctx, w)
 }
 
 // commissionedGone ends a commission whose node was deleted under it: the
