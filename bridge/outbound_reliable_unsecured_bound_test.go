@@ -363,7 +363,7 @@ func TestUnsecuredRetransmitEntryKeepsItsSchedule(t *testing.T) {
 // sigma2ThenSuccessHandler answers Sigma1 with a Sigma2 and Sigma3 with
 // the success StatusReport, as [CaseAdapter] does for a handshake that
 // verifies.
-type sigma2ThenSuccessHandler struct{ noopCaseHandler }
+type sigma2ThenSuccessHandler struct{}
 
 func (sigma2ThenSuccessHandler) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil

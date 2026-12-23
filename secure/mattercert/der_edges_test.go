@@ -519,7 +519,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 
 // A root whose extended key usage names no purpose Matter knows is read without
 // one, as matter.js reads it
-// (packages/protocol/src/certificate/kinds/Certificate.ts:565-567 at
+// (packages/protocol/src/certificate/kinds/Certificate.ts:566-568 at
 // effbe2151), and verifies as it came. Its TLV form lacks the extension its
 // signature covers, and is refused by that signature.
 func TestRootWithAnUnknownKeyPurposeIsRefusedInTLVByItsSignature(t *testing.T) {

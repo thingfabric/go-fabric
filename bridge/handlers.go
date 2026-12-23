@@ -748,10 +748,10 @@ func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // install hands est to the host as the session a step established, and reports
 // whether one was installed. The value is the one the responder built in the
 // step, never read back off the responder, which another message may have
-// renewed since (R5-sec-5101, R5-sec-5102). One nobody installs — the host
-// refused it, or takes none — is dropped with its copy of the shared secret
-// cleared, as an installed one is handed to the record
-// (BD-chip-HandshakeSecretsOverwritten; decision 658, G641-1).
+// renewed since (R5-sec-5101, R5-sec-5102). The shared secret of one that is
+// not installed, because the host refused it or has no hook for it, is cleared
+// here (BD-chip-HandshakeSecretsOverwritten; decision 658, G641-1); that of an
+// installed one stays for its record.
 func (a *CaseAdapter) install(est *sigma.Established) (installed bool, err error) {
 	if a.cfg.OnEstablished != nil {
 		if err = a.cfg.OnEstablished(*est); err == nil {

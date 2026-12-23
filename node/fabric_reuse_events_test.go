@@ -72,17 +72,18 @@ func TestReusedFabricIndexReadsNoEventOfTheFormerFabric(t *testing.T) {
 		l, _ := v.([]acldef.AccessControlExtensionStruct)
 		return len(l) == 1 && len(l[0].Data) == 5
 	})
-	removed := make(chan struct{})
 	calls.Go(func() {
-		defer close(removed)
 		if err := n.RemoveFabric(ctx, fi); err != nil {
 			t.Errorf("RemoveFabric: %v", err)
 		}
 	})
-	select {
-	case <-removed: // nothing holds the removal up: the event comes after it
-	case <-time.After(500 * time.Millisecond):
-	}
+	// The removal has taken the fabric's entry and is on its way to the event
+	// log, or past it when nothing holds it up: the event comes after it.
+	waitLive(t, "the removal to drop the Extension entry", func() bool {
+		v, _ := ac.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), acldef.AttrExtension)
+		l, _ := v.([]acldef.AccessControlExtensionStruct)
+		return len(l) == 0
+	})
 	open()
 	calls.Wait()
 

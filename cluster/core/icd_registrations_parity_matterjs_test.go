@@ -43,7 +43,7 @@ func TestFabricIcdDeviceRole(t *testing.T) {
 		return s, register, unregister
 	}
 	nodes := func(regs []icd.Registration) []datatype.NodeID {
-		var out []datatype.NodeID
+		out := make([]datatype.NodeID, 0, len(regs))
 		for _, r := range regs {
 			out = append(out, r.CheckInNodeID)
 		}

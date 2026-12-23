@@ -527,12 +527,12 @@ func checkVerifierParams(params OpenWindowParams) error {
 // by pointer; false for anything else, a nil pointer included.
 func admCommRequest[T any](fields any) (req T, ok bool) {
 	switch f := fields.(type) {
-	case T:
-		return f, true
 	case *T:
 		if f != nil {
 			return *f, true
 		}
+	case T:
+		return f, true
 	}
 	return req, false
 }

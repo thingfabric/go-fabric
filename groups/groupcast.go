@@ -16,12 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// DefaultMcastAddrPolicy covers the groups nobody set a policy for, those of
+// defaultMcastAddrPolicy covers the groups nobody set a policy for, those of
 // the Groups cluster above all. With it they keep the ff35 address they had
 // before Groupcast. A Groupcast server without the PerGroup feature would need
 // another default; this module builds none. Mirrors matter.js GroupcastServer
 // #defaultMcastAddrPolicy and Groups.multicastAddress.
-const DefaultMcastAddrPolicy = groupcastdef.MulticastAddrPolicyPerGroup
+const defaultMcastAddrPolicy = groupcastdef.MulticastAddrPolicyPerGroup
 
 // UnmappedKeySetID is the Membership KeySetId of a group GroupKeyMap does
 // not bind to a key set. Mirrors matter.js GroupcastServer
@@ -126,7 +126,7 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 	for _, id := range ids {
 		e := GroupcastMembership{
 			FabricIndex: f.index, GroupID: id, Endpoints: []datatype.EndpointNumber{},
-			KeySetID: UnmappedKeySetID, McastAddrPolicy: DefaultMcastAddrPolicy,
+			KeySetID: UnmappedKeySetID, McastAddrPolicy: defaultMcastAddrPolicy,
 		}
 		if t, ok := f.table[id]; ok {
 			e.Endpoints = slices.Clone(t.Endpoints)
@@ -144,7 +144,7 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 
 // UpdateGroupProperties creates or updates the Groupcast properties of a
 // group: edit gets what the group has — for one without properties,
-// [DefaultMcastAddrPolicy] and no auxiliary ACL — and changes what it means
+// [defaultMcastAddrPolicy] and no auxiliary ACL — and changes what it means
 // to change. It runs once, while no other change of the state does, and must
 // not call the manager.
 // Mirrors matter.js GroupcastServer #upsertGroupProperties. A policy change
@@ -156,7 +156,7 @@ func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatyp
 		m.mu.RLock()
 		prev, existed := f.props[groupID]
 		m.mu.RUnlock()
-		next := GroupProperties{McastAddrPolicy: DefaultMcastAddrPolicy}
+		next := GroupProperties{McastAddrPolicy: defaultMcastAddrPolicy}
 		if existed {
 			next = prev
 		}
@@ -204,7 +204,7 @@ func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex datatyp
 		}
 		m.mu.Lock()
 		delete(f.props, groupID)
-		changed, rebind = true, prev.McastAddrPolicy != DefaultMcastAddrPolicy && f.hasEndpoints(groupID)
+		changed, rebind = true, prev.McastAddrPolicy != defaultMcastAddrPolicy && f.hasEndpoints(groupID)
 		m.mu.Unlock()
 		return nil
 	}); err != nil || !changed {

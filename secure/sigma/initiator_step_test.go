@@ -6,7 +6,6 @@ package sigma
 import (
 	"errors"
 	"testing"
-	"time"
 )
 
 // askingVerifier asks the initiator it verifies for while it runs, and panics
@@ -64,11 +63,7 @@ func TestInitiatorAnswersWhileItVerifies(t *testing.T) {
 				_, err := v.initiator.ProcessSigma2Bytes(sigma2.Marshal())
 				done <- err
 			}()
-			select {
-			case err = <-done:
-			case <-time.After(5 * time.Second):
-				t.Fatal("the initiator waits for itself")
-			}
+			err = <-done // never comes when the initiator waits for itself
 			if panics {
 				if err == nil {
 					t.Error("the panic is swallowed")

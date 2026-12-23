@@ -122,9 +122,9 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 // streamChunks sends what is left of a report on leg, first and then what
 // chunker generates, and returns how many chunks went out and were answered. A
 // chunk is generated only once the peer's StatusResponse answered the one
-// before (Matter §10.2.3; review II, decision 44), as matter.js sends them
+// before (Matter §10.2.3; review II, decision 44), as matter.js's sendDataReport does
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
-// effbe2151, sendDataReport over :813-859, sendDataReportMessage).
+// effbe2151, each chunk through sendDataReportMessage, :813-859).
 //
 // Every chunk is waited for but the one that suppresses the answer, a plain
 // read's last ([im.HandleReadRequest]): the peer acknowledges that one by MRP

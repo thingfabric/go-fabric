@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package aclsubject_test
+package aclrule_test
 
 import (
 	"reflect"
@@ -9,19 +9,19 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/aclsubject"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 )
 
-// TestOfSession: which sessions have a subject and what it says; any other has
+// TestSubjectOfSession: which sessions have a subject and what it says; any other has
 // the zero one.
-func TestOfSession(t *testing.T) {
+func TestSubjectOfSession(t *testing.T) {
 	t.Parallel()
 	const pase, casep, group = datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup
-	session := func(mode datatype.AuthMode, fabric datatype.FabricIndex, peer datatype.NodeID) aclsubject.Session {
-		return aclsubject.Session{AuthMode: mode, Fabric: fabric, Peer: peer, CATs: []uint32{7}, Local: 9, LargeMessage: true, MaxPayload: 100}
+	session := func(mode datatype.AuthMode, fabric datatype.FabricIndex, peer datatype.NodeID) aclrule.Session {
+		return aclrule.Session{AuthMode: mode, Fabric: fabric, Peer: peer, CATs: []uint32{7}, Local: 9, LargeMessage: true, MaxPayload: 100}
 	}
 	for name, tc := range map[string]struct {
-		s     aclsubject.Session
+		s     aclrule.Session
 		some  bool
 		local datatype.NodeID
 	}{
@@ -44,7 +44,7 @@ func TestOfSession(t *testing.T) {
 				LocalNodeID: tc.local, LargeMessage: true, MaxPayload: 100,
 			}
 		}
-		if got := aclsubject.OfSession(tc.s); !reflect.DeepEqual(got, want) {
+		if got := aclrule.SubjectOfSession(tc.s); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %+v, want %+v", name, got, want)
 		}
 	}

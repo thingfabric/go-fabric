@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -247,7 +248,9 @@ func TestCASEStakeFollowsTheResponder(t *testing.T) {
 			res, _ := a.step(caseAwaitSigma1, second)
 			done <- res
 		}()
-		time.Sleep(50 * time.Millisecond) // the second overtakes, if it can
+		for range 200 { // the second overtakes, if it can
+			runtime.Gosched()
+		}
 	}
 	a.responder = r
 	res1, err := a.step(caseAwaitSigma1, first)

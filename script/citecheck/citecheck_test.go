@@ -242,7 +242,7 @@ import (
 // were read at to effbe2151.
 // Lower with the reading of the rows -moves left: ranges corrected at the
 // pin, unit by unit.
-const citecheckDriftRatchet = 125
+const citecheckDriftRatchet = 124
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -1286,7 +1286,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // name of the sentence stands near them.
 const (
 	citecheckChipHardRatchet  = 19
-	citecheckChipDriftRatchet = 110
+	citecheckChipDriftRatchet = 107
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

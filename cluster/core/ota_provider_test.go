@@ -319,8 +319,8 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 // TestOTAProvider_QueryAsTheTransferEnds: a transfer that times out blocks the
 // requestor's next query until it is closed. While its end is being told the
 // update is Cancelled and the transfer still open, and a query is Busy, as in
-// matter.js, which reports the cancel, awaits the StatusReport to the peer and
-// only then closes the session
+// matter.js, which reports the cancel, awaits sendError to the peer and only
+// then closes the session
 // (packages/protocol/src/bdx/BdxSession.ts:187-206 at effbe2151); once it is
 // closed the query is answered afresh.
 func TestOTAProvider_QueryAsTheTransferEnds(t *testing.T) {

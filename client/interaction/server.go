@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/aclsubject"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -352,18 +352,18 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 }
 
 // requestSubject is the subject a request on x acts for
-// ([aclsubject.OfSession], as for a request on the bridge's own sessions). The
+// ([aclrule.SubjectOfSession], as for a request on the bridge's own sessions). The
 // sessions of the client stack that serve requests are CASE's; one of another
 // kind, a commissionee's PASE session say, names no fabric or no peer node, and
 // so has no subject. Our own node id on the session's fabric is part of it: a
-// path that names another node is answered as the device side answers it,
-// UnsupportedNode for a concrete path and nothing for a wildcard (review II,
-// R2-P3-ctl-dev-03; matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 and
-// :205-208 at effbe2151).
+// path that names another node is answered as the device side answers it:
+// nothing for a wildcard, whose nodeId matter.js compares and leaves
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 at
+// effbe2151), and UnsupportedNode for a concrete path (:205-208 there; review
+// II, R2-P3-ctl-dev-03).
 func requestSubject(x *exchange.Exchange) contract.Subject {
 	sess := x.Session()
-	return aclsubject.OfSession(aclsubject.Session{
+	return aclrule.SubjectOfSession(aclrule.Session{
 		AuthMode: datatype.AuthModeCASE,
 		Fabric:   sess.FabricIndex(),
 		Peer:     sess.PeerNodeID(),

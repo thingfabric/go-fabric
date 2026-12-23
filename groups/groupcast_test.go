@@ -89,7 +89,7 @@ func TestGroupPropertiesApplyOnlyGivenFields(t *testing.T) {
 	if !got[0].HasAuxiliaryACL || got[0].McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr {
 		t.Errorf("0x0102 = %+v, want IanaAddr with its auxiliary ACL kept", got[0])
 	}
-	if got[1].HasAuxiliaryACL || got[1].McastAddrPolicy != DefaultMcastAddrPolicy {
+	if got[1].HasAuxiliaryACL || got[1].McastAddrPolicy != defaultMcastAddrPolicy {
 		t.Errorf("0x0104 = %+v, want the defaults", got[1])
 	}
 }

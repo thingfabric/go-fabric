@@ -568,22 +568,6 @@ func (r farewellCount) Own(o operational.Owner) (release func(), err error) {
 	return r.Manager.Own(o)
 }
 
-type nopResumptionStore struct{}
-
-func (nopResumptionStore) UpsertResumption(context.Context, store.ResumptionRecord) error { return nil }
-
-func (nopResumptionStore) GetResumptionByID(context.Context, []byte) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
-}
-
-func (nopResumptionStore) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
-}
-
-func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
-	return nil
-}
-
 // startResumeDevice starts a device serving n; a test whose controller
 // and devices share one network opens it first.
 func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {

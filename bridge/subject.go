@@ -6,7 +6,7 @@ package bridge
 import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/aclsubject"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 )
 
 // sessionSubject is the subject a request on sessionID acts for
@@ -59,7 +59,7 @@ func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered b
 	}
 	// A lookup that names the sentinel [endpoint.FabricIndexUnresolvable]
 	// says no fabric's index, and so describes no subject.
-	subject := aclsubject.OfSession(aclsubject.Session{
+	subject := aclrule.SubjectOfSession(aclrule.Session{
 		AuthMode: d.AuthMode, Fabric: d.Fabric, Peer: d.PeerNodeID, CATs: d.PeerCATs, Local: d.LocalNodeID,
 		LargeMessage: carriesLargeMessages(route),
 	})

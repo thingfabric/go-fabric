@@ -115,7 +115,7 @@ var areaKeys = []string{
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
 	// client/discovery sessions and the DCL vendor info (brief 27-A).
-	"built_at", "discovery", "instead_of", "superseded", "transport", "vendors",
+	"built_at", "discovery", "instead_of", "transport", "vendors",
 	// ble/esphome (brief BP1): the proxy, its advertisement and its link.
 	"encrypted", "feature_flags", "note", "proxy", "rssi", "silent",
 	// ble/bluez (#610, decision 678): the peripheral's adapter object path and,
