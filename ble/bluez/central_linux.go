@@ -241,7 +241,7 @@ func hasKey(m map[string]dbus.Variant, k string) bool { _, ok := m[k]; return ok
 
 // SetDiscoveryCallback implements ble.Central: the peripherals discovered
 // so far are reported to the new callback at once
-// (NobleBleClient.ts:139-144).
+// (NobleBleClient.ts:140-144).
 func (c *central) SetDiscoveryCallback(f func(ble.Peripheral, []byte)) {
 	c.mu.Lock()
 	c.callback = f
@@ -435,7 +435,7 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 
 // serviceData reports the Matter service data in a device's ServiceData
 // (org.bluez.Device.rst, Properties, "dict ServiceData": UUID → bytes) —
-// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:165-201), which ignores data of
+// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:172-209), which ignores data of
 // any length but eight.
 func (c *central) serviceData(addr string, props map[string]dbus.Variant) {
 	sd, ok := variantAs[map[string]dbus.Variant](props["ServiceData"], hasKey(props, "ServiceData"))

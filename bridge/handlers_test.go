@@ -72,7 +72,7 @@ func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 // self-emitted StatusReport) so the SecureChannel router counts the
 // attempt toward the PASE brute-force cap. matter.js counts every PASE
 // pairing failure — a malformed Pake1 included — toward
-// PASE_COMMISSIONING_MAX_ERRORS, see PaseServer.ts:172 → :94-95.
+// PASE_COMMISSIONING_MAX_ERRORS, see PaseServer.ts:179 → :94-95.
 func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(newTestVerifier(t))

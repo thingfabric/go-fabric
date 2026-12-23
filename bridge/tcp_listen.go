@@ -66,7 +66,7 @@ var retryAddr = portbind.RetryAddr
 
 // openTransports binds the UDP socket and, with TCP incoming, the TCP
 // listener on the same port. Mirrors matter.js
-// ServerNetworkRuntime.ts:203-226: the TCP transport listens on the UDP
+// ServerNetworkRuntime.ts:211-232: the TCP transport listens on the UDP
 // interface's port; when that port is taken for TCP and the port was
 // auto-assigned, both sockets are closed and the pair is tried again.
 // "Taken" is portbind.Taken: the port in use, and on Windows also a port

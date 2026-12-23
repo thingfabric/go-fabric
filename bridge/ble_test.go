@@ -41,7 +41,7 @@ func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Periphe
 // bleCentral is a central's BTP session to the harness's radio, driven by
 // hand: the handshake request on C1, the response as the first C2
 // indication (BtpSessionHandler.createAsCentral's side of
-// BlenoBleServer.ts:288-323).
+// BlenoBleServer.ts:301-347).
 type bleCentral struct {
 	conn    ble.Connection
 	s       *btp.Session

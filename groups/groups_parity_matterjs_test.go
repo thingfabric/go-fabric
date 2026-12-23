@@ -55,7 +55,7 @@ func TestGroupsMulticastAddress(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, want := a.String(), "ff35:40:fd11:2233:4455:6677:8800:5"; got != want { // GroupsTest.ts:37
+		if got, want := a.String(), "ff35:40:fd11:2233:4455:6677:8800:5"; got != want { // GroupsTest.ts:38
 			t.Fatalf("multicastAddress(5) = %s, want %s", got, want)
 		}
 		b, err := m.MulticastAddressFor(ctx, 1, 5)

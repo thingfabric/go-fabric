@@ -16,7 +16,7 @@ import (
 
 // TestObserve: a peer's observers see its sessions come and go, in
 // registration order, after the set's disconnected observers
-// (NetworkClient.ts:81-83, Peer.ts:258-260, PeerSet.ts:95-102); stop
+// (NetworkClient.ts:81-83, Peer.ts:264-266, PeerSet.ts:95-102); stop
 // removes one.
 func TestObserve(t *testing.T) {
 	t.Parallel()

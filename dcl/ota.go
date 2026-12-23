@@ -493,7 +493,7 @@ func (p *prefixCapture) Write(b []byte) (int, error) {
 }
 
 // VerifyImage reads the whole image r and checks it against the ledger's
-// record u — #verifyUpdate (DclOtaUpdateService.ts:388-424) with
+// record u — #verifyUpdate (DclOtaUpdateService.ts:409-445) with
 // OtaImageReader.file (ota/OtaImageReader.ts:65-110): the image parses
 // and carries its payload, the whole-file checksum matches when the
 // ledger states one (its type defaulting to SHA-256, an unsupported type

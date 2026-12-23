@@ -285,7 +285,7 @@ type DoorLockServer struct {
 	dirty    bool
 	queue    []queuedEvent
 
-	// Internal (DoorLockServer.ts:1576-1583).
+	// Internal (DoorLockServer.ts:1581-1588).
 	wrongCodeCount int
 	lockoutEndsAt  time.Time
 	autoRelock     *serverTimer

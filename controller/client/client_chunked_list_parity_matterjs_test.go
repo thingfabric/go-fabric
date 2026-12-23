@@ -25,7 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// channelCount is ClientChunkedListTest.ts:14 CHANNEL_COUNT.
+// channelCount is ClientChunkedListTest.ts:15 CHANNEL_COUNT.
 const channelCount = 50
 
 // generateChannels is ClientChunkedListTest.ts:17-25.

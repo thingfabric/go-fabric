@@ -669,7 +669,7 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 
 // synchronizeServerList adds the clusters the ServerList names and marks for
 // deletion the exposed ones it omits — not one with a shape waiting or with
-// data in this interaction. ClientStructure.ts:1063-1097 at effbe2151.
+// data in this interaction. ClientStructure.ts:1065-1097 at effbe2151.
 func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWithData map[*Cluster]bool) {
 	var supported []datatype.ClusterID
 	for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {

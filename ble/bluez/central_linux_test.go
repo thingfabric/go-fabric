@@ -126,7 +126,8 @@ func TestScanFilterAndDiscovery(t *testing.T) {
 	}
 	filter, _ := b.lastArgs(ifaceAdapter + ".SetDiscoveryFilter")[0].(map[string]dbus.Variant)
 	// No UUIDs: the kernel's service discovery would drop a Matter
-	// advertisement, which has no UUID field (ChipDeviceScanner.cpp:227-236).
+	// advertisement, which has no UUID field (src/platform/Linux/bluez/
+	// ChipDeviceScanner.cpp:227-236).
 	if _, has := filter["UUIDs"]; has ||
 		filter["Transport"].Value() != "le" || filter["DuplicateData"].Value() != true || len(filter) != 2 {
 		t.Fatalf("discovery filter %v", filter)

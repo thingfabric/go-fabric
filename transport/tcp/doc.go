@@ -14,7 +14,7 @@
 // the length prefix not counted, so a message may carry MaxPayloadSize
 // bytes (TcpChannel.ts:37-41 at effbe2151); a larger send is refused
 // (:116-120) and a larger announced length, or a zero one, closes the
-// connection (:241-256). The received bytes have no cap of their own: the
+// connection (:242-256). The received bytes have no cap of their own: the
 // header check bounds an incomplete message (:204).
 //
 // Listener (TcpTransport.ts:78-110): at most three connections per peer

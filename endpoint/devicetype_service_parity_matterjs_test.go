@@ -371,7 +371,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// DeviceTypeConformanceServiceTest.ts:437-447 with modelWithoutNodes (:41-55): RootNode is simple, so no
+	// DeviceTypeConformanceServiceTest.ts:437-447 with modelWithoutNodes (:43-55): RootNode is simple, so no
 	// endpoint is in a node scope.
 	t.Run("does not judge an endpoint in no node scope", func(t *testing.T) {
 		t.Parallel()

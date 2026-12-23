@@ -98,7 +98,7 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 
 // Once the initiator has been quiet for its active threshold, the next
 // retransmission falls back to its idle interval (matter.js
-// Session.ts:149-151 isPeerActive, re-evaluated per transmission by
+// Session.ts:150-152 isPeerActive, re-evaluated per transmission by
 // MRP.ts:181).
 func TestHandshakeRetransmitFallsBackToIdleAfterTheActiveThreshold(t *testing.T) {
 	t.Parallel()

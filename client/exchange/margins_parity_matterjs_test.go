@@ -117,7 +117,7 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 	})
 }
 
-// marginExchange is captureAdditionalDelay's exchange (MessageExchangeTest.ts:699-748):
+// marginExchange is captureAdditionalDelay's exchange (MessageExchangeTest.ts:736-791):
 // local margin, optional session peer margins, optional explicit margin,
 // initiated or peer-initiated, on protocol.
 func marginExchange(t *testing.T, local time.Duration, session *Margins, explicit *time.Duration, peerInitiated bool, protocol uint16) *Exchange {
@@ -228,8 +228,8 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 	})
 }
 
-// paddedRetransmissionsWithin is MessageExchangeTest.ts:414-466 with the
-// 20 s local margin of PADDED (:470) on a FAST_PEER (:471).
+// paddedRetransmissionsWithin is MessageExchangeTest.ts:430-485 with the
+// 20 s local margin of PADDED (:488) on a FAST_PEER (:489).
 func paddedRetransmissionsWithin(t *testing.T, protocol uint16, window time.Duration) int {
 	t.Helper()
 	fast := &sessionparams.Parameters{SessionActiveInterval: 300, SessionIdleInterval: 500, SessionActiveThreshold: 4000}
@@ -269,7 +269,7 @@ func TestMessageExchangePaddedBDXCap(t *testing.T) {
 	})
 }
 
-// TestMessageExchangeClosingNotification is MessageExchangeTest.ts:562-575:
+// TestMessageExchangeClosingNotification is MessageExchangeTest.ts:578-591:
 // the closing hook (Options.OnClosing) runs once however often the
 // exchange is closed.
 func TestMessageExchangeClosingNotification(t *testing.T) {

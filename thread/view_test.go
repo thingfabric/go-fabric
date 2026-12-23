@@ -26,7 +26,7 @@ var chipDataset = []byte{
 }
 
 // TestDatasetViewReadsChipsDataset reads every getter of chip's view off
-// chip's own test dataset (ThreadOperationalDataset.cpp:193-310).
+// chip's own test dataset (ThreadOperationalDataset.cpp:209-335).
 func TestDatasetViewReadsChipsDataset(t *testing.T) {
 	t.Parallel()
 	v, err := thread.NewDatasetView(chipDataset)

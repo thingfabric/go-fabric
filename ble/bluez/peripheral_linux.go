@@ -1090,7 +1090,7 @@ func matterServiceData(data []byte) ([]byte, bool) {
 // the service 0xFFF6, C1 with the flag "write" taken through AcquireWrite, C2
 // with "indicate" through AcquireNotify and Confirm, C3 with "read" (chip
 // BluezEndpoint.cpp:490-562; C3 always, as matter.js serves it,
-// BlenoBleServer.ts:92-120) — is exported under its ObjectManager root
+// BlenoBleServer.ts:104-132) — is exported under its ObjectManager root
 // (BluezEndpoint.cpp:564-576) and registered with
 // GattManager1.RegisterApplication (BluezEndpoint.cpp:268-295). An unregister
 // owed by the previous registration is retried first. c3 is copied. ctx bounds
@@ -1739,7 +1739,7 @@ func (c *pconn) isGone() bool {
 // subscription follows the first write: bluetoothd delivers C1 over the
 // socket and the C2 subscription over D-Bus, so their order on arrival is
 // not the central's, and a central writes its handshake request before
-// it subscribes (matter.js BlenoBleServer.ts:288-291 refuses the
+// it subscribes (matter.js BlenoBleServer.ts:301-304 refuses the
 // subscription otherwise).
 func (c *pconn) setWrite(f *os.File) bool {
 	c.mu.Lock()

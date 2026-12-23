@@ -20,7 +20,7 @@ import (
 // codecs in its own way, H265 and AAC for the members Hevc and AacLc; wireName
 // (:44-46), the decimal spelling for a value without a name; wireValue
 // (:48-54), a case-insensitive match (wireValueByName here); the exported name
-// and byName functions (:55-73).
+// and byName functions (:56-73).
 
 // videoCodecNames are the video codecs' wire names. Mirrors
 // matterjs-server packages/ws-controller/src/camera/wireNames.ts:16-21 at

@@ -7,9 +7,9 @@
 // packages/node/src/behaviors/power-source/PowerSourceServer.ts at
 // effbe2151. The test file's one case, "successfully augments descriptor",
 // builds PowerSourceServer.with(Battery, Replaceable) on a humidity sensor
-// (:17-31) and stays by_design (BD-Matter-PowerSource-DeviceTypeOnPart);
+// (PowerSourceServerTest.ts:15-37) and stays by_design (BD-Matter-PowerSource-DeviceTypeOnPart);
 // its selection, and every other one the base server's with list holds
-// (Battery, Rechargeable, Wired, :12-16), is constructed here and read
+// (Battery, Rechargeable, Wired, PowerSourceServer.ts:12-16), is constructed here and read
 // against the definition's conformance.
 package device_test
 

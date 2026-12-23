@@ -691,7 +691,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 // ModeTags, and the ChangeToModeResponse StatusText. The ModeTags bound is
 // "1 to 8" in every derivation but MicrowaveOvenMode, whose "max 8" has
 // no lower bound. matter.js's ModeUtils.assertSupportedModes
-// (packages/node/src/behaviors/mode-base/ModeUtils.ts:16-29) checks only
+// (packages/node/src/behaviors/mode-base/ModeUtils.ts:18-31) checks only
 // duplicate labels and modes, so the counts and lengths are the schema's
 // alone.
 type bounds struct {

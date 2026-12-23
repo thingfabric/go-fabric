@@ -328,7 +328,7 @@ func UnmarshalSigma1(b []byte) (Sigma1, error) {
 	var s Sigma1
 	// Tags 1-4 are TlvField (mandatory) in matter.js
 	// CaseMessages.ts:29-33; a Sigma1 missing one is a decode error, which
-	// the responder answers with InvalidParam (CaseServer.ts:88-95).
+	// the responder answers with InvalidParam (CaseServer.ts:90-97).
 	var hasRandom, hasSessionID, hasDestination bool
 	dec := sigmaTLVDecoder(b)
 	if err := dec.openStruct(); err != nil {

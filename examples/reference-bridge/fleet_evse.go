@@ -562,7 +562,7 @@ func (d *demoDem) RequestConstraintBasedForecast(context.Context, []dem.Constrai
 }
 
 // ChangeToMode implements [demmdef.ModeChanger]: every supported mode is
-// taken (device-energy-management-mode.cpp:46-50).
+// taken (device-energy-management-mode.cpp:47-50).
 func (d *demoDem) ChangeToMode(_ context.Context, newMode uint8) (status demmdef.ModeChangeStatus, text string, err error) {
 	slog.Info("evse.dem.mode", slog.String("device", d.name), slog.Int("mode", int(newMode)))
 	return demmdef.ModeChangeStatusSuccess, "", nil

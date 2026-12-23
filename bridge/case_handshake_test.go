@@ -470,7 +470,7 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 		gotKeys = keys
 		// The resume branch must hand back the INITIATOR's session id
 		// (Sigma1.initiatorSessionID, 0x1234 in buildResumeSigma1) —
-		// same as the full-Sigma branch. matter.js CaseServer.ts:179
+		// same as the full-Sigma branch. matter.js CaseServer.ts:191
 		// `peerSessionId: cx.peerSessionId`. The responder's own id
 		// (0x2001) travels in the Sigma2Resume payload instead; using
 		// it here registered the session under a peer id the initiator

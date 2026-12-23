@@ -27,7 +27,7 @@ func image(t *testing.T, digest uint8) []byte {
 	return img
 }
 
-// TestDigestTypes: every digest matter.js computes (Crypto.ts:64-69)
+// TestDigestTypes: every digest matter.js computes (Crypto.ts:69-74)
 // round-trips through ExtractPayload; another is refused
 // (OtaImageReader.ts:315-318).
 func TestDigestTypes(t *testing.T) {

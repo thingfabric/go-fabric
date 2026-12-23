@@ -230,8 +230,8 @@ func tree(n *Node) string {
 // TestStructureBridge: a bridge's report installs the tree with its owners
 // (ClientStructure.ts:851-1009, :1300-1403): the aggregator's full-family
 // list makes it the plugs' parent; the root keeps its RootNode type with
-// an unknown revision (:876-892); the root's clusters are announced, an
-// endpoint's come with it (:1227-1263).
+// an unknown revision (:1034-1050); the root's clusters are announced, an
+// endpoint's come with it (:1332-1368).
 func TestStructureBridge(t *testing.T) {
 	t.Parallel()
 	n, rec, _ := testNode(t, &MemoryStore{})
@@ -378,7 +378,7 @@ func TestStructureRootListErases(t *testing.T) {
 }
 
 // TestStructureServerList: a cluster the ServerList drops is deleted with its
-// store (ClientStructure.ts:1063-1097, ClientStructure.ts:1276-1327 at
+// store (ClientStructure.ts:1065-1097, ClientStructure.ts:1276-1327 at
 // effbe2151) — unless the peer sends data for it in the same report
 // (ClientStructure.ts:678-688).
 func TestStructureServerList(t *testing.T) {
@@ -657,7 +657,7 @@ func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 }
 
 // TestStructureHookPanics: a panicking structure hook is logged, never
-// raised (ClientStructureEvents.ts:138-144).
+// raised (ClientStructureEvents.ts:155-161).
 func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}

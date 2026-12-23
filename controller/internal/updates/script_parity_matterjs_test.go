@@ -42,7 +42,7 @@ func newScriptRig(t *testing.T) *scriptRig {
 	s.r.m.SetScript(controllerseam.OTAScript{
 		OnExchange: func(x controllerseam.ProviderExchange) { s.exchanges = append(s.exchanges, x) },
 		// One entry per command, in order; a spent list lets the provider
-		// answer for itself (OtaProviderScript, controller-adapter.ts:617-620).
+		// answer for itself (OtaProviderScript, controller-adapter.ts:618-621).
 		QueryImage: func(exchange.PeerAddress, provdef.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			if len(s.queries) == 0 {
 				return controllerseam.QueryImageScript{}, false

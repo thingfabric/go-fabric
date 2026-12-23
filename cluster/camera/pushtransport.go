@@ -580,7 +580,7 @@ func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.T
 }
 
 // validateStreamLists is the list part of ValidateStreamParameters
-// (PushAVStreamTransportLogic.cpp:870-966): no duplicate names or ids, the
+// (PushAVStreamTransportLogic.cpp:871-966): no duplicate names or ids, the
 // lists' streams allocated, an audio name no video stream's, one stream at
 // least.
 func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) error {
@@ -613,7 +613,7 @@ func (p *PushTransport) validateStreamLists(o padef.TransportOptionsStruct) erro
 			if videoNames[s.AudioStreamName] {
 				return pushErr(padef.StatusCodeInvalidStream, "audio stream name %q is a video stream's", s.AudioStreamName)
 			}
-			if !p.view.allocated(s.AudioStreamId, false) { // PushAVStreamTransportLogic.cpp:950-955, SetAudioStream
+			if !p.view.allocated(s.AudioStreamId, false) { // PushAVStreamTransportLogic.cpp:952-955, SetAudioStream
 				return pushf(contract.StatusInvalidCommand, "audio stream %d is not allocated", s.AudioStreamId)
 			}
 		}

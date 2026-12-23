@@ -138,7 +138,7 @@ func TestRecordApplyPeer(t *testing.T) {
 		t.Fatalf("record %+v", r)
 	}
 	// The TXT keys a record announces replace the record's; VP absent
-	// keeps the ids (RemoteDescriptor.ts:214-234).
+	// keeps the ids (RemoteDescriptor.ts:230-250).
 	if r.DeviceName != "renamed" || r.DeviceType != nil || r.PairingHint != nil || r.AdvertisedIntervals != nil || r.VendorID == nil {
 		t.Fatalf("TXT fields %+v", r)
 	}

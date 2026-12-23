@@ -88,7 +88,7 @@ func usesMLDSA(c *x509.Certificate) bool {
 
 // VerifyIssuedBy verifies c's signature with the key of its issuer —
 // Certificate.verifySignature over verifyCertificateSignature
-// (CertificateSignature.ts:84-120): an ecdsa-with-SHA256 signature needs
+// (CertificateSignature.ts:101-120): an ecdsa-with-SHA256 signature needs
 // an EC P-256 issuer key, an ML-DSA signature an issuer key of its
 // parameter set (FIPS 204 with the empty context); any other signature
 // algorithm, or a key of another algorithm than the signature's, is an

@@ -153,7 +153,7 @@ type Config struct {
 	// Locales are the root LocalizationConfiguration's SupportedLocales,
 	// the first of them its ActiveLocale; nil is en-US alone. matter.js
 	// detects the active locale and lists it alone when the host states
-	// neither (LocalizationConfigurationServer.ts:14-21 initialize); a host
+	// neither (LocalizationConfigurationServer.ts:15-21 initialize); a host
 	// states its own, as the reference daemon does (en-US, de-DE).
 	Locales []string
 	// TimeFormat is the root TimeFormatLocalization's start: its hour
@@ -237,7 +237,7 @@ type Config struct {
 	// GeneralDiagnosticsFeatures selects the root GeneralDiagnostics'
 	// features (mattercore.GeneralDiagnosticsConfig.Features); nil keeps
 	// matter.js's default selection, DataModelTest
-	// (GeneralDiagnosticsServer.ts:51-52). Without DataModelTest a
+	// (GeneralDiagnosticsServer.ts:52-53). Without DataModelTest a
 	// Limits.MaxPathsPerInvoke above one fails [Node.Start]
 	// (mattercore.GeneralDiagnostics.CheckDataModelTest).
 	GeneralDiagnosticsFeatures *GeneralDiagnosticsFeatures
@@ -574,7 +574,7 @@ type Commissioning struct {
 	Salt []byte
 	// LocationCapability is GeneralCommissioning's LocationCapability
 	// (Matter §11.10.6.4), the regulatory locations the node supports and
-	// SetRegulatoryConfig admits (GeneralCommissioningServer.ts:172-191),
+	// SetRegulatoryConfig admits (GeneralCommissioningServer.ts:173-192),
 	// and the RegulatoryConfig the node starts with: [RegulatoryOutdoor] or
 	// [RegulatoryIndoorOutdoor]. The zero value is IndoorOutdoor, matter.js's
 	// default (packages/model/src/standard/elements/
@@ -629,7 +629,7 @@ type Commissioning struct {
 	// (src/setup_payload/BUILD.gn:19-22 at 043d5633,
 	// chip_enable_rotating_device_id = false); matter.js emits no RI
 	// (packages/protocol/src/advertisement/mdns/
-	// CommissionableMdnsAdvertisement.ts:84-97 at effbe2151). A store
+	// CommissionableMdnsAdvertisement.ts:85-97 at effbe2151). A store
 	// failure leaves RI out of that window's record rather than advertise
 	// a value that does not rotate.
 	RotatingDeviceID bool

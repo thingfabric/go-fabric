@@ -142,7 +142,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 
 // TestBDXResponder_RefusedWithoutResponder: without an attached responder a
 // BDX exchange a peer opens is not answered — the bridge takes it as a
-// protocol it has no handler for (matter.js ExchangeManager.ts:441-455:
+// protocol it has no handler for (matter.js ExchangeManager.ts:490-510:
 // acknowledged when it asks for it, then dropped).
 func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 	t.Parallel()

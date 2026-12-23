@@ -63,7 +63,7 @@ type Context struct {
 
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
-	// error (PeerSet.ts:284-288 at effbe2151).
+	// error (PeerSet.ts:285-288 at effbe2151).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
 	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.

@@ -649,7 +649,7 @@ func (a *AvStream) SetAttributes(ctx context.Context, patch specserver.Patch) er
 // list the definition refuses refuses the whole restore, before anything
 // is set. A Viewport the rule refuses — kept by a release that took it, or
 // for another sensor — is passed over and the configured one stays, as in
-// connectedhomeip (CameraAVStreamManagementCluster.cpp:1481-1505 at
+// connectedhomeip (CameraAVStreamManagementCluster.cpp:1482-1505 at
 // 043d5633).
 // ctx is the host's, entered as [AvStream.SetAttributes] enters it.
 func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {

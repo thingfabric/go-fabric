@@ -72,7 +72,7 @@ type AutoSubscribe uint8
 const (
 	// AutoSubscribeDefault leaves the choice to this package: the node
 	// subscribes — "unless disabled explicitly"
-	// (CommissioningClient.ts:310-311 at effbe2151).
+	// (CommissioningClient.ts:358-359 at effbe2151).
 	AutoSubscribeDefault AutoSubscribe = iota
 	// AutoSubscribeOn subscribes the node whatever the default is.
 	AutoSubscribeOn
@@ -133,7 +133,7 @@ type CommissionOptions struct {
 
 // defaultCASEConnectionTiming is the timing of the operational CASE
 // connection after commissioning unless the caller supplies one —
-// CommissioningClient.ts:775-779.
+// CommissioningClient.ts:900-904.
 var defaultCASEConnectionTiming = Timing{
 	DelayBeforeNextAddress:               15 * time.Second,
 	MaxDelayBetweenInitialContactRetries: 60 * time.Second,
@@ -182,7 +182,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	// A node found over BLE is located by its commissioning channel. In
 	// matter.js its addresses hold the peripheral as a NetworkAddress of
-	// type "ble" (CommissioningClient.ts:1018-1053 at effbe2151), which passes
+	// type "ble" (CommissioningClient.ts:1020-1053 at effbe2151), which passes
 	// the check above (:268-271); a Record's NetworkAddress is IP only, so the
 	// channel stands for it.
 	if len(opts.Addresses) == 0 && opts.Channel == nil {
@@ -283,7 +283,7 @@ func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddre
 // CommissioningClient.ts:388-492 at effbe2151), then the node is deleted (:208). A
 // removal the peer refused, or one that was not confirmed, returns its
 // error and keeps the node. A node that failed to load is refused with its
-// load error and nothing is erased (:175-178, assertNotGone); [Registry.Forget]
+// load error and nothing is erased (ClientNode.ts:175-178, assertNotGone); [Registry.Forget]
 // drops it.
 //
 // The store learns of the removal before the device does: when it cannot

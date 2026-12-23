@@ -258,7 +258,7 @@ func (h Header) SecurityFlags() uint8 {
 // that byte, and re-deriving it from the typed fields would zero bits
 // 4-2 and fail the tag for any frame that set one. matter.js keeps the raw
 // byte for the same reason (packages/protocol/src/codec/MessageCodec.ts:54;
-// NodeSession.ts:203). A header built in memory has no wire byte and encodes
+// NodeSession.ts:293). A header built in memory has no wire byte and encodes
 // to [Header.SecurityFlags], which is what MarshalPacket writes, so the two
 // stay consistent for outbound frames.
 func (h Header) NonceSecurityFlags() uint8 {
@@ -361,7 +361,7 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 // Mirrors matter.js MessageCodec.decodeFixedHeader
 // (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
 // but one of its rules: a unicast message with the privacy flag, which
-// matter.js refuses there (:251-254), is refused by the callers before
+// matter.js refuses there (:252-255), is refused by the callers before
 // the header is read — the device's receive path
 // (bridge/receive.go:142-144, refuseUnicastPrivacy) and the client's
 // (client/exchange/manager.go:960).

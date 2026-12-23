@@ -228,7 +228,7 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 // are not Committed (JointFabricDatastore.cpp:667-857). An add whose key set the node still lacks
 // waits for the key set step (refresh.groups): the node refuses such a group
 // for good, and the next refresh would drop the membership. connectedhomeip
-// sends it here, before the key set (:766-845, :1181-).
+// sends it here, before the key set (:768-845, :1181-).
 func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
 	for _, ep := range endpoints {
 		groups, err := d.sync.FetchEndpointGroupList(ctx, rf.node, ep)

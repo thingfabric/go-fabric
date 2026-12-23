@@ -36,7 +36,7 @@ func (h *heap) ResetWatermarks(context.Context) error {
 // SoftwareDiagnosticsServer.ts:14) serving the host's heap values, 0 where
 // the host cannot tell (chip SoftwareDiagnosticsCluster.cpp:98-109), and
 // WTRMRK with ResetWatermarks only when the host provides watermarks
-// (SoftwareDiagnosticsCluster.h:82-90).
+// (SoftwareDiagnosticsCluster.h:87-95).
 func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

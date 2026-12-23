@@ -88,7 +88,7 @@ var names = map[datatype.AttributeID]string{attrA: "a", attrB: "b", attrHue: "hu
 var twoLevels = []transition.Property{{Attribute: attrA, Min: 0, Max: 254}, {Attribute: attrB, Min: 0, Max: 254}}
 
 // TestOnEndRunsAtEveryEnd pins the table of matter.js Transition.onEnd
-// (Transitions.ts:1103-1122 at effbe2151): after the value when the target
+// (Transitions.ts:1104-1122 at effbe2151): after the value when the target
 // is reached; at the conclusion of a cancelling or replacing command,
 // after the values and before RemainingTime; before Stop returns; never on
 // Close or a failing step.

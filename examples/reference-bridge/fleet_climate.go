@@ -177,7 +177,7 @@ func (f *demoFan) setPower(ctx context.Context, on bool) {
 }
 
 // followSettingsLocked sets the currents after a change: zero while the
-// fan is off (LoggingFanDelegate.cpp:245-249), else each non-null setting.
+// fan is off (LoggingFanDelegate.cpp:247-249), else each non-null setting.
 func (f *demoFan) followSettingsLocked() {
 	st := &f.state
 	if f.off {

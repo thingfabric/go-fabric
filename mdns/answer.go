@@ -22,7 +22,7 @@ import (
 // published services on the interface it arrived on. It mirrors matter.js
 // packages/protocol/src/mdns/InterfaceResponder.ts answer and #sendAnswer
 // (:247-396 at effbe2151) and MdnsServer.ts #handleMessage and
-// #prepareMessage (:110-128, :470-510):
+// #prepareMessage (:111-128, :470-510):
 //
 //   - a query for no name the responder owns is dropped before anything
 //     else, and an interface without records is not answered on;
@@ -455,7 +455,7 @@ func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) 
 
 // answerNextLocked sends one packet, for the next service with something to
 // answer, and plans the one after it 20–120 ms later. Its content is decided
-// only now, so it is up to date (#sendAnswer, InterfaceResponder.ts:323-396 at
+// only now, so it is up to date (#sendAnswer, InterfaceResponder.ts:325-396 at
 // effbe2151). Caller holds r.mu.
 func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr, visited map[string]bool, receivedAt time.Time) {
 	if r.closed || r.wire == nil {
@@ -654,7 +654,7 @@ func splitResponse(id uint16, answers, additional []dns.RR) []*dns.Msg {
 // cache (noteSentLocked; answered are the answers to a query, which count
 // as the records' last multicast), logs a miss, and reports how far the
 // message reached (InterfaceResponder.ts #transmit, #sendFailed and
-// #multicastMissed, :694-789 at effbe2151). Caller holds r.mu.
+// #multicastMissed, :695-789 at effbe2151). Caller holds r.mu.
 func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answered []dns.RR) Reach {
 	if len(msgs) == 0 {
 		return ReachAll

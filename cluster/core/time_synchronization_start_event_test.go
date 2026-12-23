@@ -61,7 +61,7 @@ func tsCount(ids []datatype.EventID, id datatype.EventID) int {
 // notes/review/fact-w4-b6.md §A42): a start with feature TZ whose DST list
 // is empty after the load emits one DSTTableEmpty and no attribute report,
 // as chip's Startup clears a DST list that does not load
-// (TimeSynchronizationCluster.cpp:348-351 → ClearDSTOffset :824-830) —
+// (TimeSynchronizationCluster.cpp:348-351 → ClearDSTOffset :826-832) —
 // which chip, storing no empty list, meets at every start without DST
 // offsets. Whether the node has UTC does not matter.
 func TestTimeSyncStartReportsAnEmptyDSTList(t *testing.T) {

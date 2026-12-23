@@ -295,7 +295,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 // OnOffServer reaches ScenesManagementServer through its agent,
 // OnOffServer.ts:117, :161-164, :180-183), and the endpoint then leaves the
 // invalidation after OnOff commands to that server, which invalidates only
-// on a change of OnOff (:97-100, :119-122); another OnOff server keeps the
+// on a change of OnOff (:98-101, :120-123); another OnOff server keeps the
 // endpoint's invalidation after every command.
 func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	t.Parallel()
@@ -356,7 +356,7 @@ func (oneFabricGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 // concrete path does, for a server that does not invalidate itself.
 // matter.js runs a wildcard or group invoke per endpoint through the same
 // command as a concrete one (CommandInvokeResponse.ts:330-358), and the
-// invalidation sits in the command (OnOffServer.ts:97-100, :115-122).
+// invalidation sits in the command (OnOffServer.ts:98-101, :115-122).
 func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 	t.Parallel()
 	for _, wildcard := range []bool{false, true} {

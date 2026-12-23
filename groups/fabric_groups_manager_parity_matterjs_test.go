@@ -30,7 +30,7 @@ func TestFabricGroupsManagerGroupIPv6AddressCalculation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, want := addr.String(), "ff35:40:fd45:6789:abcd:ef12:3400:1234"; got != want { // FabricGroupsManagerTest.ts:38
+		if got, want := addr.String(), "ff35:40:fd45:6789:abcd:ef12:3400:1234"; got != want { // FabricGroupsManagerTest.ts:39
 			t.Fatalf("multicastAddressFor(0x1234) = %s, want %s", got, want)
 		}
 	})

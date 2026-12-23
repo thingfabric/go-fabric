@@ -780,7 +780,7 @@ func readDataReports(ctx context.Context, log *slog.Logger, m *messenger, first 
 			return err
 		}
 		// Aborted while the report was processed: its status stays owed,
-		// for an abandoned subscribe to answer (ClientSubscribeTest.ts:1244-1273).
+		// for an abandoned subscribe to answer (ClientSubscribeTest.ts:1245-1274).
 		if err := ctx.Err(); err != nil {
 			return err
 		}

@@ -380,7 +380,7 @@ func (n *NativeSource) allowsExecution(options uint8) bool {
 }
 
 // currentLevel is matter.js's currentLevel getter (LevelControlServer.ts
-// :103-111): a null level cannot be operated on.
+// :104-112): a null level cannot be operated on.
 func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 	level, known := n.dev.Level(ctx)
 	if !known {
@@ -398,7 +398,7 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 // then derive the duration from the level the coupling left (:622-625) and
 // start the ramp, unless the device is already there (Transitions.ts:157);
 // then couple on commit: the device switches off once a ramp that turns it
-// off has reached the minimum (#coupleOnCommit :722-757).
+// off has reached the minimum (#coupleOnCommit LevelControlServer.ts:722-757).
 //
 // matter.js couples on every step of its own transition (onStep → couple,
 // LevelControlServer.ts:633-635), so the switch-off happens at the step that

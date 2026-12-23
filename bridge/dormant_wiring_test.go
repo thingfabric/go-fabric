@@ -84,7 +84,7 @@ func newAssembledDeviceBridge(t *testing.T) (*Bridge, *endpointpkg.Endpoint) {
 // BridgedDeviceBasicInformationServer.ts:37, :100-102 at effbe2151 (the
 // event from the change of the server's own reachable state, payload
 // { reachableNewValue }) and bridged-device-basic-information.element.ts:55
-// (priority info); reachable defaults to true (:129-132).
+// (priority info); reachable defaults to true (BridgedDeviceBasicInformationServer.ts:130-131).
 func TestSetReachable_FiresReachableChanged(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

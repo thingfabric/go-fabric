@@ -715,7 +715,7 @@ func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 // TestGKM_KeySetWriteBudget_CrossFabricIsolation pins that the budget
 // is enforced per fabric: a fabric already at its cap must not block a
 // different fabric's KeySetWrite. Mirrors matter.js
-// GroupKeyManagementServer.ts:386-394, which filters
+// GroupKeyManagementServer.ts:512-519, which filters
 // state.groupKeySets by fabricIndex before counting — the same
 // per-fabric scoping [GroupStoreFacade.ListGroupKeySets] applies here.
 func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {

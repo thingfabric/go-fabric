@@ -457,7 +457,7 @@ func streamAfterAllocate[S allocatedStream](ctx context.Context, m *manager, t t
 // result says which stream it was and how the attempt ended; nil means that
 // streams has none to evict.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1655-1714
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1657-1714
 // at 0bd06f2.
 func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, scope *allocationScope) *freedRoom {
 	ours := func(s *allocatedVideoStream) bool { return m.leases.owns(t, s.ref()) }

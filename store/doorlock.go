@@ -109,7 +109,7 @@ type DoorLockHolidaySchedule struct {
 }
 
 // DoorLockAuth is what a lock endpoint keeps across restarts: the five
-// lists of matter.js's DoorLockServer State (DoorLockServer.ts:1538-1574)
+// lists of matter.js's DoorLockServer State (DoorLockServer.ts:1543-1579)
 // but the credential key, which is [SettingDoorLockCredentialKey].
 type DoorLockAuth struct {
 	Users            []DoorLockUser

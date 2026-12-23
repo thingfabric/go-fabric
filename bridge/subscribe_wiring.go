@@ -359,7 +359,7 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 // matter.js reports a state change of every
 // behavior on every endpoint the same way, the root's included — the OTA
 // requestor's UpdateState is plain behavior state
-// (OtaSoftwareUpdateRequestorServer.ts #updateState :1164-1204). A root
+// (OtaSoftwareUpdateRequestorServer.ts #updateState :1208-1248). A root
 // server that is also a [contract.ChangeNotifier] is wired by
 // wireRootNotifiers already and is skipped here. A server that is a
 // [contract.AttributeReportNotifier] has its attributes marked dirty
@@ -667,7 +667,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
 // effbe2151, #noteIfChanged :1692-1709), and broadcasts a quieter property
 // only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:254-265),
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-265),
 // whose advanceVersionFor adds an advance for a dynamic property alone
 // (Datasource.ts:845-854). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {

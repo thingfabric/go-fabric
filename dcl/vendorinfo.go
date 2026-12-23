@@ -251,7 +251,7 @@ func (s *VendorInfoService) InfoFor(id datatype.VendorID) (VendorInfo, bool) {
 }
 
 // Vendors is every vendor the service knows, in id order (the vendors
-// getter, DclVendorInfoService.ts:228-231).
+// getter, DclVendorInfoService.ts:229-231).
 func (s *VendorInfoService) Vendors() []VendorInfo {
 	s.mu.Lock()
 	out := make([]VendorInfo, 0, len(s.index))

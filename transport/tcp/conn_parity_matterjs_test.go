@@ -318,7 +318,7 @@ func TestTcpChannelAsyncIteration(t *testing.T) {
 		_ = client.Close()
 		tcpChannelAwaitClosed(t, c)
 		// The message completed before the remote end reached the
-		// handler before Closed fired (TcpChannel.ts:85-98, :183-185).
+		// handler before Closed fired (TcpChannel.ts:81-94, :176-178).
 		select {
 		case m := <-msgs:
 			if string(m) != "\x12\x34" {

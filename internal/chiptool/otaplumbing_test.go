@@ -204,7 +204,7 @@ func otaCleanupCommand() []string {
 // case left in the container: the fixed /tmp/provider_*.log a case names
 // (TC_SU_2_4.py:108: provider_log_path default
 // /tmp/provider_2_4.log) and the per-start logs TC-SU-2.2 writes under its
-// Mobly output directory (TC_SU_2_2.py:431: <output_path>/provider_logs).
+// Mobly output directory (TC_SU_2_2.py:312: <output_path>/provider_logs).
 // class is the case's test class, TC_SU_2_2.
 func otaProviderLogsScript(class string) string {
 	return "for f in /tmp/provider_*.log /tmp/matter_testing/logs/*/*/" + class + "/*/provider_logs/*.log; " +

@@ -90,7 +90,7 @@ type HeldConfig struct {
 // run on the module's transition engine against the server's state. A host
 // that owns the level in its device builds the server over its port with a
 // [PortConfig] instead. matter.js sets the transitions up over its own
-// state in initialize (LevelControlServer.ts:113-147).
+// state in initialize (LevelControlServer.ts:114-150).
 func newHeldServer(cfg HeldConfig) (*Server, error) {
 	if extra := cfg.Features &^ servedFeatures; extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
@@ -159,7 +159,7 @@ func (s *Server) limitCurrentLevelToRange() {
 	}
 }
 
-// applyStartUpLevel is the switch of LevelControlServer.ts:229-244: a
+// applyStartUpLevel is the switch of LevelControlServer.ts:230-244: a
 // StartUpCurrentLevel of 0 sets CurrentLevel to MinLevel, null keeps it,
 // any other value sets it. The held level is not reported: the server is
 // being built, or restored before it is served.
@@ -283,7 +283,7 @@ func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { ret
 var _ source = (*heldLevel)(nil)
 
 // followOnOff is matter.js initializeOnOff and #reactToOnOffChange
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:277-285,
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:279-285,
 // handleOnOffChange :786-797 at effbe2151): with the OO feature the server
 // reacts to every change of OnOff that no level command of its own made — an
 // On/Off command, a host's set, a scene recall, an On/Off timer. Off stops a

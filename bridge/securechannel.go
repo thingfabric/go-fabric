@@ -516,7 +516,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 		b.endAwaitedResume(key)
 		b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Received, Peer: srcString(src), Transport: transportOf(src)})
 		// The handshake holds a TCP connection it runs on open until it
-		// ends (matter.js ExchangeManager.ts:634-648 counts the unsecured
+		// ends (matter.js ExchangeManager.ts:708-722 counts the unsecured
 		// session on the channel). Over the record of another handshake
 		// the hold is taken once the Sigma1 began one ([Bridge.handleSigma1]).
 		if !overRecord {
@@ -596,7 +596,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// its acknowledgement (packages/protocol/src/session/case/CaseServer.ts:341,
 	// packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
 	// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811
-	// and :843-850 at effbe2151), connectedhomeip likewise
+	// and :844-852 at effbe2151), connectedhomeip likewise
 	// (src/protocols/secure_channel/PairingSession.h:157-190,
 	// src/messaging/ExchangeMessageDispatch.cpp:54-75 at 043d5633).
 	// Dropped after the handler, the report went out once: lost, it
@@ -1200,7 +1200,7 @@ func (b *Bridge) handleCase(
 // waits for the acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
 // and :222-249, packages/protocol/src/protocol/MessageExchange.ts:706,
-// :799-811 and :843-850 at effbe2151; an exchange that is then closed keeps
+// :799-811 and :844-852 at effbe2151; an exchange that is then closed keeps
 // retransmitting, :1187-1212); connectedhomeip's `SendStatusReport` is a
 // plain `SendMessage`, reliable on a session that uses MRP
 // (src/protocols/secure_channel/PairingSession.h:157-190,

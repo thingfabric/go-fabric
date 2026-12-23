@@ -227,7 +227,7 @@ func TestNetworkWiFiConfiguresAndConnects(t *testing.T) {
 		t.Fatalf("ssid %q credentials %q", d.ssid, d.creds)
 	}
 	// The scan, the add and the connect each take the next breadcrumb
-	// (`this.lastBreadcrumb++`, ControllerCommissioningFlow.ts:1753, :1795, :1122).
+	// (`this.lastBreadcrumb++`, ControllerCommissioningFlow.ts:1753, :1795, :1121).
 	var ops []string
 	var crumbs []uint64
 	for i, c := range d.calls {
@@ -447,7 +447,7 @@ func TestNetworkThreadScanDatasetWithoutExtPANID(t *testing.T) {
 func TestNetworkThreadFailures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	// A supplied name that contradicts the dataset's (ControllerCommissioningFlow.ts:292-298).
+	// A supplied name that contradicts the dataset's (ControllerCommissioningFlow.ts:293-298).
 	f := netFlow(t, &netDevice{}, netcomm.FeatureThreadNetworkInterface, func(o *Options) {
 		o.ThreadNetwork = &ThreadNetwork{NetworkName: "Other", OperationalDataset: threadDataset("MyHome")}
 	})

@@ -4,7 +4,7 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleScannerTest.ts at
-// effbe2151: the parser vectors (SERVICE_DATA_A/B, :12-13) and the cases
+// effbe2151: the parser vectors (SERVICE_DATA_A/B, :13) and the cases
 // of the record store and of the discoveries — deduplication and aging,
 // forgetCommissionedDevice, reachability, overlapping discoveries,
 // discoveries for one identifier, close. Each case names its matter.js
@@ -41,7 +41,7 @@ type fakeClock = clocktest.Fake
 
 func newFakeClock() *fakeClock { return clocktest.New(time.Unix(1_000_000, 0)) }
 
-// mockClient is MockOneShotBleScannerClient (BleScannerTest.ts:16-108):
+// mockClient is MockOneShotBleScannerClient (BleScannerTest.ts:17-109):
 // it records each scan call, can hold a start or a stop in flight, and
 // reports no listening time; with a meter it is MockBleScannerClient's
 // radio.
@@ -115,7 +115,7 @@ func (m *mockClient) listenLocked(on bool) {
 	}
 }
 
-// stopListening is the radio stopping on its own (BleScannerTest.ts:89-93).
+// stopListening is the radio stopping on its own (BleScannerTest.ts:91-93).
 func (m *mockClient) stopListening() {
 	m.mu.Lock()
 	m.listenLocked(false)
@@ -135,7 +135,7 @@ func (m *mockClient) setStopErr(err error) {
 }
 
 // holdStart / releaseStart and holdStop / releaseStop leave the next
-// call in flight (BleScannerTest.ts:51-75).
+// call in flight (BleScannerTest.ts:53-75).
 func (m *mockClient) holdStart() {
 	m.mu.Lock()
 	m.startGate = make(chan struct{})
@@ -270,7 +270,7 @@ func recv[T any](t *testing.T, ch <-chan T) T {
 }
 
 // startScan scans the way a discovery does, for an identifier no
-// advertisement here matches (BleScannerTest.ts:131-141); the returned
+// advertisement here matches (BleScannerTest.ts:132-142); the returned
 // function ends it.
 func startScan(t *testing.T, s *Scanner) func() {
 	t.Helper()
@@ -781,7 +781,7 @@ func TestBleScannerCloseSettlesContinuousDiscovery(t *testing.T) {
 	}
 	want(t, <-res)
 	// A discovery after close returns at once, without an error
-	// (BleScannerTest.ts:981-999).
+	// (BleScannerTest.ts:982-999).
 	if d, err := s.Find(context.Background(), discovery.ByLongDiscriminator(1737), time.Second, false); err != nil || len(d) != 0 {
 		t.Fatalf("Find after Close: %v, %v", d, err)
 	}
@@ -885,7 +885,7 @@ func endAddrs(t *testing.T, s *Scanner, res <-chan findResult, got *collector, a
 var bg = context.Background()
 
 // TestBleScannerDeduplicationAndAging covers the rest of
-// "service-data-based deduplication and aging" (BleScannerTest.ts:147-485).
+// "service-data-based deduplication and aging" (BleScannerTest.ts:148-506).
 func TestBleScannerDeduplicationAndAging(t *testing.T) {
 	sd6 := discovery.ByShortDiscriminator(6)
 	t.Run("keeps offering a peripheral while the radio does not scan, though we asked it to", func(t *testing.T) {
@@ -1015,7 +1015,7 @@ func TestBleScannerDeduplicationAndAging(t *testing.T) {
 }
 
 // TestBleScannerForgetCommissionedDevice covers "forgetCommissionedDevice"
-// (BleScannerTest.ts:487-580). matter.js passes ServerAddress values and
+// (BleScannerTest.ts:508-601). matter.js passes ServerAddress values and
 // skips those of another transport; ForgetCommissioned takes the BLE
 // peripheral addresses alone, so a UDP address is no entry.
 func TestBleScannerForgetCommissionedDevice(t *testing.T) {
@@ -1191,7 +1191,7 @@ func TestBleScannerReachabilityCases(t *testing.T) {
 }
 
 // TestBleScannerOverlapping covers the rest of "overlapping discoveries"
-// (BleScannerTest.ts:798-1177).
+// (BleScannerTest.ts:819-1130).
 func TestBleScannerOverlapping(t *testing.T) {
 	d1737, sd6, sd7 := discovery.ByLongDiscriminator(1737), discovery.ByShortDiscriminator(6), discovery.ByShortDiscriminator(7)
 	t.Run("scans again for a later discovery after a scan could not start", func(t *testing.T) {

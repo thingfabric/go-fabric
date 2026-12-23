@@ -209,7 +209,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 // TestChangeToModeUnsupportedModeIsInvalidCommand pins the status the
 // spec names for a mode outside SupportedModes: INVALID_COMMAND (0x85),
 // not ConstraintError. matter.js raises it from
-// ModeSelectServer.ts:88-95.
+// ModeSelectServer.ts:108-115.
 func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 

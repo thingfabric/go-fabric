@@ -156,7 +156,7 @@ var (
 
 // AggregateError is the failure of several transports or attempts, each
 // with an error of its own — matter.js DiscoveryAggregateError
-// (DiscoveryError.ts:31).
+// (DiscoveryError.ts:32).
 type AggregateError struct {
 	Message string
 	Errs    []error

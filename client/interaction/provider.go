@@ -40,7 +40,7 @@ type ExchangeOptions struct {
 	AddressOverride route.Route
 	// ConnectionTimeout bounds the connection a peer provider waits for:
 	// 0 is the peer set's default, negative waits without bound (matter.js
-	// Forever, ClientInteraction.ts:1095).
+	// Forever, ClientInteraction.ts:1163).
 	ConnectionTimeout time.Duration
 	// Network names the network profile whose throttle the exchange (and a
 	// connection it starts) takes a slot of; "" is the peer's medium
@@ -54,8 +54,8 @@ type ExchangeOptions struct {
 	AdditionalMrpDelay *time.Duration
 	// RequiredTransport is a hard transport constraint: an exchange on a
 	// session over it, established over it when none is — TCP for a large
-	// message (ClientInteraction.ts:1235). nil for none. A provider bound to
-	// one session ignores it (ClientRequest.ts:81-84).
+	// message (ClientInteraction.ts:1260). nil for none. A provider bound to
+	// one session ignores it (ClientRequest.ts:96-99).
 	RequiredTransport *route.Transport
 	// PreferredTransport overrides the peer's transport preference.
 	PreferredTransport *route.Transport
@@ -106,7 +106,7 @@ type ClientRequest struct {
 func (r ClientRequest) large() bool { return r.LargeMessage != nil && *r.LargeMessage }
 
 // exchangeOptions are the exchange options of the request: a large message
-// requires TCP (ClientInteraction.ts:1235).
+// requires TCP (ClientInteraction.ts:1260).
 func (r ClientRequest) exchangeOptions() ExchangeOptions {
 	o := ExchangeOptions{
 		Network: r.Network, AdditionalMrpDelay: r.AdditionalMrpDelay, AddressOverride: r.AddressOverride,
@@ -120,7 +120,7 @@ func (r ClientRequest) exchangeOptions() ExchangeOptions {
 }
 
 // Provider gives an interaction its exchanges — matter.js ExchangeProvider
-// (ExchangeProvider.ts:71-117).
+// (ExchangeProvider.ts:72-118).
 type Provider interface {
 	// InitiateExchange opens an IM exchange with the peer.
 	InitiateExchange(ctx context.Context, opts ExchangeOptions) (*exchange.Exchange, error)
@@ -161,7 +161,7 @@ type Provider interface {
 }
 
 // SessionProvider is the provider bound to session s of mgr — matter.js
-// DedicatedChannelExchangeProvider (ExchangeProvider.ts:122-164).
+// DedicatedChannelExchangeProvider (ExchangeProvider.ts:123-165).
 func SessionProvider(mgr *exchange.Manager, s *exchange.Session) Provider {
 	return &sessionProvider{mgr: mgr, s: s}
 }
@@ -175,7 +175,7 @@ func (p *sessionProvider) InitiateExchange(_ context.Context, opts ExchangeOptio
 	return p.mgr.Initiate(p.s, im.InteractionModelProtocolID, exchange.Options{AddressOverride: opts.AddressOverride})
 }
 
-// PeerAddress is NodeSession.peerAddress (ExchangeProvider.ts:159-163): a
+// PeerAddress is NodeSession.peerAddress (ExchangeProvider.ts:160-164): a
 // CASE session's (fabric index, peer node id).
 func (p *sessionProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	if p.s.FabricIndex() == 0 || p.s.PeerNodeID() == 0 {
@@ -185,7 +185,7 @@ func (p *sessionProvider) PeerAddress() (exchange.PeerAddress, bool) {
 }
 
 // MaximumPeerResponseTime is ExchangeManager.calculateMaximumPeerResponseTimeMsFor
-// on the session (ExchangeProvider.ts:148-157).
+// on the session (ExchangeProvider.ts:149-158).
 func (p *sessionProvider) MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration {
 	if ept == 0 {
 		ept = exchange.DefaultExpectedProcessingTime
@@ -300,7 +300,7 @@ func (p *peerProvider) PeerAddress() (exchange.PeerAddress, bool) { return p.p.A
 // includeSending.
 //
 // Over a TCP session it is the reliable channel's (MRP.ts:88-91, the
-// provider's channelType, PeerExchangeProvider.ts:50-56).
+// provider's channelType, PeerExchangeProvider.ts:51-57).
 func (p *peerProvider) MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration {
 	if ept == 0 {
 		ept = exchange.DefaultExpectedProcessingTime

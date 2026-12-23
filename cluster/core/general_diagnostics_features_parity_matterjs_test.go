@@ -58,7 +58,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 	return n
 }
 
-// countAdvisories is countAdvisories (GeneralDiagnosticsFeaturesTest.ts:12-30):
+// countAdvisories is countAdvisories (GeneralDiagnosticsFeaturesTest.ts:13-31):
 // the default server (DataModelTest selected) started against limit, and
 // the INFO lines that call the feature optional.
 func countAdvisories(t *testing.T, limit uint16) int {

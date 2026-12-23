@@ -46,7 +46,7 @@ func init() {
 
 // commandSucceeds invokes a command that must succeed, by its Status field too
 // if its response has one — invokeWithResponseChecks
-// (tc-support.ts:1663-1682), which finds the field by name; statusTag is
+// (tc-support.ts:1633-1685), which finds the field by name; statusTag is
 // its context tag in the generated response type, -1 for a response
 // without one. A command whose model is timed goes as a timed invoke with
 // a 2 s timeout (TC-DRLK-3.2.test.ts:59, :69).

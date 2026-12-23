@@ -1367,7 +1367,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 		// A vendor cluster, or a manufacturer-specific attribute a server
 		// adds to a standard cluster: scoped as its own declaration states,
 		// as matter.js takes an element's scope from that element's own
-		// schema (packages/protocol/src/action/server/AccessControl.ts:508-525
+		// schema (packages/protocol/src/action/server/AccessControl.ts:509-525
 		// at effbe2151; review II, F-db021da0-55).
 		ds, ok := srv.MatterDescribe().FabricScopes[attrID]
 		if !ok {
@@ -1882,7 +1882,7 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // caller cannot lose it. It is keyed on the session's AUTH MODE alone —
 // fabricIndex 0 without PASE is no grant and is denied, like an index the
 // bridge could not resolve — because AddNOC adopts the commissioner's PASE
-// session onto the new fabric (matter.js OperationalCredentialsServer.ts:279-283
+// session onto the new fabric (matter.js OperationalCredentialsServer.ts:280-284
 // `session.fabric = fabric`) while the implicit Administer grant stays
 // (FabricAccessControl.ts:190 at effbe2151, `authMode === Pase &&
 // isCommissioning`; isCommissioning is set only in the PASE branch of
@@ -1895,7 +1895,7 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // Every path that is not an explicit grant denies, including the one where
 // no ACL source is wired at all — see [TopologyDispatcher.SetACLLister].
 //
-// Mirrors connectedhomeip/src/access/AccessControl.cpp:441-559 — the
+// Mirrors connectedhomeip/src/access/AccessControl.cpp:442-559 — the
 // chip iterator walks every ACE on the fabric and applies the AuthMode →
 // Privilege → Subjects → Targets filter chain in that order. Subjects with
 // an empty list match any subject on the fabric (wildcard); otherwise each

@@ -33,7 +33,7 @@ type CheckPolicy struct {
 
 // CheckEvery checks for updates every d, the first check 5 to 10 minutes
 // after [Manager.Start] (#nodeOnline and #initializeUpdateCheck,
-// SoftwareUpdateManager.ts:284-293, :359-372 at effbe2151). d must be
+// SoftwareUpdateManager.ts:285-293, :359-372 at effbe2151). d must be
 // positive: [New] refuses a policy built from another value.
 func CheckEvery(d time.Duration) CheckPolicy {
 	if d <= 0 {

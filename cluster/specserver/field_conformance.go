@@ -369,7 +369,7 @@ func (j *conformanceJudge) otherwise(terms []schema.Conformance) judgement {
 // nameScope resolves a name that is not a sibling: the cluster's
 // attributes (matter.js resolves it through the managed value's parent,
 // NameResolver.ts:88-105), then outer — matter.js's outerResolve, the
-// request of a command whose response is judged (ProtocolService.ts:681-684).
+// request of a command whose response is judged (ProtocolService.ts:700-703).
 //
 // conformance switches the field conformance on, enums the enum-value
 // part of it: [Elements.CheckConformance] judges both, a [Server] calls it

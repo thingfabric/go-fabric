@@ -600,7 +600,7 @@ func TestCommissioningWindow_OpenWindow_AllowsWhenFailSafeDisarmed(t *testing.T)
 }
 
 // TestRandomSalt_Length32 verifies the returned salt is exactly 32 bytes,
-// matter.js's length (DeviceCommissioner.ts:134).
+// matter.js's length (DeviceCommissioner.ts:133).
 func TestRandomSalt_Length32(t *testing.T) {
 	t.Parallel()
 	s, err := bridge.RandomSalt()

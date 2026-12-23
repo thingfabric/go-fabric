@@ -188,7 +188,7 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 // produce when a wildcard subscription and a narrow one are opened
 // over one session — must both remain active. matter.js only tears
 // down a peer's existing subscriptions when KeepSubscriptions=false
-// (packages/node/src/node/server/InteractionServer.ts:611 `if (fabric
+// (packages/node/src/node/server/InteractionServer.ts:657 `if (fabric
 // !== undefined && !keepSubscriptions)`). Before the fix,
 // registerSubscription's ReplaceSessionDuplicate ignored
 // req.KeepSubscriptions entirely, so the second SubscribeRequest

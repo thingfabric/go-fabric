@@ -278,7 +278,7 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 // matter.js's SystemModeEnum value conformance (:2911-2915), here a rule
 // of its own with the same status; the empty list and a TransitionTime
 // beyond 1439 are the schema's (thermostat-cluster.element.ts:639-645,
-// :653), held here as well for the host's SetSchedules.
+// :614-617), held here as well for the host's SetSchedules.
 func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check, in its order
 	constraint := func(i int, format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
@@ -348,7 +348,7 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 			}
 		}
 		// The setpoints of the effective mode
-		// (ThermostatServer.ts:2931-2991): present unless the transition or
+		// (ThermostatServer.ts:2905-2964): present unless the transition or
 		// the schedule names a preset, allowed only where the mode heats or
 		// cools, within the limits, and a deadband apart.
 		mode := sc.SystemMode

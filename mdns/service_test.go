@@ -314,7 +314,7 @@ func TestBuildOperationalService_TCPFlags_BothFalse(t *testing.T) {
 	cfg.TCPServer = false
 	svc := mdns.BuildOperationalService(cfg)
 	// No mode, no key: matter.js MdnsAdvertisement.ts:204-206 (T only when
-	// description.tcp is set, ServerNetworkRuntime.ts:334-338 sets it only
+	// description.tcp is set, ServerNetworkRuntime.ts:342-346 sets it only
 	// with TCP configured); chip Advertiser_ImplMinimalMdns.cpp:279-285.
 	if hasTXTKey(svc, "T") {
 		t.Fatalf("operational record without TCP carries T: %v", svc.TXT)

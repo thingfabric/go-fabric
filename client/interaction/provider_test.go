@@ -25,7 +25,7 @@ import (
 )
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
-// ExchangeProvider.ts:122-164) names no peer address for a session without
+// ExchangeProvider.ts:123-165) names no peer address for a session without
 // a fabric, reports reachable, the base path floors, and the maximum
 // response time of the session; an exchange on a closed session fails.
 func TestSessionProvider(t *testing.T) {
@@ -158,7 +158,7 @@ func TestPeerProvider(t *testing.T) {
 // MRP margin configured, the provider's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
-// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:533-545).
+// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).
 func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	t.Parallel()
 	m, err := exchange.NewManager(&fakeConn{ch: make(chan []byte, 16)}, exchange.Config{

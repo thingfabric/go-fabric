@@ -152,7 +152,7 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // waits for its acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
 // packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and
-// :843-850 at effbe2151). Before review II an entry stayed until its retries
+// :844-852 at effbe2151). Before review II an entry stayed until its retries
 // were spent — with the intervals of parkedPeer, for months
 // (R2-P0-bound-A06); then the failure report went out without the R flag
 // and the success report after Sigma3 was dropped right after it was

@@ -136,7 +136,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	cs.sessions.exchanges = cs.exchanges
 	// The subscriptions a bound peer's interaction opens: matter.js's
 	// client node of a server node's peers subscribes through its
-	// interaction (NetworkClient.ts:168-210, the sustained default
+	// interaction (NetworkClient.ts:169-211, the sustained default
 	// subscription); the reports reach the environment's subscriptions.
 	// Every exchange a peer opens on it — a report it pushes, a request
 	// it sends — runs under the node's handler base, the host's values

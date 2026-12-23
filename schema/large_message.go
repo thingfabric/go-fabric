@@ -13,7 +13,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // the request command's schema
 // (../matter.js/packages/protocol/src/action/client/ClientInteraction.ts:130-146
 // inferLargeMessage) and sends the invoke as a large-message request when
-// the caller did not decide (:716-719).
+// the caller did not decide (:726-729).
 //
 // largeMessageCommands (large_message_gen.go) is generated from
 // parity/schema.json by script/generate_matter_schema.go: every request
@@ -24,7 +24,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // CommandLargeMessage reports whether the request command (cluster, command)
 // carries the matter.js Large Message quality ("L"). Mirrors the
 // `command.schema?.effectiveQuality?.largeMessage` probe of matter.js
-// ClientInteraction.ts:111-127 (inferLargeMessage).
+// ClientInteraction.ts:130-146 (inferLargeMessage).
 func CommandLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	_, ok := largeMessageCommands[clusterID][commandID]
 	return ok

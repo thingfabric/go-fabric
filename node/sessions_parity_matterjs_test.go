@@ -9,7 +9,7 @@
 // interval, so every interval is left unset, and the observable of the
 // node's session parameters is what its CASE responder states in Sigma2:
 // the controller's peer of the commissioned device reports them
-// (Peer.SessionParameters, Peer.ts:281-317). "applies configured intervals
+// (Peer.SessionParameters, Peer.ts:287-323). "applies configured intervals
 // …" needs the node option, "reports session activity on the wall clock"
 // MockTime.stepWallClock, which clocktest.Fake has not (the register names
 // both).

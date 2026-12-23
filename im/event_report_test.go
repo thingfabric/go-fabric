@@ -728,7 +728,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 // is queried separately, so without a final sort the output is a
 // sequence of independently ascending runs. matter.js collects the
 // allowed paths first and then walks the occurrence store once
-// (packages/protocol/src/action/server/EventReadResponse.ts:334
+// (packages/protocol/src/action/server/EventReadResponse.ts:335
 // #readAllowedEvents), which is globally ascending by construction.
 func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 	t.Parallel()

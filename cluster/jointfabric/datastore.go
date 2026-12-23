@@ -52,7 +52,7 @@ const (
 
 // The CATs a Joint Fabric reserves for its administrators and its anchor
 // (CASEAuthTag.h:35-36); a group of either CAT is not the datastore's to
-// change (JointFabricDatastore.cpp:66-70, :1998-2004, :2306-2310 at 043d5633).
+// change (JointFabricDatastore.cpp:66-70, :1999-2004, :2306-2310 at 043d5633).
 const (
 	AdminCATIdentifier  uint16 = 0xFFFF
 	AnchorCATIdentifier uint16 = 0xFFFE

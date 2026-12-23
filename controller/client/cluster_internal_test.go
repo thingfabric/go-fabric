@@ -92,7 +92,7 @@ func TestClusterShape(t *testing.T) {
 		t.Fatalf("fallback %v revision %d", e.AttributeList(), e.Revision())
 	}
 
-	// Nothing useful: no shape (ClientStructure.ts:945-953).
+	// Nothing useful: no shape (ClientStructure.ts:946-953).
 	n := shaped(uint32(onoff.ClusterID), nil)
 	attrs, cmds = n.Extra()
 	if n.Ready() || n.Revision() != 0 || n.FeatureMap() != 0 || n.Features() != nil || n.AttributeList() != nil || n.AttributeListReported() ||

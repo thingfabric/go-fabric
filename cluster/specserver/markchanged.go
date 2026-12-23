@@ -54,7 +54,7 @@ type ChangeMarker interface {
 // the supported ones :188-190, the changesOmitted and quieter refusals
 // :193-204, then datasource.advanceVersion :207 and broadcastChanges
 // :209; Datasource.ts:251 advanceVersion). matter.js also refuses a call
-// before the behavior is initialized (:183-185); a Server exists only
+// before the behavior is initialized (ServerBehaviorBacking.ts:183-185); a Server exists only
 // constructed, so there is no such state.
 //
 // ctx is the host's: the call enters it as every host call that changes

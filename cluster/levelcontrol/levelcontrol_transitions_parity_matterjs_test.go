@@ -872,7 +872,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 // describe "LevelControl step, move and startup" (at effbe2151, #5097) by
 // meaning: StepSize 0 answers INVALID_COMMAND and a null CurrentLevel
 // answers Move, MoveWithOnOff, Step and StepWithOnOff with FAILURE, both
-// before Options (#assertStepSize :350-354, #assertCurrentLevelKnown
+// before Options (#assertStepSize LevelControlServer.ts:350-354, #assertCurrentLevelKnown
 // :363-370); a MoveToLevel with a transition time at a null level sets the
 // level at once (transition :622-625); CurrentLevel is limited to
 // MinLevel..MaxLevel at start-up, a null one stays null

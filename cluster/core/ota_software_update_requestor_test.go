@@ -1301,7 +1301,7 @@ func (p *reliablePipe) Reliable() bool { return p.reliable }
 
 // TestOtaRequestorBdxBlockSizeByChannel: 8192-byte blocks over a TCP
 // channel, 1024 otherwise — an exchange that does not state its channel
-// counts as not TCP (OtaSoftwareUpdateRequestorServer.ts:54-55, :962-963).
+// counts as not TCP (OtaSoftwareUpdateRequestorServer.ts:56-57, :986-989).
 func TestOtaRequestorBdxBlockSizeByChannel(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -1323,7 +1323,7 @@ func TestOtaRequestorBdxBlockSizeByChannel(t *testing.T) {
 // — the query it schedules replaces the one the ended query scheduled —
 // rather than scheduling a query the running one would skip. matter.js
 // handles it after the query, whose transaction its state change waits for
-// (OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582; OtaTest.ts
+// (OtaSoftwareUpdateRequestorServer.ts:385-429, :577-591; OtaTest.ts
 // "handles an announcement only after a running query, so no second query
 // overlaps it").
 func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {

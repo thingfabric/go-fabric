@@ -182,7 +182,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 // verifies the per-peer cap in openStaked: the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
-// (SessionManager.ts:805-807: the target is typically the peer it can
+// (SessionManager.ts:806-807: the target is typically the peer it can
 // no longer reach, and a graceful close would hold the mutex for a
 // full retransmission window) — the onSessionClose hook still fires,
 // and the reannounce trigger stays silent because the peer still has

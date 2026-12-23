@@ -36,7 +36,7 @@ func DecodeVVSC(raw []byte) (*Certificate, error) {
 // constraints with is-ca false (Vvsc.ts:25-30 validateFields: is-ca SHALL be
 // false), a key
 // usage of exactly digitalSignature, an unnamed bit counted as set
-// (:52-58), a matter-vvs-id (:61-64) and no matter-node-id (:66-69),
+// (:53-58), a matter-vvs-id (:61-64) and no matter-node-id (:66-69),
 // matter-fabric-id (:71-74) or CAT (:76-79) in the subject, and the
 // 160-bit key identifiers the certificate schema requires
 // (definitions/operational.ts:47-48). It checks the fields as they stand,

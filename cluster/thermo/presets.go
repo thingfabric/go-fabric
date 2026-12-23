@@ -145,7 +145,7 @@ func (s *ThermostatServer) presetRules() presetRules {
 // handles the application states). issued are the handles this write's
 // normalisation issued. Preset by preset the handle is checked first, then
 // the scenario and whether its type takes a name, then the total and
-// per-scenario counts, then the duplicate name (:1896-1919), so an unknown
+// per-scenario counts, then the duplicate name (:1897-1919), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for a
 // full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
@@ -527,7 +527,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 // clearActivePresetOnDirectWrite clears the active preset after a direct
 // (not a command's) setpoint change of the setpoints in effect — matter.js
 // #assert(Un)occupied*SetpointChanging (ThermostatServer.ts:1134-1150,
-// :1187-1204 at effbe2151) through #leavePresetOnSetpointWrite (:748-773):
+// :1188-1204 at effbe2151) through #leavePresetOnSetpointWrite (:748-773):
 // a setpoint someone set by hand is no longer the preset's. It takes persist and s.mu, never s.op, so the inbound setters
 // may call it while a write waits on the Sink (issue #63); persist keeps
 // its save from overtaking a preset write's (R2-P6-store-1501). It

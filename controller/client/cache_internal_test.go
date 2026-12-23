@@ -148,9 +148,9 @@ func TestCacheWriteThrough(t *testing.T) {
 }
 
 // TestCacheBuffered: with an interval the changes wait for the node's flush
-// timer (ClientCacheBuffer.ts:159-173) and are written in one pass
-// (:103-153); a failing write keeps its keys for the next cycle
-// (DatasourceCache.ts:297-303); stop flushes (:94-101).
+// timer (ClientCacheBuffer.ts:166-180) and are written in one pass
+// (:110-160); a failing write keeps its keys for the next cycle
+// (:129-157); stop flushes (:101-108).
 func TestCacheBuffered(t *testing.T) {
 	t.Parallel()
 	st := &failingStore{}

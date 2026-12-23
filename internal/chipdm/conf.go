@@ -446,7 +446,7 @@ func atomFromJSON(raw json.RawMessage) (string, error) {
 // "or" is "|" once: matter.js rewrites the first " or " only
 // (Conformance.ts:554 at effbe2151, a string pattern), and the parser does the
 // same. A further "or" is left as a word, which this parser lexes as a name;
-// white space separating the terms (Conformance.ts:598-615), the text would
+// white space separating the terms (Conformance.ts:600-615), the text would
 // parse as an otherwise list nobody wrote. It is an error instead
 // (R2-P6-test-2851, a module rule — the guard fails closed where matter.js
 // rewrites nothing and parses on).

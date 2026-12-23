@@ -1146,7 +1146,7 @@ func (p camPushPort) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bo
 
 // camPTZ is the camera-app's PTZ manager: a mechanical move completes two
 // seconds after it starts, as the camera-app's timer mimics the physical
-// movement (camera-avsettingsuserlevel-manager.cpp:75, :93, :111,
+// movement (camera-avsettingsuserlevel-manager.cpp:76, :94, :112,
 // onTimerExpiry :338-344 at 043d5633); a preset save or removal and a digital move
 // take effect at once.
 type camPTZ struct{ c *demoCamera }

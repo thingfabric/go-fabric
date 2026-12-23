@@ -328,7 +328,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		if e.NetworkName != "MyNet" || !slices.Equal(r.sourcesOf(brXA), []string{"trel"}) {
 			t.Fatalf("entry %+v, sources %v", e, r.sourcesOf(brXA))
 		}
-		// The meshcop instance gone, trel may set the host (BorderRouterRegistryTest.ts:391-401).
+		// The meshcop instance gone, trel may set the host (BorderRouterRegistryTest.ts:392-401).
 		if e.HostName != "br.local" {
 			t.Fatalf("host %q", e.HostName)
 		}

@@ -13,7 +13,7 @@ import (
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
 // effbe2151, the "cache fabric filter" cases that feed
 // clientStructureOf(peer).mutate a report across a switch of the cache's
-// fabric filter (:553-629, :681-723). matter.js's mutate takes the
+// fabric filter (:554-629, :681-723). matter.js's mutate takes the
 // interaction's epoch when it starts; here Node.applyIn takes the epoch
 // the interaction captured when it started (ClientNodeInteraction.ts:128-132).
 // Go applies a report whole under the node's lock, so data that passed the

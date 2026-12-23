@@ -77,7 +77,7 @@ func codeOf(passcode uint32, discriminator uint16) (pairing, error) {
 // networkOptions are the operational network the device is to join
 // (commissioner.Options.WiFiNetwork, ThreadNetwork): the flow's network
 // steps configure it when the device advertises Wi-Fi or Thread
-// (ControllerCommissioningFlow.ts:622-650 at effbe2151, which runs them over
+// (ControllerCommissioningFlow.ts:624-654 at effbe2151, which runs them over
 // BLE only).
 func networkOptions(ssid, credentials, dataset string) (*commissioner.WiFiNetwork, *commissioner.ThreadNetwork, error) {
 	var wifi *commissioner.WiFiNetwork

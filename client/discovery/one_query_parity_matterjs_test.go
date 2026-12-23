@@ -60,7 +60,7 @@ func TestParityDiscovery_OneQueryPerResponse(t *testing.T) {
 // retry then, 120 runs of 120, as notes/parity/matter/dnssd-query-packets.ts
 // prints ("retries", apartMs 0): Node runs the timers that are due in one
 // pass, and the solicitor gathers after a pause that begins with the first
-// of them (packages/general/src/net/dns-sd/DnssdSolicitor.ts:195-221). For
+// of them (packages/general/src/net/dns-sd/DnssdSolicitor.ts:196-222). For
 // timers a millisecond or two apart its answer varies from run to run, with
 // Node's timer resolution; here they are two instants and two queries.
 func TestParityDiscovery_RetriesDueTogether(t *testing.T) {

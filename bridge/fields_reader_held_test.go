@@ -115,7 +115,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 			want: contract.StatusConstraintError,
 		},
 		{
-			// CsrNonce relaxed (OperationalCredentialsServer.ts:53-66): the
+			// CsrNonce relaxed (OperationalCredentialsServer.ts:54-67): the
 			// server answers the length.
 			name: "CSRRequest with a nonce of 31 bytes", cluster: 0x003E, cmd: 0x04,
 			body:          func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(0), make([]byte, 31)) },

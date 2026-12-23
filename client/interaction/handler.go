@@ -43,7 +43,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     know (the `default` case of handleRequest,
 //     InteractionMessenger.ts:429-433);
 //   - while the registry is blocked a report is answered
-//     InvalidSubscription (:33-43);
+//     InvalidSubscription (ClientSubscriptionHandler.ts:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
 //     (:76-86), one for an unknown (peer, id) logged and answered
 //     InvalidSubscription (:88-104);

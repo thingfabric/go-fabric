@@ -6,14 +6,14 @@
 //
 // matter.js hosts the OTA provider endpoint and its SoftwareUpdateManager
 // on the controller and the requestor on the device (initOtaSite,
-// ota-utils.ts:202-239). The Go provider is a node's
+// ota-utils.ts:204-248). The Go provider is a node's
 // (node.Config.OTAProvider), so the port commissions two fabrictest
 // devices onto one controller (otaSite): the provider device, whose
 // OTAImageSource holds the test image (addTestOtaImage, ota-utils.ts
-// :169-199: 50 KiB, the requestor's version + 1) and whose OnStatusChange
+// :179-202: 50 KiB, the requestor's version + 1) and whose OnStatusChange
 // records the update's states, and the requestor device, whose OTAApplier
 // records what applyUpdate got (InstrumentedOtaRequestorServer,
-// ota-utils.ts:271-345). The manager's two moves are the controller's:
+// ota-utils.ts:280-373). The manager's two moves are the controller's:
 // announceAsDefaultProvider is a DefaultOTAProviders write naming the
 // provider device, forceUpdate the AnnounceOTAProvider command it sends
 // (reason UpdateAvailable). The image travels over BDX on the site. The
@@ -22,7 +22,7 @@
 // updateInProgressDetails). A device restart into a version is
 // Device.Stop, the version the next start's BasicInformation carries, and
 // Device.Start on the same store (restartDeviceFromStorage,
-// ota-utils.ts:246-269).
+// ota-utils.ts:255-278).
 package node_test
 
 import (
@@ -59,7 +59,7 @@ const otaTestFile = "fff1-8001-v1.ota"
 
 // otaSource is the provider's image catalogue: the test image for a
 // requestor below its version (checkUpdateAvailable, ota-utils.ts
-// :483-497, which defers to the provider's default check), or none.
+// :523-537, which defers to the provider's default check), or none.
 type otaSource struct {
 	mu      sync.Mutex
 	img     mattercore.OTAImage
@@ -200,8 +200,8 @@ type otaSiteOptions struct {
 	prepare func(*otaSource)
 }
 
-// newOTASite is initOtaSite (ota-utils.ts:202-239) and addTestOtaImage
-// (:169-199): the provider and the requestor (version 0) commissioned onto
+// newOTASite is initOtaSite (ota-utils.ts:204-248) and addTestOtaImage
+// (:179-202): the provider and the requestor (version 0) commissioned onto
 // one controller, the requestor's DefaultOTAProviders naming the provider.
 func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 	t.Helper()
@@ -498,7 +498,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		}
 		// The record is cleared after the outcome is reported, as matter.js
 		// sets updateInProgressDetails to null once #handlePreviousUpdateOnStart
-		// returned (OtaSoftwareUpdateRequestorServer.ts:241-244): wait for it.
+		// returned (OtaSoftwareUpdateRequestorServer.ts:250-253): wait for it.
 		s.eventually(t, "the update in progress cleared from storage", func() bool { return !s.storedInProgress(t, s.req) })
 	})
 
@@ -517,7 +517,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		}
 		// The record is cleared after the outcome is reported, as matter.js
 		// sets updateInProgressDetails to null once #handlePreviousUpdateOnStart
-		// returned (OtaSoftwareUpdateRequestorServer.ts:241-244): wait for it.
+		// returned (OtaSoftwareUpdateRequestorServer.ts:250-253): wait for it.
 		s.eventually(t, "the update in progress cleared from storage", func() bool { return !s.storedInProgress(t, s.req) })
 	})
 

@@ -266,7 +266,7 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNod
 // [wrdef.RequestorRefusals] report; the server stays usable, and a hold taken
 // afterwards holds again. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:137-140 (#endHolds), which runs when
-// the node goes offline (:124) and when the behavior is disposed
+// the node goes offline (:123) and when the behavior is disposed
 // (:131-135).
 func (r *Requestor) MatterClose(ctx context.Context) error {
 	r.mu.Lock()
@@ -520,7 +520,7 @@ func (r *Requestor) answer(ctx context.Context, fields any) (any, error) {
 // CONSTRAINT_ERROR before any session is looked up or waited for (a peer's
 // empty list is refused by the request's schema already, "min 1"); the
 // session is surfaced with the candidates. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:276-287.
+// WebRtcTransportRequestorServer.ts:275-286.
 func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[wrdef.IceCandidatesRequest](fields)
 	if !ok {
@@ -595,7 +595,7 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 // the peer's fabric from the peer's node, once a held signal's wait ended
 // ([Requestor.awaitSession]). An unknown session is reported to the
 // port's [wrdef.RequestorRefusals] and answered NOT_FOUND. The caller holds
-// deliver shared. Mirrors matter.js WebRtcTransportRequestorServer.ts:306-337
+// deliver shared. Mirrors matter.js WebRtcTransportRequestorServer.ts:305-336
 // (#lockSession and #sessionOrRefuse: the lookup after the wait :317-318,
 // :327, the refusal :328-335).
 func (r *Requestor) findSessionStrict(ctx context.Context, signal wrdef.Signal, key wrdef.SessionKey) (wrdef.WebRTCSessionStruct, error) {

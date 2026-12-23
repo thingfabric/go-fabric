@@ -24,7 +24,7 @@ import (
 // connection's candidates by client_session_key is go-fabric-server's.
 
 // sigCandidateOfBytes is a candidate whose estimated size in a send is
-// exactly bytes (StartingSessionSignallingTest.ts:26-29, matterjs-server
+// exactly bytes (StartingSessionSignallingTest.ts:27-29, matterjs-server
 // at 0bd06f2).
 func sigCandidateOfBytes(bytes int, label string) wpdef.ICECandidateStruct {
 	pad := max(bytes-iceCandidateFramingBytes-len(label), 0)

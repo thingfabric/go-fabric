@@ -350,7 +350,7 @@ type Node struct {
 // cache open here. [Node.Stop] releases what New opened, whether or not
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
-// construction (packages/node/src/node/ServerNode.ts:107-127).
+// construction (packages/node/src/node/ServerNode.ts:108-128).
 func New(ctx context.Context, cfg Config) (*Node, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -988,7 +988,7 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // the leaving event BasicInformationServer answers with Leave
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
-// deletes without leaving (FailsafeContext.ts:271-274) and emits none.
+// deletes without leaving (FailsafeContext.ts:275-278) and emits none.
 func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.root.BasicInformation.EmitLeave(ctx, fabricIndex)
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
@@ -1073,7 +1073,7 @@ const reopenPollInterval = 250 * time.Millisecond
 // left — the session that carried RemoveFabric closes after its response.
 // A fabric that exists by then (a commissioning completed under the
 // fail-safe) cancels it. Mirrors matter.js CommissioningServer
-// #resetWhenIdle (CommissioningServer.ts:174-199); the erase that follows
+// #resetWhenIdle (CommissioningServer.ts:175-200); the erase that follows
 // there is not mirrored (BD-Matter-LastFabricReopenWithoutErase). One
 // pending reopen at a time, bounded by the node's lifetime.
 func (n *Node) reopenWhenIdle() {
@@ -2102,7 +2102,7 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // and subscriptions, the group state, the node's own window once the last
 // fabric is gone) followed by the host's OnFabricRemoved observer. matter.js
 // reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
-// the call the command itself makes (OperationalCredentialsServer.ts:425).
+// the call the command itself makes (OperationalCredentialsServer.ts:426).
 // An unknown index is [ErrFabricNotFound].
 //
 // It is a host call (concept v15 K1): ctx is entered

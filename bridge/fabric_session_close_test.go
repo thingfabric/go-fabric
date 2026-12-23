@@ -90,8 +90,8 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 // TestEmitFabricRemoved_InvokingSessionLast: inside the command the
 // other sessions are told and closed at once, the invoking session closes
 // after the response without a CloseSession; outside a command every
-// session is told and closed (matter.js Fabric.ts:423-432, :461-465,
-// NodeSession.ts:349-352).
+// session is told and closed (matter.js Fabric.ts:456-466, :493-497,
+// NodeSession.ts:438-453).
 func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

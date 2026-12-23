@@ -41,7 +41,7 @@ type movement struct {
 // implies; without one it turns until stopped, its bounds included. A
 // bounded property ends at its target, or at the bound in the direction of
 // travel when it has none or the target lies beyond that bound; at that
-// bound already it does not move (matter.js Transitions.ts:275-296,
+// bound already it does not move (matter.js Transitions.ts:277-296,
 // :880-905 at effbe2151).
 func newMovement(t Transition, prop Property, current float64, now time.Time) *movement {
 	m := &movement{

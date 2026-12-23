@@ -479,7 +479,7 @@ func checkWindowNotOpen(th *goTH, n *client.Node, who string) error {
 }
 
 // revoke is RevokeCommissioning, timed with REVOKE_TIMED_INTERACTION_MS
-// (tc-cadmin-support.ts:1351-1355, tc-cadmin-window-support.ts:238-243).
+// (tc-cadmin-support.ts:1351-1355, tc-cadmin-window-support.ts:221-226).
 func revoke(th *goTH, n *client.Node, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(th.ctx, timeout)
 	defer cancel()
@@ -497,7 +497,7 @@ func revokeReceived(th *goTH, from int) (string, error) {
 
 // windowLifetime is windowTimeoutChecks and windowLifetimeCheck
 // (tc-cadmin-window-support.ts:126-143, :170-187; tc-cadmin-support.ts
-// :1447-1482): the daemon closes the window by itself, CW_DURATION_SECONDS
+// :1448-1482): the daemon closes the window by itself, CW_DURATION_SECONDS
 // within the clock allowance after it logged the window open.
 func windowLifetime(th *goTH, w cadminWindow) error {
 	from := strings.Index(th.dut.snapshotStderr(), w.openLine)
@@ -914,7 +914,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 	}
 	operatorOnly := func(what string) func(th *goTH) error {
 		return func(*goTH) error {
-			return goSkip("%s needs a person in front of the DUT; no adapter can observe it (tc-cadmin-window-support.ts:282-288)", what)
+			return goSkip("%s needs a person in front of the DUT; no adapter can observe it (tc-cadmin-window-support.ts:283-289)", what)
 		}
 	}
 	s := func(n string, line int, title, pics string, run func(th *goTH) error) goStep {
@@ -1576,7 +1576,7 @@ func caseDD35() goCertCase {
 			return nil
 		}
 	}
-	onEthernet := "The TH is already on the operational network over Ethernet, so the Commissioner neither needs to configure network credentials nor to tell it to connect (TC-DD-3.5.test.ts:147-150)"
+	onEthernet := "The TH is already on the operational network over Ethernet, so the Commissioner neither needs to configure network credentials nor to tell it to connect (TC-DD-3.5.test.ts:148-151)"
 	return goCertCase{
 		tc: "TC-DD-3.5", line: 153, role: roleDUT, pics: []string{"MCORE.ROLE.COMMISSIONER"},
 		finalize: d.finalize,
@@ -1600,7 +1600,7 @@ func caseDD35() goCertCase {
 			{n: "3", line: 179, title: "Establish encryption keys with PASE", run: stage("pase", "the TH established PASE")},
 			{n: "4", line: 185, title: "Commissioner re-arms the Fail-safe timer", run: stage("failSafe", "the TH armed the fail-safe for the DUT")},
 			{n: "5", line: 192, title: "Commissioner configures regulatory information", run: func(th *goTH) error {
-				// notApplicableAtRun regulatoryNotRequired (TC-DD-3.5.test.ts:112-125): no
+				// notApplicableAtRun regulatoryNotRequired (TC-DD-3.5.test.ts:113-126): no
 				// NetworkCommissioning instance with Wi-Fi or Thread.
 				r, err := th.read(d.node, im.ConcreteAttributePath{Cluster: networkcommissioning.ClusterID, Attribute: spec.AttrFeatureMap, HasCluster: true, HasAttribute: true})
 				if err != nil {

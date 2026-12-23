@@ -213,7 +213,7 @@ func (r *otaRig) peer(t *testing.T) exchange.PeerAddress {
 }
 
 // storeImage stores an image of the device's next version (addTestOtaImage,
-// ota-utils.ts:183-206).
+// ota-utils.ts:179-202).
 func (r *otaRig) storeImage(t *testing.T, version uint32) {
 	t.Helper()
 	r.storeImageAs(t, version, softwareupdate.ModeTest)

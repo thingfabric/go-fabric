@@ -661,7 +661,7 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // SelectNetwork, so wpa_supplicant keeps that network and joins when the
 // block is lifted. The verdict follows the interface's State as
 // _OnWpaPropertiesChanged does
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:287-438):
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:288-438):
 // "authenticating", "associating", "4way_handshake",
 // "group_handshake" and "associated" start the attempt — wpa_supplicant
 // batches State changes, so any of them can be the first one seen

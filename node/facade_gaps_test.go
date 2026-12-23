@@ -130,7 +130,7 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 // the cluster, the attribute and OriginControllerWrite — inline through
 // Config.Observers and queued through ObserveAsync. The node observer
 // tests' counterpart in matter.js is the per-behavior `$Changed` event
-// (packages/node/src/behavior/Events.ts:52-56 at effbe2151); matter.js has
+// (packages/node/src/behavior/Events.ts:53-56 at effbe2151); matter.js has
 // no node-wide one to port.
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()

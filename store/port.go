@@ -343,7 +343,7 @@ type ICD interface {
 // controller.Controller.Erase). Every row of every area goes; the store is
 // then what a freshly applied schema holds, the next fabric index back at
 // 1. Mirrors matter.js ServerNode.resetStorage
-// (packages/node/src/node/ServerNode.ts:242-256), which clears the fabrics,
+// (packages/node/src/node/ServerNode.ts:243-258), which clears the fabrics,
 // the sessions, the occurrences and the credentials and erases the node's
 // store; the specification asks no less of a factory reset (Core §13.4). The
 // SQLite [Store]

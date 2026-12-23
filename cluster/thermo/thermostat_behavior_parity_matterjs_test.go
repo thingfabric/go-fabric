@@ -41,7 +41,7 @@ func i16(v int16) *int16 { return &v }
 // autoThermo is ThermostatBehaviorTest.ts:18-44 createAutoThermo:
 // Heating, Cooling and AutoMode, CoolingAndHeating (derived), SystemMode
 // Auto (the AUTO default), the absolute limits 7–30 / 16–32 °C, the
-// user limits USER_LIMITS (:18-23) unless userLimits is false, the
+// user limits USER_LIMITS (:28-33) unless userLimits is false, the
 // occupied setpoints 20 / 26 °C, MinSetpointDeadBand 2.0 °C, then the
 // case's overrides.
 func autoThermo(userLimits bool, overrides ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {

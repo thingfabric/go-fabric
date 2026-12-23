@@ -40,7 +40,7 @@ const (
 	PaiFormatInvalid               Check = "PaiFormatInvalid"
 	AttestationElementsUnparseable Check = "AttestationElementsUnparseable"
 	// AttestationElementsTooLong: more than respMax bytes, Matter Core
-	// §11.18.4.1; they are not decoded (DeviceAttestationValidator.ts:71-77 at
+	// §11.18.4.1; they are not decoded (DeviceAttestationValidator.ts:72-77 at
 	// effbe2151).
 	AttestationElementsTooLong          Check = "AttestationElementsTooLong"
 	CertificationDeclarationUnparseable Check = "CertificationDeclarationUnparseable"

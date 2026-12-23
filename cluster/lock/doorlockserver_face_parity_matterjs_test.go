@@ -11,7 +11,7 @@
 // NumberOfTotalUsersSupported bounds its index (#maxCredentialIndexForType
 // :1415-1427) and any data length is accepted (#validateCredentialDataLength
 // :1429-1445). So the SetCredential cases of describe("DoorLockServer")
-// (:388-466, :547-566) run once more with the Face type on createLock with
+// (DoorLockServerTest.ts:388-466, :547-566) run once more with the Face type on createLock with
 // FACE added, each named for it.
 
 package lock_test

@@ -80,7 +80,7 @@ func CheckFeatures(def *Cluster, features uint32) error {
 		return fmt.Errorf("%w: %s 0x%X", ErrUnknownFeature, def.Name, extra)
 	}
 	// Conditions on ClusterRevision are left out, as in matter.js's
-	// IllegalFeatureCombinations (IllegalFeatureCombinations.ts:441-443,
+	// IllegalFeatureCombinations (IllegalFeatureCombinations.ts:442-443,
 	// :464-468).
 	ctx := featuresOnly{Context(def, features)}
 	type group struct {

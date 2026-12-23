@@ -69,7 +69,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		r.SetLogger(slog.New(logs))
 		return r, w, clk, logs
 	}
-	// query is the test's query (MdnsServerTransportTest.ts:197-203): the question, then 200 ms.
+	// query is the test's query (MdnsServerTransportTest.ts:198-204): the question, then 200 ms.
 	query := func(r *Responder, clk *fakeClock, name string, qu bool, qtype uint16) {
 		pkt, _ := queryMsg([]dns.Question{question(name, qtype, qu)}).Pack()
 		r.receive(pkt, 1, controller)

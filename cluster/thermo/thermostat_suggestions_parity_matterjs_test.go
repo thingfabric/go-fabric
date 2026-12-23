@@ -8,7 +8,7 @@
 // MaxThermostatSuggestions and the preset activation.
 //
 // matter.js runs a MockServerNode with SuggestionsServer
-// (ThermostatSuggestionsTest.ts:40-117); the port runs the server on the
+// (ThermostatSuggestionsTest.ts:41-118); the port runs the server on the
 // fake clock (the Matter time attached as a node attaches its own), its
 // commands through MatterInvoke — a client's, matter.js's `command: true`
 // context — and the application's `set` through SetAttributes, which
@@ -82,7 +82,7 @@ func (c *suggestClock) setSynced(synced bool) {
 	c.mu.Unlock()
 }
 
-// epoch is nowS() (ThermostatSuggestionsTest.ts:135-137).
+// epoch is nowS() (ThermostatSuggestionsTest.ts:136-138).
 func (c *suggestClock) epoch() uint32 { v, _ := c.matterTime(); return v }
 
 // newTSUGGEST builds a server of cfg on the time of its suggestClock
@@ -180,7 +180,7 @@ func equalSuggestion(a, b tdef.ThermostatSuggestionStruct) bool {
 		a.EffectiveTime == b.EffectiveTime && a.ExpirationTime == b.ExpirationTime
 }
 
-// presetA, presetB and unknownPreset are ThermostatSuggestionsTest.ts:44-46.
+// presetA, presetB and unknownPreset are ThermostatSuggestionsTest.ts:45-47.
 var (
 	presetA       = filled(16, 1)
 	presetB       = filled(16, 2)
@@ -193,7 +193,7 @@ const (
 	demandResponseEvent = uint16(tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent)
 )
 
-// suggestionPresets is ThermostatSuggestionsTest.ts:48-59: preset A has the
+// suggestionPresets is ThermostatSuggestionsTest.ts:49-60: preset A has the
 // setpoints of the configuration, preset B others.
 func suggestionPresets() []tdef.PresetStruct {
 	return []tdef.PresetStruct{
@@ -216,7 +216,7 @@ func hostClockSuggestions(t *testing.T, clk *suggestClock) *thermo.ThermostatSer
 	return newTSUGGEST(t, cfg)
 }
 
-// suggestionsConfig is ThermostatSuggestionsTest.ts:61-78 on
+// suggestionsConfig is ThermostatSuggestionsTest.ts:62-79 on
 // SuggestionsServer (:41, Heating, Cooling, AutoMode, Presets,
 // ThermostatSuggestions): thermostatConfig's CoolingAndHeating, Auto and
 // setpoints, the hold served and off, five presets of the Occupied and
@@ -237,7 +237,7 @@ func suggestionsConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)
 	return cfg
 }
 
-// suggestCase is the online() context of ThermostatSuggestionsTest.ts:80-117.
+// suggestCase is the online() context of ThermostatSuggestionsTest.ts:81-118.
 type suggestCase struct {
 	t   *testing.T
 	clk *suggestClock
@@ -711,7 +711,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 		t.Run("uses the configured time source and re-evaluates on ReevaluateSuggestions", func(t *testing.T) {
 			// matter.js's override of hasSynchronizedTime with a call of
-			// reevaluateThermostatSuggestions (ThermostatServer.ts:673-683):
+			// reevaluateThermostatSuggestions (ThermostatServer.ts:661-671):
 			// here ThermostatConfig.SuggestionTime and ReevaluateSuggestions.
 			// A step of the source re-evaluates on the call.
 			c := onlineSuggestions(t)
@@ -771,7 +771,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 	t.Run("manual override", func(t *testing.T) {
 		// overridden is a thermostat that followed a suggestion for preset B
 		// until a client set ActivePresetHandle to preset A
-		// (ThermostatSuggestionsTest.ts:907-914).
+		// (ThermostatSuggestionsTest.ts:915-922).
 		overridden := func(c *suggestCase) uint8 {
 			c.t.Helper()
 			id := c.mustAdd(presetB, nil, 0)
@@ -1005,7 +1005,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		// store, where the server keeps it.
 
 		// overriddenBeforeRestart is overridden with an entry of 30 minutes
-		// (ThermostatSuggestionsTest.ts:1218-1228).
+		// (ThermostatSuggestionsTest.ts:1226-1236).
 		overriddenBeforeRestart := func(r *restartable, next *uint32) uint8 {
 			r.t.Helper()
 			c := r.online(r.stores)
@@ -1627,7 +1627,7 @@ func (r *restartable) store(cfg *thermo.ThermostatConfig, list ...tdef.Thermosta
 	}
 }
 
-// stored is storedSuggestion (ThermostatSuggestionsTest.ts:129-133): an
+// stored is storedSuggestion (ThermostatSuggestionsTest.ts:130-134): an
 // entry current for the next 30 minutes.
 func (r *restartable) stored(id uint8, handle []byte) tdef.ThermostatSuggestionStruct {
 	now := r.clk.epoch()

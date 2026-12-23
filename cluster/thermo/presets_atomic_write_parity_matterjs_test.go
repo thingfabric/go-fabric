@@ -31,7 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// presetsThermostat is PresetsAtomicWriteTest.ts:15-27 commissionedThermostat
+// presetsThermostat is PresetsAtomicWriteTest.ts:23-34 commissionedThermostat
 // on presetsEndpoint() (thermostatConfig with five presets, none stored).
 func presetsThermostat(t *testing.T) *thermostatPair {
 	t.Helper()

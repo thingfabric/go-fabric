@@ -1094,13 +1094,13 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 }
 
 // ntpAddressValid is chip's DefaultTimeSyncDelegate::IsNTPAddressValid
-// (DefaultTimeSyncDelegate.cpp:26-31): an IPv6 address literal.
+// (DefaultTimeSyncDelegate.cpp:27-31): an IPv6 address literal.
 func ntpAddressValid(s string) bool {
 	a, err := netip.ParseAddr(s)
 	return err == nil && a.Is6() && !a.Is4In6()
 }
 
-// ntpAddressDomain is IsNTPAddressDomain (DefaultTimeSyncDelegate.cpp:33-39): no address, and a dot.
+// ntpAddressDomain is IsNTPAddressDomain (DefaultTimeSyncDelegate.cpp:34-39): no address, and a dot.
 func ntpAddressDomain(s string) bool { return !ntpAddressValid(s) && strings.Contains(s, ".") }
 
 // handleSetDefaultNTP is chip's HandleSetDefaultNTP (TimeSynchronizationCluster.cpp:1249-1278): a

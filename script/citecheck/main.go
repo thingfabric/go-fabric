@@ -80,6 +80,15 @@
 //     and drift go to chip.json, held by citecheckChipHardRatchet and
 //     citecheckChipDriftRatchet, not hard errors of the run. Without -chip
 //     the check is skipped and summary.md says so.
+//  7. Where a range starts (edgecheck.go). A citation or bare line part of
+//     any tree whose first line is a closing bracket, the end of a block
+//     comment or empty goes to edges.json, held by citecheckEdgeRatchet:
+//     the code moved and the range did not, or it takes a line too many.
+//  8. The commits followed before (stalecheck.go). With -earlier (make
+//     cite-report) a citation whose names stand in its lines at an earlier
+//     pin or harness commit and not at the present one goes to stale.json
+//     with the line its code has now, held by citecheckStaleRatchet. CI
+//     reads the committed list only: its clones lack the earlier commits.
 //
 // All git access is plumbing on MATTERJS_DIR (default ../matter.js):
 // rev-parse, ls-tree and one cat-file --batch. The working tree is never
@@ -132,7 +141,7 @@
 // # Regenerating
 //
 // `make cite-report` regenerates drift.json, summary.md,
-// bare.json, chip.json and registers.json. `make cite-check` regenerates them and fails when one
+// bare.json, chip.json, edges.json, stale.json and registers.json. `make cite-check` regenerates them and fails when one
 // moved or a hard error exists. When a change legitimately moves the drift count, regenerate,
 // read the diff and commit it with citecheckDriftRatchet adjusted in the
 // same commit. Neither target is in `make ci` (they need the matter.js
@@ -193,6 +202,7 @@ func main() {
 		chip      = flag.String("chip", "", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT (make passes CHIP_ROOT); empty skips the chip check")
 		out       = flag.String("out", "script/citecheck", "directory for drift.json and summary.md, relative to -root")
 		report    = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
+		earlier   = flag.Bool("earlier", false, "also compare with the commits followed before and write stale.json (make cite-report)")
 		fixFile   = flag.String("fixes", "", "also write the derived corrections to this file")
 		driftFrom = flag.String("chip-drift", "", "measure how the chip files the production code cites changed from this commit (make chip-drift), and nothing else")
 		driftTo   = flag.String("chip-to", "", "the commit -chip-drift measures to; empty is the harness commit")
@@ -240,6 +250,12 @@ func main() {
 	code, err := run(*root, dir, serverDir, *chip, filepath.Join(*root, *out), *fixFile)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "citecheck:", err)
+	}
+	if *earlier && code != 2 {
+		if err := writeStale(*root, dir, *chip, filepath.Join(*root, *out)); err != nil {
+			fmt.Fprintln(os.Stderr, "citecheck:", err)
+			code = 2
+		}
 	}
 	if code == 1 && *report {
 		code = 0
@@ -489,6 +505,7 @@ type summary struct {
 	drift                  []driftEntry
 	hard                   []string
 	hardByKind             map[string]int
+	edges                  []edgeEntry // the citations of [edgeOf]; allEdges adds the other checks'
 	// The bare line parts bound to a .ts file named without a line:
 	// checked, counted, outside the citations, drift and hard errors.
 	bare, bareHard int
@@ -560,6 +577,9 @@ func summarise(pin string, results []result) summary {
 		if r.drift != nil {
 			s.drift = append(s.drift, *r.drift)
 		}
+		if r.edge != "" {
+			s.edges = append(s.edges, edgeEntry{File: r.cite.File, Line: r.cite.Line, Citation: r.cite.Text, Resolved: r.resolved, Starts: r.edge})
+		}
 	}
 	s.files = len(files)
 	sort.Slice(s.drift, func(i, j int) bool {
@@ -614,6 +634,11 @@ func writeArtefacts(dir string, s summary) error {
 	}
 	writeChipSummary(&b, s.chip)
 	if err := writeChip(dir, s.chip); err != nil {
+		return err
+	}
+	edges := s.allEdges()
+	writeEdgeSummary(&b, edges)
+	if err := writeEdges(dir, edges); err != nil {
 		return err
 	}
 	if len(s.hard) > 0 {

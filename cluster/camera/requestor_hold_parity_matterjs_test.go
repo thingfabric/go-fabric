@@ -51,7 +51,7 @@ func newHoldFixture(t *testing.T) holdFixture {
 }
 
 // signal invokes c as fabricIndex's node peerNodeID on its own goroutine
-// (signal, WebRtcTransportRequestorServerTest.ts:767-781); the channel carries the outcome.
+// (signal, WebRtcTransportRequestorServerTest.ts:768-781); the channel carries the outcome.
 func (f holdFixture) signal(c commandCase, id uint16, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) <-chan error {
 	out := make(chan error, 1)
 	go func() { out <- c.invoke(peer(fabricIndex, peerNodeID), f.r, id) }()
@@ -474,7 +474,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
 		// One change registers 8 and removes 7, as the other transaction
-		// of WebRtcTransportRequestorServerTest.ts:1258-1260 does.
+		// of WebRtcTransportRequestorServerTest.ts:1189-1193 does.
 		go func() {
 			_ = r.SetAttributes(context.Background(), specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()

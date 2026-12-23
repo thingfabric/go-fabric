@@ -295,7 +295,7 @@ func (k *connection) ATTMTU() int { return k.mtu }
 // WriteC1 implements ble.Connection: BluetoothGATTWriteRequest with
 // response=true (api.proto:2030-2040), answered by BluetoothGATTWriteResponse
 // or BluetoothGATTErrorResponse (client.py:1673-1728). A peripheral that is
-// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:770-781).
+// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:772-783).
 //
 // So does a write the proxy answers with BluetoothGATTErrorResponse: the
 // error wraps btp.ErrDisconnected and the [*GATTError]. Mirrors matter.js

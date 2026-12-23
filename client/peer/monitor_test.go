@@ -200,7 +200,7 @@ func TestMonitorAllProbesFail(t *testing.T) {
 // address first, cooldown or not (PeerAddressMonitor.ts:177-180), then —
 // this module's, BD-Matter-SuspectProbeWalksAlternates — the other
 // discovered addresses before the session is lost; a joiner whose context
-// ends returns without cancelling the run (:121-126).
+// ends returns without cancelling the run (:122-126).
 func TestMonitorSessionSuspect(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

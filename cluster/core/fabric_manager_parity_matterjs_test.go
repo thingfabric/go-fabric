@@ -36,8 +36,8 @@ import (
 )
 
 const (
-	fabricManagerGroup    = datatype.GroupID(0x0101) // FabricManagerTest.ts:22
-	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:23
+	fabricManagerGroup    = datatype.GroupID(0x0101) // FabricManagerTest.ts:27
+	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:28
 )
 
 // fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:96-101)
@@ -117,7 +117,7 @@ func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKe
 	return nocAnswer(resp)
 }
 
-// groupState is what the replaced listener reads (FabricManagerTest.ts:107-113).
+// groupState is what the replaced listener reads (FabricManagerTest.ts:182-188).
 type fabricManagerGroupState struct {
 	keySetID  uint16
 	endpoints []datatype.EndpointNumber

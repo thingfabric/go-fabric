@@ -238,8 +238,8 @@ func (r *tcpRun) largePayload(id datatype.SessionID) (string, error) {
 // sever is recordSeveredSession (tc-sc-8-support.ts:700-737): the TH closes the TCP
 // connection under the session without telling the DUT anything
 // (severTransportConnection), no longer holds the session within
-// EVICTION_TIMEOUT (:694), and the DUT evicts the session bound to the
-// connection (sessionEvictionCheck :641-667: the bridge's matter.tcp.evict
+// EVICTION_TIMEOUT (:689), and the DUT evicts the session bound to the
+// connection (sessionEvictionCheck :636-662: the bridge's matter.tcp.evict
 // and matter.tcp.evict.session lines, matter.js's "TCP connection dropped,
 // evicting bound sessions" and "Evicting session due to TCP disconnect").
 func (r *tcpRun) sever(th *goTH) error {
@@ -372,7 +372,7 @@ func caseSC84() goCertCase {
 		}},
 		// recordReestablishedSession (tc-sc-8-support.ts:755-786): the read re-establishes a
 		// session over TCP, not the severed one, allowing large payloads, and
-		// the DUT accepted it (furtherSessionCheck :800-828).
+		// the DUT accepted it (furtherSessionCheck :795-823).
 		goStep{n: "3", line: 73, title: "TH re-initiates CASE session establishment over TCP with DUT", run: func(th *goTH) error {
 			if severed == nil {
 				return errors.New("step 2 severed no session")

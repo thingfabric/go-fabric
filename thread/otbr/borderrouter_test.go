@@ -445,7 +445,7 @@ func formOutOfBand(t *testing.T, br *BorderRouter, srv *otbrtest.Server, ds []by
 // arm the fail-safe's revert against a dataset no activation of this node
 // set, and a revert that cleared returns the flag (review II,
 // R3-fsm-3350; decision 545, ahead of chip's
-// GenericThreadBorderRouterDelegate.cpp:186-212).
+// GenericThreadBorderRouterDelegate.cpp:196-218).
 func TestRevertTouchesOnlyAnUncommittedActivation(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)

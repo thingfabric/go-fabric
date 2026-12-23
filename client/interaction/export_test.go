@@ -69,7 +69,7 @@ func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
-// spyNetworkSelect (:421-436 at effbe2151), which captures each id
+// spyNetworkSelect (:422-436 at effbe2151), which captures each id
 // NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}

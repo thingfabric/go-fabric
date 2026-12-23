@@ -61,9 +61,9 @@ const (
 )
 
 // TestGroupKeyManagementProvisionalGroupcast ports "rejects the provisional
-// Groupcast feature" (GroupKeyManagementServerTest.ts:19-25) and "does not
+// Groupcast feature" (GroupKeyManagementServerTest.ts:21-27) and "does not
 // implement the provisional GroupcastAdoption attribute by default"
-// (:27-31) on the server, as the file comment says.
+// (:29-33) on the server, as the file comment says.
 func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 	t.Parallel()
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
@@ -99,7 +99,7 @@ func gkmKeySet(id uint16) keySet {
 }
 
 // TestGroupKeyManagementTooManyGroupKeys ports "prevents too many group
-// keys" (GroupKeyManagementServerTest.ts:33-91): with
+// keys" (GroupKeyManagementServerTest.ts:35-93): with
 // maxGroupKeysPerFabric 3, key sets 1 and 2 are written and key set 3 is
 // refused with ResourceExhausted (code 137) — the IPK key set counts as the
 // third (GroupKeyManagementServer.ts keySetWrite).
@@ -168,12 +168,12 @@ func gkmPair(t *testing.T) *fabrictest.Pair {
 }
 
 // TestGroupKeyManagementMulticastPolicy ports the describe
-// "GroupKeyMulticastPolicy" (GroupKeyManagementServerTest.ts:93-168) but
+// "GroupKeyMulticastPolicy" (GroupKeyManagementServerTest.ts:95-170) but
 // "drops the policy from key sets stored by earlier versions" (see the file
 // comment): KeySetWrite accepts a key set whose policy is AllNodes and
 // stores it without the policy, and KeySetRead reports PerGroupID for it
 // and for the IPK key set 0 (GroupKeyManagementServer.ts
-// withoutMulticastPolicy :64-72, keySetRead).
+// withoutMulticastPolicy :201-209, keySetRead).
 func TestGroupKeyManagementMulticastPolicy(t *testing.T) {
 	t.Parallel()
 	t.Run("accepts a key set whose multicast policy is not PerGroupID and does not store the policy", func(t *testing.T) {

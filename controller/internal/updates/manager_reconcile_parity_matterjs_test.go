@@ -979,7 +979,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 // TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity ports the
 // table of "admits a new query of a node with a running attempt"
 // (OtaTest.ts at effbe2151, the rows of 91df584ef included; admitQuery,
-// SoftwareUpdateManager.ts:1801-1897): per row, whether the query is
+// SoftwareUpdateManager.ts:1802-1897): per row, whether the query is
 // admitted, the attempt ended, the queued update still linked to it, the
 // startUp suppressed on the query's session, and how often the transfer
 // was cancelled.

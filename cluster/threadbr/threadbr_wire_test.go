@@ -124,7 +124,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 
 // TestThreadBorderRouterFailSafeExpiryOverTheWire: an activation that does
 // not attach before the fail-safe expires is answered TIMEOUT and the
-// border router reverted (ThreadBorderRouterManagementCluster.cpp:380-403) — the node's fail-safe reaches the
+// border router reverted (ThreadBorderRouterManagementCluster.cpp:381-403) — the node's fail-safe reaches the
 // bridged endpoint's server.
 func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	t.Parallel()

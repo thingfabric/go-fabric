@@ -61,14 +61,14 @@ const (
 )
 
 // HandshakeRequest is the central's BTP handshake request
-// (BtpCodec.ts:10-14). ATTMTU is the segment size the central offers.
+// (BtpCodec.ts:11-15). ATTMTU is the segment size the central offers.
 type HandshakeRequest struct {
 	Versions         []int
 	ATTMTU           uint16
 	ClientWindowSize uint8
 }
 
-// HandshakeResponse is the peripheral's answer (BtpCodec.ts:16-20).
+// HandshakeResponse is the peripheral's answer (BtpCodec.ts:17-21).
 type HandshakeResponse struct {
 	Version    int
 	ATTMTU     uint16
@@ -85,7 +85,7 @@ type Header struct {
 	IsBeginningSegment  bool
 }
 
-// Payload is a data packet's fields after the flags (BtpCodec.ts:22-27):
+// Payload is a data packet's fields after the flags (BtpCodec.ts:23-28):
 // the optional acknowledgement, the sequence number, the message length
 // of a beginning segment and the segment's bytes.
 type Payload struct {

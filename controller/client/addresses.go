@@ -13,10 +13,10 @@ import (
 // The address book's lifespans — node/client/Peers.ts:77-78 at effbe2151.
 const (
 	// DefaultTTL is the lifespan of a discovered address or node whose
-	// TTL is unknown (DEFAULT_TTL, Peers.ts:73).
+	// TTL is unknown (DEFAULT_TTL, Peers.ts:77).
 	DefaultTTL = 15 * time.Minute
 	// ExpirationInterval is the period of the cull (EXPIRATION_INTERVAL,
-	// Peers.ts:74).
+	// Peers.ts:78).
 	ExpirationInterval = time.Minute
 )
 

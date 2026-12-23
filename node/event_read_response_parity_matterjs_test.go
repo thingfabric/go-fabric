@@ -304,7 +304,7 @@ func oneEventStatus(t *testing.T, r *interaction.Report, p im.ConcreteEventPath,
 	}
 }
 
-// countEvents is matter.js countEvents (EventReadResponseTest.ts:481-496).
+// countEvents is matter.js countEvents (EventReadResponseTest.ts:490-503).
 func countEvents(r *interaction.Report) map[uint16]map[uint32]int {
 	out := map[uint16]map[uint32]int{}
 	for i := range r.Events {

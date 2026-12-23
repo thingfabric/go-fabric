@@ -329,7 +329,7 @@ func TestGroupcastMulticastRebindParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastShutdownCleanupParityMatterJS ports the describe "shutdown
-// cleanup" (GroupcastServerTest.ts:1471-1499).
+// cleanup" (GroupcastServerTest.ts:1557-1585).
 func TestGroupcastShutdownCleanupParityMatterJS(t *testing.T) {
 	holdSite(t)
 	t.Run("drops joined multicast memberships on shutdown so the socket can close", func(t *testing.T) {

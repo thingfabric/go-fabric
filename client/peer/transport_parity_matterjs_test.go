@@ -239,7 +239,7 @@ func tcpOwnershipPeer(t *testing.T) (*harness, *Peer, chan *harnessTCP) {
 // TestPeerConnectionSocketOwnershipParity is the TCP describe of matter.js
 // packages/protocol/test/peer/PeerConnectionSocketOwnershipTest.ts:90-127
 // at effbe2151: a TCP attempt's channel is closed when the pairing fails or
-// is aborted (PeerConnection.ts:574-576, :708-718); the success case — the
+// is aborted (PeerConnection.ts:574-576, :710-718); the success case — the
 // session adopts the channel — is controller:TestLargeMessageReadOverTCP.
 func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 	t.Parallel()

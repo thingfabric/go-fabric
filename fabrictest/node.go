@@ -45,7 +45,7 @@ func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, time
 
 // commissionDiscoveryTimeout is CommissioningDiscovery's default timeout,
 // the spec's minimum commissioning window
-// (behavior/system/controller/discovery/CommissioningDiscovery.ts:40-45).
+// (behavior/system/controller/discovery/CommissioningDiscovery.ts:41-46).
 const commissionDiscoveryTimeout = 3 * time.Minute
 
 // CommissionNode commissions d through the controller's client node

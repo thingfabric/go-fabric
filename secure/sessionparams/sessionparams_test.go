@@ -91,8 +91,8 @@ func TestMaxTCPMessageSizeOnlyWithTCP(t *testing.T) {
 
 // TestEffectiveTransportsGateOnMatter15: a peer below specification
 // version 1.5.0, or one that states none, gets its TCP bits cleared
-// (SessionParameters.ts:17, :50-54); a TCP-capable peer without a stated
-// size gets matter.js's 64000 fallback (:59-62).
+// (SessionParameters.ts:23, :57-64); a TCP-capable peer without a stated
+// size gets matter.js's 64000 fallback (:66-73).
 func TestEffectiveTransportsGateOnMatter15(t *testing.T) {
 	t.Parallel()
 	both := sessionparams.TransportTCPClient | sessionparams.TransportTCPServer

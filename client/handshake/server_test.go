@@ -200,7 +200,7 @@ func statusCount(reports []mrp.StatusReport, general mrp.GeneralStatusCode, code
 }
 
 // TestCASEServerFullAndResumed: the node opens CASE to the controller —
-// a full handshake (Sigma1, Sigma2, Sigma3, Success; CaseServer.ts:224-347),
+// a full handshake (Sigma1, Sigma2, Sigma3, Success; CaseServer.ts:231-370),
 // then a second one resumed from the record both sides saved
 // (Sigma2_Resume, the initiator's Success; :148-222). Both sessions reach
 // OnSession, carry traffic in both directions, and the record moves to the
@@ -275,7 +275,7 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 
 // TestCASEServerUnknownFabric: a Sigma1 whose destination id names no
 // fabric of ours is answered with NoSharedTrustRoots (FabricManager.ts:333,
-// CaseServer.ts:88-90); the node sees the peer's status, a transient error.
+// CaseServer.ts:90-92); the node sees the peer's status, a transient error.
 func TestCASEServerUnknownFabric(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -357,7 +357,7 @@ func TestCASEServerBadSigma3(t *testing.T) {
 
 // TestCASEServerResumeMICFallsBack: a resuming Sigma1 whose MIC does not
 // decrypt with the record's secret falls back to the full handshake
-// silently (CaseServer.ts:161-170).
+// silently (CaseServer.ts:170-179).
 func TestCASEServerResumeMICFallsBack(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)

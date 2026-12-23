@@ -9,8 +9,8 @@ package exchange
 // TCP"): a session on a TCP channel sends at most the MAX_TCP_MESSAGE_SIZE
 // the peer announced under the channel's own limit, 64000 without an
 // announcement, never less than the UDP message size, and refuses a
-// larger message instead of sending it (MessageChannel.ts:77-112,
-// Session.ts:229-239). matter.js reads MessageChannel.maxPayloadSize, the
+// larger message instead of sending it (MessageChannel.ts:78-112,
+// Session.ts:230-239). matter.js reads MessageChannel.maxPayloadSize, the
 // whole message; the Go session exposes the payload an exchange may send,
 // MaxPayloadSize, which is that less the Matter message overhead.
 

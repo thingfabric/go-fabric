@@ -580,7 +580,7 @@ func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data a
 // onto the Interconnect attribute's change to Warning or Critical
 // (SmokeCoAlarmCluster.cpp:189-194, :212-216 at 043d5633), as here;
 // HardwareFault when
-// HardwareFaultAlert becomes true (:154); EndOfService when
+// HardwareFaultAlert becomes true (smoke-co-alarm-cluster.resource.ts:154); EndOfService when
 // EndOfServiceAlert is set to Expired (:159); SelfTestComplete when
 // TestInProgress changes to false (:163); AlarmMuted / MuteEnded on the
 // DeviceMuted flips (:168, :171-172); AllClear when ExpressedState returns to

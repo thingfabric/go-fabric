@@ -28,7 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
-// stallPeer is handshakeOnlyMatterService (NobleBleChannelTest.ts:208-346)
+// stallPeer is handshakeOnlyMatterService (NobleBleChannelTest.ts:211-349)
 // over a bletest peripheral: a session offered a segment size above
 // served is stalled — the handshake completed at that size, every BTP
 // packet withheld and counted — and one at or below it is served, its

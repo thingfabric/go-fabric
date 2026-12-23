@@ -181,8 +181,8 @@ func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.Attrib
 // (specserver.CheckWrite, specserver.Elements.ValidateWrite), and the rest of the
 // write request goes on. A value of another type than the attribute's is
 // an [im.UndecodableValue] instead ([refusedValue], owner decision 161):
-// matter.js AttributeWriteResponse.ts:429, :452-459 and
-// InteractionMessenger.ts:425-459: a value the attribute's schema cannot
+// matter.js AttributeWriteResponse.ts:429, :454-459 and
+// InteractionMessenger.ts:439-473: a value the attribute's schema cannot
 // decode (TlvNumber.ts:124-131, TlvObject.ts:205-207) is not a per-path
 // status; the write interaction is answered StatusResponse FAILURE.
 type undecodedValue struct{ err error }

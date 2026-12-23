@@ -307,7 +307,7 @@ func TestCommissioningConnection(t *testing.T) {
 	// :141-159 at effbe2151); here
 	// the confirmation failure ends that address only, as connectedhomeip
 	// tries the next address after any PASE failure
-	// (SetUpCodePairer.cpp:981-989 at 043d5633), so the device's other
+	// (SetUpCodePairer.cpp:982-989 at 043d5633), so the device's other
 	// address still wins.
 	t.Run("accepts a success on another address after invalid credentials on one (ahead of matter.js)", func(t *testing.T) {
 		t.Parallel()

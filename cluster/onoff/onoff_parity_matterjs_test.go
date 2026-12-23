@@ -79,8 +79,8 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 // OnWithTimedOff inside the guard period that only lowers OffWaitTime.
 //
 // Mirrors matter.js packages/node/src/behaviors/on-off/OnOffServer.ts
-// onWithTimedOff (:198-225), #timedOnTick (:239-253), off (:119-139) and
-// #delayedOffTick (:312-324).
+// onWithTimedOff (:199-226), #timedOnTick (:240-254), off (:120-140) and
+// #delayedOffTick (:311-323).
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
@@ -135,12 +135,12 @@ func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric datatype.Fabri
 
 // TestParityMatterJS_OnOffScenePaths holds one row per scene path of
 // matter.js OnOffServer.ts against the scenes port: the invalidation only
-// on a change of OnOff (:97-100, :114-117, :119-122), the global-scene
+// on a change of OnOff (:98-101, :115-118, :120-123), the global-scene
 // store of OffWithEffect while GlobalSceneControl is true and only for an
 // accessing fabric (:159-165), the recall of OnWithRecallGlobalScene while
-// it is false (:171-184), and the scene apply with and without a
-// transition time (:267-310, the pending value dropped by a change of
-// OnOff, :62).
+// it is false (:172-185), and the scene apply with and without a
+// transition time (:268-309, the pending value dropped by a change of
+// OnOff, :63).
 func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	t.Parallel()
 	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})

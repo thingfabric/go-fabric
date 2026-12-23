@@ -510,7 +510,7 @@ func TestBtpSessionReservesLastWindowSlot(t *testing.T) {
 	_ = c.Close()
 }
 
-// continuing is the "continuing" builder of BtpSessionHandlerTest.ts:821-836.
+// continuing is the "continuing" builder of BtpSessionHandlerTest.ts:866-878.
 func continuing(t *testing.T, seq uint8) []byte {
 	t.Helper()
 	p := Packet{Header: Header{IsContinuingSegment: seq != 0, IsBeginningSegment: seq == 0}, Payload: Payload{SequenceNumber: seq, SegmentPayload: unhex(t, "0102")}}

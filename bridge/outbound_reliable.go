@@ -202,7 +202,7 @@ type exchangeKick struct {
 // for the next message before it abandons the transfer: the budget over
 // the four waits between five transmissions, less 100 ms for the last one
 // to arrive — 7.4 s.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:62-78 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:63-78 at effbe2151
 // (BDX_PEER_RESPONSE_BUDGET, BDX_RESPONSE_BUDGET_MARGIN, BDX_MAX_RETRANSMISSION_INTERVAL).
 const bdxMaxRetransmissionInterval = 30*time.Second/mrp.MaxRetransmissions - 100*time.Millisecond
 

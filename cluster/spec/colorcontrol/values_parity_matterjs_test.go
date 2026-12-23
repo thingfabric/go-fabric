@@ -11,7 +11,7 @@ import (
 )
 
 // TestSaturationScalers holds the saturation scalers to matter.js
-// ColorControlServer.ts:198-200 (getter: saturation / 254) and :205-211
+// ColorControlServer.ts:247-249 (getter: saturation / 254) and :254-260
 // (setter: Math.round(v * 254) cropped to 0..0xFE), with percent / 100 as
 // the setter's input.
 func TestSaturationScalers(t *testing.T) {

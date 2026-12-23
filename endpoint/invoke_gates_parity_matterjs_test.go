@@ -6,7 +6,7 @@ package endpoint
 // The per-path gates of a concrete and a wildcard invoke through
 // im.HandleInvokeRequest and the TopologyDispatcher, in the order of
 // matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts at
-// effbe2151 (#processConcrete :240-296, #wildcardTargetOf :367-401): the
+// effbe2151 (#processConcrete :241-296, #wildcardTargetOf :367-401): the
 // Operate pass, the existence statuses (:263-271), the command privilege
 // (:273-279), then the command's Large Message, fabric-scope and timed
 // qualities (:281-295).

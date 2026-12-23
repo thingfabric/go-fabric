@@ -190,7 +190,7 @@ func (m *manager) throwIfClaimed(p *lifecycle) error {
 // establishSession is startStream's body, inside the lock, the
 // registration and the scope; every effect is registered with the scope
 // where it happens. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1992-2171 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:1993-2171 at
 // 0bd06f2.
 func (m *manager) establishSession( //nolint:gocyclo // one function, as the source is: video, audio, offer, track in order
 	ctx context.Context, pending *lifecycle, args startArgs, offer *string, st *cameraState, sdp *sdpVideoConstraints, scope *allocationScope,
@@ -278,7 +278,7 @@ func (m *manager) establishSession( //nolint:gocyclo // one function, as the sou
 // the same id meanwhile shares it. Without a clean answer the provider's
 // leftover sweep takes over (abandon).
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2117-2160
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2118-2160
 // at 0bd06f2.
 func (m *manager) giveUp(ctx context.Context, pending *lifecycle, t target, id uint16, refusal trackRefusal) error {
 	answer := newOutcome[bool]()

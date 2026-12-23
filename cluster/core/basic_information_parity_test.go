@@ -537,7 +537,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 // to re-provision the device.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/basic-information.element.ts:57 (UniqueID, conformance "O",
+// elements/basic-information.element.ts:84 (UniqueID, conformance "O",
 // quality "FX" — fixed + non-nullable) and
 // packages/node/src/behaviors/basic-information/BasicInformationServer.ts
 // where uniqueId is always derived from NodeId and not mutated.

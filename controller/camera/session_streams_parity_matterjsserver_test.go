@@ -180,7 +180,7 @@ func TestSessionStreamsTrackableParityMatterjsServer(t *testing.T) {
 }
 
 // ssFixture is the establish io of WebRtcSessionStreamsTest.ts:226-245 and
-// :767-795, matterjs-server at 0bd06f2: the camera's answers, the
+// :769-795, matterjs-server at 0bd06f2: the camera's answers, the
 // requestor's upserts and the steps they took, the recorded offers.
 type ssFixture struct {
 	mu        sync.Mutex

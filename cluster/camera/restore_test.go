@@ -66,7 +66,7 @@ func TestPushTransportRestoresItsConnections(t *testing.T) {
 
 // TestRestorePassesOverAnInvalidViewport: a kept Viewport outside the
 // sensor leaves the configured one and the other kept values are taken
-// (CameraAVStreamManagementCluster.cpp:1481-1505 at 043d5633,
+// (CameraAVStreamManagementCluster.cpp:1482-1505 at 043d5633,
 // TestStartupRejectsInvalidPersistedViewport).
 func TestRestorePassesOverAnInvalidViewport(t *testing.T) {
 	a, _ := newChipAvStream(t)

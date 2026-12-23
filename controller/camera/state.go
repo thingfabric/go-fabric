@@ -255,7 +255,7 @@ func wireFlag(f overlayFlag) *bool {
 
 // featureTitles are the AVSM feature names in bit order, as matter.js
 // spells them. Mirrors matterjs-server
-// packages/ws-controller/src/camera/wireNames.ts:96-101 at 0bd06f2.
+// packages/ws-controller/src/camera/wireNames.ts:97-101 at 0bd06f2.
 var featureTitles = []struct {
 	flag  csdef.Feature
 	title string

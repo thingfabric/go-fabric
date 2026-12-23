@@ -113,7 +113,7 @@ func TestEncodersExhaustedParityMatterjsServer(t *testing.T) {
 }
 
 // TestSelectSnapshotCapabilitiesParityMatterjsServer is
-// describe("selectSnapshotCapabilities") (SnapshotPolicyTest.ts:154-330,
+// describe("selectSnapshotCapabilities") (SnapshotPolicyTest.ts:157-330,
 // matterjs-server at 0bd06f2).
 func TestSelectSnapshotCapabilitiesParityMatterjsServer(t *testing.T) {
 	r := func(w, h int) resolution { return resolution{w, h} }

@@ -190,7 +190,7 @@ func (a *e2eApplier) ApplyUpdate(_ context.Context, version uint32, file string)
 // QueryImage → the BDX download on a second exchange of the same session →
 // ApplyUpdateRequest → the host's ApplyUpdate with the bytes the provider
 // served. Mirrors the flow of matter.js OtaSoftwareUpdateRequestorServer.ts
-// #queryForUpdate (:584-642) through #applyPreparedUpdate (:1306-1329).
+// #queryForUpdate (:593-651) through #applyPreparedUpdate (:1306-1329).
 func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

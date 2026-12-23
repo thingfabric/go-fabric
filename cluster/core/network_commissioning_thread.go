@@ -50,7 +50,7 @@ type ThreadNetworkCommissioning struct {
 	br            tbrmdef.BorderRouter
 	threadVersion uint16
 
-	// staging is mStagingNetwork (GenericNetworkCommissioningThreadDriver.cpp:38-44): the network the commands
+	// staging is mStagingNetwork (GenericNetworkCommissioningThreadDriver.cpp:39-44): the network the commands
 	// edit, attached by ConnectNetwork. backup is the fail-safe's copy
 	// (FailSafeNetworkConfig, BackupConfiguration GenericNetworkCommissioningThreadDriver.cpp:301-315), nil for
 	// none.

@@ -293,7 +293,7 @@ type GeneralDiagnosticsConfig struct {
 	BootReason gendiagdef.BootReasonEnum
 	// Features is the feature selection — matter.js
 	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
-	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52): its
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:52-53): its
 	// node takes several paths per invoke; a pointer to the
 	// zero value selects none.
 	Features *GeneralDiagnosticsFeatures
@@ -1033,7 +1033,7 @@ const (
 // passes the type on), so a Wi-Fi root
 // serves WiFi here and Ethernet there. An entry is operational when the
 // advertiser is not restricted to interfaces or is restricted to it
-// (:496-503, :521, mdnsService.limitedToNetInterface, one name there and a
+// (GeneralDiagnosticsServer.ts:496-503, :521, mdnsService.limitedToNetInterface, one name there and a
 // list here, BD-matterjs-mdns-interface-allowlist).
 //
 // What this server decides without matter.js:

@@ -23,7 +23,7 @@ const (
 	mrs2pow31 = int64(1) << 31
 )
 
-// mrsUpdate is assertMessageWindowUpdate (MessageReceptionStateTest.ts:17-60).
+// mrsUpdate is assertMessageWindowUpdate (MessageReceptionStateTest.ts:19-62).
 func mrsUpdate(t *testing.T, w *Window, c, wantBitmap uint32, wantDup bool, wantDiff int64) {
 	t.Helper()
 	mrsDiff(t, w, c, wantDup, wantDiff)
@@ -32,7 +32,7 @@ func mrsUpdate(t *testing.T, w *Window, c, wantBitmap uint32, wantDup bool, want
 	}
 }
 
-// mrsDiff is assertMessageWindowDifference (MessageReceptionStateTest.ts:62-91).
+// mrsDiff is assertMessageWindowDifference (MessageReceptionStateTest.ts:64-93).
 func mrsDiff(t *testing.T, w *Window, c uint32, wantDup bool, wantDiff int64) {
 	t.Helper()
 	if d := w.diff(c); d != wantDiff {
@@ -181,7 +181,7 @@ func TestMessageReceptionStateEncryptedWithRollover(t *testing.T) {
 	})
 	t.Run("value tests on edges and new values with low max-number and rollovers", func(t *testing.T) {
 		t.Parallel()
-		w := NewWindowEncryptedRollover() // MessageReceptionStateTest.ts:517-536
+		w := NewWindowEncryptedRollover() // MessageReceptionStateTest.ts:576-595
 		mrsAccept(t, w, 1, 102)
 		mrsUpdate(t, w, 103, 0b1, false, 1)
 		mrsUpdate(t, w, uint32(103+mrs2pow31-1), 0b0, false, mrs2pow31-1)
@@ -218,7 +218,7 @@ func TestMessageReceptionStateUnencryptedWithRollover(t *testing.T) {
 	})
 	t.Run("value tests on edges and duplicate values with low max-number and rollovers", func(t *testing.T) {
 		t.Parallel()
-		w := NewWindow() // MessageReceptionStateTest.ts:719-729
+		w := NewWindow() // MessageReceptionStateTest.ts:875-885
 		mrsAccept(t, w, 1, 103)
 		mrsUpdate(t, w, 70, 0b0, false, int64(mrsMax)-32)
 		mrsUpdate(t, w, 71, 0b1, false, 1)

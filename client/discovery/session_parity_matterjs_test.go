@@ -910,7 +910,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	t.Run("reports each device found and lists them when a timeout bounds the search", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// By meaning of ContinuousDiscoveryTest.ts:63-85: two concurrent
+			// By meaning of ContinuousDiscoveryTest.ts:65-85: two concurrent
 			// discoveries each report the device once.
 			clk := newClock()
 			var seen atomic.Int32
@@ -945,7 +945,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 // TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at effbe2151)
 // — the race's winner is the attempt's result, and a race without a
 // device reports one of the discovery outcomes, ErrDiscovery's kinds
-// (DiscoveryError.ts:12-29).
+// (DiscoveryError.ts:13-29).
 func TestPASERaceParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -969,7 +969,7 @@ func TestPASERaceParity(t *testing.T) {
 }
 
 // TestSessionDescriptions: a session names what it looks for as matter.js's
-// Discovery.toString does (Discovery.ts:120-161), and Wait gives up with
+// Discovery.toString does (Discovery.ts:123-160), and Wait gives up with
 // its own context while the discovery runs on.
 func TestSessionDescriptions(t *testing.T) {
 	t.Parallel()

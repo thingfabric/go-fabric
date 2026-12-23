@@ -85,3 +85,14 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … line beyond end of file | 0 |
 | **Chip hard errors** | 23 |
 | **Chip drift** | 110 |
+
+## Where the cited ranges start
+
+Citations and bare line parts of all trees whose first line is none of the code or text they mean; listed in edges.json.
+
+| Starts on | Count |
+|---|---|
+| closing bracket | 240 |
+| end of a comment | 64 |
+| empty line | 442 |
+| **References that start behind something** | 746 |

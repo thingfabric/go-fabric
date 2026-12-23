@@ -31,7 +31,7 @@ import (
 // (postAction ×2, getAction ×2, clearDiagnostics) — package doc, ADR 0027
 // decision 4.
 
-// stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:43-49).
+// stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:44-49).
 type stubRequest struct {
 	method, path, url, contentType, body string
 	hasBody                              bool

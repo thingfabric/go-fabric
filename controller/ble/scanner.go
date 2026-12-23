@@ -23,7 +23,7 @@ import (
 )
 
 // Timing of the scanner. Mirrors matter.js
-// packages/protocol/src/common/BleScanner.ts:92-115 (STALE_ENTRY_AGE,
+// packages/protocol/src/common/BleScanner.ts:93-115 (STALE_ENTRY_AGE,
 // RECORD_MAX_AGE) and the default discovery timeout of
 // findCommissionableDevices (:543-546) at effbe2151.
 const (

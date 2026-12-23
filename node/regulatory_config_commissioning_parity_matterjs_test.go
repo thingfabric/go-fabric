@@ -16,7 +16,7 @@
 // not asserted: the Go device drops SetRegulatoryConfig's CountryCode on
 // decode (bridge/fields_reader.go decodeSetRegulatoryConfigRequest, a
 // deliberate revert after an Apple Home regression), where matter.js writes
-// it to BasicInformation.Location (GeneralCommissioningServer.ts:146-170,
+// it to BasicInformation.Location (GeneralCommissioningServer.ts:147-171,
 // 206-208) — a register candidate.
 package node_test
 

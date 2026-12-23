@@ -34,7 +34,7 @@ import (
 // with its sustained wildcard subscription (InProcessControllerAdapter.ts:
 // 3131-3168), and every "the DUT took in" claim reads the controller's own
 // image of the node — client.Node.Endpoints and Cluster.Value, matter.js's
-// clientEndpoints and clientAttribute (:1799-1834) — taken before any read,
+// clientEndpoints and clientAttribute (:1796-1831) — taken before any read,
 // because a read feeds that image too (TC-BR-4.test.ts:214-220).
 //
 // matter.js names the TH's endpoints by chip's bridge-app numbers

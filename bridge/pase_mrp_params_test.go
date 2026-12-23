@@ -96,7 +96,7 @@ func TestPaseAdapter_AbsentMRPParamsNil(t *testing.T) {
 
 // TestPaseAdapter_EmitsResponderMRPParams verifies the bridge advertises
 // its ResponderSessionParams (PBKDFParamResponse tag 5) when configured.
-// Mirrors matter.js PaseServer.ts:151.
+// Mirrors matter.js PaseServer.ts:158.
 func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(PaseConfig{
@@ -131,7 +131,7 @@ func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 // TestBridge_SingleActivePASE verifies the single-active-PASE claim:
 // while one exchange holds the slot a different exchange is refused, the
 // same exchange re-claims (retransmit), release frees it, and an expired
-// claim is reclaimable. Mirrors matter.js PaseServer.ts:80-86.
+// claim is reclaimable. Mirrors matter.js PaseServer.ts:82-88.
 func TestBridge_SingleActivePASE(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

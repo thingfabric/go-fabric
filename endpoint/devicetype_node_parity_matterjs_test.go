@@ -154,7 +154,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, lock))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:342-354: a feature term disallows in a
+	// validation/DeviceTypeConformanceTest.ts:343-354: a feature term disallows in a
 	// conjunction with a condition, not in a disjunction.
 	t.Run("disallows by a feature term whatever condition it is combined with", func(t *testing.T) {
 		t.Parallel()
@@ -185,7 +185,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:388-399 with ownConformanceModel("O")
-	// (:212-246): OnOff's own definition marks DF, Pending and Pend
+	// (:214-246): OnOff's own definition marks DF, Pending and Pend
 	// optional, not provisional, so OnOffLight's M stands.
 	t.Run("reports a mandatory element its own definition marks optional but not provisional as missing", func(t *testing.T) {
 		t.Parallel()
@@ -246,7 +246,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify, clOnOff})))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:453-460: switchWithoutOnOffClient (:103).
+	// validation/DeviceTypeConformanceTest.ts:453-460: switchWithoutOnOffClient (:108).
 	t.Run("reports a mandatory client cluster missing from the client list", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()

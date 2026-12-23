@@ -56,6 +56,7 @@ type chipSummary struct {
 	hard                               []chipHard
 	hardByKind                         map[string]int
 	drift                              []driftEntry
+	edges                              []edgeEntry // the references of [edgeOf]
 }
 
 // chipIndex is connectedhomeip's tree at one commit, for resolution.
@@ -287,6 +288,9 @@ func (sum *chipSummary) checkLines(t tree, m *mention, resolved, rule string) er
 	}
 	if r.drift != nil {
 		sum.drift = append(sum.drift, *r.drift)
+	}
+	if r.edge != "" {
+		sum.edges = append(sum.edges, edgeEntry{File: m.File, Line: m.Line, Citation: m.Text, Resolved: resolved, Starts: r.edge})
 	}
 	return nil
 }

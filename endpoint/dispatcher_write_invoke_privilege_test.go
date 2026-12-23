@@ -506,7 +506,7 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 // endpoint 0, so the write must land on endpoint 0 and be silently skipped
 // on the bridged endpoint — a wildcard path discloses only authorized
 // locations. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:333-352
 // (#writeAttributeForWildcard authorizes each resolved attribute at its own
 // location and returns without a status on denial).
 func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *testing.T) {

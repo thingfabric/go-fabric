@@ -34,8 +34,8 @@ func (c *raceClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 }
 
 // TestTickHoldsAt0xFFFF reaches the hold branches of both ticks
-// (OnOffServer.ts:240-244, :313-317), which a write to 0xFFFF pre-empts
-// by stopping the timer at once (:71-84): a tick that still finds the
+// (OnOffServer.ts:241-245, :311-315), which a write to 0xFFFF pre-empts
+// by stopping the timer at once (:72-85): a tick that still finds the
 // hold value stops its timer and changes nothing.
 func TestTickHoldsAt0xFFFF(t *testing.T) {
 	t.Parallel()
@@ -87,8 +87,8 @@ func timedOffReq(onTime uint16) any {
 }
 
 // TestDelayedSceneApplyStaleRun: a delayed scene apply whose timer was
-// already due as a change of OnOff dropped it (OnOffServer.ts:62,
-// :291-297) changes nothing when it runs.
+// already due as a change of OnOff dropped it (OnOffServer.ts:63,
+// :292-296) changes nothing when it runs.
 func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	t.Parallel()
 	rc := newRaceClock()

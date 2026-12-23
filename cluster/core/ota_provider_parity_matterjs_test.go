@@ -52,12 +52,12 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderConstants: the server's numbers are
-// OtaSoftwareUpdateProviderServer.ts's — the 32-byte token (:53), the
-// day-long DelayedActionTime cap (:51), Busy for two minutes while an
-// update runs (:218, :235) and five when BDX cannot be enabled (:304), the
-// 120-second consent retry (:248), the two-minute Discontinue (:435), the
-// five-minute transfer idle timeout (:296) and OTA_PROGRESS_TIMEOUT
-// (OtaProgress.ts:15, 15 minutes).
+// OtaSoftwareUpdateProviderServer.ts's — the 32-byte token (:42), the
+// day-long DelayedActionTime cap (:40), Busy for two minutes while an
+// update runs (:193) and five when BDX cannot be enabled (:271), the
+// 120-second consent retry (:206), the two-minute Discontinue (:363), the
+// five-minute transfer idle timeout (:262) and OTA_PROGRESS_TIMEOUT
+// (OtaProgress.ts:14, 15 minutes).
 func TestParityMatterJS_OTAProviderConstants(t *testing.T) {
 	t.Parallel()
 	for name, got := range map[string][2]time.Duration{

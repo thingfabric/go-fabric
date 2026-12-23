@@ -69,7 +69,7 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 // TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict verifies
 // that installing a second NOC for the same (FabricID, RootPublicKey)
 // pair is rejected with NodeOperationalCertStatusFabricConflict, even from a fresh
-// FailSafe/CSR cycle. Mirrors matter.js FailsafeContext.ts:244-248
+// FailSafe/CSR cycle. Mirrors matter.js FailsafeContext.ts:247-251
 // (globalId hash over fabricId + root public key) and chip's
 // pre-AddFabric duplicate check.
 func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {

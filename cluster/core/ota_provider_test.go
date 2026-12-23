@@ -496,7 +496,7 @@ func (admitAllManager) AdmitQuery(context.Context, OTAPeer, datatype.SessionID, 
 
 // TestOTAProvider_BDXNotEnabled: BDX already enabled for the peer with
 // another configuration while a transfer runs is Busy for five minutes
-// (OtaSoftwareUpdateProviderServer.ts:264-272 at effbe2151). The admission is bypassed: ending the
+// (OtaSoftwareUpdateProviderServer.ts:265-272 at effbe2151). The admission is bypassed: ending the
 // attempts to pass it would release their registration and cancel the
 // transfer (OtaSoftwareUpdateProviderServer.ts:300-303).
 func TestOTAProvider_BDXNotEnabled(t *testing.T) {

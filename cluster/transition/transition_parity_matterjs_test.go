@@ -282,7 +282,7 @@ func TestCancelReportsZero(t *testing.T) {
 		}
 		// A cancel without names reports every configured property's value
 		// at its conclusion, also with nothing running (Transitions.ts
-		// cancel :549-551, conclusion :190-196 at effbe2151).
+		// cancel :550-551, conclusion :190-196 at effbe2151).
 		if !slices.Equal(a.settled, []datatype.AttributeID{attrLevel, attrLevel}) {
 			t.Errorf("settled %v, want [level level]: a stop flushes the quieter report", a.settled)
 		}
