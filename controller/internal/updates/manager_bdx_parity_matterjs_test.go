@@ -30,6 +30,8 @@ import (
 
 // fakeTransfer is the cases' { peerAddress, transferredBytes, dataLength }.
 type fakeTransfer struct {
+	restartedTransfer // its peer and last activity
+
 	mu          sync.Mutex
 	transferred uint64
 	length      *uint64

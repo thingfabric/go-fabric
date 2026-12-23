@@ -234,7 +234,7 @@ func (m *Manager) QueryUpdates(ctx context.Context, only *client.Node, includeSt
 
 // queryUpdatesAndReport is QueryUpdates.
 func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
-	out, ran, failed := m.deps.queryProducts(ctx, only, includeStored)
+	out, ran, failed := m.queryUpdates(ctx, only, includeStored)
 	if ran {
 		ev := softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateCheckFinished, Updates: slices.Clone(out), Err: failed}
 		if only != nil {
@@ -257,21 +257,15 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 	}
 	var order []string
 	groups := map[string]*group{}
-	nodes := m.cfg.Registry.Nodes()
+	nodes := m.deps.updatable(only)
 	if only == nil {
 		m.forgetGone()
 	}
-	for _, n := range nodes {
+	for _, d := range nodes {
 		if m.suppressed() {
 			return nil, false, nil
 		}
-		if only != nil && n != only {
-			continue
-		}
-		d, ok := m.preparePeerForUpdate(n)
-		if !ok {
-			continue
-		}
+		m.observe(d)
 		k := strconv.Itoa(int(d.vendorID)) + "-" + strconv.Itoa(int(d.productID)) + "-" + strconv.FormatUint(uint64(d.softwareVersion), 10)
 		g := groups[k]
 		if g == nil {
