@@ -949,7 +949,7 @@ func TestBtpSessionNothingWrittenAfterCloseDuringStandaloneAck(t *testing.T) {
 		t.Fatalf("writes %d", rec.len())
 	}
 	c.mu.Lock()
-	running := c.ackReceiveTimer.running
+	running := c.ackReceived.running()
 	c.mu.Unlock()
 	if running {
 		t.Fatal("ack timer still running")

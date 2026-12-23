@@ -47,7 +47,7 @@ func TestSession_RepeatedAckIsRefused(t *testing.T) {
 	}))
 	s := conn.Session()
 	s.mu.Lock()
-	active := s.active
+	active := s.state == sessionOpen
 	s.mu.Unlock()
 	if active {
 		t.Fatal("the session is still active after a repeated ack number")
