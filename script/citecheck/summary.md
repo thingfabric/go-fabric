@@ -6,8 +6,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15054 |
-| Go files citing | 2174 |
+| Citations | 15047 |
+| Go files citing | 2173 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3841 |
 | Resolved: unique suffix | 353 |
 | Resolved: unique basename | 10853 |
@@ -16,7 +16,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 619 |
 | Drift-checked (the sentence names a name the file contains) | 6551 |
 | Hard-checked only | 8496 |
-| **Hard errors** | 7 |
+| **Hard errors** | 0 |
 | **Drift** | 124 |
 
 ## Off the pin, by commit
@@ -97,17 +97,3 @@ Citations and bare line parts of all trees whose first line is none of the code 
 | end of a comment | 0 |
 | empty line | 0 |
 | **References that start behind something** | 0 |
-
-## Hard errors
-
-| Kind | Count |
-|---|---|
-| file not found | 7 |
-
-- `script/headercheck/ledger_test.go:216: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:217: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:218: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:219: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:220: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:221: X.ts:1-9: file not found`
-- `script/headercheck/ledger_test.go:222: X.ts:1-9: file not found`

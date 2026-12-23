@@ -265,7 +265,7 @@ cluster/spec/ids.go	matter.js	packages/types/src/datatype/EventId.ts	20-29	porti
 cluster/spec/ids.go	matter.js	packages/types/src/datatype/ManufacturerExtensibleIdentifier.ts	29-52	portion	the statements of the lines
 cluster/spec/jointfabricadministrator/server_gen.go	connectedhomeip	src/app/server/JointFabricAdministrator.h	34-40	portion	the names of the operations, from script/clustergen/ports_jointfabric.go
 cluster/spec/jointfabricadministrator/server_gen.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h	66-67	portion	the names of the operations, from script/clustergen/ports_jointfabric.go
-cluster/spec/jointfabricdatastore/server_gen.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444, 452-586	portion	the names of the operations and setters, from script/clustergen/hosts_jointfabric.go and script/clustergen/ports_jointfabric.go
+cluster/spec/jointfabricdatastore/server_gen.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444, 320-440, 452-586	portion	the names of the operations and setters, from script/clustergen/hosts_jointfabric.go and script/clustergen/ports_jointfabric.go
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Access.ts	33-38, 40-46, 304-324, 329-344	portion	the statements of the lines
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Constraint.ts	47-61	portion	the statements of the lines
 cluster/spec/model.go	matter.js	packages/model/src/aspects/Quality.ts	250-262	portion	the statements of the lines
@@ -705,7 +705,6 @@ cluster/spec/deviceenergymanagement/server_gen.go	connectedhomeip	examples/energ
 cluster/spec/microwaveovencontrol/server_gen.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h	36-39	portion	the statements of the lines
 cluster/spec/microwaveovencontrol/server_gen.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/AppDelegate.h	51-61	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444, 320-440	portion	the statements of the lines
-cluster/spec/jointfabricdatastore/server_gen.go	connectedhomeip	src/app/server/JointFabricDatastore.h	320-440	portion	the statements of the lines
 secure/attestation/testpaa.go	connectedhomeip	src/credentials/tests/CHIPAttCert_test_vectors.cpp	3350-3367, 3480-3497	portion	the statements of the lines
 secure/attestation/testpaa.go	connectedhomeip	src/credentials/attestation_verifier/TestPAAStore.cpp	25-93	portion	the statements of the lines
 secure/sigma/protocol.go	matter.js	packages/protocol/src/session/SessionManager.ts	85-93	portion	the statements of the lines

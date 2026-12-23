@@ -213,13 +213,13 @@ func TestLedgerStates(t *testing.T) {
 func TestHalfRead(t *testing.T) {
 	t.Parallel()
 	for reason, half := range map[string]bool{
-		"X.ts:1-9; load and store not compared":                               true,
-		"X.ts:1-9; the table was never read":                                  true,
-		"X.ts:1-9; not yet been read, the rest is own":                        true,
-		"X.ts:1-9, the table unread":                                          true,
-		"X.ts:1-9: the names are the protocol's, read whole":                  false,
-		"X.ts:1-9: the steps do not follow it":                                false,
-		"X.ts:1-9: a value that cannot be read is an error there, a nil here": false,
+		"lines 1-9; load and store not compared":                               true,
+		"lines 1-9; the table was never read":                                  true,
+		"lines 1-9; not yet been read, the rest is own":                        true,
+		"lines 1-9, the table unread":                                          true,
+		"lines 1-9: the names are the protocol's, read whole":                  false,
+		"lines 1-9: the steps do not follow it":                                false,
+		"lines 1-9: a value that cannot be read is an error there, a nil here": false,
 	} {
 		for _, file := range []string{fileheader.ReadsFile, fileheader.DecidedFile, fileheader.ComparedFile} {
 			root := t.TempDir()

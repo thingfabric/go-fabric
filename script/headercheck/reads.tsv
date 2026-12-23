@@ -1790,13 +1790,13 @@ internal/caseauth/caseauth.go	a1ab095efd9b	mirrors behaviour	connectedhomeip	src
 internal/changetx/tx.go	54daf4757dbb	mirrors behaviour	matter.js	packages/node/src/endpoint/Endpoint.ts	whole	-
 internal/chipdm/acknowledged.go	43bad7d2c5d4	mirrors behaviour	matter.js	support/codegen/src/chipdm/by-design.ts	whole	-
 internal/chipdm/chipxml.go	9bdc292b83ca	parallel structure	matter.js	support/codegen/src/chipdm/load-data-model.ts	whole	-
-internal/chipdm/compare.go	b0efbb154fb6	parallel structure	matter.js	support/codegen/src/chipdm/compare.ts	whole	-
+internal/chipdm/compare.go	db749ad2e409	parallel structure	matter.js	support/codegen/src/chipdm/compare.ts	whole	-
 internal/chipdm/conf.go	1704956c11f9	parallel structure	matter.js	packages/model/src/aspects/Conformance.ts	whole	-
 internal/chipdm/conformance_parity_matterjs_test.go	b6069aacc3a0	ported test	matter.js	packages/model/test/aspects/ConformanceTest.ts	passages	-
 internal/chipdm/levels.go	6ff9769c84d5	own	-	-	whole	-
-internal/chipdm/levels_acknowledged.go	4a7b49416971	own	-	-	whole	-
+internal/chipdm/levels_acknowledged.go	0c431016284d	own	-	-	whole	-
 internal/chipdm/model.go	ff1a79997f11	mirrors behaviour	matter.js	support/codegen/src/chipdm/data-model.ts	whole	-
-internal/chipdm/report.go	90d6b8f40ec1	own	-	-	whole	-
+internal/chipdm/report.go	7d0db1fc4a6d	own	-	-	whole	-
 internal/chipdm/snapshot.go	ecc2ab6874fc	own	-	-	whole	-
 internal/chipdm/source.go	18520f9981a1	own	-	-	whole	-
 internal/chiptool/accessory_test.go	6b8e3c6e5c93	mirrors behaviour	matter.js	packages/testing/src/chip/accessory-server.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
