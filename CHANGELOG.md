@@ -51,6 +51,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `controller/dcl`: `InstalledRevocation` reports bytes, as `CertificateStore.IsRevoked` takes them: `Serials` is `[][]byte` and `Issuer`, the DER of the Name, replaces the hex string `IssuerDN`; nil is an entry without an issuer name, empty one with a blank name. Migration: `hex.EncodeToString` where the text is needed.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.
