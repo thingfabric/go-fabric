@@ -48,6 +48,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `diagreport`: the pairing code `thread-isolated-partition` (`CodeThreadIsolatedPartition`, responsibility environment shared with user, stated as likely): a failed reconnect (step 18.1) whose probe read the device as Thread `Leader` with no routable address — a partition of its own, typically from a stale dataset — is no longer `operational-not-discovered` or `operational-no-response`; its steps are `thread-dataset` and `compare-dataset` (#831).
 - `diagreport.StepData.Reconnect` (`reconnect`, a `ReconnectState`: Thread role, channel, connected, routable and mesh-local address counts), and `commissioner.StepData.Reconnect` with `commissioner.ReconnectState`: the reconnect probe's last reading as data beside its sentence `ReconnectProbe` (#831).
 - `diagreport.StepData` and `commissioner.StepData`: `DatasetChannel`, `ScanExtPANIDMatched` and `ScanChannels` (`dataset_channel`, `scan_ext_pan_id_matched`, `scan_channels`) — the Thread scan (step 16.3) compared with the dataset by Extended PAN ID and channel, beside the comparison by network name. The dataset's network found on another channel is a hint (`network found on channel 25, dataset says 11`), as is a network of the dataset's name with another Extended PAN ID: logged, named in a network step's failure and in the diagnosis's evidence (#831).
+- `cluster/specserver`: `Events.Endpoint`, the endpoint a self-held server is mounted on.
 
 ### Changed
 
