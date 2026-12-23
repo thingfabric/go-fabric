@@ -55,14 +55,27 @@ func nameCount(t *testing.T, n *Names) (count int) {
 // address included.
 func deviceCount(t *testing.T, s *Scanner) (count int) {
 	t.Helper()
-	inTurn(t, s.names, func() { count = s.cache.len() })
+	inTurn(t, s.names, func() { count = len(s.devices()) })
 	return count
 }
 
 // speculativeCount is how many pointed-to instances the scanner asks for.
 func speculativeCount(t *testing.T, s *Scanner) (count int) {
 	t.Helper()
-	inTurn(t, s.names, func() { count = s.speculative.len() })
+	inTurn(t, s.names, func() { count = s.asking })
+	return count
+}
+
+// pendingCount is how many instances wait for a TXT that makes them a device.
+func pendingCount(t *testing.T, s *Scanner) (count int) {
+	t.Helper()
+	inTurn(t, s.names, func() {
+		for _, in := range s.instances.values() {
+			if in.service != nil && in.device == nil {
+				count++
+			}
+		}
+	})
 	return count
 }
 

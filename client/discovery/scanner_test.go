@@ -6,6 +6,7 @@ package discovery
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -162,12 +163,9 @@ func TestScanner_FollowsPointersSpeculatively(t *testing.T) {
 	if speculativeCount(t, s) != 0 {
 		t.Error("a discovered instance leaves the speculative set")
 	}
-	devices := deviceCount(t, s)
-	inTurn(t, n, func() {
-		if devices != 0 || len(s.pending) != 1 {
-			t.Error("without TXT the instance waits")
-		}
-	})
+	if deviceCount(t, s) != 0 || pendingCount(t, s) != 1 {
+		t.Error("without TXT the instance waits")
+	}
 	// The TXT: cached, but no address yet, so A/AAAA is asked for.
 	conn.reset()
 	inject(t, conn, 0, []dns.RR{txtRR(cQ, 4500, true, "D=100", "CM=1")})
@@ -201,16 +199,14 @@ func TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache(t *testing.T) {
 	if got := s.Discovered(AnyCommissionable()); len(got) != 1 || got[0].InstanceID != cInst {
 		t.Fatalf("discovered = %+v", got)
 	}
-	inTurn(t, n, func() {
-		// The invalid instance waits for a valid TXT with one Service and
-		// one observer. matter.js's search re-runs #onDiscovered over every
-		// discovered name (CommissionableMdnsScanner.ts:173-175) and opens a
-		// further pair each time (:344-376), which it never releases —
-		// by_design BD-Matter-ScannerPendingObserverOnce guards that here.
-		if len(s.pending) != 1 {
-			t.Errorf("pending = %d, want 1", len(s.pending))
-		}
-	})
+	// The invalid instance waits for a valid TXT with one Service and one
+	// observer. matter.js's search re-runs #onDiscovered over every discovered
+	// name (CommissionableMdnsScanner.ts:173-175) and opens a further pair each
+	// time (:344-376), which it never releases — by_design
+	// BD-Matter-ScannerPendingObserverOnce guards that here.
+	if got := pendingCount(t, s); got != 1 {
+		t.Errorf("pending = %d, want 1", got)
+	}
 	// The node goes away (goodbyes); its cached device goes with its name.
 	inject(t, conn, 0, nil, srvRR(cQ, cHost, 5540, 0, false), txtRR(cQ, 0, false, "D=3840", "CM=1", "VP=65521+32769", "DT=257", "DN=Lamp", "SII=500", "SAI=300", "PH=33"),
 		srvRR("BAD._matterc._udp.local", cHost, 5540, 0, false), txtRR("BAD._matterc._udp.local", 0, false, "D=0abc", "CM=1", "VP=65521+32769", "DT=257", "DN=Lamp", "SII=500", "SAI=300", "PH=33"))
@@ -218,12 +214,9 @@ func TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache(t *testing.T) {
 		clk.advance(n, 2*time.Second)
 		return len(s.Discovered(AnyCommissionable())) == 0
 	})
-	devices := deviceCount(t, s)
-	inTurn(t, n, func() {
-		if devices != 0 || len(s.pending) != 0 {
-			t.Errorf("cache = %d pending = %d", devices, len(s.pending))
-		}
-	})
+	if devices, pending := deviceCount(t, s), pendingCount(t, s); devices != 0 || pending != 0 {
+		t.Errorf("cache = %d pending = %d", devices, pending)
+	}
 }
 
 func TestScanner_CachedWithoutAddressIsSolicitedOnSearch(t *testing.T) {
@@ -333,4 +326,51 @@ func cancelledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	return ctx
+}
+
+// TestScanner_InstancesInTheirStates: an instance a pointer names is asked for,
+// one without the TXT that makes it a device waits, and may do both; devices are
+// met in the order they became devices, whichever was pointed to first; an
+// instance that says goodbye is no device any more while the question for it
+// stays; Close leaves none of them, nor a name in the cache.
+func TestScanner_InstancesInTheirStates(t *testing.T) {
+	t.Parallel()
+	const first, second = "FIRST._matterc._udp.local", "SECOND._matterc._udp.local"
+	n, _, clk := testNames(t)
+	s := NewScanner(n)
+	count := func(step string, asked, waiting, devices int) {
+		t.Helper()
+		if a, w, d := speculativeCount(t, s), pendingCount(t, s), deviceCount(t, s); a != asked || w != waiting || d != devices {
+			t.Fatalf("%s: %d asked for, %d waiting, %d devices, want %d, %d, %d", step, a, w, d, asked, waiting, devices)
+		}
+	}
+	records := func(name string, ttl uint32) []dns.RR {
+		return []dns.RR{srvRR(name, cHost, 5540, ttl, true), txtRR(name, ttl, true, "D=100", "CM=1")}
+	}
+	deliver(t, n, 0, []dns.RR{srvRR(first, cHost, 5540, 4500, true), aaaaRR(cHost, "fd00::10", 4500, true)})
+	count("the first without its TXT", 0, 1, 0)
+	deliver(t, n, 0, []dns.RR{ptrRR("_matterc._udp.local", first, 4500), ptrRR("_matterc._udp.local", second, 4500)})
+	count("both pointed to", 2, 1, 0)
+	deliver(t, n, 0, records(second, 4500))
+	count("the second a device", 1, 1, 1)
+	deliver(t, n, 0, append(records(first, 4500), aaaaRR(cHost, "fd00::10", 4500, true)))
+	count("both devices", 1, 0, 2)
+	devices := s.Discovered(AnyCommissionable())
+	ids := make([]string, 0, len(devices))
+	for _, d := range devices {
+		ids = append(ids, d.InstanceID)
+	}
+	if !slices.Equal(ids, []string{"SECOND", "FIRST"}) {
+		t.Fatalf("met %q, want the second, which was a device first", ids)
+	}
+	deliver(t, n, 0, records(first, 0))
+	clk.advance(n, 2*time.Second)
+	count("the first gone", 1, 0, 1)
+	s.Close()
+	count("closed", 0, 0, 0)
+	deliver(t, n, 0, append(records(second, 0), ptrRR("_matterc._udp.local", first, 0), ptrRR("_matterc._udp.local", second, 0), aaaaRR(cHost, "fd00::10", 0, true)))
+	clk.advance(n, 2*time.Second)
+	if got := nameCount(t, n); got != 0 {
+		t.Fatalf("%d names kept after Close", got)
+	}
 }
