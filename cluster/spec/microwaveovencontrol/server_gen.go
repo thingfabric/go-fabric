@@ -244,7 +244,8 @@ func (s *Server) HandleAddMoreTime(fn func(ctx context.Context, req AddMoreTimeR
 // MicrowaveOvenMode, the last two carry out a command; an error
 // wrapping an IM status answers it, any other FAILURE
 // (cluster/appliance). Its methods are those of connectedhomeip's
-// IntegrationDelegate.h and AppDelegate.h.
+// src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h
+// and src/app/clusters/microwave-oven-control-server/AppDelegate.h.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends

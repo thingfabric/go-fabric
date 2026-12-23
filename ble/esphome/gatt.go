@@ -18,7 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
 )
 
-// The bounds of the GATT operations.
+// The bounds of the GATT operations. The teardown is bounded as matter.js
+// bounds it on noble, BLE_DISCONNECT_TIMEOUT
+// (packages/nodejs-ble/src/NobleBleChannel.ts:38).
 const (
 	// bleTimeout is the attribute protocol's own transaction timeout
 	// (Bluetooth Core, Vol 3, Part F, §3.3.3): a read or a write without an
@@ -26,9 +28,7 @@ const (
 	// bounds the connect, the services and the notify registration too,
 	// which the proxy answers itself and sooner.
 	bleTimeout = 30 * time.Second
-	// disconnectTimeout bounds the teardown, as matter.js bounds it on noble,
-	// BLE_DISCONNECT_TIMEOUT
-	// (packages/nodejs-ble/src/NobleBleChannel.ts:38).
+	// disconnectTimeout is how long a disconnect may go unanswered.
 	disconnectTimeout = 5 * time.Second
 )
 

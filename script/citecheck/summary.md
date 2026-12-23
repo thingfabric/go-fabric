@@ -14,10 +14,10 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked at their own `at <sha>`, the pin | 7193 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 619 |
-| Drift-checked (the sentence names a name the file contains) | 6542 |
-| Hard-checked only | 8495 |
+| Drift-checked (the sentence names a name the file contains) | 6541 |
+| Hard-checked only | 8496 |
 | **Hard errors** | 0 |
-| **Drift** | 125 |
+| **Drift** | 124 |
 
 ## Off the pin, by commit
 
@@ -74,17 +74,17 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
 | Not checked: naming another chip commit | 20 |
 | Checked at the harness commit | 4185 |
-| … resolved: exact path | 1067 |
+| … resolved: exact path | 1071 |
 | … resolved: unique suffix | 95 |
-| … resolved: unique basename | 2820 |
+| … resolved: unique basename | 2818 |
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 183 |
-| … naming no line (resolution only) | 588 |
+| … naming no line (resolution only) | 590 |
 | … drift-checked (the sentence names a name the file contains) | 1861 |
 | … file not found | 11 |
-| … ambiguous | 9 |
+| … ambiguous | 7 |
 | … line beyond end of file | 0 |
-| **Chip hard errors** | 20 |
+| **Chip hard errors** | 18 |
 | **Chip drift** | 107 |
 
 ## Where the cited ranges start

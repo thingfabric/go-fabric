@@ -251,8 +251,8 @@ func f() {
 // lines show, and one that gains a name lowers the count in the same commit.
 const (
 	citecheckConstructRatchet    = 0
-	citecheckNamesNothingInCode  = 5731
-	citecheckNamesNothingInTests = 3520
+	citecheckNamesNothingInCode  = 5728
+	citecheckNamesNothingInTests = 3517
 	citecheckNamesNothingInDocs  = 768
 )
 

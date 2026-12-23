@@ -1,11 +1,16 @@
 # path	source	source file	hash of the words	reason
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/all-clusters-app/nxp/common/main/AppTask.cpp	8d2874c98977c977	a copyright notice, reproduced as its licence asks
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/all-devices-app/all-devices-common/binding-handler/TESTING.md	aff77fbb0e7a329d	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/evse-app/linux/README.md	179f67c22e4ae3b8	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md	2cab11c8f5e27f0b	the path of a file the notice names
+THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md	2d12824e6ecd8312	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	79e2c0e760e484d0	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
+THIRD-PARTY-NOTICES.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	112ad0d71e06cc54	the path of a file the notice names
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	examples/java-matter-controller/.gn	b5ed803abe0aa28c	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
