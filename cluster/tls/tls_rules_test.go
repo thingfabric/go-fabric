@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Copyright 2025 Matter Authors, Apache-2.0.
 
-// The rules of the TLS servers no chip case reaches, each against
-// connectedhomeip's TLSCertificateManagementCluster.cpp,
+// Rules of the TLS servers beside the ported cases of chip's unit tests,
+// each against connectedhomeip's TLSCertificateManagementCluster.cpp,
 // TLSClientManagementCluster.cpp or the example delegates.
 package tls_test
 

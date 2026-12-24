@@ -82,11 +82,10 @@ func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 }
 
 // TestWritesThroughTheDefinition pins what the definition answers ahead of
-// the server's rules, and what the migration fixed: LocalTemperatureCalibration
-// ("RW VM", plain state in matter.js) is writable; FanOnly is a SystemMode a
-// heating-only thermostat accepts; SystemMode Auto needs AUTO; a setpoint of
-// an absent feature is UNSUPPORTED_ATTRIBUTE; SetpointRaiseLower takes the
-// generated request.
+// the server's rules: LocalTemperatureCalibration ("RW VM", plain state in
+// matter.js) is writable; FanOnly is a SystemMode a heating-only thermostat
+// accepts; SystemMode Auto needs AUTO; a setpoint of an absent feature is
+// UNSUPPORTED_ATTRIBUTE; SetpointRaiseLower takes the generated request.
 func TestWritesThroughTheDefinition(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

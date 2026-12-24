@@ -93,8 +93,7 @@ func TestAppCodecNullAttributeRoundTrip(t *testing.T) {
 }
 
 // TestAppCodecOctetsListAndEmptyAnyList: a list of octet strings is a TLV
-// array of them, and an empty []any an empty array, as the bridge's writer
-// wrote both before it handed them to this one; a non-empty []any is
+// array of them, and an empty []any an empty array; a non-empty []any is
 // unencodable (TestAppCodecUnencodableValue).
 func TestAppCodecOctetsListAndEmptyAnyList(t *testing.T) {
 	for name, tc := range map[string]struct {

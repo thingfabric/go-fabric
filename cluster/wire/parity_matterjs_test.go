@@ -14,10 +14,9 @@ import (
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
-// matter.js's MatterDefinition is the wire-level reference. The wire
-// package implements Switch / GenericSwitch / AdministratorCommissioning
-// cluster servers; we pin every cluster ID + revision
-// against matter.js HEAD here so a stale revision does not pass review.
+// The cases compare the cluster revisions of the generated definitions
+// with the embedded matter.js extract (parity/schema.json), so a stale
+// revision does not pass review.
 
 type matterCluster struct {
 	ID       uint32 `json:"id"`
@@ -33,7 +32,7 @@ func loadMatterSchemaT(t *testing.T) *matterSchema {
 	t.Helper()
 	var s matterSchema
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal embedded matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal embedded parity/schema.json: %v", err)
 	}
 	return &s
 }
@@ -47,15 +46,12 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 	return matterCluster{}, false
 }
 
-// TestParityMatterJS_WireClusterRevisions asserts every wire-package
-// cluster server pins the same revision matter.js HEAD ships.
+// TestParityMatterJS_WireClusterRevisions holds the revisions of the
+// AdministratorCommissioning and ScenesManagement definitions to the ones
+// of the embedded matter.js extract. Both servers are cluster/core's.
 //
-// The Schedules cluster (0x0024) is intentionally not in the list:
-// matter.js does not define it (verified against @matter/model 0.16.11),
-// and exposing it makes Apple Home's HAP
-// service mapper reject the endpoint. The Schedules code stays in
-// the package for revival once the Matter spec ships a canonical
-// schedule cluster — but the bridge no longer attaches the server.
+// Cluster 0x0024 (Schedules) is not in the list: matter.js does not define
+// it (TestParityMatterJS_SchedulesClusterIsNotShipped).
 func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
@@ -64,13 +60,10 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 		name         string
 		codeRevision uint16
 	}{
-		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision}, // the server is cluster/core's ScenesManagement (0x0062) is mandatory on
-		// every OnOff device type; its server is cluster/core's, over the generated
-		// definition, whose revision is pinned here so a matter.js HEAD
-		// bump is caught on the next schema regeneration run. (The wire
-		// stubs for Groups and ScenesManagement were removed; the real
-		// servers live in cluster/core.)
-		// matter.js packages/model/src/standard/elements/scenes-management.element.ts
+		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision},
+		// ScenesManagement (0x0062) is mandatory on the lights, the plug-in
+		// units and the mounted load controls: matter.js
+		// packages/model/src/standard/elements/scenes-management.element.ts
 		{uint32(scenesdef.ClusterID), "ScenesManagement", scenesdef.Revision},
 	}
 	for _, c := range cases {
@@ -89,17 +82,15 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_SchedulesClusterIsNotShipped guards the decision
-// to remove the Schedules cluster (0x0024) from the bridge surface
-// (see [climate.Climate.MatterClusterServers]). matter.js does not
-// define a cluster with that ID; advertising it causes Apple Home
-// pair-abort. If matter.js ever ships a
-// Schedules cluster at 0x0024, this test fires so the bridge can
-// re-attach the server.
+// TestParityMatterJS_SchedulesClusterIsNotShipped: matter.js defines no
+// cluster 0x0024 (the draft Schedules cluster), and Apple Home rejects an
+// endpoint that advertises it (docs/matter-ecosystem-observations.md). The
+// test fails once the extract carries a cluster with that id, so that
+// serving it can be judged again.
 func TestParityMatterJS_SchedulesClusterIsNotShipped(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
-	// schedulesClusterID is the id the removed Schedules stub served.
+	// schedulesClusterID is the id of the draft Schedules cluster.
 	const schedulesClusterID datatype.ClusterID = 0x0024
 	if _, ok := clusterByID(schema, uint32(schedulesClusterID)); ok {
 		t.Errorf("matter.js HEAD now defines a cluster at 0x%04X — a Schedules server may be served again; update this test",

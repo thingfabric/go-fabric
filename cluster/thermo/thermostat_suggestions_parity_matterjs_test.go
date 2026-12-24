@@ -4,7 +4,8 @@
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatSuggestionsTest.ts
 // at effbe2151 (#4993): the commands, the unique ids, the
 // selection, the timer, time synchronisation, following, the manual
-// override, the setpoint hold, the suggestions of a removed preset,
+// override, also across a restart, the setpoint hold, the suggestions of a
+// removed preset, the startup with stored entries,
 // MaxThermostatSuggestions and the preset activation.
 //
 // matter.js runs a MockServerNode with SuggestionsServer
@@ -19,10 +20,9 @@
 // it is in effect, null once the thermostat follows again.
 //
 // The register entry (script/testparity/register.json) lists the cases
-// left out with their reasons: matter.js's transactions and rollbacks,
-// its retry back-off, the protected seams an application overrides
-// (selectThermostatSuggestion, handleSetActivePresetRequest,
-// hasSynchronizedTime) and the cases that need stored suggestions.
+// left out with their reasons, among them matter.js's transactions and
+// rollbacks, its retry back-off and the protected seams an application
+// overrides (selectThermostatSuggestion, handleSetActivePresetRequest).
 package thermo_test
 
 import (
@@ -1128,8 +1128,8 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// one an Add brings included: the server built with a stored
 			// entry follows it and arms the timer then. LocalTemperature has
 			// no part in the Go server's start (matter.js's
-			// externalMeasuredIndoorTemperature, LTNE, is the host's
-			// SetLocalTemperature here).
+			// externalMeasuredIndoorTemperature is the host's
+			// SetMeasuredTemperature here).
 			r := newRestartable(t)
 			c := r.online(func(cfg *thermo.ThermostatConfig) { r.store(cfg, r.stored(1, presetB)) })
 			c.wantCurrent(1)

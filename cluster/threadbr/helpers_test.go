@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/thread"
 )
 
-// The subject descriptors chip's ClusterTester sets
-// (src/app/server-cluster/testing/ClusterTester.h): a CASE session on
-// fabric 1, a PASE session, a group message.
+// The subjects of the cases: a CASE session on fabric 1, a PASE session, a
+// group message. chip's cases set theirs through ClusterTester's
+// SetSubjectDescriptor (ClusterTester.h:432).
 func caseCtx() context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1122})
 }

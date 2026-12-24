@@ -17,11 +17,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestServerMatchesTheGeneratedDefinition holds the server against
-// matter.js valve-configuration-and-control.element.ts for the one feature
-// selection it serves (none): the mandatory elements listed, nothing
-// disallowed, matter.js's privileges, UNSUPPORTED_WRITE on every read-only
-// attribute.
+// TestServerMatchesTheGeneratedDefinition holds the server without a
+// feature against matter.js valve-configuration-and-control.element.ts:
+// the mandatory elements listed, nothing disallowed, matter.js's
+// privileges, UNSUPPORTED_WRITE on every read-only attribute. The
+// selections with LVL and TS are
+// TestValveLevelServerMatchesTheGeneratedDefinition's.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	spectest.CheckServer(t, mustServer(valve.New(valve.Config{Source: fullyObservedHost()})), valvedef.Definition, 0)

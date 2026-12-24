@@ -171,7 +171,8 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 // rules of HandleOpenCommand
 // (ValveConfigurationAndControlCluster.cpp:312-341): an absent TargetLevel
 // opens to DefaultOpenLevel where served, else 100; a TargetLevel off the
-// LevelStep grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
+// LevelStep grid is CONSTRAINT_ERROR. Without LVL a TargetLevel is
+// refused, where chip ignores it (BD-chip-Valve-RulesInServer).
 func TestValveOpenLevelChip(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -204,7 +205,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 			t.Errorf("TargetLevel %d: %v", l, err)
 		}
 	}
-	// The wire payload's TargetLevel: "1 to 100"
+	// The wire payload's TargetLevel: a percent, "min 1"
 	// (valve-configuration-and-control.element.ts:62).
 	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != contract.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
@@ -279,11 +280,12 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 }
 
 // TestValveTimeSyncTakesTheNodesTime: a TS valve without a time leaves
-// AutoCloseTime null, as connectedhomeip's SetAutoCloseTime does while
-// the node's TimeSynchronization has no time
-// (ValveConfigurationAndControlCluster.cpp:391-400, valve-configuration-and-control-server/CodegenIntegration.cpp:
-// 46-58 at 043d5633); AttachMatterTime is its one input of the time, and
-// a nil attach changes nothing.
+// AutoCloseTime null, as connectedhomeip's SetAutoCloseTime
+// (ValveConfigurationAndControlCluster.cpp:391-413) does while the node's
+// TimeSynchronization has no time (IsValidUTCTime,
+// valve-configuration-and-control-server/CodegenIntegration.cpp:46-58 at
+// 043d5633); AttachMatterTime is its one input of the time, and a nil
+// attach changes nothing.
 func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -20,8 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The rules of ThreadBorderRouterManagementCluster.cpp at 043d5633 chip's
-// unit cases do not reach, one test per cited line.
+// Further rules of ThreadBorderRouterManagementCluster.cpp at 043d5633,
+// beside the ported cases of chip's unit tests.
 
 // ThreadBorderRouterManagementCluster.cpp:244, ThreadBorderRouterManagementCluster.cpp:274: a dataset chip's Init refuses (a TLV past the end) is
 // INVALID_COMMAND.
@@ -94,7 +94,8 @@ func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 }
 
 // A request whose exchange ended is not answered; its activation runs on
-// and holds the next one up (IsBusy, .h:191) until it completes, with its
+// and holds the next one up (IsBusy,
+// ThreadBorderRouterManagementCluster.h:191) until it completes, with its
 // breadcrumb.
 func TestManagementFinishesAnActivationWhoseExchangeEnded(t *testing.T) {
 	t.Parallel()
@@ -208,7 +209,7 @@ func TestManagementRefresh(t *testing.T) {
 }
 
 // Construction: a border router is required; one that serves no agent id
-// or no version is refused.
+// or an empty name is refused.
 func TestNewManagementRefusals(t *testing.T) {
 	t.Parallel()
 	if _, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {

@@ -305,8 +305,9 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	}
 }
 
-// TestInboundSystemModeTheSelectionCannotServe is logged and ignored: Cool
-// on a heating-only thermostat (SystemModeEnum Cool is "[COOL]").
+// TestInboundSystemModeTheSelectionCannotServe is refused and changes
+// nothing: Cool on a heating-only thermostat (SystemModeEnum Cool is
+// "[COOL]").
 func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()

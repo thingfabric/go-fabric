@@ -86,9 +86,9 @@ func (m *mockKeys) RemoveClientKey(_ context.Context, _ datatype.FabricIndex, cc
 	m.mu.Unlock()
 }
 
-// testCertificate is chip's GenerateTestCertificate: a
-// self-signed certificate valid from the CHIP epoch on, with a serial
-// that makes each one distinct.
+// testCertificate mirrors chip's GenerateTestCertificate: a self-signed
+// certificate valid from the second after the CHIP epoch on. The serial,
+// always 1 in chip's, makes each one distinct here.
 func testCertificate(tb testing.TB, serial int64) []byte {
 	tb.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
