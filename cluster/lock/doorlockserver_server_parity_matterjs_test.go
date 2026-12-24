@@ -304,8 +304,8 @@ func TestDoorLockServerParity(t *testing.T) {
 			t.Error("credential 1 stored")
 		}
 		// A peer's request is refused by the command's constraint ahead of
-		// the server (endpoint.TopologyDispatcher, as matter.js invokeCommand,
-		// ProtocolService.ts:664-687 at effbe2151): INVALID_COMMAND, the
+		// the server (endpoint.TopologyDispatcher, as matter.js's
+		// onValidationError, ProtocolService.ts:664-687 at effbe2151): INVALID_COMMAND, the
 		// command's stated refusal.
 		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("over the wire 0x%02X, want INVALID_COMMAND", se.Status)

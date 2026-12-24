@@ -176,8 +176,8 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
-			// A candidate without a mid: chip sends SDPMid null
-			// (SendICECandidatesCommand, webrtc-provider-manager.cpp:1394-1397).
+			// A candidate without a mid: chip sends SDPMid null (SetNull,
+			// webrtc-provider-manager.cpp:1394-1397).
 			{Candidate: "candidate:3"},
 		}
 		if err := p.IceCandidates(context.Background(), 5, in); err != nil {

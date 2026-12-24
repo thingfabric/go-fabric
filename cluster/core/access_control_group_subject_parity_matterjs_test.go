@@ -17,8 +17,8 @@ import (
 // #getIsdFromMessage: `isd.subjects.push(subject.id)`). matter.js
 // AccessControlServer refuses group id 0 with ConstraintError, and GroupId()
 // refuses a value beyond 0xFFFF; a Group Node ID (0xFFFF_FFFF_FFFF_xxxx)
-// is no group id. The validator used to accept only the Group Node ID
-// range, which left every Group entry a controller writes unwritable.
+// is no group id. A validator that took the Group Node ID range instead
+// would refuse every Group entry a controller writes.
 func TestAccessControlGroupSubjectsAreGroupIDs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

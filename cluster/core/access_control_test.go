@@ -1051,7 +1051,7 @@ func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 }
 
 // TestAccessControl_MatterReadFiltered_ACL_FabricZero separates the two
-// reads a FabricIndex of 0 used to stand for. A read with no request
+// reads without a FabricIndex. A read with no request
 // behind it (no fabric filter stamped) is a local actor's and sees the
 // entry whole; a request from a session that has no fabric yet owns no
 // entry — matter.js ListManager FabricFilteredListProxyHandler and

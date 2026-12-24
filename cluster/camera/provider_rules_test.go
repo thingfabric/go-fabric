@@ -223,7 +223,7 @@ func TestProvideOfferRules(t *testing.T) {
 		t.Fatalf("offer %+v", a)
 	}
 	// A re-offer keeps the id and takes the deprecated id as named
-	// (HandleProvideOffer, WebRTCTransportProviderCluster.cpp:990-1015); it
+	// (existingSession, WebRTCTransportProviderCluster.cpp:990-1015); it
 	// skips the privacy check, and for that id the stream check.
 	_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newOffer(func(r *wpdef.ProvideOfferRequest) {
 		r.WebRtcSessionId, r.StreamUsage, r.OriginatingEndpointId, r.VideoStreamId = spec.ValueOf(id), nil, nil, nv(2)

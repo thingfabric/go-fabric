@@ -68,7 +68,7 @@ func (m *reportingMover) Latch(context.Context, bool) error {
 // the mover returned. A MainState the drive reported stays (Stopped after
 // a fast motion or calibration, Error); a target the drive reported
 // reaching is not outstanding. Without a report MainState becomes Moving
-// or Calibrating, as before; Stop keeps a report as they do. The command
+// or Calibrating; Stop keeps a report as they do. The command
 // still answers SUCCESS.
 func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 	t.Parallel()

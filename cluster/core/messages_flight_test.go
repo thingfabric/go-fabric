@@ -141,7 +141,7 @@ func TestMessagesCancelDuringRepresentWins(t *testing.T) {
 // TestMessagesRepresentRechecksTheBound: a re-present whose message left
 // the queue while the presenter had it and whose slot another present took
 // answers RESOURCE_EXHAUSTED and takes its message down, rather than queue
-// a ninth. The host's Complete no longer takes the queued message out
+// a ninth. The host's Complete does not take the queued message out
 // during its re-present — it is the re-present's — so the queue drops it
 // directly here, the guard staying defensive.
 func TestMessagesRepresentRechecksTheBound(t *testing.T) {

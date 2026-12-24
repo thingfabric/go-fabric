@@ -242,7 +242,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
 	// A record without counters reads 0, as the default branch of chip's
-	// fallback for a build without OpenThread encodes it
+	// fallback encodes it
 	// (`encoder.Encode<uint32_t>(0u)`,
 	// DirectThreadNetworkDiagnosticsProvider.cpp:725-728).
 	br.set(func(f *fakeBorderRouter) { f.diag.Self = nil })

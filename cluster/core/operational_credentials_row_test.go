@@ -787,7 +787,7 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 // session, which belongs to the other fabric (the node's fabric-updated
 // hook closes the session the context names after its response,
 // bridge.CloseFabricSessionsAfterUpdate); an arm from fabric 1's own
-// session reports it with that session, as before.
+// session reports it with that session.
 func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *testing.T) {
 	t.Parallel()
 	const armingSession = 0x77

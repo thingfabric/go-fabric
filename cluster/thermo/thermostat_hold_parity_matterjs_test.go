@@ -10,7 +10,7 @@
 // setpointHoldExpiryTimestamp unset (:858-865) and runs no hold timer (:867,
 // #handleTemperatureSetpointHoldChange commented out); with
 // ThermostatSuggestions a hold change re-evaluates the suggestions
-// (#setupSuggestions, ThermostatServer.ts:2275). connectedhomeip hands a write of
+// (#reevaluateSuggestions, ThermostatServer.ts:2275). connectedhomeip hands a write of
 // the hold or its duration to a hold delegate
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
 // 043d5633) and takes ThermostatRunningState from its delegate
@@ -152,8 +152,8 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 // write reaches the Sink before it is stored and is reported as the
 // controller's write; the same value again is no change and does not call
 // the Sink (#noteIfChanged, Datasource.ts:1692-1697 at effbe2151). matter.js
-// tells no device of the hold: its reactor on temperatureSetpointHold is
-// commented out (ThermostatServer.ts:867) — the Sink call is this module's.
+// tells no device of the hold: its #handleTemperatureSetpointHoldChange is
+// not wired (ThermostatServer.ts:867) — the Sink call is this module's.
 func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

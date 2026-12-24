@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 // Package cluster_test — negative-write and negative-invoke parity suite.
 //
@@ -545,7 +545,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			// SmokeSensitivityLevel is a SensitivityEnum (High 0, Standard
 			// 1, Low 2); a value the enum does not define fails with
 			// UnknownEnumValueError (createEnumValidator,
-			// ValueValidator.ts:162-185), a CONSTRAINT_ERROR.
+			// state/validation/ValueValidator.ts:162-185), a CONSTRAINT_ERROR.
 			name: "SmokeCoAlarm/SmokeSensitivityLevel=3 → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)

@@ -35,7 +35,7 @@ func TestScheduleWriteRules(t *testing.T) {
 
 	t.Run("NumberOfScheduleTransitions bounds each schedule, not the list", func(t *testing.T) {
 		// schedule.transitions.length against the limit
-		// (#validateScheduleWriteRequest, ThermostatServer.ts:2731-2735); two
+		// (ResourceExhaustedError, ThermostatServer.ts:2731-2735); two
 		// schedules of six transitions each fit a limit of ten.
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)

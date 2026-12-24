@@ -16,7 +16,7 @@
 // therefore the engine's own starting value; the two cases whose
 // precondition is a remaining time the application states ("reads zero
 // after a stop, although the application stated a remaining time" and "…a
-// later end time", RemainingTimeTest.ts:140-195) are not ported.
+// later end time", level-control/RemainingTimeTest.ts:140-195) are not ported.
 package levelcontrol_test
 
 import (

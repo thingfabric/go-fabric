@@ -166,8 +166,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
-	// (constraint.ts:204-215 at effbe2151) and the root cluster does; it
-	// used to be FAILURE.
+	// (constraint.ts:204-215 at effbe2151) and the root cluster does.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}

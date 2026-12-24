@@ -130,9 +130,9 @@ func demInvoke(srv contract.ClusterServer, cmd datatype.CommandID, fields any) e
 	return err
 }
 
-// The PowerAdjustment trigger's capability (connectedhomeip
-// SetTestEventTrigger_PowerAdjustment, DEMTestEventTriggers.cpp:137-155):
-// 5 kW to 30 kW for 10 s to 60 s.
+// The trigger's capability (connectedhomeip
+// SetTestEventTrigger_PowerAdjustment, DEMTestEventTriggers.cpp:137-155).
+// It allows 5 kW to 30 kW for 10 s to 60 s.
 func triggerCapability() *dem.PowerAdjustCapabilityStruct {
 	return &dem.PowerAdjustCapabilityStruct{
 		PowerAdjustCapability: spec.ValueOf([]dem.PowerAdjustStruct{{MinPower: 5000000, MaxPower: 30000000, MinDuration: 10, MaxDuration: 60}}),
@@ -351,7 +351,7 @@ func TestDEMStartTimeAndCancel(t *testing.T) {
 	srv, _ := newDEM(t, demPFRSet, &demHost{})
 	now := demEpoch(time.Now())
 	f := triggerForecast(now)
-	// The StartTimeAdjustment trigger's times
+	// The times of the trigger
 	// (SetTestEventTrigger_StartTimeAdjustment,
 	// DEMTestEventTriggers.cpp:179-208).
 	earliest, latest := spec.ValueOf(now-60), now*3+60
@@ -386,7 +386,7 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	srv, _ := newDEM(t, demPFRSet, host)
 	now := demEpoch(time.Now())
 	f := triggerForecast(now)
-	// The ForecastAdjustment trigger's slot 0
+	// Slot 0 of the trigger
 	// (SetTestEventTrigger_ForecastAdjustment,
 	// DEMTestEventTriggers.cpp:261-275).
 	minPA, maxPA, minDA, maxDA := int64(20), int64(2000), uint32(120), uint32(240)

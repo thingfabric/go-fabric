@@ -289,7 +289,7 @@ func TestGeneralDiagnosticsFaultsParityMatterJS(t *testing.T) {
 }
 
 // TestGeneralDiagnosticsFaultsAbsentWithoutPort: without a fault port the
-// lists and their events stay off the cluster's surface, as before; with
+// lists and their events stay off the cluster's surface; with
 // one they join the attribute and event lists.
 func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	t.Parallel()

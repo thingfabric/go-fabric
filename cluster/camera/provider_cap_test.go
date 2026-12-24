@@ -22,8 +22,8 @@ import (
 // ProviderConfig.MaxSessions bounds the provider's sessions, as the
 // delegate of connectedhomeip's camera app does
 // (kMaxConcurrentWebRTCSessions, webrtc-provider-manager.cpp:39 at
-// 043d5633; HandleSolicitOffer webrtc-provider-manager.cpp:306-322,
-// HandleProvideOffer webrtc-provider-manager.cpp:516-521, the End in
+// 043d5633; compared for either command, webrtc-provider-manager.cpp:306-322
+// and webrtc-provider-manager.cpp:516-521, the End in
 // OnDeviceConnected webrtc-provider-manager.cpp:1098-1101);
 // ProviderConfig.MaxSessionsPerFabric is this module's own bound per
 
@@ -144,7 +144,7 @@ func hostSession(id uint16, fabric datatype.FabricIndex) wpdef.WebRTCSessionStru
 // TestProviderMaxSessionsProvideOffer: n new sessions through both
 // commands are accepted; ProvideOffer n+1 is RESOURCE_EXHAUSTED before the
 // id and the port — the port is not asked, CurrentSessions and the next id
-// stay. The camera app counts in the delegate (HandleProvideOffer,
+// stay. The camera app counts in the delegate (kMaxConcurrentWebRTCSessions,
 // webrtc-provider-manager.cpp:516-521).
 func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 	t.Parallel()
@@ -181,7 +181,7 @@ func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 // answered with a fresh id and no deferred offer; the port is not asked,
 // CurrentSessions stays, and the requestor's End with OutOfResources
 // reaches the invoker's node and fabric at its OriginatingEndpointID, after
-// the response (HandleSolicitOffer, webrtc-provider-manager.cpp:306-322,
+// the response (kMaxConcurrentWebRTCSessions, webrtc-provider-manager.cpp:306-322,
 // and OnDeviceConnected, webrtc-provider-manager.cpp:1098-1101).
 func TestProviderMaxSessionsSolicitOffer(t *testing.T) {
 	t.Parallel()
@@ -448,10 +448,10 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 // TestProviderSessionBoundParityChip: the pair the camera app's delegate
 // answers at its bound of 5 (kMaxConcurrentWebRTCSessions,
 // webrtc-provider-manager.cpp:39 at 043d5633) — ProvideOffer
-// RESOURCE_EXHAUSTED (HandleProvideOffer,
+// RESOURCE_EXHAUSTED (`kMaxConcurrentWebRTCSessions`,
 // webrtc-provider-manager.cpp:516-521), which connectedhomeip's
 // TC-WEBRTCP-2.16 drives; SolicitOffer answered, then the requestor's End
-// with OutOfResources (HandleSolicitOffer,
+// with OutOfResources (`kMaxConcurrentWebRTCSessions`,
 // webrtc-provider-manager.cpp:306-322, and OnDeviceConnected,
 // webrtc-provider-manager.cpp:1098-1101), which its TC-WEBRTCP-2.12 drives.
 func TestProviderSessionBoundParityChip(t *testing.T) {

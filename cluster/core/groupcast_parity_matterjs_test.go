@@ -1920,7 +1920,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	})
 
 	// Without a fabric in a plain header, the address is derived for the
-	// fabric under test, as before.
+	// fabric under test.
 	t.Run("derives the arrival address of an unauthenticated plain header group id from the fabric under test", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)

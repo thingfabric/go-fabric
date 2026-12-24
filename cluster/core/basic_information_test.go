@@ -1366,7 +1366,7 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) 
 // TestCapabilityMinimaRev6Defaults pins the four CapabilityMinima fields
 // conformance "Rev >= v6" makes mandatory at the revision this server
 // advertises, defaulted to matter.js's 20 (BasicInformationServer.ts:27-30)
-// unless the host sets them. Found by the CHIP Python harness (TC-IDM-2.3).
+// unless the host sets them. connectedhomeip's TC-IDM-2.3 reads them.
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(core.BasicInformationConfig{
