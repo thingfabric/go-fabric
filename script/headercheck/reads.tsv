@@ -157,7 +157,7 @@ bridge/health_probe.go	34b497d242a3	own	-	-	whole	-
 bridge/host_without_facade_test.go	f860cd16ba08	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
 bridge/icd.go	58391be0d418	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
 bridge/icd_newest_session_test.go	e1be687d5331	own	-	-	whole	-
-bridge/icd_test.go	6adb5e571c17	own	-	-	whole	-
+bridge/icd_test.go	6adb5e571c17	own	-	-	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 bridge/im_gate.go	fd052ea3f3c8	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
 bridge/imwrite_parity_matterjs_test.go	ac9fcd06d62d	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 bridge/invoke_chunk_test.go	f6bce2f5b186	own	-	-	whole	-

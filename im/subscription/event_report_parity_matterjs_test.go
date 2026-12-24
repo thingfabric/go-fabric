@@ -6,20 +6,22 @@ package subscription_test
 // How a subscription reports events, held against matter.js
 // packages/node/src/node/server/ServerSubscription.ts at effbe2151.
 // ServerSubscriptionTest.ts covers events where a failed update is sent
-// again (:1775-1825); for the other clauses each case names the source
-// lines it holds:
+// again (ServerSubscriptionTest.ts:1775-1825); for the other clauses each
+// case names the source lines it holds:
 //
-//   - :404-412 #sendEventUrgently — urgency is the isUrgent flag of a
-//     request path that covers the event, wildcards included; the event's
-//     priority is not read.
-//   - :388-402 #handleAddedEvents — every event is owed (the lowest
-//     outstanding number); only an urgent one calls #prepareDataUpdate.
-//   - :458-482 #prepareDataUpdate — an update waits for
-//     max(lastUpdateTime + minIntervalFloor, deferredUntil).
-//   - :484-489 #startSendInterval — the send interval's pass takes what is
-//     owed.
-//   - :538-562 #sendUpdate — the changed attributes and the owed events
-//     leave in one report; :584-585, :629-644 a failed one owes both again.
+//   - #sendEventUrgently (ServerSubscription.ts:404-412): urgency is the
+//     isUrgent flag of a request path that covers the event, wildcards
+//     included; the event's priority is not read.
+//   - #handleAddedEvents (ServerSubscription.ts:388-402): every event is
+//     owed (the lowest outstanding number); only an urgent one calls
+//     #prepareDataUpdate.
+//   - #prepareDataUpdate (ServerSubscription.ts:458-482): an update waits
+//     for max(lastUpdateTime + minIntervalFloor, deferredUntil).
+//   - #startSendInterval (ServerSubscription.ts:484-489): the send
+//     interval's pass takes what is owed.
+//   - #sendUpdate (ServerSubscription.ts:538-562): the changed attributes
+//     and the owed events leave in one report; a failed one owes both again
+//     (ServerSubscription.ts:584-585, ServerSubscription.ts:629-644).
 
 import (
 	"context"
