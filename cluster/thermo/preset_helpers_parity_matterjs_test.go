@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Structure: parallel to packages/node/test/behaviors/thermostat/preset-helpers.ts (matter.js) — the ported cases call its helpers by name.
-
 // The port of matter.js packages/node/test/behaviors/thermostat/preset-helpers.ts
 // at effbe2151 and the fabrictest scaffolding the thermostat ports share.
 // The ports on fabrictest run one after the other (no t.Parallel): a fake

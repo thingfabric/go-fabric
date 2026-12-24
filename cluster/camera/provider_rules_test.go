@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
-// WebRtcTransportProvider handler rules: chip's own tests of the handlers
-// (TestWebRTCTransportProviderCluster.cpp) cover the re-offer, the stored
-// stream lists and a fabric's removal only, so each case here is the parity
-// proof of the connectedhomeip line it cites
+// WebRtcTransportProvider handler rules: chip's own handler tests
+// cover the re-offer, the stored stream lists and a fabric's removal only, so
+// each case here is the parity proof of the connectedhomeip line it cites
 // (WebRTCTransportProviderCluster.cpp at 043d5633; the stream answers are
 // the camera app's, camera-av-stream-manager.cpp).
 package camera_test
