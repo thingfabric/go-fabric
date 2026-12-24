@@ -3480,13 +3480,13 @@
       "path": "packages/node/test/behavior/system/sessions/SessionsBehaviorTest.ts",
       "status": "partial",
       "go": [
-        "node:TestSessionsBehaviorParityMatterJS"
+        "node:TestSessionsBehaviorParityMatterJS",
+        "node:TestNodeReportsConfiguredSessionIntervals"
       ],
       "missing": [
-        "applies configured intervals to the SessionManager",
         "reports session activity on the wall clock"
       ],
-      "reason": "The defaults of the intervals left unset run on a commissioned fabrictest pair, the node's session parameters being what its CASE responder states and the controller's peer reports (node/sessions_parity_matterjs_test.go). Missing: \"applies configured intervals …\", M4: findings entry \"The node's session intervals are not configurable\" (node.Config has no sessions.intervals); \"reports session activity on the wall clock\", M4: findings entry \"clock.Clock has no monotonic reading\" (clocktest.Fake.StepWall is MockTime.stepWallClock; the case is not ported).",
+      "reason": "The defaults of the intervals left unset run on a commissioned fabrictest pair, the node's session parameters being what its CASE responder states and the controller's peer reports (node/sessions_parity_matterjs_test.go); configured intervals reach what the node reports (node:TestNodeReportsConfiguredSessionIntervals). \"reports session activity on the wall clock\" is not ported.",
       "snapshotSha": "3acabc55adce8bd9b19cb1ccbfc9d7bf6a62fa90"
     },
     {
@@ -5867,20 +5867,18 @@
       "status": "partial",
       "go": [
         "cluster/core:TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged",
-        "endpoint:TestAssembleReusesEndpointIDsAcrossReassembly"
+        "endpoint:TestAssembleReusesEndpointIDsAcrossReassembly",
+        "node:TestEndpointNumberReservationParityMatterJS"
       ],
       "missing": [
         "with multiple dynamic endpoints in different re-init order on restart",
         "with multiple dynamic endpoints in different re-init order with reset nextNumber on restart",
-        "closing and re-adding dynamic endpoints during runtime",
-        "with multiple dynamic endpoints close and re-add during runtime",
-        "with multiple dynamic endpoints delete and re-add during runtime",
         "names it an aggregator and a bridged node",
         "gives each aggregator a full-family PartsList of its own descendants",
         "composes a full family when the aggregator device type is not the first",
         "keeps the lists as the nested aggregator gains and loses a device"
       ],
-      "reason": "Children of an aggregator becoming bridged, at startup and when added, are covered; the re-init orders, re-adds and the bridge of a bridge are not.",
+      "reason": "Children of an aggregator becoming bridged, at startup and when added, are covered, and so are the endpoint numbers of closed, deleted and re-added devices (node:TestEndpointNumberReservationParityMatterJS); the re-init orders on restart and the bridge of a bridge are not.",
       "snapshotSha": "620d92f3fc63304d8afa7bce449dca7c4bad61f4"
     },
     {
@@ -5927,7 +5925,7 @@
       "missing": [
         "reads attributeList global Attribute full wildcard excluding attributerList via WildcardPath Filter"
       ],
-      "reason": "Every other case runs over the wire on fabrictest (node:TestAttributeReadResponseParity), the root composition differences asserted as such; the WildcardPathFlags case is missing: the Go IM codec does not decode AttributePathIB WildcardPathFlags (tag 7), a wire-shape change outside this wave; that a wildcard path yields no status for what it does not select is also held at the dispatcher (endpoint:TestAttributeReadResponseWildcardStatusParity).",
+      "reason": "Every other case runs over the wire on fabrictest (node:TestAttributeReadResponseParity), the root composition differences asserted as such; the case that reads AttributeList alone under skipAttributeList is not ported, the flag itself is held by node:TestWildcardPathFlagsParityMatterJS; that a wildcard path yields no status for what it does not select is also held at the dispatcher (endpoint:TestAttributeReadResponseWildcardStatusParity).",
       "snapshotSha": "a8a94c17d633ea6c6aa79b8ebb98c021443867b2"
     },
     {
@@ -5956,7 +5954,7 @@
         "writes with invalid wildcard combination",
         "${group ? \"group\" : \"wildcard\"} write skips an attribute that another write interaction holds"
       ],
-      "reason": "Every other case runs over the wire on fabrictest (node:TestAttributeWriteResponseParity; three fixes: the View pass before existence, the DataVersion ignored on a wildcard path, NodeLabel CONSTRAINT_ERROR). Missing: the invalid wildcard combination — matter.js answers the whole interaction with a StatusResponse of InvalidAction (AttributeWriteResponse.ts:286-292), the Go server an AttributeStatus per path, a response-shape change; the two held-write cases — AttributeWriteResponse's isHeldByOtherWrite lock across write interactions (:362), which the Go server does not have.",
+      "reason": "Every other case runs over the wire on fabrictest (node:TestAttributeWriteResponseParity; three fixes: the View pass before existence, the DataVersion ignored on a wildcard path, NodeLabel CONSTRAINT_ERROR). Missing: the invalid wildcard combination — matter.js answers the whole interaction with a StatusResponse of InvalidAction (AttributeWriteResponse.ts:286-292), the Go server an AttributeStatus per path, a response-shape change; the held-write cases, wildcard and group (AttributeWriteResponse.ts:362): the write transaction skips a held attribute in both (im/write.go, im/group.go), and im:TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite holds it for a wildcard path.",
       "snapshotSha": "8364800f12a8ec2f1484b142f3bc82fe033f75ac"
     },
     {
@@ -6822,7 +6820,7 @@
       "missing": [
         "names only the group's endpoints for a group invoke"
       ],
-      "reason": "Every other case runs over the wire on fabrictest (node:TestCommandInvokeResponseParity; fixes: wildcard-endpoint invokes, the Operate pass before existence, the outer FAILURE under a cluster status, INVALID_COMMAND for a non-structure payload); the dispatch-endpoint group is observed through the DelayReportData deferral (node:TestCommandInvokeResponseDispatchEndpointsParity; fix: only dispatchable endpoints are deferred). Missing: the group invoke — fabrictest's network carries no group messages.",
+      "reason": "Every other case runs over the wire on fabrictest (node:TestCommandInvokeResponseParity; fixes: wildcard-endpoint invokes, the Operate pass before existence, the outer FAILURE under a cluster status, INVALID_COMMAND for a non-structure payload); the dispatch-endpoint group is observed through the DelayReportData deferral (node:TestCommandInvokeResponseDispatchEndpointsParity; fix: only dispatchable endpoints are deferred). Missing: the group invoke; that one runs on the member endpoints alone is held by im:TestGroupInvokeParityMatterJS.",
       "snapshotSha": "7a608d06c0c577a418a72819984344b6a20ac9ee"
     },
     {
