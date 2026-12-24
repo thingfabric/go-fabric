@@ -34,7 +34,7 @@ import (
 const bridgeBinEnv = "GOFABRIC_CHIPTOOL_BRIDGE"
 
 // bannerTimeout bounds the wait for the daemon's pairing banner. Startup is
-// a SQLite migration, a fleet assembly and a UDP bind; on a loaded arm64 CI
+// a SQLite migration, a fleet assembly and a UDP bind; on a loaded CI
 // runner that is seconds, not tens of seconds, but the ceiling is generous
 // so a slow runner reports the banner it did print rather than a timeout
 // that says nothing.
@@ -69,7 +69,7 @@ type pairingInfo struct {
 	passcode      uint32
 	discriminator uint16
 	// manualCode and qrCode are the onboarding payloads the banner prints
-	// ("" when an older daemon does not print them).
+	// ("" when it prints none).
 	manualCode string
 	qrCode     string
 }
@@ -122,14 +122,13 @@ func requireBridgeBinary(t *testing.T) string {
 }
 
 // requireBridgeFlags asks the daemon what its command line is, rather than
-// asserting one. The reference daemon is a moving target — it is the
-// module's second consumer and changes whenever the public API does — so a
-// hard-coded argv here would fail as a startup error long after
+// asserting one. The reference daemon changes whenever the public API does,
+// so a hard-coded argv here would fail as a startup error long after
 // the change that caused it. `--help` is the daemon's own answer.
 //
-// Go's flag package writes its usage to stderr and exits non-zero for
-// `--help`, so the exit status is deliberately ignored and both streams are
-// scanned. A flag the suite needs but the daemon does not offer is reported
+// Go's flag package writes its usage to stderr, so both streams are
+// scanned; the exit status says nothing about the flags and is ignored.
+// A flag the suite needs but the daemon does not offer is reported
 // by name and fails the test; it is not worked around, and it is certainly
 // not added to the daemon from here.
 func requireBridgeFlags(t *testing.T, bin string, needed ...string) map[string]bool {
@@ -229,8 +228,7 @@ const chipTestEnableKey = "000102030405060708090a0b0c0d0e0f"
 // over `pairing already-discovered`, which needs no discovery, but the
 // operational stage after AddNOC resolves the daemon's `_matter._tcp`
 // record, and with no record to resolve the commissioning fails at the very
-// end with "Incorrect state" — the same failure loom's suite documents in
-// .github/workflows/chiptool.yml.
+// end with "Incorrect state".
 func startBridge(t *testing.T, bin string, flags map[string]bool) *bridgeProcess {
 	t.Helper()
 	return startBridgeWith(t, bin, flags, bridgeOptions{})
@@ -243,9 +241,9 @@ func startBridge(t *testing.T, bin string, flags map[string]bool) *bridgeProcess
 // The family run starts one daemon per case on the same commissioned
 // database, so every one publishes the same operational instance. A resolver
 // on the same host keeps a stopped daemon's record — its goodbye reaches
-// avahi on another host (checked with two containers) but not the avahi
-// beside it — and a controller that picked that record sent Sigma1 to a port
-// nobody listened on any more (TC-CC-4.1 and TC-CC-7.3 in CI). On one stable
+// avahi on another host (seen with two containers, no log kept) but not the
+// avahi beside it — and a controller that picks that record sends Sigma1 to a port
+// nobody listens on any more. On one stable
 // port a stale record still names a live daemon, which makes the race
 // impossible. The Matter port is the one to take: the cases address group
 // messages to it (CHIP_PORT), and the daemon receives those on its
@@ -303,8 +301,7 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 
 	cmd := exec.Command(bin, args...) //nolint:gosec // bin is this module's own build output
 	// The case container runs in UTC; a daemon on a host in another zone
-	// reports local times its UTC-based checks reject (EEVSE/2.7 step 12b
-	// was off by the host's offset).
+	// reports local times its UTC-based checks reject (EEVSE/2.7 step 12b).
 	cmd.Env = append(os.Environ(), "TZ=UTC")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -409,9 +406,9 @@ func (b *bridgeProcess) awaitOperationalRecords(t *testing.T) {
 // operational nodes over IPv6 only, and chip scores an IPv6 address above
 // an IPv4 one), so every IPv6 record must name want. Over IPv4 the record
 // for want must be present; a same-host avahi keeps an IPv4 record a stopped
-// daemon withdrew (its goodbye reaches a resolver on another host — checked
-// with two containers — but not avahi on the host the daemon runs on), so a
-// stale IPv4 port alongside it cannot be waited away.
+// daemon withdrew (its goodbye reaches a resolver on another host — seen
+// with two containers, no log kept — but not avahi on the host the daemon runs
+// on), so a stale IPv4 port alongside it cannot be waited away.
 func staleRecord(byProto map[string][]int, want int) string {
 	v6, v4 := byProto["IPv6"], byProto["IPv4"]
 	switch {

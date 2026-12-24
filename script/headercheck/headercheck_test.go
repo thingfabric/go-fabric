@@ -506,9 +506,9 @@ func TestBaseNeedsACommit(t *testing.T) {
 	}
 }
 
-// TestHeaders: the run sets every line in place, leaves generated files to
-// their generators, drops a redundant row and changes nothing a second
-// time.
+// TestHeaders: the run sets the line of every source file and the examples of
+// a page in docs/ in place, leaves generated files to their generators and a
+// note as it is, drops a redundant row and changes nothing a second time.
 func TestHeaders(t *testing.T) {
 	t.Parallel()
 	root, _, put, _ := fixture(t)

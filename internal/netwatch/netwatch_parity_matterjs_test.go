@@ -15,10 +15,13 @@ import (
 	"thingfabric.dev/go-fabric/internal/netwatch"
 )
 
-// The cases of matter.js packages/general/test/net/
-// NetworkInterfaceChangesTest.ts at effbe2151 that a Go watcher has, ported
-// by meaning: a fake host whose interfaces the test edits, the fake clock
-// for the periodic check.
+// Cases of matter.js's NetworkInterfaceChangesTest.ts
+// (packages/general/test/net) at effbe2151, ported by meaning: a fake host
+// whose interfaces the test edits, the fake clock for the periodic check.
+// Not ported: "keeps copies of the details it compares", "does not
+// poll for an observer that is not observant", "closes only after a running
+// check reached its observers", "shares one run between overlapping checks"
+// and "does not poll after close when observed again".
 
 type details struct {
 	mac      string

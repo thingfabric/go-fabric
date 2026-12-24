@@ -27,12 +27,10 @@ import (
 // TestEnergyMarketWireShapes fires the triggers TC-SETRF-2.2 (step 3) and
 // TC-COMMTR-3.1 send through the daemon's whole TestEventTrigger dispatch
 // and reads the mounted servers as the bridge does: every attribute is
-// null, a scalar or a spec.Encodable — a plain slice went on the wire as
-// null (bridge/reply.go defaultAttributeValueWriter) until the writer's
-// Encodable-slice rule, issue #388 — and the lists the cases iterate
-// carry the trigger's entries (TC_SETRF_2_2.py step 4, TC_SETRF_3_1.py
-// step 27, TC_COMMTR_3_1.py's MeteredQuantity report; CI run 38114710064
-// saw Null for each).
+// null, a scalar or a spec.Encodable, the forms the bridge writes
+// (bridge/reply.go defaultAttributeValueWriter), and the lists the cases
+// iterate carry the trigger's entries (TC_SETRF_2_2.py step 4,
+// TC_SETRF_3_1.py step 27, TC_COMMTR_3_1.py's MeteredQuantity report).
 func TestEnergyMarketWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
 	tariff := mountedEndpoint(t, br, "demo:tariff:1")
@@ -60,7 +58,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 				switch v.(type) {
 				case nil, bool, uint8, uint16, uint32, uint64, int8, int16, int32, int64, string, spec.Encodable:
 				default:
-					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, which the bridge writes as null", ep.ID, srv.MatterDescribe().ID, id, v)
+					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, no scalar and no spec.Encodable", ep.ID, srv.MatterDescribe().ID, id, v)
 				}
 			}
 		}
@@ -86,14 +84,14 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 
 // TestEnergyMarketDevices: the ElectricalEnergyTariff (0x0513) serves
 // CommodityPrice (FORE), ElectricalGridConditions (FORE) and
-// CommodityTariff (all six features, FeatureMap 63 as the app's zap
-// file: energy-gateway-app.matter:2247); the ElectricalMeter (0x0514)
+// CommodityTariff (all six features, FeatureMap 63 as the app's
+// featureMap, energy-gateway-app.matter:2247); the ElectricalMeter (0x0514)
 // ElectricalPowerMeasurement, ElectricalEnergyMeasurement and
 // CommodityMetering, with an ElectricalSensor part. The device-type
 // validator finds one thing on the two: the ElectricalEnergyTariff's
 // Descriptor lacks TAGLIST (electrical-energy-tariff.element.ts:21), which
-// this module's Descriptor does not serve — the owner's to classify;
-// anything else fails.
+// the endpoint does not enable
+// (BD-Matter-ElectricalEnergyTariffWithoutTagList); anything else fails.
 func TestEnergyMarketDevices(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeElectricalEnergyTariff: "ElectricalEnergyTariff", deviceTypeElectricalMeter: "ElectricalMeter"} {
 		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
@@ -132,7 +130,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 			continue
 		}
 		if v.Endpoint == tariff.ID && strings.Contains(v.String(), "Descriptor.TAGLIST") {
-			t.Logf("device type finding (open, report K): %s", v)
+			t.Logf("device type finding (BD-Matter-ElectricalEnergyTariffWithoutTagList): %s", v)
 			continue
 		}
 		t.Errorf("device type violation: %s", v)
@@ -149,7 +147,7 @@ func fireMarket(t *testing.T, f *fleet, trigger uint64) {
 // marketFleet is a fleet of the two energy-market devices, built. The
 // tariff server is handed a Matter time as a node hands it as the device
 // joins its topology (node/matter_time.go attachMatterTime) — the host
-// clock.s here, standing in for the root's UTC — so the triggers run as
+// clock's here, standing in for the root's UTC — so the triggers run as
 // they do in the daemon (issue 491).
 func marketFleet(t *testing.T) *fleet {
 	t.Helper()
@@ -244,9 +242,11 @@ func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one seque
 	}
 }
 
-// TestMeteringTriggers replays TC_COMMTR_3_1.py's sequence: after the
-// first AttributesValueUpdate every attribute differs from its starting
-// null; Clear nulls them all; the next update changes them again.
+// TestMeteringTriggers replays the triggers of TC_COMMTR_3_1.py, the update
+// (step 8) and the clear (step 13): after the first AttributesValueUpdate
+// every attribute differs from its starting null; Clear nulls them all. A
+// second update before the clear and one after it, which the case does not
+// send, change them again.
 func TestMeteringTriggers(t *testing.T) {
 	f := marketFleet(t)
 	s := f.electricalMeter.metering

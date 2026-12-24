@@ -17,9 +17,10 @@ import (
 )
 
 // aggregatorEndpoint is the endpoint the reference daemon's bridged devices
-// hang off. It is not a guess: examples/reference-bridge/main.go attaches a
-// root PartsList provider returning exactly []uint16{1} and an aggregator
-// PartsList provider that lists the assembled bridged endpoints, so 1 is
+// hang off. It is not a guess: the node the daemon runs builds endpoint 1
+// as the Aggregator (node/root.go, buildAggregatorClusters), and the bridge
+// gives that endpoint's Descriptor the list of the assembled bridged
+// endpoints (bridge/bridge_assembly.go, AttachAggregatorClusters), so 1 is
 // the aggregator by construction. The bridged endpoint numbers themselves
 // are assigned by the assembler and persisted, so those are discovered
 // rather than assumed.
@@ -37,7 +38,7 @@ const testVendorID int64 = 0xFFF1
 // TestChipToolCommissionsReferenceBridge is this module's real-commissioner
 // guard.
 //
-// Every other test in the module is go-fabric talking to go-fabric. This one
+// Most tests in the module are go-fabric talking to go-fabric. This one
 // puts somebody else's implementation on the far side of the wire — the CSA
 // reference commissioner — and walks the whole path a real ecosystem walks:
 //
@@ -149,9 +150,10 @@ func TestChipToolCommissionsReferenceBridge(t *testing.T) {
 	// --- 4. drive the device --------------------------------------------
 	//
 	// Each step asserts on both sides: chip-tool's re-read says the cluster
-	// answered, and the daemon's own log says the command reached the device
-	// behind it. A cluster server that flips its cache and never calls the
-	// device passes the first check and fails the second.
+	// answered, and the daemon's own log says the host heard the change
+	// through the device's OnChanged hook. A cluster server that changes
+	// its attribute and never notifies the host passes the first check
+	// and fails the second.
 	t.Run("drive/on-toggle-off", func(t *testing.T) {
 		// Baseline, so the cycle is reproducible whatever the daemon's
 		// starting state was.
@@ -200,15 +202,17 @@ func mustReadOnOff(ctx context.Context, t *testing.T, ctl *controller, br *bridg
 	}
 }
 
-// requireDeviceLog asserts the daemon's own log records the device being
-// driven, not just the cluster answering.
+// requireDeviceLog asserts the daemon's own log records the host hearing
+// the change, not just the cluster answering.
 //
-// The reference daemon's OnOff server logs every applied state as
-// `light.set` with the new value (examples/reference-bridge/fleet.go,
-// onOffServer.apply). The suite matches the slog text-handler rendering,
-// which is `msg=light.set … on=<bool>`. This is the ground-truth half of
-// the assertion pair: without it, a cluster server that updated its own
-// attribute and never touched the device would look correct.
+// The reference daemon's demo light logs every change of its OnOff
+// attribute as `light.set` with the new value
+// (examples/reference-bridge/fleet.go, demoLight.device through
+// followOnOff, the device's OnChanged hook). The suite matches the slog
+// text-handler rendering, which is `msg=light.set … on=<bool>`. This is
+// the host's half of the assertion pair: without it, a cluster server
+// that updated its own attribute and never notified the host would look
+// correct.
 func requireDeviceLog(t *testing.T, br *bridgeProcess, wantField string) {
 	t.Helper()
 	logs := br.snapshotStderr()
@@ -217,6 +221,6 @@ func requireDeviceLog(t *testing.T, br *bridgeProcess, wantField string) {
 			return
 		}
 	}
-	t.Errorf("the daemon logged no light.set with %s — the command may not have reached the device\n--- daemon log ---\n%s",
+	t.Errorf("the daemon logged no light.set with %s — the change may not have reached the host's OnChanged hook\n--- daemon log ---\n%s",
 		wantField, logs)
 }

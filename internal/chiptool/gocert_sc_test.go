@@ -356,7 +356,7 @@ func caseSC48() goCertCase {
 				return commission(th, devs[0])
 			}},
 			{n: "2", line: 137, title: "Commission TH2 to DUT's Fabric", run: func(th *goTH) error {
-				// identityFor(1) (cert-dsl.ts:310-331): the next device's
+				// identityFor(1) (cert-dsl.ts:310-325): the next device's
 				// discriminator.
 				b := startBridgeWith(th.t, th.bin, th.flags, bridgeOptions{listen: ":0", extraArgs: []string{"--discriminator", strconv.FormatUint(uint64(th.dut.info.discriminator)+1, 10)}})
 				th.extra = append(th.extra, b)
@@ -392,7 +392,8 @@ const (
 var groupEpochKey0 = []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 
 // epochUs converts microseconds since 1970 to the wire's epoch-us, since 2000.
-// matter.js's encoder does it itself (TC-G-3.2.test.ts:60-66).
+// The TS states Unix times: matter.js takes an `epoch-us` as a Unix timestamp
+// (groupKeySet, TC-G-3.2.test.ts:59-64).
 func epochUs(unixUs uint64) uint64 { return unixUs - matterEpochSec*1_000_000 }
 
 // groupKeySet is the plan's key set 1 (tc-group-support.ts:72-83).
@@ -418,7 +419,7 @@ type groupPlan struct {
 
 // aclAdmitsGroup is tc-group-support.ts:146 aclAdmitsGroupStep: commission,
 // then add an ACL entry admitting the group to the existing ones, and the
-// root's Groupcast decides the plan's branch (GroupcastBranch.learn, :371).
+// root's Groupcast decides the plan's branch (GroupcastBranch.learn, :389).
 func (g *groupPlan) aclAdmitsGroup(privilege datatype.Privilege) func(th *goTH) error {
 	return func(th *goTH) error {
 		var err error
@@ -570,8 +571,8 @@ func (g *groupPlan) joinGroup(th *goTH) error {
 
 // caseSC53 mirrors TC-SC-5.3: the group is provisioned on the daemon, and a
 // command sent as a group message reaches the endpoint that joined.
-// #5033 rewrote the flavor dispatch of the file's group-invoke log check
-// (ianaSentCheck, TC-SC-5.3.test.ts:309-321 at effbe2151), which this port does not carry.
+// The TS also reads the group send off its controller's log (ianaSentCheck,
+// TC-SC-5.3.test.ts:309-321 at effbe2151); this port does not carry that check.
 func caseSC53() goCertCase {
 	g := &groupPlan{}
 	return goCertCase{
@@ -722,7 +723,7 @@ func caseSC61() goCertCase {
 					return err
 				}
 				ids, _ := structField(r.Fields, 0)
-				// Exactly the IPK (TC-SC-5.3.test.ts:296-300).
+				// Exactly the IPK (onlyIpk, TC-SC-6.1.test.ts:293-296).
 				if len(ids.Children) != 1 || ids.Children[0].El.Uint != uint64(ipkKeySetID) {
 					return fmt.Errorf("KeySetReadAllIndicesResponse lists %s; after removing %d only the IPK's %d may remain", describeNode(ids), groupKeySetID, ipkKeySetID)
 				}

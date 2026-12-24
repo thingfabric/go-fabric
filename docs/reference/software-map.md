@@ -187,7 +187,7 @@ flowchart TD
 | `script/archcheck` | Package archcheck holds the module's layering as a test. |
 | `script/assertcheck` | Package assertcheck guards the syntactic part of one rule (a public port's capability is part of its contract, not found by a type assertion that a wrapper silently loses; ADR 0026 principle 11). |
 | `script/citecheck` | Package main implements the matter.js citation guard (\`make cite-check\`). |
-| `script/closecheck` | Package closecheck guards the part of ADR 0026 principle 5 a syntax tree can see beyond script/quiescecheck: a type that starts goroutines and has a Close takes a context in it, so its owner bounds the wait for that work (ADR 0036 decision 4, amended into ADR 0026 on 2026-12-07). |
+| `script/closecheck` | Package closecheck guards the part of ADR 0026 principle 5 a syntax tree can see beyond script/quiescecheck: a type that starts goroutines and has a Close takes a context in it, so its owner bounds the wait for that work (ADR 0036 decision 4). |
 | `script/clustergen` | Command clustergen generates cluster definitions from the resolved layer of parity/schema.json (the matter.js model extract): one package per cluster under cluster/spec/, holding the cluster's ids, typed enums, bitmaps and structs with their TLV codecs, the command and event payloads, the spec.Cluster definition the cluster/spec runtime works from, and a generated test that holds the definition against the snapshot and round-trips every codec. |
 | `script/coverfloor` | Package main implements the per-package statement-coverage floor for go-fabric. |
 | `script/dclsnapshot` | Command dclsnapshot refreshes controller/dcl/snapshot/data from the CSA Distributed Compliance Ledger: \`make update-dcl-snapshot\`. |

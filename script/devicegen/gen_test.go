@@ -35,14 +35,14 @@ func testGenerator(t *testing.T) *generator {
 	return g
 }
 
-// TestGolden pins the generator's output for three device types: a light
+// TestGolden pins the generator's output for four device types: a light
 // that derives from another and specialises four clusters (DimmableLight,
 // dimmable-light.ts), a simple type with a mandatory-with-extension
 // cluster and a mandatory PowerSource component, which stays in the model
-// (SmokeCoAlarm; requirement-coverage.ts:41-44), and a utility endpoint
-// type with conditional optional servers (BridgedNode, bridged-node.ts),
-// and a composite whose components are its constructor's parts
-// (VideoDoorbell, video-doorbell.ts).
+// (SmokeCoAlarm; MODEL_ONLY_KINDS, requirement-coverage.ts:41-44), a
+// utility endpoint type with conditional optional servers (BridgedNode,
+// bridged-node.ts), and a composite whose components are its constructor's
+// parts (VideoDoorbell, video-doorbell.ts).
 // Run with -update after a deliberate generator change and read the diff.
 func TestGolden(t *testing.T) {
 	t.Parallel()
@@ -106,7 +106,7 @@ func TestCommittedFilesAreCurrent(t *testing.T) {
 }
 
 // TestEveryDeviceTypeIsListed: every snapshot device type is committed or
-// excluded with its Appendix F.3 group, never both; the lists name no
+// excluded with its group (ADR 0018), never both; the lists name no
 // device type the snapshot lacks; committed is sorted.
 func TestEveryDeviceTypeIsListed(t *testing.T) {
 	t.Parallel()
@@ -123,7 +123,7 @@ func TestEveryDeviceTypeIsListed(t *testing.T) {
 		case in && ex:
 			t.Errorf("%s is both committed and excluded", dt.Name)
 		case !in && !ex:
-			t.Errorf("%s is in neither committed nor excluded: decide its scope (concept Appendix F.3)", dt.Name)
+			t.Errorf("%s is in neither committed nor excluded: decide its scope (ADR 0018)", dt.Name)
 		}
 	}
 	for _, name := range committed {

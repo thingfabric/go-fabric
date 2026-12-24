@@ -170,7 +170,7 @@ func (d *ddRun) commissionableStep(b func(th *goTH) *bridgeProcess) func(th *goT
 	}
 }
 
-// parseStep is recordParse (tc-dd-support.ts:312-360), read mirrored: the
+// parseStep is recordParse (tc-dd-support.ts:312-341), read mirrored: the
 // QR code the device prints decodes to its own discriminator and passcode.
 func parseStep(b func(th *goTH) *bridgeProcess) func(th *goTH) error {
 	return func(th *goTH) error {

@@ -880,10 +880,6 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // or the file or the lines do not exist (bare.json, counted per Go file).
 // Exact in both directions, as citecheckDriftRatchet: a new one names its
 // file.
-//
-// 5080 at the first measurement: 4955 without a file, 30 with an unknown or
-// ambiguous one, 95 beyond its end. 5090 after -moves: parts read at the
-// harness commit for the first time. 0 after the last were given their file.
 const citecheckBareRatchet = 0
 
 func TestCitecheckBareOnRatchet(t *testing.T) {

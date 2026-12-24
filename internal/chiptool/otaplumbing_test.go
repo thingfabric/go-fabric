@@ -35,11 +35,11 @@ const (
 	otaSoftwareVersion = 2
 )
 
-// What the harness image carries for the SU cases, per matter.js HEAD's
-// support/chip/Dockerfile: chip's OTA image tool (line 234 copies it to this
-// path) and the provider app (line 159 builds it), which the runner locates
-// with `which`. Whether the pinned image digest already carries both is
-// what prepareOta finds out in the container.
+// What the harness image carries for the SU cases, per matter.js's
+// support/chip/Dockerfile at effbe2151: chip's OTA image tool (line 242
+// copies it to this path) and the provider app (line 159 builds it), which
+// the runner locates with `which`. Whether the pinned image digest already
+// carries both is what prepareOta finds out in the container.
 const (
 	otaImageTool   = "/src/app/ota_image_tool.py"
 	otaProviderApp = "chip-ota-provider-app"
@@ -103,9 +103,8 @@ const otaCaseMargin = 5 * time.Minute
 // otaCaseTimeout is the runner budget of an SU case: at least the
 // --timeout its descriptor arguments give (`--timeout 3100` at TC_SU_2_2.py:46,
 // `--timeout 2100` at TC_SU_2_4.py:44, at 043d5633) plus otaCaseMargin. The
-// family default (10 min) ends TC-SU-2.2 long before its own budget, as CI
-// families run 38136443914 showed at 600 s: its guards, delays and full
-// download take about 35 minutes (TC_SU_2_2.py:49).
+// family default (10 min) ends TC-SU-2.2 long before its own budget: its
+// guards, delays and full download take about 35 minutes (TC_SU_2_2.py:49).
 func otaCaseTimeout(args []string, base time.Duration) time.Duration {
 	for i, a := range args {
 		if a != "--timeout" || i+1 >= len(args) {
@@ -123,10 +122,9 @@ func otaCaseTimeout(args []string, base time.Duration) time.Duration {
 // otaPayloadSize sizes the staged image so that a download is observable.
 // TC-SU-2.2 step 3 waits for UpdateState=Downloading on its subscription and
 // step 4 kills the provider during that download (TC_SU_2_2.py:143-152,
-// :799-820, :835-878 at 043d5633); with a 44-byte payload the BDX transfer
-// was one block, the requestor went Querying → Downloading → Applying →
-// Idle within 200 ms and the subscription reported only Idle (run
-// 38146455037, SU_2.2-daemon.log 14:34:08.017-.222). One MiB is 1024 BDX
+// :799-820, and `current_provider_app_proc.kill`, TC_SU_2_2.py:835-878, at
+// 043d5633). In a harness run a payload of one
+// BDX block left Downloading before the subscription reported it. One MiB is 1024 BDX
 // blocks of 1024 bytes, each its own round trip, which keeps Downloading
 // visible for seconds and stays far inside TC-SU-2.4's 360 s download
 // budget (TC_SU_2_4.py:43).
@@ -183,12 +181,11 @@ func otaDownloadLinkCommand(work string) []string {
 // (TC_SU_2_2.py:203-207), and chip's Linux store writes its whole content
 // back on every commit — a temp file renamed over the path
 // (src/platform/Linux/CHIPLinuxStorageIni.cpp:92-105 CommitConfig at
-// 043d5633) — so the provider's shutdown recreated the store with the
-// fabric TC-SU-2.2 had commissioned it into. TC-SU-2.4's provider then
-// came up operational on that fabric and advertised no commissionable
-// service (its log in run 38142202247: "Advertise operational node
-// 5F228F8CF154C939-0000000012344322"), and the case's CommissionOnNetwork
-// on discriminator 321 timed out. The bracket in the pattern keeps pkill
+// 043d5633) — so a provider that commits on its way down leaves a store
+// with the fabric TC-SU-2.2 commissioned it into. A provider started on
+// that store is operational and advertises no commissionable service, and
+// TC-SU-2.4's commissioning on network does not find it. The
+// bracket in the pattern keeps pkill
 // and pgrep from matching this shell's own command line.
 func otaCleanupCommand() []string {
 	const pattern = "chip-ota-provider-ap[p]"

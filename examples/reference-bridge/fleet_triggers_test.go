@@ -23,8 +23,8 @@ import (
 // BooleanStateConfiguration server carries out its own triggers (the
 // module's boolcfg.Server, a contract.TestEventTriggerHandler the node
 // collects): SensorTrigger raises the enabled alarms, SensorUntrigger
-// clears them, the endpoint bits are ignored; the fleet's host handler no
-// longer takes them.
+// clears them, the endpoint bits are ignored; the fleet's host handler does
+// not take them.
 func TestBoolCfgTestEventTriggers(t *testing.T) {
 	f, b := startFleetBridge(t)
 	ctx := context.Background()

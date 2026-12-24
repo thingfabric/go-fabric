@@ -275,11 +275,13 @@ func (r *rtcRun) provide(ctx context.Context) (*camera.Session, error) {
 
 // offerCandidates sends the DUT's candidates once the camera has one of its
 // own for the session. The camera sends its candidates once for each
-// ProvideICECandidates — at once, or after its Answer where that is not out yet
-// — and once for a ProvideAnswer (webrtc-provider-manager.cpp:710-720,
-// :654-655 at 043d5633). When none has reached its Matter thread by then it
-// sends nothing, although it answered SUCCESS, and nothing later makes up for
-// it (SendICECandidatesCommand, :1377-1381). Its log says when it has one
+// ProvideICECandidates that finds a remote description — at once, or after its
+// Answer where that is not out yet — and once for a ProvideAnswer; without a
+// remote description it holds the DUT's candidates and sends none
+// (webrtc-provider-manager.cpp:699-720, :654-655 at 043d5633). When none has
+// reached its Matter thread by then it sends nothing, although it answered
+// SUCCESS, and nothing later makes up for it (SendICECandidatesCommand,
+// :1377-1381). Its log says when it has one
 // (WebrtcTransport::AddLocalCandidate, webrtc-transport.cpp:308-311).
 func (r *rtcRun) offerCandidates(ctx context.Context, s *camera.Session, candidates []wpdef.ICECandidateStruct) error {
 	gathered := fmt.Sprintf("ICE Candidate received for sessionID: %d", s.ID)

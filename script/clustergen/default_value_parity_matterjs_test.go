@@ -5,14 +5,16 @@ package main
 
 import "testing"
 
-// TestDefaultValueParityMatterJS mirrors
-// packages/model/test/logic/DefaultValueTest.ts:49-70 at effbe2151: a
-// default stated in a unit is counted in the units of its type (1 % of
-// 0.01 % steps is 1), a floating-point default keeps its fraction, and a
-// value with no unit stays as it is — the literal script/clustergen
-// writes into the definition (defaultLiteral). The list and bitmap
-// defaults matter.js derives without a stated one, and the scale of a
-// type derived from a scaled one, are findings-register rows.
+// TestDefaultValueParityMatterJS ports cases of matter.js's
+// packages/model/test/logic/DefaultValueTest.ts at effbe2151: a default
+// stated in a unit is counted in the units of its type (1 % of 0.01 %
+// steps is 1), a floating-point default keeps its fraction, a value with
+// no unit stays as it is, and a list that requires an entry has no default
+// — the literal script/clustergen writes into the definition
+// (defaultLiteral). Not ported: "the no value marker" and the cases of
+// what the findings register lists, the list and bitmap defaults matter.js
+// derives without a stated one and the scale of a type derived from a
+// scaled one.
 func TestDefaultValueParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

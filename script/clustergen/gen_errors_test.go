@@ -290,19 +290,19 @@ func TestTableMergeRefusesADuplicate(t *testing.T) {
 	}
 }
 
+// answersFailure finds a sentence that says an error answers FAILURE.
+// "answers" and "FAILURE" may stand apart ("answers the command or write
+// FAILURE").
+var answersFailure = regexp.MustCompile(`answers[^.]*FAILURE`)
+
 // TestPortDocsStateTheStatusRule: a kit server answers the status a port's
 // error carries — a contract.StatusError or an im.StatusCodeError, through
 // the dispatcher's classifyError — and FAILURE only for an error without
 // one (docs/guides/ports.md). A generated port doc that says an error
 // "answers FAILURE" without naming that rule tells a host a specific
 // status cannot be answered; the doc states the rule as the camera ports
-// do: "an error answers its status, FAILURE without one". "answers" and
-// "FAILURE" may stand apart ("answers the command or write FAILURE", the
-// ThreadNetworkStore doc the first form of the check missed); the Oven
-// port states the rule as "an error wrapping an IM status answers it".
-// answersFailure finds a sentence that says an error answers FAILURE.
-var answersFailure = regexp.MustCompile(`answers[^.]*FAILURE`)
-
+// do: "an error answers its status, FAILURE without one". The Oven port
+// states it as "an error wrapping an IM status answers it".
 func TestPortDocsStateTheStatusRule(t *testing.T) {
 	t.Parallel()
 	for cluster, ps := range ports {

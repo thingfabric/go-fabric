@@ -460,7 +460,7 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 		t.Fatalf("the re-offer answered session %d, want %d", got, saved)
 	}
 	// The session holds the re-offer's streams, the first of each kind as
-	// the former single id (webrtc-provider-manager.cpp:478-548 at
+	// the deprecated single id (webrtc-provider-manager.cpp:478-548 at
 	// 043d5633), and counts each once.
 	sessions := c.camera.WebRtcTransportProvider().Underlying().(*camera.Provider).Sessions()
 	if len(sessions) != 1 || sessions[0].VideoStreams == nil || !slices.Equal(*sessions[0].VideoStreams, []uint16{video}) ||
@@ -1219,7 +1219,9 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	}
 }
 
-// TestCameraSimChime: PlayChimeSound fails while the chime is disabled.
+// TestCameraSimChime: PlayChimeSound on a disabled chime answers SUCCESS
+// from the cluster, the manager's own PlayChimeSound FAILURE; three sounds
+// are installed.
 func TestCameraSimChime(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

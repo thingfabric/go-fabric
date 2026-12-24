@@ -64,7 +64,7 @@ func newDemoNativeDimmer(name string) *nativeDimmer {
 
 // device builds the DimmableLight with the light's LevelControl, Lighting
 // feature on (DimmableLight requires LT on LevelControl,
-// dimmable-light.element.ts:19-33), as the host's server; OnOff is the
+// dimmable-light.element.ts:33-34), as the host's server; OnOff is the
 // device layer's default server, followed so a switch-on applies OnLevel
 // as a dimmer's does.
 func (d *nativeDimmer) device(ctx context.Context, opts device.Options) (*device.Device, error) {

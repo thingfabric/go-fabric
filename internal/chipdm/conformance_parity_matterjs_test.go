@@ -5,9 +5,9 @@ package chipdm
 
 import "testing"
 
-// TestConformanceTextParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:18-100 at effbe2151
-// (TEST_DEFINITIONS and TEST_DEFINITIONS2, "parses" and "serializes"):
+// TestConformanceTextParityMatterJS mirrors TEST_DEFINITIONS and
+// TEST_DEFINITIONS2, ConformanceTest.ts:20-87 at effbe2151, each text with
+// testOne's "parses" and "serializes" (testOne, ConformanceTest.ts:89-100):
 // every conformance text matter.js parses, parsed by the module's
 // conformance parser (the one the CHIP data model cross-check reads chip's
 // XML with) and rendered back as matter.js serializes it.
@@ -79,7 +79,9 @@ func TestConformanceRevisionParityMatterJS(t *testing.T) {
 // packages/model/test/aspects/ConformanceTest.ts:339-398 at effbe2151
 // (describe "operator precedence") and :180-182 ("Z.Foo" a qualified
 // name): == binds tighter than |, a comparison tighter than ==, and a
-// range check is the & of two comparisons.
+// range check is the & of two comparisons. matter.js reports "Z.Foo" as
+// INVALID_OBSOLETE besides (ConformanceTest.ts:174-178); the module's
+// parser accepts it.
 func TestConformancePrecedenceParityMatterJS(t *testing.T) {
 	t.Parallel()
 	shape := func(in string) *Conf {

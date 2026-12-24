@@ -23,8 +23,8 @@ var classIIEntry = regexp.MustCompile("(?m)^- `([^`]+)`")
 // TestClassIIEntriesAreInTheFindingsRegister ties the register to the
 // tables: every ClassCHIP acknowledgement of acknowledged.go and
 // levels_acknowledged.go is a bullet of the section ("- `<path>` …"),
-// and every bullet names one. The section said each entry leaves "the
-// table, and this list" when the snapshot is corrected, and listed none.
+// and every bullet names one, so an entry leaves the table and the section
+// together.
 func TestClassIIEntriesAreInTheFindingsRegister(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "notes", "parity", "matter_behaviour_findings.md"))
 	if err != nil {

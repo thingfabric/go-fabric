@@ -104,9 +104,8 @@ func runStepScript(t *testing.T, script string, env []string) int {
 }
 
 // TestWorkflowGoCertStepVerdict runs the gocert job's "Go-TH cases" step
-// with the make call replaced by a sample log. A Go-TH group was green
-// with two multicast cases skipped: the step matched only the leg's own
-// skip line. The samples are `go test -v` output as Go prints it (a case's
+// with the make call replaced by a sample log: a skipped case fails the
+// step like a skipped leg. The samples are `go test -v` output (a case's
 // SKIP line is indented under the leg's PASS line; a -run that matches
 // nothing prints no PASS line for the leg). make's exit status is kept: the
 // stand-in prints the sample and exits with the row's status inside the
@@ -162,9 +161,8 @@ func TestWorkflowGoCertStepVerdict(t *testing.T) {
 }
 
 // TestWorkflowGateVerdict runs the required gate's script (job
-// chip-families-gate) over its inputs. The structural guard only asked
-// that some job needs gocert; deleting $GOCERT from the accepted pattern
-// passed it.
+// chip-families-gate) over its inputs, so a result dropped from the
+// accepted pattern, $GOCERT say, fails here.
 func TestWorkflowGateVerdict(t *testing.T) {
 	script := runBlockAfter(t, chiptoolWorkflow(t), "  chip-families-gate:")
 	if !strings.Contains(script, `"$CHANGES/$FAMILIES/$GOCERT"`) {
@@ -413,7 +411,7 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 		{"release shape, a fixture update, then a full dispatch", "true", []run{{"11", "workflow_dispatch+update", legs, nil}, {"12", "workflow_dispatch", legs, nil}}, 0, ""},
 		{"docs only, a dispatch that names families", "false", []run{{"11", "workflow_dispatch", narrowed, nil}}, 1, ""},
 		{"release shape, a dispatch that names families", "true", []run{{"11", "workflow_dispatch", narrowed, nil}}, 1, ""},
-		// L1: a run cancelled before it ended (the next merge's dispatch)
+		// A run cancelled before it ended (the next merge's dispatch)
 		// is no verdict: waited past when another run is going, and
 		// without one the step says main moved on — never a failure.
 		{"docs only, base run cancelled", "false", []run{{"11", "workflow_dispatch+cancelled", nil, long}}, 1, "main has moved on"},
@@ -740,8 +738,8 @@ func TestWorkflowLongOnBaseNamesEveryLeg(t *testing.T) {
 
 // TestWorkflowFilterVerdict runs the `changes` job's filter step against a
 // scratch repository. git diff reports a rename by its new path alone, so
-// a Go file moved to a Markdown name counted as documentation only and
-// the suites stayed off. The step also decides the release shape (issue
+// a Go file moved to a Markdown name must still count as code, or the
+// suites stay off. The step also decides the release shape (issue
 // 632): a release pull request whose only paths that are not documentation
 // are go.mod files below the root, each changed only in require lines of
 // thingfabric.dev/go-fabric… modules it replaces with a local path. Its

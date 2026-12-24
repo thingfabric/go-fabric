@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestBridgedBasicInformationServesWhatTheHostStated (F-db021da0-28):
+// TestBridgedBasicInformationServesWhatTheHostStated:
 // the device's address is never served as its SerialNumber; what the
 // host states in Spec.BridgedBasicInformation is served, and nothing the
 // module derives; an empty NodeLabel it states included.

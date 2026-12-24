@@ -192,10 +192,10 @@ func (p *featureParser) unary() (value, ok bool) {
 }
 
 // TestEvalConformance holds the sweep's evaluator to matter.js's
-// computeApplicability (packages/model/src/aspects/Conformance.ts:911-1000
-// at effbe2151) for the shapes it models. The provisional rows are those of
-// AmbientContextSensing and ThreadNetworkDiagnostics, which the sweep
-// reported as disallowed on a daemon that serves them.
+// computeApplicability (packages/model/src/aspects/Conformance.ts:913-1001
+// at effbe2151) for the shapes it models. The provisional rows hold that an
+// element of a list such as "P, HA | OI | AUD" is not judged disallowed on a
+// daemon that has the feature and serves it.
 func TestEvalConformance(t *testing.T) {
 	t.Parallel()
 	features := map[string]bool{"HA": true, "OI": true, "OC": false, "AUD": false}

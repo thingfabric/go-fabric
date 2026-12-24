@@ -74,10 +74,11 @@ type schemaCluster struct {
 // A derived cluster (RvcOperationalState from OperationalState, the ModeBase
 // family) carries in the snapshot only what it overrides; an inherited
 // element appears with its id and name but without direction or
-// conformance. Those are completed from the element of the same name and id
-// in another cluster — the base — so the sweep judges a derived cluster by
-// the base's rules wherever the derivation does not override them, as
-// matter.js does.
+// conformance. A command's are completed from the command of the same name
+// and id in another cluster — the base — so the sweep judges a derived
+// cluster's commands by the base's rules wherever the derivation does not
+// override them. An inherited attribute keeps its empty conformance, which
+// evalConformance answers with confUnknown.
 func loadSchemaClusters(t *testing.T) map[uint32]*schemaCluster {
 	t.Helper()
 	var snap struct {
@@ -162,12 +163,12 @@ func deviceTypeForbids(t *testing.T, deviceType, cluster uint32) bool {
 	return deviceTypeRequirements[deviceType][cluster] == "X"
 }
 
-// knownDivergences are the sweep findings this module records as
-// deliberate in notes/parity/by_design.md. Each is reported as a skip
-// naming its record, never dropped silently; a divergence that stops
-// occurring fails the sweep, so the list cannot go stale.
+// knownDivergences are sweep findings by the id of their record. Each that
+// occurs is reported as a skip naming the record, never dropped silently; a
+// row that no longer occurs is not reported.
 var knownDivergences = map[string]string{
-	// The ScenesManagement stub has no scene table and accepts no command.
+	// The commands of a ScenesManagement server that accepts none. The
+	// module's server accepts them (ADR 0012, which retired the record).
 	"0x0062/command-missing/0x00": "BD-Matter-P2-D18",
 	"0x0062/command-missing/0x01": "BD-Matter-P2-D18",
 	"0x0062/command-missing/0x02": "BD-Matter-P2-D18",
@@ -411,8 +412,8 @@ func checkCluster(t *testing.T, f *fixture, epID uint16, spec *schemaCluster, wi
 			"dispatcher omits everywhere else")
 	}
 
-	// The globals every cluster carries (Matter Core §7.13; EventList left
-	// the spec in 1.3).
+	// The globals every cluster carries (Matter Core §7.13, where EventList is
+	// deprecated).
 	for _, g := range []uint32{attrGeneratedCommandList, attrAcceptedCommandList, attrAttributeList, attrFeatureMap, attrClusterRevision} {
 		if !listed[g] {
 			t.Errorf("AttributeList lacks the global 0x%04X", g)

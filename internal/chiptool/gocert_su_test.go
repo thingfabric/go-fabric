@@ -43,9 +43,10 @@ import (
 // TS's TH is a controller that serves the image (support/chip-testing/
 // test/cert/tc-bdx-support.ts:48-51, BDX_RECEIVER_ROLES), which the Go
 // controller is, with its OTA provider on its own identity (controller.OTAConfig).
-// SU-1.1 and SU-3.x have matter.js's controller as the DUT provider and a
-// requestor app as TH; read mirrored, the daemon is that requestor, and
-// what it sends is what the cases check.
+// SU-3.x have matter.js's controller as the DUT provider, SU-1.1 as the DUT
+// that announces another node as provider, and a requestor app as TH; read
+// mirrored, the daemon is that requestor, and what it sends or receives is
+// what the cases check.
 
 func init() {
 	for _, c := range []func() goCertCase{
@@ -56,9 +57,10 @@ func init() {
 	}
 }
 
-// The adapter's budgets (support/chip-testing/src/cert/
-// InProcessControllerAdapter.ts:592-609) and the staged image's size
-// (support/chip-testing/src/OtaTestIdentity.ts:30).
+// The adapter's budgets OTA_TRANSFER_TIMEOUT, OTA_APPLY_TIMEOUT and
+// OTA_QUERY_TIMEOUT (support/chip-testing/src/cert/
+// InProcessControllerAdapter.ts:596-613) and the staged image's size
+// (OTA_TEST_PAYLOAD_SIZE, support/chip-testing/src/OtaTestIdentity.ts:30).
 const (
 	otaTransferTimeout = 90 * time.Second
 	otaApplyTimeout    = 10 * time.Second
@@ -78,8 +80,8 @@ func otaTestPayload(size int) []byte {
 	return p
 }
 
-// otaTH is the Go TH as OTA provider: a controller serving the provider itself
-// serving the provider, the answers a case scripts per requestor, and the
+// otaTH is the Go TH as OTA provider: a controller serving the provider
+// itself, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
 // (InProcessControllerAdapter.ts:632-942 at effbe2151).
@@ -369,7 +371,7 @@ type serveOpts struct {
 
 // otaIdentity is the requestor's vendor, product and running version, read
 // from its BasicInformation (#otaIdentity, InProcessControllerAdapter.ts:
-// 2157-2169).
+// 2155-2169).
 type otaIdentity struct {
 	vendor  datatype.VendorID
 	product uint16
@@ -399,7 +401,7 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // update manager push it (forceUpdate: the consent and the announcement)
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
-// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2205-2290
+// 2035-2145), stageOtaImage (:1022-1065) and #runOtaTransfer (:2205-2290
 // at effbe2151).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
@@ -481,10 +483,11 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 		// The daemon applies in place under --ota-harness and holds Applying
 		// for two seconds before it notifies (examples/reference-bridge/
 		// ota.go otaHarnessApplyHold); a query scheduled meanwhile is
-		// skipped. The matter.js requestor's apply returns at once, so the
-		// TS goes on after the decision; the Go TH waits for the in-place
-		// apply to end — the notification — before it does, so the next
-		// step's announcement reaches an Idle requestor.
+		// skipped. The matter.js requestor's `applyUpdate` holds no such
+		// time (OtaRequestorTestInstance.ts:152-164), so the TS goes on
+		// after the decision; the Go TH waits for the in-place apply to
+		// end — the notification — before it does, so the next step's
+		// announcement reaches an Idle requestor.
 		nt := opts.notifyTimeout
 		if nt == 0 {
 			nt = 30 * time.Second
@@ -749,7 +752,8 @@ func caseSU11() goCertCase {
 				if a.req.ProviderNodeId != pp.NodeID || a.req.AnnouncementReason != otar.AnnouncementReasonSimpleAnnouncement {
 					return fmt.Errorf("the announcement %+v does not name the OTA-P/TH2 (node %d) as a SimpleAnnouncement", a.req, pp.NodeID)
 				}
-				// The endpoint against what the OTA-P/TH2 publishes (TC-SU-2.1.test.ts:125-147).
+				// The endpoint against what the OTA-P/TH2 publishes (SERVER_LIST_ID,
+				// TC-SU-1.1.test.ts:125-148).
 				servers, err := th.readValue(pn, attrPath(datatype.EndpointNumber(ep), descriptor.ClusterID, descriptor.AttrServerList))
 				if err != nil {
 					return err

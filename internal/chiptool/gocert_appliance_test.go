@@ -23,8 +23,8 @@ import (
 
 // The appliance cases: matter.js's TS files whose DUT is a ModeSelect,
 // Thermostat, WindowCovering or DoorLock client, read mirrored onto the
-// reference daemon's servers. Their line citations are those of effbe2151;
-// the case files are the same at [goCertReadAt].
+// reference daemon's servers. Their line citations are those of
+// [goCertReadAt].
 //
 // Each TS step sends one command through tc-support.ts sendCommand
 // (:1825-1838): the invoke must succeed, a response that carries a Status

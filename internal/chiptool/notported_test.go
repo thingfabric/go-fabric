@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package chiptool
 
@@ -28,14 +28,8 @@ type pendingRun struct {
 // runPendingEvidence are the family cases whose fix is in the tree and whose
 // certification run is pending (status "not ported yet"), case id → the unit
 // test that holds the step's answer. The family run runs them; once one
-// passes there, its row leaves the family's exclude.
-//
-// TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2, the first rows of
-// this kind, passed in the family run of 2026-11-15 and are cases of the
-// golden file; DLOG/2.1, FAN/3.5.provisional and SC/5.1, the module fixes of
-// the CHIP harness lift to 043d5633, passed in fixture run 50762851822;
-// TIMESYNCFULL/2.4 and FAN/3.5, fixes of fixture run 50838531641, passed in
-// 50879775811, WEBRTCP/2.11 in 50886669957. None is pending now.
+// passes there, its row leaves the family's exclude. Empty while none is
+// pending.
 var runPendingEvidence = map[string]pendingRun{}
 
 // runPending is the exclude row of a family case whose fix is in the tree
@@ -225,8 +219,8 @@ func TestNotPortedYetRowsAreHeld(t *testing.T) {
 
 	// A run-pending row of PAVST/2.3 with its evidence, set here so the
 	// test does not depend on which rows the family table carries — nor on
-	// the golden file: the case passed its run since (2026-11-15), so its
-	// entry is taken out of the copy the guard reads here.
+	// the golden file: the case has passed its run, so its entry is taken
+	// out of the copy the guard reads here.
 	pendingRow := gap{class: classNotPortedYet, reason: "run pending: TestPushTransportCertificationSteps (cluster/camera)"}
 	g.Cases = maps.Clone(g.Cases)
 	delete(g.Cases, "PAVST/2.3")

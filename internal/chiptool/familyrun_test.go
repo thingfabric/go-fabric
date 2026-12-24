@@ -541,7 +541,7 @@ type otaPlumbing struct {
 // does not carry is the environment's, recorded for the cases that would
 // need it (they fail naming it once they apply).
 // It runs for a family with such a case whether or not the case applies,
-// so the plumbing is exercised before the requestor exists.
+// so the plumbing is exercised even where no case of the run applies.
 func prepareOta(ctx context.Context, t *testing.T, h *harness) *otaPlumbing {
 	t.Helper()
 	otaMu.Lock()

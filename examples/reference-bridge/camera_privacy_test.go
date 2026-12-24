@@ -48,8 +48,9 @@ func setPrivacy(t *testing.T, c *demoCamera, patch csdef.Patch) {
 
 // TestCameraSimPrivacyPausesPushTransports: a mode that covers a push
 // transport's usage ends its recording and keeps triggers from it; a
-// continuous transport starts a new session once the mode is off, a motion
-// from before starts nothing (push-av-stream-manager.cpp:1033-1045,
+// continuous transport starts a new session once the mode is off, the
+// recording of a trigger from before the mode is not resumed
+// (PrivacyModesChanged, push-av-stream-manager.cpp:1033-1045,
 // pushav-transport.cpp:443-448, :961-1009 at 043d5633).
 func TestCameraSimPrivacyPausesPushTransports(t *testing.T) {
 	t.Parallel()
@@ -145,7 +146,7 @@ func TestCameraSimPrivacyEndsCoveredSessions(t *testing.T) {
 
 // TestCameraSimCurrentFrameRate: 30 frames per second while a stream is
 // allocated and 0 without one, at the answer of the command
-// (TC_AVSM_Snapshot_Simple.py:353-373 at 043d5633).
+// (CurrentFrameRate, TC_AVSM_Snapshot_Simple.py:352-375 at 043d5633).
 func TestCameraSimCurrentFrameRate(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

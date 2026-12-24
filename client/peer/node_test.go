@@ -115,8 +115,7 @@ func startNode(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node, *n
 // loopbackOf is the loopback address of the same family for a socket bound
 // to the unspecified address ("[::]:port" -> "[::1]:port"): the
 // commissioner sends to it, and macOS refuses a datagram to [::] with
-// EHOSTUNREACH ("sendto: no route to host", nightly run 41816797999,
-// macos-latest) where Linux delivers it to loopback.
+// EHOSTUNREACH ("sendto: no route to host") where Linux delivers it to loopback.
 func loopbackOf(t *testing.T, addr string) string {
 	t.Helper()
 	ap, err := netip.ParseAddrPort(addr)

@@ -66,7 +66,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		})
 	})
 
-	// F-db021da0-44: the port is the server's Source and its notifier is
+	// The port is the server's Source and its notifier is
 	// the endpoint source's too, so one host notification reaches the
 	// server's forward and the bridge's own subscription; the notifier's
 	// callbacks run in map order, both orders over repeated runs.

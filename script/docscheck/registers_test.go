@@ -20,7 +20,7 @@ var registerPath = regexp.MustCompile("`((?:[\\w.-]+/)+[\\w.-]+\\.(?:go|md|json|
 
 // registerPathsLeft is the number of paths, per parity register, that
 // start with a top-level directory of this repository and name no file in
-// it, measured on 2026-11-13 at 95e03096: entries that prove a fix with a
+// it: entries that prove a fix with a
 // file since renamed or removed (`mdns/zeroconf.go`), and entries that
 // name a host's file as if it were this module's
 // (`internal/model/custom/light/matter.go`). Exact in both directions;

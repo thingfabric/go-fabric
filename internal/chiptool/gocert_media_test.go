@@ -45,7 +45,7 @@ import (
 // the Go TH sends the same command and holds the same response checks,
 // and the TH-log payload check becomes the daemon's — for a command whose
 // payload lands in an attribute, the attribute read back carries the
-// payload's value as chip's tv-app — the TS's TH — stores it
+// payload's value as chip's tv-app — one of the TS's two THs — stores it
 // (connectedhomeip 043d5633 examples/tv-app/tv-common/clusters/…, cited
 // per step) or as the TS file names its effect (AudioOutput, Channel); for
 // Sleep, the daemon's log line; for a command without fields there is no

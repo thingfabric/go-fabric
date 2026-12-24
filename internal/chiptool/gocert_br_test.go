@@ -31,8 +31,9 @@ import (
 // (examples/reference-bridge/bridge_sim.go, after matter.js's
 // support/chip-testing/src/BridgeTestInstance.ts). The DUT is commissioned
 // with its default subscription, as matter.js's cert controller commissions
-// with its sustained wildcard subscription (InProcessControllerAdapter.ts:
-// 3131-3168), and every "the DUT took in" claim reads the controller's own
+// with its sustained wildcard subscription (autoSubscribe, settlePeer,
+// InProcessControllerAdapter.ts:3127-3149), and
+// every "the DUT took in" claim reads the controller's own
 // image of the node — client.Node.Endpoints and Cluster.Value, matter.js's
 // clientEndpoints and clientAttribute (:1796-1831) — taken before any read,
 // because a read feeds that image too (TC-BR-4.test.ts:214-220).
@@ -81,8 +82,9 @@ const (
 
 // The simulated devices' NodeLabels (BridgeTestInstance.ts:152-172):
 // LIGHTS are "Light 1" and the four action lights (TC-BR-4.test.ts:74), the
-// sensors with a name of their own the two the aggregator holds (:75, :84),
-// and the composed device (:76).
+// sensors with a name of their own the two the aggregator holds (TC-BR-4.test.ts:75,
+// TC-BR-4.test.ts:84), and the composed device (TC-BR-4.test.ts:76), named
+// "Composed Device" at BridgeTestInstance.ts:336.
 var (
 	brLightLabels  = []string{"Light 1", "Action Light 1", "Action Light 2", "Action Light 3", "Action Light 4"}
 	brSensorLabels = []string{"TempSensor 1", "TempSensor 2"}

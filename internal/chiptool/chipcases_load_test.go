@@ -12,7 +12,7 @@ import (
 )
 
 // swtchDescriptor is the shape /lib/test-descriptor.json gives TC_SWTCH.py
-// at chip 6170af84 (the harness image's descriptor, read 2026-11-24): 2.2
+// at chip 6170af84: 2.2
 // a plain case of run1, 2.3 a multi-run suite of run2 and run3 only (the
 // file's CI arguments name test_TC_SWTCH_2_3 in run2 and run3, :40-63),
 // 2.6 a plain case of run2. Configs cut to the endpoint.
@@ -178,8 +178,8 @@ func TestApplyPICSEdit(t *testing.T) {
 }
 
 // TestParseChipCasesStartUncommissioned: the descriptor's
-// startUncommissioned (TC-ICDB-2.1 in the harness image's descriptor, read
-// 2026-12-21; matter.js support/chip/support/generate-test-descriptor:421-422
+// startUncommissioned (TC-ICDB-2.1 in the harness image's descriptor;
+// matter.js support/chip/support/generate-test-descriptor:421-422
 // at effbe2151) reaches the case, so the runner starts it factory-fresh and
 // hands it the setup code alone.
 func TestParseChipCasesStartUncommissioned(t *testing.T) {

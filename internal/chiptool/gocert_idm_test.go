@@ -857,7 +857,8 @@ func caseIDM64() goCertCase {
 			th.note("priming report for subscription %d", id)
 		default:
 			// Without an event in the log it is empty
-			// (TC-IDM-6.4.test.ts:161-162); Subscribe returned, so it arrived.
+			// (`carriesData: false`, TC-IDM-6.4.test.ts:164-167); Subscribe
+			// returned, so it arrived.
 		}
 		return nil
 	}
@@ -870,10 +871,10 @@ func caseIDM64() goCertCase {
 				if _, n, err = th.commission("dut"); err != nil {
 					return err
 				}
-				return subscribe(th, 10*time.Second, 100*time.Second) // STEP_1 (TC-IDM-6.4.test.ts:38-39)
+				return subscribe(th, 10*time.Second, 100*time.Second) // STEP_1_MIN_INTERVAL, STEP_1_MAX_INTERVAL (TC-IDM-6.4.test.ts:39-40)
 			}},
 			{n: "2", line: 128, title: "TH sends Report Data, DUT answers Status Response", run: func(th *goTH) error {
-				return subscribe(th, 20*time.Second, 400*time.Second) // STEP_2 (TC-IDM-6.4.test.ts:40-41)
+				return subscribe(th, 20*time.Second, 400*time.Second) // STEP_2_MIN_INTERVAL, STEP_2_MAX_INTERVAL (TC-IDM-6.4.test.ts:41-42)
 			}},
 			{n: "3", line: 172, title: "TH does not respond with Report Data", na: notTestable + " (TC-IDM-6.4.test.ts:176)"},
 			{n: "4", line: 178, title: "TH does not send a Subscribe Response", na: notTestable + " (TC-IDM-6.4.test.ts:183)"},
@@ -985,8 +986,7 @@ var reClientWriteChunks = regexp.MustCompile(`msg=matter\.controller\.interactio
 // proves the chunking on its TH's log (expectChunkedWrite,
 // tc-idm-3.1-support.ts:119, :158-162); mirrored, the TH is the Go controller
 // and the step's evidence is its own count of WriteRequest messages, at
-// least two (the leg's rule for log-proved steps, gocert_test.go). The TS's
-// n/a over a TCP session (chunkedWriteNotApplicable,
+// least two. The TS's n/a over a TCP session (chunkedWriteNotApplicable,
 // tc-idm-3.1-support.ts:77-92) is not mirrored: the Go TH's sessions are UDP,
 // and a write that went as one message fails the step.
 func idm31WriteLongList(th *goTH, n *client.Node) error {

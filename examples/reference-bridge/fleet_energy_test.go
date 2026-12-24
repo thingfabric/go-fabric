@@ -69,7 +69,7 @@ func replay(t *testing.T, w *demoWaterHeater, steps []heaterStep) {
 }
 
 // TestWaterHeaterTankPercentSequence replays TC_EWATERHTR_2_3.py (steps
-// 4-13, connectedhomeip at 043d5633) against the daemon's tank
+// 4-14, connectedhomeip at 043d5633) against the daemon's tank
 // model: a TargetPercentage boost, draw-offs to 76 % and 57 %, and a
 // TargetReheat boost that resumes heating only below its reheat level.
 func TestWaterHeaterTankPercentSequence(t *testing.T) {
@@ -96,10 +96,10 @@ func TestWaterHeaterTankPercentSequence(t *testing.T) {
 }
 
 // TestWaterHeaterModeAndBoostSequence replays the mode, temperature and
-// one-shot steps of TC_EWATERHTR_2_2.py (steps 4-11, 26): Manual mode
+// one-shot steps of TC_EWATERHTR_2_2.py (steps 4-12, 26): Manual mode
 // heats until the water reaches 60 °C, Off stops, a one-shot boost ends
-// when its duration runs out, and a CancelBoost without a boost changes
-// nothing.
+// when its duration runs out or the water reaches its target, and a
+// CancelBoost without a boost changes nothing.
 func TestWaterHeaterModeAndBoostSequence(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

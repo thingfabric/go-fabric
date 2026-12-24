@@ -100,8 +100,8 @@ func TestInlinePrograms(t *testing.T) {
 // citation is a path:line or path:first-last reference.
 var citation = regexp.MustCompile(`(?:^|[^\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:go|md|json|yml|yaml|py|sh|sql)):(\d+)(?:-(\d+))?`)
 
-// TestCitationsResolve: every file:line citation in the published docs
-// (docs/ but its ADRs and history, which record the tree as it was when
+// TestCitationsResolve: every file:line citation in the docs (docs/ but
+// its ADRs, which record the tree as it was when
 // they were written) and in the package documentation of node, device and
 // fabrictest that names a file of this repository resolves to that file
 // and to lines within it. A path that names no file here — a matter.js or
@@ -254,7 +254,7 @@ func lineCount(t *testing.T, path string) int {
 	return n
 }
 
-// docPages returns the published pages: docs/**/*.md but the ADRs.
+// docPages returns the pages under docs/: docs/**/*.md but the ADRs.
 func docPages(t *testing.T) []string {
 	t.Helper()
 	var out []string

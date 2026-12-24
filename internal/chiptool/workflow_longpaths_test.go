@@ -69,7 +69,7 @@ var longOutside = map[string]string{
 	"internal/der/":             "linked through controller/ only, as above",
 	"internal/forward/":         "linked through controller/ only, as above",
 	"thread/brdiscovery/":       "linked through controller/ only, as above",
-	"thread/otbr/":              "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (familyrun_test.go variantThread), never to DGGEN's daemon",
+	"thread/otbr/":              "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (families_table_test.go variantThread), never to DGGEN's daemon",
 }
 
 // longHarnessOnly names, with the reason, the go-fabric packages the

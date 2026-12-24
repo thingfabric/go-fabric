@@ -168,8 +168,9 @@ func TestNotices(t *testing.T) {
 	}
 }
 
-// TestVerdict: each rule selects, by what the file says and not by its
-// name, and a denied statement does not.
+// TestVerdict: a generator's marker, a test named, a port stated and a row of
+// the list each select, by what the file says and not by its name, and a
+// denied statement does not.
 func TestVerdict(t *testing.T) {
 	t.Parallel()
 	carried, err := ParseList("a/listed.go\tmatter.js\tpackages/x/src/X.ts\n")
@@ -245,7 +246,7 @@ func TestVerdict(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tree := newTree("", map[string]bool{"CameraTest.ts": true}, carried)
-			// The header names a source; the verdict must not read it.
+			// The second header names a source; the verdict must not read it.
 			for _, h := range []string{head, FromMatterJS + "\n"} {
 				tree.add(tc.file, []byte(h+tc.src))
 				v := tree.Verdict(tc.file)
@@ -968,8 +969,8 @@ func TestTextWords(t *testing.T) {
 }
 
 // TestLiterals: the texts of string literals without what they leave open,
-// those of one statement joined, and no comment, regular expression or single
-// word.
+// those joined that a "+" or C joins, or that stand in one pair of
+// parentheses in Go, and no comment, regular expression or single word.
 func TestLiterals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

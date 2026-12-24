@@ -18,9 +18,9 @@ import (
 // Noc.ts:190 verifyEcdsa over this.asUnsignedDer()), not the Matter-TLV
 // form.
 //
-// The inputs are the NOC and the root public key a node stored after a
-// pairing with Apple Home. The test would catch a DER converter that
-// does not rebuild the bytes the issuer signed.
+// The inputs are said to come from a pairing with Apple Home (unverified:
+// no log kept): the node's NOC and its root's public key. The test would catch
+// a DER converter that does not rebuild the bytes the issuer signed.
 func TestTBSToDER_AppleHomePairing(t *testing.T) {
 	t.Parallel()
 	const (

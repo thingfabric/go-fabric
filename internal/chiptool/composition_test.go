@@ -69,7 +69,7 @@ func compositionArgs(has func(flag string) bool, variant string) []string {
 	// family): chip's TC-IDM-10.5 at 043d5633 judges the player's
 	// `[Rev >= v2]` term against its declared revision
 	// (matter/testing/conformance.py:329-336,
-	// device_conformance_tests.py:421-424), so the cluster no longer needs a
+	// device_conformance_tests.py:421-424), so the cluster needs no
 	// variant of its own.
 	if has("media") {
 		args = append(args, "--media")
@@ -124,8 +124,8 @@ var picsOmitted = []uint32{0x0029, 0x002A}
 // testdata/pics-<variant>/ to the device they were generated from, without the
 // harness: the daemon prints the endpoints it assembles with the flags of a
 // composition (--dump-surface), and each has to have its slice, each slice its
-// endpoint, and the two the same server clusters. Slices of endpoints a
-// variant had lost reached main that way and stopped its families (#839).
+// endpoint, and the two the same server clusters. A slice of an endpoint the
+// variant does not have stops the variant's families (#839).
 //
 // Of a cluster clusterFamilies names, the attributes, commands and features
 // have to be the slice's as well, and each event of the slice one the daemon

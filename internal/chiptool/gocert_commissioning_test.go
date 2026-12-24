@@ -79,7 +79,7 @@ const (
 	advertisementWait   = 10 * time.Second            // WINDOW_ADVERTISEMENT_TIMEOUT, tc-cadmin-support.ts:704
 	certLogTimeout      = 15 * time.Second            // LOG_TIMEOUT, tc-support.ts:65
 	noRecordProbe       = 10 * time.Second            // noCommissionableRecord's probe, tc-cadmin-support.ts:316
-	cadminVendorID      = 0xfff1                      // checkCommissioned tc-cadmin-support.ts:471
+	cadminVendorID      = 0xfff1                      // checkCommissioned's vendorId === 0xfff1, tc-cadmin-support.ts:472
 	expectedCR2Index    = 2                           // EXPECTED_CR2_FABRIC_INDEX tc-cadmin-support.ts:692
 )
 
@@ -215,7 +215,7 @@ func decommissionAll(th *goTH, roles ...*cadminRole) {
 	}
 }
 
-// cadminWindow is OpenedWindow (tc-cadmin-support.ts:340-383): the code
+// cadminWindow is OpenedWindow (tc-cadmin-support.ts:340-357): the code
 // the next commissioner joins with, the discriminator the window
 // advertises and the daemon's window-open line.
 type cadminWindow struct {
@@ -230,7 +230,7 @@ type cadminWindow struct {
 	advertised *mdnsControl
 }
 
-// checkWindowAdvertised is checkWindowAdvertised (tc-cadmin-support.ts:359-376
+// checkWindowAdvertised is checkWindowAdvertised (tc-cadmin-support.ts:364-378
 // at effbe2151): the open window is found by its discriminator, under an
 // instance name the daemon logged. The window keeps the check, without which a
 // later absence proves nothing. matter.js scopes to the instances named from
@@ -248,8 +248,8 @@ func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) err
 
 // openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457). Its
 // result carries the code to join by: for an enhanced window the one with its
-// new passcode, otherwise the device's own (thQrPayload). The daemon's log
-// must show the window and CW_DURATION_SECONDS.
+// new passcode, otherwise the device's own (thQrPayload). The window is
+// opened for CW_DURATION_SECONDS, and the daemon's log must show it open.
 func openWindowChecked(th *goTH, opener *client.Node, basic bool, who string) (cadminWindow, error) {
 	from := mark(th)
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
@@ -366,7 +366,7 @@ func controllerFabricOf(th *goTH, r *cadminRole) (controllerFabric, error) {
 	return controllerFabric{index: uint8(v.El.Uint), instance: r.instance()}, nil //nolint:gosec // a fabric index
 }
 
-// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616). Each of
+// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-612). Each of
 // the expected fabrics is recognised by the instance name its entry gives; one
 // left over on either side fails.
 func checkFabricList(th *goTH, reader *client.Node, who string, expected map[string]controllerFabric) error {
@@ -423,10 +423,10 @@ var (
 
 var reLogSrc = regexp.MustCompile(` src=(\S+)`)
 
-// writeAndReadNodeLabel is writeAndReadNodeLabel (tc-cadmin-support.ts:
-// 571-601): the label written and read back, the daemon having received
-// both. It returns the source the daemon logged the write from — the
-// writer's address, which a later step looks for.
+// writeAndReadNodeLabel is writeAndReadNodeLabel
+// (tc-cadmin-support.ts:618-647): the label written and read back, the
+// daemon having received both. It returns the source the daemon logged
+// the write from — the writer's address, which a later step looks for.
 func writeAndReadNodeLabel(th *goTH, n *client.Node, who, label string) (string, error) {
 	from := mark(th)
 	if err := th.write(n, nodeLabelPath, spec.String(label), client.WriteOptions{}); err != nil {
@@ -444,8 +444,8 @@ func writeAndReadNodeLabel(th *goTH, n *client.Node, who, label string) (string,
 	return m[1], readNodeLabelChecked(th, n, who, label)
 }
 
-// readNodeLabelChecked is readNodeLabelChecked (tc-cadmin-support.ts:
-// 603-626).
+// readNodeLabelChecked is readNodeLabelChecked
+// (tc-cadmin-support.ts:650-672).
 func readNodeLabelChecked(th *goTH, n *client.Node, who, expected string) error {
 	from := mark(th)
 	v, err := th.readValue(n, nodeLabelPath)
@@ -493,10 +493,12 @@ func revokeReceived(th *goTH, from int) (string, error) {
 	return awaitTHLine(th, from, certLogTimeout, "msg=matter.rx.im.invoke ", `req_paths="ep=0 cl=0x003C cmd=0x2"`)
 }
 
-// windowLifetime is windowTimeoutChecks and windowLifetimeCheck
-// (tc-cadmin-window-support.ts:126-143, :170-187; tc-cadmin-support.ts
-// :1448-1482): the daemon closes the window by itself, CW_DURATION_SECONDS
-// within the clock allowance after it logged the window open.
+// windowLifetime is windowTimeoutChecks
+// (tc-cadmin-window-support.ts:170-185) and windowLifetimeCheck
+// (tc-cadmin-window-support.ts:126-139), and step 14's "Window lifetime"
+// check (tc-cadmin-support.ts:1448-1479): the daemon closes the window by
+// itself, CW_DURATION_SECONDS within the clock allowance after it logged
+// the window open.
 func windowLifetime(th *goTH, w cadminWindow) error {
 	from := strings.Index(th.dut.snapshotStderr(), w.openLine)
 	if from < 0 {
@@ -592,8 +594,8 @@ func (th *goTH) pairWith(ctx context.Context, c *gocontroller.Controller, code s
 
 // --- TC-CADMIN-1.1 / 1.2 ---------------------------------------------------------
 
-// withDashesAndSpaces is withDashesAndSpaces (tc-cadmin-support.ts:
-// 1010-1015): XXXX-XXX XXXX.
+// withDashesAndSpaces is withDashesAndSpaces
+// (tc-cadmin-support.ts:1075-1080): XXXX-XXX XXXX.
 func withDashesAndSpaces(code string) (string, error) {
 	if len(code) != 11 || strings.Trim(code, "0123456789") != "" {
 		return "", fmt.Errorf("expected an 11-digit manual pairing code, got %q", code)
@@ -642,12 +644,12 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		step3 = "3"
 	}
 	steps := []goStep{
-		s("1", 1056, "TH_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+		s("1", 1121, "TH_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 			// withoutSubscription (tc-cadmin-support.ts:1132).
 			_, err := commissionThrough(th, &cr1, "th_cr1", "TH_CR1", th.dut.info.manualCode, false)
 			return err
 		}),
-		s("2", 1074, "TH_CR1 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
+		s("2", 1139, "TH_CR1 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
 			// The root endpoint read first (tc-cadmin-support.ts:1145-1146).
 			if _, err := th.read(cr1.node, im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}); err != nil {
 				return fmt.Errorf("TH_CR1 reads the root endpoint: %w", err)
@@ -659,7 +661,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			pending = &w
 			return nil
 		}),
-		s(step3, 1086, "TH_CR1 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
+		s(step3, 1151, "TH_CR1 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
 			f, err := controllerFabricOf(th, &cr1)
 			if err != nil {
 				return err
@@ -669,7 +671,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		}),
 	}
 	if !basic {
-		steps = append(steps, s("3.b", 1102, "Introduce dashes and spaces into the 11 digit Manual Code and enter it in DUT_CR2", "CADMIN.M.UserInterfaceDisplay", func(th *goTH) error {
+		steps = append(steps, s("3.b", 1167, "Introduce dashes and spaces into the 11 digit Manual Code and enter it in DUT_CR2", "CADMIN.M.UserInterfaceDisplay", func(th *goTH) error {
 			if pending == nil {
 				return errors.New("step 2's window carries no manual pairing code")
 			}
@@ -695,7 +697,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		}))
 	}
 	steps = append(steps,
-		s("4.a", 1138, "DUT_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+		s("4.a", 1203, "DUT_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 			w, err := take()
 			if err != nil {
 				return err
@@ -710,7 +712,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			}
 			return paseEstablished(th, from)
 		}),
-		s("4.b", 1159, "Verify TH_CE is now discoverable over DNS-SD with two SRV Records", "", func(th *goTH) error {
+		s("4.b", 1224, "Verify TH_CE is now discoverable over DNS-SD with two SRV Records", "", func(th *goTH) error {
 			for _, r := range []*cadminRole{&cr1, &dut} {
 				if _, err := th.operationalPresent(r.instance(), 20*time.Second); err != nil {
 					return err
@@ -719,11 +721,11 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			th.note("%s and %s advertised", cr1.instance(), dut.instance())
 			return nil
 		}),
-		s("4.c", 1174, "DUT_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+		s("4.c", 1239, "DUT_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 			_, err := writeAndReadNodeLabel(th, dut.node, "DUT_CR2", "dut-cr2-4c")
 			return err
 		}),
-		s("5", 1186, "DUT_CR2 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
+		s("5", 1251, "DUT_CR2 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
 			if cr1Fabric == nil {
 				return errors.New("TH_CR1's fabric was not read; step 3 must run first")
 			}
@@ -733,19 +735,19 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			}
 			return checkFabricList(th, dut.node, "DUT_CR2", map[string]controllerFabric{"th_cr1": *cr1Fabric, "dut": f})
 		}),
-		s("6", 1202, "TH_CR1 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+		s("6", 1267, "TH_CR1 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 			src, err := writeAndReadNodeLabel(th, cr1.node, "TH_CR1", "th-cr1-6")
 			if err != nil {
 				return err
 			}
-			// messageReceivedOnFabric (tc-cadmin-support.ts:141-150): the daemon names no fabric
-			// on a message line, it names the sender; TH_CR1's address is
-			// the pattern step 8 looks for.
+			// messageReceivedOnFabric (tc-cadmin-support.ts:141-147): the daemon names no
+			// fabric on a message line, it names the sender; TH_CR1's address is the
+			// pattern step 8 looks for.
 			cr1Src = src
 			th.note("the TH logs TH_CR1's messages from %s, which step 8 looks for", src)
 			return nil
 		}),
-		s("7", 1230, "DUT_CR2 reads, writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+		s("7", 1295, "DUT_CR2 reads, writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 			if err := readNodeLabelChecked(th, dut.node, "DUT_CR2", "th-cr1-6"); err != nil {
 				return err
 			}
@@ -758,7 +760,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			}
 			return nil
 		}),
-		s("8", 1243, "Turn off TH_CR1", "", func(th *goTH) error {
+		s("8", 1308, "Turn off TH_CR1", "", func(th *goTH) error {
 			if cr1Src == "" {
 				return errors.New("TH_CR1's messages were not seen; step 6 must run first")
 			}
@@ -770,7 +772,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			th.note("no message from TH_CR1 (%s) within %s", cr1Src, turnedOffWindow)
 			return nil
 		}),
-		s("9", 1263, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
+		s("9", 1328, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
 			w, err := dutOpens(th)
 			if err != nil {
 				return err
@@ -780,7 +782,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			// step 11's absence check.
 			return checkWindowAdvertised(th, pending, advertisementWait)
 		}),
-		s("10", 1272, "DUT_CR2 revokes the commissioning window", "CADMIN.C.C02.Tx", func(th *goTH) error {
+		s("10", 1342, "DUT_CR2 revokes the commissioning window", "CADMIN.C.C02.Tx", func(th *goTH) error {
 			from := mark(th)
 			if err := revoke(th, dut.node, time.Minute); err != nil {
 				return fmt.Errorf("DUT_CR2's RevokeCommissioning: %w", err)
@@ -791,18 +793,18 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			th.note("DUT_CR2's RevokeCommissioning answered with success; the TH closed its window")
 			return checkWindowNotOpen(th, dut.node, "DUT_CR2")
 		}),
-		s("11", 1298, "TH_CR3 attempts a PASE through the revoked window", "CADMIN.C", func(th *goTH) error {
+		s("11", 1368, "TH_CR3 attempts a PASE through the revoked window", "CADMIN.C", func(th *goTH) error {
 			w, err := take()
 			if err != nil {
 				return err
 			}
 			return requireRefused(th, &cr3, "th_cr3", "TH_CR3", w)
 		}),
-		s("12", 1338, "DUT_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+		s("12", 1409, "DUT_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 			_, err := writeAndReadNodeLabel(th, dut.node, "DUT_CR2", "dut-cr2-12")
 			return err
 		}),
-		s("13", 1350, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
+		s("13", 1421, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
 			w, err := dutOpens(th)
 			if err != nil {
 				return err
@@ -811,7 +813,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			return nil
 		}),
 	)
-	step14 := s("14", 1358, "Wait for the commissioning window opened in step 13 to time out", "", func(th *goTH) error {
+	step14 := s("14", 1429, "Wait for the commissioning window opened in step 13 to time out", "", func(th *goTH) error {
 		if expiring == nil {
 			return errors.New("step 13 opened no window")
 		}
@@ -824,7 +826,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		step14.pics = windowPics // tc-cadmin-support.ts:1483
 	}
 	steps = append(steps, step14,
-		s("15", 1416, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
+		s("15", 1487, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
 			w, err := dutOpens(th)
 			if err != nil {
 				return err
@@ -832,7 +834,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			pending = &w
 			return nil
 		}),
-		s("16", 1422, "TH_CR1 commissions TH_CE again before the timeout from step 15", "CADMIN.C", func(th *goTH) error {
+		s("16", 1493, "TH_CR1 commissions TH_CE again before the timeout from step 15", "CADMIN.C", func(th *goTH) error {
 			w, err := take()
 			if err != nil {
 				return err
@@ -900,8 +902,8 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 		return w, nil
 	}
 	// openWindow (tc-cadmin-window-support.ts:212-219): the window, and its commissionable record for
-	// the window's discriminator within ADVERTISEMENT_TIMEOUT, which the
-	// refused steps look for.
+	// the window's discriminator within WINDOW_ADVERTISEMENT_TIMEOUT, which
+	// the refused steps look for.
 	openWindow := func(th *goTH) error {
 		w, err := openWindowChecked(th, dut.node, basic, "DUT_CR1")
 		if err != nil {
@@ -922,18 +924,18 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 		tc: tc, line: 9, pics: []string{"CADMIN.C", windowPics}, daemonArgs: cadminIdentity,
 		finalize: func(th *goTH) { decommissionAll(th, &dut, &cr2, &cr3) },
 		steps: []goStep{
-			s("1", 315, "DUT_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("1", 298, "DUT_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				from, err := commissionThrough(th, &dut, "dut_cr1", "DUT_CR1", th.dut.info.manualCode, true)
 				if err != nil {
 					return err
 				}
 				return paseEstablished(th, from)
 			}),
-			s("2", 337, "DUT_CR1 opens a commissioning window using "+abbreviation, windowPics, openWindow),
-			s("3.a", 341, "A User Consent screen pops up on the DUT", "CADMIN.M.UserInterfaceDisplay", operatorOnly("A consent screen on the DUT")),
-			s("3.b", 351, "The 11 digit Manual Code is displayed on the DUT", "CADMIN.M.UserInterfaceDisplay", operatorOnly("A code shown on the DUT's screen")),
-			s("3.c", 361, "A voice prompt of the Manual Code", "CADMIN.M.AudioInterface", operatorOnly("A voice prompt from the DUT")),
-			s("4", 371, "TH_CR2 starts a commissioning process after the window's timeout + 10 seconds", "CADMIN.C", func(th *goTH) error {
+			s("2", 320, "DUT_CR1 opens a commissioning window using "+abbreviation, windowPics, openWindow),
+			s("3.a", 324, "A User Consent screen pops up on the DUT", "CADMIN.M.UserInterfaceDisplay", operatorOnly("A consent screen on the DUT")),
+			s("3.b", 334, "The 11 digit Manual Code is displayed on the DUT", "CADMIN.M.UserInterfaceDisplay", operatorOnly("A code shown on the DUT's screen")),
+			s("3.c", 344, "A voice prompt of the Manual Code", "CADMIN.M.AudioInterface", operatorOnly("A voice prompt from the DUT")),
+			s("4", 354, "TH_CR2 starts a commissioning process after the window's timeout + 10 seconds", "CADMIN.C", func(th *goTH) error {
 				w, err := take()
 				if err != nil {
 					return err
@@ -952,8 +954,8 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				th.note("TH_CR2 started %s after the TH's window-open line", delay.Round(time.Millisecond))
 				return requireRefused(th, &cr2, "th_cr2", "TH_CR2", w)
 			}),
-			s("5", 398, "DUT_CR1 opens a new commissioning window using "+abbreviation, windowPics, openWindow),
-			s("6", 402, "DUT_CR1 revokes the commissioning window", "CADMIN.C.C02.Tx", func(th *goTH) error {
+			s("5", 381, "DUT_CR1 opens a new commissioning window using "+abbreviation, windowPics, openWindow),
+			s("6", 385, "DUT_CR1 revokes the commissioning window", "CADMIN.C.C02.Tx", func(th *goTH) error {
 				from := mark(th)
 				if err := revoke(th, dut.node, time.Minute); err != nil {
 					return fmt.Errorf("DUT_CR1's RevokeCommissioning: %w", err)
@@ -967,14 +969,14 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				th.note("DUT_CR1's RevokeCommissioning answered with success; the TH received it and closed its window")
 				return checkWindowNotOpen(th, dut.node, "DUT_CR1")
 			}),
-			s("7", 423, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("7", 406, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				w, err := take()
 				if err != nil {
 					return err
 				}
 				return requireRefused(th, &cr2, "th_cr2", "TH_CR2", w)
 			}),
-			s("8", 429, "DUT_CR1 revokes the commissioning window with none open", "CADMIN.C.C02.Tx", func(th *goTH) error {
+			s("8", 412, "DUT_CR1 revokes the commissioning window with none open", "CADMIN.C.C02.Tx", func(th *goTH) error {
 				from := mark(th)
 				err := revoke(th, dut.node, revokeAnswerTimeout)
 				// isWindowNotOpenRefusal (tc-cadmin-window-support.ts:108-114): Failure carrying the
@@ -1005,12 +1007,12 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				th.note("the TH answered Failure with cluster status WindowNotOpen (%v) and opened or closed no window within %s", err, noActionWindow)
 				return checkWindowNotOpen(th, dut.node, "DUT_CR1")
 			}),
-			s("9", 469, "DUT_CR1 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+			s("9", 452, "DUT_CR1 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 				_, err := writeAndReadNodeLabel(th, dut.node, "DUT_CR1", "dut-cr1-9")
 				return err
 			}),
-			s("10", 476, "DUT_CR1 opens a commissioning window using "+abbreviation, windowPics, openWindow),
-			s("11", 485, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("10", 459, "DUT_CR1 opens a commissioning window using "+abbreviation, windowPics, openWindow),
+			s("11", 468, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				w, err := take()
 				if err != nil {
 					return err
@@ -1022,7 +1024,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				}
 				return paseEstablished(th, from)
 			}),
-			s("12", 506, "TH_CR3 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("12", 489, "TH_CR3 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				if joined == nil {
 					return errors.New("TH_CR2 joined through no window; step 11 must run first")
 				}
@@ -1078,15 +1080,15 @@ func caseCADMIN118() goCertCase {
 		tc: "TC-CADMIN-1.18", line: 9, pics: []string{"CADMIN.C", windowPics}, daemonArgs: cadminIdentity,
 		finalize: func(th *goTH) { decommissionAll(th, &dut, &cr2, &cr3) },
 		steps: []goStep{
-			s("1", 724, "DUT_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("1", 776, "DUT_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				_, err := commissionThrough(th, &dut, "dut_cr1", "DUT_CR1", th.dut.info.manualCode, true)
 				return err
 			}),
-			s("2", 741, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
-			s("3", 745, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", through(&cr2, "th_cr2", "TH_CR2")),
-			s("4", 749, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
-			s("5", 753, "TH_CR3 starts a commissioning process with TH_CE", "CADMIN.C", through(&cr3, "th_cr3", "TH_CR3")),
-			s("6", 757, "DUT_CR1 sends command to TH_CE to read the list of Fabrics on TH_CE", "OPCREDS.C.A0001", func(th *goTH) error {
+			s("2", 793, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
+			s("3", 797, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", through(&cr2, "th_cr2", "TH_CR2")),
+			s("4", 801, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
+			s("5", 805, "TH_CR3 starts a commissioning process with TH_CE", "CADMIN.C", through(&cr3, "th_cr3", "TH_CR3")),
+			s("6", 809, "DUT_CR1 sends command to TH_CE to read the list of Fabrics on TH_CE", "OPCREDS.C.A0001", func(th *goTH) error {
 				fabrics, err := fabricEntries(th, dut.node)
 				if err != nil {
 					return err
@@ -1107,7 +1109,7 @@ func caseCADMIN118() goCertCase {
 				th.note("%d fabrics; th_cr2 fabricIndex=%d", len(fabrics), cr2Index)
 				return nil
 			}),
-			s("7", 785, "DUT_CR1 sends RemoveFabric with FabricIndex = 2 to TH_CE", "OPCREDS.C.C0a.Tx", func(th *goTH) error {
+			s("7", 837, "DUT_CR1 sends RemoveFabric with FabricIndex = 2 to TH_CE", "OPCREDS.C.C0a.Tx", func(th *goTH) error {
 				if cr2Index != expectedCR2Index {
 					return fmt.Errorf("th_cr2's fabricIndex was %d, not the plan's assumed %d", cr2Index, expectedCR2Index)
 				}
@@ -1133,9 +1135,11 @@ func caseCADMIN118() goCertCase {
 				if idx, ok := structField(r.Fields, 1); ok && idx.El.Uint != uint64(cr2Index) {
 					return fmt.Errorf("NOCResponse names fabricIndex %s, not the removed %d", describeNode(idx), cr2Index)
 				}
-				// removeFabricSucceeded and fabricSessionsEnded on the TH log
-				// (tc-cadmin-support.ts:887-906): the daemon's RemoveFabric answer and the
-				// withdrawal of the fabric's operational record.
+				// removeFabricSucceeded on the TH log
+				// (tc-cadmin-support.ts:888-895): the daemon's RemoveFabric
+				// answer. No line is awaited for fabricSessionsEnded
+				// (tc-cadmin-support.ts:899-906); the withdrawal of the
+				// fabric's operational record is step 10's check.
 				if _, err := awaitTHLine(th, from, certLogTimeout, "msg=matter.opcreds.cmd_ok command_name=RemoveFabric"); err != nil {
 					return fmt.Errorf("RemoveFabric-successful log: %w", err)
 				}
@@ -1144,7 +1148,7 @@ func caseCADMIN118() goCertCase {
 				th.note("RemoveFabric %d: NOCResponse statusCode Ok; the TH logged RemoveFabric successful", cr2Index)
 				return nil
 			}),
-			s("8", 861, "TH_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
+			s("8", 920, "TH_CR2 writes and reads NodeLabel", "BINFO.C.A0005", func(th *goTH) error {
 				if removed == nil {
 					return errors.New("step ran before TH_CR2's fabric was removed")
 				}
@@ -1168,7 +1172,7 @@ func caseCADMIN118() goCertCase {
 				th.note("TH_CR2's write (%v) and read (%v) both refused", firstLine(werr, nil), firstLine(rerr, nil))
 				return nil
 			}),
-			s("9", 901, "DUT_CR1 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
+			s("9", 960, "DUT_CR1 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
 				fabrics, err := fabricEntries(th, dut.node)
 				if err != nil {
 					return err
@@ -1181,7 +1185,7 @@ func caseCADMIN118() goCertCase {
 				th.note("%d fabrics after removing index %d: %s", len(fabrics), cr2Index, describeFabricEntries(fabrics))
 				return nil
 			}),
-			s("10", 931, "Verify TH_CE is discoverable over DNS-SD with 2 operational records", "", func(th *goTH) error {
+			s("10", 990, "Verify TH_CE is discoverable over DNS-SD with 2 operational records", "", func(th *goTH) error {
 				for _, r := range []*cadminRole{&dut, &cr3} {
 					if _, err := th.operationalPresent(r.instance(), 20*time.Second); err != nil {
 						return err
@@ -1193,8 +1197,8 @@ func caseCADMIN118() goCertCase {
 				th.note("%s and %s advertised, %s withdrawn", dut.instance(), cr3.instance(), cr2Instance)
 				return nil
 			}),
-			s("11", 974, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
-			s("12", 975, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
+			s("11", 1039, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
+			s("12", 1040, "TH_CR2 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
 				// The Leave event deleted TH_CR2's node; one that missed it
 				// still holds the node and forgets it before commissioning
 				// again, as the TC-CADMIN-1.17 port does
@@ -1207,7 +1211,7 @@ func caseCADMIN118() goCertCase {
 				}
 				return through(&cr2, "th_cr2", "TH_CR2")(th)
 			}),
-			s("13", 979, "TH_CR2 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
+			s("13", 1044, "TH_CR2 sends command to TH_CE to read the list of Fabrics", "OPCREDS.C.A0001", func(th *goTH) error {
 				fabrics, err := fabricEntries(th, cr2.node)
 				if err != nil {
 					return err
@@ -1254,8 +1258,8 @@ func postRemovalRefusal(err error) error {
 	}
 	// Wider than isPostRemovalRefusal by peer.ErrClosed: peer.ErrClosed
 	// (matter.js ClosedError, general/src/MatterError.ts:386) is no
-	// PeerCommunicationError; the Go client surfaces it where matter.js
-	// surfaces a PeerCommunicationError.
+	// PeerCommunicationError; Peer.Connect answers it on a closed peer
+	// (client/peer/connection.go), which is not reaching the TH either.
 	if errors.Is(err, peer.ErrClosed) {
 		return nil
 	}
@@ -1466,7 +1470,7 @@ func caseDD22() goCertCase {
 			{n: "3.a", line: 57, title: "TH publishes Wi-Fi PAF", na: ddNoRadio("Wi-Fi PAF")},
 			{n: "3.b", line: 70, title: "DUT starts Wi-Fi PAF scan", na: ddNoRadio("Wi-Fi PAF")},
 			{n: "6", line: 76, title: "DUT performs service discovery using DNS-SD", run: func(th *goTH) error {
-				// recordDiscoveredTh (tc-dd-support.ts:1289-1322): the DUT
+				// recordDiscoveredTh (tc-dd-support.ts:1289-1319): the DUT
 				// looks for the TH's long discriminator and must report a node
 				// with the TH's instance, discriminator, vendor and product.
 				qr, err := gocontroller.ParsePairingCode(thQR(th))
@@ -1524,8 +1528,9 @@ func vendorProduct(d *client.Device) (vid, pid int) {
 
 // --- TC-DD-3.5 ----------------------------------------------------------------
 
-// ddStage is one STAGES entry of TC-DD-3.5 (TC-DD-3.5.test.ts:37-77): the
-// daemon's line for a commissioning stage, in the order § 5.5 runs them.
+// ddStages are the STAGES entries of TC-DD-3.5 (TC-DD-3.5.test.ts:37-76):
+// the daemon's line for each commissioning stage, in the order § 5.5 runs
+// them.
 var ddStages = map[string][]string{
 	// "Received pairing request": the PBKDFParamRequest the daemon took.
 	"discovered": {"msg=matter.rx.sc.pase ", " stage=pbkdf_param_req "},
@@ -1598,7 +1603,7 @@ func caseDD35() goCertCase {
 			{n: "3", line: 179, title: "Establish encryption keys with PASE", run: stage("pase", "the TH established PASE")},
 			{n: "4", line: 185, title: "Commissioner re-arms the Fail-safe timer", run: stage("failSafe", "the TH armed the fail-safe for the DUT")},
 			{n: "5", line: 192, title: "Commissioner configures regulatory information", run: func(th *goTH) error {
-				// notApplicableAtRun regulatoryNotRequired (TC-DD-3.5.test.ts:113-126): no
+				// notApplicableAtRun regulatoryNotRequired (TC-DD-3.5.test.ts:120-132): no
 				// NetworkCommissioning instance with Wi-Fi or Thread.
 				r, err := th.read(d.node, im.ConcreteAttributePath{Cluster: networkcommissioning.ClusterID, Attribute: spec.AttrFeatureMap, HasCluster: true, HasAttribute: true})
 				if err != nil {

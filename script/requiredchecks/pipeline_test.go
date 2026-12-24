@@ -343,10 +343,9 @@ func pipefailSites(t *testing.T, sites func(src string, first int) []int) []stri
 // into `grep -q`. grep -q exits at its first match; bash's printf and echo
 // write a multi-line value one line per write(2) (strace, bash 5.2), so a
 // line written after grep has gone is SIGPIPE, the writer's status is 141
-// and pipefail turns the match into a miss. release-provenance.sh dropped
-// "bench (smoke)" from its required checks this way in ci run 44447266854
-// (TestProvenanceRequiredCI, fl-ci); a here-string (`grep -q … <<<"$v"`)
-// has no writer to lose.
+// and pipefail turns the match into a miss. A script that
+// filters its required checks this way loses one of them now and then; a
+// here-string (`grep -q … <<<"$v"`) has no writer to lose.
 func TestNoQuietGrepAfterPipeUnderPipefail(t *testing.T) {
 	for _, b := range pipefailSites(t, quietGrepPipes) {
 		t.Errorf("%s: a pipe into a quiet grep under pipefail; the writer's SIGPIPE turns a match into a miss — read a here-string instead", b)
