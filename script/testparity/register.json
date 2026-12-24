@@ -7689,7 +7689,7 @@
       "go": [
         "controller/client:TestClientNodeSemanticTagParity"
       ],
-      "reason": "A tag a peer reports without a label decodes with no Label (absent, not null) next to a labeled one, and the tag list change is announced (controller/client:TestClientNodeSemanticTagParity on Node.apply; the Go device's Descriptor serves no TagList, so the tag list is reported to the image as a device sends it).",
+      "reason": "A tag a peer reports without a label decodes with no Label (absent, not null) next to a labeled one, and the tag list change is announced (controller/client:TestClientNodeSemanticTagParity on Node.apply, to which the tag list is reported as a device sends it).",
       "snapshotSha": "274e8bf105db0fc95581f36c1673420b856bcd7a"
     },
     {
@@ -9060,7 +9060,7 @@
         "keeps the deadline of a continuous discovery across a wall-clock step",
         "hands a discovery a peripheral whose vendor ID is outside the valid range"
       ],
-      "reason": "Every it case but one runs against controller/ble's Scanner, including forgetCommissionedDevice, the scan-transition timeout, the transition order of close and discoveries on a closed scanner; the wall-clock-step case is missing because clocktest.Fake has a single reading (Set steps it for timers and Now alike), while production deadlines ride time.Time's monotonic reading, so the step the case needs cannot be expressed. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol unit ports them.",
+      "reason": "Every it case but the two listed runs against controller/ble's Scanner, including forgetCommissionedDevice, the scan-transition timeout, the transition order of close and discoveries on a closed scanner. The two are not ported; a wall-clock step can be stated with clocktest.Fake.StepWall.",
       "snapshotSha": "e8134057bbae2f03f1fb279e5cb79bf4f9c646e3"
     },
     {
@@ -9266,11 +9266,9 @@
         "ignores a PAA-delegated signer whose PAA may not sign certificates",
         "ignores a PAA-delegated signer whose VendorID is malformed",
         "ignores a PAI signer whose VendorID is malformed",
-        "ignores a PAI signing its own CRL that violates the PAI profile",
-        "ignores a delegator that violates the PAI profile by lacking keyCertSign",
-        "ignores a delegator that violates the PAI profile by not being a CA"
+        "ignores a PAI signing its own CRL that violates the PAI profile"
       ],
-      "reason": "Every signer-form, vendor/product, CRL-check, authority-name, partition, retry and forward-features-off case is ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
+      "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases but the six listed are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
       "snapshotSha": "2ce0bbd5c9d5e5d3409ed3d596ce23a3e607c269"
     },
     {
