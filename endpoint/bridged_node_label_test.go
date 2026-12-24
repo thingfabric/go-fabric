@@ -20,9 +20,8 @@ import (
 // survives a reassembly, it reaches the host through Persistence.SaveNodeLabel,
 // and a label the host restores through Spec.NodeLabel is served after a
 // restart. matter.js keeps a written nodeLabel in the endpoint's persisted
-// state. Found by the CHIP Python harness: TC-IDM-4.3 writes NodeLabel on
-// every bridged endpoint and waits for the new value in a report — the
-// write answered SUCCESS and the value never changed.
+// state (quality "N" of NodeLabel, basic-information.element.ts:36-37). It
+// fails when a write answers SUCCESS and the value does not change.
 func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	t.Parallel()
 	var written []string

@@ -2,12 +2,16 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts
-// at effbe2151, its "published behaviors" cases (:194-308) on the device
+// at effbe2151, its "published behaviors" cases (:194-275) on the device
 // kit: which features a cluster's default server serves, which elements a
 // selection leaves out, and that a selection breaking the FeatureMap
-// conformance is refused when the device is built. The with()/for()/
-// alter()/enable() cases (:92-192) are TypeScript's behavior-type algebra,
-// which the Go kit expresses as a declaration's Features. "Enable only
+// conformance is refused when the device is built. Of the with()/for()/
+// alter()/enable() cases (:92-192), TypeScript's behavior-type algebra,
+// which the Go kit expresses as a declaration's Features, two have a form
+// here: "drops the default the schema selected" below and "drops all
+// features when invoked with no features" in
+// TestDeclareSelectsNoFeatureParityMatterJS. "set defaults the model leaves
+// undefined only where pinned" (:277-308) is not ported. "Enable only
 // features matter.js implements unconditionally" (:310-340) is ported as
 // two tests: node's TestIntentionallyEnabledFeaturesParityMatterJS holds
 // the nine INTENTIONALLY_ENABLED rows (:28-38) against the default

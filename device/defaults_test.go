@@ -47,7 +47,8 @@ import (
 // TestSelfHeldDefaults: every cluster of the kit's list of self-held
 // defaults mounts its self-held server on a device type that mandates it
 // (with the feature selection its server serves), and the server lists the
-// commands the selection makes mandatory — the generated stub listed none.
+// commands the selection makes mandatory, which a generated server lists
+// only once the host handles them.
 func TestSelfHeldDefaults(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -136,10 +137,10 @@ func TestSelfHeldDefaults(t *testing.T) {
 }
 
 // TestADeclaredSelectionTheServerDoesNotServeIsRefused: a host that
-// declares a cluster's features asked for the self-held server; Lift
-// without PositionAware is the self-held cover now, as matter.js serves
-// it; a DoorLock without features mounts the self-held lock since lock.New
-// reads the empty selection as none. A selection a self-held factory does
+// declares a cluster's features asks for the self-held server. Two
+// selections at the edge are served by it: Lift without PositionAware, as
+// matter.js serves it, and a DoorLock without features, whose empty
+// selection lock.New reads as none. A selection a self-held factory does
 // not serve is refused with ErrSelectionNotServed
 // (TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe).
 func TestADeclaredSelectionTheServerDoesNotServeIsRefused(t *testing.T) {
@@ -216,11 +217,13 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 	}
 }
 
-// TestDimmableLightCouplingIsTheCommands: the OnOff switch a "with On/Off"
-// LevelControl command makes — on before the move, off at the minimum —
-// reaches the OnOff server's listeners as [contract.OriginCommand], not as
-// the host's Set: matter.js commits the coupled `onOff.state.onOff` write
-// in the command's transaction (LevelControlServer.ts:597-617). Issue #658.
+// TestDimmableLightCouplingIsTheCommands: the switch of the OnOff server a
+// LevelControl command such as MoveToLevelWithOnOff makes — on before the
+// move, off at the minimum — reaches that server's listeners as
+// [contract.OriginCommand], not as the host's Set: matter.js's #turnOnForLevel
+// (LevelControlServer.ts:703-716) and #turnOffAtMinLevel
+// (LevelControlServer.ts:744-757) switch the coupled server in the
+// transaction of the level change. Issue #658.
 func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	t.Parallel()
 	d, err := NewDimmableLight(context.Background(), testOptions("dim"))

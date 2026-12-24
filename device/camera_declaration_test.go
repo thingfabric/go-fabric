@@ -30,9 +30,10 @@ func (ptzPort) MptzSetPosition(context.Context, avdef.MPTZStruct) error  { retur
 func (ptzPort) MptzRelativeMove(context.Context, avdef.MPTZStruct) error { return nil }
 
 // TestCameraControllerServesTheKitRequestor: the CameraController's
-// WebRtcTransportRequestor is the kit's server (matter.js
-// CameraControllerDevice.with(WebRtcTransportRequestorServer)), with or
-// without a RequestorPort.
+// WebRtcTransportRequestor is the kit's server without a RequestorPort
+// too. matter.js's CameraController carries its own server too
+// (CameraControllerRequirements.server.mandatory.WebRtcTransportRequestor,
+// packages/node/src/devices/camera-controller.ts:155-161).
 func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 	t.Parallel()
 	d, err := device.NewCameraController(context.Background(), device.Options{StableKey: device.StringKey("cam"), Name: "cam"})

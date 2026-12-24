@@ -8,9 +8,9 @@ package device
 // (support/chip-testing/src/BridgeTestInstance.ts): its composed device
 // declares deviceTypeList [BridgedNode rev 3, PowerSource 0x0011 rev 1]
 // (:323-335), its two sensors CommonNumberTag One and Two through
-// DescriptorServer.with("TagList") (:306-317). DescriptorServer.addDeviceTypes
-// skips a listed device type (packages/node/src/behaviors/descriptor/
-// DescriptorServer.ts:91-110); the TagList feature is on only with tags.
+// DescriptorServer.with("TagList") (:306-317). addDeviceTypes skips a listed
+// device type (DescriptorServer.ts:91-110); the TagList feature is on only
+// with tags.
 
 import (
 	"context"

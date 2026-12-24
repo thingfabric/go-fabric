@@ -15,7 +15,7 @@ import (
 
 // TestWithServerMountsAClusterTheTypeDoesNotList: a host server for a
 // cluster the device type does not list is mounted after the type's own
-// clusters, in the order of the WithServer calls — matter.js's
+// clusters, in the order the host declares them — matter.js's
 // MutableEndpoint.with extends the type's behaviors with any behavior
 // (MutableEndpoint.ts:95-110). Every other option for such a cluster, and
 // a server for a cluster the assembler mounts, stays refused.
@@ -34,8 +34,8 @@ func TestWithServerMountsAClusterTheTypeDoesNotList(t *testing.T) {
 	if d.Server(0x0045) != fixed || d.Server(0x0750) != eco {
 		t.Error("the host's servers for unlisted clusters are not the ones mounted")
 	}
-	// A second WithServer for the same unlisted cluster replaces the first
-	// and keeps its place.
+	// A second server for the same unlisted cluster replaces the first and
+	// keeps its place.
 	other := &hostServer{id: 0x0750}
 	d, err = NewOnOffLight(context.Background(), testOptions("l"), withServer(eco), withServer(fixed), withServer(other))
 	if err != nil {
@@ -75,7 +75,7 @@ func (n *notifier) fire() {
 // TestWithChangeNotifier: the device's endpoint source is a
 // contract.ChangeNotifier exactly when the host gave one, and it fires
 // when the host's notifier fires; without it the source is the device
-// itself, as before.
+// itself.
 func TestWithChangeNotifier(t *testing.T) {
 	t.Parallel()
 	plain, err := NewOnOffLight(context.Background(), testOptions("plain"))

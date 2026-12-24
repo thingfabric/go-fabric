@@ -101,7 +101,8 @@ var _ contract.ChangeNotifier = (*dial)(nil)
 // change, reach a subscriber of a device on a node although the device was
 // built without WithChangeNotifier — the bridge hears every mounted
 // server's notifier (bridge/subscribe.go), as matter.js reports each
-// behavior's change through its own Datasource (Datasource.ts:776-796).
+// behavior's change through its own Datasource (#noteIfChanged,
+// Datasource.ts:1692-1711).
 func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	t.Parallel()
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "node.db"))
