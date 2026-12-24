@@ -84,7 +84,7 @@ func operateEntry(fabric datatype.FabricIndex, ep datatype.EndpointNumber, cl da
 // TestAccessControlEnsureEntry: EnsureEntry stores an entry the committed
 // fabric's list lacks once — a second call stores nothing — moves the
 // DataVersion only when it stored, and emits no AccessControlEntryChanged
-// for the local entry (plan-pr-b §1.4). A fabric an AddNOC has not
+// for the local entry. A fabric an AddNOC has not
 // committed, a fabric the store does not list and an invalid fabric index
 // get nothing.
 func TestAccessControlEnsureEntry(t *testing.T) {

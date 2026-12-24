@@ -17,7 +17,7 @@ import (
 )
 
 // TestFabricFilteredFabricsRead — when the request has
-// FabricFiltered=true and fabricIndex=2, MatterReadFiltered(Fabrics)
+// FabricFiltered=true and fabricIndex=2, MatterRead(Fabrics)
 // returns only the fabric with FabricIndex==2.
 // Mirrors matter.js at effbe2151: the server keeps every fabric in its state
 // (packages/node/src/behaviors/operational-credentials/
@@ -61,7 +61,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx2, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
-			t.Fatal("MatterReadFiltered(Fabrics): ok=false")
+			t.Fatal("MatterRead(Fabrics): ok=false")
 		}
 		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
@@ -83,7 +83,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx1})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
-			t.Fatal("MatterReadFiltered(Fabrics) unfiltered: ok=false")
+			t.Fatal("MatterRead(Fabrics) unfiltered: ok=false")
 		}
 		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
@@ -103,7 +103,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
-			t.Fatal("MatterReadFiltered(Fabrics) pase: ok=false")
+			t.Fatal("MatterRead(Fabrics) pase: ok=false")
 		}
 		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
@@ -122,7 +122,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
-			t.Fatal("MatterReadFiltered(Fabrics) pase unfiltered: ok=false")
+			t.Fatal("MatterRead(Fabrics) pase unfiltered: ok=false")
 		}
 		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
@@ -136,11 +136,11 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 	t.Run("non_fabric_attr_forwards_to_matterread", func(t *testing.T) {
 		t.Parallel()
 		// SupportedFabrics (0x0002) is not fabric-scoped; it must still
-		// be readable via MatterReadFiltered.
+		// be readable via MatterRead.
 		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx1, FabricFiltered: true})
 		v, ok := oc.MatterRead(ctx2, 0x0002 /* opcredsAttrSupportedFabrics */)
 		if !ok {
-			t.Fatal("MatterReadFiltered(SupportedFabrics): ok=false")
+			t.Fatal("MatterRead(SupportedFabrics): ok=false")
 		}
 		sf, ok := v.(uint8)
 		if !ok {

@@ -472,11 +472,10 @@ func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 	})
 }
 
-// TestGencomm_SetOnFailSafeExpired_NilHookAtArmStillExpires covers the
-// case where the post-setter installs the hook BEFORE the arm — the
-// production path used by daemon.go. Even though the constructor was
-// invoked with a nil OnFailSafeExpired, the setter must enable the
-// watcher.
+// TestGencomm_SetOnFailSafeExpired_NilAtConstruction covers the
+// case where the post-setter installs the hook BEFORE the arm. Even
+// though the constructor was invoked with a nil OnFailSafeExpired, the
+// setter must enable the watcher.
 func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const fabricIndex = uint8(9)
@@ -591,13 +590,12 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 }
 
 // TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm
-// reproduces Apple's Multi-Admin pairing: Hub#1 arms FailSafe on
-// fabric 1, AddNOC installs fabric 2 (system commissioner), and Apple
-// expects the bridge to honour CommissioningComplete on fabric 2.
-// Per Matter Core §11.18.6.8 a successful AddNOC shall re-arm the
-// FailSafe so the new fabric is the failsafe fabric. The daemon
-// implements this by calling [GeneralCommissioning.SetCurrentFabric]
-// from the OnFabricInstalled hook; this test verifies the contract
+// pins a second administrator's commissioning: one controller arms the
+// fail-safe on fabric 1, AddNOC installs fabric 2, and
+// CommissioningComplete arrives on fabric 2. A successful AddNOC makes
+// the new fabric the one of the armed fail-safe (Core §11.18.6.8);
+// OperationalCredentials does that through
+// FailSafeControl.SetCurrentFabric, and this test verifies the contract
 // at the cluster boundary.
 func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *testing.T) {
 	t.Parallel()
@@ -613,9 +611,8 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 		t.Fatalf("ArmFailSafe(hub1): %v", err)
 	}
 
-	// Step 2: simulate AddNOC OnFabricInstalled hook firing with the
-	// freshly-installed fabric index 2 — bridge code path:
-	// daemon.go OnFabricInstalled → gc.Ctl().SetCurrentFabric(2).
+	// Step 2: what AddNOC does once it installed fabric index 2
+	// (OperationalCredentials → FailSafeControl.SetCurrentFabric).
 	gc.Ctl().SetCurrentFabric(2)
 
 	// Step 3: Hub#2 (system commissioner) opens its own CASE session
@@ -630,8 +627,8 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 		t.Fatalf("response: got %T, want CommissioningCompleteResponse", resp)
 	}
 	if completion.ErrorCode != gencommdef.CommissioningErrorOk {
-		t.Fatalf("ErrorCode = %d (%q), want OK — Apple Multi-Admin pair "+
-			"would abort with HMMTRErrorDomain Code 9 here",
+		t.Fatalf("ErrorCode = %d (%q), want OK — the fail-safe "+
+			"is the new fabric's after AddNOC",
 			completion.ErrorCode, completion.DebugText)
 	}
 }
@@ -675,8 +672,8 @@ func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
 
-	// No SetCurrentFabric(2) — simulates the pre-Bug-F state where
-	// AddNOC failed to re-arm the failsafe.
+	// No SetCurrentFabric(2) — the state in which AddNOC did not hand
+	// the fail-safe to the new fabric.
 	hub2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(2)})
 	resp, err := gc.MatterInvoke(hub2, 0x04, nil)
 	if err != nil {

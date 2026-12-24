@@ -17,10 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestAccessControlFilteredReadSettlesOnceW2B4 (#621): a filtered read of a
+// TestAccessControlFilteredReadSettlesOnceW2B4: a filtered read of a
 // non-list attribute while a synchronisation is owed and the source keeps
-// failing queries the source once, not once in MatterReadFiltered and again
-// in MatterRead.
+// failing queries the source once.
 func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	t.Parallel()
 	a, src, _ := newAuxACLW2B4(t, &dropACLStore{acl: map[uint8][]store.ACLEntry{}})

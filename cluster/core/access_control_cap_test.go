@@ -20,7 +20,7 @@ import (
 // persisted all five, while AccessControlEntriesPerFabric kept reporting
 // four. Mirrors the count matter.js reaches after its fabric-scoped
 // write has stamped the accessing fabric
-// (AccessControlServer.ts:186-189).
+// (AccessControlServer.ts:179-182).
 func TestAccessControl_ACLCapCountsEveryEntryWhateverFabricIndexItCarries(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)

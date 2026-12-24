@@ -85,8 +85,6 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 	if f.oc, err = core.NewOperationalCredentials(core.OpcredsConfig{Store: f.fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5}); err != nil {
 		t.Fatal(err)
 	}
-	// The legacy hooks a local write is scoped by. Neither a fabric-less
-	// request nor a local read may fall back to them.
 	return f
 }
 
@@ -200,11 +198,9 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 }
 
 // TestLocalReadSeesEveryFabricWhole pins the other half: a read with no
-// request behind it — a host's MatterRead, or MatterReadFiltered with no
-// fabric filter stamped, the facade's Node.ReadAttribute — is not a
-// fabric-less session but a local actor, and sees every fabric's entries
-// whole, whatever the SetCurrentFabric hooks hold (the fixture sets them
-// to fabric 1). Mirrors matter.js
+// request behind it — a host's MatterRead, the facade's
+// Node.ReadAttribute — is not a fabric-less session but a local actor,
+// and sees every fabric's entries whole. Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
 // :342-345 at effbe2151 (mayRead grants a local actor every attribute and
 // every fabric-sensitive field) and

@@ -17,14 +17,13 @@ import (
 
 // TestPin_OpenWindow_PaseReject pins that OpenCommissioningWindow refuses a
 // caller that reaches the cluster over a PASE session (no operational
-// fabric, FabricIndex == 0) with PAKEParameterError. Multi-Admin is a
-// CASE-only operation per Matter §11.19.8.1; a PASE peer that could open a
-// window would be able to invite a further commissioner onto a bridge it
-// has not itself joined. Mirrors matter.js
+// fabric, FabricIndex == 0) with PAKEParameterError: a PASE peer that
+// could open a window would be able to invite a further commissioner onto
+// a bridge it has not itself joined. Mirrors matter.js
 // AdministratorCommissioningServer.ts:167-180 at effbe2151 (#adminFabric:
 // the specification names no status, chip answers PAKEParameterError) and
-// chip AdministratorCommissioningCluster.cpp OpenCommissioningWindow
-// VerifyOrExit(session.IsSecureSession(), ...).
+// chip AdministratorCommissioningLogic.cpp:48, :52 (no fabric for the
+// accessing fabric index: PAKEParameterError).
 //
 // The assertion that matters is the second one: the window controller must
 // never be reached. A test that only inspects the returned error would stay
@@ -52,8 +51,8 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		ctrl := &fakeWindowController{}
 		ac.SetControllerForTest(ctrl)
 
-		// A bare context carries no fabric filter, so
-		// im.FabricFilterFromContext reports FabricIndex 0 — the PASE case.
+		// The node's own subject carries no fabric (FabricIndex 0), as a
+		// PASE session before AddNOC carries none.
 		_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, params())
 		if !errors.Is(err, core.ErrAdmCommPakeParameter) {
 			t.Errorf("MatterInvoke(OpenWindow) over PASE: error = %v, want core.ErrAdmCommPakeParameter", err)

@@ -38,14 +38,9 @@ func encodeExtensionTLV(t *testing.T) []byte {
 
 // TestAccessControl_ExtensionAttributeNeverNil pins that AccessControl
 // attribute 0x0001 (Extension) always returns a non-nil empty list, never
-// nil/null.  Apple Home and chip-tool both strict-decode the Extension list
-// as a TLV Array; a null value triggers an IM StatusResponse INVALID_ACTION
-// and Apple tears the fabric down via RemoveFabric after the initial
-// Subscribe-Initial.
-//
-// Mirrors the chip AccessControl cluster server implementation and
-// matter.js AccessControlServer.ts which always encodes an empty TLV
-// Array for the Extension attribute when no vendor extension is configured.
+// nil/null: the attribute is a list in the model, not nullable
+// (access-control.element.ts:35), and a nil slice would go out as TLV
+// null.
 func TestAccessControl_ExtensionAttributeNeverNil(t *testing.T) {
 	t.Parallel()
 
@@ -66,14 +61,14 @@ func TestAccessControl_ExtensionAttributeNeverNil(t *testing.T) {
 		t.Fatalf("Extension (0x0001): type=%T, want slice", v)
 	}
 	// Must not be nil slice — nil encodes as TLV Null on the wire, empty
-	// slice encodes as TLV Array{} which is what Apple expects.
+	// slice encodes as an empty TLV array, the attribute's list type.
 	if rv.IsNil() {
 		t.Fatal("Extension (0x0001): slice is nil — must be a non-nil (possibly empty) slice")
 	}
 }
 
 // TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered runs the
-// same check through the MatterReadFiltered path (CASE session context)
+// same check through the MatterRead path (CASE session context)
 // to confirm that the fabric-filter dispatch does not accidentally convert
 // the empty list to nil on the way through.
 func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
@@ -84,21 +79,21 @@ func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("Extension via MatterReadFiltered: ok=false")
+		t.Fatal("Extension via MatterRead: ok=false")
 	}
 	if v == nil {
-		t.Fatal("Extension via MatterReadFiltered: returned nil — must be non-nil empty list")
+		t.Fatal("Extension via MatterRead: returned nil — must be non-nil empty list")
 	}
 
 	rv := reflect.ValueOf(v)
 	if rv.Kind() != reflect.Slice {
-		t.Fatalf("Extension via MatterReadFiltered: type=%T, want slice", v)
+		t.Fatalf("Extension via MatterRead: type=%T, want slice", v)
 	}
 	if rv.IsNil() {
-		t.Fatal("Extension via MatterReadFiltered: slice is nil — must be non-nil empty list")
+		t.Fatal("Extension via MatterRead: slice is nil — must be non-nil empty list")
 	}
 	if rv.Len() != 0 {
-		t.Fatalf("Extension via MatterReadFiltered: len=%d, want 0 (no vendor extensions configured)", rv.Len())
+		t.Fatalf("Extension via MatterRead: len=%d, want 0 (no vendor extensions configured)", rv.Len())
 	}
 }
 
@@ -120,7 +115,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("MatterReadFiltered Extension after write: ok=false")
+		t.Fatal("MatterRead Extension after write: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -292,7 +287,7 @@ func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("MatterReadFiltered Extension after purge: ok=false")
+		t.Fatal("MatterRead Extension after purge: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -307,7 +302,7 @@ func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 }
 
 // TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData
-// reproduces the scenario the finding named directly: controller A is
+// reproduces the scenario directly: controller A is
 // commissioned on fabric index 1 and writes Extension metadata; the
 // operator removes it; controller B is later commissioned and assigned
 // the SAME fabric index (indices are reused — AddNOC allocates from the
@@ -331,7 +326,7 @@ func TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData(t *te
 	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctxB, 0x0001)
 	if !ok {
-		t.Fatal("controller B MatterReadFiltered Extension: ok=false")
+		t.Fatal("controller B MatterRead Extension: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -378,8 +373,8 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key store.SettingKey, v
 // TestAccessControl_ExtensionSurvivesARestart pins that the Extension
 // attribute is persisted: a server built on the same store after a reboot
 // serves what the controller wrote, and a removed fabric's entry stays gone.
-// matter.js persists it as fabric-scoped state; TC-ACL-2.10 step 9 reboots
-// the DUT between write and read.
+// TC-ACL-2.10 step 9 reboots the DUT between write and read
+// (src/python_testing/TC_ACL_2_10.py:128, :275-278).
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}
