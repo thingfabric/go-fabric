@@ -4899,7 +4899,7 @@ mdns/interval_cap_parity_matterjs_test.go	9122236689eb	0
 mdns/mdns_server_deferred_parity_matterjs_test.go	f23bac4bfbe6	0
 mdns/mdns_server_goodbye_parity_matterjs_test.go	a3710274a62c	0
 mdns/mdns_server_hold_parity_matterjs_test.go	4b3730d2b048	0
-mdns/mdns_server_interfaces_parity_matterjs_test.go	78fdafeecb4f	0
+mdns/mdns_server_interfaces_parity_matterjs_test.go	0ef5d8e927c0	0
 mdns/mdns_socket_parity_matterjs_test.go	f62a5efedc58	0
 mdns/mdns_socket_receive_parity_matterjs_test.go	a82a5c04265c	0
 mdns/observe.go	300efaa8c69f	0
@@ -5575,7 +5575,7 @@ script/headercheck/chip.tsv	4190acadc91e	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	dd57d69ee355	0
+script/headercheck/decided.tsv	422e934130c5	0
 script/headercheck/exempt.tsv	2e9c373a57f5	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
@@ -5612,7 +5612,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	89a7f3beb6b6	0
+script/headercheck/reads.tsv	3b4a78797ce5	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
