@@ -21,14 +21,12 @@ import (
 
 // TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect verifies that
 // Identify.MatterDescribe().AcceptedCommands lists both the mandatory Identify command
-// (0x00) and the optional TriggerEffect command (0x40). Strict controllers
-// cross-check AcceptedCommandList against the commands they plan to invoke;
-// omitting TriggerEffect causes a commissioning warning on iOS 18.4+ devices.
+// (0x00) and the optional TriggerEffect command (0x40), which the server
+// accepts on every endpoint (by_design
+// BD-Matter-Identify-TriggerEffectEverywhere).
 func TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
-
-	// Ensure Identify satisfies MatterClusterCommandLister at compile time.
 
 	cmds := id.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
@@ -271,7 +269,7 @@ func TestIdentify_DataVersionBumpsAfterInvoke(t *testing.T) {
 func TestIdentify_InvokeTriggerEffect(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
-	// TriggerEffect (0x40) is a no-op for the bridge — must succeed.
+	// TriggerEffect (0x40) without a host's handler does nothing and succeeds.
 	resp, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x40, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke TriggerEffect: %v", err)
@@ -388,13 +386,12 @@ func TestCoreClustersRejectUnknownCommandsWithTypedStatus(t *testing.T) {
 	}
 }
 
-// TestIdentify_InvokeIdentifyCommandWithBridgeTagMap pins the payload
-// shape a real controller's Identify arrives in. Cluster 0x0003 has no
-// typed decoder in the bridge, so its generic salvage path hands over
-// map[uint8]any{0: uint64(IdentifyTime)} (cluster/wire
-// DecodeGenericTagMap). A server that cannot read that shape stores 0,
-// never starts the countdown, and a controller reading IdentifyTime
-// back after Identify(30) sees 0.
+// TestIdentify_InvokeIdentifyCommandWithBridgeTagMap pins the map by
+// context tag, map[uint8]any{0: uint64(IdentifyTime)} (cluster/wire
+// DecodeGenericTagMap), as a form of the Identify command's fields: a host
+// that decoded the payload itself hands it over, while the bridge decodes
+// into identifydef.IdentifyRequest. A server that cannot read that shape
+// never starts the countdown.
 func TestIdentify_InvokeIdentifyCommandWithBridgeTagMap(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))

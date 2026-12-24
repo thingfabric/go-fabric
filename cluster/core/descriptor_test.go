@@ -132,12 +132,9 @@ func TestDescriptor_ReadPartsList(t *testing.T) {
 
 // TestDescriptor_TagListReportedUnsupported asserts that TagList
 // (0x0004) is reported as unsupported when the TAGLIST feature bit
-// is not advertised. Apple Home's iOS Matter SDK does not yet ship
-// the `semtag` schema and rejects the whole Descriptor cluster when
-// TagList appears in a Subscribe-Initial — HAP rebuild then aborts
-// with HAPErrorDomain Code=14 ("No Endpoints In Use"). matter.js
-// `descriptor.element.ts` defines the attribute as conformance
-// "TAGLIST" so omitting it under FeatureMap=0 is spec-compliant.
+// is not advertised. matter.js `descriptor.element.ts` defines the
+// attribute as conformance "TAGLIST", so it is absent under
+// FeatureMap=0 (by_design L0-D04).
 func TestDescriptor_TagListReportedUnsupported(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
@@ -257,7 +254,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 	_ = errors.Unwrap(err) // exercising wrapping chain; error existence already checked above.
 }
 
-// TestDescriptor_ServerListProvider_Overrides pins the Bug K fix:
+// TestDescriptor_ServerListProvider_Overrides:
 // SetServerListProvider replaces the static list and every MatterRead
 // reflects the provider's current return value. Mirrors matter.js
 // DescriptorServer.#serverList (DescriptorServer.ts:275-284 at effbe2151) — the
@@ -296,12 +293,10 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 		}
 	}
 	// Guard: the static 0xDEAD entry must not leak through when a provider
-	// is set. Re-derivation per read is the matter.js contract — drift
-	// between mounted set and advertised list is rejected by Apple's HAP
-	// mapper as schematic inconsistency.
+	// is set: the list is derived from the mounted servers on every read.
 	for _, id := range got {
 		if id == 0xDEAD {
-			t.Error("static ServerList leaked through provider — Bug K regression")
+			t.Error("static ServerList leaked through provider")
 		}
 	}
 	if calls == 0 {
@@ -394,9 +389,8 @@ func TestDescriptorProviderInstallRacesRead(t *testing.T) {
 // TestDescriptor_ProviderReadDoesNotCopyStaticLists pins that a read
 // answered by a provider costs the same whether the static fallback list
 // is empty or large. Every assembled endpoint installs providers, so
-// materialising the static copy before the provider check allocated on
-// each of the reads Apple Home drives after CASE and then discarded the
-// result.
+// materialising the static copy before the provider check would allocate
+// on every read and discard the result.
 func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 	build := func(t *testing.T, staticLen int) *core.Descriptor {
 		t.Helper()

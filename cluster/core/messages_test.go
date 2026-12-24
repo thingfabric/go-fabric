@@ -54,7 +54,7 @@ func (e *msgEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber
 
 func messageID(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
-// fabricCtx is a request from fabric f.
+// msgCtx is a request from fabric f.
 func msgCtx(f uint8, filtered bool) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: filtered})
 }

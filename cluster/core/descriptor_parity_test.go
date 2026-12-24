@@ -8,11 +8,10 @@
 //
 // Conversion pattern:
 //   - Each test cites the matter.js source file + approximate line.
-//   - Async endpoint-lifecycle tests (adds parts automatically, removes
-//     parts automatically) require the MockServerNode / MockEndpoint
-//     infrastructure that has no direct Go equivalent in go-fabric's
-//     unit-test layer; those are marked t.Skip with a future-gap note.
-//   - Type-extension tests use interface assertions instead of TS satisfies.
+//   - matter.js's cases on a live endpoint hierarchy (parts added and
+//     removed) are SetPartsList calls here; the same cases on an endpoint
+//     tree are in endpoint/descriptor_server_parity_matterjs_test.go.
+//   - The type-extension case reads the four attributes of the defaults.
 
 package core_test
 
@@ -111,12 +110,13 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 // TestParityMatterJS_DescriptorServer_AddsServersAutomatically verifies
 // that SetServerListProvider can supply a dynamic server list — parity with
 // matter.js DescriptorServer auto-updating ServerList when behaviors are
-// required (packages/node/src/behaviors/descriptor/DescriptorServer.ts:241-250).
+// required (packages/node/src/behaviors/descriptor/DescriptorServer.ts:170-178,
+// :275-284).
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:84 (case "adds servers automatically").
 // Note: matter.js uses behaviors.require(OnOffServer) + event listener;
-// go-fabric uses SetServerListProvider closure (Bug K fix).
+// go-fabric uses a SetServerListProvider closure.
 func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
@@ -300,27 +300,19 @@ func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t
 	}
 }
 
-// TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported records that
-// fully async endpoint-lifecycle tests (matter.js MockServerNode, async add/
-// close semantics) require a live endpoint registry that does not exist in
-// go-fabric's unit-test layer. They are covered at the integration level
-// instead.
-//
-// Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:352-520 (async hierarchy construction variants).
+// TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported stands for
+// the hierarchy cases of matter.js packages/node/test/behaviors/descriptor/
+// DescriptorServerTest.ts:352-520, which need an endpoint tree a Descriptor
+// alone does not have. They are ported in package endpoint, as
+// TestDescriptorServerIndexedHierarchy.
 func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T) {
-	t.Skip("FixMe: go-fabric gap — async MockServerNode lifecycle has no unit-test equivalent; covered by integration tests")
+	t.Skip("the hierarchy cases need an endpoint tree: endpoint TestDescriptorServerIndexedHierarchy")
 }
 
 // TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals pins
 // that the description's Attributes() explicitly enumerates FeatureMap (0xFFFC) and
 // ClusterRevision (0xFFFD) alongside the four descriptor-specific
-// attributes. This is the regression guard for the wildcard-Subscribe
-// path: Apple Home and chip-tool both perform wildcard Subscribe on the Descriptor
-// cluster; if the global attribute IDs are missing from the the description's Attributes
-// list the dispatcher's wildcard expansion may omit them and Apple logs
-// "could not find cached attribute values" for EP14/EP28
-// Descriptor.FeatureMap / ClusterRevision.
+// attributes, so that whoever expands the description finds them.
 //
 // Source-Origin: derived from matter.js packages/node/test/behaviors/
 // descriptor/DescriptorServerTest.ts:43-58 (case "properly extends endpoint
@@ -351,7 +343,7 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 	}
 	for _, r := range required {
 		if !attrSet[r.id] {
-			t.Errorf("description Attributes missing %s (0x%04X) — L2-D06 regression guard", r.name, r.id)
+			t.Errorf("description Attributes missing %s (0x%04X)", r.name, r.id)
 		}
 	}
 }
@@ -359,15 +351,11 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 // TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap verifies
 // that TagList (0x0004) is not included in the description's Attributes() and that
 // reading it returns (nil, false) when FeatureMap=0 (no TAGLIST bit).
-// Advertising TagList without the TAGLIST feature bit causes Apple's iOS
-// Matter SDK to reject the whole Descriptor cluster (Apple's `semtag`
-// struct schema is not yet shipped) and HAP build fails with
-// HAPErrorDomain Code=14.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/descriptor.element.ts TagList attribute (id 0x0004, conformance
-// "[TAGLIST]") — conformance requires the TAGLIST feature bit to be
-// advertised before the attribute is served.
+// elements/descriptor.element.ts:48 TagList attribute (id 0x0004, conformance
+// "TAGLIST") — the attribute belongs to the feature and is not served
+// without it (by_design L0-D04).
 func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})

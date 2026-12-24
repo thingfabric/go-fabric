@@ -11,10 +11,11 @@
 // with stateOf; the port runs a fabrictest device on the site's
 // clocktest.Fake and reads the root's GeneralDiagnostics server locally.
 // MockTime keeps a monotonic and a wall clock: atTime moves both, as a
-// clocktest.Fake's Set does, stepWallClock the wall clock alone, which a
-// Fake cannot. The one wall-only case ported here drives the server's
-// UpTime fold with the two elapsed times (UpTimeFrom); "keeps the
-// operational time counted across a backward wall-clock step" stays
+// clocktest.Fake's Set does, stepWallClock the wall clock alone, as a
+// Fake's StepWall does. The server reads the clock's Now alone, which on a
+// Fake has no monotonic part, so the one wall-only case ported here drives
+// the server's UpTime fold with the two elapsed times (UpTimeFrom); "keeps
+// the operational time counted across a backward wall-clock step" stays
 // missing. "counts elapsed online time normally", "folds a forward
 // wall-clock step (a suspend) into upTime" and "never lowers upTime when a
 // backward step follows a forward one" are

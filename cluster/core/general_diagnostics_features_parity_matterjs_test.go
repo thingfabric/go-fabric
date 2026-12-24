@@ -12,13 +12,13 @@
 //
 // matter.js builds a MockServerNode whose root carries
 // GeneralDiagnosticsServer.with() and a basicInformation.maxPathsPerInvoke,
-// and starts it. node.Config carries neither a GeneralDiagnostics feature
-// selection nor a MaxPathsPerInvoke (the node serves DMTEST and
-// im.DefaultMaxPathsPerInvoke, 10), so the port builds the server in its
-// package with core.NewGeneralDiagnostics and its Features and runs the check the node
+// and starts it. The port builds the server in its package with
+// core.NewGeneralDiagnostics and its Features and runs the check the node
 // start runs in matter.js, CheckDataModelTest, with the limit the root's
-// BasicInformation advertises. A failed start is the check's error; the
-// advisory is an INFO record on the logger the check is given.
+// BasicInformation advertises; the same check at the start of a node
+// (node.Config.GeneralDiagnosticsFeatures, Limits.MaxPathsPerInvoke) is
+// node:TestStartChecksDataModelTest. A failed start is the check's error;
+// the advisory is an INFO record on the logger the check is given.
 package core_test
 
 import (

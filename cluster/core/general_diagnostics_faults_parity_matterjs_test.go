@@ -20,7 +20,7 @@ import (
 // faultHost is a host's fault port with matter.js's convenience methods:
 // register appends a fault not yet active, clear removes one
 // (GeneralDiagnosticsServer.ts registerHardwareFault, clearHardwareFault
-// and their radio and network siblings, :296-411 at effbe2151), each
+// and their radio and network siblings, :307-399 at effbe2151), each
 // followed by the notification a host fires after a change.
 type faultHost struct {
 	mu     sync.Mutex
