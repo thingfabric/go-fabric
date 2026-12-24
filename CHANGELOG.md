@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.47.0] — 2026-12-24
+
+After v0.46.0, a minor release with breaks in one package. `controller/link` covers the whole life of a link between a switch and the devices it controls: list, plan, create, repair and remove, also when a node has left the fabric or sleeps. Its changed names are under *Changed* with their migration; a host that does not use the package changes nothing. The store schema stays 13.
+
 ### Added
 
 - `controller/link`: links as a page needs them, for their whole life. See `docs/guides/linking.md`.
@@ -24,7 +28,7 @@ pseudo-version of `main`.
 
 ### Changed
 
-- `controller/link` (breaks, with their migration):
+- **Break:** `controller/link`, with the migration of each:
   - `link.State` holds a `NodeState` per node in `Nodes`; `link.State.Bindings` and `link.State.ACL` are gone: `s.Bindings[ep]` is `s.Nodes[source.Node].Bindings[ep]`, `s.ACL[id]` is `*s.Nodes[id].ACL`.
   - `link.Operator.Read`: `Read(ctx, source, targets…)` is `Read(ctx, query, progress)`; `Request.Query()` and `Removal.Query()` give the query. A node the controller does not hold is `NodeState.Unknown` in the result, no error; the plan refuses it.
   - `link.Evaluate`: `Evaluate(s, source)` is `Evaluate(s)` and judges every source the state carries; a caller that wants one source compares `Finding.Link.Source`.
@@ -3392,7 +3396,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.46.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.47.0...HEAD
+[0.47.0]: https://github.com/thingfabric/go-fabric/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/thingfabric/go-fabric/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/thingfabric/go-fabric/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...v0.44.0
