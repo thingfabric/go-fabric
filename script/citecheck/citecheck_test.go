@@ -846,7 +846,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // the commit, a drop lowers the ratchet in the same commit.
 const (
 	citecheckChipHardRatchet  = 18
-	citecheckChipDriftRatchet = 107
+	citecheckChipDriftRatchet = 106
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

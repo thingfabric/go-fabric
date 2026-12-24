@@ -534,7 +534,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 199,
+    "line": 198,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "CurrentPositionLiftPercentage",
@@ -619,7 +619,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 353,
+    "line": 352,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -629,7 +629,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 367,
+    "line": 366,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",

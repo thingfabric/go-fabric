@@ -550,7 +550,7 @@
     {
       "file": "cluster/energy/commodity_test.go",
       "tree": "connectedhomeip",
-      "line": 525,
+      "line": 526,
       "citation": "commodity-tariff-server.cpp:704-709",
       "resolved": "src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -568,17 +568,6 @@
       "identifier": "StartDate",
       "nearest": 1132,
       "occurrences": 1
-    },
-    {
-      "file": "cluster/energy/devicemanagement_test.go",
-      "tree": "connectedhomeip",
-      "line": 135,
-      "citation": "examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp:137-155",
-      "resolved": "examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kW",
-      "nearest": 306,
-      "occurrences": 2
     },
     {
       "file": "cluster/energy/evse.go",

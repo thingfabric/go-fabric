@@ -24,7 +24,7 @@ import (
 // peer one, which the Go client path does not validate at all. A refusal
 // matter.js raises as ConformanceError, ConstraintError, DatatypeError or
 // IntegerRangeError is CONSTRAINT_ERROR here. It is matter.js's status too,
-// except for a value of the wrong type: DatatypeError answers
+// except where the type is wrong: DatatypeError answers
 // InvalidDataType unless the thrower names another status (ValidateError,
 // packages/protocol/src/action/errors.ts:55-72). An attribute the
 // conformance does not allow is not served and answers

@@ -543,7 +543,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		{
 			// matter.js smoke-co-alarm-cluster.element.ts:44 + :82-87 —
 			// SmokeSensitivityLevel is a SensitivityEnum (High 0, Standard
-			// 1, Low 2); a value the enum does not define fails with
+			// 1, Low 2); any other value is refused with
 			// UnknownEnumValueError (createEnumValidator,
 			// state/validation/ValueValidator.ts:162-185), a CONSTRAINT_ERROR.
 			name: "SmokeCoAlarm/SmokeSensitivityLevel=3 → ConstraintError",
