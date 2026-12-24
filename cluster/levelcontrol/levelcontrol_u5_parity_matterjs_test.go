@@ -3,12 +3,11 @@
 
 // Ports of it cases of matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts at
-// effbe2151 that the register listed as missing. Each subtest carries the
-// it name; the matter.js light is a DimmableLightDevice (or a
-// SpeakerDevice, the LevelControl without features) with
-// managedTransitionTimeHandling, here a held server with ManageTransitions
-// on synctest's fake clock, or the device kit's dimmable light where the
-// case reads the On/Off cluster's own attributes.
+// effbe2151. Each subtest carries the it name; the matter.js light is a
+// DimmableLightDevice (or a SpeakerDevice, the LevelControl without
+// features) with managedTransitionTimeHandling, here a held server with
+// ManageTransitions on synctest's fake clock, or the device kit's dimmable
+// light where the case reads the On/Off cluster's own attributes.
 package levelcontrol_test
 
 import (
@@ -43,8 +42,7 @@ type event struct {
 
 // timedEvents collects what a server reports on the wire with the time
 // of each report — the test's remainingTime$Changed and
-// currentLevel$Changed listeners of setup() (LevelControlServerTest.ts
-// :1008-1042).
+// currentLevel$Changed listeners (setup, LevelControlServerTest.ts:1008-1042).
 type timedEvents struct {
 	mu     sync.Mutex
 	start  time.Time

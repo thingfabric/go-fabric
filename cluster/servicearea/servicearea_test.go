@@ -485,8 +485,10 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 
 // TestRemoveEntries is matter.js removeSupportedAreasEntry and
 // removeSupportedMapsEntry: an area leaves SelectedAreas, Progress and
-// CurrentArea with it; a map takes the areas on it along (every one —
-// here one is left).
+// CurrentArea with it; a map takes its area along. Only one is left on the
+// map here: with several matter.js takes the first (affectedArea,
+// ServiceAreaServer.ts:283-286), this server every one
+// (TestAreasNameASupportedMap).
 func TestRemoveEntries(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})

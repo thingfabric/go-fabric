@@ -488,12 +488,12 @@ func TestStepTransition(t *testing.T) {
 	})
 }
 
-// TestQuieterReportsOfATransition is TC-LVL-2.3 (src/python_testing/
-// TC_LVL_2_3.py): a 10 s MoveToLevelWithOnOff from the minimum reports
-// CurrentLevel at most twelve times, rising, ending on the maximum; two
-// MoveToLevel commands 5 s apart report RemainingTime three times — ~100,
-// ~150, 0. CurrentLevel and RemainingTime carry the "Q" quality (matter.js
-// QuietEvent, Transitions #updateRemainingTime).
+// TestQuieterReportsOfATransition is connectedhomeip's TC_LVL_2_3.py: a
+// 10 s MoveToLevelWithOnOff from the minimum reports CurrentLevel at most
+// twelve times, rising, ending on the maximum; two MoveToLevel commands
+// 5 s apart report RemainingTime three times — ~100, ~150, 0. CurrentLevel
+// and RemainingTime carry the "Q" quality (matter.js QuietEvent,
+// Transitions #updateRemainingTime).
 func TestQuieterReportsOfATransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(1, false)
@@ -588,9 +588,10 @@ func TestOnOffCoupling(t *testing.T) {
 }
 
 // TestOnLevelOnSwitchOn: a MoveToLevelWithOnOff that switches the device
-// on moves from OnLevel, which the host applies with the switch-on
-// (matter.js #turnOnForLevel → handleOnOffChange), and derives its rate
-// from there.
+// on derives its rate from the level the host has after the switch-on.
+// The lamp of this test applies OnLevel in its own SetOnOff; the server
+// does not, as matter.js applies no OnLevel to the switch a level command
+// makes (#reactToOnOffChange, LevelControlServer.ts:279-285 at effbe2151).
 func TestOnLevelOnSwitchOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(1, false)
@@ -737,10 +738,11 @@ func TestColorTemperatureCoupling(t *testing.T) {
 	})
 }
 
-// TestLightingSurface pins what Config.Lighting adds: FeatureMap OO|LT,
-// MinLevel 1, RemainingTime, StartUpCurrentLevel ("RW VM", stored and
-// reported, never applied), the CoupleColorTempToLevel option, OnLevel
-// constrained to MinLevel..MaxLevel (level-control.element.ts).
+// TestLightingSurface pins what the Lighting feature adds over a host's
+// port: FeatureMap OO|LT, MinLevel 1, RemainingTime, StartUpCurrentLevel
+// ("RW VM", stored and reported, applied by the host alone), the
+// CoupleColorTempToLevel option, OnLevel constrained to MinLevel..MaxLevel
+// (level-control.element.ts).
 func TestLightingSurface(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := newDevice(50, true)
@@ -826,7 +828,7 @@ func TestHostChangeIsReported(t *testing.T) {
 // TestQuiesceAndRefusal: MatterClose stops a transition where it is,
 // silently; a host that refuses a step ends the transition; a null
 // CurrentLevel cannot be stepped from (Status.Failure, matter.js
-// currentLevel getter).
+// #assertCurrentLevelKnown).
 func TestQuiesceAndRefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(1, true)

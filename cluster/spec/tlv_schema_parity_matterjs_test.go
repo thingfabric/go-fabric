@@ -20,13 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The typed half of matter.js packages/types/test/tlv at 862ad75f.
+// The typed half of matter.js packages/types/test/tlv.
 // matter.js's TLV schemas (TlvNumber.bound, TlvString.bound, TlvArray,
 // TlvNullable, TlvAny, TlvObject, TlvOfModel) are one layer that encodes,
 // decodes and validates; the Go module splits it: tlv/ is the raw codec,
 // cluster/spec the typed decoders (DecodeUintIn, DecodeStringIn,
 // DecodeBytesIn, DecodeListIn), the value checks of a definition
-// (Instance.CheckValue) and the model-driven codec (EncodeJSON /
+// (specserver.Elements.CheckValue) and the model-driven codec (EncodeJSON /
 // DecodeJSON, TlvOfModel's counterpart). The cases below hold that layer
 // to the matter.js cases with a Go subject.
 

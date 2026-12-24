@@ -112,8 +112,8 @@ func wantEvse(t *testing.T, step string, srv *energy.EvseServer, st evse.StateEn
 	}
 }
 
-// TestEvseChargingSession replays steps 3-17 of connectedhomeip's
-// TC_EEVSE_2_2.py against the server's state machine.
+// TestEvseChargingSession replays steps 3-10 and 13-15 of
+// connectedhomeip's TC_EEVSE_2_2.py against the server's state machine.
 func TestEvseChargingSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -177,31 +177,31 @@ func TestEvseChargingSession(t *testing.T) {
 		}
 		evs = ev.take()
 		if len(evs) != 1 || evs[0].id != evse.EventEvNotDetected {
-			t.Fatalf("step 14: events %+v, want EVNotDetected", evs)
+			t.Fatalf("step 13: events %+v, want EVNotDetected", evs)
 		}
 		if nd := evs[0].data.(evse.EvNotDetectedEvent); nd.State != evse.StatePluggedInNoDemand || nd.SessionDuration < 7 {
-			t.Errorf("step 14: EVNotDetected %+v", nd)
+			t.Errorf("step 13: EVNotDetected %+v", nd)
 		}
-		wantEvse(t, "14", srv, evse.StateNotPluggedIn, evse.SupplyStateChargingEnabled)
+		wantEvse(t, "13", srv, evse.StateNotPluggedIn, evse.SupplyStateChargingEnabled)
 
 		pluggedIn(t, srv)
 		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		if id := srv.SessionID(); id == nil || *id != 1 {
-			t.Errorf("step 15: SessionID %v, want 1", id)
+			t.Errorf("step 14: SessionID %v, want 1", id)
 		}
 		if got := ev.ids(); !slices.Equal(got, []datatype.EventID{evse.EventEvConnected, evse.EventEnergyTransferStarted}) {
-			t.Errorf("step 15: events %v", got)
+			t.Errorf("step 14: events %v", got)
 		}
 		if err := demInvoke(srv, evse.CmdDisable, evse.DisableRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
 		if len(evs) != 1 || evs[0].data.(evse.EnergyTransferStoppedEvent).Reason != evse.EnergyTransferStoppedReasonEvseStopped {
-			t.Fatalf("step 16: events %+v", evs)
+			t.Fatalf("step 15: events %+v", evs)
 		}
-		wantEvse(t, "16", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
+		wantEvse(t, "15", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 		host.mu.Lock()
 		defer host.mu.Unlock()
 		if !slices.Contains(host.changes, energy.EvseStateChanged) || !slices.Contains(host.changes, energy.EvseChargeCurrentChanged) {
@@ -339,8 +339,9 @@ func target(minutes uint16, soc *uint8, added *int64) evse.ChargingTargetStruct 
 }
 
 // TestEvseTargets follows ValidateTargets (EnergyEvseCluster.cpp:578-641)
-// and the store's merge (EnergyEvseTargetsStore.cpp:245-389), with
-// TC_EEVSE_2_3.py's steps 13, 14 and 18.
+// and the store's merge (EnergyEvseTargetsStore.cpp:245-389), with the
+// refusals of TC_EEVSE_2_3.py's steps 18 (the same day twice,
+// CONSTRAINT_ERROR) and 19 (eleven targets, RESOURCE_EXHAUSTED).
 func TestEvseTargets(t *testing.T) {
 	t.Parallel()
 	srv, _, host := newEvse(t, evse.FeatureChargingPreferences)
@@ -371,7 +372,7 @@ func TestEvseTargets(t *testing.T) {
 		demWantStatus(t, name, err, c.status)
 	}
 
-	// Step 13: Mon-Fri at 23:40; step 14: Sat and Sun take theirs.
+	// Mon-Fri at 23:40, then Sat and Sun take theirs.
 	if err := set(evse.ChargingTargetScheduleStruct{DayOfWeekForSequence: 0x3E, ChargingTargets: []evse.ChargingTargetStruct{target(1420, nil, &energyMWh)}}); err != nil {
 		t.Fatal(err)
 	}
@@ -418,8 +419,8 @@ func TestEvseTargets(t *testing.T) {
 }
 
 // TestEvseTargetsSevenDays: a schedule per day fills the store; a
-// schedule over two days replaces both (EnergyEvseTargetsStore.cpp:
-// 298-314).
+// schedule over two days replaces both (`currentBitmask == bitmaskA`,
+// EnergyEvseTargetsStore.cpp:298-314).
 func TestEvseTargetsSevenDays(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
@@ -446,7 +447,8 @@ func TestEvseTargetsSevenDays(t *testing.T) {
 }
 
 // TestEvseScheduleAndConfig covers the device-side schedule setter and the
-// construction defaults (EnergyEvseCluster.h:198-224).
+// construction defaults (mMinimumChargeCurrent, mRandomizationDelayWindow,
+// EnergyEvseCluster.h:207-224).
 func TestEvseScheduleAndConfig(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)

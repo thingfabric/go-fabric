@@ -19,9 +19,8 @@ import (
 // that compares an enum sibling with a member name to the member the name
 // means, matched as matter.js matches it (the camelized name, so
 // "TwoDCARTZone" is the member "TwoDcartZone" and "CMAF" the member
-// "Cmaf"). Before, the member was matched by its exact name, the name did
-// not resolve, and a correct value was refused or a correct
-// AllocatePushTransport logged as a misfit.
+// "Cmaf"). A match by the exact name would leave the name unresolved and
+// refuse a correct value.
 func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 	t.Parallel()
 	zones, err := specserver.NewElements(zm.Definition, specserver.Selection{Features: uint32(zm.FeatureTwoDimensionalCartesianZone)})

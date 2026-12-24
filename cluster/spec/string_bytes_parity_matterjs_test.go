@@ -13,8 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestTlvStringBoundsInBytesParityMatterJS ports the bound cases of
-// packages/types/test/tlv/TlvStringTest.ts at effbe2151 (#4995) over
+// TestTlvStringBoundsInBytesParityMatterJS ports the three cases of
+// packages/types/test/tlv/TlvStringTest.ts at effbe2151 that count a bound
+// in UTF-8 bytes (matter.js #4995) over
 // [spec.DecodeStringIn], the decoder a generated "max N" field reads with:
 // a character string's minimum and maximum count UTF-8 bytes, also the
 // length a string cut at its IS1 arrived with.

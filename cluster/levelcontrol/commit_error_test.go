@@ -33,10 +33,13 @@ func (refusingCT) SyncColorTemperatureWithLevel(context.Context, uint8) error { 
 func (refusingCT) ReportColorTemperatureNow()                                 {}
 
 // TestCouplingErrorsReachTheCommand: the coupling at the commit of a
-// level (matter.js #coupleOnCommit) runs inside the command's
-// transaction, so a switch off the On/Off cluster refuses and a colour
-// temperature the ColorControl cluster refuses fail the command that
-// applied the level at once; the level itself is applied.
+// level (matter.js #coupleOnCommit) runs inside the command, so a switch
+// off the On/Off cluster refuses and a colour temperature the ColorControl
+// cluster refuses fail the command that applied the level at once. The
+// host has applied the level by then and keeps it; matter.js's error in
+// the pre-commit rolls the level back with the transaction
+// (handleError and errorRollback in #createPreCommitExecutor,
+// Tx.ts:620-717).
 func TestCouplingErrorsReachTheCommand(t *testing.T) {
 	t.Run("the switch off at the minimum", func(t *testing.T) {
 		o := refusingOnOff{&notifyingOnOff{on: true}}

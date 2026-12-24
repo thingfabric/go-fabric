@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts
-// at 862ad75f: LevelControl's CoupleColorTempToLevel option moving a colour
+// at effbe2151: LevelControl's CoupleColorTempToLevel option moving a colour
 // temperature light's ColorTemperatureMireds with the level — through the
 // Options attribute and per-command overrides, for MoveToLevel, Step and
 // Move, every step of a managed transition, two commands in a row and a
@@ -12,8 +12,8 @@
 // fabrictest colour temperature light (parity_matterjs_helpers_test.go)
 // with matter.js's state: on, level 254, ColorControl in the colour
 // temperature mode at 300 mireds, physical range 153-370,
-// CoupleColorTempToLevelMinMireds 200. The earlier local port with the
-// physical minimum as coupling floor stays (TestColorTemperatureCoupling).
+// CoupleColorTempToLevelMinMireds 200. TestColorTemperatureCoupling covers
+// the physical minimum as the coupling floor.
 //
 // Three Go forms differ from the matter.js setup, the expectations
 // unchanged:
@@ -31,11 +31,14 @@
 //     lock until it commits.
 //
 // "leaves the color temperature where a later command in the transaction
-// overrides the coupling off" is the register's missing case: matter.js
-// couples once, on the commit of the transaction, with the options of its
-// last command; a Go command couples when it commits, so the first command
-// of the pair has coupled the colour temperature before the second clears
-// the coupling.
+// overrides the coupling off" is not ported: matter.js couples once, on
+// the commit of the transaction, with the options of its last command; a
+// Go command couples when it commits, so the first command of the pair has
+// coupled the colour temperature before the second clears the coupling.
+// The cases on when the coupled colour temperature is reported ("reports
+// the coupled color temperature at most once per second until the level
+// transition ends" and the eight after it, ColorTemperatureCouplingTest.ts:186-471)
+// are not ported here.
 package levelcontrol_test
 
 import (
@@ -54,7 +57,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The mireds of ColorTemperatureCouplingTest.ts:37-44.
+// The mireds of the matter.js test (MIREDS_AT_MIN_LEVEL, MIREDS_UNCOUPLED,
+// MIREDS_AT_MAX_LEVEL, ColorTemperatureCouplingTest.ts:85-92).
 const (
 	miredsAtMinLevel = 370 // MIREDS_AT_MIN_LEVEL: the physical maximum
 	miredsUncoupled  = 300 // MIREDS_UNCOUPLED: before any coupling
@@ -64,7 +68,7 @@ const (
 // coupleOption is { coupleColorTempToLevel: true }.
 const coupleOption = levelcontrol.OptionCoupleColorTempToLevel
 
-// coupledColorLight is ColorTemperatureCouplingTest.ts:12-33.
+// coupledColorLight is coupledLight, ColorTemperatureCouplingTest.ts:49-74.
 func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	t.Helper()
 	ct := light.ColorModeColorTemperature
@@ -227,7 +231,8 @@ func (w *blockingWriter) SetColorTemperatureMireds(_ context.Context, mireds uin
 	return nil
 }
 
-// testWaitsForColorTemperature is ColorTemperatureCouplingTest.ts:197-230.
+// testWaitsForColorTemperature is "waits for a transaction that holds the
+// color temperature", ColorTemperatureCouplingTest.ts:532-565.
 func testWaitsForColorTemperature(t *testing.T) {
 	l := coupledColorLight(t, coupleOption)
 	w := &blockingWriter{entered: make(chan struct{}), release: make(chan struct{})}

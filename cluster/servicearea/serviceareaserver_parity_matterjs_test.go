@@ -24,7 +24,7 @@
 //
 // The RvcRunMode and RvcOperationalState options of createNode
 // (ServiceAreaServerTest.ts:27-50) are the device type's other mandatory
-// servers; the device layer builds them with their defaults.
+// servers; the port declares them with the same values.
 package servicearea_test
 
 import (

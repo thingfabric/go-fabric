@@ -2,20 +2,22 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/OnOffCouplingTest.ts
-// at 862ad75f: the coupling-block case the register listed as missing that
-// has a Go form. The four switching cases are ported locally
-// (TestOnOffCoupling, TestNativeSourceOnOffCoupling).
+// at effbe2151: "keeps the commanded level when MoveToLevelWithOnOff turns
+// the device on with an OnLevel" (OnOffCouplingTest.ts:36-52), under the
+// subtest name "holds the on/off coupling block through a committed level
+// change". The four switching cases are ported in TestOnOffCoupling and
+// TestNativeSourceOnOffCoupling.
 //
-// matter.js blocks its onOff$Changed reaction (which moves the level to
-// OnLevel) while a "with On/Off" command switches the light on, so the
-// level is moved once. In Go the switch-on is the host's
-// (levelcontrol.OnOff.SetOnOff applies OnLevel, as the lamp of
-// parity_matterjs_helpers_test.go does) and the command's transition
-// starts from there, so the level the command names is the one the light
-// ends at. "lifts the on/off coupling block when its transaction rolls
-// back" is the register's missing case: a transaction the caller abandons
-// after the command has no Go form — a Go command commits when it returns
-// and has no caller transaction to roll back.
+// matter.js applies no OnLevel to an OnOff change that a level command
+// made (#reactToOnOffChange, LevelControlServer.ts:279-285), so the light
+// ends at the level the command names. In Go the switch-on is the host's
+// (levelcontrol.OnOff.SetOnOff; the lamp of
+// parity_matterjs_helpers_test.go applies OnLevel in it) and the command's
+// transition starts from there, so the level the command names is again
+// the one the light ends at. "applies OnLevel to an OnOff change that
+// follows a rolled back level command in the same transaction"
+// (OnOffCouplingTest.ts:14-34) is not ported: a Go command commits when it
+// returns and has no caller transaction to roll back.
 package levelcontrol_test
 
 import (

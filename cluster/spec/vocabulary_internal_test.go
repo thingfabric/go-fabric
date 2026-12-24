@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// TestVocabularyHelpers holds the small helpers of the vocabulary that the
-// server runtime's tests reached before ADR 0033's move: the held type of
-// a relaxed element, the stored width, the global types,
-// the property name and the vendor prefix.
+// TestVocabularyHelpers holds the small helpers of the vocabulary: the held
+// type of a relaxed element, the stored width, the global types, the
+// property name, the vendor prefix, Writable and ResponseOf without a
+// command.
 func TestVocabularyHelpers(t *testing.T) {
 	t.Parallel()
 	enum := Type{Kind: KindEnum, Bits: 8, Enum: &Enum{Name: "E"}}

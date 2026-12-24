@@ -299,7 +299,7 @@ func init() {
 // TestGeneratedSecretMarksMatchSnapshot holds the generated definitions'
 // Secret marks to the snapshot's isSecret marks, cluster by cluster: the
 // 41 marks of parity/schema.json (matter.js at effbe2151), the mark on
-// WebRtcTransportDefinitions' ICEServerStruct counted in each cluster that
+// WebRtcTransportDefinitions' ICEServerStruct compared in each cluster that
 // uses the struct. A mark is named by where it stands: "attr <id>", "cmd
 // <id> <direction>.<field id>", "event <id>.<field id>", "<struct>.<field
 // id>" for a datatype's field, "[]" for a list's entry.
@@ -459,10 +459,12 @@ func obj(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
 func str(v any) string { s, _ := v.(string); return s }
 
-// TestRedactShapes holds the walk to matter.js's guards for a value whose
-// shape is not the model's — SecretRedaction.ts:107-109 (no entry model,
-// or not an array) and :114-116 (not an object) at effbe2151: the value
-// comes back as it is — and the cases without a model.
+// TestRedactShapes holds the walk over a value whose shape is not the
+// model's: it is redacted whole, where matter.js's redactValue returns it
+// unchanged (SecretRedaction.ts:107-109 for no entry model or no array,
+// SecretRedaction.ts:114-116 for no object, at effbe2151;
+// BD-Matter-SecretRedaction-ShapeMismatchFailsClosed). It also holds the
+// cases without a model, which stay unchanged.
 func TestRedactShapes(t *testing.T) {
 	t.Parallel()
 	octstr := spec.Type{Name: "octstr", Kind: spec.KindBytes}

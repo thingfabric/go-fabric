@@ -60,7 +60,7 @@ func TestCheckFeaturesFirstApplicableEntryGoverns(t *testing.T) {
 	}{
 		{"SFR with the adjustments, no PA (TC-DEM-2.6 --featureSet 0x7C)", sfr | sta | pau | fa | con, nil},
 		{"PFR with the adjustments, no PA", pfr | sta | pau | fa | con, nil},
-		{"PA with PFR and the adjustments (the reference ESA)", pa | pfr | sta | pau | fa | con, nil},
+		{"PA with PFR and the adjustments (the reference EVSE)", pa | pfr | sta | pau | fa | con, nil},
 		{"PA alone", pa, nil},
 		{"PFR and SFR together", pfr | sfr | sta, spec.ErrFeatureSelection},
 		{"neither PFR nor SFR without PA", sta | pau, spec.ErrFeatureSelection},
@@ -139,7 +139,7 @@ func TestEnumSupportedRanges(t *testing.T) {
 // testCluster exercises every resolution rule: a mandatory, an optional, a
 // feature-gated and a disallowed attribute; a mandatory and an optional
 // request, a status-only one and their responses; events of each
-// conformance; features with a choice group, a dependent and a mandatory
+// conformance; features in two choice groups, a dependent and a disallowed
 // one.
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,

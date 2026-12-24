@@ -295,8 +295,10 @@ func TestEvseExpiryOfOneDirection(t *testing.T) {
 }
 
 // TestEvseRefusedEnableChangesNothing: EnableCharging and EnableDischarging
-// on a faulted EVSE or one in diagnostics (EnergyEvseCluster.cpp:473-493,
-// :507-510 at 043d5633).
+// on a faulted EVSE or one in diagnostics
+// (RejectIfFaultOrDiagnosticsActive, EnergyEvseCluster.cpp:487-490, and the same
+// RejectIfFaultOrDiagnosticsActive, EnergyEvseCluster.cpp:506-509, at
+// 043d5633).
 func TestEvseRefusedEnableChangesNothing(t *testing.T) {
 	t.Parallel()
 	b := newEvseBench(t)
@@ -326,8 +328,10 @@ func TestEvseRefusedEnableChangesNothing(t *testing.T) {
 	refused("in diagnostics")
 }
 
-// TestEvseLimits is CableAssemblyLimitAppliesToDischarging and the three
-// cases of UserMaximumChargeCurrent's default.
+// TestEvseLimits is CableAssemblyLimitAppliesToDischarging,
+// PendingDefaultAppliedWhenCircuitCapacityArrives and
+// UserMaximumChargeCurrentWriteCancelsPendingDefault of chip's
+// TestEnergyEvseDelegate.cpp.
 func TestEvseLimits(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

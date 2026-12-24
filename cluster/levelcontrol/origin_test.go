@@ -128,9 +128,9 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 // second reach the change listeners each at once, from the host, while
 // the wire (contract.AttributeReportNotifier) reports the first at once
 // and the last once the quieter's interval has passed — matter.js's
-// QuietEvent throttles only its `online` view
-// (packages/node/src/behavior/Events.ts:269-296, ServerBehaviorBacking.ts
-// :256-264 at effbe2151).
+// QuietEvent throttles only its `online` view (QuietEvent,
+// Events.ts:274-296; #quietObservers, ServerBehaviorBacking.ts:256-264 at
+// effbe2151).
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -270,8 +270,8 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 
 // TestMinAndMaxLevelAreServed pins MinLevel and MaxLevel, conformance
 // "Rev >= v7, O" — mandatory at revision 7, which matter.js serves on every
-// LevelControl (LevelControlServer.ts:114-120): 0 without LT, and 254.
-// Found missing by the CHIP conformance checker (TC-IDM-10.2).
+// LevelControl (initialize, LevelControlServer.ts:114-121): 0 without LT,
+// and 254.
 func TestMinAndMaxLevelAreServed(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))

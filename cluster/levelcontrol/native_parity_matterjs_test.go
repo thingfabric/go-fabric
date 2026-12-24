@@ -379,11 +379,14 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 }
 
 // TestNativeSourceOnOffCoupling holds the "with On/Off" coupling to
-// matter.js LevelControlServer.ts:611-645 transition and :661-757 at effbe2151: on
-// before a ramp whose target lies above the minimum (the switch-on applies
-// OnLevel, from which the ramp's duration is taken), off once a ramp to
-// the minimum has arrived, and a later command cancels a pending
-// switch-off.
+// matter.js at effbe2151 (transition, LevelControlServer.ts:611-645;
+// couple to #turnOffAtMinLevel, LevelControlServer.ts:661-757): on before
+// a ramp whose target lies above the minimum, off once a ramp to the
+// minimum has arrived, and a later command cancels a pending switch-off.
+// The device of this test applies OnLevel in its own
+// SetOnOff, and the ramp's duration is taken from there; matter.js
+// applies no OnLevel to a level command's own switch (#reactToOnOffChange,
+// LevelControlServer.ts:279-285).
 func TestNativeSourceOnOffCoupling(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -559,9 +562,8 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 3, TransitionTime: spec.NullOf[uint16]()}); !errors.Is(err, fail) {
 		t.Errorf("refused ramp: %v, want %v", err, fail)
 	}
-	// A null level cannot be stepped (matter.js stepLogic reads the
-	// currentLevel getter, LevelControlServer.ts:558, which throws
-	// Failure, :104-112).
+	// A null level cannot be stepped (matter.js answers Failure before
+	// Options, #assertCurrentLevelKnown, LevelControlServer.ts:363-370).
 	d.mu.Lock()
 	d.refuse, d.known = nil, false
 	d.mu.Unlock()
@@ -657,8 +659,10 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 
 // TestNativeSourceSettlesBelowMinLevel (#127): a dimmer that reports 0
 // after a ramp to the Lighting minimum of 1 still has its owed switch-off
-// paid — matter.js decides it with `<= minLevel` (LevelControlServer.ts
-// couple).
+// paid. matter.js decides by the target whether a command turns off
+// (`<= this.minLevel` in couple, LevelControlServer.ts:677-679) and then
+// switches at exactly the minimum (#turnOffAtMinLevel,
+// LevelControlServer.ts:744-757); a native device may land below it.
 func TestNativeSourceSettlesBelowMinLevel(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

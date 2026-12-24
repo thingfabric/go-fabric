@@ -43,9 +43,9 @@ func (l *laterFan) ApplyFanSettings(context.Context, fandef.Patch) error {
 // setter and answers unchanged, a different one reaches the setter and
 // answers changed — whatever the host's state reads when the setter
 // returns. matter.js notes a change, and runs a reactor, only for a value
-// that differs from the held one (packages/node/src/behavior/state/
-// managed/Datasource.ts:1692-1708 at effbe2151, #noteIfChanged), and its
-// FanControlServer adds no behaviour to a write
+// that differs from the held one (#noteIfChanged,
+// Datasource.ts:1692-1711 at effbe2151), and its FanControlServer adds no
+// behaviour to a write
 // (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
 func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
