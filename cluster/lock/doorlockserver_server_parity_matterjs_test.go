@@ -3,11 +3,15 @@
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at effbe2151: the `it` cases directly in describe("DoorLockServer")
-// (:340-845) — SetCredential's statuses, the next credential index, the
-// use cases of § 5.2.10.20 and the programming PIN — on createLock
-// (DoorLockServerTest.ts:96-100). matter.js invokes on the lock's local
-// agent of MockServerNode.online (:391-392); the port invokes over the
-// wire of a commissioned pair (doorlockserver_harness_test.go).
+// (DoorLockServerTest.ts:315-845) — ClearCredential's undefined type,
+// SetCredential's statuses, the next credential index, the use cases of
+// § 5.2.10.20 and the programming PIN — on createLock
+// (DoorLockServerTest.ts:96-100). matter.js sends the first two over an
+// interaction (interaction.invoke) and calls the others, from "reports
+// DUPLICATE when CredentialData duplicates another credential of the same
+// CredentialType" (DoorLockServerTest.ts:388) on, on the lock's local agent
+// (lock.node.online); the port invokes over the wire of a commissioned pair
+// (doorlockserver_harness_test.go).
 
 package lock_test
 
@@ -300,8 +304,8 @@ func TestDoorLockServerParity(t *testing.T) {
 			t.Error("credential 1 stored")
 		}
 		// A peer's request is refused by the command's constraint ahead of
-		// the server (endpoint.TopologyDispatcher, as matter.js
-		// ProtocolService.ts:340-343 at effbe2151): INVALID_COMMAND, the
+		// the server (endpoint.TopologyDispatcher, as matter.js invokeCommand,
+		// ProtocolService.ts:664-687 at effbe2151): INVALID_COMMAND, the
 		// command's stated refusal.
 		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("over the wire 0x%02X, want INVALID_COMMAND", se.Status)

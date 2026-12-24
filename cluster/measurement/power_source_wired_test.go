@@ -39,7 +39,7 @@ func (lowBattery) MatterPowerSourceSelection() contract.PowerSourceSelection {
 // from the selection (AC for the zero value, matter.js's default,
 // PowerSourceServer.ts:57-61 at effbe2151), Description "Mains power", no
 // battery attribute, EndpointList its endpoint; a source stating the zero
-// selection stays the battery it was.
+// selection is a battery.
 func TestPowerSourceProjectionWired(t *testing.T) {
 	t.Parallel()
 	mc := contract.MeasurementContext{EndpointID: 7}
@@ -92,8 +92,7 @@ func (b replaceableBattery) MatterPowerSourceSelection() contract.PowerSourceSel
 }
 
 // TestPowerSourceBatteryReplaceability: BatReplaceability is the host's
-// statement on its selection, user replaceable when it states none — the
-// value every battery was served with before.
+// statement on its selection, user replaceable when it states none.
 func TestPowerSourceBatteryReplaceability(t *testing.T) {
 	t.Parallel()
 	mc := contract.MeasurementContext{EndpointID: 7}

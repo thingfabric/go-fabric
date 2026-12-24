@@ -1432,8 +1432,8 @@ The following L01 entries were reviewed during the 2026-05-12 MED/LOW wave and
 classified as by-design divergences. Code-fixed items (L01-D06..D10) have
 regression tests in the respective source packages.
 
-**L01-D06** celsiusToInt16 clamp fixed: 32767 is TLV-null sentinel; -32768 is below
-absolute-zero floor. Clamped to 32766 / -27315 per chip `kMaxMeasuredValueRange` /
+**L01-D06** The temperature is clamped (`cluster/measurement/scalar.go`): -32768, the
+null of a nullable int16, lies below the absolute-zero floor. Clamped to 32766 / -27315 per chip `kMaxMeasuredValueRange` /
 `kMinMeasuredValueRange`. Tests: `TestTemperatureServerSaturatesHigh/Low`.
 
 **L01-D07** PressureServer min/max fixed: `MinMeasuredValue=0`, `MaxMeasuredValue=32766`.

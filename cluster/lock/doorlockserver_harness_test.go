@@ -3,9 +3,9 @@
 
 package lock_test
 
-// The harness of the port of matter.js packages/node/test/behaviors/
-// door-lock/DoorLockServerTest.ts at effbe2151 (the
-// doorlockserver_*_parity_matterjs_test.go files).
+// The harness of the port of matter.js
+// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at effbe2151
+// (the doorlockserver_*_parity_matterjs_test.go files).
 //
 // matter.js runs the file on a MockServerNode (createLock,
 // DoorLockServerTest.ts:96-100) or on a commissioned MockSite pair
@@ -16,9 +16,9 @@ package lock_test
 // ([lock.DoorLockServer.Users], MatterRead); where it listens to the lock's
 // events (lock.events.doorLock.*.on) the port reads them from the device's
 // event log over the wire, newest since the last mark. Time is the site's
-// fake clock: MockTime.advance is Fake.Advance, MockTime.stepWallClock
-// Fake.Set, settled Site.Settle, withMockTime the site's Run that every wire
-// helper uses.
+// fake clock: MockTime.advance is Fake.Advance, settled Site.Settle,
+// withMockTime the site's Run that every wire helper uses; Fake.Set stands
+// in for MockTime.stepWallClock (lockFixture.stepWallClock).
 
 import (
 	"context"
@@ -509,8 +509,9 @@ func (f *lockFixture) settle() {
 	}
 }
 
-// stepWallClock is MockTime.stepWallClock: the fake's one reading moves,
-// and its armed timers keep their deadlines.
+// stepWallClock stands in for MockTime.stepWallClock with Fake.Set: the
+// whole clock moves and the armed timers keep their deadlines, so they come
+// earlier or later for the step; matter.js's do not.
 func (f *lockFixture) stepWallClock(d time.Duration) {
 	fake := f.site.Fake()
 	fake.Set(fake.Now().Add(d))

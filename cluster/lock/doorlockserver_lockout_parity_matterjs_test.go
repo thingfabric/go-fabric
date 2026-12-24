@@ -9,11 +9,11 @@
 //
 // "measures the lockout on the monotonic clock"
 // (DoorLockServerTest.ts:1457-1471 at effbe2151) is not ported: it steps
-// MockTime's wall clock alone and expects the lockout to hold, but
-// clocktest.Fake has one reading, so a step moves the lockout's deadline
-// reading as well. The server compares time.Time values, which clock.System
-// carries with a monotonic reading — the matter.js behaviour in production,
-// which no Go test clock can step apart.
+// MockTime's wall clock alone and expects the lockout to hold. The server
+// compares Clock.Now readings, which clock.System carries with a monotonic
+// part — the matter.js behaviour in production — while clocktest.Fake's Now
+// follows a wall-clock step (Fake.StepWall), so the lockout would end early
+// on it.
 
 package lock_test
 

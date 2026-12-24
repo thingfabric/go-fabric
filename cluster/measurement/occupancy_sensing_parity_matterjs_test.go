@@ -14,8 +14,8 @@
 // matter.js clears every HoldTime dependent when HoldTime is unset
 // (OccupancySensingServer.ts initialize, holdTimeDependencies), and the
 // materialised server serves no HoldTime and none of its dependents. The
-// third case's PirOccupancySensing is the projection's default selection,
-// PassiveInfrared with OccupancyEvent (:15).
+// third case's PirOccupancySensing (OccupancySensingServerTest.ts:15) is the
+// projection's default selection, PassiveInfrared with OccupancyEvent.
 package measurement_test
 
 import (
@@ -70,7 +70,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)
 		}
 		if !slices.Contains(s.MatterDescribe().Events, occdef.EventOccupancyChanged) {
-			t.Errorf("EventList %v lacks OccupancyChanged", s.MatterDescribe().Events)
+			t.Errorf("described events %v lack OccupancyChanged", s.MatterDescribe().Events)
 		}
 	})
 }

@@ -105,7 +105,7 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
-		t.Errorf("FeatureMap %v, want 0 (:89-90)", fm)
+		t.Errorf("FeatureMap %v, want 0 (FeatureMap, ThreadNetworkDirectoryCluster.cpp:89-90)", fm)
 	}
 }
 

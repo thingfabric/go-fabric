@@ -8,7 +8,7 @@
 // matter.js adds a ContactSensorDevice and finds the StateChange event on
 // its BooleanStateServer, which exists only with the ChangeEvent feature;
 // the Go server built for a contact sensor's reading advertises the
-// feature in its FeatureMap and lists StateChange in its EventList.
+// feature in its FeatureMap and describes the StateChange event.
 package measurement_test
 
 import (
@@ -33,7 +33,7 @@ func TestBooleanStateServerParityMatterJS(t *testing.T) {
 			t.Errorf("FeatureMap %v, want ChangeEvent set", fm)
 		}
 		if !slices.Contains(s.MatterDescribe().Events, booldef.EventStateChange) {
-			t.Errorf("EventList %v lacks StateChange", s.MatterDescribe().Events)
+			t.Errorf("described events %v lack StateChange", s.MatterDescribe().Events)
 		}
 	})
 }

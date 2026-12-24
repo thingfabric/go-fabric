@@ -158,8 +158,7 @@ func TestConcentrationSelectionWithoutReadings(t *testing.T) {
 
 // TestAirQualityGrades grades CO2, PM2.5 and PM10 on their scales into
 // the grades the selection serves; a grade left out folds towards Poor,
-// so the zero selection grades Good up to the guideline and Poor above,
-// as before the selection.
+// so the zero selection grades Good up to the guideline and Poor above.
 func TestAirQualityGrades(t *testing.T) {
 	t.Parallel()
 	const (

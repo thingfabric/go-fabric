@@ -30,14 +30,11 @@ import (
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
-// matter.js's MatterDefinition tree is the de-facto reference Matter
-// implementation. The measurement package implements the sensor-side
-// clusters (Temperature/Humidity/Illuminance/Pressure/Occupancy/
-// BooleanState/PowerSource/ElectricalPower/ElectricalEnergy +
-// CO2/PM2.5/PM10 concentration) plus the standalone power-source
-// cluster. We pin every cluster ID + cluster revision against the
-// matter.js HEAD snapshot here so a stale revision does not pass
-// review.
+// The measurement package implements the sensor-side clusters
+// (Temperature/Humidity/Illuminance/Pressure/Occupancy/BooleanState/
+// ElectricalPower/ElectricalEnergy and the concentration clusters) plus
+// PowerSource. Every cluster ID and cluster revision is pinned here against
+// the matter.js snapshot (parity/schema.json), so a stale revision fails.
 
 type matterCluster struct {
 	ID         uint32            `json:"id"`
@@ -84,8 +81,9 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 
 // TestParityMatterJS_PowerSourceMandatoryAttributes asserts that
 // PowerSourceServer.MatterDescribe().Attributes covers every mandatory attribute
-// required by matter.js HEAD (packages/model/src/standard/elements/
-// power-source.element.ts), including EndpointList (0x001F).
+// of matter.js
+// packages/model/src/standard/elements/power-source-cluster.element.ts,
+// including EndpointList (0x001F).
 func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))
@@ -119,7 +117,7 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	}
 }
 
-// stubBoolSrc is a minimal MatterBoolMeasurementSource for tests.
+// stubBoolSrc is a minimal contract.BoolMeasurementSource for tests.
 type stubBoolSrc bool
 
 func (s stubBoolSrc) MatterBoolValue(_ context.Context) (value, observed bool) { return bool(s), true }
@@ -128,7 +126,7 @@ func (stubBoolSrc) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementBattery
 }
 
-// stubFloatSrc is a minimal MatterFloatMeasurementSource for tests.
+// stubFloatSrc is a minimal contract.FloatMeasurementSource for tests.
 type stubFloatSrc float64
 
 func (s stubFloatSrc) MatterFloatValue(_ context.Context) (value float64, observed bool) {
@@ -140,9 +138,8 @@ func (stubFloatSrc) MatterMeasurementClass() contract.MeasurementClass {
 }
 
 // featureBitsByCluster pins the FeatureMap bit index of every feature
-// the clusters below can advertise. The embedded schema snapshot carries
-// feature names and their conformance but not the `constraint` field
-// that encodes the bit index, so the indices are pinned here against the
+// the clusters below can advertise. The indices are stated here by hand,
+// apart from the `bit` the embedded schema snapshot carries, after the
 // matter.js element files:
 //
 //	packages/model/src/standard/elements/power-source-cluster.element.ts
@@ -183,7 +180,7 @@ func (s selectedFloatSrc) MatterConcentrationSelection() contract.ConcentrationS
 // expression obliges a server advertising fm to publish the attribute.
 // Only the unconditional forms are modelled: "M" (always mandatory) and
 // a conjunction of feature names ("BAT", "IMPE & CUME"). Optional forms
-// ("O", "[X]"), choice groups ("[REPLC | RECHG]") and desc-driven
+// ("O", "[X]", "[REPLC | RECHG]") and desc-driven
 // expressions carry no publish obligation in either direction and report
 // modelled=false so the caller skips them.
 func mandatoryUnderFeatureMap(conformance string, bits map[string]uint32, fm uint32) (required, modelled bool) {
@@ -219,8 +216,7 @@ func mandatoryUnderFeatureMap(conformance string, bits map[string]uint32, fm uin
 // set without its mandatory attributes leaves a controller reading
 // UnsupportedAttribute for something the cluster declared it has, and an
 // attribute served while its gating feature is clear is a schematically
-// inconsistent cluster — the shape that makes a conformance-checking
-// controller drop the cluster wholesale.
+// inconsistent cluster.
 func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
@@ -288,9 +284,9 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ConcentrationClustersShareRevision pins the CO2 / PM2.5
-// / PM10 concentration clusters: they share the spec shape, so one revision
-// constant holds for all three, and matter.js's elements give the revision
+// TestParityMatterJS_ConcentrationClustersShareRevision pins the ten
+// concentration clusters: they share the spec shape, so one revision
+// constant holds for all of them, and matter.js's elements give the revision
 // per id.
 func TestParityMatterJS_ConcentrationClustersShareRevision(t *testing.T) {
 	t.Parallel()

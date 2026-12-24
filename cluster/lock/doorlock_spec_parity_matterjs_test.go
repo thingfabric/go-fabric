@@ -18,15 +18,15 @@ import (
 )
 
 // TestServerMatchesTheGeneratedDefinition holds the server against matter.js
-// door-lock-cluster.element.ts (spectest.CheckServer) for the one feature
-// it serves, Unbolting.
+// door-lock-cluster.element.ts (spectest.CheckServer) with Unbolting as
+// its one selected feature.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{}}))
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(lockdef.FeatureUnbolting))
 }
 
-// TestRequestsTakeTheGeneratedStructs pins the shapes the bridge now hands
+// TestRequestsTakeTheGeneratedStructs pins the shapes the bridge hands
 // over — the three requests decode through the definition — and the write
 // statuses the definition answers: UNSUPPORTED_WRITE for a served read-only
 // attribute, UNSUPPORTED_ATTRIBUTE for one the server does not serve,

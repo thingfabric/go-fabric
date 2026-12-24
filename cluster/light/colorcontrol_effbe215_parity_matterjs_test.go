@@ -16,10 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The cases of matter.js packages/node/test/behaviors/color-control/
-// ColorControlServerTest.ts and ColorControlScenesTest.ts that the commits
-// be3ce5dec, 71a4454e0, c4c7702ff and b5524e573 added (at effbe2151),
-// ported by meaning. The light is matter.js's colorLightState: physical
+// Cases of matter.js's ColorControlServerTest.ts and
+// ColorControlScenesTest.ts that the commits be3ce5dec, 71a4454e0,
+// c4c7702ff and b5524e573 added (at effbe2151), ported by meaning. The
+// light is matter.js's colorLightState: physical
 // colour temperature 153..370, On, ExecuteIfOff set.
 
 // lightIn is a light with every colour feature in mode, its colour set by
@@ -54,8 +54,9 @@ func TestColorControlLoopDirectionDefault(t *testing.T) {
 	}
 }
 
-// TestColorControlHueMove ports describe "ColorControl hue move": the hue
-// wraps at both ends of the inclusive 0..254 range.
+// TestColorControlHueMove ports the two wrap cases of describe
+// "ColorControl hue move": the hue wraps at both ends of the inclusive
+// 0..254 range.
 func TestColorControlHueMove(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -225,8 +226,8 @@ func TestColorControlCroppedTargets(t *testing.T) {
 	}
 }
 
-// TestColorControlStop ports the cases of describe "ColorControl stop"
-// that 71a4454e0 added for the Stop of the Move commands: Stop comes before
+// TestColorControlStop ports cases of describe "ColorControl stop" for the
+// Stop of the Move commands: Stop comes before
 // any colour mode switch, MoveColorTemperature's stops only the colour
 // temperature, and a Stop ends the transition of its own mode alone.
 func TestColorControlStop(t *testing.T) {

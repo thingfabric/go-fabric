@@ -2,11 +2,12 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/color-control/ColorControlServerTest.ts
-// at effbe2151: the case the register listed as missing that has a Go form —
-// StopMoveStep leaving a running colour loop and its remaining time alone.
-// The cyclic hue transition and the other stop cases are ported locally
-// (cluster/transition TestCyclicHueDownwards, TestStopMoveStepReportsZero,
-// TestRemainingTimeOnStops).
+// at effbe2151: the case of describe "ColorControl stop" in which
+// StopMoveStep leaves a running colour loop and its remaining time alone.
+// The cyclic hue transition is ported in cluster/transition
+// (TestCyclicHueDownwards), other stop cases in this package
+// (TestStopMoveStepReportsZero, TestRemainingTimeOnStops,
+// TestColorControlStop, TestColorControlStopU5).
 //
 // matter.js runs the case on a MockServerNode; the port runs it on a
 // fabrictest extended colour light (an OnOff server and the ColorControl
@@ -14,9 +15,10 @@
 // ColorControlServerTest.ts:1174-1193), the commands local calls inside
 // Device.Act, MockTime.advance the site's fake clock. "accepts a primary a
 // light supplies without stating the number of primaries" is
-// TestParityMatterJS_ColorControlPrimaries. One case stays the register's
-// missing one, "clears the end time the application states on StopMoveStep":
-// the Go server keeps no application-stated transitionEndTime
+// TestParityMatterJS_ColorControlPrimaries. The cases in which the
+// application states the end time, "clears the end time the application
+// states on StopMoveStep" among them, have no port: the Go server keeps no
+// application-stated transitionEndTime
 // (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
 package light_test
 

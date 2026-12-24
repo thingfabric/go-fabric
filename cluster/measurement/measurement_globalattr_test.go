@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Tests for global attribute (FeatureMap 0xFFFC, ClusterRevision 0xFFFD),
-// OccupancySensing server, Pressure/BooleanState extras, luxToMatter edge cases,
-// concentration server the description's Attributes, and PowerSourceServer unobserved path.
+// Tests for the global attributes (FeatureMap 0xFFFC, ClusterRevision 0xFFFD),
+// the OccupancySensing server, further Pressure and BooleanState cases, the
+// illuminance conversion at its edges, the concentration server's described
+// attributes and PowerSourceServer without an observed value.
 
 package measurement_test
 
@@ -20,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Global attribute IDs from cluster/globals.go.
+// Global attribute IDs (spec.AttrFeatureMap, spec.AttrClusterRevision).
 const (
 	attrGlobalFeatureMap      datatype.AttributeID = 0xFFFC
 	attrGlobalClusterRevision datatype.AttributeID = 0xFFFD
@@ -146,9 +147,9 @@ func TestIlluminanceServer_MatterRead_ClusterRevision(t *testing.T) {
 	}
 }
 
-// ── luxToMatter: v < 1 path (near-zero illuminance) ───────────────────────────
-// A very small positive lux value gives log10(~0) which may produce v < 1 in
-// luxToMatter; ensure MatterRead doesn't panic.
+// ── Illuminance: near-zero lux ────────────────────────────────────────────────
+// The logarithm of a very small positive lux value is negative; MatterRead
+// must not panic on it.
 func TestIlluminanceServer_MatterRead_NearZeroLux(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 0.0001, obs: true}}))
@@ -226,7 +227,7 @@ func TestPressureServer_MatterRead_Unobserved(t *testing.T) {
 	}
 }
 
-// hPaToMatter: overflow/underflow paths via extreme pressures.
+// A pressure far above the int16 range.
 func TestPressureServer_MatterRead_VeryHighPressure(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 400000, obs: true}})) // way above int16 max
@@ -387,8 +388,8 @@ func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing
 	if !ok {
 		t.Fatal("BatReplacementNeeded unobserved: want ok=true")
 	}
-	// When unobserved, MatterBoolValue returns (false, false), so the !ok branch
-	// returns (false, true). The value must be false.
+	// The source answers (false, false) when unobserved, and the server
+	// reports a low battery only for an observed one: the value is false.
 	if b, isBool := v.(bool); !isBool || b {
 		t.Fatalf("BatReplacementNeeded unobserved = %v, want false", v)
 	}
@@ -401,9 +402,7 @@ func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing
 // packages/model/src/standard/elements/occupancy-sensing.element.ts gives
 // OTHER constraint "0" and PIR constraint "1", so PIR is bit 1 (0x02).
 // Bit 0 advertises OTHER, which contradicts OccupancySensorType (0x0001)
-// and OccupancySensorTypeBitmap (0x0002) — both of which report PIR — and
-// mis-classifies the sensor for controllers that derive the sensor kind
-// from the FeatureMap.
+// and OccupancySensorTypeBitmap (0x0002) — both of which report PIR.
 func TestOccupancySensingServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}))
@@ -458,7 +457,7 @@ func TestElectricalEnergyServer_MatterRead_Unknown(t *testing.T) {
 	}
 }
 
-// TestElectricalPowerAccuracyPerServedType holds R2-P6-par-1466: Accuracy
+// TestElectricalPowerAccuracyPerServedType pins that Accuracy
 // has one entry per measurement type the server serves — Voltage,
 // ActiveCurrent, ActivePower and Frequency, each within its attribute's
 // constraint — and NumberOfMeasurementTypes is their count, as the

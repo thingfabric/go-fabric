@@ -3486,7 +3486,7 @@
         "applies configured intervals to the SessionManager",
         "reports session activity on the wall clock"
       ],
-      "reason": "The defaults of the intervals left unset run on a commissioned fabrictest pair, the node's session parameters being what its CASE responder states and the controller's peer reports (node/sessions_parity_matterjs_test.go). Missing: \"applies configured intervals …\", M4: findings entry \"The node's session intervals are not configurable\" (node.Config has no sessions.intervals); \"reports session activity on the wall clock\", M4: findings entry \"clock.Clock has no monotonic reading\" (MockTime.stepWallClock has no clocktest.Fake form).",
+      "reason": "The defaults of the intervals left unset run on a commissioned fabrictest pair, the node's session parameters being what its CASE responder states and the controller's peer reports (node/sessions_parity_matterjs_test.go). Missing: \"applies configured intervals …\", M4: findings entry \"The node's session intervals are not configurable\" (node.Config has no sessions.intervals); \"reports session activity on the wall clock\", M4: findings entry \"clock.Clock has no monotonic reading\" (clocktest.Fake.StepWall is MockTime.stepWallClock; the case is not ported).",
       "snapshotSha": "3acabc55adce8bd9b19cb1ccbfc9d7bf6a62fa90"
     },
     {
@@ -4007,7 +4007,7 @@
       "missing": [
         "measures the lockout on the monotonic clock"
       ],
-      "reason": "70 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the monotonic-lockout case steps MockTime's wall clock apart from its timers; clocktest.Fake has one reading, so the step moves the lockout deadline's reading too (the server compares time.Time, monotonic under clock.System). Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
+      "reason": "70 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the monotonic-lockout case steps MockTime's wall clock apart from its timers; the server compares Clock.Now readings, monotonic under clock.System, and clocktest.Fake's Now follows StepWall, so the lockout would end early on it. Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
       "snapshotSha": "978448f0403d2851b727a867901fe956f70a8d64"
     },
     {
@@ -4081,7 +4081,7 @@
         "increments rebootCount once per reboot and keeps it across reboots",
         "keeps totalOperationalHours across a reboot"
       ],
-      "reason": "UpTime across forward and backward steps, its high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device. Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the operational time across a wall-clock-only step; clocktest.Fake has one reading, so its Set is MockTime.atTime (both clocks, and the timers' reference), and MockTime.stepWallClock has no Fake form.",
+      "reason": "UpTime across forward and backward steps, its high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device. Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the operational time across a wall-clock-only step; clocktest.Fake.StepWall is MockTime.stepWallClock; the case is not ported.",
       "snapshotSha": "874aa320fce0728d471fb1735ae2e91049456e57"
     },
     {
@@ -4259,7 +4259,7 @@
         "keeps the active deadline and promise across a forward step",
         "keeps the active deadline and promise across a backward step"
       ],
-      "reason": "The machine on the fake clock: start, the may-enter-idle signal without a transition, the forced idle, the two wakes, the window that is never shortened, stop, the promise from one clock reading and in whole milliseconds (icd/mode_parity_matterjs_test.go). Missing: the two wall-clock steps — MockTime.stepWallClock moves the wall clock apart from the monotonic one, clocktest.Fake has one reading, and on the system clock a time.Time carries the monotonic reading a wall step does not move.",
+      "reason": "The machine on the fake clock: start, the may-enter-idle signal without a transition, the forced idle, the two wakes, the window that is never shortened, stop, the promise from one clock reading and in whole milliseconds (icd/mode_parity_matterjs_test.go). Missing: the two wall-clock steps — the machine reads Clock.Now, which on the system clock carries the monotonic reading a wall step does not move, while clocktest.Fake's Now follows StepWall.",
       "snapshotSha": "7b99feb752196c8cda93148580223886a42c2b95"
     },
     {
@@ -8267,7 +8267,7 @@
         "keeps a healthy subscription alive across a forward wall-clock step",
         "times a subscription out on schedule across a backward wall-clock step"
       ],
-      "reason": "The liveness expiry at the deadline instant and the three reportStarted cases (session announced, a panicking callback contained, nothing announced after close) are ported on the scripted rig; the two wall-clock-step cases need a wall clock apart from the monotonic one, which clocktest.Fake (one reading) does not have. The delete group (#4947) runs on the scripted rig; the liveness timer is the armed timer of the full timeout (pin lift b25ed960).",
+      "reason": "The liveness expiry at the deadline instant and the three reportStarted cases (session announced, a panicking callback contained, nothing announced after close) are ported on the scripted rig; the two wall-clock-step cases are not ported (clocktest.Fake.StepWall steps the wall clock alone). The delete group (#4947) runs on the scripted rig; the liveness timer is the armed timer of the full timeout (pin lift b25ed960).",
       "snapshotSha": "0a900e12f928a8687e2a602e1e27acd81929c889"
     },
     {

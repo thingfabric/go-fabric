@@ -129,8 +129,8 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_DoorLockLockStateMapping verifies the three lock state
-// transitions: jammed → NotFullyLocked (0), locked → Locked (1),
+// TestParityMatterJS_DoorLockLockStateMapping verifies the four LockState
+// mappings: jammed → NotFullyLocked (0), locked → Locked (1),
 // unlocked → Unlocked (2), unobserved → nil.
 func TestParityMatterJS_DoorLockLockStateMapping(t *testing.T) {
 	t.Parallel()
@@ -248,11 +248,12 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_DoorLock_OperatingModeWritable: OperatingMode is "RW
-// VM" (door-lock.element.ts) and matter.js keeps it as writable state. A
+// TestParityMatterJS_DoorLock_OperatingModeWritable: OperatingMode has the
+// access "R[W] VM" (OperatingMode, door-lock-cluster.element.ts:84-87) and
+// matter.js keeps it as writable state. A
 // supported mode (Normal, NoRemoteLockUnlock: their SupportedOperatingModes
 // bits are clear) is stored and read back; an unsupported or out-of-enum
-// one is a ConstraintError (TC-DRLK-2.1 steps 24b-24d).
+// one is a ConstraintError (connectedhomeip's TC-DRLK-2.1 steps 24b-24d).
 func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{observed: true}}))

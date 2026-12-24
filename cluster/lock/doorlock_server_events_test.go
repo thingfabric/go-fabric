@@ -18,7 +18,7 @@ import (
 
 // eventTestSource is a StateSource whose LockInvoke outcome is
 // configurable, so tests can exercise both the success path (event
-// emitted) and the failure path (no event, no DataVersion bump).
+// emitted) and the failure path (LockOperationError, no DataVersion bump).
 type eventTestSource struct {
 	locked    bool
 	observed  bool
@@ -248,7 +248,8 @@ func statusOf(err error) contract.Status {
 // own IM status when it carries one — without a DataVersion bump. Mirrors
 // matter.js effbe2151 DoorLockServer.ts:1033-1038 (hardwareFailureReason
 // :1610-1629 picks Unspecified for an error that is not a
-// LockOperationFailedError); matter.js answers FAILURE in both cases.
+// LockOperationFailedError); matter.js answers FAILURE in both cases
+// (BD-Matter-DoorLock-HostFailureStatus).
 func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -287,7 +288,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 // TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations verifies
 // that with OperatingMode NoRemoteLockUnlock (3) every lock command emits
 // LockOperationError (Unspecified) and answers FAILURE without calling
-// the source. Mirrors matter.js effbe2151 DoorLockServer.ts:1050-1056
+// the source. Mirrors matter.js effbe2151 DoorLockServer.ts:1050-1057
 // (#authorize: Privacy or NoRemoteLockUnlock); Privacy is not a supported
 // mode here (SupportedOperatingModes 0xFFF6), so it cannot be written.
 func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) {

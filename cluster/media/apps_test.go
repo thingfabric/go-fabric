@@ -145,8 +145,10 @@ func TestApplicationLauncher(t *testing.T) {
 }
 
 // TestApplicationBasic: the attribute state is the host's; Application and
-// AllowedVendorList are required (no default in application-basic.element.ts:
-// 30-44); AllowedVendorList reads at Administer (:42, "R A").
+// AllowedVendorList are required (neither has a default: Application,
+// application-basic.element.ts:30-33; AllowedVendorList,
+// application-basic.element.ts:41-44); AllowedVendorList reads at Administer
+// (access "R A").
 func TestApplicationBasic(t *testing.T) {
 	t.Parallel()
 	app := newApp(t)

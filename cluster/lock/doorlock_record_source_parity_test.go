@@ -20,8 +20,9 @@ import (
 // the creator null; a user and a credential a Matter command added answer
 // both. Each index follows its own source: connectedhomeip sets the
 // creator only when the creation, and the last modifier only when the last
-// modification, came through Matter IM (src/app/clusters/door-lock-server/
-// CodegenIntegration.cpp:570-578, CodegenIntegration.cpp:975-982 at 043d5633).
+// modification, came through Matter IM (creatorFabricIndex and
+// lastModifiedFabricIndex, CodegenIntegration.cpp:570-578 and
+// CodegenIntegration.cpp:975-982 at 043d5633).
 func TestParity_DoorLock_RecordSource(t *testing.T) {
 	t.Parallel()
 	srv, _ := newLocal(t, func(c *lock.Config) {
