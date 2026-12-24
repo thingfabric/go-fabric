@@ -101,7 +101,6 @@ groups/sessionmanager_parity_matterjs_test.go	src/crypto/tests/TestChipCryptoPAL
 im/invoke_parity_test.go	src/app/tests/TestCommandInteraction.cpp
 im/read_parity_test.go	src/app/tests/TestReadInteraction.cpp
 im/subscription/manager.go	src/app/InteractionModelEngine.cpp
-im/timed_status_test.go	src/app/tests/TestTimedHandler.cpp
 im/write_parity_test.go	src/app/tests/TestWriteInteraction.cpp
 internal/aclrule/aclrule.go	src/access/AccessControl.cpp
 internal/aclsubject/aclsubject.go	src/lib/core/CASEAuthTag.h,src/lib/core/NodeId.h
