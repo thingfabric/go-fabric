@@ -247,7 +247,7 @@ func TestOtbrRestClientTimeout(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// OtbrRestClientTest.ts:310-324.
+// OtbrRestClientTest.ts:310-323.
 func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	t.Parallel()
 	var seen string

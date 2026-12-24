@@ -205,7 +205,7 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 // correct revision.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:146-158 (case "fully populates device types") at
+// DescriptorServerTest.ts:146-163 (case "fully populates device types") at
 // effbe2151: [{deviceType:268 (0x010C), revision:5}], the revision of the
 // device type itself, which the Go side reads from the snapshot
 // (schema.DeviceTypeRevision) rather than hand-coding.

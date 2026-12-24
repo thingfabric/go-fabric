@@ -1573,7 +1573,7 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 
 // TestGroupcastPerFabricQuotaFillParityMatterJS ports "two fabrics each
 // fill to quota using full M_max (even alignment, no spillover)"
-// (GroupcastServerTest.ts:1406-1450).
+// (GroupcastServerTest.ts:1406-1449).
 func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("two fabrics each fill to quota using full M_max (even alignment, no spillover)", func(t *testing.T) {

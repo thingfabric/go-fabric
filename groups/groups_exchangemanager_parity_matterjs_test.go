@@ -301,7 +301,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 
 	t.Run("sends as the current node ID through an exchange opened before the fabric's node ID changed", func(t *testing.T) {
 		t.Parallel()
-		// ExchangeManagerTest.ts:812-837 at effbe2151: a sender made
+		// ExchangeManagerTest.ts:812-836 at effbe2151: a sender made
 		// before an UpdateNOC with a new node id (store row rewritten,
 		// the node reloading the fabric) sends as the new one, and a
 		// received message names it as the local node.

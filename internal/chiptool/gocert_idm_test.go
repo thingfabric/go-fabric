@@ -352,8 +352,8 @@ func caseIDM21() goCertCase {
 				return nil
 			}},
 			{n: "20", line: 731, title: "read something larger than 1 MTU, chunked", run: func(th *goTH) error {
-				// The TS's proxy for a report over one MTU (TC-IDM-2.1.test.ts:744-759): more than
-				// 100 attributes, which the client reassembles from its chunks.
+				// The TS's proxy for a report over one MTU (TC-IDM-2.1.test.ts:744-758): more
+				// than 100 attributes, which the client reassembles from its chunks.
 				return paths(wildcard(nil, nil, nil), 101, nEP)(th)
 			}},
 			{n: "21", line: 774, title: "read with manufacturer-specific clusters and attributes", run: func(th *goTH) error {

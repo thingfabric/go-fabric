@@ -6,7 +6,7 @@ package mdns
 // The deferred answer, known-answer suppression and closing cases of the
 // describe "Goodbye" of matter.js packages/protocol/test/mdns/
 // MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3163), and the
-// "Close" case of a truncated query (MdnsServerTest.ts:3214-3236), ported by
+// "Close" case of a truncated query (MdnsServerTest.ts:3214-3235), ported by
 // meaning on the goodbye fixture (see mdns_server_goodbye_parity_matterjs_test.go).
 
 import (
@@ -541,7 +541,7 @@ func TestMdnsServerGoodbyeRegistrationAndClose(t *testing.T) {
 }
 
 // "returns the same promise from every close, unregisters its names and
-// stops truncated queries" (MdnsServerTest.ts:3214-3236): the truncated query
+// stops truncated queries" (MdnsServerTest.ts:3214-3235): the truncated query
 // held for its continuation is dropped by Close; nothing is answered and nothing is
 // logged above debug. The same promise is JavaScript; the names are
 // BD-Matter-MdnsRelevancePreFilter.

@@ -313,8 +313,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 		// suppressResponse goes out alone" (ClientInvokeTest.ts:598-612),
 		// "command with its own MRP delay keeps it"
 		// (ClientInvokeTest.ts:700-715), "direct invoke keeps its expected
-		// processing time" (ClientInvokeTest.ts:869-884) and "does not batch L commands" of
-		// InvokeLargeMessageTest.ts: a command that sets an option the
+		// processing time" (ClientInvokeTest.ts:869-883) and "does not batch L
+		// commands" of InvokeLargeMessageTest.ts: a command that sets an option the
 		// batch request does not rebuild goes at once and on its own
 		// (isBatchable, ClientInteraction.ts:204-235); an option the
 		// InvokeRequest carries is read from it. The interactionModelRevision

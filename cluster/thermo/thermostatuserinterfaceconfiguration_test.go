@@ -86,7 +86,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 }
 
 // TestThermostatUIInitialValues is matter.js's initialize
-// (ThermostatUserInterfaceConfigurationServer.ts:16-31): Celsius unless
+// (ThermostatUserInterfaceConfigurationServer.ts:16-33): Celsius unless
 // the host says otherwise, and KeypadLockout NoLockout.
 func TestThermostatUIInitialValues(t *testing.T) {
 	t.Parallel()
@@ -112,7 +112,7 @@ func TestThermostatUIInitialValues(t *testing.T) {
 // once, at construction — Fahrenheit when its TemperatureUnit is
 // Fahrenheit, else Celsius; a configured mode wins. Mirrors matter.js
 // `ThermostatUserInterfaceConfigurationServer`, whose `initialize` reads
-// UnitLocalization (ThermostatUserInterfaceConfigurationServer.ts:15-28).
+// UnitLocalization (ThermostatUserInterfaceConfigurationServer.ts:15-34).
 func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	t.Parallel()
 	unit := func(u unitdef.TempUnitEnum) *specserver.Server {

@@ -316,7 +316,7 @@ func caseSC48() goCertCase {
 			first := d.cfid
 			addr, _ := d.node.PeerAddress()
 			inst := operationalInstance(ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
-			// recordUnpair (tc-dd-support.ts:1620-1672 at effbe2151): the
+			// recordUnpair (tc-dd-support.ts:1620-1666 at effbe2151): the
 			// instance answers before the removal, the control of the
 			// absence check after it.
 			live, err := th.operationalPresent(inst, 30*time.Second)

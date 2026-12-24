@@ -13,7 +13,7 @@
 //   - pase_*           — PasePairingTest.ts:205-315 at effbe2151 ("test fix
 //     for elliptic library failure" :206-261, "do special successful pase
 //     process" :263-314)
-//   - TestPasePairingSpake2Process — PasePairingTest.ts:263-315 at effbe2151
+//   - TestPasePairingSpake2Process — PasePairingTest.ts:263-314 at effbe2151
 //     ("do special successful pase process"), inline
 //
 // If any assertion fails that is a REAL drift against matter.js — stop,
@@ -186,7 +186,7 @@ func testComputeY(t *testing.T, v matterJSVector) {
 
 // testSharedSecretAndVerifiers verifies the full verifier-side
 // computeSecretAndVerifiersFromX path: Z, V, key schedule → Ke, hAY, hBX.
-// Mirrors matter.js Spake2pTest.ts:56-61.
+// Mirrors matter.js Spake2pTest.ts:56-62.
 //
 // The IETF test vectors use context = "SPAKE2+-P256-SHA256-HKDF draft-01"
 // instead of Matter's "CHIP PAKE V1 Commissioning", so we drive the
@@ -363,7 +363,7 @@ func (e *badDigit) Error() string {
 }
 
 // TestPasePairingSpake2Process ports "do special successful pase process"
-// (PasePairingTest.ts:263-315) through the Verifier: w0 and L from the
+// (PasePairingTest.ts:263-314) through the Verifier: w0 and L from the
 // PBKDF, the context hash of the request and response payloads, the fixed
 // random y, then Y and the verifier hBX (Go's Pake2 cB) for the peer's X.
 // Not parallel: it injects y through randomScalarFn.

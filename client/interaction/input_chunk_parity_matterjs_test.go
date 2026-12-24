@@ -305,7 +305,7 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 	t.Run("decodes a signed-encoded value for an unsigned attribute", func(t *testing.T) {
 		t.Parallel()
 		// Through the wire: the ReportData carries a signed Int32 17 for the
-		// unsigned dataModelRevision (InputChunkTest.ts:887-908).
+		// unsigned dataModelRevision (InputChunkTest.ts:887-907).
 		rd := im.ReportData{Reports: []im.AttributeReport{{Path: full(0, icBasic, icDataModelRev), DataVersion: 1, HasDataVersion: true}}}
 		e := tlv.NewEncoder()
 		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutInt32(tag, 17); return nil })

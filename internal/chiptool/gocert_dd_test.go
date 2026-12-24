@@ -279,7 +279,7 @@ func caseDD320() goCertCase {
 			{n: "1", line: 53, title: "TH in commissioning mode", run: d.commissionableStep(dutDevice)},
 			{n: "2.a", line: 59, pics: "MCORE.DD.SCAN_QR_CODE", title: "scan TH's QR code", run: parseStep(dutDevice)},
 			{n: "2.b", line: 71, title: "commission TH from its QR code", run: d.commissionByQR(dutDevice)},
-			// recordUnpair (tc-dd-support.ts:1620-1672 at effbe2151): the
+			// recordUnpair (tc-dd-support.ts:1620-1666 at effbe2151): the
 			// removed fabric's operational instance answers before the
 			// removal — the control of the absence check after it — then
 			// the fabric removal, and the device ending the fabric's

@@ -469,8 +469,8 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 		if at == 0 {
 			at = otaApplyTimeout
 		}
-		// awaitApplyDecision (InProcessControllerAdapter.ts:884-891): the last answer that is not an
-		// AwaitNextAction decides.
+		// awaitApplyDecision (InProcessControllerAdapter.ts:888-891): the last answer
+		// that is not an AwaitNextAction decides.
 		waitFor(o.th.ctx, at, func() bool {
 			for _, x := range o.since(p, mark).apply {
 				if a := x.ApplyUpdate.Response.Action; a != provdef.ApplyUpdateActionAwaitNextAction {
@@ -527,7 +527,7 @@ type announced struct {
 
 // announce sends AnnounceOTAProvider to the requestor — this TH's provider
 // unless opts names another — and waits for its QueryImage
-// (announceOtaProvider, InProcessControllerAdapter.ts:1916-1978; the
+// (announceOtaProvider, InProcessControllerAdapter.ts:1916-1983; the
 // default reason UpdateAvailable, :1985-1987).
 func (o *otaTH) announce(n *client.Node, p exchange.PeerAddress, opts announceOpts) (*announced, error) {
 	reason := opts.reason
@@ -589,7 +589,7 @@ func (th *goTH) requestorIdle(n *client.Node) error {
 }
 
 // stateChange is one StateTransition event: its number and NewState
-// (requestorStateChanges, tc-su-support.ts:526-544).
+// (requestorStateChanges, tc-su-support.ts:530-539).
 type stateChange struct {
 	number   uint64
 	newState uint64
@@ -929,9 +929,9 @@ func deref[T any](p *T) any {
 	return *p
 }
 
-// noQueryWithin is recordNoQueryInWindow's check (TC-SU-2.2.test.ts:
-// 108-159, TC-SU-2.1.test.ts:195-233): the first query was answered as
-// scripted, and no further query came within the window.
+// noQueryWithin is the check of recordNoQueryInWindow (TC-SU-2.2.test.ts:108-159)
+// and recordSingleQueryInWindow (TC-SU-2.1.test.ts:195-233): the first query
+// was answered as scripted, and no further query came within the window.
 func noQueryWithin(th *goTH, e otaExchanges, want provdef.StatusEnum, window time.Duration) error {
 	if len(e.query) == 0 {
 		return errors.New("the DUT sent no QueryImage")

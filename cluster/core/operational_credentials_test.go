@@ -1299,7 +1299,7 @@ func TestOpcreds_UpdateFabricLabelInvalidArgType(t *testing.T) {
 // operational-credentials.element.ts:124) is refused by the request
 // validation before the handler runs (packages/protocol/src/action/server/
 // CommandInvokeResponse.ts:484-486; ValidationError's status,
-// packages/types/src/common/ValidationError.ts:16-22).
+// packages/types/src/common/ValidationError.ts:16-26).
 func TestOpcreds_UpdateFabricLabelLabelTooLong(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)

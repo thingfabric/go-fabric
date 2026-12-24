@@ -961,7 +961,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 // matter.js refuses a fourth tag and a tag of version 0 at the decode
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:168,
 // `maxLength: 3`; packages/types/src/datatype/CaseAuthenticatedTag.ts:118-125;
-// both enforced by packages/types/src/tlv/TlvObject.ts:253-292, the
+// both enforced by packages/types/src/tlv/TlvObject.ts:253-297, the
 // validate Schema.decode runs) and an identifier twice in
 // CaseAuthenticatedTag.validateNocTagList (CaseAuthenticatedTag.ts:96-105), each a
 // ValidationError, which #mapNocErrors answers InvalidNOC

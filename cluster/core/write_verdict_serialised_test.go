@@ -302,7 +302,7 @@ func providers(node datatype.NodeID) spec.List[otadef.ProviderLocation] {
 // nothing and answers unchanged, wherever its entries sit in the list:
 // matter.js reacts to defaultOtaProviders$Changed
 // (OtaSoftwareUpdateRequestorServer.ts:197), which a commit emits only for
-// a changed value (Datasource.ts:1692-1708 at effbe2151, #noteIfChanged).
+// a changed value (Datasource.ts:1692-1711 at effbe2151, #noteIfChanged).
 func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	t.Parallel()
 	r, st := newGatedOtaRequestor(t)

@@ -88,7 +88,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 				t.Fatalf("the refused subscription's record %d stays persisted (%v)", r.sub.ID, st.ids())
 			}
 			// The shutdown closed the advertiser before the flush in matter.js
-			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-332,
+			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-335,
 			// :356-357 at effbe2151): a refused flush announces nothing.
 			if reannounced(r) {
 				t.Fatal("a refused flush report re-announced the fabric")

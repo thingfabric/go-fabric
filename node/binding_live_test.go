@@ -545,7 +545,7 @@ func TestLiveBinding(t *testing.T) {
 	}
 
 	// The restart: a new node.New on the DUT's database restores the
-	// switch's Binding list (nonvolatile, binding.element.ts:21-25) before
+	// switch's Binding list (nonvolatile, binding.element.ts:21-27) before
 	// the binding manager registers it (BindingServer.ts:120-125), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)

@@ -96,7 +96,7 @@ func TestWriteRequestSuppressResponseType(t *testing.T) {
 }
 
 // TestWriteRequestDecodeRefusals: the WriteRequest decoder refuses what
-// TlvWriteRequest.ts:16-32 at effbe2151 does not describe — a top level that
+// TlvWriteRequest.ts:16-35 at effbe2151 does not describe — a top level that
 // is no struct, a WriteRequests that is no array, an AttributeDataIB that
 // is no struct, a message cut short — and skips a field it does not know.
 func TestWriteRequestDecodeRefusals(t *testing.T) {

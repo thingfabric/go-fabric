@@ -12,7 +12,7 @@ package bridge
 // DataReport). This test is the module's own; at that commit matter.js reads
 // both from one report in "resends attribute and event data of an update that
 // failed on its own session (characterization)"
-// (failed.events, ServerSubscriptionTest.ts:1801-1822).
+// (failed.events, ServerSubscriptionTest.ts:1801-1825).
 
 import (
 	"context"

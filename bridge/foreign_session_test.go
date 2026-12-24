@@ -1092,7 +1092,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 
 // TestPersistOnTheOtherStacksSession: a subscription on the other stack's
 // session is recorded once, by id, fabric and peer node, as every other
-// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:134-162
+// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:134-166
 // at effbe2151); the record outlives the session, and with persistence off
 // there is none.
 func TestPersistOnTheOtherStacksSession(t *testing.T) {

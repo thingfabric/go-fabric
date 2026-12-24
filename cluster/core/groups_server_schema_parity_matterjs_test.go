@@ -98,9 +98,9 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Parallel()
 
-	// GroupsServerSchemaTest.ts:65-77 — the base AddGroup keeps GroupId min 1 and GroupName max 16;
-	// the server's request path does not (the two cases below). The
-	// definition is the server's: it keeps the base's constraints verbatim
+	// GroupsServerSchemaTest.ts:65-74 — the base AddGroup keeps GroupId min 1 and
+	// GroupName max 16; the server's request path does not (the two cases below).
+	// The definition is the server's: it keeps the base's constraints verbatim
 	// and carries the relaxation beside them (spec.Field.Relaxed, written
 	// from script/clustergen's relaxation table), so its decoder admits
 	// both.
@@ -141,7 +141,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// GroupsServerSchemaTest.ts:97-101 at effbe2151
+	// GroupsServerSchemaTest.ts:97-106 at effbe2151
 	t.Run("accepts an out-of-range GroupId and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 0, "grp")

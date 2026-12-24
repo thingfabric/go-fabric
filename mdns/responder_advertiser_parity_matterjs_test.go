@@ -66,7 +66,7 @@ func commissionerFixture(port uint16, masked bool) Service {
 	return BuildCommissionerService(cfg)
 }
 
-// testCommissionerConfig is MdnsTest.ts:557-562.
+// testCommissionerConfig is MdnsTest.ts:557-564.
 func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	return CommissionerServiceConfig{
 		InstanceID:    mockInstance,

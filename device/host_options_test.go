@@ -17,7 +17,7 @@ import (
 // cluster the device type does not list is mounted after the type's own
 // clusters, in the order the host declares them — matter.js's
 // MutableEndpoint.with extends the type's behaviors with any behavior
-// (MutableEndpoint.ts:95-110). Every other option for such a cluster, and
+// (MutableEndpoint.ts:95-113). Every other option for such a cluster, and
 // a server for a cluster the assembler mounts, stays refused.
 func TestWithServerMountsAClusterTheTypeDoesNotList(t *testing.T) {
 	t.Parallel()

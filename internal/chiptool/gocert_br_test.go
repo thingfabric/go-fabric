@@ -220,13 +220,14 @@ func held(n *client.Node, ep datatype.EndpointNumber, cluster datatype.ClusterID
 }
 
 // heldDeviceTypes are the device types of the DUT's DeviceTypeList for ep
-// (clientEndpoints' deviceTypes, InProcessControllerAdapter.ts:1796-1811).
+// (clientEndpoints' deviceTypes, InProcessControllerAdapter.ts:1796-1815).
 func heldDeviceTypes(n *client.Node, ep datatype.EndpointNumber) []uint64 {
 	v, _ := held(n, ep, descriptor.ClusterID, descriptor.AttrDeviceTypeList)
 	return deviceTypesOf(v)
 }
 
-// heldParts is the DUT's PartsList for ep (clientEndpoints' parts, InProcessControllerAdapter.ts:1796-1811).
+// heldParts is the DUT's PartsList for ep (clientEndpoints' parts,
+// InProcessControllerAdapter.ts:1796-1815).
 func heldParts(n *client.Node, ep datatype.EndpointNumber) []uint64 {
 	v, _ := held(n, ep, descriptor.ClusterID, descriptor.AttrPartsList)
 	return partsOf(v)

@@ -229,7 +229,7 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 }
 
 // TestTlvObjectParityMatterJS mirrors
-// packages/types/test/tlv/TlvObjectTest.ts:117-122 at effbe2151 ("ignores
+// packages/types/test/tlv/TlvObjectTest.ts:117-121 at effbe2151 ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
 // it) and :145-185 ("encode/decodes with fabricIndex", "encode/decodes
 // with ignoring fabricIndex for write interaction": a fabric-scoped

@@ -164,7 +164,7 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // Another message than a StatusReport on the exchange fails it at once; so
 // does the Sigma2_Resume's give-up. matter.js
 // packages/protocol/src/session/case/CaseServer.ts:213-219,
-// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151.
+// MessageExchange.ts:894-920, SecureChannelMessenger.ts:94-98 at effbe2151.
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()
 	acked := func(t *testing.T, hooked bool) (*resumeRig, *completions) {

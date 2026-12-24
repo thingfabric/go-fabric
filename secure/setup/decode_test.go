@@ -303,7 +303,7 @@ func TestDecodeManualCode_Rejects(t *testing.T) {
 		{"349701123365521327696", "a code of 21 digits without VID_PID_PRESENT"},           // PairingCodeSchemaTest.ts:443-448
 		{"74970112334", "a code of 11 digits with VID_PID_PRESENT"},                        // PairingCodeSchemaTest.ts:450-454
 		{"749701123365521000006", "the payload has vendor id 65521 and no product id"},     // PairingCodeSchemaTest.ts:471-476
-		{"749701123365521655363", "65536 is not a product id"},                             // PairingCodeSchemaTest.ts:482-485
+		{"749701123365521655363", "65536 is not a product id"},                             // PairingCodeSchemaTest.ts:482-488
 		{"26318621096", "Invalid checksum"},
 		{"2631862109", "Invalid pairing code"},
 		{"", "Invalid pairing code"},

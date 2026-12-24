@@ -394,7 +394,7 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
 // ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
-// ValidationError.ts:16-20); GroupKeyManagementServer.ts:431-522 has no
+// ValidationError.ts:16-26); GroupKeyManagementServer.ts:431-522 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
 // GroupKeyManagementCluster.cpp:332-337, GroupKeyManagementCluster.cpp:371-376 at 043d5633). Storing a short key would leave the

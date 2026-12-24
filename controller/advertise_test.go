@@ -17,7 +17,7 @@ import (
 
 // TestControllerAdvertisesItsCommissionerRecord: Config.Advertise
 // publishes the `_matterd._udp` record (matter.js
-// CommissionerMdnsAdvertisement.ts:21-70 at effbe2151) on the controller's
+// CommissionerMdnsAdvertisement.ts:21-76 at effbe2151) on the controller's
 // port, the vendor defaulting to the fabric's, and Close withdraws it.
 func TestControllerAdvertisesItsCommissionerRecord(t *testing.T) {
 	t.Parallel()

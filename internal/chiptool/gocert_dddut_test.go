@@ -239,7 +239,7 @@ func (d *dutRun) restore(th *goTH) (bool, error) {
 }
 
 // offering is a per-transport leg's claim on a parse (PayloadOffering
-// tc-dd-support.ts:295-299): the capability bit and the flow.
+// tc-dd-support.ts:295-300): the capability bit and the flow.
 type offering struct {
 	bit  int
 	name string
@@ -386,7 +386,7 @@ func (d *dutRun) finalize(th *goTH) {
 }
 
 // generated records a harness-built QR payload (recordGeneratedPayload
-// tc-dd-support.ts:722-729).
+// tc-dd-support.ts:722-730).
 func generated(th *goTH, payload string, stated map[string]string, from string) error {
 	detail, err := checkGeneratedPayload(payload, stated, from)
 	if err != nil {

@@ -47,7 +47,7 @@ func TestMlDsa(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
 	pqcMlDsaCertCases(t, attestation.PQCExample)
 	t.Run("refuses to encode a public key of the wrong length", func(t *testing.T) {
-		// MlDsaTest.ts:190-193 and "rejects a public key of the wrong length"
+		// MlDsaTest.ts:190-192 and "rejects a public key of the wrong length"
 		// (:268-274).
 		if _, err := mldsa.NewPublicKey(mldsa.MLDSA44(), make([]byte, 1311)); err == nil {
 			t.Fatal("a 1311-byte ML-DSA-44 key was accepted")
@@ -67,7 +67,7 @@ func TestMlDsa(t *testing.T) {
 		})
 	}
 	t.Run("rejects a private key seed of the wrong length", func(t *testing.T) {
-		// MlDsaTest.ts:285-293.
+		// MlDsaTest.ts:285-292.
 		if _, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), make([]byte, 31)); err == nil {
 			t.Fatal("a 31-byte seed was accepted")
 		}
@@ -92,7 +92,7 @@ func pqcMlDsaCertCases(t *testing.T, certs pqcCerts) {
 	})
 	for _, name := range []string{"paaMlDsa44", "paaMlDsa65"} {
 		t.Run("decodes and re-encodes the "+name+" SubjectPublicKeyInfo byte for byte", func(t *testing.T) {
-			// MlDsaTest.ts:130-137.
+			// MlDsaTest.ts:130-136.
 			c := certs(t, name)
 			der, err := x509.MarshalPKIXPublicKey(c.PublicKey)
 			if err != nil || !bytes.Equal(der, c.RawSubjectPublicKeyInfo) {
@@ -295,7 +295,8 @@ func TestPqcAttestationChains(t *testing.T) {
 		{attestation.KeyECDSAP256, attestation.KeyMLDSA44},
 	} {
 		t.Run("rejects a "+string(l.pai)+" PAI under a "+string(l.paa)+" PAA", func(t *testing.T) {
-			// PqcAttestationCertificatesTest.ts:598-604: the PAI stronger than its PAA (mayIssue).
+			// PqcAttestationCertificatesTest.ts:598-603: the PAI stronger than its PAA
+			// (mayIssue).
 			davReject(t, pqcFixture(t, l.paa, l.pai, nil), attestation.CertificateChainInvalid, "can vouch for")
 		})
 	}
@@ -306,7 +307,8 @@ func TestPqcAttestationChains(t *testing.T) {
 	})
 	t.Run("keeps a traditional certificate bound to 600 bytes", func(t *testing.T) {
 		// "rejects a traditional attestation certificate larger than 600
-		// bytes" (PqcAttestationCertificatesTest.ts:343-361), PQC Phase 1 on: an ECDSA PAI above 600 bytes.
+		// bytes" (PqcAttestationCertificatesTest.ts:343-360), PQC Phase 1 on: an ECDSA
+		// PAI above 600 bytes.
 		f := pqcFixture(t, attestation.KeyECDSAP256, attestation.KeyECDSAP256, nil)
 		key := pqcKey(t, attestation.KeyECDSAP256)
 		tmpl := &x509.Certificate{

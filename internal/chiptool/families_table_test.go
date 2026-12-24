@@ -484,7 +484,7 @@ var chipFamilies = []family{
 	{
 		name: "CADMIN",
 		// TC-CADMIN-1.4 opens a Basic window and commissions over it with
-		// the setup payload it was given (TC_CADMIN_1_3_4.py:84-88, :126,
+		// the setup payload it was given (TC_CADMIN_1_3_4.py:84-88, :127,
 		// :155-157); CHIP's CI passes --passcode and --discriminator in the
 		// script-args (`discriminator` and `passcode`,
 		// TC_CADMIN_1_3_4.py:41-42), which
@@ -795,7 +795,7 @@ var chipFamilies = []family{
 	// descriptor.
 	//
 	// At chip 043d5633 TC_SU_2_7.py is gone, merged into TC_SU_2_2.py:
-	// SU/2.2 grows from 7 steps to 11 (TC_SU_2_2.py:143-200), takes about
+	// SU/2.2 has 11 steps (TC_SU_2_2.py:143-200), takes about
 	// 35 minutes (:49; --timeout 3100, :46) and carries 2.7's expectations —
 	// after a cancelled transfer at least 300 s to Idle and a DownloadError
 	// with bytesDownloaded > 0 (:898, :939-948), no VersionApplied before
@@ -1077,7 +1077,8 @@ var chipFamilies = []family{
 	{name: "OCC", deviceType: dtOccupancySensor},
 	// ILL and PRS: the illuminance and pressure sensors. ILL/2.2 and
 	// PRS/2.2 have an operator change the measured value, behind
-	// PICS_USER_PROMPT and PRS.M.PressureChange, both 0 in ci-pics-values,
+	// PICS_USER_PROMPT and PRS.M.PressureChange, and the reads after it behind
+	// PICS_SKIP_SAMPLE_APP, all 0 in ci-pics-values,
 	// so an unattended run reads the range attributes only
 	// (Test_TC_ILL_2_2.yaml:55-66, :79; Test_TC_PRS_2_2.yaml:47, :66 at
 	// 043d5633).
@@ -1118,7 +1119,7 @@ var chipFamilies = []family{
 		endpoints: map[string]uint32{"2.6": dtCooktop},
 		exclude: map[string]gap{
 			"2.4": {classHarness, startUpOnBridged, false},
-			"2.8": {classHarness, "TC-OO-2.8 expects OnTime and OffWaitTime reported only on a change larger than 10 or to 0 — chip's OnOffLightingCluster.cpp SetOnTime/SetOffWaitTime (kValueDeltaReportTrigger), an SDK choice: Matter 1.6.1 gives neither attribute the Q quality (matter.js on-off.element.ts), and matter.js OnOffServer reports every countdown tick, as the daemon now does", false},
+			"2.8": {classHarness, "TC-OO-2.8 expects OnTime and OffWaitTime reported only on a change larger than 10 or to 0 — chip's OnOffLightingCluster.cpp SetOnTime/SetOffWaitTime (kValueDeltaReportTrigger), an SDK choice: Matter 1.6.1 gives neither attribute the Q quality (matter.js on-off.element.ts), and matter.js OnOffServer reports every countdown tick, as the daemon does", false},
 		},
 	},
 	{name: "OPSTATE", deviceType: dtLaundryWasher},
@@ -1251,7 +1252,7 @@ var chipFamilies = []family{
 		// generate-test-descriptor:415-417 at effbe2151): the class's gate
 		// does not reach the descriptor, and without this edit the case
 		// passes having skipped steps 2b-8d itself on the FeatureMap
-		// (:656-663). The expression is the
+		// (TC_TSTAT_4_5.py:656-663). The expression is the
 		// class's, so the run files the case not applicable on a thermostat
 		// without MSCH, as TSTAT/2.3 on F05.
 		picsEdits: map[string]edit{
@@ -1391,7 +1392,7 @@ var chipFamilies = []family{
 		// wait for the DUT's ICE candidates and media, which the sim cannot
 		// produce — inferred from the case lines, not run.
 		exclude: map[string]gap{
-			"2.22": {classHarness, "TC-WEBRTCP-2.22 step 2 waits for the DUT's Answer to its ProvideOffer, then its ICE candidates and a connected peer (TC_WEBRTCP_2_22.py:143, :161, :167 at 043d5633); the --camera-sim camera sends a synthetic Answer (examples/reference-bridge/camera_webrtc.go answerOffer) and has no media stack to connect the peer with, where chip's camera-app takes both from libdatachannel (webrtc-provider-manager.cpp:605-609, :1267-1299). The case's PICS (:76-84) omit the Answer code its sibling 2.17 gates on (WEBRTCR.C.C01.Tx, TC_WEBRTCP_2_17.py:82), which this DUT declares false", false},
+			"2.22": {classHarness, "TC-WEBRTCP-2.22 step 2 waits for the DUT's Answer to its ProvideOffer, then its ICE candidates and a connected peer (TC_WEBRTCP_2_22.py:143, :161, :167 at 043d5633); the --camera-sim camera sends a synthetic Answer (examples/reference-bridge/camera_webrtc.go answerOffer) and has no media stack to connect the peer with, where chip's camera-app takes both from libdatachannel (webrtc-provider-manager.cpp:605-609, :1267-1299). The case's PICS (TC_WEBRTCP_2_22.py:76-84) omit the Answer code its sibling 2.17 gates on (WEBRTCR.C.C01.Tx, TC_WEBRTCP_2_17.py:82), which this DUT declares false", false},
 			"2.23": {classHarness, "TC-WEBRTCP-2.23 step 3 waits for the DUT's Answer, its ICE candidates and a connected peer (TC_WEBRTCP_2_23.py:190, :208, :214 at 043d5633); the --camera-sim camera has no media stack to connect the peer with (see 2.22), and the case's PICS (:78-86) omit the Answer code 2.17 gates on", false},
 			"2.33": {classHarness, "TC-WEBRTCP-2.33 step 2 waits for the DUT's Answer, its ICE candidates, a connected peer and RTP video frames and audio packets from the DUT (TC_WEBRTCP_2_33.py:110, :127, :132, :160, :165 at 043d5633); the --camera-sim camera captures, encodes and sends nothing (see 2.22), and the case's PICS (:172-180) omit the Answer code 2.17 gates on", false},
 		},

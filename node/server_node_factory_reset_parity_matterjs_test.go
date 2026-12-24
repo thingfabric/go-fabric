@@ -266,7 +266,7 @@ func TestServerNodeFactoryResetParityMatterJS(t *testing.T) {
 	// numbers a factory reset erases", ServerNodeTest.ts:850-869, assigns one
 	// number after the erase): the reset restarts the whole numbering, as
 	// ServerEndpointStores.erase sets #nextNumber back to 1
-	// (ServerEndpointStores.ts:63-77), so the node that comes back on the
+	// (ServerEndpointStores.ts:63-80), so the node that comes back on the
 	// erased store numbers the same sources from 2 as a fresh install — not
 	// from the old high-water mark.
 	t.Run("restarts the endpoint numbering after a factory reset", func(t *testing.T) {

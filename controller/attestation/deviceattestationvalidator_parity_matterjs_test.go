@@ -655,7 +655,8 @@ func TestDeviceAttestationValidatorTestCertificatePAA(t *testing.T) {
 		{"emits TrustedAsTestCertificate when PAA is test-only and service disallows test certs", false, false, true},
 		{"does NOT emit TrustedAsTestCertificate when service acceptsTestCertificates is true", false, true, false},
 		// setupDclService: a PAA fetched from the production DCL, test
-		// certificates accepted (DeviceAttestationValidatorTest.ts:118-143), as the CD is test-signed.
+		// certificates accepted (DeviceAttestationValidatorTest.ts:118-146), as the CD
+		// is test-signed.
 		{"does NOT emit TrustedAsTestCertificate when the PAA is a production cert", true, true, false},
 	}
 	for _, r := range rows {

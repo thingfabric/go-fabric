@@ -618,7 +618,7 @@ func TestUnmarshalAppleSigma1Stub(t *testing.T) {
 // TestUnmarshalSigma1_MandatoryFieldsMissing pins tags 1-3 as mandatory:
 // a Sigma1 without initiatorRandom, initiatorSessionId or destinationId is
 // a decode error (ErrSessionState), which the responder answers with
-// InvalidParam. Mirrors matter.js CaseMessages.ts:29-32 (TlvField 1-3) and
+// InvalidParam. Mirrors matter.js CaseMessages.ts:29-37 (TlvField 1-3) and
 // CaseServer.ts:90-97.
 func TestUnmarshalSigma1_MandatoryFieldsMissing(t *testing.T) {
 	t.Parallel()

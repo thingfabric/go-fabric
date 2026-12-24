@@ -23,7 +23,7 @@ import (
 
 // TestNodeBindingPersisted: the Binding list of a switch is kept across a
 // restart on the node's database (the attribute is nonvolatile,
-// binding.element.ts:21-25): a write is restored by the next node.New on
+// binding.element.ts:21-27): a write is restored by the next node.New on
 // the database, before the binding manager attaches the server; a removed
 // fabric's entries stay removed. Fabrics 1 and 2 are in the table: the
 // node drops the entries of a fabric it does not hold at start.

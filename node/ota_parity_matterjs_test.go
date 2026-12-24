@@ -6,7 +6,7 @@
 //
 // matter.js hosts the OTA provider endpoint and its SoftwareUpdateManager
 // on the controller and the requestor on the device (initOtaSite,
-// ota-utils.ts:204-248). The Go provider is a node's
+// ota-utils.ts:204-246). The Go provider is a node's
 // (node.Config.OTAProvider), so the port commissions two fabrictest
 // devices onto one controller (otaSite): the provider device, whose
 // OTAImageSource holds the test image (addTestOtaImage, ota-utils.ts
@@ -201,7 +201,7 @@ type otaSiteOptions struct {
 	prepare func(*otaSource)
 }
 
-// newOTASite is initOtaSite (ota-utils.ts:204-248) and addTestOtaImage
+// newOTASite is initOtaSite (ota-utils.ts:204-246) and addTestOtaImage
 // (:179-202): the provider and the requestor (version 0) commissioned onto
 // one controller, the requestor's DefaultOTAProviders naming the provider.
 func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {

@@ -356,7 +356,7 @@ func (oneFabricGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 // validity of the endpoint's current scene as the same command on a
 // concrete path does, for a server that does not invalidate itself.
 // matter.js runs a wildcard or group invoke per endpoint through the same
-// command as a concrete one (CommandInvokeResponse.ts:330-358), and the
+// command as a concrete one (CommandInvokeResponse.ts:330-361), and the
 // invalidation sits in the command (`override on()`, OnOffServer.ts:98-101,
 // and `override off()`, OnOffServer.ts:120-123).
 func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {

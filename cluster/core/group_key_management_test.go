@@ -763,7 +763,7 @@ func containsStr(s, sub string) bool {
 //
 // Mirrors matter.js's fabric-filtered read of a fabric-scoped list
 // (createProxy,
-// packages/node/src/behavior/state/managed/values/ListManager.ts:608-622; the
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-627; the
 // entries of the session's fabric, #isVisible, ListManager.ts:491-497, at
 // effbe2151).
 func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
