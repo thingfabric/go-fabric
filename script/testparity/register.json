@@ -4404,10 +4404,9 @@
         "cluster/levelcontrol:TestParityMatterJS_OnOffCouplingTest"
       ],
       "missing": [
-        "applies OnLevel to an OnOff change that follows a rolled back level command in the same transaction",
-        "keeps the commanded level when MoveToLevelWithOnOff turns the device on with an OnLevel"
+        "applies OnLevel to an OnOff change that follows a rolled back level command in the same transaction"
       ],
-      "reason": "The four switching cases are ported locally and the committed-level-change case on a fabrictest light (the switch-on is the host's OnOff.SetOnOff, which applies OnLevel; the command's transition starts from there). Missing, js-runtime-only: a transaction the caller abandons after the command (rollback); a Go command commits when it returns. Pin lift effbe2151: 2 case(s) added, missing until the lift's Light (L) unit ports them; matter.js removed or renamed \"lifts the on/off coupling block when its transaction rolls back\"; \"holds the on/off coupling block through a committed level change\".",
+      "reason": "The four switching cases are ported locally and the committed-level-change case on a fabrictest light (the switch-on is the host's OnOff.SetOnOff, which applies OnLevel; the command's transition starts from there). Missing, js-runtime-only: a transaction the caller abandons after the command (rollback); a Go command commits when it returns.",
       "snapshotSha": "df38d01b59498ee88eaf48f9266be48f9bf64c36"
     },
     {
@@ -10169,16 +10168,14 @@
         "secure/operational:TestDeviceAdvertiserSessionDeletedHandler",
         "bridge:TestTriggerSessionReannounce_ReconnectEvent",
         "bridge:TestDeviceAdvertiserTcpTKey",
-        "bridge:TestDeviceAdvertiserIcdAdvertisementProvider"
+        "bridge:TestDeviceAdvertiserIcdAdvertisementProvider",
+        "bridge:TestOperationalRecordCarriesSessionIntervals",
+        "bridge:TestICDSeams"
       ],
       "missing": [
-        "includes ICD operating mode and intervals in operational advertisement when a provider is registered",
-        "refreshOperationalAdvertisement does nothing when not in operational mode",
-        "clearing the provider reverts to no ICD fields on next advertisement",
-        "feeds the node's session intervals into a non-ICD operational advertisement",
-        "lets the ICD provider override the node's session intervals"
+        "refreshOperationalAdvertisement does nothing when not in operational mode"
       ],
-      "reason": "The session deleted handler (a PASE close fires the reannounce trigger, a deleted fabric's CASE teardown does not), the T key for both, none and server-only transports, the absent ICD key and a repeated AnnounceFabric as the refresh are ported; the bridge has no ICD advertisement provider (DeviceAdvertiser.ts:195-197) nor an operational-mode state gating the refresh (:206-209), and AnnounceFabric advertises the mdns default SII/SAI/SAT rather than the node's configured session intervals (:363-364).",
+      "reason": "The session deleted handler (a PASE close fires the reannounce trigger, a deleted fabric's CASE teardown does not), the T key for both, none and server-only transports, the ICD key with and without a provider, a cleared provider, the node's session intervals, an ICD's threshold over them with SII left out while LIT, and a repeated AnnounceFabric as the refresh are held; the bridge has no operational-mode state gating the refresh (DeviceAdvertiser.ts:206-209).",
       "snapshotSha": "d97f23cdc7aa5fec7ceaf7d1cec6ccaf1f56e856"
     },
     {
@@ -12235,33 +12232,33 @@
   "skips": [
     {
       "test": "im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:429-437",
-      "reason": "The engine's Tick is synchronous and holds no in-flight send state; concurrent sends are exercised by the engine's race test."
+      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:524-533",
+      "reason": "Held elsewhere: im/subscription:TestChangesDuringAReportInFlightLeaveInOneNextReport and im/subscription:TestSlowReportParityMatterJS."
     },
     {
       "test": "im/subscription:TestHandlerParity_SKIP_SendUpdateRetryCount",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:460-521",
+      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:578-609",
       "reason": "The send-error retry count lives in the layer that sends the report, above the engine's Reporter callback; held there by bridge:TestUndeliveredReportIsOneFailedUpdateParity and bridge:TestFailedReportRetriesTheSameDataParity."
     },
     {
       "test": "im:TestMessengerParity_ReportDataSuppressResponseFlag",
-      "source": "matter.js InteractionClientMessengerTest.ts:230",
-      "reason": "The close/status-ack ordering is Promise sequencing; the flag encoding is covered by TestReadRequestRoundTrip."
+      "source": "matter.js InteractionClientMessengerTest.ts:299",
+      "reason": "The close/status-ack ordering is Promise sequencing; the encoding of the flags is held by im:TestReportDataOmitsEmptyReportArrays."
     },
     {
       "test": "im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute",
       "source": "matter.js AttributePathValidator",
-      "reason": "The path validation is the request handler's, not the TLV decoder's, which accepts the path."
+      "reason": "The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read."
     },
     {
       "test": "im:TestReadParity_ChunkingSessionNotRequired",
       "source": "chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking)",
-      "reason": "End-to-end chunking needs the secure-session send layer; the MoreChunkedMessages encoding is covered by TestReadRequestRoundTrip."
+      "reason": "The im package splits no report; held by internal/reportchunk:TestSplit and bridge:TestReadResponseIsGeneratedChunkByChunk."
     },
     {
       "test": "im:TestReadParity_PerChunkStatusResponseWait",
       "source": "chip src/app/tests/TestReadInteraction.cpp (derived invariant)",
-      "reason": "The per-chunk StatusResponse wait lives in the session layer, not in the im package's encoders."
+      "reason": "The per-chunk StatusResponse wait is the bridge's, held by bridge:TestReadResponseIsGeneratedChunkByChunk."
     },
     {
       "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
