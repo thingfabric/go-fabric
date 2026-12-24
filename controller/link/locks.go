@@ -30,37 +30,45 @@ type nodeLock struct {
 // all; release gives them back. Every caller takes them in ascending order,
 // so two that want the same nodes do not wait for each other. It calls
 // waiting with a node before it blocks on it. When ctx ends first it returns
-// ctx's error, the node it waited for, and holds none.
+// ctx's error, the node it waited for, and holds none; it holds none either
+// when waiting panics.
 func (l *nodeLocks) acquire(ctx context.Context, nodes []datatype.NodeID, waiting func(datatype.NodeID)) (release func(), waited datatype.NodeID, err error) {
 	nodes = slices.Clone(nodes)
 	slices.Sort(nodes)
 	nodes = slices.Compact(nodes)
 	taken := 0
-	release = func() {
+	free := func() {
 		for _, id := range nodes[:taken] {
 			<-l.use(id).sem
 			l.leave(id, 2)
 		}
 	}
-	for _, id := range nodes {
+	all := false
+	defer func() { // not taken all: ctx ended, or waiting panicked
+		if !all {
+			if taken < len(nodes) {
+				l.leave(nodes[taken], 1)
+			}
+			free()
+		}
+	}()
+	for ; taken < len(nodes); taken++ {
+		id := nodes[taken]
 		k := l.use(id)
 		select {
 		case k.sem <- struct{}{}:
-			taken++
 			continue
 		default:
 		}
 		waiting(id)
 		select {
 		case k.sem <- struct{}{}:
-			taken++
 		case <-ctx.Done():
-			l.leave(id, 1)
-			release()
 			return nil, id, ctx.Err()
 		}
 	}
-	return release, 0, nil
+	all = true
+	return free, 0, nil
 }
 
 // use is the lock of id, with one more user.

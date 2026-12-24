@@ -128,7 +128,8 @@ const (
 	StepRead
 	// StepQueued: another operation of the same Operator works with Step.Node
 	// as its source, or on its ACL; this one goes on when that has ended.
-	// Step.Deadline is the end of the apply's context, if it has one.
+	// Step.Deadline is the end of the wait: of the apply's context, or of the
+	// time a rollback has. Zero when nothing bounds it.
 	StepQueued
 )
 
