@@ -163,6 +163,8 @@ func init() {
 		"events":    {"events <node> <ep>/<Cluster>/<Event>…", cmdEvents},
 		"group":     {"group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> | group send <id> <Cluster>/<Command> [<json>]", cmdGroup},
 		"bind":      {"bind <node> <ep> --to <node>/<ep>[/<Cluster>] | --group <id>", cmdBind},
+		"unbind":    {"unbind <node> <ep> --to <node>/<ep>[/<Cluster>]", cmdUnbind},
+		"links":     {"links [--cached]", cmdLinks},
 		"ota":       {"ota serve --image <file> [--version N] [--vendor N] [--product N] [--announce <node>] [--once] [--yes]", cmdOTA},
 		"window":    {"window open <node> [--timeout s] [--basic] | window revoke <node>", cmdWindow},
 	}

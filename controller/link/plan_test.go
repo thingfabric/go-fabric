@@ -5,6 +5,7 @@ package link_test
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -22,6 +23,7 @@ const (
 	lightNode  = datatype.NodeID(0x22)
 	otherNode  = datatype.NodeID(0x33)
 	adminNode  = datatype.NodeID(0x1)
+	goneNode   = datatype.NodeID(0x99) // the controller holds no such node
 
 	onOff = datatype.ClusterID(0x0006)
 	level = datatype.ClusterID(0x0008)
@@ -66,11 +68,39 @@ func entry(priv acldef.AccessControlEntryPrivilegeEnum, subjects []uint64, targe
 func ptr[T any](v T) *T { return &v }
 
 func state(bindings []bindingdef.TargetStruct, acl ...acldef.AccessControlEntryStruct) link.State {
-	return link.State{
-		Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{source.Endpoint: bindings},
-		ACL:      map[datatype.NodeID]link.NodeACL{lightNode: {Entries: acl, Limits: minima}},
-	}
+	return link.State{Nodes: map[datatype.NodeID]link.NodeState{
+		switchNode: {Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{source.Endpoint: bindings}},
+		lightNode:  {ACL: &link.NodeACL{Entries: acl, Limits: minima}},
+	}}
 }
+
+// bindingsOf is the source endpoint's list, entriesOf a node's ACL.
+func bindingsOf(s link.State) []bindingdef.TargetStruct {
+	return s.Nodes[source.Node].Bindings[source.Endpoint]
+}
+
+func entriesOf(s link.State, node datatype.NodeID) []acldef.AccessControlEntryStruct {
+	return s.Nodes[node].ACL.Entries
+}
+
+// setBindings and setACL put a list into s.
+func setBindings(s link.State, ep link.Endpoint, list []bindingdef.TargetStruct) {
+	n := s.Nodes[ep.Node]
+	n.Bindings = maps.Clone(n.Bindings)
+	if n.Bindings == nil {
+		n.Bindings = map[datatype.EndpointNumber][]bindingdef.TargetStruct{}
+	}
+	n.Bindings[ep.Endpoint] = list
+	s.Nodes[ep.Node] = n
+}
+
+func setACL(s link.State, node datatype.NodeID, limits link.Limits, entries ...acldef.AccessControlEntryStruct) {
+	n := s.Nodes[node]
+	n.ACL = &link.NodeACL{Entries: entries, Limits: limits}
+	s.Nodes[node] = n
+}
+
+func one(l link.Link) link.Removal { return link.Removal{Links: []link.Link{l}} }
 
 func request(clusters ...datatype.ClusterID) link.Request {
 	return link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: clusters}}}
@@ -80,23 +110,17 @@ func request(clusters ...datatype.ClusterID) link.Request {
 // nodes.
 func applied(t *testing.T, s link.State, p link.Plan) link.State {
 	t.Helper()
-	out := link.State{Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{}, ACL: map[datatype.NodeID]link.NodeACL{}}
-	for ep, l := range s.Bindings {
-		out.Bindings[ep] = l
+	out := link.State{Nodes: maps.Clone(s.Nodes)}
+	if len(p.AddedBindings)+len(p.RemovedBindings) > 0 {
+		setBindings(out, p.Source, p.Bindings)
 	}
-	for n, a := range s.ACL {
-		out.ACL[n] = a
-	}
-	out.Bindings[p.Source.Endpoint] = p.Bindings
 	for _, np := range p.ACL {
 		for _, e := range np.Entries {
 			if !e.Targets.Null && len(e.Targets.Value) == 0 {
 				t.Fatalf("node 0x%X: an entry planned with empty targets: %+v", np.Node, e)
 			}
 		}
-		a := out.ACL[np.Node]
-		a.Entries = np.Entries
-		out.ACL[np.Node] = a
+		setACL(out, np.Node, out.Nodes[np.Node].ACL.Limits, np.Entries...)
 	}
 	return out
 }
@@ -131,7 +155,7 @@ func TestPlanLeavesForeignEntries(t *testing.T) {
 	limits := link.Limits{SubjectsPerEntry: 4, TargetsPerEntry: 3, EntriesPerFabric: 6}
 	entries := slices.Concat(foreign, []acldef.AccessControlEntryStruct{deviceType})
 	s := state(nil, entries...)
-	s.ACL[lightNode] = link.NodeACL{Entries: s.ACL[lightNode].Entries, Limits: limits}
+	setACL(s, lightNode, limits, entries...)
 	p := mustPlan(t, s, request(onOff))
 	if len(p.ACL) != 1 || len(p.ACL[0].Entries) != len(foreign)+2 {
 		t.Fatalf("plan %+v, want the foreign entries and one new", p.ACL)
@@ -214,7 +238,7 @@ func TestPlanRemovalRestores(t *testing.T) {
 		{Endpoint: light, Clusters: []datatype.ClusterID{onOff, level, color, scene}},
 	}}))
 	for _, c := range []datatype.ClusterID{scene, onOff, color, level} {
-		p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: &c})
+		p, err := link.PlanRemoval(s, one(link.Link{Source: source, Target: light, Cluster: &c}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,23 +247,23 @@ func TestPlanRemovalRestores(t *testing.T) {
 		}
 		s = applied(t, s, p)
 	}
-	if !reflect.DeepEqual(s.Bindings[source.Endpoint], before.Bindings[source.Endpoint]) {
-		t.Errorf("bindings %+v, want %+v", s.Bindings[source.Endpoint], before.Bindings[source.Endpoint])
+	if !reflect.DeepEqual(bindingsOf(s), bindingsOf(before)) {
+		t.Errorf("bindings %+v, want %+v", bindingsOf(s), bindingsOf(before))
 	}
-	if !reflect.DeepEqual(s.ACL[lightNode].Entries, before.ACL[lightNode].Entries) {
-		t.Errorf("ACL %+v, want %+v", s.ACL[lightNode].Entries, before.ACL[lightNode].Entries)
+	if !reflect.DeepEqual(entriesOf(s, lightNode), entriesOf(before, lightNode)) {
+		t.Errorf("ACL %+v, want %+v", entriesOf(s, lightNode), entriesOf(before, lightNode))
 	}
-	if p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: ptr(onOff)}); err != nil || !p.Empty() {
+	if p, err := link.PlanRemoval(s, one(link.Link{Source: source, Target: light, Cluster: ptr(onOff)})); err != nil || !p.Empty() {
 		t.Errorf("removal of a link that does not stand: %+v %v, want empty", p, err)
 	}
 
 	// A grant whose binding is gone (an Orphan) is dropped by the link's
 	// removal all the same.
 	orphan := state(nil, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff))))
-	if f := link.Evaluate(orphan, source); len(f) != 1 || f[0].Kind != link.Orphan {
+	if f := link.Evaluate(orphan); len(f) != 1 || f[0].Kind != link.Orphan {
 		t.Fatalf("findings %+v, want the orphan", f)
 	}
-	if p, err := link.PlanRemoval(orphan, link.Link{Source: source, Target: light, Cluster: ptr(onOff)}); err != nil || len(p.RemovedBindings) != 0 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
+	if p, err := link.PlanRemoval(orphan, one(link.Link{Source: source, Target: light, Cluster: ptr(onOff)})); err != nil || len(p.RemovedBindings) != 0 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
 		t.Errorf("removal of an orphan's link: %+v %v, want the grant dropped", p, err)
 	}
 
@@ -247,13 +271,13 @@ func TestPlanRemovalRestores(t *testing.T) {
 	two := state(nil, administer())
 	two = applied(t, two, mustPlan(t, two, request(onOff)))
 	second := link.Endpoint{Node: switchNode, Endpoint: 2}
-	two.Bindings[2] = nil
+	setBindings(two, second, nil)
 	p := mustPlan(t, two, link.Request{Source: second, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}})
 	if len(p.AddedBindings) != 1 || len(p.ACL) != 0 {
 		t.Fatalf("the second endpoint's link: %+v, want a binding and no grant", p)
 	}
 	two = applied(t, two, p)
-	p, err := link.PlanRemoval(two, link.Link{Source: source, Target: light, Cluster: ptr(onOff)})
+	p, err := link.PlanRemoval(two, one(link.Link{Source: source, Target: light, Cluster: ptr(onOff)}))
 	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
 		t.Fatalf("removal with the pair still bound: %+v %v, want the binding only", p, err)
 	}
@@ -267,7 +291,7 @@ func TestPlanRemovalRestores(t *testing.T) {
 		t.Fatalf("OnOff under an endpoint-wide grant: %+v, want the binding only", p)
 	}
 	wide = applied(t, wide, p)
-	p, err = link.PlanRemoval(wide, link.Link{Source: source, Target: light})
+	p, err = link.PlanRemoval(wide, one(link.Link{Source: source, Target: light}))
 	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
 		t.Fatalf("removal of the endpoint-wide link: %+v %v, want its binding only", p, err)
 	}
@@ -285,17 +309,17 @@ func TestDropBesideAnUncoveredPair(t *testing.T) {
 
 	// Level is bound and Missing; removing the OnOff link drops its grant.
 	s := state([]bindingdef.TargetStruct{onOffLink, levelLink}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))))
-	p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: ptr(onOff)})
+	p, err := link.PlanRemoval(s, one(link.Link{Source: source, Target: light, Cluster: ptr(onOff)}))
 	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
 		t.Fatalf("removal beside a Missing pair: %+v %v, want the binding and the grant dropped", p, err)
 	}
-	if got := applied(t, s, p).ACL[lightNode].Entries; !reflect.DeepEqual(got, []acldef.AccessControlEntryStruct{administer()}) {
+	if got := entriesOf(applied(t, s, p), lightNode); !reflect.DeepEqual(got, []acldef.AccessControlEntryStruct{administer()}) {
 		t.Errorf("ACL after the removal %+v, want the administrator's entry alone", got)
 	}
 
 	// The same grant with only the Missing Level binding is an orphan.
 	orphan := state([]bindingdef.TargetStruct{levelLink}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))))
-	f := link.Evaluate(orphan, source)
+	f := link.Evaluate(orphan)
 	kinds := make([]link.FindingKind, 0, len(f))
 	for _, x := range f {
 		kinds = append(kinds, x.Kind)
@@ -310,11 +334,11 @@ func TestDropBesideAnUncoveredPair(t *testing.T) {
 	ep2 := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(2)), Cluster: ptr(onOff)}
 	wideLink := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1))}
 	wide := state([]bindingdef.TargetStruct{wideLink, onOffLink, ep2}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, nil)))
-	p, err = link.PlanRemoval(wide, link.Link{Source: source, Target: light})
+	p, err = link.PlanRemoval(wide, one(link.Link{Source: source, Target: light}))
 	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
 		t.Fatalf("removal of the endpoint-wide link beside a Missing pair: %+v %v, want its binding only", p, err)
 	}
-	if f := link.Evaluate(wide, source); slices.ContainsFunc(f, func(x link.Finding) bool { return x.Kind == link.Orphan }) {
+	if f := link.Evaluate(wide); slices.ContainsFunc(f, func(x link.Finding) bool { return x.Kind == link.Orphan }) {
 		t.Errorf("findings %+v, want no orphan: the OnOff link rests on the endpoint-wide grant", f)
 	}
 }
@@ -356,7 +380,7 @@ func TestCovering(t *testing.T) {
 			b.Cluster = ptr(onOff)
 		}
 		s := state([]bindingdef.TargetStruct{b}, administer(), tc.entry)
-		f := link.Evaluate(s, source)
+		f := link.Evaluate(s)
 		want := link.Missing
 		if tc.covered {
 			want = link.Covered
@@ -368,7 +392,7 @@ func TestCovering(t *testing.T) {
 		if tc.all {
 			req = link.Request{Source: source, Targets: []link.Target{{Endpoint: light, AllClusters: true}}}
 		}
-		s.Bindings[source.Endpoint] = nil
+		setBindings(s, source, nil)
 		p := mustPlan(t, s, req)
 		if (len(p.ACL) == 0) != tc.covered {
 			t.Errorf("%s: plan %+v, covered %v", tc.name, p.ACL, tc.covered)
@@ -390,7 +414,7 @@ func TestEvaluateFindings(t *testing.T) {
 		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff)), target(1, ptr(level))),
 		entry(acldef.AccessControlEntryPrivilegeManage, []uint64{uint64(switchNode)}, target(3, ptr(onOff))),
 	)
-	f := link.Evaluate(s, source)
+	f := link.Evaluate(s)
 	kinds := make([]link.FindingKind, 0, len(f))
 	for _, x := range f {
 		kinds = append(kinds, x.Kind)
@@ -406,7 +430,7 @@ func TestEvaluateFindings(t *testing.T) {
 	// An endpoint-wide target a cluster binding rests on is no orphan: its
 	// drop would leave the binding uncovered.
 	wide := state(bindings[2:], administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, nil)))
-	if f := link.Evaluate(wide, source); len(f) != 1 || f[0].Kind != link.Covered {
+	if f := link.Evaluate(wide); len(f) != 1 || f[0].Kind != link.Covered {
 		t.Errorf("endpoint-wide grant under a cluster binding: %+v, want Covered and no Orphan", f)
 	}
 }
@@ -415,6 +439,7 @@ func TestEvaluateFindings(t *testing.T) {
 func TestPlanRefusals(t *testing.T) {
 	t.Parallel()
 	s := state(nil, administer())
+	s.Nodes[goneNode] = link.NodeState{Unknown: true}
 	cases := []struct {
 		name string
 		req  link.Request
@@ -422,7 +447,10 @@ func TestPlanRefusals(t *testing.T) {
 	}{
 		{"no clusters", link.Request{Source: source, Targets: []link.Target{{Endpoint: light}}}, link.ErrNoClusters},
 		{"both", link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}, AllClusters: true}}}, link.ErrConflictingClusters},
-		{"unknown node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: otherNode, Endpoint: 1}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrUnknownNode},
+		{"a node not read", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: otherNode, Endpoint: 1}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrNotRead},
+		{"an unknown node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: goneNode, Endpoint: 1}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrUnknownNode},
+		{"an unknown source", link.Request{Source: link.Endpoint{Node: goneNode, Endpoint: 1}, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrUnknownNode},
+		{"a source not read", link.Request{Source: light, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrNotRead},
 		{"no Binding list", link.Request{Source: link.Endpoint{Node: switchNode, Endpoint: 9}, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}}, client.ErrNoList},
 	}
 	for _, tc := range cases {
@@ -431,17 +459,17 @@ func TestPlanRefusals(t *testing.T) {
 		}
 	}
 	unknown := state(nil, administer())
-	unknown.ACL[lightNode] = link.NodeACL{Entries: unknown.ACL[lightNode].Entries}
+	setACL(unknown, lightNode, link.Limits{}, entriesOf(unknown, lightNode)...)
 	if _, err := link.PlanLinks(unknown, request(onOff)); !errors.Is(err, link.ErrLimitsUnknown) {
 		t.Errorf("unknown limits: %v, want ErrLimitsUnknown", err)
 	}
 	// A link that is covered needs no write and no limits.
-	unknown.ACL[lightNode] = link.NodeACL{Entries: []acldef.AccessControlEntryStruct{administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)})}}
+	setACL(unknown, lightNode, link.Limits{}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}))
 	if p, err := link.PlanLinks(unknown, request(onOff)); err != nil || len(p.ACL) != 0 {
 		t.Errorf("covered under unknown limits: %+v %v, want the binding only", p, err)
 	}
-	if _, err := link.PlanRemoval(s, link.Link{Source: source, Target: link.Endpoint{Node: otherNode, Endpoint: 1}}); !errors.Is(err, link.ErrUnknownNode) {
-		t.Errorf("removal on an unknown node: %v", err)
+	if _, err := link.PlanRemoval(s, one(link.Link{Source: source, Target: link.Endpoint{Node: otherNode, Endpoint: 1}})); !errors.Is(err, link.ErrNotRead) {
+		t.Errorf("removal on a node not read: %v", err)
 	}
 }
 
@@ -462,13 +490,15 @@ func TestPlanSameNode(t *testing.T) {
 	s = applied(t, s, p)
 	// An entry of the operation's shape naming the source on its own node
 	// (the earlier CLI wrote one) is neither judged nor dropped.
-	s.ACL[switchNode] = link.NodeACL{Entries: []acldef.AccessControlEntryStruct{administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(3, ptr(level)))}, Limits: minima}
-	f := link.Evaluate(s, source)
+	setACL(s, switchNode, minima, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(3, ptr(level))))
+	f := link.Evaluate(s)
 	if len(f) != 2 || f[0].Kind != link.Local || f[0].Link.Target != own || f[1].Kind != link.Covered {
 		t.Fatalf("findings %+v, want Local then Covered", f)
 	}
-	delete(s.ACL, switchNode)
-	r, err := link.PlanRemoval(s, link.Link{Source: source, Target: own, Cluster: ptr(onOff)})
+	own1 := s.Nodes[switchNode]
+	own1.ACL = nil
+	s.Nodes[switchNode] = own1
+	r, err := link.PlanRemoval(s, one(link.Link{Source: source, Target: own, Cluster: ptr(onOff)}))
 	if err != nil || !r.Removal() || len(r.RemovedBindings) != 1 || len(r.ACL) != 0 {
 		t.Fatalf("same-node removal: %+v %v, want the binding only", r, err)
 	}
@@ -479,16 +509,16 @@ func TestPlanSameNode(t *testing.T) {
 func TestNames(t *testing.T) {
 	t.Parallel()
 	var names []string
-	for k := link.Covered; k <= link.Local; k++ {
+	for k := link.Covered; k <= link.SubjectUnread; k++ {
 		names = append(names, k.String())
 	}
-	for k := link.StepAwaitWake; k <= link.StepWithdraw; k++ {
+	for k := link.StepAwaitWake; k <= link.StepRead; k++ {
 		names = append(names, "step "+k.String())
 	}
 	for o := link.BindingUnchanged; o <= link.BindingUnknown; o++ {
 		names = append(names, "binding "+o.String())
 	}
-	names = append(names, "stage "+link.StageACL.String(), "stage "+link.StageBinding.String())
+	names = append(names, "stage "+link.StageACL.String(), "stage "+link.StageBinding.String(), "stage "+link.StageCheck.String())
 	seen := map[string]bool{}
 	for _, n := range names {
 		if n == "" || seen[n] {

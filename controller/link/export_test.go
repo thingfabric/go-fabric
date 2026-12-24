@@ -18,12 +18,17 @@ func SetBeforeWrite(o *Operator, fn func(Stage, datatype.NodeID)) { o.beforeWrit
 // read-modify-write, after the read.
 func SetBeforeRestore(o *Operator, fn func(datatype.NodeID)) { o.beforeRestore = fn }
 
-// SetAwaits replaces the check of a node a write waits for.
-func SetAwaits(o *Operator, fn func(datatype.NodeID) bool) {
-	o.awaits = func(id datatype.NodeID, _ *client.Node) bool { return fn(id) }
+// SetDelivery replaces what becomes of a request to a node.
+func SetDelivery(o *Operator, fn func(datatype.NodeID) client.Delivery) {
+	o.delivery = func(_ context.Context, id datatype.NodeID, _ *client.Node) client.Delivery { return fn(id) }
 }
 
 // RollbackContext is the context of a failed apply's rollback.
 func RollbackContext(ctx context.Context, o *Operator) (context.Context, context.CancelFunc) {
 	return o.rollbackContext(ctx)
+}
+
+// OfFabric is what a list of an image keeps of its entries.
+func OfFabric[T any](list []T, own datatype.FabricIndex, index func(T) datatype.FabricIndex) ([]T, bool) {
+	return ofFabric(list, own, index)
 }

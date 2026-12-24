@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13031,
+  "entry_points": 13046,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30123,
-    "reachable": 22866,
-    "whitelisted": 7241,
+    "total_exported": 30148,
+    "reachable": 22890,
+    "whitelisted": 7242,
     "unreachable": 16
   },
   "by_package": [
@@ -474,7 +474,7 @@
       "package": "controller/client",
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
-      "line": 430,
+      "line": 440,
       "kind": "method"
     },
     {
@@ -31344,17 +31344,17 @@
     },
     {
       "package": "controller/link",
+      "identifier": "OfFabric",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 32
+    },
+    {
+      "package": "controller/link",
       "identifier": "RollbackContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
       "line": 27
-    },
-    {
-      "package": "controller/link",
-      "identifier": "SetAwaits",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/link/export_test.go",
-      "line": 22
     },
     {
       "package": "controller/link",
@@ -31369,6 +31369,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
       "line": 15
+    },
+    {
+      "package": "controller/link",
+      "identifier": "SetDelivery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 22
     },
     {
       "package": "controller/softwareupdate",
@@ -36961,7 +36968,7 @@
       "identifier": "TestReferenceControllerOTA",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/main_test.go",
-      "line": 527
+      "line": 546
     },
     {
       "package": "examples/reference-controller/cli",

@@ -288,19 +288,29 @@ func (c *ICDClient) peerFed(fn func(peerNodeID datatype.NodeID)) func() {
 // peer's next Check-In, WithICDAwaitTimeout's override. This module's:
 // none for the ICD client's own interactions.
 func (c *ICDClient) hold(ctx context.Context) error {
-	var timeout time.Duration
-	if a, ok := ctx.Value(icdAwaitKey{}).(icdAwait); ok {
-		if a.skip {
-			return nil
-		}
-		timeout = a.timeout
-	}
 	w := c.Wakefulness()
 	if w == nil || !w.RequiresAwait() {
 		return nil
 	}
+	timeout, held := icdHold(ctx, w)
+	if !held {
+		return nil
+	}
 	addr, _ := c.n.PeerAddress()
 	return HoldUntilICDPeerAwake(ctx, w, addr, timeout, c.log)
+}
+
+// icdHold tells whether an interaction under ctx is held for the LIT peer of
+// w, which is awaited, and for how long at most.
+func icdHold(ctx context.Context, w *icd.PeerWakefulness) (timeout time.Duration, held bool) {
+	a, _ := ctx.Value(icdAwaitKey{}).(icdAwait)
+	if a.skip || w.Awake() {
+		return 0, false
+	}
+	if a.timeout > 0 {
+		return a.timeout, true
+	}
+	return w.NextCheckInWithin(), true
 }
 
 // ICD is the node's ICD client; nil for a node no [Registry] holds.

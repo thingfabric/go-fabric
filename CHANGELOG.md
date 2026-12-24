@@ -10,8 +10,27 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `controller/link`: links as a page needs them, for their whole life. See `docs/guides/linking.md`.
+  - `Operator.Image` is the `State` of every node on the controller's fabric from its stored images, without a request to a node (`Config.List` names the nodes; `Controller.Links` sets it). `State.FromImage` and `Plan.FromImage` mark it.
+  - `Removal` removes several links of a source endpoint in one plan and one apply, their grants judged once against all that stays, and grants without a binding (`Removal.Grants`).
+  - A binding onto a node the controller does not hold is `TargetUnknown` and can be removed; the plan names the node in `UnknownTargets`, because its ACL could not be looked at. A grant for a subject the controller does not hold is `SubjectUnknown`, one whose subject's Binding lists are not all known `SubjectUnread`; a grant for a node without a Binding list is an `Orphan`. New refusals: `ErrNotRead`, `ErrSeveralSources`, `ErrGrantNeeded`.
+  - `MatchClusters` tells the clusters a source endpoint and a target endpoint have in common and which of them to propose for a link.
+  - `StepSleepyNode` reports a request to a sleeping node that nothing waits for, `StepRead` a read; `Step.CheckIn` and `Step.Deadline` tell when a node is expected and when the wait or the attempt ends.
+- `controller/client`: `Node.Delivery` tells what would become of a request to a node now: sent at once, held for a sleeping LIT node with its expected Check-In and the limit of the hold, or sent to another node that sleeps and may answer late, with about when the request is given up without an answer.
+- `examples/reference-controller`: `unbind` removes a link, `links` lists them.
+
 ### Changed
 
+- `controller/link` (breaks, with their migration):
+  - `link.State` holds a `NodeState` per node in `Nodes`; `link.State.Bindings` and `link.State.ACL` are gone: `s.Bindings[ep]` is `s.Nodes[source.Node].Bindings[ep]`, `s.ACL[id]` is `*s.Nodes[id].ACL`.
+  - `link.Operator.Read`: `Read(ctx, source, targets…)` is `Read(ctx, query, progress)`; `Request.Query()` and `Removal.Query()` give the query. A node the controller does not hold is `NodeState.Unknown` in the result, no error; the plan refuses it.
+  - `link.Evaluate`: `Evaluate(s, source)` is `Evaluate(s)` and judges every source the state carries; a caller that wants one source compares `Finding.Link.Source`.
+  - `link.PlanRemoval` and `link.Operator.Remove` take a `Removal` in place of a `Link`: `link.Removal{Links: []link.Link{l}}`.
+  - A node of which the state does not carry the lists is `ErrNotRead`; `ErrUnknownNode` is a node the controller does not hold.
+  - `Operator.Apply` looks at the lists a plan rests on before its first write: a removal whose grants changed since is refused with nothing written (`StageCheck`), where the Binding was removed first. A creation that finds a grant or a binding standing checks it on a fresh read, and refuses the plan when it is gone.
+  - Removing a link also drops the endpoint-wide grant it rested on when nothing else needs it.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.46.0` (was `v0.41.1`) and are tagged `ble/bluez/v0.46.0`, `ble/esphome/v0.46.0` and `wifi/wpasupplicant/v0.46.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.46.0`. What changed in them since `v0.41.1` is under 0.46.0 and the versions between.
 
 ### Fixed
