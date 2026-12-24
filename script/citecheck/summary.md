@@ -8,14 +8,14 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 |---|---|
 | Citations | 15523 |
 | Go files citing | 2208 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3848 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3847 |
 | Resolved: unique suffix | 359 |
-| Resolved: unique basename | 11316 |
-| Checked at their own `at <sha>`, the pin | 7367 |
+| Resolved: unique basename | 11317 |
+| Checked at their own `at <sha>`, the pin | 7368 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 624 |
-| Drift-checked (the sentence names a name the file contains) | 7154 |
-| Hard-checked only | 8369 |
+| Drift-checked (the sentence names a name the file contains) | 7152 |
+| Hard-checked only | 8371 |
 | **Hard errors** | 0 |
 | **Drift** | 122 |
 
@@ -35,7 +35,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 |---|---|
 | A .ts file named without a line part | 2693 |
 | … whose sentence names another matter.js commit | 46 |
-| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 624 |
+| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 623 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
 | A bare line part after a .ts citation or after no file (read by paragraph, below) | 3151 |
@@ -80,7 +80,7 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 181 |
 | … naming no line (resolution only) | 597 |
-| … drift-checked (the sentence names a name the file contains) | 1971 |
+| … drift-checked (the sentence names a name the file contains) | 1972 |
 | … file not found | 11 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |

@@ -30073,7 +30073,7 @@
       "identifier": "TestDownloadCRLBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 523
+      "line": 525
     },
     {
       "package": "controller/dcl",
@@ -30150,7 +30150,7 @@
       "identifier": "TestParseCRLIndirect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 426
+      "line": 428
     },
     {
       "package": "controller/dcl",
@@ -30178,14 +30178,14 @@
       "identifier": "TestRevocationEndedContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 166
+      "line": 168
     },
     {
       "package": "controller/dcl",
       "identifier": "TestRevocationExpiredCRL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 410
+      "line": 412
     },
     {
       "package": "controller/dcl",
@@ -30199,7 +30199,7 @@
       "identifier": "TestRevocationLookupFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 131
+      "line": 133
     },
     {
       "package": "controller/dcl",
@@ -30213,28 +30213,28 @@
       "identifier": "TestRevocationPAASignedCRL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 341
+      "line": 343
     },
     {
       "package": "controller/dcl",
       "identifier": "TestRevocationPAIDelegated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 384
+      "line": 386
     },
     {
       "package": "controller/dcl",
       "identifier": "TestRevocationPAISignedCRL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 88
+      "line": 89
     },
     {
       "package": "controller/dcl",
       "identifier": "TestRevocationPartitioned",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 315
+      "line": 317
     },
     {
       "package": "controller/dcl",
@@ -30248,14 +30248,14 @@
       "identifier": "TestRevocationRejectedPoints",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 193
+      "line": 195
     },
     {
       "package": "controller/dcl",
       "identifier": "TestSameName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
-      "line": 479
+      "line": 481
     },
     {
       "package": "controller/dcl",
@@ -39103,42 +39103,42 @@
       "identifier": "TestMessengerParity_ReadRequestFitsPayload",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 29
+      "line": 30
     },
     {
       "package": "im",
       "identifier": "TestMessengerParity_ReadRequestWithManyDataVersionFilters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 72
+      "line": 73
     },
     {
       "package": "im",
       "identifier": "TestMessengerParity_ReportDataSuppressResponseFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 278
+      "line": 279
     },
     {
       "package": "im",
       "identifier": "TestMessengerParity_SubscribeRequestEventRequestsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 225
+      "line": 226
     },
     {
       "package": "im",
       "identifier": "TestMessengerParity_SubscribeRequestRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 129
+      "line": 130
     },
     {
       "package": "im",
       "identifier": "TestMessengerParity_SubscribeRequestWithManyDataVersionFilters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/messenger_parity_test.go",
-      "line": 169
+      "line": 170
     },
     {
       "package": "im",
@@ -39264,7 +39264,7 @@
       "identifier": "TestPathParity_DedupeByFullKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/path_parity_test.go",
-      "line": 149
+      "line": 151
     },
     {
       "package": "im",

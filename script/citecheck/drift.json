@@ -315,9 +315,9 @@
     "line": 308,
     "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "TlvReadRequest",
-    "nearest": 1195,
-    "occurrences": 4
+    "identifier": "StatusResponse",
+    "nearest": 1018,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/server.go",
