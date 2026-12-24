@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 13031 across 341 test packages, and 429 package initializers.
+Entry points: 13057 across 341 test packages, and 430 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 30123 |
-| Reached by a test | 22866 |
-| Whitelisted | 7241 |
+| Total exported | 30153 |
+| Reached by a test | 22892 |
+| Whitelisted | 7245 |
 | **Unreached** | **16** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -39,7 +39,7 @@ Entry points: 13031 across 341 test packages, and 429 package initializers.
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 612 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 713 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 619 |
-| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 430 |
+| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 440 |
 | icd | ModeState.IsActive | icd/mode.go | 96 |
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 246 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |

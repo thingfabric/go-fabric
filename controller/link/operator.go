@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -17,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // DefaultRollbackTimeout bounds a failed apply's rollback when
@@ -26,9 +26,12 @@ const DefaultRollbackTimeout = 30 * time.Second
 
 // Config configures an [Operator].
 type Config struct {
-	// Nodes finds the client node of a node id; nil, or false, is
-	// [ErrUnknownNode].
+	// Nodes finds the client node of a node id; nil, or false, is a node the
+	// controller does not hold ([NodeState].Unknown).
 	Nodes func(datatype.NodeID) (*client.Node, bool)
+	// List names the nodes [Operator.Image] covers, each one Nodes finds;
+	// nil is none.
+	List func() []datatype.NodeID
 	// RollbackTimeout bounds the rollback of a failed apply — the source's
 	// re-read and restore, the withdrawal of the grants it added — which
 	// runs on the apply's context with its cancellation removed, so a
@@ -41,16 +44,39 @@ type Config struct {
 }
 
 // Operator reads, applies and removes links on the nodes [Config].Nodes
-// finds. It keeps no state between calls and is safe for concurrent use;
-// two applies on the same lists are ordered by the devices' DataVersion,
-// the later one failing with [ErrStalePlan] or DATA_VERSION_MISMATCH.
+// finds. It keeps no list between calls and is safe for concurrent use.
+//
+// One Operator runs one [Operator.Apply] or [Operator.Remove] at a time for a
+// source node, the subjects of removed grants included: a second one waits
+// until the first has ended, its rollback included, or until its own context
+// ends, and reports it ([StepQueued]). A grant and the bindings that rest on
+// it have the same source node, so neither operation can take a grant away
+// that the other rests on. The wait may be as long as that of the first for a
+// sleeping node. Operations of different sources run side by side; on one
+// target they take turns for the read and write of its ACL alone. The
+// progress function must not start another operation for the same source and
+// wait for it.
+//
+// Nothing orders it with another Operator, another controller of the fabric
+// or a write past the Operator. Such a change is met by the fresh read of
+// every write, and by the device, which refuses a write to a list that
+// changed after its read. What neither sees is a change of another list than
+// the one written: a binding added on the source after the last look at its
+// lists, and before its grant goes, stands without a grant until [Evaluate]
+// reports it [Missing] and it is planned again. It is never a grant too many
+// that is written.
 type Operator struct {
-	nodes    func(datatype.NodeID) (*client.Node, bool)
-	rollback time.Duration
-	clk      clock.Clock
-	// awaits reports a node a write waits for ([StepAwaitWake]); the
-	// tests replace it (export_test.go).
-	awaits func(datatype.NodeID, *client.Node) bool
+	// sources orders the operations by the nodes whose Binding lists they rest
+	// on, acls the read-modify-writes of each node's ACL. An operation takes
+	// its sources first and then one ACL at a time.
+	sources, acls nodeLocks
+	nodes         func(datatype.NodeID) (*client.Node, bool)
+	list          func() []datatype.NodeID
+	rollback      time.Duration
+	clk           clock.Clock
+	// delivery tells what becomes of a request to a node; the tests replace
+	// it (export_test.go).
+	delivery func(context.Context, datatype.NodeID, *client.Node) client.Delivery
 	// beforeWrite runs inside a write's read-modify-write, after the
 	// recompute and before the write goes out; nil outside the tests.
 	beforeWrite func(Stage, datatype.NodeID)
@@ -61,31 +87,25 @@ type Operator struct {
 
 // New is an [Operator] over cfg.
 func New(cfg Config) *Operator {
-	o := &Operator{nodes: cfg.Nodes, rollback: cfg.RollbackTimeout, clk: clock.Or(cfg.Clock), awaits: awaitsWake}
+	o := &Operator{nodes: cfg.Nodes, list: cfg.List, rollback: cfg.RollbackTimeout, clk: clock.Or(cfg.Clock), delivery: deliveryOf}
 	if o.rollback <= 0 {
 		o.rollback = DefaultRollbackTimeout
 	}
 	return o
 }
 
-// awaitsWake reports a sleeping LIT peer: a read or write to it is held
-// until it checks in (client.WithICDAwaitTimeout bounds the hold). A peer
-// that is not long-idle-time operating is sent to at once.
-func awaitsWake(_ datatype.NodeID, n *client.Node) bool {
-	icd := n.ICD()
-	if icd == nil {
-		return false
-	}
-	w := icd.Wakefulness()
-	return w != nil && w.RequiresAwait() && !w.Awake()
+func deliveryOf(ctx context.Context, _ datatype.NodeID, n *client.Node) client.Delivery {
+	return n.Delivery(ctx)
 }
 
 // StepKind classifies a [Step].
 type StepKind uint8
 
-// The steps an apply reports, in the order they happen.
+// The steps a read or an apply reports.
 const (
-	// StepAwaitWake: the next write waits for a sleeping node to wake.
+	// StepAwaitWake: the next request waits for a sleeping LIT node to wake.
+	// Step.CheckIn is when the node is expected, Step.Deadline when the wait
+	// gives up.
 	StepAwaitWake StepKind = iota + 1
 	// StepWriteACL: a target node's ACL is read and written.
 	StepWriteACL
@@ -99,6 +119,18 @@ const (
 	StepRestoreBinding
 	// StepWithdraw: the grants the apply added on a node are withdrawn.
 	StepWithdraw
+	// StepSleepyNode: the next request is sent at once to a node that sleeps
+	// and may answer late. Nothing tells when it wakes; Step.Deadline is the
+	// end of the attempt.
+	StepSleepyNode
+	// StepRead: a node's lists are read, for a [State] or for a check of an
+	// apply.
+	StepRead
+	// StepQueued: another operation of the same Operator works with Step.Node
+	// as its source, or on its ACL; this one goes on when that has ended.
+	// Step.Deadline is the end of the wait: of the apply's context, or of the
+	// time a rollback has. Zero when nothing bounds it.
+	StepQueued
 )
 
 func (k StepKind) String() string {
@@ -115,22 +147,45 @@ func (k StepKind) String() string {
 		return "restore Binding"
 	case StepWithdraw:
 		return "withdraw grants"
+	case StepSleepyNode:
+		return "sleepy node"
+	case StepRead:
+		return "read"
+	case StepQueued:
+		return "queued"
 	}
 	return "unknown"
 }
 
-// Step is one step of an apply, on Node.
+// Step is one step of a read or an apply, on Node.
 type Step struct {
 	Kind StepKind
 	Node datatype.NodeID
+	// CheckIn is, for StepAwaitWake, when the node's next Check-In is due;
+	// zero when none is, as when it is overdue.
+	CheckIn time.Time
+	// Deadline is, for StepAwaitWake, when the wait ends without the node;
+	// for StepSleepyNode, about when the attempt is given up if the node does
+	// not answer, computed from its session parameters (client.Delivery) and
+	// not counting a wait behind the controller's other requests; it is not
+	// when the node wakes. No later than the deadline of
+	// the apply's context. Zero when nothing bounds it.
+	Deadline time.Time
 }
 
-// Result is what a successful apply wrote: the target nodes whose ACL it
-// wrote in write order, whether it wrote the source's Binding list, and
-// how many writes it repeated after DATA_VERSION_MISMATCH.
+// Result is what an apply wrote. With an [*ApplyError] it is what was
+// written before the failure.
 type Result struct {
-	ACL     []datatype.NodeID
+	// ACL are the target nodes whose ACL it wrote, in write order.
+	ACL []datatype.NodeID
+	// Binding is set when it wrote the source's Binding list.
 	Binding bool
+	// Removed are the grants a removal took away.
+	Removed []Grant
+	// UnknownTargets are the target nodes of removed links the controller
+	// holds no node of ([Plan].UnknownTargets): a grant may stand there.
+	UnknownTargets []datatype.NodeID
+	// Retries is how many writes it repeated after DATA_VERSION_MISMATCH.
 	Retries int
 }
 
@@ -143,143 +198,84 @@ func (o *Operator) node(id datatype.NodeID) (*client.Node, error) {
 	return nil, &Refusal{Node: id, Err: ErrUnknownNode}
 }
 
-// Read reads the [State] a plan for source is made from: the source
-// node's Binding lists on every endpoint, and each target node's ACL with
-// its limits, the accessing fabric's entries. A target that does not
-// report a limit gets zero for it ([Limits]). A source endpoint without a
-// Binding list, or a target without an ACL, is client.ErrNoList.
-func (o *Operator) Read(ctx context.Context, source Endpoint, targets ...datatype.NodeID) (State, error) {
-	src, err := o.node(source.Node)
-	if err != nil {
-		return State{}, err
-	}
-	s := State{Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{}, ACL: map[datatype.NodeID]NodeACL{}}
-	rep, err := src.Read(ctx, client.ReadRequest{
-		Attributes:           []client.AttributePath{{Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding, HasCluster: true, HasAttribute: true}},
-		IncludeKnownVersions: true,
-	})
-	if err != nil {
-		return State{}, err
-	}
-	for i := range rep.Attributes {
-		a := &rep.Attributes[i]
-		if a.Path.Cluster != bindingdef.ClusterID || a.Path.Attribute != bindingdef.AttrBinding {
-			continue
-		}
-		list, err := decodeList[bindingdef.TargetStruct](a.Value)
-		if err != nil {
-			return State{}, fmt.Errorf("link: the Binding of node 0x%016X endpoint %d: %w", uint64(source.Node), a.Path.Endpoint, err)
-		}
-		s.Bindings[a.Path.Endpoint] = list
-	}
-	if _, ok := s.Bindings[source.Endpoint]; !ok {
-		return State{}, fmt.Errorf("%w: no Binding list on node 0x%016X endpoint %d", client.ErrNoList, uint64(source.Node), source.Endpoint)
-	}
-	for _, id := range targets {
-		if _, done := s.ACL[id]; done {
-			continue
-		}
-		acl, err := o.readACL(ctx, id)
-		if err != nil {
-			return State{}, err
-		}
-		s.ACL[id] = acl
-	}
-	return s, nil
-}
-
-func (o *Operator) readACL(ctx context.Context, id datatype.NodeID) (NodeACL, error) {
-	n, err := o.node(id)
-	if err != nil {
-		return NodeACL{}, err
-	}
-	attr := func(a datatype.AttributeID) client.AttributePath { return client.AttributeAt(0, acldef.ClusterID, a) }
-	rep, err := n.Read(ctx, client.ReadRequest{
-		Attributes: []client.AttributePath{
-			attr(acldef.AttrAcl), attr(acldef.AttrSubjectsPerAccessControlEntry),
-			attr(acldef.AttrTargetsPerAccessControlEntry), attr(acldef.AttrAccessControlEntriesPerFabric),
-		},
-		IncludeKnownVersions: true,
-	})
-	if err != nil {
-		return NodeACL{}, err
-	}
-	v, ok := rep.Value(0, acldef.ClusterID, acldef.AttrAcl)
-	if !ok {
-		return NodeACL{}, fmt.Errorf("%w: no ACL on node 0x%016X", client.ErrNoList, uint64(id))
-	}
-	entries, err := decodeList[acldef.AccessControlEntryStruct](v)
-	if err != nil {
-		return NodeACL{}, fmt.Errorf("link: the ACL of node 0x%016X: %w", uint64(id), err)
-	}
-	st, _ := acldef.StateFrom(rep.Values(0, acldef.ClusterID))
-	return NodeACL{Entries: entries, Limits: Limits{
-		SubjectsPerEntry: st.SubjectsPerAccessControlEntry,
-		TargetsPerEntry:  st.TargetsPerAccessControlEntry,
-		EntriesPerFabric: st.AccessControlEntriesPerFabric,
-	}}, nil
-}
-
-// decodeList decodes a list attribute's entries in their generated type.
-func decodeList[T any, P interface {
-	*T
-	DecodeTLV(spec.Node) error
-}](v spec.Node) ([]T, error) {
-	if !v.El.IsContainer || v.El.Type != tlv.TypeArray {
-		return nil, client.ErrNoList
-	}
-	out := make([]T, 0, len(v.Children))
-	for i, c := range v.Children {
-		e, err := spec.DecodeStruct[T, P](c)
-		if err != nil {
-			return nil, fmt.Errorf("entry %d: %w", i, err)
-		}
-		out = append(out, e)
-	}
-	return out, nil
-}
-
-// Remove removes l: it reads the [State], plans the removal
-// ([PlanRemoval]) and applies it — the Binding off the source first, then
-// the grants no remaining binding needs.
-func (o *Operator) Remove(ctx context.Context, l Link, progress func(Step)) (Result, error) {
-	s, err := o.Read(ctx, l.Source, l.Target.Node)
+// Remove removes the links and grants of r: it reads what [Removal.Query]
+// names, plans on it ([PlanRemoval]) and writes — the Bindings off the
+// source first, then the grants nothing needs any more. A plan that is
+// refused, and a read that fails, return their own error with nothing
+// written.
+func (o *Operator) Remove(ctx context.Context, r Removal, progress func(Step)) (Result, error) {
+	progress = orNone(progress)
+	release, _, err := o.sources.acquire(ctx, r.Query().Bindings, queued(ctx, progress))
 	if err != nil {
 		return Result{}, err
 	}
-	p, err := PlanRemoval(s, l)
+	defer release()
+	s, _, err := o.read(ctx, r.Query(), progress)
 	if err != nil {
 		return Result{}, err
 	}
-	return o.Apply(ctx, p, progress)
+	p, err := PlanRemoval(s, r)
+	if err != nil {
+		return Result{}, err
+	}
+	return o.writeRemoval(ctx, p, progress)
 }
 
 // Apply writes p, reporting each step to progress (nil: none). A
 // creation writes the grants on every target node first, in ascending
-// node order, then the source's Binding list; a removal the reverse.
+// node order, then the source's Binding list; a removal the reverse. An
+// [Plan.Empty] plan does nothing.
+//
+// Before the first write Apply looks, on fresh reads, at the lists the plan
+// rests on and would not look at again: for a creation those it finds as
+// they should be and does not write; for a removal the ACLs and every Binding
+// list of the grants' subjects, on which the whole plan is made again. What
+// changed since is [ErrStalePlan] at [StageCheck], with nothing written, so a
+// plan from the images ([Operator.Image]) is as safe to apply as one from
+// [Operator.Read]. A removal looks once more at the source's lists right
+// after it wrote its Binding, for which it may have waited long: a grant
+// something needs by then stays, and the apply is stale at [StageACL].
 //
 // Each write is a client.UpdateFabricScopedList: the list read fresh, the
 // plan's diff recomputed on it and written only when it equals the
 // plan's ([ErrStalePlan] otherwise), conditional on the read's
 // DataVersion. A DATA_VERSION_MISMATCH repeats the write once, recomputed
 // on a new read ([StepRetry]); a second fails. A RESOURCE_EXHAUSTED is
-// [ErrBindingTableFull] on the source and [ErrACLFull] on a target. A
-// write to a sleeping LIT node first reports [StepAwaitWake]; the wait is
-// bounded by client.WithICDAwaitTimeout on ctx and ends with ctx.
+// [ErrBindingTableFull] on the source and [ErrACLFull] on a target.
+//
+// A request to a sleeping LIT node first reports [StepAwaitWake]; the wait
+// is bounded by client.WithICDAwaitTimeout on ctx and ends with ctx. One to
+// another node that sleeps reports [StepSleepyNode].
 //
 // A creation that fails withdraws the grants it added, exactly its own
 // diff, each only while its entry still has the operation's shape; when
 // the Binding write failed after it went out, the source's list is read
 // again first and, when it differs from the list before the write,
-// written back. The rollback runs on ctx without its cancellation, for
+// written back, with what another client added to it since. A grant that a
+// binding of someone else on that list needs is left standing. The rollback
+// runs on ctx without its cancellation, for
 // [Config].RollbackTimeout. A removal whose ACL write fails leaves the
-// Binding removed. The failure is an [*ApplyError] naming what stands.
+// Binding removed; removing the same again finishes it. The failure is an
+// [*ApplyError] naming what stands.
 func (o *Operator) Apply(ctx context.Context, p Plan, progress func(Step)) (Result, error) {
-	if progress == nil {
-		progress = func(Step) {}
+	progress = orNone(progress)
+	if p.Empty() {
+		return Result{UnknownTargets: p.UnknownTargets}, nil
 	}
-	if p.removal {
-		return o.applyRemoval(ctx, p, progress)
+	release, waited, err := o.sources.acquire(ctx, p.subjects(), queued(ctx, progress))
+	if err != nil {
+		return Result{}, &ApplyError{Stage: StageCheck, Node: waited, Err: err, Binding: BindingUnchanged, Grants: removalOutcomes(p.ACL, nil)}
+	}
+	defer release()
+	if p.Removal() {
+		again, node, err := o.replanRemoval(ctx, p, progress)
+		if err != nil {
+			return Result{}, &ApplyError{Stage: StageCheck, Node: node, Err: err, Binding: BindingUnchanged, Grants: removalOutcomes(p.ACL, nil)}
+		}
+		return o.writeRemoval(ctx, again, progress)
+	}
+	if node, err := o.checkUnwritten(ctx, p, progress); err != nil {
+		return Result{}, &ApplyError{Stage: StageCheck, Node: node, Err: err, Binding: BindingUnchanged}
 	}
 	var res Result
 	for i, np := range p.ACL {
@@ -291,37 +287,199 @@ func (o *Operator) Apply(ctx context.Context, p Plan, progress func(Step)) (Resu
 			if sent {
 				written = p.ACL[:i+1]
 			}
-			return res, &ApplyError{Stage: StageACL, Node: np.Node, Err: err, Binding: BindingUnchanged, Grants: o.withdraw(ctx, p, written, progress)}
+			return res, &ApplyError{Stage: StageACL, Node: np.Node, Err: err, Binding: BindingUnchanged, Grants: o.withdraw(ctx, written, nil, progress)}
 		}
 		res.ACL = append(res.ACL, np.Node)
 	}
 	if len(p.AddedBindings) > 0 {
-		outcome, err := o.writeBinding(ctx, p, progress, &res)
+		outcome, others, err := o.writeBinding(ctx, p, progress, &res)
 		if err != nil {
-			return res, &ApplyError{Stage: StageBinding, Node: p.Source.Node, Err: err, Binding: outcome, Grants: o.withdraw(ctx, p, p.ACL, progress)}
+			keep := func(node datatype.NodeID) []need {
+				return neededBy(map[datatype.EndpointNumber][]bindingdef.TargetStruct{p.Source.Endpoint: others}, p.Source.Node, node)
+			}
+			return res, &ApplyError{Stage: StageBinding, Node: p.Source.Node, Err: err, Binding: outcome, Grants: o.withdraw(ctx, p.ACL, keep, progress)}
 		}
 		res.Binding = true
 	}
 	return res, nil
 }
 
-func (o *Operator) applyRemoval(ctx context.Context, p Plan, progress func(Step)) (Result, error) {
-	var res Result
+// checkUnwritten reads the lists a creation finds as they should be and
+// does not write: a target's ACL that covers its links, and the source's list
+// when it has every binding. One that no longer does is stale — a binding
+// would be written without its grant, or a grant without its binding.
+func (o *Operator) checkUnwritten(ctx context.Context, p Plan, progress func(Step)) (datatype.NodeID, error) {
+	for _, node := range targetNodes(p.links) {
+		if slices.ContainsFunc(p.ACL, func(np NodePlan) bool { return np.Node == node }) {
+			continue
+		}
+		n, err := o.node(node)
+		if err != nil {
+			return node, err
+		}
+		acl, err := o.readACL(ctx, node, n, progress)
+		if err != nil {
+			return node, err
+		}
+		if in := p.intents[node]; slices.ContainsFunc(in.ensure, func(e need) bool { return !covered(acl.Entries, e.subject, e.pair) }) {
+			return node, staleACL(node)
+		}
+	}
+	if len(p.AddedBindings) > 0 {
+		return 0, nil
+	}
+	n, err := o.node(p.Source.Node)
+	if err != nil {
+		return p.Source.Node, err
+	}
+	lists, _, err := o.readBindings(ctx, p.Source.Node, n, progress)
+	if err != nil {
+		return p.Source.Node, err
+	}
+	if _, added := ensureBindings(lists[p.Source.Endpoint], p.links); len(added) > 0 {
+		return p.Source.Node, staleBinding(p.Source)
+	}
+	return 0, nil
+}
+
+func staleACL(node datatype.NodeID) error {
+	return fmt.Errorf("%w: the ACL of node 0x%016X", ErrStalePlan, uint64(node))
+}
+
+func staleBinding(source Endpoint) error {
+	return fmt.Errorf("%w: the Binding of node 0x%016X endpoint %d", ErrStalePlan, uint64(source.Node), source.Endpoint)
+}
+
+// replanRemoval makes the removal p again on a fresh read and returns the
+// new plan, which has p's diff; another diff is stale. node is the one an
+// error is about.
+func (o *Operator) replanRemoval(ctx context.Context, p Plan, progress func(Step)) (again Plan, node datatype.NodeID, err error) {
+	s, node, err := o.read(ctx, p.removal.Query(), progress)
+	if err != nil {
+		return Plan{}, node, err
+	}
+	again, err = PlanRemoval(s, *p.removal)
+	if err != nil {
+		if r, ok := errors.AsType[*Refusal](err); ok {
+			node = r.Node
+		} else {
+			node = p.Source.Node
+		}
+		return Plan{}, node, err
+	}
+	if !slices.EqualFunc(again.RemovedBindings, p.RemovedBindings, sameBinding) {
+		return Plan{}, p.Source.Node, staleBinding(p.Source)
+	}
+	for _, id := range slices.Concat(again.UnknownTargets, p.UnknownTargets) {
+		if !slices.Contains(again.UnknownTargets, id) || !slices.Contains(p.UnknownTargets, id) {
+			return Plan{}, id, fmt.Errorf("%w: whether the controller holds node 0x%016X", ErrStalePlan, uint64(id))
+		}
+	}
+	for id := range p.intents {
+		if !slices.EqualFunc(removedOn(again, id), removedOn(p, id), sameGrant) {
+			return Plan{}, id, staleACL(id)
+		}
+	}
+	return again, 0, nil
+}
+
+// removedOn are the grants p removes on node.
+func removedOn(p Plan, node datatype.NodeID) []Grant {
+	for _, np := range p.ACL {
+		if np.Node == node {
+			return np.Removed
+		}
+	}
+	return nil
+}
+
+func (o *Operator) writeRemoval(ctx context.Context, p Plan, progress func(Step)) (Result, error) {
+	res := Result{UnknownTargets: p.UnknownTargets}
 	binding := BindingUnchanged
 	if len(p.RemovedBindings) > 0 {
-		outcome, err := o.writeBinding(ctx, p, progress, &res)
+		outcome, _, err := o.writeBinding(ctx, p, progress, &res)
 		if err != nil {
 			return res, &ApplyError{Stage: StageBinding, Node: p.Source.Node, Err: err, Binding: outcome, Grants: removalOutcomes(p.ACL, nil)}
 		}
 		res.Binding, binding = true, BindingWritten
+		if len(p.ACL) > 0 {
+			var node datatype.NodeID
+			if p, node, err = o.redrop(ctx, p, progress); err != nil {
+				return res, &ApplyError{Stage: StageACL, Node: node, Err: err, Binding: binding, Grants: removalOutcomes(p.ACL, nil)}
+			}
+		}
 	}
 	for i, np := range p.ACL {
-		if _, err := o.writeACL(ctx, p, np, progress, &res); err != nil {
-			return res, &ApplyError{Stage: StageACL, Node: np.Node, Err: err, Binding: binding, Grants: removalOutcomes(p.ACL[i:], err)}
+		if sent, err := o.writeACL(ctx, p, np, progress, &res); err != nil {
+			grants := removalOutcomes(p.ACL[i:], err)
+			if sent {
+				o.confirm(ctx, np, grants[:len(np.Removed)], progress)
+			}
+			return res, &ApplyError{Stage: StageACL, Node: np.Node, Err: err, Binding: binding, Grants: grants}
 		}
 		res.ACL = append(res.ACL, np.Node)
+		res.Removed = append(res.Removed, np.Removed...)
 	}
 	return res, nil
+}
+
+// redrop plans the drops of the removal p again on the Binding lists as they
+// are after its Binding write, which may have waited long for the source: the
+// source's, which is awake now, then those of the other grants' subjects.
+// Another diff than p's is stale. It returns p, with what the ACL writes have
+// to keep brought up to date.
+func (o *Operator) redrop(ctx context.Context, p Plan, progress func(Step)) (Plan, datatype.NodeID, error) {
+	after := State{Nodes: maps.Clone(p.after.Nodes)}
+	for _, id := range p.subjects() {
+		st := after.Nodes[id]
+		if st.Unknown {
+			continue
+		}
+		n, err := o.node(id)
+		if err != nil {
+			return p, id, err
+		}
+		if st.Bindings, st.UnreadBindings, err = o.readBindings(ctx, id, n, progress); err != nil {
+			return p, id, err
+		}
+		after.Nodes[id] = st
+	}
+	intents := maps.Clone(p.intents)
+	for _, id := range slices.Sorted(maps.Keys(p.intents)) {
+		np, in, err := planDrop(after, p, id)
+		if err != nil {
+			return p, id, fmt.Errorf("%w: %w", staleACL(id), err)
+		}
+		if !slices.EqualFunc(np.Removed, removedOn(p, id), sameGrant) {
+			return p, id, staleACL(id)
+		}
+		intents[id] = in
+	}
+	p.intents = intents
+	return p, 0, nil
+}
+
+// confirm looks whether the grants of np, whose removal went out and
+// failed, are gone; outcomes are theirs. A look that fails leaves them
+// standing, as [ErrNotConfirmed].
+func (o *Operator) confirm(ctx context.Context, np NodePlan, outcomes []GrantOutcome, progress func(Step)) {
+	rctx, cancel := o.rollbackContext(ctx)
+	defer cancel()
+	n, err := o.node(np.Node)
+	var acl NodeACL
+	if err == nil {
+		acl, err = o.readACL(rctx, np.Node, n, progress)
+	}
+	for i := range outcomes {
+		g := &outcomes[i]
+		if err != nil {
+			g.Err = fmt.Errorf("%w: %w", ErrNotConfirmed, g.Err)
+			continue
+		}
+		if g.Stands = granted(acl.Entries, g.Grant.Subject, needOf(g.Grant).pair); !g.Stands {
+			g.Err = nil
+		}
+	}
 }
 
 // removalOutcomes are the grants of nodes a removal did not write: they
@@ -340,11 +498,41 @@ func removalOutcomes(nodes []NodePlan, err error) []GrantOutcome {
 	return out
 }
 
-func (o *Operator) await(id datatype.NodeID, n *client.Node, progress func(Step)) {
-	if o.awaits(id, n) {
-		progress(Step{Kind: StepAwaitWake, Node: id})
+// queued reports the wait for another operation on a node.
+func queued(ctx context.Context, progress func(Step)) func(datatype.NodeID) {
+	return func(id datatype.NodeID) {
+		end, _ := ctx.Deadline()
+		progress(Step{Kind: StepQueued, Node: id, Deadline: end})
 	}
 }
+
+// await reports, before requests that follow each other on n, that they have
+// to wait for it or may be answered late.
+func (o *Operator) await(ctx context.Context, id datatype.NodeID, n *client.Node, requests int, progress func(Step)) {
+	d := o.delivery(ctx, id, n)
+	step := Step{Node: id}
+	limit := d.Limit
+	switch d.Kind {
+	case client.DeliverHeld:
+		step.Kind, step.CheckIn = StepAwaitWake, d.CheckIn
+	case client.DeliverSleepy:
+		step.Kind = StepSleepyNode
+		limit *= time.Duration(requests)
+	default:
+		return
+	}
+	if limit > 0 {
+		step.Deadline = o.clk.Now().Add(limit)
+	}
+	if end, ok := ctx.Deadline(); ok && (step.Deadline.IsZero() || end.Before(step.Deadline)) {
+		step.Deadline = end
+	}
+	progress(step)
+}
+
+// updateRequests are the requests of one client.UpdateFabricScopedList: the
+// read and the write.
+const updateRequests = 2
 
 // update is one write of a plan: UpdateFabricScopedList with recompute,
 // repeated once after DATA_VERSION_MISMATCH. sent reports that the last
@@ -360,7 +548,7 @@ func update[T spec.Encodable, P interface {
 		kind = StepWriteBinding
 	}
 	for attempt := 0; ; attempt++ {
-		o.await(id, n, progress)
+		o.await(ctx, id, n, updateRequests, progress)
 		progress(Step{Kind: kind, Node: id})
 		sent = false
 		err = client.UpdateFabricScopedList[T, P](ctx, n, path, func(fresh []T) ([]T, error) {
@@ -405,14 +593,19 @@ func (o *Operator) writeACL(ctx context.Context, p Plan, np NodePlan, progress f
 	if err != nil {
 		return false, err
 	}
+	release, _, err := o.acls.acquire(ctx, []datatype.NodeID{np.Node}, queued(ctx, progress))
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	in := p.intents[np.Node]
 	return update[acldef.AccessControlEntryStruct](ctx, o, StageACL, np.Node, n, aclPath, progress, res, func(fresh []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
-		got, err := planNode(fresh, p.Source.Node, np.Node, in)
+		got, err := planNode(fresh, np.Node, in)
 		if err != nil {
 			return nil, err
 		}
 		if !slices.EqualFunc(got.Added, np.Added, sameGrant) || !slices.EqualFunc(got.Removed, np.Removed, sameGrant) {
-			return nil, fmt.Errorf("%w: the ACL of node 0x%016X", ErrStalePlan, uint64(np.Node))
+			return nil, staleACL(np.Node)
 		}
 		return got.Entries, nil
 	})
@@ -423,36 +616,62 @@ func sameGrant(a, b Grant) bool {
 }
 
 // writeBinding writes the source's Binding list and, when the write
-// failed after it went out, restores the list as it was.
-func (o *Operator) writeBinding(ctx context.Context, p Plan, progress func(Step), res *Result) (BindingOutcome, error) {
+// failed after it went out, restores the list as it was. others are, of a
+// failed write, the bindings of someone else on the list as last read; nil
+// when nothing was read. Of a write that did not go out that is the whole
+// list: a binding of the plan's on it is another client's, for the plan's
+// was never written. Of one that went out it is the list without the plan's.
+func (o *Operator) writeBinding(ctx context.Context, p Plan, progress func(Step), res *Result) (outcome BindingOutcome, others []bindingdef.TargetStruct, err error) {
 	n, err := o.node(p.Source.Node)
 	if err != nil {
-		return BindingUnchanged, err
+		return BindingUnchanged, nil, err
 	}
 	path := client.AttributeAt(p.Source.Endpoint, bindingdef.ClusterID, bindingdef.AttrBinding)
 	var pre []bindingdef.TargetStruct
 	sent, err := update[bindingdef.TargetStruct](ctx, o, StageBinding, p.Source.Node, n, path, progress, res, func(fresh []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		others = fresh
 		var out, diff, planned []bindingdef.TargetStruct
-		if p.removal {
-			out, diff = removeBinding(fresh, p.link)
+		if p.Removal() {
+			out, diff = removeBindings(fresh, p.links)
 			planned = p.RemovedBindings
 		} else {
 			out, diff = ensureBindings(fresh, p.links)
 			planned = p.AddedBindings
 		}
 		if !slices.EqualFunc(diff, planned, sameBinding) {
-			return nil, fmt.Errorf("%w: the Binding of node 0x%016X endpoint %d", ErrStalePlan, uint64(p.Source.Node), p.Source.Endpoint)
+			return nil, staleBinding(p.Source)
 		}
 		pre = slices.Clone(fresh)
 		return out, nil
 	})
 	switch {
 	case err == nil:
-		return BindingWritten, nil
+		return BindingWritten, nil, nil
 	case !sent:
-		return BindingUnchanged, err
+		return BindingUnchanged, others, err
 	}
-	return o.restoreBinding(ctx, p.Source.Node, n, path, pre, progress), err
+	r := &restore{pre: pre, own: slices.Concat(p.AddedBindings, p.RemovedBindings), list: pre}
+	outcome = o.restoreBinding(ctx, p.Source.Node, n, path, r, progress)
+	return outcome, r.list, err
+}
+
+// restore is what a source's Binding list goes back to after a failed write.
+type restore struct {
+	// pre is the list before the write, own the bindings the plan adds or
+	// removes.
+	pre, own []bindingdef.TargetStruct
+	// list is pre with what the last read showed someone else to have added:
+	// bindings of neither pre nor own.
+	list []bindingdef.TargetStruct
+}
+
+func (r *restore) see(fresh []bindingdef.TargetStruct) {
+	r.list = slices.Clone(r.pre)
+	for _, b := range fresh {
+		if !slices.ContainsFunc(slices.Concat(r.pre, r.own), func(have bindingdef.TargetStruct) bool { return sameBinding(have, b) }) {
+			r.list = append(r.list, b)
+		}
+	}
 }
 
 // errUnchanged ends a rollback's read-modify-write that has nothing to
@@ -463,26 +682,29 @@ func (o *Operator) rollbackContext(ctx context.Context) (context.Context, contex
 	return clock.WithTimeout(context.WithoutCancel(ctx), o.clk, o.rollback)
 }
 
-// restoreBinding reads the source's list again and writes pre back when
-// it differs; a DATA_VERSION_MISMATCH repeats it once on a new read, as
+// restoreBinding reads the source's list again and writes r.list back when
+// it differs: the list as it was, and what someone else added since. An
+// entry someone else took away since is indistinguishable from one the
+// failed write did not get to, and comes back. A DATA_VERSION_MISMATCH repeats it once on a new read, as
 // [Operator.withdrawOn] does.
-func (o *Operator) restoreBinding(ctx context.Context, id datatype.NodeID, n *client.Node, path client.AttributePath, pre []bindingdef.TargetStruct, progress func(Step)) BindingOutcome {
+func (o *Operator) restoreBinding(ctx context.Context, id datatype.NodeID, n *client.Node, path client.AttributePath, r *restore, progress func(Step)) BindingOutcome {
 	rctx, cancel := o.rollbackContext(ctx)
 	defer cancel()
 	read := false
 	var err error
 	for range 2 {
-		o.await(id, n, progress)
+		o.await(rctx, id, n, updateRequests, progress)
 		progress(Step{Kind: StepRestoreBinding, Node: id})
 		err = client.UpdateFabricScopedList(rctx, n, path, func(fresh []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
 			read = true
 			if o.beforeRestore != nil {
 				o.beforeRestore(id)
 			}
-			if slices.EqualFunc(fresh, pre, sameBinding) {
+			r.see(fresh)
+			if slices.EqualFunc(fresh, r.list, sameBinding) {
 				return nil, errUnchanged
 			}
-			return pre, nil
+			return r.list, nil
 		})
 		if !hasStatus(err, contract.StatusDataVersionMismatch) {
 			break
@@ -501,9 +723,10 @@ func (o *Operator) restoreBinding(ctx context.Context, id datatype.NodeID, n *cl
 
 // withdraw takes the grants a creation added on the written nodes off
 // again: on each node's fresh list, each added target out of the entries
-// of the operation's shape for the source, an entry left without targets
-// deleted.
-func (o *Operator) withdraw(ctx context.Context, p Plan, written []NodePlan, progress func(Step)) []GrantOutcome {
+// of the operation's shape for its subject, an entry left without targets
+// deleted. One that keep needs by node, a binding of someone else, stays, and
+// says so ([ErrGrantNeeded]).
+func (o *Operator) withdraw(ctx context.Context, written []NodePlan, keep func(node datatype.NodeID) []need, progress func(Step)) []GrantOutcome {
 	rctx, cancel := o.rollbackContext(ctx)
 	defer cancel()
 	var out []GrantOutcome
@@ -511,55 +734,70 @@ func (o *Operator) withdraw(ctx context.Context, p Plan, written []NodePlan, pro
 		if len(np.Added) == 0 {
 			continue
 		}
-		stands := make([]bool, len(np.Added))
+		outcomes := make([]GrantOutcome, len(np.Added))
+		var needs []need
+		if keep != nil {
+			needs = keep(np.Node)
+		}
 		n, err := o.node(np.Node)
 		if err == nil {
-			err = o.withdrawOn(rctx, p.Source.Node, np, n, stands, progress)
+			err = o.withdrawOn(rctx, np, n, needs, outcomes, progress)
 		}
 		for i, g := range np.Added {
 			if err != nil {
-				out = append(out, GrantOutcome{Grant: g, Stands: true, Err: err})
-				continue
+				outcomes[i] = GrantOutcome{Stands: true, Err: err}
 			}
-			out = append(out, GrantOutcome{Grant: g, Stands: stands[i]})
+			outcomes[i].Grant = g
 		}
+		out = append(out, outcomes...)
 	}
 	return out
 }
 
-func (o *Operator) withdrawOn(ctx context.Context, source datatype.NodeID, np NodePlan, n *client.Node, stands []bool, progress func(Step)) error {
-	var err error
+func (o *Operator) withdrawOn(ctx context.Context, np NodePlan, n *client.Node, keep []need, outcomes []GrantOutcome, progress func(Step)) error {
+	release, _, err := o.acls.acquire(ctx, []datatype.NodeID{np.Node}, queued(ctx, progress))
+	if err != nil {
+		return err
+	}
+	defer release()
+	sent := false
 	for range 2 {
-		o.await(np.Node, n, progress)
+		o.await(ctx, np.Node, n, updateRequests, progress)
 		progress(Step{Kind: StepWithdraw, Node: np.Node})
 		err = client.UpdateFabricScopedList(ctx, n, aclPath, func(fresh []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
 			out := fresh
 			changed := false
-			for _, g := range np.Added {
-				var c bool
-				out, c = withoutTarget(out, source, pairOfGrant(g))
-				changed = changed || c
+			for i, g := range np.Added {
+				outcomes[i] = GrantOutcome{}
+				switch rest, d := dropOne(out, needOf(g), keep); d {
+				case dropDone:
+					out, changed = rest, true
+				case dropNeeded:
+					outcomes[i].Err = ErrGrantNeeded
+				case dropAbsent:
+				}
 			}
 			for i, g := range np.Added {
-				stands[i] = granted(out, source, pairOfGrant(g))
+				outcomes[i].Stands = granted(out, g.Subject, needOf(g).pair)
 			}
 			if !changed {
 				return nil, errUnchanged
 			}
+			sent = true
 			return out, nil
 		})
 		if errors.Is(err, errUnchanged) {
 			return nil
 		}
 		if !hasStatus(err, contract.StatusDataVersionMismatch) {
-			return err
+			break
 		}
+		sent = false
+	}
+	if _, answered := errors.AsType[*client.StatusError](err); err != nil && sent && !answered {
+		return fmt.Errorf("%w: %w", ErrNotConfirmed, err)
 	}
 	return err
-}
-
-func pairOfGrant(g Grant) pair {
-	return pairOf(Link{Target: g.Target, Cluster: g.Cluster})
 }
 
 // granted reports an entry that names source among its subjects and

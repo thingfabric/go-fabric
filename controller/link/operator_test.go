@@ -6,6 +6,7 @@ package link_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -29,6 +30,7 @@ import (
 // a switch (an OnOffLightSwitch, the Binding's source) and a light; with
 // newLinkSite2 a second light.
 type linkSite struct {
+	site          *fabrictest.Site
 	ctx           context.Context
 	op            *link.Operator
 	nodes         map[datatype.NodeID]*client.Node
@@ -36,9 +38,11 @@ type linkSite struct {
 	swID, ltID    datatype.NodeID
 	lt2ID         datatype.NodeID
 	swEP, ltEP    datatype.EndpointNumber
+	sw2EP         datatype.EndpointNumber // the switch node's second switch
 	lt2EP         datatype.EndpointNumber
 	source, light link.Endpoint
 	light2        link.Endpoint
+	sw3           link.Endpoint // a switch on the second light's node
 }
 
 func newLinkSite(t *testing.T) *linkSite {
@@ -59,17 +63,21 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sw2, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch2"), Name: "switch2"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	lt, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	swDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{sw}})
+	swDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{sw, sw2}})
 	// A discriminator of its own, so the light's discovery does not find
 	// the switch.
 	ltDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 1 }})
 	ctl := site.AddController(fabrictest.ControllerOptions{})
-	s := &linkSite{ctx: ctx}
+	s := &linkSite{site: site, ctx: ctx}
 	if s.sw, err = ctl.CommissionNode(ctx, swDev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +88,7 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	ltAddr, _ := s.lt.PeerAddress()
 	s.swID, s.ltID = swAddr.NodeID, ltAddr.NodeID
 	s.swEP, _ = sw.EndpointNumber()
+	s.sw2EP, _ = sw2.EndpointNumber()
 	s.ltEP, _ = lt.EndpointNumber()
 	s.source = link.Endpoint{Node: s.swID, Endpoint: s.swEP}
 	s.light = link.Endpoint{Node: s.ltID, Endpoint: s.ltEP}
@@ -89,7 +98,11 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
+		sw3, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch3"), Name: "switch3"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2, sw3}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
 		if s.lt2, err = ctl.CommissionNode(ctx, lt2Dev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 			t.Fatal(err)
 		}
@@ -97,6 +110,8 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 		s.lt2ID = addr.NodeID
 		s.lt2EP, _ = lt2.EndpointNumber()
 		s.light2 = link.Endpoint{Node: s.lt2ID, Endpoint: s.lt2EP}
+		ep3, _ := sw3.EndpointNumber()
+		s.sw3 = link.Endpoint{Node: s.lt2ID, Endpoint: ep3}
 		s.nodes[s.lt2ID] = s.lt2
 	}
 	s.op = s.operator(link.Config{})
@@ -106,12 +121,13 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 // operator is an Operator over the site's nodes with cfg's other fields.
 func (s *linkSite) operator(cfg link.Config) *link.Operator {
 	cfg.Nodes = func(id datatype.NodeID) (*client.Node, bool) { n, ok := s.nodes[id]; return n, ok }
+	cfg.List = func() []datatype.NodeID { return slices.Sorted(maps.Keys(s.nodes)) }
 	return link.New(cfg)
 }
 
 func (s *linkSite) read(t *testing.T) link.State {
 	t.Helper()
-	st, err := s.op.Read(s.ctx, s.source, s.ltID)
+	st, err := s.op.Read(s.ctx, s.request(onOff).Query(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +150,12 @@ func (s *linkSite) plan(t *testing.T, req link.Request) link.Plan {
 // setBindings writes the switch's Binding list as the test needs it.
 func (s *linkSite) setBindings(t *testing.T, list []bindingdef.TargetStruct) {
 	t.Helper()
-	path := client.AttributeAt(s.swEP, bindingdef.ClusterID, bindingdef.AttrBinding)
+	s.setBindingsOn(t, s.swEP, list)
+}
+
+func (s *linkSite) setBindingsOn(t *testing.T, ep datatype.EndpointNumber, list []bindingdef.TargetStruct) {
+	t.Helper()
+	path := client.AttributeAt(ep, bindingdef.ClusterID, bindingdef.AttrBinding)
 	if err := client.UpdateFabricScopedList(s.ctx, s.sw, path, func([]bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) { return list, nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +200,7 @@ func TestApplyWritesACLBeforeBinding(t *testing.T) {
 	t.Parallel()
 	s := newLinkSite(t)
 	before := s.read(t)
-	if l := before.ACL[s.ltID].Limits; l.SubjectsPerEntry == 0 || l.TargetsPerEntry == 0 || l.EntriesPerFabric == 0 {
+	if l := before.Nodes[s.ltID].ACL.Limits; l.SubjectsPerEntry == 0 || l.TargetsPerEntry == 0 || l.EntriesPerFabric == 0 {
 		t.Fatalf("limits %+v, want the light's reported limits", l)
 	}
 	var mu sync.Mutex
@@ -204,17 +225,17 @@ func TestApplyWritesACLBeforeBinding(t *testing.T) {
 		t.Errorf("result %+v", res)
 	}
 	after := s.read(t)
-	if f := link.Evaluate(after, s.source); len(f) != 1 || f[0].Kind != link.Covered {
+	if f := link.Evaluate(after); len(f) != 1 || f[0].Kind != link.Covered {
 		t.Fatalf("findings %+v, want the link covered", f)
 	}
 	if p := s.plan(t, s.request(onOff)); !p.Empty() {
 		t.Errorf("the second plan %+v, want empty", p)
 	}
-	if _, err := s.op.Remove(s.ctx, link.Link{Source: s.source, Target: s.light, Cluster: new(onOff)}, nil); err != nil {
+	if _, err := s.op.Remove(s.ctx, one(link.Link{Source: s.source, Target: s.light, Cluster: new(onOff)}), nil); err != nil {
 		t.Fatal(err)
 	}
 	restored := s.read(t)
-	if !reflect.DeepEqual(restored.Bindings[s.swEP], before.Bindings[s.swEP]) || !reflect.DeepEqual(restored.ACL[s.ltID].Entries, before.ACL[s.ltID].Entries) {
+	if !reflect.DeepEqual(restored.Nodes[s.swID].Bindings[s.swEP], before.Nodes[s.swID].Bindings[s.swEP]) || !reflect.DeepEqual(restored.Nodes[s.ltID].ACL.Entries, before.Nodes[s.ltID].ACL.Entries) {
 		t.Errorf("after Remove:\n%+v\nwant\n%+v", restored, before)
 	}
 }
@@ -258,11 +279,11 @@ func TestApplyRestoresAfterABindingFailure(t *testing.T) {
 			t.Errorf("held %d: steps %v", tc.held, rec.kinds())
 		}
 		after := s.read(t)
-		if !reflect.DeepEqual(after.Bindings[s.swEP], before.Bindings[s.swEP]) {
-			t.Errorf("held %d: switch Binding %d entries, want the %d before", tc.held, len(after.Bindings[s.swEP]), len(before.Bindings[s.swEP]))
+		if !reflect.DeepEqual(after.Nodes[s.swID].Bindings[s.swEP], before.Nodes[s.swID].Bindings[s.swEP]) {
+			t.Errorf("held %d: switch Binding %d entries, want the %d before", tc.held, len(after.Nodes[s.swID].Bindings[s.swEP]), len(before.Nodes[s.swID].Bindings[s.swEP]))
 		}
-		if !reflect.DeepEqual(after.ACL[s.ltID].Entries, before.ACL[s.ltID].Entries) {
-			t.Errorf("held %d: light ACL %+v, want %+v", tc.held, after.ACL[s.ltID].Entries, before.ACL[s.ltID].Entries)
+		if !reflect.DeepEqual(after.Nodes[s.ltID].ACL.Entries, before.Nodes[s.ltID].ACL.Entries) {
+			t.Errorf("held %d: light ACL %+v, want %+v", tc.held, after.Nodes[s.ltID].ACL.Entries, before.Nodes[s.ltID].ACL.Entries)
 		}
 	}
 }
@@ -315,7 +336,7 @@ func TestApplyReplansOnceOnDataVersionMismatch(t *testing.T) {
 	if res.Retries != 1 || !slices.Contains(rec.kinds(), link.StepRetry) {
 		t.Errorf("result %+v, steps %v, want one retry", res, rec.kinds())
 	}
-	acl := s.read(t).ACL[s.ltID].Entries
+	acl := s.read(t).Nodes[s.ltID].ACL.Entries
 	if len(acl) != 3 || !slices.ContainsFunc(acl, func(e acldef.AccessControlEntryStruct) bool { return e.Subjects.Value[0] == 0x9001 }) {
 		t.Fatalf("light ACL %+v, want the administrator's, the other client's and the grant", acl)
 	}
@@ -332,7 +353,7 @@ func TestApplyReplansOnceOnDataVersionMismatch(t *testing.T) {
 		t.Errorf("grants %+v, want none: the refused write wrote nothing", ae.Grants)
 	}
 	after := s.read(t)
-	if len(after.ACL[s.ltID].Entries) != len(before.ACL[s.ltID].Entries) || !reflect.DeepEqual(after.Bindings[s.swEP], before.Bindings[s.swEP]) {
+	if len(after.Nodes[s.ltID].ACL.Entries) != len(before.Nodes[s.ltID].ACL.Entries) || !reflect.DeepEqual(after.Nodes[s.swID].Bindings[s.swEP], before.Nodes[s.swID].Bindings[s.swEP]) {
 		t.Errorf("after the failure %+v, want the interleaved changes only", after)
 	}
 }
@@ -356,24 +377,51 @@ func TestApplyRefusesAStalePlan(t *testing.T) {
 		t.Errorf("the stale plan wrote:\n%+v\nwant\n%+v", after, before)
 	}
 
-	// A removal whose ACL write is refused as stale — the grant went in
-	// between — leaves the Binding removed and names the grant standing
-	// as it was planned.
-	removal, err := link.PlanRemoval(s.read(t), link.Link{Source: s.source, Target: s.light, Cluster: new(onOff)})
+	// A removal of a grant that went in between is refused before the first
+	// write: the Binding stays.
+	dropGrant := func() {
+		t.Helper()
+		if err := client.UpdateFabricScopedList(s.ctx, s.lt, client.AttributeAt(0, acldef.ClusterID, acldef.AttrAcl), func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
+			return es[:1], nil // the administrator's entry only
+		}); err != nil {
+			t.Error(err)
+		}
+	}
+	remove := one(link.Link{Source: s.source, Target: s.light, Cluster: new(onOff)})
+	removal, err := link.PlanRemoval(s.read(t), remove)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.UpdateFabricScopedList(s.ctx, s.lt, client.AttributeAt(0, acldef.ClusterID, acldef.AttrAcl), func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
-		return es[:1], nil // the administrator's entry only
-	}); err != nil {
-		t.Fatal(err)
-	}
+	dropGrant()
+	before = s.read(t)
 	_, err = s.op.Apply(s.ctx, removal, nil)
 	ae, ok := errors.AsType[*link.ApplyError](err)
-	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageACL || ae.Binding != link.BindingWritten || len(ae.Grants) != 1 || !ae.Grants[0].Stands {
-		t.Fatalf("stale removal: %v (%+v), want ErrStalePlan at the ACL with the Binding written", err, ae)
+	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageCheck || ae.Node != s.ltID || ae.Binding != link.BindingUnchanged {
+		t.Fatalf("stale removal: %v (%+v), want ErrStalePlan before the first write", err, ae)
 	}
-	if got := s.read(t).Bindings[s.swEP]; len(got) != 0 {
+	if after := s.read(t); !reflect.DeepEqual(after, before) {
+		t.Errorf("the stale removal wrote:\n%+v\nwant\n%+v", after, before)
+	}
+
+	// The same change after that look, before the ACL write: the Binding is
+	// removed, and the error names the grant as it was planned.
+	if _, err := s.op.Apply(s.ctx, s.plan(t, s.request(onOff)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if removal, err = link.PlanRemoval(s.read(t), remove); err != nil {
+		t.Fatal(err)
+	}
+	link.SetBeforeWrite(s.op, func(st link.Stage, _ datatype.NodeID) {
+		if st == link.StageBinding {
+			dropGrant()
+		}
+	})
+	_, err = s.op.Apply(s.ctx, removal, nil)
+	ae, ok = errors.AsType[*link.ApplyError](err)
+	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageACL || ae.Binding != link.BindingWritten || len(ae.Grants) != 1 || !ae.Grants[0].Stands {
+		t.Fatalf("removal overtaken: %v (%+v), want ErrStalePlan at the ACL with the Binding written", err, ae)
+	}
+	if got := s.read(t).Nodes[s.swID].Bindings[s.swEP]; len(got) != 0 {
 		t.Errorf("switch Binding %+v, want the binding removed", got)
 	}
 }
@@ -384,7 +432,13 @@ func TestApplyRefusesAStalePlan(t *testing.T) {
 func TestApplyAwaitsASleepingSource(t *testing.T) {
 	t.Parallel()
 	s := newLinkSite(t)
-	link.SetAwaits(s.op, func(id datatype.NodeID) bool { return id == s.swID })
+	expected := time.Now().Add(time.Hour)
+	link.SetDelivery(s.op, func(id datatype.NodeID) client.Delivery {
+		if id == s.swID {
+			return client.Delivery{Kind: client.DeliverHeld, CheckIn: expected, Limit: time.Minute}
+		}
+		return client.Delivery{Kind: client.DeliverNow, Limit: time.Second}
+	})
 	before := s.read(t)
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
@@ -416,7 +470,7 @@ func TestApplyAwaitsASleepingSource(t *testing.T) {
 func TestPlanRefusesAFullACL(t *testing.T) {
 	t.Parallel()
 	s := newLinkSite(t)
-	limit := int(s.read(t).ACL[s.ltID].Limits.EntriesPerFabric)
+	limit := int(s.read(t).Nodes[s.ltID].ACL.Limits.EntriesPerFabric)
 	for i := 1; i < limit; i++ {
 		if err := s.addForeign(0x9000 + uint64(i)); err != nil {
 			t.Fatal(err)
@@ -426,7 +480,13 @@ func TestPlanRefusesAFullACL(t *testing.T) {
 	if r, ok := errors.AsType[*link.Refusal](err); !ok || !errors.Is(err, link.ErrACLEntriesExhausted) || r.Needed != limit+1 || r.Limit != limit {
 		t.Fatalf("full ACL: %v, want ErrACLEntriesExhausted", err)
 	}
-	if _, err := s.op.Read(s.ctx, link.Endpoint{Node: 0x99, Endpoint: 1}); !errors.Is(err, link.ErrUnknownNode) {
+	req := s.request(onOff)
+	req.Source.Node = 0x99
+	st, err := s.op.Read(s.ctx, req.Query(), nil)
+	if err != nil || !st.Nodes[0x99].Unknown {
+		t.Fatalf("a source the controller does not hold: %+v %v, want it unknown", st.Nodes[0x99], err)
+	}
+	if _, err := link.PlanLinks(st, req); !errors.Is(err, link.ErrUnknownNode) {
 		t.Errorf("unknown source: %v, want ErrUnknownNode", err)
 	}
 }
@@ -483,11 +543,11 @@ func TestApplyRestoreRetriesOnce(t *testing.T) {
 		if len(ae.Grants) != 2 || ae.Grants[0].Stands || ae.Grants[1].Stands {
 			t.Errorf("interleaved %d: grants %+v, want both withdrawn", tc.times, ae.Grants)
 		}
-		after := s.read(t).Bindings[s.swEP]
+		after := s.read(t).Nodes[s.swID].Bindings[s.swEP]
 		switch tc.want {
 		case link.BindingRestored:
-			if !reflect.DeepEqual(after, before.Bindings[s.swEP]) {
-				t.Errorf("restored: switch Binding %d entries, want the %d before", len(after), len(before.Bindings[s.swEP]))
+			if !reflect.DeepEqual(after, before.Nodes[s.swID].Bindings[s.swEP]) {
+				t.Errorf("restored: switch Binding %d entries, want the %d before", len(after), len(before.Nodes[s.swID].Bindings[s.swEP]))
 			}
 		default:
 			if len(after) != 3 {
@@ -517,7 +577,7 @@ func TestApplyRestoreRetriesOnce(t *testing.T) {
 func TestApplyWithdrawsAWriteThatWentOut(t *testing.T) {
 	t.Parallel()
 	s := newLinkSite(t)
-	limit := int(s.read(t).ACL[s.ltID].Limits.EntriesPerFabric)
+	limit := int(s.read(t).Nodes[s.ltID].ACL.Limits.EntriesPerFabric)
 	for i := 1; i < limit; i++ {
 		if err := s.addForeign(0x9000 + uint64(i)); err != nil {
 			t.Fatal(err)
@@ -525,9 +585,7 @@ func TestApplyWithdrawsAWriteThatWentOut(t *testing.T) {
 	}
 	before := s.read(t)
 	st := s.read(t)
-	acl := st.ACL[s.ltID]
-	acl.Limits.EntriesPerFabric = uint16(limit + 1)
-	st.ACL[s.ltID] = acl
+	st.Nodes[s.ltID].ACL.Limits.EntriesPerFabric = uint16(limit + 1)
 	p, err := link.PlanLinks(st, s.request(onOff))
 	if err != nil {
 		t.Fatal(err)
@@ -575,7 +633,7 @@ func TestApplyOverTwoTargets(t *testing.T) {
 		return link.Request{Source: s.source, Targets: []link.Target{{Endpoint: s.light, Clusters: []datatype.ClusterID{c}}, {Endpoint: s.light2, Clusters: []datatype.ClusterID{c}}}}
 	}
 	read := func() link.State {
-		st, err := s.op.Read(s.ctx, s.source, s.ltID, s.lt2ID)
+		st, err := s.op.Read(s.ctx, req(onOff).Query(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

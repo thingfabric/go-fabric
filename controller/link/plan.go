@@ -62,14 +62,67 @@ func (p pair) is(t acldef.AccessControlTargetStruct) bool {
 	return !t.Cluster.Null && t.Cluster.Value == p.cluster
 }
 
+// need is a pair a subject needs on a target node.
+type need struct {
+	subject datatype.NodeID
+	pair
+}
+
+func needOf(g Grant) need {
+	return need{subject: g.Subject, pair: pairOf(Link{Target: g.Target, Cluster: g.Cluster})}
+}
+
+func (n need) on(node datatype.NodeID) Grant { return n.grant(n.subject, node) }
+
 // intent is what one target node's ACL write recomputes on the fresh
-// read: the pairs to ensure (creation) or to drop while keep stays
-// covered (removal), with the node's limits.
+// read, with the node's limits: the needs to grant (creation), or those to
+// drop while every one of keep stays covered (removal) — drop are the
+// removed links', which stay where they are still needed, grants those the
+// caller named, which must not be.
 type intent struct {
-	ensure []pair
-	drop   []pair
-	keep   []pair
-	limits Limits
+	ensure       []need
+	drop, grants []need
+	keep         []need
+	limits       Limits
+}
+
+// bindings is the Binding list of ep; a refusal when s does not have it,
+// client.ErrNoList when the endpoint has none.
+func (s State) bindings(ep Endpoint) ([]bindingdef.TargetStruct, error) {
+	n, ok := s.Nodes[ep.Node]
+	switch {
+	case ok && n.Unknown:
+		return nil, &Refusal{Node: ep.Node, Err: ErrUnknownNode}
+	case !ok || n.Bindings == nil || slices.Contains(n.UnreadBindings, ep.Endpoint):
+		return nil, &Refusal{Node: ep.Node, Err: ErrNotRead}
+	}
+	list, ok := n.Bindings[ep.Endpoint]
+	if !ok {
+		return nil, fmt.Errorf("%w: no Binding list on node 0x%016X endpoint %d", client.ErrNoList, uint64(ep.Node), ep.Endpoint)
+	}
+	return list, nil
+}
+
+// acl is the ACL of a target node, or the refusal.
+func (s State) acl(id datatype.NodeID) (NodeACL, error) {
+	switch n, ok := s.Nodes[id]; {
+	case ok && n.Unknown:
+		return NodeACL{}, &Refusal{Node: id, Err: ErrUnknownNode}
+	case !ok || n.ACL == nil:
+		return NodeACL{}, &Refusal{Node: id, Err: ErrNotRead}
+	default:
+		return *n.ACL, nil
+	}
+}
+
+// with is s with list as the Binding list of ep.
+func (s State) with(ep Endpoint, list []bindingdef.TargetStruct) State {
+	s.Nodes = maps.Clone(s.Nodes)
+	n := s.Nodes[ep.Node]
+	n.Bindings = maps.Clone(n.Bindings)
+	n.Bindings[ep.Endpoint] = list
+	s.Nodes[ep.Node] = n
+	return s
 }
 
 // PlanLinks plans the links req asks for on s: the source endpoint's new
@@ -88,21 +141,24 @@ type intent struct {
 // and go-fabric's device mirrors (binding/resolve.go).
 //
 // Refused before any write: a target without clusters ([ErrNoClusters], [ErrConflictingClusters]),
-// a target node s carries no ACL for ([ErrUnknownNode]), a source endpoint
+// a node the controller holds no node of ([ErrUnknownNode]) or of which s
+// does not carry the lists ([ErrNotRead]), a source endpoint
 // without a Binding list (client.ErrNoList), and on a node whose ACL must
 // change, unknown limits ([ErrLimitsUnknown]) or more entries than
 // AccessControlEntriesPerFabric ([ErrACLEntriesExhausted]), each in a
 // [*Refusal].
 func PlanLinks(s State, req Request) (Plan, error) {
 	source := req.Source
-	list, ok := s.Bindings[source.Endpoint]
-	if !ok {
-		return Plan{}, fmt.Errorf("%w: no Binding list on node 0x%016X endpoint %d", client.ErrNoList, uint64(source.Node), source.Endpoint)
+	list, err := s.bindings(source)
+	if err != nil {
+		return Plan{}, err
 	}
 	var links []Link
 	for _, t := range req.Targets {
-		if _, ok := s.ACL[t.Node]; !ok && t.Node != source.Node {
-			return Plan{}, &Refusal{Node: t.Node, Err: ErrUnknownNode}
+		if t.Node != source.Node {
+			if _, err := s.acl(t.Node); err != nil {
+				return Plan{}, err
+			}
 		}
 		switch {
 		case t.AllClusters && len(t.Clusters) > 0:
@@ -117,17 +173,21 @@ func PlanLinks(s State, req Request) (Plan, error) {
 			}
 		}
 	}
-	p := Plan{Source: source, links: links, intents: map[datatype.NodeID]intent{}}
+	p := Plan{Source: source, FromImage: s.FromImage, links: links, intents: map[datatype.NodeID]intent{}}
 	p.Bindings, p.AddedBindings = ensureBindings(list, links)
 	for _, node := range targetNodes(links) {
-		in := intent{limits: s.ACL[node].Limits}
+		acl, err := s.acl(node)
+		if err != nil {
+			return Plan{}, err
+		}
+		in := intent{limits: acl.Limits}
 		for _, l := range links {
 			if l.Target.Node == node {
-				in.ensure = append(in.ensure, pairOf(l))
+				in.ensure = append(in.ensure, need{source.Node, pairOf(l)})
 			}
 		}
 		p.intents[node] = in
-		np, err := planNode(s.ACL[node].Entries, source.Node, node, in)
+		np, err := planNode(acl.Entries, node, in)
 		if err != nil {
 			return Plan{}, err
 		}
@@ -138,50 +198,129 @@ func PlanLinks(s State, req Request) (Plan, error) {
 	return p, nil
 }
 
-// PlanRemoval plans removing l on s: the binding off the source
-// endpoint's list, then on the target node every target of the
-// operation's shape for l's pair that no remaining binding of the source
-// node needs — dropped only while every pair still bound toward the node
-// stays covered without it, and an entry left without targets deleted
-// rather than written empty (an entry without targets grants the whole
-// node). The grant is dropped whether or not the binding is on the list:
-// removing a link whose binding is absent still drops a grant of the
-// operation's shape for its pair that no remaining binding needs — the
-// [Orphan] [Evaluate] reports — and a removal of a link of which neither
-// stands changes nothing. A same-node link removes the binding only, and
-// s needs no ACL for the node.
-func PlanRemoval(s State, l Link) (Plan, error) {
-	list, ok := s.Bindings[l.Source.Endpoint]
-	if !ok {
-		return Plan{}, fmt.Errorf("%w: no Binding list on node 0x%016X endpoint %d", client.ErrNoList, uint64(l.Source.Node), l.Source.Endpoint)
+// PlanRemoval plans removing the links and the grants of r on s, in one
+// step: every link's binding off the source endpoint's list, then on the
+// target nodes the grants nothing needs any more, judged once against all
+// the bindings that stay.
+//
+// A link's grant is the target of its pair in an entry of the operation's
+// shape, and the endpoint-wide target its binding rested on. It is dropped
+// only when no remaining binding of the source node, on any endpoint, needs
+// it and every pair still bound toward the node stays covered without it.
+// An entry left without targets is deleted rather than written empty: an
+// entry without targets grants the whole node. The grant is dropped whether
+// or not the binding is on the list, so removing a link again after its
+// removal failed half-way finishes it; a removal of what does not stand
+// changes nothing. A same-node link removes the binding only, and s needs no
+// ACL for the node.
+//
+// A link onto a node the controller holds no node of ([NodeState].Unknown)
+// removes the binding only: the node's ACL cannot be looked at, and the plan
+// names it in UnknownTargets.
+//
+// A grant of r.Grants goes without a binding. One a binding rests on is
+// refused ([ErrGrantNeeded]); one whose subject is unknown goes, for nothing
+// can tell its need — the caller decides that with what [Evaluate] says. A
+// grant of another shape than the operation's is not touched, whatever r
+// names.
+//
+// Refused before any write, beside those: links of several source endpoints
+// ([ErrSeveralSources]), a source endpoint without a Binding list
+// (client.ErrNoList), a node s does not know enough of ([ErrNotRead]) — of a
+// subject whose grant would go every Binding list — and a source, or the
+// target of a grant, the controller holds no node of ([ErrUnknownNode]).
+func PlanRemoval(s State, r Removal) (Plan, error) {
+	p := Plan{FromImage: s.FromImage, removal: &Removal{Links: slices.Clone(r.Links), Grants: slices.Clone(r.Grants)}, intents: map[datatype.NodeID]intent{}}
+	after := s
+	if len(r.Links) > 0 {
+		p.Source = r.Links[0].Source
+		for _, l := range r.Links {
+			if l.Source != p.Source {
+				return Plan{}, &Refusal{Node: l.Source.Node, Err: ErrSeveralSources}
+			}
+			p.links = appendLink(p.links, l)
+		}
+		list, err := s.bindings(p.Source)
+		if err != nil {
+			return Plan{}, err
+		}
+		p.Bindings, p.RemovedBindings = removeBindings(list, p.links)
+		after = s.with(p.Source, p.Bindings)
 	}
-	if l.Target.Node == l.Source.Node {
-		p := Plan{Source: l.Source, removal: true, link: l, intents: map[datatype.NodeID]intent{}}
-		p.Bindings, p.RemovedBindings = removeBinding(list, l)
-		return p, nil
+	p.after = after
+	nodes := targetNodes(p.links)
+	for _, g := range r.Grants {
+		if _, err := s.acl(g.Target.Node); err != nil {
+			return Plan{}, err
+		}
+		nodes = appendNode(nodes, g.Target.Node)
 	}
-	acl, ok := s.ACL[l.Target.Node]
-	if !ok {
-		return Plan{}, &Refusal{Node: l.Target.Node, Err: ErrUnknownNode}
-	}
-	p := Plan{Source: l.Source, removal: true, link: l, intents: map[datatype.NodeID]intent{}}
-	p.Bindings, p.RemovedBindings = removeBinding(list, l)
-	after := maps.Clone(s.Bindings)
-	after[l.Source.Endpoint] = p.Bindings
-	keep := neededPairs(after, l.Source.Node, l.Target.Node)
-	in := intent{keep: keep, limits: acl.Limits}
-	if want := pairOf(l); !slices.Contains(keep, want) {
-		in.drop = []pair{want}
-	}
-	p.intents[l.Target.Node] = in
-	np, err := planNode(acl.Entries, l.Source.Node, l.Target.Node, in)
-	if err != nil {
-		return Plan{}, err
-	}
-	if len(np.Removed) > 0 {
-		p.ACL = append(p.ACL, np)
+	slices.Sort(nodes)
+	for _, node := range nodes {
+		if s.Nodes[node].Unknown {
+			p.UnknownTargets = append(p.UnknownTargets, node)
+			continue
+		}
+		np, in, err := planDrop(after, p, node)
+		if err != nil {
+			return Plan{}, err
+		}
+		p.intents[node] = in
+		if len(np.Removed) > 0 {
+			p.ACL = append(p.ACL, np)
+		}
 	}
 	return p, nil
+}
+
+// planDrop plans what the removal p drops on node; s is the state with p's
+// bindings gone.
+func planDrop(s State, p Plan, node datatype.NodeID) (NodePlan, intent, error) {
+	acl, err := s.acl(node)
+	if err != nil {
+		return NodePlan{}, intent{}, err
+	}
+	in := intent{limits: acl.Limits}
+	var subjects []datatype.NodeID
+	for _, l := range p.links {
+		if l.Target.Node == node {
+			subjects = appendNode(subjects, l.Source.Node)
+		}
+	}
+	for _, g := range p.removal.Grants {
+		if g.Target.Node == node {
+			subjects = appendNode(subjects, g.Subject)
+			in.grants = append(in.grants, needOf(g))
+		}
+	}
+	for _, id := range subjects {
+		n, ok := s.Nodes[id]
+		if !ok || (n.Bindings == nil && !n.Unknown) {
+			return NodePlan{}, intent{}, &Refusal{Node: id, Err: ErrNotRead}
+		}
+		in.keep = append(in.keep, neededBy(n.Bindings, id, node)...)
+	}
+	for _, l := range p.links {
+		if l.Target.Node != node {
+			continue
+		}
+		// The pair's own target, then the endpoint-wide one it rested on.
+		for _, pr := range []pair{pairOf(l), {endpoint: l.Target.Endpoint, all: true}} {
+			if n := (need{l.Source.Node, pr}); !slices.Contains(in.keep, n) && !slices.Contains(in.drop, n) {
+				in.drop = append(in.drop, n)
+			}
+		}
+	}
+	np, err := planNode(acl.Entries, node, in)
+	if err != nil {
+		return NodePlan{}, intent{}, err
+	}
+	for _, g := range np.Removed {
+		if len(s.Nodes[g.Subject].UnreadBindings) > 0 {
+			return NodePlan{}, intent{}, &Refusal{Node: g.Subject, Err: ErrNotRead}
+		}
+	}
+	return np, in, nil
 }
 
 func appendLink(links []Link, l Link) []Link {
@@ -206,18 +345,18 @@ func targetNodes(links []Link) []datatype.NodeID {
 	return nodes
 }
 
-// neededPairs are the pairs the source node's unicast bindings toward
-// node need, over every endpoint's list.
-func neededPairs(bindings map[datatype.EndpointNumber][]bindingdef.TargetStruct, source, node datatype.NodeID) []pair {
-	var out []pair
+// neededBy are the needs of the source node's unicast bindings toward node,
+// over every endpoint's list.
+func neededBy(bindings map[datatype.EndpointNumber][]bindingdef.TargetStruct, source, node datatype.NodeID) []need {
+	var out []need
 	for _, ep := range slices.Sorted(maps.Keys(bindings)) {
 		for _, b := range bindings[ep] {
 			l, ok := linkOf(Endpoint{Node: source, Endpoint: ep}, b)
 			if !ok || l.Target.Node != node {
 				continue
 			}
-			if p := pairOf(l); !slices.Contains(out, p) {
-				out = append(out, p)
+			if n := (need{source, pairOf(l)}); !slices.Contains(out, n) {
+				out = append(out, n)
 			}
 		}
 	}
@@ -274,11 +413,10 @@ func ensureBindings(list []bindingdef.TargetStruct, links []Link) (out, added []
 	return out, added
 }
 
-// removeBinding is list without l's binding.
-func removeBinding(list []bindingdef.TargetStruct, l Link) (out, removed []bindingdef.TargetStruct) {
-	b := bindingOf(l)
+// removeBindings is list without the bindings of links.
+func removeBindings(list []bindingdef.TargetStruct, links []Link) (out, removed []bindingdef.TargetStruct) {
 	for _, have := range list {
-		if sameBinding(have, b) {
+		if slices.ContainsFunc(links, func(l Link) bool { return sameBinding(have, bindingOf(l)) }) {
 			removed = append(removed, have)
 			continue
 		}
@@ -287,25 +425,31 @@ func removeBinding(list []bindingdef.TargetStruct, l Link) (out, removed []bindi
 	return out, removed
 }
 
-// editable reports an entry of the operation's shape for source: Operate,
-// CASE, source the one subject, no AuxiliaryType, and at least one target,
-// each with an endpoint and without a device type.
+// editable reports an entry of the operation's shape for source.
 func editable(e acldef.AccessControlEntryStruct, source datatype.NodeID) bool {
+	subject, ok := subjectOf(e)
+	return ok && subject == source
+}
+
+// subjectOf is the subject of an entry of the operation's shape: Operate,
+// CASE, one node the only subject, no AuxiliaryType, and at least one
+// target, each with an endpoint and without a device type. False is an entry
+// of another shape, one whose subject is no node id (a CASE Authenticated
+// Tag) included.
+func subjectOf(e acldef.AccessControlEntryStruct) (datatype.NodeID, bool) {
 	if e.Privilege != acldef.AccessControlEntryPrivilegeOperate || e.AuthMode != acldef.AccessControlEntryAuthModeCase || e.AuxiliaryType != nil {
-		return false
+		return 0, false
 	}
-	if e.Subjects.Null || len(e.Subjects.Value) != 1 || e.Subjects.Value[0] != uint64(source) {
-		return false
-	}
-	if e.Targets.Null || len(e.Targets.Value) == 0 {
-		return false
+	if e.Subjects.Null || len(e.Subjects.Value) != 1 || e.Targets.Null || len(e.Targets.Value) == 0 {
+		return 0, false
 	}
 	for _, t := range e.Targets.Value {
 		if t.Endpoint.Null || !t.DeviceType.Null {
-			return false
+			return 0, false
 		}
 	}
-	return true
+	id := datatype.NodeID(e.Subjects.Value[0])
+	return id, id.IsOperational()
 }
 
 // contractEntry is e as the covering rule reads it: a null or empty
@@ -375,33 +519,36 @@ func covered(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, 
 
 // planNode applies in to one node's entries: the new list and its diff,
 // or the refusal.
-func planNode(entries []acldef.AccessControlEntryStruct, source, node datatype.NodeID, in intent) (NodePlan, error) {
+func planNode(entries []acldef.AccessControlEntryStruct, node datatype.NodeID, in intent) (NodePlan, error) {
 	np := NodePlan{Node: node}
 	if len(in.ensure) > 0 {
-		out, added, err := ensureGrants(entries, source, node, in.ensure, in.limits)
+		out, added, err := ensureGrants(entries, node, in.ensure, in.limits)
 		if err != nil {
 			return NodePlan{}, err
 		}
 		np.Entries = out
-		for _, p := range added {
-			np.Added = append(np.Added, p.grant(source, node))
+		for _, n := range added {
+			np.Added = append(np.Added, n.on(node))
 		}
 		return np, nil
 	}
-	out, removed := dropGrants(entries, source, in.drop, in.keep)
+	out, removed, err := dropGrants(entries, node, in)
+	if err != nil {
+		return NodePlan{}, err
+	}
 	np.Entries = out
-	for _, p := range removed {
-		np.Removed = append(np.Removed, p.grant(source, node))
+	for _, n := range removed {
+		np.Removed = append(np.Removed, n.on(node))
 	}
 	return np, nil
 }
 
-// ensureGrants adds a target for every pair of want that entries do not
-// cover: into the first entry of the operation's shape for source with
+// ensureGrants adds a target for every need of want that entries do not
+// cover: into the first entry of the operation's shape for the subject with
 // room for targets, else into a new one.
-func ensureGrants(entries []acldef.AccessControlEntryStruct, source, node datatype.NodeID, want []pair, limits Limits) (out []acldef.AccessControlEntryStruct, added []pair, err error) {
+func ensureGrants(entries []acldef.AccessControlEntryStruct, node datatype.NodeID, want []need, limits Limits) (out []acldef.AccessControlEntryStruct, added []need, err error) {
 	for _, p := range want {
-		if !covered(entries, source, p) && !slices.Contains(added, p) {
+		if !covered(entries, p.subject, p.pair) && !slices.Contains(added, p) {
 			added = append(added, p)
 		}
 	}
@@ -416,7 +563,7 @@ func ensureGrants(entries []acldef.AccessControlEntryStruct, source, node dataty
 	for _, p := range added {
 		placed := false
 		for i := range out {
-			if editable(out[i], source) && len(out[i].Targets.Value) < room {
+			if editable(out[i], p.subject) && len(out[i].Targets.Value) < room {
 				out[i].Targets = spec.ValueOf(append(slices.Clone(out[i].Targets.Value), p.target()))
 				placed = true
 				break
@@ -425,7 +572,7 @@ func ensureGrants(entries []acldef.AccessControlEntryStruct, source, node dataty
 		if !placed {
 			out = append(out, acldef.AccessControlEntryStruct{
 				Privilege: acldef.AccessControlEntryPrivilegeOperate, AuthMode: acldef.AccessControlEntryAuthModeCase,
-				Subjects: spec.ValueOf([]uint64{uint64(source)}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{p.target()}),
+				Subjects: spec.ValueOf([]uint64{uint64(p.subject)}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{p.target()}),
 			})
 		}
 	}
@@ -435,32 +582,66 @@ func ensureGrants(entries []acldef.AccessControlEntryStruct, source, node dataty
 	return out, added, nil
 }
 
-// dropGrants removes, from the entries of the operation's shape for
-// source, the targets exactly of each pair of drop, as long as no pair of
-// keep covered before the drop is left uncovered by it; an entry left
-// without targets is deleted.
-func dropGrants(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, drop, keep []pair) (out []acldef.AccessControlEntryStruct, removed []pair) {
+// dropGrants removes the targets of in.drop and in.grants from the entries
+// of the operation's shape for their subjects, as long as none of in.keep
+// covered before is left uncovered by it; an entry left without targets is
+// deleted. One of in.grants that is needed is a refusal.
+func dropGrants(entries []acldef.AccessControlEntryStruct, node datatype.NodeID, in intent) (out []acldef.AccessControlEntryStruct, removed []need, err error) {
 	out = entries
-	for _, p := range drop {
-		candidate, changed := withoutTarget(out, source, p)
-		if !changed {
-			continue
-		}
-		if keepsCovered(out, candidate, source, keep) {
-			out = candidate
-			removed = append(removed, p)
+	for i, n := range slices.Concat(in.drop, in.grants) {
+		switch rest, d := dropOne(out, n, in.keep); {
+		case d == dropDone:
+			out = rest
+			removed = append(removed, n)
+		case d == dropNeeded && i >= len(in.drop):
+			return nil, nil, &Refusal{Node: node, Err: ErrGrantNeeded}
 		}
 	}
-	return out, removed
+	return out, removed, nil
 }
 
-// keepsCovered reports whether every pair of keep covered on before is
-// still covered on after, the check a drop of a grant must pass. A pair
+// dropResult is what became of one grant to drop.
+type dropResult uint8
+
+const (
+	dropAbsent dropResult = iota // no entry of the operation's shape has it
+	dropNeeded                   // one of keep works through it
+	dropDone
+)
+
+// dropOne is entries without the target of n in the entries of the
+// operation's shape for its subject, unless one of keep needs it.
+func dropOne(entries []acldef.AccessControlEntryStruct, n need, keep []need) ([]acldef.AccessControlEntryStruct, dropResult) {
+	rest, changed := withoutTarget(entries, n.subject, n.pair)
+	switch {
+	case !changed:
+		return entries, dropAbsent
+	case slices.Contains(keep, n) || worksThrough(entries, n, keep) || !keepsCovered(entries, rest, keep):
+		return entries, dropNeeded
+	}
+	return rest, dropDone
+}
+
+// worksThrough reports a binding without a cluster in keep that no
+// endpoint-wide grant covers: it reaches the clusters granted one by one, n
+// among them.
+func worksThrough(entries []acldef.AccessControlEntryStruct, n need, keep []need) bool {
+	if n.all {
+		return false
+	}
+	wide := need{n.subject, pair{endpoint: n.endpoint, all: true}}
+	return slices.Contains(keep, wide) && !covered(entries, wide.subject, wide.pair)
+}
+
+// keepsCovered reports whether every need of keep covered on before is
+// still covered on after, the check a drop of a grant must pass. One
 // already uncovered on before blocks nothing: no drop can take from it a
 // grant it does not have, and refusing for it would keep every grant the
 // drop was meant to withdraw.
-func keepsCovered(before, after []acldef.AccessControlEntryStruct, source datatype.NodeID, keep []pair) bool {
-	return !slices.ContainsFunc(keep, func(k pair) bool { return covered(before, source, k) && !covered(after, source, k) })
+func keepsCovered(before, after []acldef.AccessControlEntryStruct, keep []need) bool {
+	return !slices.ContainsFunc(keep, func(k need) bool {
+		return covered(before, k.subject, k.pair) && !covered(after, k.subject, k.pair)
+	})
 }
 
 // withoutTarget is entries with p's target taken out of every entry of

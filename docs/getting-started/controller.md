@@ -1270,13 +1270,14 @@ line. The commissioner provisions the dataset as bytes
 
 `Controller.Links()` is the link operation (`controller/link`): a unicast
 Binding on a source endpoint together with the Operate grant on the target
-node it needs. `Read` reads the source's Binding lists and the targets'
-ACLs with their limits, `link.PlanLinks` and `link.PlanRemoval` plan without
-touching the network, `link.Evaluate` reports each link covered, missing or
-orphaned, and `Apply` and `Remove` write the grants before the Binding (the
-reverse on removal), rolling back a failed Binding write. The
-[linking guide](../guides/linking.md) describes the rules; `bind` in the
-reference controller uses it.
+node it needs. `Read` reads the nodes' Binding lists and ACLs with their
+limits, `Image` takes them from the controller's images without a request;
+`link.PlanLinks` and `link.PlanRemoval` plan without touching the network,
+`link.Evaluate` reports each link and each grant nothing needs, and `Apply`
+and `Remove` write the grants before the Binding (the reverse on removal),
+rolling back a failed Binding write. The
+[linking guide](../guides/linking.md) describes the rules; `bind`, `unbind`
+and `links` in the reference controller use it.
 
 ### Diagnostics
 

@@ -94,6 +94,9 @@ func TestArguments(t *testing.T) {
 		{[]string{"group", "send", "1", "OnOff"}, "<Cluster>/<Command>"},
 		{[]string{"bind", "1", "1"}, "usage: bind"},
 		{[]string{"bind", "1", "x", "--group", "1"}, `endpoint "x"`},
+		{[]string{"unbind", "1", "1"}, "usage: unbind"},
+		{[]string{"unbind", "1", "x", "--to", "1/1"}, `endpoint "x"`},
+		{[]string{"links", "1"}, "usage: links"},
 		{[]string{"ota"}, "usage: ota"},
 		{[]string{"ota", "serve"}, "usage: ota"},
 		{[]string{"ota", "serve", "--image", db + ".missing"}, "no such file"},
@@ -124,6 +127,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"unpair", "0x99"}, "unknown node"},
 		{[]string{"unpair", "peer9"}, "unknown node"},
 		{[]string{"bind", "1", "1", "--group", "5"}, "unknown node"},
+		{[]string{"unbind", "1", "1", "--to", "1/1"}, "unknown node"},
 	} {
 		err := run(append([]string{"--db", db, "--listen", "127.0.0.1:0"}, tc.args...), strings.NewReader(""), &bytes.Buffer{})
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

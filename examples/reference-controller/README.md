@@ -174,6 +174,22 @@ its error on stderr.
   reference-controller bind 0x4322 1 --to 0x4321/1/OnOff
   ```
 
+- `unbind <node> <ep> --to <node>/<ep>[/<Cluster>]` — removes the Binding
+  entry and the grant on the target that nothing needs any more. The target
+  may be a node that is not paired any more: its Binding entry goes alone.
+
+  ```sh
+  reference-controller unbind 0x4322 1 --to 0x4321/1/OnOff
+  ```
+
+- `links [--cached]` — lists the Binding entries of every paired node, each
+  with whether its target grants it, and the grants nothing needs. `--cached`
+  lists what the controller has stored, without a word to the nodes.
+
+  ```sh
+  reference-controller links
+  ```
+
 - `ota serve --image <file> [--version N] [--vendor N] [--product N] [--announce <node>] [--once] [--yes]`
   — serves the image through the controller's OTA push
   (`controller.Config.OTA`): the image goes into the update manager's store
@@ -278,7 +294,7 @@ its OTA push (`controller.Config.OTA`): the provider sits at
 `controller.OTAProviderEndpoint` of the controller's own endpoint tree, the
 controller advertises its operational record on DNS-SD while the command
 runs, and `group send` goes through `Controller.Groups()`. `pair`, `read`,
-`write`, `invoke`, `subscribe`, `events`, `bind` and `unpair` open the
+`write`, `invoke`, `subscribe`, `events`, `bind`, `unbind`, `links` and `unpair` open the
 controller without the OTA push.
 
 Until v0.18.0 the tool ran a second node for both, commissioned into its

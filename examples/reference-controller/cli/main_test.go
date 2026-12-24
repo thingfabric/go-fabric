@@ -460,6 +460,25 @@ func TestReferenceController(t *testing.T) {
 		t.Fatalf("switch Binding %+v", entries)
 	}
 
+	// The links of the switch, from the node; then the first is removed, and
+	// a node that is not paired is no obstacle to removing what names it.
+	toPlug := fmt.Sprintf("%s/%d/OnOff", nid, h.plugEP)
+	if out := tl.run("links"); !strings.Contains(out, "local ") || !strings.Contains(out, fmt.Sprintf("-> node 17185 endpoint %d OnOff", h.plugEP)) || !strings.Contains(out, "skipped ") {
+		t.Fatalf("links:\n%s", out)
+	}
+	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", toPlug); !strings.Contains(out, "removed: binding true, 0 grant(s) on 0 node(s)") {
+		t.Fatalf("unbind:\n%s", out)
+	}
+	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", "0x99/1"); !strings.Contains(out, "no such link") || !strings.Contains(out, "node 153 is not paired") {
+		t.Fatalf("unbind of a link onto a node not paired:\n%s", out)
+	}
+	if entries := h.sw.Binding().Host().Entries(); len(entries) != 1 || entries[0].Group == nil {
+		t.Fatalf("switch Binding after unbind %+v, want the group's alone", entries)
+	}
+	if out := tl.run("links", "--cached"); strings.Contains(out, "covered") {
+		t.Fatalf("links --cached:\n%s", out)
+	}
+
 	if out := tl.run("unpair", nid); !strings.Contains(out, "unpaired node 17185") {
 		t.Fatalf("unpair:\n%s", out)
 	}

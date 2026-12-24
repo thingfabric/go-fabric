@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
@@ -89,43 +88,27 @@ func cmdBind(e *env, args []string) error {
 		if groupArg != "" {
 			return bindGroup(ctx, e, s, src, datatype.EndpointNumber(srcEP), groupArg)
 		}
-		parts := strings.Split(to, "/")
-		if len(parts) < 2 || len(parts) > 3 {
-			return fmt.Errorf("--to %q: want <node>/<endpoint>[/<Cluster>]", to)
-		}
-		_, dstID, err := s.node(parts[0])
+		target, err := s.linkTarget(to)
 		if err != nil {
 			return err
 		}
-		dstRaw, err := parseU16(parts[1])
-		dstEP := datatype.EndpointNumber(dstRaw)
-		if err != nil {
-			return fmt.Errorf("--to endpoint %q", parts[1])
-		}
-		// Without a cluster the binding names none and the grant is
-		// endpoint-wide (link.Target.AllClusters).
-		target := link.Target{Endpoint: link.Endpoint{Node: dstID, Endpoint: dstEP}, AllClusters: true}
-		if len(parts) == 3 {
-			cid, _, err := lookupCluster(parts[2])
-			if err != nil {
-				return err
-			}
-			target.Clusters, target.AllClusters = []datatype.ClusterID{cid}, false
+		if _, _, err := s.node(nodeArg(target.Node)); err != nil {
+			return err
 		}
 		source := link.Endpoint{Node: srcID, Endpoint: datatype.EndpointNumber(srcEP)}
-		links := s.ctl.Links()
-		st, err := links.Read(ctx, source, dstID)
+		links, req := s.ctl.Links(), link.Request{Source: source, Targets: []link.Target{target}}
+		st, err := links.Read(ctx, req.Query(), e.linkStep)
 		if err != nil {
 			return err
 		}
-		plan, err := link.PlanLinks(st, link.Request{Source: source, Targets: []link.Target{target}})
+		plan, err := link.PlanLinks(st, req)
 		if err != nil {
 			return err
 		}
-		if _, err := links.Apply(ctx, plan, nil); err != nil {
+		if _, err := links.Apply(ctx, plan, e.linkStep); err != nil {
 			return err
 		}
-		e.printf("bound node %d endpoint %d to node %d endpoint %d\n", srcID, srcEP, dstID, dstEP)
+		e.printf("bound node %d endpoint %d to node %d endpoint %d\n", srcID, srcEP, target.Node, target.Endpoint.Endpoint)
 		return nil
 	})
 }
