@@ -32,3 +32,13 @@ func RollbackContext(ctx context.Context, o *Operator) (context.Context, context
 func OfFabric[T any](list []T, own datatype.FabricIndex, index func(T) datatype.FabricIndex) ([]T, bool) {
 	return ofFabric(list, own, index)
 }
+
+// Users is how many operations have node or wait for it.
+func Users(o *Operator, node datatype.NodeID) int {
+	o.locks.mu.Lock()
+	defer o.locks.mu.Unlock()
+	if k := o.locks.held[node]; k != nil {
+		return k.users
+	}
+	return 0
+}

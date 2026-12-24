@@ -40,9 +40,9 @@ touch no network, so a UI can show the plan before anything is written.
 `link.MatchClusters(clients, servers)` takes the source endpoint's Descriptor
 ClientList and the target endpoint's ServerList and returns the clusters both
 have. `Proposed` marks those a link should name unless the user says
-otherwise: classified as application cluster by the schema, with clients that
-take their peers from Bindings (`schema.ClusterClassification`,
-`schema.ClusterBindable`). A dimmer switch and a dimmable light so propose
+otherwise: the application clusters (`schema.ClusterClassification`) that the
+schema does not mark as never directed by a Binding (`schema.ClusterBindable`,
+a mark of matter.js's own). A dimmer switch and a dimmable light so propose
 OnOff and LevelControl, and ScenesManagement when the switch is a client of
 it, but not Identify or Groups. It is the test matter.js makes of a client
 cluster to tell whether its endpoint needs a Binding server
@@ -157,18 +157,28 @@ a target that covers the link already, and the source's list when the binding
 stands (a repair). For a removal they are the targets' ACLs and every Binding
 list of the grants' subjects, and the whole removal is planned again on them.
 A difference is `link.ErrStalePlan` in an `ApplyError` at `link.StageCheck`:
-nothing was written. What changes after that look is met by the write's own
-recompute, except one thing: a binding that someone adds on another endpoint
-of the source in the moment before its grant is dropped does not keep the
-grant; `Evaluate` reports it `Missing`.
+nothing was written. A removal looks at the source's lists once more right
+after its Binding write, which may have waited long for a sleeping source: a
+grant something needs by then stays, and the apply ends with `ErrStalePlan` at
+`link.StageACL`, the Binding written.
+
+One `Operator`, so one controller, runs one `Apply` or `Remove` at a time on a
+node: another that shares a source, a target or a grant's subject with it
+waits until it has ended, or until its own context does. Nothing orders two
+controllers of a fabric. What one of them changes in the list the other
+writes is met by the recompute and the DataVersion; a binding it adds on the
+source after the last look, and before its grant goes, is left without a
+grant, and `Evaluate` reports it `Missing`. A grant too many is never written.
 
 A Binding list goes as an empty list and one append per entry, in one
 WriteRequest but not as one transaction, so a failed Binding write can leave
 the source's list shorter than before. When the Binding write fails after it
 went out, `Apply` reads the source's list again and, when it differs from
-the list before the write, writes that list back. It then withdraws the
+the list before the write, writes that list back, with the entries another
+client added since. It then withdraws the
 grants it added — exactly its own diff, each only while its entry still has
-the operation's shape. The rollback runs without the caller's cancellation,
+the operation's shape, and not one that a binding of someone else on that
+list needs (`link.ErrGrantNeeded` in its outcome). The rollback runs without the caller's cancellation,
 bounded by `link.Config.RollbackTimeout`. The withdrawal runs also when the
 Binding's outcome is `partial` or `unknown`, so a binding that did land may
 be left without its grant; `Evaluate` reports it `Missing`. ACL entries carry
@@ -176,7 +186,9 @@ no owner: a target of exactly a withdrawn grant's pair, in an entry of the
 operation's shape, that another administrator writes between the apply's
 ACL write and its withdrawal is withdrawn too. The `*link.ApplyError` names the
 stage and node that failed, the Binding's outcome (`unchanged`, `restored`,
-`partial`, `unknown`) and, per grant, whether it still stands. A retry is one
+`partial`, `unknown`) and, per grant, whether it still stands. After a
+removal's ACL write that failed on the way, the node is looked at again for
+that; when it cannot be, the grant's `Err` is `link.ErrNotConfirmed`. A retry is one
 more `Read`, `PlanLinks` and `Apply`.
 
 ## Sleeping nodes
@@ -218,7 +230,11 @@ that failed half-way is finished by asking for it again. A link onto the
 source's own node removes the binding only.
 
 A link onto a node the controller does not hold loses its binding. The node's
-ACL cannot be looked at; the plan names the node in `UnknownTargets`.
+ACL cannot be looked at; the plan and the `Result` name the node in
+`UnknownTargets`. `Result.Removed` are the grants that went.
+
+A binding without a cluster whose target grants only single clusters works
+through those: they stay while it stands, and are no `Orphan`.
 
 `Removal.Grants` are grants without a binding, as `Evaluate` finds them. One a
 binding still rests on is refused (`link.ErrGrantNeeded`), one whose subject's

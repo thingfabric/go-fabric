@@ -466,10 +466,10 @@ func TestReferenceController(t *testing.T) {
 	if out := tl.run("links"); !strings.Contains(out, "local ") || !strings.Contains(out, fmt.Sprintf("-> node 17185 endpoint %d OnOff", h.plugEP)) || !strings.Contains(out, "skipped ") {
 		t.Fatalf("links:\n%s", out)
 	}
-	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", toPlug); !strings.Contains(out, "removed: binding true, grants on 0 node(s)") {
+	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", toPlug); !strings.Contains(out, "removed: binding true, 0 grant(s) on 0 node(s)") {
 		t.Fatalf("unbind:\n%s", out)
 	}
-	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", "0x99/1"); !strings.Contains(out, "no such link") {
+	if out := tl.run("unbind", nid, strconv.Itoa(int(h.swEP)), "--to", "0x99/1"); !strings.Contains(out, "no such link") || !strings.Contains(out, "node 153 is not paired") {
 		t.Fatalf("unbind of a link onto a node not paired:\n%s", out)
 	}
 	if entries := h.sw.Binding().Host().Entries(); len(entries) != 1 || entries[0].Group == nil {

@@ -103,11 +103,11 @@ func TestRemoveSeveralLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []link.StepKind{link.StepRead, link.StepRead, link.StepWriteBinding, link.StepWriteACL}; !reflect.DeepEqual(rec.kinds(), want) {
+	if want := []link.StepKind{link.StepRead, link.StepRead, link.StepWriteBinding, link.StepRead, link.StepWriteACL}; !reflect.DeepEqual(rec.kinds(), want) {
 		t.Errorf("steps %v, want %v", rec.kinds(), want)
 	}
-	if !res.Binding || !reflect.DeepEqual(res.ACL, []datatype.NodeID{s.ltID}) {
-		t.Errorf("result %+v, want both lists written", res)
+	if !res.Binding || !reflect.DeepEqual(res.ACL, []datatype.NodeID{s.ltID}) || len(res.Removed) != 3 {
+		t.Errorf("result %+v, want both lists written, three grants removed", res)
 	}
 	if after := s.read(t); !reflect.DeepEqual(after, before) {
 		t.Errorf("after the removal\n%+v\nwant\n%+v", after, before)
@@ -151,8 +151,15 @@ func TestRemoveWhatLeftTheFabric(t *testing.T) {
 	}
 	delete(s.nodes, gone)
 
-	if _, err := s.op.Apply(s.ctx, p, nil); err != nil {
+	res, err := s.op.Apply(s.ctx, p, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.UnknownTargets, []datatype.NodeID{gone}) || !reflect.DeepEqual(res.Removed, []link.Grant{f[1].Grant}) {
+		t.Errorf("result %+v, want the target that could not be looked at and the grant removed", res)
+	}
+	if res, err := s.op.Remove(s.ctx, link.Removal{Links: []link.Link{f[0].Link}}, nil); err != nil || !reflect.DeepEqual(res.UnknownTargets, []datatype.NodeID{gone}) {
+		t.Errorf("the removal again: %+v %v, want the target still named", res, err)
 	}
 	if after := s.read(t); !reflect.DeepEqual(after, before) {
 		t.Errorf("after the removal\n%+v\nwant\n%+v", after, before)

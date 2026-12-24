@@ -21,7 +21,9 @@ import (
 //
 // Then the grants, by ascending target node, in list order: each target of
 // an entry of the operation's shape that no binding of its subject, on any
-// endpoint, needs and whose drop leaves every needed pair covered. It is an
+// endpoint, needs and whose drop leaves every needed pair covered. A binding
+// without a cluster that is [Missing] its endpoint-wide grant needs the
+// targets of single clusters on that endpoint, which it works through. It is an
 // [Orphan] when s knows all the subject's Binding lists, a node without one
 // included, [SubjectUnknown] for a subject the controller holds no node of,
 // else [SubjectUnread]. A grant of another shape still covers, and is never
@@ -88,12 +90,12 @@ func appendUnneeded(out []Finding, s State, node datatype.NodeID, acl NodeACL) [
 			if !t.Cluster.Null {
 				n.cluster = t.Cluster.Value
 			}
-			if slices.Contains(keep, n) || slices.Contains(seen, n) {
+			if slices.Contains(seen, n) {
 				continue
 			}
 			seen = append(seen, n)
-			if candidate, _ := withoutTarget(acl.Entries, subject, n.pair); !keepsCovered(acl.Entries, candidate, keep) {
-				continue // a needed pair rests on it
+			if _, d := dropOne(acl.Entries, n, keep); d != dropDone {
+				continue // a binding works through it
 			}
 			out = append(out, Finding{Kind: kind, Grant: n.on(node)})
 		}

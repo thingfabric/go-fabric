@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13046,
+  "entry_points": 13053,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30148,
-    "reachable": 22890,
-    "whitelisted": 7242,
+    "total_exported": 30150,
+    "reachable": 22891,
+    "whitelisted": 7243,
     "unreachable": 16
   },
   "by_package": [
@@ -31376,6 +31376,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
       "line": 22
+    },
+    {
+      "package": "controller/link",
+      "identifier": "Users",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 37
     },
     {
       "package": "controller/softwareupdate",

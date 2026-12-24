@@ -101,11 +101,14 @@ func cmdUnbind(e *env, args []string) error {
 		if err != nil {
 			return err
 		}
+		for _, id := range res.UnknownTargets {
+			e.printf("node %d is not paired: a grant for node %d may still stand on it\n", id, src)
+		}
 		if !res.Binding && len(res.ACL) == 0 {
 			e.printf("no such link\n")
 			return nil
 		}
-		e.printf("removed: binding %v, grants on %d node(s)\n", res.Binding, len(res.ACL))
+		e.printf("removed: binding %v, %d grant(s) on %d node(s)\n", res.Binding, len(res.Removed), len(res.ACL))
 		return nil
 	})
 }

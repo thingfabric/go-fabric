@@ -247,6 +247,7 @@ func PlanRemoval(s State, r Removal) (Plan, error) {
 		p.Bindings, p.RemovedBindings = removeBindings(list, p.links)
 		after = s.with(p.Source, p.Bindings)
 	}
+	p.after = after
 	nodes := targetNodes(p.links)
 	for _, g := range r.Grants {
 		if _, err := s.acl(g.Target.Node); err != nil {
@@ -587,24 +588,49 @@ func ensureGrants(entries []acldef.AccessControlEntryStruct, node datatype.NodeI
 // deleted. One of in.grants that is needed is a refusal.
 func dropGrants(entries []acldef.AccessControlEntryStruct, node datatype.NodeID, in intent) (out []acldef.AccessControlEntryStruct, removed []need, err error) {
 	out = entries
-	for _, n := range in.drop {
-		if candidate, changed := withoutTarget(out, n.subject, n.pair); changed && keepsCovered(out, candidate, in.keep) {
-			out = candidate
+	for i, n := range slices.Concat(in.drop, in.grants) {
+		switch rest, d := dropOne(out, n, in.keep); {
+		case d == dropDone:
+			out = rest
 			removed = append(removed, n)
-		}
-	}
-	for _, n := range in.grants {
-		candidate, changed := withoutTarget(out, n.subject, n.pair)
-		if !changed {
-			continue
-		}
-		if slices.Contains(in.keep, n) || !keepsCovered(out, candidate, in.keep) {
+		case d == dropNeeded && i >= len(in.drop):
 			return nil, nil, &Refusal{Node: node, Err: ErrGrantNeeded}
 		}
-		out = candidate
-		removed = append(removed, n)
 	}
 	return out, removed, nil
+}
+
+// dropResult is what became of one grant to drop.
+type dropResult uint8
+
+const (
+	dropAbsent dropResult = iota // no entry of the operation's shape has it
+	dropNeeded                   // one of keep works through it
+	dropDone
+)
+
+// dropOne is entries without the target of n in the entries of the
+// operation's shape for its subject, unless one of keep needs it.
+func dropOne(entries []acldef.AccessControlEntryStruct, n need, keep []need) ([]acldef.AccessControlEntryStruct, dropResult) {
+	rest, changed := withoutTarget(entries, n.subject, n.pair)
+	switch {
+	case !changed:
+		return entries, dropAbsent
+	case slices.Contains(keep, n) || worksThrough(entries, n, keep) || !keepsCovered(entries, rest, keep):
+		return entries, dropNeeded
+	}
+	return rest, dropDone
+}
+
+// worksThrough reports a binding without a cluster in keep that no
+// endpoint-wide grant covers: it reaches the clusters granted one by one, n
+// among them.
+func worksThrough(entries []acldef.AccessControlEntryStruct, n need, keep []need) bool {
+	if n.all {
+		return false
+	}
+	wide := need{n.subject, pair{endpoint: n.endpoint, all: true}}
+	return slices.Contains(keep, wide) && !covered(entries, wide.subject, wide.pair)
 }
 
 // keepsCovered reports whether every need of keep covered on before is

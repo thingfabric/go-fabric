@@ -80,6 +80,8 @@ func (r Removal) Query() Query {
 	return q
 }
 
+func (q Query) nodes() []datatype.NodeID { return slices.Concat(q.Bindings, q.ACLs) }
+
 func appendNode(nodes []datatype.NodeID, id datatype.NodeID) []datatype.NodeID {
 	if slices.Contains(nodes, id) {
 		return nodes
@@ -176,6 +178,7 @@ type Plan struct {
 	// grant stands on such a node could not be looked at.
 	UnknownTargets []datatype.NodeID
 
+	after   State                      // of a removal: the state with its bindings gone
 	removal *Removal                   // what a removal was asked for; nil for a creation
 	links   []Link                     // every link asked for, or removed
 	intents map[datatype.NodeID]intent // per target node, what its ACL write recomputes
@@ -194,6 +197,14 @@ type NodePlan struct {
 // stands, or none it was asked to remove does.
 func (p Plan) Empty() bool {
 	return len(p.AddedBindings) == 0 && len(p.RemovedBindings) == 0 && len(p.ACL) == 0
+}
+
+// nodes are the nodes p reads or writes.
+func (p Plan) nodes() []datatype.NodeID {
+	if p.Removal() {
+		return p.removal.Query().nodes()
+	}
+	return append(targetNodes(p.links), p.Source.Node)
 }
 
 // Removal reports a plan of [PlanRemoval].

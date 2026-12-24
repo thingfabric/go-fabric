@@ -51,6 +51,10 @@ var (
 	// ErrGrantNeeded is a [Removal] of a grant a binding still rests on:
 	// remove its link instead.
 	ErrGrantNeeded = errors.New("link: a binding needs the grant")
+	// ErrNotConfirmed marks the Err of a [GrantOutcome]: the write that takes
+	// the grant away went out without an answer, and the node could not be
+	// looked at afterwards. The grant may be gone.
+	ErrNotConfirmed = errors.New("link: not confirmed")
 )
 
 // Refusal is a plan the planner refused: Err is the sentinel, Node the
@@ -103,14 +107,15 @@ type BindingOutcome uint8
 
 // The outcomes of the source's Binding list.
 const (
-	// BindingUnchanged: the list is as it was before the apply — it was
-	// not written, or a re-read found it unchanged.
+	// BindingUnchanged: the apply changed nothing on the list — it was not
+	// written, or a re-read found every earlier entry and none of the plan's.
 	BindingUnchanged BindingOutcome = iota + 1
 	// BindingWritten: the list was written as planned (a removal whose
 	// ACL write failed afterwards).
 	BindingWritten
 	// BindingRestored: the failed write had changed the list, and the
-	// list as it was before was written back.
+	// list as it was before was written back, with the entries another client
+	// added since.
 	BindingRestored
 	// BindingPartial: the failed write changed the list and writing the
 	// earlier list back failed too; it is neither.
@@ -138,8 +143,11 @@ func (o BindingOutcome) String() string {
 // GrantOutcome is one grant of the plan after a failed apply: for a
 // creation a grant the apply wrote, Stands false once it was withdrawn —
 // a write refused before it went out wrote nothing and is not listed; for
-// a removal a grant it was to remove and did not, Stands true. Err is the
-// withdrawal's failure, if any.
+// a removal a grant it was to remove, Stands false when its write failed and
+// the node, looked at again, does not have the grant any more. Err is why it
+// stands: the failure of its removal or withdrawal, [ErrNotConfirmed] when
+// nothing tells whether it does, or [ErrGrantNeeded] for a grant left to a
+// binding someone else wrote meanwhile.
 type GrantOutcome struct {
 	Grant  Grant
 	Stands bool

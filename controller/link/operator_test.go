@@ -38,6 +38,7 @@ type linkSite struct {
 	swID, ltID    datatype.NodeID
 	lt2ID         datatype.NodeID
 	swEP, ltEP    datatype.EndpointNumber
+	sw2EP         datatype.EndpointNumber // the switch node's second switch
 	lt2EP         datatype.EndpointNumber
 	source, light link.Endpoint
 	light2        link.Endpoint
@@ -61,12 +62,16 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sw2, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch2"), Name: "switch2"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	lt, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	swDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{sw}})
+	swDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{sw, sw2}})
 	// A discriminator of its own, so the light's discovery does not find
 	// the switch.
 	ltDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 1 }})
@@ -82,6 +87,7 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	ltAddr, _ := s.lt.PeerAddress()
 	s.swID, s.ltID = swAddr.NodeID, ltAddr.NodeID
 	s.swEP, _ = sw.EndpointNumber()
+	s.sw2EP, _ = sw2.EndpointNumber()
 	s.ltEP, _ = lt.EndpointNumber()
 	s.source = link.Endpoint{Node: s.swID, Endpoint: s.swEP}
 	s.light = link.Endpoint{Node: s.ltID, Endpoint: s.ltEP}
@@ -137,7 +143,12 @@ func (s *linkSite) plan(t *testing.T, req link.Request) link.Plan {
 // setBindings writes the switch's Binding list as the test needs it.
 func (s *linkSite) setBindings(t *testing.T, list []bindingdef.TargetStruct) {
 	t.Helper()
-	path := client.AttributeAt(s.swEP, bindingdef.ClusterID, bindingdef.AttrBinding)
+	s.setBindingsOn(t, s.swEP, list)
+}
+
+func (s *linkSite) setBindingsOn(t *testing.T, ep datatype.EndpointNumber, list []bindingdef.TargetStruct) {
+	t.Helper()
+	path := client.AttributeAt(ep, bindingdef.ClusterID, bindingdef.AttrBinding)
 	if err := client.UpdateFabricScopedList(s.ctx, s.sw, path, func([]bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) { return list, nil }); err != nil {
 		t.Fatal(err)
 	}

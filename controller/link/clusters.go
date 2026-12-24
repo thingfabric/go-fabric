@@ -24,8 +24,9 @@ type ClusterMatch struct {
 // ClientList, servers the target's ServerList. None is an endpoint pair a
 // link does nothing for.
 //
-// Proposed are the application clusters whose clients take their peers from
-// Bindings, so neither Identify nor Groups, which nearly every endpoint has.
+// Proposed are the application clusters the schema does not mark as never
+// directed by a Binding, so neither Identify nor Groups, which are of another
+// class. The mark is matter.js's own (schema.ClusterBindable).
 // matter.js asks the same of a client cluster to tell whether its endpoint
 // needs a Binding server (hasBindableApplicationClient,
 // packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139 at
