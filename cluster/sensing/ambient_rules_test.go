@@ -24,10 +24,10 @@ import (
 
 // TestAmbientContextConfigRefusals: no detection feature
 // (kHumanActivity and the others, AmbientContextSensingCluster.cpp:52-54), a
-// SimultaneousDetectionLimit outside 1..10
+// SimultaneousDetectionLimit above 10
 // (kMaxSimultaneousDetectionLimit, AmbientContextSensingCluster.cpp:409, the model's "1 to 10"),
-// a supported list chip's check refuses, and a persisted ObjectCountConfig
-// without the label its MfgCode needs.
+// a supported list chip's check refuses, a persisted ObjectCountConfig
+// without the label its MfgCode needs, and one with the threshold 0.
 func TestAmbientContextConfigRefusals(t *testing.T) {
 	label := "x"
 	for name, cfg := range map[string]sensing.AmbientContextConfig{
@@ -50,9 +50,10 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 }
 
 // TestAmbientContextConfigValues: the sanitised limits (newHoldTimeLimits,
-// AmbientContextSensingCluster.cpp:463-469), a persisted HoldTime outside them
-// falls back to their default (AmbientContextSensingCluster.cpp:74-85), the
-// configured limit and supported list are served.
+// AmbientContextSensingCluster.cpp:463-469), a persisted HoldTime outside
+// them falls back to HoldTimeDefault (chip's Startup keeps the configured
+// mHoldTime then, AmbientContextSensingCluster.cpp:74-85), the configured
+// limit and supported list are served.
 func TestAmbientContextConfigValues(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(0, 5, 900), HoldTime: ptr[uint16](500),
@@ -342,8 +343,8 @@ func TestAmbientContextSupportedDuplicates(t *testing.T) {
 	}
 }
 
-// TestAmbientContextChangeReports: a detection and its expiry report the
-// derived attributes; Close stops the timer.
+// TestAmbientContextChangeReports: a detection reports the derived
+// attributes and moves the DataVersion; Close stops the timer.
 func TestAmbientContextChangeReports(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk})

@@ -18,8 +18,10 @@ import (
 // hold-time timer, so no AmbientContextDetectEnded is emitted after the
 // server left the topology, and forgets what was detected: a server that
 // comes back starts without it, with its settings, and detects anew.
-// connectedhomeip's does so after a Shutdown
-// (AmbientContextSensingCluster.cpp:91-118 at 043d5633).
+// connectedhomeip's Shutdown cancels the timer and clears the detections
+// too (AmbientContextSensingCluster::Shutdown,
+// AmbientContextSensingCluster.cpp:90-118 at 043d5633), and with them the
+// supported list, which stays here.
 func TestAmbientContextMatterClose(t *testing.T) {
 	t.Parallel()
 	clk := newFake()

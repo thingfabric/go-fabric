@@ -156,8 +156,8 @@ func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	return u
 }
 
-// myOnOffServer is OnOffServerTest.ts:19-28 MyOnOffServer, an extension
-// overriding on() of the OffOnly base. The Go form of a host's on/off
+// myOnOffServer is OnOffServerTest.ts:19-28 MyOnOffServer, a subclass of
+// OnOffServer that overrides on(). The Go form of a host's on/off
 // override is the Sink (Server's doc): the type satisfies it.
 type myOnOffServer struct{}
 
@@ -220,10 +220,10 @@ func testAsyncObservers(t *testing.T) {
 }
 
 // testOffOnlyCommands is the OffOnly case (OnOffServerTest.ts:303-314).
-// OffOnlyDevice (:317-321) is the vendor device type 0xFFF1_FC20 with
-// OnOffServer.with("OffOnly"); a Go device type is 16 bits, so the
-// endpoint advertises OnOffPlugInUnit — the device type is not what the
-// case checks.
+// OffOnlyDevice (OnOffServerTest.ts:317-321) is the vendor device type
+// 0xFFF1_FC20 with OnOffServer.with("OffOnly"); here the endpoint
+// advertises OnOffPlugInUnit — the device type is not what the case
+// checks.
 func testOffOnlyCommands(t *testing.T) {
 	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
 	if err != nil {
