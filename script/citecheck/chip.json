@@ -48,6 +48,12 @@
       "kind": "file not found"
     },
     {
+      "file": "internal/chiptool/chipcases_test.go",
+      "line": 644,
+      "citation": "admin_storage.json",
+      "kind": "file not found"
+    },
+    {
       "file": "internal/chiptool/families_table_test.go",
       "line": 540,
       "citation": "TC_CNET_4_11.py",

@@ -9003,7 +9003,7 @@
       "identifier": "TestSigma1AgainAfterCompletionBeginsAfresh",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_sigma3_after_completion_test.go",
-      "line": 553
+      "line": 551
     },
     {
       "package": "bridge",
@@ -9052,7 +9052,7 @@
       "identifier": "TestSigma1ThatBeginsNothingKeepsACompletedHandshake",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_sigma3_after_completion_test.go",
-      "line": 471
+      "line": 469
     },
     {
       "package": "bridge",
@@ -9087,7 +9087,7 @@
       "identifier": "TestSigma3AfterCompletionKeepsTheSuccessReportPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_sigma3_after_completion_test.go",
-      "line": 419
+      "line": 417
     },
     {
       "package": "bridge",
@@ -9108,7 +9108,7 @@
       "identifier": "TestSigma3OfACompletedHandshakeIsAcknowledgedOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_sigma3_after_completion_test.go",
-      "line": 316
+      "line": 315
     },
     {
       "package": "bridge",
@@ -9129,7 +9129,7 @@
       "identifier": "TestSigma3RetransmissionKeepsNoRecordAlive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_sigma3_after_completion_test.go",
-      "line": 358
+      "line": 357
     },
     {
       "package": "bridge",
@@ -16703,7 +16703,7 @@
       "identifier": "TestThreadConstructorReturnsBorderRouterErrors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 439
+      "line": 441
     },
     {
       "package": "cluster/core",
@@ -16738,21 +16738,21 @@
       "identifier": "TestThreadNetworkCommissioningCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 223
+      "line": 225
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 384
+      "line": 386
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadNetworkCommissioningInterfaceEnabled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 346
+      "line": 348
     },
     {
       "package": "cluster/core",
@@ -16920,7 +16920,7 @@
       "identifier": "TestWiFiNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 493
+      "line": 494
     },
     {
       "package": "cluster/core",
@@ -16941,7 +16941,7 @@
       "identifier": "TestWiFiNetworkCommissioningScan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 437
+      "line": 438
     },
     {
       "package": "cluster/core",
@@ -17081,28 +17081,28 @@
       "identifier": "TestAddAclDeduplicatesAndRemoveAclSyncsDeletePayload",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 481
+      "line": 482
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddAndUpdateAdminOwnsFriendlyNameAndIcac",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 280
+      "line": 281
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddBindingAssignsListIdAndStoresCommittedEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 447
+      "line": 448
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddBindingBackReferenceMarksWrongEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 590
+      "line": 591
     },
     {
       "package": "cluster/jointfabric",
@@ -17123,28 +17123,28 @@
       "identifier": "TestAddGroupAndUpdateEndpointOwnBufferBackedFriendlyNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 297
+      "line": 298
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddGroupIDToEndpointForNodeAddsMissingNodeKeySet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 392
+      "line": 393
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddGroupIDToEndpointForNodeIsIdempotentForDuplicateAssignments",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 411
+      "line": 412
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestAddGroupKeySetEntryOwnsSpanData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 265
+      "line": 266
     },
     {
       "package": "cluster/jointfabric",
@@ -17158,7 +17158,7 @@
       "identifier": "TestAddPendingNodeNotifiesListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 219
+      "line": 220
     },
     {
       "package": "cluster/jointfabric",
@@ -17571,7 +17571,7 @@
       "identifier": "TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 621
+      "line": 622
     },
     {
       "package": "cluster/jointfabric",
@@ -17725,14 +17725,14 @@
       "identifier": "TestRefreshNodeFetchesGroupKeySetsAndCommitsNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 361
+      "line": 362
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefreshNonExistentNodeFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 241
+      "line": 242
     },
     {
       "package": "cluster/jointfabric",
@@ -17823,35 +17823,35 @@
       "identifier": "TestRemoveAclIteratorUseAfterFree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 569
+      "line": 570
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRemoveBindingIteratorUseAfterFree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 543
+      "line": 544
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRemoveBindingSyncsDeletePendingPayload",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 461
+      "line": 462
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRemoveGroupIdFromEndpointSyncsDeletePendingEntries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 421
+      "line": 422
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRemoveListenerPreventsNotification",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 230
+      "line": 231
     },
     {
       "package": "cluster/jointfabric",
@@ -17928,21 +17928,21 @@
       "identifier": "TestUpdateGroupWithNullStoredGroupCATSucceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 339
+      "line": 340
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestUpdateGroupWithNullStoredGroupCATVersionSucceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 349
+      "line": 350
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestUpdateGroupWithNullStoredGroupKeySetIDSucceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 329
+      "line": 330
     },
     {
       "package": "cluster/jointfabric",
@@ -17956,7 +17956,7 @@
       "identifier": "TestUpdateNodeChangesFriendlyNameAndNotifiesListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
-      "line": 249
+      "line": 250
     },
     {
       "package": "cluster/jointfabric",
@@ -28554,7 +28554,7 @@
       "identifier": "TestClientAttestationCancelParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/commissioning_cancel_parity_matterjs_test.go",
-      "line": 360
+      "line": 361
     },
     {
       "package": "controller/commissioner",
@@ -29513,7 +29513,7 @@
       "identifier": "TestSplitCommissioningHandOffOutlastsTimeLimit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/commissioning_cancel_parity_matterjs_test.go",
-      "line": 326
+      "line": 327
     },
     {
       "package": "controller/commissioner",
@@ -38725,21 +38725,21 @@
       "identifier": "TestHandleReadRequest_ACL_CASEAllowed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 465
+      "line": 466
     },
     {
       "package": "im",
       "identifier": "TestHandleReadRequest_ACL_CASEDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 435
+      "line": 436
     },
     {
       "package": "im",
       "identifier": "TestHandleReadRequest_ACL_PASEBypass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 494
+      "line": 495
     },
     {
       "package": "im",
@@ -38809,7 +38809,7 @@
       "identifier": "TestIMACLFailsClosedWithoutFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 527
+      "line": 528
     },
     {
       "package": "im",
@@ -39768,7 +39768,7 @@
       "identifier": "TestValidateReadPaths_FullyConcrete_ReturnsSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 347
+      "line": 348
     },
     {
       "package": "im",
@@ -39789,21 +39789,21 @@
       "identifier": "TestValidateReadPaths_PureWildcard_ReturnsSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 361
+      "line": 362
     },
     {
       "package": "im",
       "identifier": "TestValidateReadPaths_WildcardCluster_ConcreteEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 333
+      "line": 334
     },
     {
       "package": "im",
       "identifier": "TestValidateReadPaths_WildcardCluster_GlobalAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_parity_test.go",
-      "line": 318
+      "line": 319
     },
     {
       "package": "im",
@@ -42029,7 +42029,7 @@
       "identifier": "TestMdnsServerCloseWithdrawQuiet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 635
+      "line": 636
     },
     {
       "package": "mdns",
@@ -42127,7 +42127,7 @@
       "identifier": "TestMdnsServerHostNameReplacingAnnouncements",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_interfaces_parity_matterjs_test.go",
-      "line": 215
+      "line": 216
     },
     {
       "package": "mdns",
@@ -42141,7 +42141,7 @@
       "identifier": "TestMdnsServerRefusedPublishKeepsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 659
+      "line": 660
     },
     {
       "package": "mdns",
@@ -45382,7 +45382,7 @@
       "identifier": "TestCreateCSRRefusesANilKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 755
+      "line": 756
     },
     {
       "package": "secure/mattercert",
@@ -45704,7 +45704,7 @@
       "identifier": "TestValidateRCACRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 704
+      "line": 705
     },
     {
       "package": "secure/mattercert",
@@ -47783,14 +47783,14 @@
       "identifier": "TestParityMatterJS_Spake2_Vectors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/spake2/parity_matterjs_test.go",
-      "line": 117
+      "line": 118
     },
     {
       "package": "secure/spake2",
       "identifier": "TestPasePairingSpake2Process",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/spake2/parity_matterjs_test.go",
-      "line": 369
+      "line": 370
     },
     {
       "package": "secure/spake2",

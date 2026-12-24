@@ -83,7 +83,6 @@ notes/reference/read-matterjs-tests-862ad75f.md	matter.js	packages/node/src/beha
 notes/upstream/uc-04-chip-large-message-gate-generated-metadata.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
-secure/aesccm/aesccm_test.go	specification	§14.5.7.5	f50f73aa6a6de985	the bytes of the vectors of RFC 3610 §8, which count up
 secure/channel/privacy.go	matter.js	packages/thread-br-client/src/tlv/meshcop/UdpEncapsulationTlv.ts	e759570b2d93e8a0	common words of a bounds error: a minimum of bytes and what was there
 wifi/wpasupplicant/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl.cpp	9dc075ab69740df1	a copyright notice, reproduced as its licence asks
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/NuttX/ConnectivityManagerImpl.cpp	65a13ca4ecac903b	the text of src/platform/Linux/WpaSupplicantClient.cpp:488 and :662 at 043d5633, which the row in chip.tsv names; there it stands behind a macro and starts later
