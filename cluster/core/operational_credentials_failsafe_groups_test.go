@@ -27,9 +27,9 @@ import (
 // FailsafeContext.rollback deletes the fabric, and FabricManager's deleted
 // events reach every fabric-scoped holder). The revert therefore runs the
 // OnFabricRemoved hook — the one surface through which the host forgets
-// the fabric's sessions, subscriptions and group state — and before it did,
-// a controller that provisioned groups ahead of CommissioningComplete left
-// the reverted fabric's keys and group table loaded in the group state.
+// the fabric's sessions, subscriptions and group state. Without it, a
+// controller that provisioned groups ahead of CommissioningComplete would
+// leave the reverted fabric's keys and group table loaded in the group state.
 func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

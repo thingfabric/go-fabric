@@ -109,9 +109,8 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	t.Parallel()
 	// MaxCumulativeFailsafeSeconds < FailSafeExpiryLengthSeconds is a construction
 	// error, as chip static_asserts the pair
-	// (GeneralCommissioningCluster.cpp:186 at 043d5633); it used to be
-	// raised silently. The defaults count: 1200 against the default
-	// cumulative 900 is refused too.
+	// (GeneralCommissioningCluster.cpp:186 at 043d5633). The defaults
+	// count: 1200 against the default cumulative 900 is refused too.
 	for _, cfg := range []core.GeneralCommissioningConfig{
 		{FailSafeExpiryLengthSeconds: 600, MaxCumulativeFailsafeSeconds: 100},
 		{FailSafeExpiryLengthSeconds: 1200},

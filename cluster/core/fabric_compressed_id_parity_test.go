@@ -2,12 +2,12 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Parity tests for the wired CompressedFabricID HKDF derivation
-// (computeCompressedFabricID, used by the Operational Credentials cluster
-// and Sigma1 DestinationId) against matter.js HEAD.
+// (computeCompressedFabricID, called by the Operational Credentials
+// cluster's AddNOC) against matter.js at effbe2151.
 //
 // matter.js reference:
 //   packages/types/src/datatype/GlobalFabricId.ts::GlobalFabricId.compute
-//   packages/protocol/test/fabric/FabricTest.ts (test vectors)
+//   packages/protocol/test/fabric/FabricTest.ts (the root key and fabric id)
 //
 // The derivation is HKDF-SHA256(ikm=rootPublicKey[1:], salt=fabricID-BE8,
 // info="CompressedFabric", L=8).
@@ -37,9 +37,11 @@ func fabricParityRootPubKey(t *testing.T) []byte {
 
 // TestParityMatterJS_CompressedFabricID_HKDF verifies that the wired
 // computeCompressedFabricID produces the expected 8-byte output for the
-// fixed test vector taken from matter.js FabricTest.ts.
+// root key and fabric id of matter.js FabricTest.ts. FabricTest.ts states no
+// compressed id for them; the expected value is the derivation below
+// computed over these inputs.
 //
-// Mirrors matter.js packages/types/src/datatype/GlobalFabricId.ts:
+// Mirrors matter.js packages/types/src/datatype/GlobalFabricId.ts:36-47,
 // GlobalFabricId.compute — HKDF-SHA256(rootPublicKey[1:], fabricID-BE8,
 // "CompressedFabric", 8). A wrong salt endianness or IKM slice would
 // not reproduce this vector.
@@ -100,7 +102,7 @@ func TestParityMatterJS_CompressedFabricID_Shape(t *testing.T) {
 // TestParityMatterJS_CompressedFabricID_IKMStripsPrefix verifies that the
 // key material (IKM = rootPublicKey[1:]) feeds the HKDF: two root keys with
 // different coordinates must yield different CompressedFabricIDs.
-// matter.js GlobalFabricId.ts line 40: Bytes.of(caKey).slice(1).
+// matter.js GlobalFabricId.ts:41: Bytes.of(caKey).slice(1).
 func TestParityMatterJS_CompressedFabricID_IKMStripsPrefix(t *testing.T) {
 	t.Parallel()
 
@@ -119,6 +121,6 @@ func TestParityMatterJS_CompressedFabricID_IKMStripsPrefix(t *testing.T) {
 		t.Fatalf("derive B: %v", err)
 	}
 	if hex.EncodeToString(gotA) == hex.EncodeToString(gotB) {
-		t.Errorf("different root keys produced the same CompressedID — IKM may include the prefix byte")
+		t.Errorf("different root keys produced the same CompressedID — the key does not feed the derivation")
 	}
 }

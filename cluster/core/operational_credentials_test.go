@@ -145,8 +145,8 @@ func TestOpcreds_ReadSupportedFabrics(t *testing.T) {
 	if !ok {
 		t.Fatal("SupportedFabrics: ok=false")
 	}
-	// SupportedFabrics returns the configured value (5),
-	// not the old hardcoded 16. Callers can set a higher limit by
+	// SupportedFabrics returns the configured value (5), not a
+	// constant. Callers can set a higher limit by
 	// passing a larger OpcredsConfig.SupportedFabrics.
 	if v.(uint8) != 5 {
 		t.Fatalf("SupportedFabrics = %d, want 5", v.(uint8))
@@ -337,7 +337,6 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 	// matter.js's schema ("octstr, M, 16", operational-credentials.element.ts:98
 	// at effbe2151) refuses it before addNoc runs; chip answers
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 043d5633).
-	// The server used to answer in-band InvalidNOC.
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 8), // not 16
 		AdminVendorId: 0xFFF1,
@@ -643,7 +642,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 
 	// Real commissioning flow: mint the root, install it, issue a CSR,
 	// and mint the NOC over the CSR's actual pending key — a NOC signed
-	// over an unrelated key (the old fixture behaviour) is rejected with
+	// over an unrelated key is rejected with
 	// NodeOperationalCertStatusInvalidPublicKey before AddNOC ever reaches the
 	// GroupKeyManagement write this test asserts on.
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -789,7 +788,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	})
 
 	// Drive a full commissioning sequence to install a fabric — a NOC
-	// signed over an unrelated key (the old fixture behaviour) is
+	// signed over an unrelated key is
 	// rejected with NodeOperationalCertStatusInvalidPublicKey before AddNOC ever installs
 	// a fabric to remove.
 	_, _, installedFabric := commissionTestFabric(ctx, t, oc)

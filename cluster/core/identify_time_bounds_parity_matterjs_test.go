@@ -19,8 +19,8 @@ import (
 
 // TestParityMatterJS_IdentifyTimeBounds: an IdentifyTime write above
 // 65535 or below 0 is refused with CONSTRAINT_ERROR and leaves the
-// attribute as it was, where it used to be masked into another valid
-// value; a value of another type is INVALID_ACTION — matter.js
+// attribute as it was; a value of another type is INVALID_ACTION —
+// matter.js
 // packages/types/src/tlv/TlvNumber.ts:145-156 and
 // packages/types/src/common/ValidationError.ts:35-38 at effbe2151.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {

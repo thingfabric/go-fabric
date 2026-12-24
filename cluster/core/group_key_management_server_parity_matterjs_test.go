@@ -45,7 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The test's key material (GroupKeyManagementServerTest.ts:53-60).
+// The test's key material (GroupKeyManagementServerTest.ts:57-62).
 var (
 	gkmEpochKey0 = []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 	gkmEpochKey1 = []byte{0xd1, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
@@ -173,7 +173,7 @@ func gkmPair(t *testing.T) *fabrictest.Pair {
 // comment): KeySetWrite accepts a key set whose policy is AllNodes and
 // stores it without the policy, and KeySetRead reports PerGroupID for it
 // and for the IPK key set 0 (GroupKeyManagementServer.ts
-// withoutMulticastPolicy :201-209, keySetRead).
+// withoutMulticastPolicy :201-206, keySetRead :524-551).
 func TestGroupKeyManagementMulticastPolicy(t *testing.T) {
 	t.Parallel()
 	t.Run("accepts a key set whose multicast policy is not PerGroupID and does not store the policy", func(t *testing.T) {

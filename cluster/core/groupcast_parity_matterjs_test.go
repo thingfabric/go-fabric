@@ -432,13 +432,14 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 			t.Error("still a member")
 		}
 		if ok, _ := f.mgr.HasKeyMapping(context.Background(), 1, 1); ok {
-			t.Error("the GroupKeyMap binding survived (#removeGroupKeyMappings)")
+			t.Error("the GroupKeyMap binding survived (#removeGroupKeyMapping)")
 		}
 	})
 
 	// With the Sender feature the group losing its last listed endpoint
 	// stays a sender-only member, binding and properties included
-	// (GroupcastServer.ts:393-408 at effbe2151, spec kKeepGroupIfEmpty); a
+	// (GroupcastServer.ts:393-408 at effbe2151; connectedhomeip's
+	// kKeepGroupIfEmpty, src/credentials/GroupDataProvider.h:263); a
 	// LeaveGroup without endpoints then removes it (:390-392, :413-416).
 	t.Run("removes only the listed endpoints, and keeps the group sender-only with the last", func(t *testing.T) {
 		t.Parallel()
@@ -795,7 +796,8 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 		t.Error("entries left after the group was left")
 	}
 
-	// A controller may not write an AuxiliaryType: Failure, as CHIP.
+	// A controller may not write an AuxiliaryType: Failure, as matter.js
+	// (AccessControlServer.ts:149-152 at effbe2151).
 	auxType := acldef.AccessControlAuxiliaryTypeGroupcast
 	_, err := f.acl.MatterWrite(admin, 0, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(gcAdminNode)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), AuxiliaryType: &auxType}})
 	if statusOf(err) != contract.StatusFailure {
@@ -1135,8 +1137,8 @@ func ianaReq(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, with
 	return req
 }
 
-// refusal checks a rejected command: the IM status and matter.js's
-// message, which the Go error carries.
+// refusal checks a rejected command: the IM status and a part of the Go
+// error's text — matter.js's message where the Go error carries it.
 func refusal(t *testing.T, err error, want contract.Status, msg string) {
 	t.Helper()
 	if st := statusOf(err); st != want || err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(msg)) {

@@ -149,11 +149,12 @@ func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) 
 	}
 }
 
-// TestGencomm_ArmInTheExpiryGapWaitsForTheRollback pins core2 item 1b: the
+// TestGencomm_ArmInTheExpiryGapWaitsForTheRollback: the
 // expiry watcher disarms and releases its lock before it runs the
-// rollback hook. An arm in that gap — here the PASE auto-arm — used to be
-// "fresh", so its hook (ClearPendingState) dropped the pending AddNOC
-// before OnFailSafeExpiry read it, and the uncommitted fabric stayed. The
+// rollback hook. An arm in that gap — here the PASE auto-arm — waits for
+// the hook: taken as fresh, it would drop the pending AddNOC
+// (ClearPendingState) before OnFailSafeExpiry reads it, and the
+// uncommitted fabric would stay. The
 // expiry hook is held at the gap; synctest.Wait lets the arm run as far
 // as it gets before the hook goes on.
 func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {

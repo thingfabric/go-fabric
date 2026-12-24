@@ -259,8 +259,8 @@ func (g gatedTicker) Stop() {
 // IdentifyTime is not overwritten by the quiesce's 0, its countdown runs,
 // and the host is not told to stop after it. The ended countdown's
 // goroutine is held in its ticker's Stop, so the request lands in that
-// window every run: before the fix MatterClose zeroed IdentifyTime once
-// the goroutine returned, after the request.
+// window every run; a MatterClose that zeroed IdentifyTime once the
+// goroutine returned would do so after the request.
 func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

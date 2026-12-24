@@ -431,9 +431,8 @@ func TestICDManagementRefusals(t *testing.T) {
 // "16" constraint on RegisterClient and UnregisterClient and leaves such a key
 // to #assertMayModify, which finds it unequal
 // (IcdManagementServer.ts:59-74 at effbe2151): an Administrator's key is
-// ignored, a Manage caller's mismatch is FAILURE (:756-763). The generated
-// decoder used to answer CONSTRAINT_ERROR for both; the stored Key keeps its
-// bound.
+// ignored, a Manage caller's mismatch is FAILURE (:756-763). The stored Key
+// keeps its bound.
 func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 	short := []byte{1, 2, 3, 4, 5}
 	var reg icddef.RegisterClientRequest

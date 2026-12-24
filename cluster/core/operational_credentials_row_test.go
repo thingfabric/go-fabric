@@ -507,7 +507,7 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 // SetVIDVerificationStatement that carries a VendorID and a statement
 // changes both in one store write, so a store that fails after its first
 // write changes neither and the command fails; a store that takes the
-// write changes both. Before the fix the vendor id landed alone.
+// write changes both.
 func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 	t.Parallel()
 	for name, open := range rowBackings {
