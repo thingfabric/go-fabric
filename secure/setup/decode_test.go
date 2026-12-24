@@ -58,7 +58,9 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if enc != "MT:YNJV7VSC00CMVH7E4810AK00" {
 		t.Fatalf("encoded %s", enc)
 	}
-	// PairingCodeSchemaTest.ts:48-49 + :117-121 — a multi code.
+	// The case of PairingCodeSchemaTest.ts:117-121 ("decodes the data of a
+	// multi qrcode") on the plain code twice; MULTI_QR_CODE,
+	// PairingCodeSchemaTest.ts:48-49, has the TLV tail in its second code.
 	ps, err := DecodeQRCodes("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00")
 	if err != nil || len(ps) != 2 || ps[1] != qrVector {
 		t.Fatalf("multi: %v %+v", err, ps)
@@ -66,7 +68,8 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if _, err := DecodeQRCode("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00"); err == nil {
 		t.Fatal("DecodeQRCode accepted a multi code")
 	}
-	// PairingCodeSchemaTest.ts:206-217 — unspecified vendor and product decode as 0 and re-encode.
+	// PairingCodeSchemaTest.ts:206-217 — an unspecified vendor and product,
+	// absent in matter.js's decoded data, are 0 here and re-encode.
 	p, err = DecodeQRCode("MT:000004KP00KA0648G00")
 	if err != nil {
 		t.Fatal(err)

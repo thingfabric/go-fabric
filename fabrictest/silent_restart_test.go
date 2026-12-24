@@ -69,12 +69,12 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 // longer knows. The first interaction on it fails as unresponsive within
 // the MRP budget of the session's parameters and drops the session (every
 // session of the peer created before the exchange — matter.js
-// MessageExchange.ts:656-667 → ExchangeManager.ts:622-644 →
+// MessageExchange.ts:656-667 → ExchangeManager.ts:630-653 (peerLost) →
 // SessionManager.ts:742-748); the next one establishes CASE again by
 // itself (PeerExchangeProvider.ts:74-83, Peer.ts:423-453); the failed
 // interaction itself is not sent again. A sustained subscription comes back
-// on a new session by itself (ClientInteraction.ts:1156-1159,
-// PeerAddressMonitor.ts:258-260).
+// on a new session by itself (SustainedSubscription,
+// ClientInteraction.ts:1165-1186; PeerAddressMonitor.ts:258-260).
 func TestControllerRecoversFromASilentRestart(t *testing.T) {
 	t.Parallel()
 	t.Run("read", func(t *testing.T) {
@@ -115,7 +115,7 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 	// The subscription's two recovery paths, each ordered against the
 	// device's persistence of the subscription, which it records after
 	// the SubscribeResponse (bridge/subscription_persistence.go): without
-	// that order the case took one path or the other by timing.
+	// that order the case would take one path or the other by timing.
 	t.Run("subscription", func(t *testing.T) {
 		t.Parallel()
 		// Nothing persisted at the restart: the device has no former

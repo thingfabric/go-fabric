@@ -131,7 +131,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 // TestSessionManagerEvictsOnlyForSessionsThePeerEstablished: a session we
 // initiate does not run the per-peer check, so it cannot push one of the
 // peer's sessions out (SessionManager.ts:764-768 at effbe2151, only !isInitiator calls
-// #evictExcessSessionsFor). Beside the ported cases; it proves the fix.
+// #evictExcessSessionsFor). It stands beside the ported cases.
 func TestSessionManagerEvictsOnlyForSessionsThePeerEstablished(t *testing.T) {
 	t.Parallel()
 	const peer uint64 = 0x1234

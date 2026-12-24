@@ -45,8 +45,8 @@ func TestDatatypeWidthParityMatterJS(t *testing.T) {
 	}
 }
 
-// TestDatatypeSpecialValuesParityMatterJS holds every constant of the package
-// to the value matter.js names at effbe2151.
+// TestDatatypeSpecialValuesParityMatterJS holds the constants of the
+// identifier types to the values matter.js names at effbe2151.
 func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

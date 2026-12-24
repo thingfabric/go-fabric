@@ -35,10 +35,10 @@ func TestNext_EndOfContainerConsumesTagBytesBeforeClassifying(t *testing.T) {
 	}
 }
 
-// TestNext_WellFormedEndOfContainerUnaffected is the regression guard for
-// the fix above: a conformant anonymous-tag-control EndOfContainer (the
-// only shape [Encoder.EndContainer] ever emits) still decodes cleanly and
-// consumes exactly one byte.
+// TestNext_WellFormedEndOfContainerUnaffected: an EndOfContainer with the
+// anonymous tag control, the only shape [Encoder.EndContainer] emits,
+// decodes cleanly and consumes exactly one byte. A decoder that refused it
+// with the tagged ones would fail here.
 func TestNext_WellFormedEndOfContainerUnaffected(t *testing.T) {
 	t.Parallel()
 

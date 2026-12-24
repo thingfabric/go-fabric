@@ -379,8 +379,7 @@ type wrappedVerifier struct{ PeerVerifier }
 // TestPeerVerifier_WrapperKeepsIdentity: a wrapper that forwards only
 // Verify keeps the whole peer identity on both sides of the handshake —
 // the initiator binds the responder's node and fabric, and the responder
-// keeps the initiator's node id and CATs. Under the former optional
-// extractor interfaces such a wrapper silently dropped them.
+// keeps the initiator's node id and CATs.
 func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)

@@ -67,7 +67,7 @@ func subscriptionSession(t *testing.T, p *fabrictest.Pair, id uint32) (uint16, b
 // CASE sessions satisfy cond. The device completes a new session after
 // the Success that lets the controller go on, lists it only then
 // (operational.Manager.Sessions), and moves subscriptions and evicts
-// sessions just after (Manager.completeEstablishment): a request on the
+// sessions just after (Manager.CompleteEstablishment): a request on the
 // new session can come back before that.
 func awaitDeviceSessionState(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, what string, cond func(map[uint16][]uint32) bool) {
 	t.Helper()
@@ -89,8 +89,9 @@ func newestListed(ctx context.Context, t *testing.T, site *fabrictest.Site, p *f
 }
 
 // TestServerSubscriptionSessionSupersessionOverTheWire ports by meaning, over
-// the site's wire, two cases of matter.js at effbe2151 where a subscription
-// meets a newer CASE session of its subscriber: it moves onto it
+// the site's wire, three cases of matter.js at effbe2151 where a subscription
+// meets another CASE session of its subscriber: beside one the controller
+// dropped it reports on its own; onto a newer one it moves
 // (SessionManager.ts:750-769, ServerSubscription.ts:819-834) — and so
 // survives the eviction of the session it was set up on.
 func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {

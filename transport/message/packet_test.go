@@ -23,7 +23,7 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 		t.Fatalf("MarshalPacket: %v", err)
 	}
 	if !bytes.Equal(b, good.marshal()) {
-		t.Errorf("MarshalPacket % X != Marshal % X", b, good.marshal())
+		t.Errorf("MarshalPacket % X != marshal % X", b, good.marshal())
 	}
 	// Message Flags S|DSIZ=group, Security Flags P|Group (matter.js
 	// encodePacketHeader MessageCodec.ts:483-506).
@@ -41,14 +41,15 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 		}
 	}
 
-	// A unicast header encodes as Marshal does, with or without ids.
+	// A unicast header encodes as marshal does, with or without ids.
 	uni := Header{SessionID: 3, MessageCounter: 1, DestSize: DestNodeID, DestNodeID: 5}
 	if b, err := uni.MarshalPacket(); err != nil || !bytes.Equal(b, uni.marshal()) {
 		t.Errorf("unicast: % X, %v", b, err)
 	}
 }
 
-// TestMarshalPacketRefusesExtensions pins MessageCodec.ts:441-443.
+// TestMarshalPacketRefusesExtensions pins the refusal of message extensions,
+// encodePacket, MessageCodec.ts:451-456.
 func TestMarshalPacketRefusesExtensions(t *testing.T) {
 	t.Parallel()
 	for _, h := range []Header{

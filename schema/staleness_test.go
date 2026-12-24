@@ -63,9 +63,10 @@ var (
 
 // parseLiveClusterRevisions reads every *.element.ts in dir and returns the
 // live ClusterRevision default per cluster ID. Type-inheriting clusters that
-// declare no inline ClusterRevision (a handful in the ConcentrationMeasurement /
-// ResourceMonitoring families) are skipped: their revision cannot be read
-// from the element source, so the diff covers the clusters that state one.
+// declare no inline ClusterRevision (at effbe2151 the concentration
+// measurement and resource monitoring clusters and UserLabel) are skipped:
+// their revision cannot be read from the element source, so the diff covers
+// the clusters that state one.
 func parseLiveClusterRevisions(dir string) (map[uint32]uint16, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

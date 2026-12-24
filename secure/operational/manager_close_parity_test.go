@@ -190,7 +190,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 }
 
 // TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce
-// verifies the per-peer cap in openStaked: the evicted
+// verifies the per-peer cap (evictExcessPeerSessionsLocked): the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
 // (SessionManager.ts:806-807: the target is typically the peer it can

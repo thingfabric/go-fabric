@@ -244,10 +244,10 @@ func TestSigma_Resume_NoStore_FallsBackToFullSigma(t *testing.T) {
 	}
 }
 
-// TestSigma_Resume_ProcessSigma1Compat verifies that the legacy
-// ProcessSigma1 (without resume) still produces a valid Sigma2 when
-// called directly, guaranteeing backward compatibility for callers
-// that don't use ProcessSigma1.
+// TestSigma_Resume_ProcessSigma1Compat verifies that ProcessSigma1 on a
+// responder without resumption records produces a valid Sigma2 for a
+// Sigma1 without resumption fields, and that the full handshake
+// completes with matching keys.
 func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	ipk := fabricIPK()
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
@@ -545,7 +545,8 @@ func (oneIdentityResolver) CommitResolution() {}
 
 // TestResumptionSaltUsesLocalResumptionID pins the session-key derivation
 // during Sigma2_Resume against a fixed input vector, locking the salt
-// construction at Matter §4.14.2.6 / matter.js CaseServer.ts:165:
+// construction at Matter §4.14.2.6 / matter.js's secureSessionSalt,
+// CaseServer.ts:184:
 //
 //	secureSessionSalt = initiatorRandom ‖ peerResumptionId
 //
@@ -553,12 +554,13 @@ func (oneIdentityResolver) CommitResolution() {}
 // (the sigma2ResumeMIC key) which uses the FRESHLY-generated local ID.
 // The session-key derivation (HKDFInfoSessionResumptionKeys) uses the
 // PEER's ID (the one carried in Sigma1 tag 6), matching both matter.js
-// and chip CASESession.cpp:622-628. This test verifies the derived key
-// bytes are stable across refactors.
+// and chip (mResumeResumptionId, CASESession.cpp:654-667). This test
+// verifies the derived key bytes are stable across refactors.
 func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 	t.Parallel()
 
-	// Fixed-input vector derived from matter.js CaseServer.ts KDF path.
+	// Fixed inputs of this test's own, run through the derivation of
+	// matter.js's #resume (secureSessionSalt, CaseServer.ts:184).
 	// All values are deterministic so the test is self-contained.
 	sharedSecret := make([]byte, 32)
 	for i := range sharedSecret {
@@ -573,7 +575,7 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 		initiatorRandom[i] = byte(0x10 + i)
 	}
 
-	// Derive using the same algorithm as tryResume (protocol.go:537-547):
+	// Derive using the same algorithm as tryResume (protocol.go:663-666):
 	// salt = initiatorRandom ‖ peerResumptionID (the PEER's, not local).
 	keySalt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	keySalt = append(keySalt, initiatorRandom[:]...)
@@ -610,7 +612,7 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 	}
 
 	// Pin I2R/R2I/AttestationChallenge splits: first 16 bytes, next 16, last 16.
-	// Ensure the split boundaries are correct (matching protocol.go:544-547).
+	// Ensure the split boundaries are correct (matching protocol.go:672-674).
 	var keys SessionKeys
 	copy(keys.I2RKey[:], finalMat[0:SessionKeySize])
 	copy(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize])
@@ -686,9 +688,9 @@ func TestSigma_Resume_ResumeInfoRecordsWhatTheFastPathDid(t *testing.T) {
 }
 
 // TestSigma_Resume_ResumeInfoClearedByAFullHandshake pins that the
-// resume record describes the session the responder holds NOW. Apple
-// Home grafts a second CASE session onto an exchange that already
-// carried one, so a responder that resumed can go on to run a full
+// resume record describes the session the responder holds NOW. A second
+// handshake can arrive at a Responder that already ran one,
+// so a responder that resumed can go on to run a full
 // Sigma1; reporting the stale resume there would tell an operator the
 // current session was resumed when it was not.
 func TestSigma_Resume_ResumeInfoClearedByAFullHandshake(t *testing.T) {

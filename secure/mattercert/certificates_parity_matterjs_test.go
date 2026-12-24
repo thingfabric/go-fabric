@@ -308,9 +308,11 @@ func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
 	})
 }
 
-// TestCertificatesOperationalCertDecodeSizeLimits is the describe
-// "operational cert decode size limits (§6.1.3)" (CertificatesTest.ts:722-744).
-// Noc/Rcac/Icac/Vvsc.fromTlv are the one Decode in Go.
+// TestCertificatesOperationalCertDecodeSizeLimits is "rejects a Matter-TLV
+// operational cert larger than 400 bytes" of the describe "operational cert
+// decode size limits (§6.1.3)" (CertificatesTest.ts:723-729).
+// Noc/Rcac/Icac/Vvsc.fromTlv are the one Decode in Go. The describe's DER
+// case of 600 bytes is in TestCertificatesExtensionEdgesParityMatterJS.
 func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 	t.Run("rejects a Matter-TLV operational cert larger than 400 bytes", func(t *testing.T) {
 		_, err := Decode(make([]byte, 401))

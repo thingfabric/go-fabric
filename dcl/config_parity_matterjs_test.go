@@ -4,12 +4,11 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclConfigTest.ts at
-// effbe2151: the production and test-net ledger URLs and the GitHub
-// development-certificate source defaults.
+// effbe2151: the production and test-net ledger URLs.
 //
 // matter.js DclConfig is the Go client's BaseURL with the ProductionURL
-// and TestNetURL constants (client.go); DclGithubConfig is GitHubConfig
-// with DefaultGitHubConfig (github.go).
+// and TestNetURL constants (client.go). The describe "DclGithubConfig" is
+// held in controller/dcl (TestDclConfigDclGithubConfig).
 
 import "testing"
 

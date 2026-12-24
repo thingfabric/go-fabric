@@ -1585,7 +1585,7 @@ does not test. They count as passes in `go test`; this list is where they are re
 | `im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute` | matter.js AttributePathValidator | The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read. |
 | `im:TestReadParity_ChunkingSessionNotRequired` | chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking) | The im package splits no report; held by internal/reportchunk:TestSplit and bridge:TestReadResponseIsGeneratedChunkByChunk. |
 | `im:TestReadParity_PerChunkStatusResponseWait` | chip src/app/tests/TestReadInteraction.cpp (derived invariant) | The per-chunk StatusResponse wait is the bridge's, held by bridge:TestReadResponseIsGeneratedChunkByChunk. |
-| `store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable` | chip src/credentials/tests/TestFabricTable.cpp:1804 | chip's pending/commit/rollback fabric table has no store counterpart: a store write is durable per transaction. |
+| `store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable` | chip src/credentials/tests/TestFabricTable.cpp:1804 | Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once. |
 | `store:TestParityChip_FabricLabel_TooLongFails` | chip src/credentials/tests/TestFabricTable.cpp:2474-2478 | The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store. |
 
 ## Planned

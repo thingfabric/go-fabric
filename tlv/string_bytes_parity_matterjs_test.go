@@ -12,9 +12,8 @@ import (
 // TestTlvStringLengthFieldInBytesParityMatterJS ports the three encode
 // cases of packages/types/test/tlv/TlvStringTest.ts:40-64 at effbe2151
 // (#4995): the width of a character string's length field follows its
-// length in UTF-8 bytes, not its character count. The encoder chose the
-// width by bytes already ([Encoder.PutUTF8] measures the encoded slice);
-// the cases pin it.
+// length in UTF-8 bytes, not its character count. The encoder chooses the
+// width by bytes ([Encoder.PutUTF8] measures the encoded slice).
 func TestTlvStringLengthFieldInBytesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	roundTrip := func(t *testing.T, value string) []byte {

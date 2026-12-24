@@ -183,7 +183,7 @@ func receiverAccept(length *uint64) bdx.ReceiveAccept {
 
 // TestReceive_ReceiverDrive_DrivingReceivingFlow mirrors matter.js
 // flow/DrivingReceivingFlow.ts: BlockQuery per block, BlockAckEof with the
-// last counter. The ReceiveInit offers what #handleBdxDownload asks
+// last counter. The ReceiveInit offers what #handleBdxDownload asks off TCP
 // (OtaSoftwareUpdateRequestorServer.ts:968-991 at effbe2151: ReceiverDrive
 // only, 1024 bytes).
 func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
@@ -468,7 +468,7 @@ func TestReceive_IdleTimeout(t *testing.T) {
 }
 
 // TestReadBlockQuery_AckThenQuery mirrors BdxMessenger.readBlockQuery
-// (BdxMessenger.ts:258-282), the sender-side reader kept for the message set.
+// (BdxMessenger.ts:258-282), the reader of the following sender.
 func TestReadBlockQuery_AckThenQuery(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -544,9 +544,8 @@ func TestFileSink(t *testing.T) {
 // TestReceive_BlockSizeAtMost16Bit ports "Proposes at most a 16-bit
 // maxBlockSize on a channel with a larger payload size" (BdxTest.ts:343-364
 // at effbe2151, matter.js #4793): an exchange carrying more than 65539
-// bytes offers 0xFFFF, where the offer failed before
-// (bdx-session-initiator.ts:160). matter.js sends; the receiving side is
-// the same computation.
+// bytes offers 0xFFFF (`UINT16_MAX`, bdx-session-initiator.ts:160).
+// matter.js sends; the receiving side is the same computation.
 func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

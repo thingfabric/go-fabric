@@ -116,9 +116,9 @@ func TestHeaderSecurityFlagsRoundTrip(t *testing.T) {
 }
 
 // TestHeaderSecurityFlagsMatchesTheWireByte pins the accessor to the byte
-// Marshal actually writes at offset 3. That equality is the whole contract:
+// marshal actually writes at offset 3. That equality is the whole contract:
 // a caller feeds the returned byte to the AEAD nonce for a frame whose
-// header went out through Marshal, so a derivation that drifted from the
+// header went out through marshal, so a derivation that drifted from the
 // encoder would surface as an authentication failure on the peer rather
 // than as anything visible on this side.
 func TestHeaderSecurityFlagsMatchesTheWireByte(t *testing.T) {
@@ -206,7 +206,7 @@ func TestHeaderRejectsUnsupportedSessionType(t *testing.T) {
 
 // TestHeaderAADIsRawReceivedBytes — after decode, Header.AAD returns the
 // exact received header bytes (not a re-encoded copy), mirroring matter.js
-// authenticating the raw received header (ExchangeManager.ts:196-197).
+// authenticating the raw received header (aad, ExchangeManager.ts:295-296).
 func TestHeaderAADIsRawReceivedBytes(t *testing.T) {
 	in := Header{
 		SessionID:       0x1234,
@@ -222,9 +222,9 @@ func TestHeaderAADIsRawReceivedBytes(t *testing.T) {
 	if !bytes.Equal(out.AAD(), wire[:n]) {
 		t.Fatalf("AAD = % X, want raw % X", out.AAD(), wire[:n])
 	}
-	// A header built in memory (Raw nil) falls back to Marshal.
+	// A header built in memory (Raw nil) falls back to marshal.
 	if !bytes.Equal(in.AAD(), in.marshal()) {
-		t.Fatalf("in-memory AAD must equal Marshal()")
+		t.Fatalf("in-memory AAD must equal marshal()")
 	}
 }
 
@@ -322,7 +322,7 @@ func TestProtocolHeaderWithAckRoundTrip(t *testing.T) {
 // vendorProtocolHeaderFixture pins the wire bytes of a V-flagged protocol
 // header against the field order of Core Spec §4.4.3: exchange flags,
 // protocol opcode, exchange id, vendor id (only when V is set), protocol id.
-// A round-trip through Marshal/Unmarshal alone cannot see a symmetric
+// A round-trip through encoder and decoder alone cannot see a symmetric
 // transposition of the two 16-bit fields, so the fixture is the assertion
 // that matters.
 var (
@@ -413,9 +413,9 @@ func TestHeaderMessageExtensionRoundTrip(t *testing.T) {
 	}
 }
 
-// TestHeaderExtensionThenProtocolHeader is the regression for the decode
-// gap in issue #6: when the extension block is present, the protocol
-// header must be located after it, not at the extension's first byte.
+// TestHeaderExtensionThenProtocolHeader: when the extension block is
+// present, the protocol header is located after it, not at the extension's
+// first byte.
 func TestHeaderExtensionThenProtocolHeader(t *testing.T) {
 	hdr := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, HasExtension: true, MessageExtension: []byte{0x01, 0x02}}
 	proto := ProtocolHeader{Opcode: 0x42, ExchangeID: 0x1234, ProtocolID: 0x0001}
@@ -532,8 +532,8 @@ func TestProtocolHeaderTruncatedProtocolIDAfterVendor(t *testing.T) {
 }
 
 // TestHeaderTruncatedDestNodeID rejects a buffer that sets DSIZ=DestNodeID but
-// has fewer than 8 bytes for the destination (exercises line 169-171 of
-// message.go — the DestNodeID truncation path in UnmarshalHeader).
+// has fewer than 8 bytes for the destination: the DestNodeID truncation path
+// in UnmarshalHeader.
 func TestHeaderTruncatedDestNodeID(t *testing.T) {
 	t.Parallel()
 	in := Header{DestSize: DestNodeID, DestNodeID: 0x0011223344556677, MessageCounter: 1}
@@ -546,8 +546,8 @@ func TestHeaderTruncatedDestNodeID(t *testing.T) {
 }
 
 // TestHeaderTruncatedDestGroup rejects a buffer that sets DSIZ=DestGroup but
-// has only 1 byte for the destination group (exercises line 175-177 of
-// message.go — the DestGroup truncation path in UnmarshalHeader).
+// has only 1 byte for the destination group: the DestGroup truncation path
+// in UnmarshalHeader.
 func TestHeaderTruncatedDestGroup(t *testing.T) {
 	t.Parallel()
 	in := Header{
@@ -564,9 +564,8 @@ func TestHeaderTruncatedDestGroup(t *testing.T) {
 }
 
 // TestProtocolHeaderWithSecuredExt verifies that setting HasSecuredExt=true
-// produces a non-zero secured-extension flag in the serialised frame
-// (exercises line 229-231 of message.go — the HasSecuredExt branch in
-// ProtocolHeader.Marshal).
+// produces a non-zero secured-extension flag in the serialised frame: the
+// HasSecuredExt branch of ProtocolHeader's encoder.
 func TestProtocolHeaderWithSecuredExt(t *testing.T) {
 	t.Parallel()
 	in := ProtocolHeader{

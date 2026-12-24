@@ -38,8 +38,8 @@ const testparityPlannedRatchet = 2
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
-// entries name as missing, summed. The planned ratchet alone let a file
-// leave planned for partial with one Go test, a ported entry drop to
+// entries name as missing, summed. With the planned ratchet alone a file
+// could leave planned for partial with one Go test, a ported entry drop to
 // partial and a missing list grow without a guard firing; these two close
 // that. Both are exact, in both directions, as the planned one is: a port
 // that removes a missing case or completes a file lowers the missing count

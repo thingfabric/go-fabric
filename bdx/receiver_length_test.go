@@ -52,7 +52,7 @@ func sendBlocks(ctx context.Context, t *testing.T, a *pipeEnd, eof bool, sizes .
 // BlockEof short of it, are refused with LengthMismatch before they reach
 // the sink. Ports matter.js packages/protocol/test/bdx/BdxTest.ts
 // "holds an upload to the definite length of the SendInit and logs the
-// failure at debug" by meaning (at effbe2151).
+// failure at debug" by meaning (at effbe2151), without the log level.
 func TestServe_SendInitHoldsItsDefiniteLength(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

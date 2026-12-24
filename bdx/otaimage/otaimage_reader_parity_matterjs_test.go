@@ -44,8 +44,9 @@ func u32(v uint32) *uint32 { return &v }
 
 func u64(v int) *uint64 { n := uint64(v); return &n } //nolint:gosec // test sizes are small
 
-// wantOtaError asserts an OtaImageError whose message matches substr
-// (matter.js's rejectedWith(/…/)).
+// wantOtaError asserts an otaimage.ErrInvalid whose message contains
+// substr, in the place of matter.js's rejectedWith(/…/). The wording is
+// this module's where it differs from matter.js's.
 func wantOtaError(t *testing.T, err error, substr string) {
 	t.Helper()
 	if err == nil || !errors.Is(err, otaimage.ErrInvalid) || !strings.Contains(err.Error(), substr) {

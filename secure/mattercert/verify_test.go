@@ -122,7 +122,7 @@ func putTestExtensions(t *testing.T, e *tlv.Encoder, opts verifyTestCertOpts) {
 	}
 }
 
-// buildMinimalCert constructs a Matter cert TLV with the given options
+// buildTBSCert constructs a Matter cert TLV with the given options
 // (no signature field; used to compute TBS).
 func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 	t.Helper()
@@ -203,11 +203,10 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 	tbs := buildTBSCert(t, opts)
 
 	// Decode the unsigned TLV cert and compute the TBS in X.509 DER
-	// form — that is the byte form Matter §6.5 / matter.js's
-	// Certificate.verifyChain hash for ECDSA verification. Signing
-	// over the raw TLV (the historical test path) only round-trips
-	// against our own verifier; real-world chains (Apple Home,
-	// chip-tool, Google Home) expect DER and would otherwise reject.
+	// form — that is the byte form Matter §6.5 and matter.js
+	// (Noc.ts:190, verifyEcdsa over this.asUnsignedDer()) hash for
+	// ECDSA verification. A signature over the raw TLV would only
+	// round-trip against a verifier that hashes the TLV too.
 	// buildTBSCert closes the outer struct with End-of-Container
 	// (0x18). Splice a placeholder 64-byte signature in BEFORE that
 	// terminator so the cert decodes — validateMandatory needs a
@@ -401,9 +400,9 @@ func buildChainNoICA(t *testing.T) certChain {
 
 // buildChainWithICA creates root + ICAC + NOC.
 //
-// ICAC Subject: tag 20 (→ HasFabricID) + tag 21 (→ HasICACID) → IsICA()=true.
-// NOC Issuer: tag 21 (→ HasICACID) — must match ICAC.Subject.ICACID() (0x9999).
-// NOC Subject: tag 17 (NodeID) + tag 20 (→ HasFabricID) → IsNOC()=true.
+// ICAC Subject: tag 20 (fabric id) + tag 21 (ICAC id) → IsICA()=true.
+// NOC Issuer: tag 21 (ICAC id) — must match ICAC.Subject.ICACID() (0x9999).
+// NOC Subject: tag 17 (node id) + tag 20 (fabric id) → IsNOC()=true.
 func buildChainWithICA(t *testing.T) certChain {
 	t.Helper()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -615,7 +614,7 @@ func TestVerify_Expired(t *testing.T) {
 	}
 	_, err = v.Verify(nocRaw, nil)
 	if err != nil {
-		t.Fatalf("an expired NOC must be accepted — matter.js never checks notAfter (OperationalBase.ts:95-102, LKGT pending): %v", err)
+		t.Fatalf("an expired NOC must be accepted — matter.js never checks notAfter (OperationalBase.ts:99-106, LKGT pending): %v", err)
 	}
 }
 
@@ -1379,8 +1378,9 @@ func TestDecode_AuthorityKeyIDEmpty(t *testing.T) {
 
 // TestCheckValidity_NotYetValid pins the gold standard's tolerance: a cert
 // whose NotBefore lies in the future is accepted, because matter.js
-// OperationalBase.ts:95-102 only warns on it (its CA backdates NOCs by a
-// year for exactly the clock-skew case) and never checks notAfter. A
+// OperationalBase.ts:99-106 only warns on it (logger.warn; its CA
+// backdates a NOC's notBefore by a year, CertificateAuthority.ts:304)
+// and never checks notAfter. A
 // bridge whose clock is behind the commissioner's must not refuse AddNOC
 // and every later CASE until the clock catches up.
 func TestCheckValidity_NotYetValid(t *testing.T) {
@@ -1426,7 +1426,7 @@ func TestCheckValidity_NotYetValid(t *testing.T) {
 
 // TestDecode_BasicConstraintsNonContextTag verifies that a basic-constraints
 // inner struct containing a non-context-tagged element returns ErrMalformed.
-// This exercises the `el.Tag.Kind != TagKindContext` path in decodeBasicConstraints.
+// This exercises the `el.Tag.Kind != TagKindContext` path in basicConstraintsFromTLV.
 func TestDecode_BasicConstraintsNonContextTag(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1454,7 +1454,7 @@ func TestDecode_BasicConstraintsNonContextTag(t *testing.T) {
 	// Extensions with basic-constraints struct containing an anonymous-tagged element
 	enc.StartList(tlv.ContextTag(10))
 	enc.StartStruct(tlv.ContextTag(1)) // basic-constraints (tag 1, struct)
-	// Anonymous tag inside — triggers non-context-tag error in decodeBasicConstraints
+	// Anonymous tag inside — triggers non-context-tag error in basicConstraintsFromTLV
 	enc.PutBool(tlv.AnonymousTag(), true)
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("bc end: %v", err)
@@ -1477,7 +1477,7 @@ func TestDecode_BasicConstraintsNonContextTag(t *testing.T) {
 }
 
 // TestDecode_BasicConstraintsUnknownContainer verifies the default case in
-// decodeBasicConstraints when an unknown context tag holds a nested container.
+// basicConstraintsFromTLV when an unknown context tag holds a nested container.
 // This exercises the `if el.IsContainer { skipContainer }` path.
 func TestDecode_BasicConstraintsUnknownContainer(t *testing.T) {
 	t.Parallel()
@@ -1894,7 +1894,7 @@ func TestEncodeKeyUsageBits_ZeroFlags(t *testing.T) {
 	enc.PutOctets(tlv.ContextTag(9), pub)
 	enc.StartList(tlv.ContextTag(10))
 	putMandatoryExtensions(enc, extTagKU)
-	// KeyUsage = 0 → exercises the flags==0 early-return in encodeKeyUsageBits.
+	// KeyUsage = 0 → the BIT STRING without an octet of bits (KeyUsage.derValue).
 	enc.PutUint(tlv.ContextTag(2), uint64(0))
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("ext end: %v", err)
@@ -1965,8 +1965,9 @@ func TestVerify_ICAC_DecodeError(t *testing.T) {
 
 // TestVerify_ICAC_Expired verifies that an expired ICAC
 // cert (NotAfter in the past) is accepted: matter.js never checks notAfter
-// (OperationalBase.ts:95-102), so checkValidity only checks that the ICAC's
-// NotBefore/NotAfter name representable times.
+// (OperationalBase.ts:99-106, the notBefore warning and its comment), so
+// checkValidity only checks that the ICAC's NotBefore/NotAfter name
+// representable times.
 func TestVerify_ICAC_Expired(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -2017,7 +2018,7 @@ func TestVerify_ICAC_Expired(t *testing.T) {
 	}
 	_, err = v.Verify(nocRaw, icacRaw)
 	if err != nil {
-		t.Fatalf("an expired ICAC must be accepted — matter.js never checks notAfter (OperationalBase.ts:95-102, LKGT pending): %v", err)
+		t.Fatalf("an expired ICAC must be accepted — matter.js never checks notAfter (OperationalBase.ts:99-106, LKGT pending): %v", err)
 	}
 }
 
@@ -2204,10 +2205,10 @@ func TestSkipContainer_TruncatedPayload(t *testing.T) {
 	}
 }
 
-// TestDecodeUint8Array_TruncatedPayload verifies that decodeUint8Array
+// TestDecodeUint8Array_TruncatedPayload verifies that extendedKeyUsageFromTLV
 // returns ErrTruncated when the EKU array is truncated after the open
 // marker. We craft a cert TLV up to the EKU array open and then stop,
-// triggering the d.Next() → EOF path in decodeUint8Array.
+// triggering the d.Next() → EOF path in extendedKeyUsageFromTLV.
 func TestDecodeUint8Array_TruncatedPayload(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -2281,7 +2282,7 @@ func TestDecodeUint8Array_TruncatedPayload(t *testing.T) {
 
 // buildCertEKUTruncated builds a cert TLV that has all mandatory fields
 // except the extensions list has an EKU array (context tag 3) that is opened
-// but never closed, causing decodeUint8Array to hit io.EOF.
+// but never closed, causing extendedKeyUsageFromTLV to hit io.EOF.
 func buildCertEKUTruncated(t *testing.T, priv *ecdsa.PrivateKey) []byte {
 	t.Helper()
 	pub := marshalPub(priv)
@@ -2334,11 +2335,12 @@ func buildCertEKUTruncated(t *testing.T, priv *ecdsa.PrivateKey) []byte {
 	)
 
 	// Do NOT add 0x18 end-of-container for EKU array, extensions list, or outer struct.
-	// The decoder will hit io.EOF inside decodeUint8Array when reading the first child.
+	// The decoder will hit io.EOF inside extendedKeyUsageFromTLV when reading the
+	// first child.
 	return buf
 }
 
-// TestDecodeBasicConstraints_TruncatedPayload verifies that decodeBasicConstraints
+// TestDecodeBasicConstraints_TruncatedPayload verifies that basicConstraintsFromTLV
 // returns ErrTruncated when the BC struct is opened but its children are missing.
 func TestDecodeBasicConstraints_TruncatedPayload(t *testing.T) {
 	t.Parallel()

@@ -38,11 +38,10 @@ func TestClusterName_UnknownCluster(t *testing.T) {
 	}
 }
 
-// TestClusterRevision_KnownClusters spot-checks several well-known
-// cluster revisions against the matter.js HEAD snapshot.
-//
-// Values taken verbatim from clusters.go — the test locks the snapshot,
-// not a hand-derived number.
+// TestClusterRevision_KnownClusters: for four well-known clusters
+// ClusterRevision answers the entry of the generated table (clusters.go).
+// The wanted value is read from that table, so no revision number is pinned
+// here.
 func TestClusterRevision_KnownClusters(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -99,8 +98,8 @@ func TestDeviceTypeName_UnknownDeviceType(t *testing.T) {
 	}
 }
 
-// TestDeviceTypeRevision_KnownDeviceTypes spot-checks several device-type
-// revisions against the snapshot values.
+// TestDeviceTypeRevision_KnownDeviceTypes: three well-known device types are
+// known, with a revision other than 0; the number is not compared.
 func TestDeviceTypeRevision_KnownDeviceTypes(t *testing.T) {
 	t.Parallel()
 	cases := []uint32{

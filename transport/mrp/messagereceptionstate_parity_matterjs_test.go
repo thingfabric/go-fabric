@@ -11,6 +11,13 @@ package mrp
 // computes it) and the bitmap after Accept. The states map to
 // newWindowNoRolloverUnanchored (EncryptedWithoutRollover), NewWindowEncryptedRollover
 // (EncryptedWithRollover) and NewWindow (UnencryptedWithRollover).
+//
+// Not ported, for lack of a Go form or of a test: the out-of-range counters
+// (:312, a uint32 holds none), the jumps of one less and one more than the
+// window (:334-355 and their counterparts in the other states), the jumps
+// across the wrap (:647, :971), every counter of the window once (:357,
+// :687-700, :1019-1029) and the states constructed with a counter (:365,
+// :702-719, :1031).
 
 import (
 	"testing"

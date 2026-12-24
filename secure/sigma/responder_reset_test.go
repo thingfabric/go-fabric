@@ -119,7 +119,7 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 }
 
 // TestResponderSigma1Replay_KeepsSessionID pins the idempotent-replay
-// branch: Apple Home retransmits the SAME Sigma1 over MRP, and the
+// branch: an initiator retransmits the SAME Sigma1 over MRP, and the
 // cached Sigma2 must be replayed byte-for-byte — renewing the session
 // id there would hand the initiator a Sigma2 it never accepts.
 func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {

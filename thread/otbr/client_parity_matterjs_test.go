@@ -23,13 +23,13 @@ import (
 
 // The cases of matter.js packages/thread-br-client/test/OtbrRestClientTest.ts
 // at effbe2151, ported by meaning. matter.js stubs fetch (installFetch,
-// OtbrRestClientTest.ts:28-41) and routes it (MockOtbrServer, OtbrRestClientTest.ts:51-94); here an http.Client
-// whose transport is the stub does the same, so the host "br.example" is
-// never resolved. Left out: the cases of the mutations the client does not
-// wrap (deletePendingDataset, factoryReset ×2, setCommissionerState,
-// addJoiner ×2, removeJoiner) and of the collection API's actions
-// (postAction ×2, getAction ×2, clearDiagnostics) — package doc, ADR 0027
-// decision 4.
+// OtbrRestClientTest.ts:32-42) and routes it (MockOtbrServer,
+// OtbrRestClientTest.ts:51-94); here an http.Client whose transport is the
+// stub does the same, so the host "br.example" is never resolved. Left out:
+// the cases of the mutations the client does not wrap (deletePendingDataset,
+// factoryReset ×2, setCommissionerState, addJoiner ×2, removeJoiner) and of
+// the collection API's actions (postAction ×2, getAction ×2, clearDiagnostics)
+// — package doc, ADR 0027 decision 4.
 
 // stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:44-49).
 type stubRequest struct {

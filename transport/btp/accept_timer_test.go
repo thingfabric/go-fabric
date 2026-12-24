@@ -11,9 +11,9 @@ import (
 
 // TestAcceptSilentCentralIsDisconnected: a central that connects and
 // starts no handshake is disconnected [ConnRspTimeout] after the
-// accept. matter.js starts its timer only at the handshake request, so
-// a silent central held the connection, and with it the radio, for as
-// long as it liked.
+// accept. matter.js starts its timer only at the handshake request
+// (btpHandshakeTimeout.start, BlenoBleServer.ts:271), so there a silent
+// central is not timed.
 func TestAcceptSilentCentralIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)
@@ -57,8 +57,8 @@ func TestAcceptHandshakeInTimeIsUntouched(t *testing.T) {
 // TestAcceptRefusedHandshakeIsDisconnected: a subscription whose kept
 // handshake request opens no session — nine bytes that pass for a request
 // but name no version — drops the connection, and the accept timer is
-// stopped only once a session exists. Before, the timer was stopped first
-// and the refusal did not disconnect, so the central held the one
+// stopped only once a session exists. Stopping the timer first and not
+// disconnecting on the refusal would leave the central holding the one
 // connection with no timer left.
 func TestAcceptRefusedHandshakeIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
@@ -77,9 +77,9 @@ func TestAcceptRefusedHandshakeIsDisconnected(t *testing.T) {
 
 // TestAcceptUnconfirmedResponseIsDisconnected: a central that subscribes
 // C2 and never confirms the handshake response's indication is
-// disconnected when the accept timer ends. Before, the subscription held
-// the server's lock across the indication and the timer's callback
-// waited for it, so the bound did not hold.
+// disconnected when the accept timer ends. A subscription that held the
+// server's lock across the indication would keep the timer's callback
+// waiting, and the bound would not hold.
 func TestAcceptUnconfirmedResponseIsDisconnected(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)

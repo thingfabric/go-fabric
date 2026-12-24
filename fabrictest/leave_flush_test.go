@@ -22,8 +22,8 @@ import (
 // subscription's floor — as one report, and waits at most 500 ms for its
 // answer. Answered, the reset returns before the 500 ms bound; with the
 // controller no longer answering, it returns once the clock has moved
-// 500 ms, never the MRP-derived bound of a report (issue 473, the S9 log
-// of go-fabric-server #54). Mirrors matter.js Fabric.leave
+// 500 ms, never the MRP-derived bound of a report (issue 473). Mirrors
+// matter.js Fabric.leave
 // (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151) → one
 // #flush per subscription (ServerSubscription.ts:773-783), its DataReport
 // sent with waitForAck false (:972) and answered within Millis(500)

@@ -64,8 +64,9 @@ func isPut(r *http.Request, path string) bool {
 // An activation whose outcome is not known — the PUT failed in transport,
 // or the border router answered 5xx — may have written the dataset, so
 // the revert stays owed, as in chip, which saves the flag false before the
-// attach and leaves it on an error (GenericThreadBorderRouterDelegate.cpp
-// :137, :142-146 at 043d5633): only a 4xx proves nothing was written.
+// attach and leaves it on an error (`SaveActiveDatasetConfigured(false)`,
+// GenericThreadBorderRouterDelegate.cpp:137-146 at 043d5633): only a 4xx
+// proves nothing was written.
 func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)

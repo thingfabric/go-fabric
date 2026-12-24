@@ -5,7 +5,7 @@ package mrp
 
 import "testing"
 
-// TestUsesMRP is matter.js Session.ts:355-356 as a truth table.
+// TestUsesMRP is matter.js usesMrp, Session.ts:368-370, as a truth table.
 func TestUsesMRP(t *testing.T) {
 	cases := []struct {
 		supports, reliable, want bool

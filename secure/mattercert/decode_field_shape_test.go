@@ -110,9 +110,9 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 // field, an octet-string member of another type, the extensions as
 // anything but a list, a basic-constraints that is not a structure, an
 // extended-key-usage that is not an array and an extension other than a
-// future extension given twice are refused — before, each decoded with its
-// value masked, read as 0 or the last one kept. The control is the same
-// certificate with the member well formed.
+// future extension given twice are refused: a decoder that read them
+// would mask the value, read it as 0 or keep the last one. The control is
+// the same certificate with the member well formed.
 func TestDecodeRefusesAFieldOfAnotherTypeOrWidth(t *testing.T) {
 	t.Parallel()
 	if _, err := Decode(shapeCert(t, nil)); err != nil {

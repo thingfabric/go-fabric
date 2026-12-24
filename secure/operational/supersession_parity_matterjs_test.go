@@ -4,10 +4,11 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// effbe2151, describe "session supersession" (:435-660): which established
+// effbe2151, describe "session supersession" (:435-765): which established
 // sessions a newly established one supersedes, and that supersession comes
 // before the per-peer eviction. The establishing rows without supersession
-// are in establishing_parity_matterjs_test.go.
+// are in establishing_parity_matterjs_test.go. Not ported: "notifies every
+// observer of supersession when one throws" (SessionManagerTest.ts:740-750).
 
 import (
 	"slices"

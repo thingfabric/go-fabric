@@ -12,16 +12,15 @@ import (
 	"testing"
 )
 
-// TestTBSToDER_AppleHomePairing verifies that an Apple Home Kit
-// commissioner's NOC validates against its persisted trust-root
-// public key when the signature is checked over the X.509 DER form
-// of the TBS (per Matter §6.5 / matter.js Certificate.verifyChain),
-// not the Matter-TLV form.
+// TestTBSToDER_AppleHomePairing verifies that a commissioner's NOC
+// validates against its trust-root public key when the signature is
+// checked over the X.509 DER form of the TBS (Matter §6.5; matter.js
+// Noc.ts:190 verifyEcdsa over this.asUnsignedDer()), not the Matter-TLV
+// form.
 //
-// Inputs are the persisted bytes from a real-world Apple Home pairing
-// (fabric_index=4 on the developer's machine). Sign-off requires
-// `result=true` from ecdsa.Verify(rootKey, sha256(TBS-DER), sig). A
-// failure here is the canonical regression for the DER converter.
+// The inputs are the NOC and the root public key a node stored after a
+// pairing with Apple Home. The test would catch a DER converter that
+// does not rebuild the bytes the issuer signed.
 func TestTBSToDER_AppleHomePairing(t *testing.T) {
 	t.Parallel()
 	const (

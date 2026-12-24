@@ -114,9 +114,9 @@ func TestAssemblerOversizedAnnouncedLengthCloses(t *testing.T) {
 }
 
 func TestAssemblerNoReceiveBufferCap(t *testing.T) {
-	// Since the db021da0 lift the buffered bytes have no cap of their own
-	// (TcpChannel.ts:204 at effbe2151): a chunk of many complete frames is
-	// taken whole, an incomplete one is bounded by the header check.
+	// The buffered bytes have no cap of their own (TcpChannel.ts:204 at
+	// effbe2151): a chunk of many complete frames is taken whole, an
+	// incomplete one is bounded by the header check.
 	a := newAssembler(16)
 	chunk := bytes.Repeat(frameOf(make([]byte, 16)), 8) // 160 bytes, ten times the limit
 	msgs, err := a.push(chunk)
@@ -128,8 +128,8 @@ func TestAssemblerNoReceiveBufferCap(t *testing.T) {
 // TestFrameLengthBoundsTheUnsignedLength: the announced length is bounded
 // as the unsigned value on the wire before it becomes an int. Run with
 // int32 as well, the width of int on linux/arm and linux/386, where a
-// length of 0x80000000 or more converted first turned negative, passed
-// both checks and reached make([]byte, n) in the connection's reader.
+// length of 0x80000000 or more, converted first, would turn negative, pass
+// both checks and reach make([]byte, n) in the connection's reader.
 func TestFrameLengthBoundsTheUnsignedLength(t *testing.T) {
 	for _, announced := range []uint32{DefaultMaxPayloadSize + 1, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF} {
 		if n, err := frameLength[int32](announced, DefaultMaxPayloadSize); !errors.Is(err, ErrFrameTooLarge) {

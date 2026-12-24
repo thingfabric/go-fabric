@@ -601,8 +601,8 @@ func TestBdxSuccessfulTransfers(t *testing.T) {
 }
 
 // TestBdxPerBlockDebugLogging ports the one case of the group that is not
-// about log text: what a responder session reports. The Go Init and
-// Result are values, so an observer altering its copy cannot reach the
+// about log text: what a responder session reports. Init and Negotiated
+// return copies, so an observer altering its own cannot reach the
 // session's.
 func TestBdxPerBlockDebugLogging(t *testing.T) {
 	const blockSize, tailSize = 500, 116 // BdxTest.ts:1431-1432 at effbe2151

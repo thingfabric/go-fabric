@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package secure_test — PASE / SPAKE2+ parity tests against matter.js HEAD.
+// Package secure_test — PASE / SPAKE2+ parity tests against matter.js.
 //
-// Canonical source: matter.js packages/protocol/test/session/secure/PasePairingTest.ts
-// at effbe2151 (the cases "random passcode generation" and "Test PASE Spake2
-// process": passcode-range guards, generator exhaustion, leading-zero w0
-// fix, successful PASE process). All other tests below are derived invariants
-// ported from PaseMessenger.ts / PaseServer.ts / Spake2p.ts production code.
+// Source: matter.js packages/protocol/test/session/secure/PasePairingTest.ts
+// at effbe2151, describe "Test PASE Spake2 process": the w0 and L values of
+// its two cases. Their Y and verifier vectors and the describe "random
+// passcode generation" (PasePairingTest.ts:70-104) are not ported in this
+// file. All other tests below are this module's own, on what
+// PaseMessages.ts / PaseServer.ts / PaseClient.ts / Spake2p.ts do.
 package secure_test
 
 import (
@@ -19,16 +20,13 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Passcode generation (PasePairingTest.ts:70-104)
+// SPAKE2+ vectors (describe "Test PASE Spake2 process",
+// PasePairingTest.ts:205-315)
 // ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// SPAKE2+ process vectors (PasePairingTest.ts:205-316)
-// ---------------------------------------------------------------------------
-
-// TestParityMatterJS_PasePairing_LeadingZeroW0_PBKDF verifies the leading-zero
-// w0 fix. The salt produces a w0 whose first byte is 0x00; an older library
-// (elliptic.js) mis-computed it by dropping the leading zero.
+// TestParityMatterJS_PasePairing_LeadingZeroW0_PBKDF verifies w0 and L for a
+// salt whose w0 has a leading 0x00 byte. matter.js's case says the elliptic
+// library computed the verifier wrongly for such a w0.
 //
 // Mirrors matter.js packages/protocol/test/session/secure/PasePairingTest.ts:206
 // (case "test fix for elliptic library failure"):
@@ -111,10 +109,9 @@ func TestParityMatterJS_PasePairing_SuccessfulProcess_PBKDF(t *testing.T) {
 // ProcessPake1 → ProcessPake2 → ProcessPake3 produces matching Ke on both
 // sides.
 //
-// Source-Origin: derived invariant covering the full Pake1/2/3 round-trip
-// end state described in matter.js
-// packages/protocol/test/session/secure/PasePairingTest.ts:263-314
-// (case "do special successful pase process").
+// Source-Origin: this module's own, on the salt of matter.js's case "do
+// special successful pase process" (PasePairingTest.ts:263-314), which
+// checks w0, L, Y and the Pake2 verifier and runs no Pake3.
 func TestParityMatterJS_PasePairing_RoundTrip(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "2bb41e9d75f30c2e6b2f059410c56965717cc2bf14ed6c73a169435326a89652")
@@ -154,8 +151,9 @@ func TestParityMatterJS_PasePairing_RoundTrip(t *testing.T) {
 // TestParityMatterJS_PasePairing_WrongPasscodeRejected verifies that a prover
 // with the wrong passcode fails with ErrConfirmationFailed at cB verification.
 //
-// Source-Origin: derived invariant from the cB mismatch path in
-// matter.js packages/protocol/src/session/pase/PaseMessenger.ts.
+// Source-Origin: this module's own, on the cB mismatch path of matter.js
+// PaseClient.ts:185-190 (`!Bytes.areEqual(verifier, hBX)` throws
+// PasscodeMismatchError).
 func TestParityMatterJS_PasePairing_WrongPasscodeRejected(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "2bb41e9d75f30c2e6b2f059410c56965717cc2bf14ed6c73a169435326a89652")
@@ -170,12 +168,10 @@ func TestParityMatterJS_PasePairing_WrongPasscodeRejected(t *testing.T) {
 }
 
 // TestParityMatterJS_PasePairing_WireRoundTrip verifies Pake1/2/3 TLV
-// encode/decode round-trips. Pins the TlvPake1/2/3 wire shapes from
-// PaseMessenger.ts.
+// encode/decode round-trips.
 //
-// Source-Origin: derived invariant from the TLV-encoded Pake1/2/3 schemas in
-// matter.js packages/protocol/src/session/pase/PaseMessenger.ts
-// (TlvPasePake1, TlvPasePake2, TlvPasePake3).
+// Source-Origin: this module's own, on the Pake1/2/3 schemas of matter.js
+// (TlvPasePake1, TlvPasePake2, TlvPasePake3, PaseMessages.ts:104-119).
 func TestParityMatterJS_PasePairing_WireRoundTrip(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "03959ebc20b8fcbda262d97f9a7a9e76e32d7a1b9c5166b6a3721e88acad8808")
@@ -203,9 +199,10 @@ func TestParityMatterJS_PasePairing_WireRoundTrip(t *testing.T) {
 // TestParityMatterJS_PasePairing_ConstantSizes locks SharedSecretSize=16 and
 // ConfirmTagSize=32 per Matter Core Spec §3.10.
 //
-// Source-Origin: derived invariant from
-// matter.js packages/general/src/crypto/Spake2p.ts
-// (SharedSecretSize / ConfirmTagSize constants).
+// Source-Origin: this module's constants. In matter.js
+// `Ke = TT_HASH.slice(16, 32)` is 16 bytes (Spake2p.ts:116), and the
+// verifier fields of TlvPasePake2 and TlvPasePake3 are bound to
+// CRYPTO_HASH_LEN_BYTES, 32 (PaseMessages.ts:110-119).
 func TestParityMatterJS_PasePairing_ConstantSizes(t *testing.T) {
 	t.Parallel()
 	if spake2.SharedSecretSize != 16 {
@@ -216,11 +213,12 @@ func TestParityMatterJS_PasePairing_ConstantSizes(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_PasePairing_IterationsValidation verifies that PBKDF
-// rejects iterations=0. Mirrors the §3.9 floor of 1000.
+// TestParityMatterJS_PasePairing_IterationsValidation verifies that
+// NewVerifierContext rejects iterations=0, under the §3.9 floor of 1000.
 //
-// Source-Origin: derived invariant from PBKDF param validation in
-// matter.js packages/protocol/src/session/pase/PaseMessenger.ts.
+// Source-Origin: this module's own; matter.js bounds the iterations of a
+// PBKDFParamResponse (TlvPbkdfParamResponse, PaseMessages.ts:89-92,
+// CRYPTO_PBKDF_ITERATIONS_MIN to _MAX).
 func TestParityMatterJS_PasePairing_IterationsValidation(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "03959ebc20b8fcbda262d97f9a7a9e76e32d7a1b9c5166b6a3721e88acad8808")
@@ -233,8 +231,9 @@ func TestParityMatterJS_PasePairing_IterationsValidation(t *testing.T) {
 // state machines: double Pake1, Pake3 before Pake1, double GeneratePake1 all
 // return ErrSessionState.
 //
-// Source-Origin: derived invariant from the state-machine ordering enforced in
-// matter.js packages/protocol/src/session/pase/PaseMessenger.ts.
+// Source-Origin: this module's own. matter.js keeps no such state: its
+// responder reads Pake1, sends Pake2 and reads Pake3 in one sequence
+// (readPasePake1 to readPasePake3, PaseServer.ts:179-185).
 func TestParityMatterJS_PasePairing_StateMachines(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "2bb41e9d75f30c2e6b2f059410c56965717cc2bf14ed6c73a169435326a89652")
@@ -277,7 +276,7 @@ func TestParityMatterJS_PasePairing_StateMachines(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// New ported cases — Pake3 verifier-rejection + 60 s pairing timeout
+// Pake3 verifier rejection
 // ---------------------------------------------------------------------------
 
 // TestParityMatterJS_PasePairing_Pake3VerifierRejectionPath verifies that the
@@ -289,8 +288,8 @@ func TestParityMatterJS_PasePairing_StateMachines(t *testing.T) {
 // by TestParityMatterJS_PasePairing_WrongPasscodeRejected. This test covers
 // the verifier-side rejection when an attacker injects a tampered cA in Pake3.
 //
-// Mirrors matter.js packages/protocol/src/session/pase/PaseMessenger.ts
-// (verifier ProcessPake3: `if (!cA.equals(expectedCa)) throw ...`).
+// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:185-188
+// (`if (!Bytes.areEqual(verifier, hAY))` throws UnexpectedDataError).
 func TestParityMatterJS_PasePairing_Pake3VerifierRejectionPath(t *testing.T) {
 	t.Parallel()
 	salt := mustDecodeHex(t, "2bb41e9d75f30c2e6b2f059410c56965717cc2bf14ed6c73a169435326a89652")

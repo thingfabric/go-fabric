@@ -22,8 +22,8 @@ import (
 // serves its Descriptor TagList as a list of semtag structs (matter.js
 // packages/model/src/standard/elements/descriptor.element.ts:48-51 at
 // effbe2151: list, entry semtag), and a controller's read stores the entries in
-// its image — not the TLV null the bridge's value writer sent for the plain
-// []Semtag slice before the general Encodable-slice rule (issue #388). The
+// its image. A value writer without the rule for slices of Encodables would
+// send a TLV null for []Semtag (issue #388). The
 // FixedLabel LabelList on the same endpoint takes the same path.
 func TestTagListOverTheWire(t *testing.T) {
 	t.Parallel()

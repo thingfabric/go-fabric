@@ -19,7 +19,7 @@ func TestNewCounterRandomSeed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCounter: %v", err)
 	}
-	// Peek should return the seed (random but non-zero with extremely high probability).
+	// Peek returns the seed; TestNewCounter_SeedsWithin28BitRange holds its range.
 	peek := c.Peek()
 	_ = peek // just verify no panic
 }

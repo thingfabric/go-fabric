@@ -12259,7 +12259,7 @@
     {
       "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
       "source": "chip src/credentials/tests/TestFabricTable.cpp:1804",
-      "reason": "chip's pending/commit/rollback fabric table has no store counterpart: a store write is durable per transaction."
+      "reason": "Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once."
     },
     {
       "test": "store:TestParityChip_FabricLabel_TooLongFails",

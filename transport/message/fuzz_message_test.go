@@ -23,7 +23,7 @@ import (
 // The round-trip deliberately compares the DECODED forms rather than the
 // bytes. [Header.SecurityFlags] rebuilds the flags byte from the typed
 // fields, so the reserved bits 4-2 of a received frame do not survive
-// Marshal by design (they are preserved for AEAD purposes in
+// marshal by design (they are preserved for AEAD purposes in
 // [Header.Raw], which is excluded from the comparison for that reason).
 // A byte-level assertion would be red on reserved bits without any
 // semantic loss having occurred.

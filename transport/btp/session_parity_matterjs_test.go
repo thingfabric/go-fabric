@@ -6,7 +6,10 @@ package btp
 // A port of matter.js packages/protocol/test/ble/BtpSessionHandlerTest.ts
 // at effbe2151, case by case and in its order. MockTime is fakeClock; a
 // matter.js write callback that stays pending is a Go write that blocks on
-// a channel, with the call that issued it on its own goroutine.
+// a channel, with the call that issued it on its own goroutine. Not here:
+// "characterization: rejects a handshake request that cannot be decoded
+// without writing a response"; the ATT_MTU derivation case is
+// TestBtpConsts.
 
 import (
 	"bytes"
@@ -403,7 +406,7 @@ func TestBtpSessionAbortPaths(t *testing.T) {
 		name    string
 		packets [][]byte
 	}{
-		// §4.19.4.6: a received sequence number must be the previous + 1.
+		// §4.19.4.6: this one skips a sequence number.
 		{"sequence-number increment violation", [][]byte{mustEncode(t, Packet{
 			Header:  Header{HasAckNumber: true, IsEndingSegment: true, IsBeginningSegment: true},
 			Payload: Payload{AckNumber: u8(0), SequenceNumber: 5, MessageLength: u16(3), SegmentPayload: unhex(t, "010203")},
@@ -1077,7 +1080,7 @@ func TestBtpSessionKeepsOfferedSegmentSize(t *testing.T) {
 	_ = f.s.Close()
 }
 
-// TestBtpSessionRefusesAMessageAboveTheDatagramBound (TM R5 5a.5): a
+// TestBtpSessionRefusesAMessageAboveTheDatagramBound: a
 // beginning segment that declares a message above udp.MaxDatagramSize ends
 // the session before anything is reassembled; one at the bound is taken.
 func TestBtpSessionRefusesAMessageAboveTheDatagramBound(t *testing.T) {

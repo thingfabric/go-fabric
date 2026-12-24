@@ -468,8 +468,10 @@ func TestServe_IdleTimeout(t *testing.T) {
 
 // TestStartSend_SplitsAtTheAccept: StartSend returns once the SendAccept
 // arrived and before any block went out — the point at which chip's
-// DiagnosticLogs server answers its command (BDXDiagnosticLogsProvider.cpp:
-// 167-174); an indefinite length is offered as chip offers it (:72-76).
+// DiagnosticLogs server answers its command (`OnAcceptReceived`,
+// BDXDiagnosticLogsProvider.cpp:167-174); an indefinite length is offered as
+// chip offers it (`initOptions` without a length,
+// BDXDiagnosticLogsProvider.cpp:72-76).
 func TestStartSend_SplitsAtTheAccept(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

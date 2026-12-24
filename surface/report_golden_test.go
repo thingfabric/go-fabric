@@ -150,7 +150,7 @@ func TestReportJSONRejects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// legacy is a report as main wrote it before the text encoding was replaced.
+	// legacy is a report in the text form UnmarshalJSON refuses.
 	legacy := `{"assembled":false,"changed":[{"after":"` + strings.Repeat("00", 32) + `","at":"2026-12-10T12:00:00Z","before":"` + strings.Repeat("00", 32) + `",` +
 		`"changes":[{"after":"revision 3","before":"","cluster":"0x00000006","endpoint":"light","id":"0x00000006","kind":"cluster"}],"endpoint":"light"}],` +
 		`"decisions":[{"cluster":"0x00000006","endpoint":"light","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"level","reason":"absent at level 1.4","reference":"","verdict":"remove"}],` +

@@ -114,7 +114,8 @@ func TestOTAVersions(t *testing.T) {
 
 // TestOTATestNet: the test-net ledger is asked too and the higher version wins
 // (checkForUpdate, DclOtaUpdateService.ts:299-383 at effbe2151); a failing
-// ledger finds nothing.
+// production ledger does not hide the test-net update, and with both
+// failing the check is a failure, not "no update".
 func TestOTATestNet(t *testing.T) {
 	t.Parallel()
 	prod, test := newFakeDCL(t), newFakeDCL(t)

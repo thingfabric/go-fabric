@@ -113,10 +113,9 @@ func TestTBSToDER_MatchesMatterJSCommissionerFixtures(t *testing.T) {
 }
 
 // TestValidateRCAC_MatterJSCommissionerRoots is the AddTrustedRootCertificate
-// path: the Amazon and SmartThings roots self-verify. Before the
-// extension order was taken from the TLV, both failed with
-// "RCAC self-signature invalid" and commissioning from Alexa stopped at
-// AddTrustedRootCertificate.
+// path: the Amazon and SmartThings roots self-verify. A TBS rebuilt with
+// the extensions in tag order instead of the TLV's order would fail both
+// with "RCAC self-signature invalid".
 func TestValidateRCAC_MatterJSCommissionerRoots(t *testing.T) {
 	t.Parallel()
 	for _, f := range matterJSCommissionerFixtures {

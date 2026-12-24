@@ -123,7 +123,7 @@ func TestNewKeepsItsOwnKeys(t *testing.T) {
 // authenticates (we need the plaintext to extract the ProtocolHeader
 // for the StandaloneAck) but Decrypt flags it as duplicate so the
 // caller skips re-processing. Per Matter §4.12.5.2 + matter.js
-// MessageExchange.ts:294-300.
+// MessageExchange.ts:514-524 (sendStandaloneAckForMessage for a duplicate).
 func TestReplayDuplicateFlagged(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
 	alice, _ := New(aCfg)
@@ -352,8 +352,9 @@ func TestCloseDropsCipherReferences(t *testing.T) {
 // messages of a session arrive out of order: the overtaken one is new,
 // not a duplicate, because the reception window starts at counter 0 as
 // both references start it (matter.js
-// packages/protocol/src/session/NodeSession.ts:124; connectedhomeip
-// src/protocols/secure_channel/PairingSession.cpp:50).
+// packages/protocol/src/session/NodeSession.ts:133,
+// MessageReceptionStateEncryptedWithoutRollover(0); connectedhomeip
+// src/protocols/secure_channel/PairingSession.cpp:50, kInitialSyncValue).
 func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
 	aCfg.InitialCounter = 5000
@@ -389,7 +390,8 @@ func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
 // outbound counter has come within 100 000 messages of the 32-bit maximum,
 // the point at which matter.js winds the session down
 // (packages/protocol/src/protocol/MessageCounter.ts:13 ROLLOVER_INFO_DIFFERENCE,
-// :71-76; packages/protocol/src/session/NodeSession.ts:398-412).
+// MessageCounter.ts:71-76 onRollover;
+// packages/protocol/src/session/NodeSession.ts:469-482 #scheduleRolloverClose).
 func TestRolloverDueOnceNearExhaustion(t *testing.T) {
 	aCfg, _ := aliceBobConfigs()
 	aCfg.InitialCounter = 0xFFFFFFFF - 100_001

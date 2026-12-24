@@ -5,11 +5,13 @@
 //
 // These tests lock TLV wire bytes for composite structures (TlvObject,
 // TlvTaggedList, TlvArray) against the matter.js reference codec. Cases
-// are drawn exhaustively from:
+// are drawn from:
 //
 //   - packages/types/test/tlv/TlvObjectTest.ts
 //   - packages/types/test/tlv/TlvArrayTest.ts
 //   - packages/types/test/tlv/TlvComplexTest.ts
+//   - packages/types/test/tlv/TlvSchemaTest.ts
+//   - packages/types/test/tlv/TlvAnyTest.ts
 //
 // The schema layer itself (TlvObject.validate, injectField, removeField,
 // the repeated-field limits of TlvTaggedList, chunked arrays) has no tlv
@@ -556,10 +558,9 @@ func TestObjectParity_Schema_ArrayField(t *testing.T) {
 
 // TestObjectParity_Schema_NumberFields locks the wire bytes for a struct
 // containing all numeric types (float, double, int8/16/32/64, uint8/16/32/64).
-// matter.js uses fixed-width schema types (TlvInt8, TlvUInt16, etc.) — each
-// emits the declared width. For value -1: int8/16/32/64 all emit TypeSignedIntN
-// with all-ones payload. For value 1: uint8/16/32/64 all emit TypeUnsignedInt1
-// (smallest fit in matter.js).
+// matter.js's integer schemas (TlvInt8, TlvUInt16, etc.) bound the value and
+// take the smallest length that fits it (TlvNumber.ts:247-300): -1 is one
+// byte under every signed schema, 1 one byte under every unsigned one.
 // Mirrors matter.js packages/types/test/tlv/TlvSchemaTest.ts:68 (testTlvSchemaEncode,
 // "TlvObject: TlvNumber fields")
 func TestObjectParity_Schema_NumberFields(t *testing.T) {
@@ -599,8 +600,8 @@ func TestObjectParity_Schema_NumberFields(t *testing.T) {
 
 // TestEncoder_ContextTagInArray_Panics verifies that writing a context-tagged
 // element inside an Array container causes a panic.
-// Mirrors chip src/lib/core/TLVWriter.cpp:WriteElementHead:705-710
-// (CHIP_ERROR_INVALID_TLV_TAG for context tag inside Array).
+// Mirrors chip WriteElementHead, src/lib/core/TLVWriter.cpp:702-705
+// (CHIP_ERROR_INVALID_TLV_TAG for a context tag inside an Array).
 func TestEncoder_ContextTagInArray_Panics(t *testing.T) {
 	t.Parallel()
 	defer func() {
@@ -611,7 +612,9 @@ func TestEncoder_ContextTagInArray_Panics(t *testing.T) {
 	}()
 	enc := NewEncoder()
 	enc.StartArray(AnonymousTag())
-	// This must panic: context tag inside Array is invalid per chip + matter.js.
+	// This must panic. chip's writer refuses it as well; matter.js's array
+	// reader does (decodeTlvInternalValue, TlvArray.ts:72-82), its writer
+	// does not check.
 	enc.PutUint(ContextTag(1), 42)
 }
 
@@ -639,9 +642,10 @@ func TestEncoder_ContextTagInArray_NestedStruct_OK(t *testing.T) {
 
 // TestPutUintWidth_FixedWidths verifies that PutUintWidth emits exactly the
 // declared wire width regardless of value magnitude.
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvUInt8/16/32/64 schema types
-// that each emit a fixed declared width. Wire: PutUintWidth(AnonymousTag(), 1, 4) →
-// 06 01000000 (TypeUnsignedInt4 + 4B LE).
+// matter.js never encodes at a fixed width: its TlvUInt8/16/32/64 take the
+// smallest length that fits the value (getUIntTlvLength,
+// TlvNumber.ts:271-300). The method is this module's own. Wire:
+// PutUintWidth(AnonymousTag(), 1, 4) → 06 01000000 (TypeUnsignedInt4 + 4B LE).
 func TestPutUintWidth_FixedWidths(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

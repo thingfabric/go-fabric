@@ -142,8 +142,8 @@ func TestDclClientConstructor(t *testing.T) {
 }
 
 // TestDclClientFetchRootCertificateList: describe("fetchRootCertificateList")
-// — the case the older TestClientRoots/TestClientSchemaVersions do not
-// carry (DclClientTest.ts:114-124).
+// — the case TestClientRoots and TestClientSchemaVersions do not carry
+// (DclClientTest.ts:114-124).
 func TestDclClientFetchRootCertificateList(t *testing.T) {
 	t.Parallel()
 	t.Run("throws on HTTP error", func(t *testing.T) {

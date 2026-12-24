@@ -21,8 +21,8 @@ import (
 // concurrently, the observers get the two in the order the changes
 // happened, so the value an observer saw last is the state's. The
 // observer of the expiry is held inside its callback while NoteActive
-// runs on another goroutine; before the fix NoteActive delivered at once
-// and the held false landed last.
+// runs on another goroutine; a NoteActive that delivered at once would
+// leave the held false as the last value seen.
 func TestPeerWakefulnessDeliversInChangeOrder(t *testing.T) {
 	t.Parallel()
 	w, fake, _ := litPeer()

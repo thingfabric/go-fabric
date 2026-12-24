@@ -4,8 +4,11 @@
 package tcp
 
 // A port of matter.js packages/protocol/test/transport/tcp/TcpChannelTest.ts
-// at 862ad75f: the TCP channel's send-after-close, properties, name,
-// size limits, zero-length frames, close and message delivery.
+// at effbe2151: the TCP channel's send-after-close, properties, name,
+// size limits, zero-length frames, close and message delivery. The framing
+// cases (createPair, TcpChannelTest.ts:49-168) are held by frame_test.go;
+// the priority of the listeners over the iterator queue (:496) has no Go
+// form.
 //
 // The Go surface differs: TcpChannel is *Conn, its onMessage listener is
 // the Handler, its onClose listener is Closed(), and the async iterator

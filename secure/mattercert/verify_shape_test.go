@@ -61,9 +61,9 @@ func nocChain(t *testing.T, tweakICAC, tweakNOC func(*verifyTestCertOpts)) (v *m
 
 // TestVerify_StructuralPredicates pins the predicates a
 // cryptographically valid chain must still satisfy — the ones matter.js
-// Noc.ts / Icac.ts enforce and this verifier used to omit. The first
-// case is the one with teeth: an ICAC issued for fabric A signing a NOC
-// for fabric B under the same root opened a session on B.
+// Noc.ts / Icac.ts enforce. The first case is the one with teeth:
+// without it an ICAC issued for fabric A signing a NOC for fabric B
+// under the same root would open a session on B.
 func TestVerify_StructuralPredicates(t *testing.T) {
 	t.Parallel()
 	bTrue, bFalse := true, false
@@ -82,7 +82,8 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"NOC flagged as CA", nil, func(o *verifyTestCertOpts) { o.extIsCA, o.extKeyUsage, o.extEKU = &bTrue, ku(0x0001), []uint8{1, 2} }, mattercert.ErrMalformed},
 		{"NOC without digitalSignature keyUsage", nil, func(o *verifyTestCertOpts) { o.extKeyUsage = ku(0x0060) }, mattercert.ErrMalformed},
 		{"NOC without serverAuth/clientAuth EKU", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{3} }, mattercert.ErrMalformed},
-		// Pin db021da0: Noc.ts:148-154 requires serverAuth (CHIP's rule); clientAuth alone no longer passes.
+		// Pin db021da0: Noc.ts:148-154 requires serverAuth (CHIP's rule); clientAuth
+		// alone does not pass.
 		{"NOC with clientAuth only", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{2} }, mattercert.ErrMalformed},
 		{"NOC with serverAuth only is allowed", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{1} }, nil},
 		{"NOC with serverAuth and further key purposes is allowed", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{1, 2, 3} }, nil},
@@ -110,7 +111,8 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"ICAC fabric id 0", func(o *verifyTestCertOpts) { o.subjectFabricID = 0 }, nil, mattercert.ErrMalformed},
 		{"ICAC subjectKeyIdentifier not 160 bit", func(o *verifyTestCertOpts) { o.extSKID = []byte{9} }, nil, mattercert.ErrMalformed},
 		{"NOC with a nested CAT-free chain and an oversized ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xAA}, 20) }, nil},
-		// The authority key identifier — Noc.ts:167-188, Icac.ts:151-157.
+		// The authority key identifier — Noc.ts:167-188 (authorityKeyIdentifier),
+		// Icac.ts:147-159 (authorityKeyIdentifier).
 		{"NOC without authorityKeyIdentifier", nil, func(o *verifyTestCertOpts) { o.noAKID = true }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier not 160 bit", nil, func(o *verifyTestCertOpts) { o.extAKID = []byte{1, 2} }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier names neither root nor ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xBB}, 20) }, mattercert.ErrChainBroken},
@@ -135,8 +137,8 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 }
 
 // TestVerify_CapsTLVSize — §6.1.3 caps an operational
-// certificate at 400 TLV bytes (matter.js OperationalBase.ts:19); the
-// Sigma path used to accept any length.
+// certificate at 400 TLV bytes (matter.js MAX_TLV_BYTES,
+// OperationalBase.ts:22-23); Verify refuses a longer one.
 func TestVerify_CapsTLVSize(t *testing.T) {
 	t.Parallel()
 	v, noc, icac := nocChain(t, nil, nil)

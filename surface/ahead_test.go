@@ -117,8 +117,8 @@ func TestExtensionsDigest(t *testing.T) {
 	if zero != (surface.Policies{Extensions: surface.NewExtensions()}).Digest() {
 		t.Error("an empty extension set changes the digest")
 	}
-	// The zero value's digest is pinned: the encoding is v2 since the
-	// extensions joined it, and a host's persisted digest moves with it.
+	// The zero value's digest is pinned: the encoding is v2, which includes
+	// the extensions, and a host's persisted digest moves with it.
 	if got := hex.EncodeToString(zero[:]); got != zeroPoliciesDigest {
 		t.Errorf("zero-value digest %s, want %s", got, zeroPoliciesDigest)
 	}

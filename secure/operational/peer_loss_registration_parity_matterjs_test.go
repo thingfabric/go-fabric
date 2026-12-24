@@ -155,8 +155,9 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 }
 
 // TestRegistrationAtEveryKeyedInsert pins the registration point: each of
-// the four keyed inserts (OpenFromSigma, OpenFromPase and the two through
-// installEntryLocked) takes the next position, a placeholder does not.
+// the four keyed inserts (a CASE and a PASE session under a stake, a CASE
+// and a PASE session under a bare id, all through installEntryLocked)
+// takes the next position, a placeholder does not.
 func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	t.Parallel()
 	m, _ := newEstablishingManager(t)

@@ -14,12 +14,13 @@ import (
 
 // TestDecodeRefusesADNThatIsNotAList re-encodes a certificate's Issuer
 // and then its Subject as a TLV structure instead of the list a Matter
-// DN is, as TC-JFADMIN-1.2 step 16 does to an ICAC
-// (`TC_JFADMIN_1_2.py:319-323` at 043d5633), and expects ErrMalformed:
-// chip's ChipDN::DecodeFromTLV requires kTLVType_List (CHIPCert.cpp:784),
-// matter.js's DN schema is a list (TlvObject.ts:205-207 refuses another
-// type). The decoder accepted the structure, so an ICAC with such a
-// Subject reached the public-key check instead of InvalidICAC.
+// DN is, as connectedhomeip's TC-JFADMIN-1.2 step 16 does to an ICAC
+// (`TC_JFADMIN_1_2.py:319-323` at 043d5633, icac_tlv[6] as a dict), and
+// expects ErrMalformed: chip's ChipDN::DecodeFromTLV requires
+// kTLVType_List (CHIPCert.cpp:784), matter.js's DN schema is a list
+// (TlvObject.ts:205-207, decodeTlvInternalValue, refuses another type).
+// A decoder that took the structure would let an ICAC with such a
+// Subject reach the public-key check, where the step expects InvalidICAC.
 func TestDecodeRefusesADNThatIsNotAList(t *testing.T) {
 	t.Parallel()
 	// The RCAC of the first chain in certificates_parity_matterjs_test.go.

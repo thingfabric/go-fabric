@@ -376,21 +376,15 @@ func TestVerifyTranscriptRejectsBadLength(t *testing.T) {
 	}
 }
 
-// TestProcessSigma1ConcurrentReplayDeterministic reproduces the
-// Apple-iOS multicast-Sigma1 race: the commissioner blasts the same
-// Sigma1 bytes onto IPv4 + IPv6-LL + IPv6-Global simultaneously and
-// the receiver handler is invoked N times in parallel. The pre-mutex
-// implementation generated a fresh ECDH ephemeral on each invocation
-// and emitted N divergent Sigma2 replies; the commissioner picked one,
-// dropped the rest, and aborted the handshake.
-//
-// Post-fix the mutex + sigma1Bytes-equality cache guarantee that every
+// TestProcessSigma1ConcurrentReplayDeterministic: the same Sigma1 bytes
+// reach one Responder N times in parallel, as when an initiator sends
+// them over several addresses at once (said of Apple's iOS, unverified).
+// The mutex and the sigma1Bytes-equality cache guarantee that every
 // concurrent invocation returns byte-identical Sigma2 — and that
 // downstream Sigma3 still completes against any of the returned
-// Sigma2's. Run with -race to catch unsynchronized state access.
-//
-// Mirrors matter.js's `CaseServer.ts::onSigma1` which serialises every
-// per-exchange invocation behind a single async lock (`fabric.locked`).
+// Sigma2's. Without them each invocation would generate a fresh ECDH
+// ephemeral and the Sigma2 replies would diverge. Run with -race to
+// catch unsynchronized state access.
 func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
@@ -407,7 +401,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	}
 
 	// Fan out N parallel ProcessSigma1 calls on the SAME Responder
-	// with identical sigma1Bytes — simulates Apple's multicast burst.
+	// with identical sigma1Bytes.
 	const fanout = 5
 	type result struct {
 		sigma2 Sigma2
@@ -533,7 +527,7 @@ func (*multiFabricResolver) CommitResolution() {}
 
 // TestResponder_MultiFabric_PicksByDestinationID asserts the resolver
 // swaps the responder identity per inbound Sigma1.DestinationID.
-// Reproduces Apple Multi-Admin: two fabrics installed, an initiator
+// The multi-admin case: two fabrics installed, an initiator
 // targeting fabric #1 must receive Sigma2 signed under fabric #1's
 // NOC even when fabric #2 was registered after #1.
 func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
@@ -597,9 +591,9 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 // [ErrNoSharedTrustRoots] before any key material is generated — the
 // initiator addressed a fabric this node does not hold, so no Sigma2 it
 // could open exists. Mirrors matter.js CaseServer.ts:246 (throws before
-// createKeyPair) and :90-92 (StatusReport NoSharedTrustRoots). The
-// fallback to the constructor-time identity that stood here answered a
-// full ECDH/ECDSA/AES round to every stray Sigma1 on the LAN.
+// createKeyPair) and :90-92 (StatusReport NoSharedTrustRoots). A
+// fallback to the constructor-time identity would answer a full
+// ECDH/ECDSA/AES round to every stray Sigma1 on the LAN.
 func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

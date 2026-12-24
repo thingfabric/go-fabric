@@ -92,8 +92,9 @@ func makeXA(i int) string { return fmt.Sprintf("%016X", 0xAA00000000000000+uint6
 // packages/thread-br-client/test/BorderRouterRegistryTest.ts at effbe2151 by
 // meaning, for the fields this registry keeps: TXT parsing, the TREL
 // fallback, merging, the meshcop precedence, source loss, expiry,
-// eviction and the events. The address, port and TXT-version cases have
-// no subject here (the package doc's "Left out").
+// eviction and the events. The cases of the addresses, the ports, the TXT
+// fields this registry does not keep, and of start and stop have no subject
+// here (the package doc's "Left out").
 func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 	t.Parallel()
 
@@ -328,7 +329,8 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		if e.NetworkName != "MyNet" || !slices.Equal(r.sourcesOf(brXA), []string{"trel"}) {
 			t.Fatalf("entry %+v, sources %v", e, r.sourcesOf(brXA))
 		}
-		// The meshcop instance gone, trel may set the host (BorderRouterRegistryTest.ts:392-401).
+		// The meshcop instance gone, trel may set the host (`canOverwrite`,
+		// BorderRouterRegistry.ts:391-401).
 		if e.HostName != "br.local" {
 			t.Fatalf("host %q", e.HostName)
 		}

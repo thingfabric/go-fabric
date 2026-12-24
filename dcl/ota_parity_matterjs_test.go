@@ -4,10 +4,11 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts
-// at 862ad75f: the ledger lookup of an applicable update, its compliance
+// at effbe2151: the ledger lookup of an applicable update, its compliance
 // record's specification version, the download and the image's
-// verification. The service's image storage (find, delete, migration,
-// offline) is the host's in Go and is not ported.
+// verification. The service's image storage is the host's in Go; the cases
+// about stored images (among them find, delete, migration, offline) are not
+// ported.
 //
 // The Go surface: checkForUpdate's isProduction is which ledger client
 // OTAVersions carries (true: Client only, false: TestClient only), and
@@ -39,9 +40,10 @@ type dclOtaMock struct {
 	body   []byte
 }
 
-// dclOtaMockFetch mirrors matter.js MockFetch (packages/general/src/util/
-// MockFetch.ts:149-205): the most recently added response whose URL the
-// request URL includes answers; none is a failed request.
+// dclOtaMockFetch mirrors matter.js MockFetch (`mockFetch`,
+// packages/general/src/util/MockFetch.ts:149-205): the most recently added
+// response whose URL the request URL includes answers; without one the
+// request fails.
 type dclOtaMockFetch struct {
 	mu    sync.Mutex
 	mocks []dclOtaMock

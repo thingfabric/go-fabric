@@ -18,7 +18,8 @@ import (
 // least recently active session is closed and its id reused, as matter.js
 // does (packages/protocol/src/session/SessionManager.ts:637-644,
 // findOldestInactiveSession :610-618, #leastRecentlyUsedSession :599-608
-// at effbe2151);
+// at effbe2151). Every session here is one fabric's; among several
+// fabrics the choice is BD-chip-SessionEvictionFabricFirst's (next test).
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

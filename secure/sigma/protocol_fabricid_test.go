@@ -58,8 +58,9 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 
 // TestProcessSigma3_FabricIDMatch_Succeeds asserts that an honest
 // round-trip completes when the peer NOC subject fabric-id matches the
-// responder-selected fabric. Mirrors matter.js CaseServer.ts:314 where
-// a matching fabricId passes through to session creation.
+// responder-selected fabric. Mirrors matter.js CaseServer.ts:313-315, the
+// `fabric.fabricId !== peerFabricId` check a matching fabricId passes on
+// its way to session creation.
 func TestProcessSigma3_FabricIDMatch_Succeeds(t *testing.T) {
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2A})
 	if err != nil {
@@ -83,7 +84,7 @@ func TestProcessSigma3_FabricIDMismatch_Rejected(t *testing.T) {
 // which cannot read the peer's subject in full — here the CATs —
 // fails the handshake: an unreadable subject is an error of Verify, and
 // no part of it reaches the session. matter.js reads the subject from one
-// decode (CaseServer.ts:298-301).
+// decode (Noc.fromTlv, CaseServer.ts:308-311).
 func TestProcessSigma3_UnreadableSubject_Rejected(t *testing.T) {
 	errCATs := errors.New("NOC subject: CASE Authenticated Tag unreadable")
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2A, err: errCATs})

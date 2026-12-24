@@ -56,8 +56,8 @@ func TestLiveWPASupplicant(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	// The driver's own scan bound (DefaultScanTimeout): a scan of the
-	// job's associated mac80211_hwsim station takes about 10 s (run
-	// 43137917486); the test logs how long it took.
+	// job's associated mac80211_hwsim station takes about 10 s; the test
+	// logs how long it took.
 	d, err := New(ctx, Options{
 		Interface: iface,
 		Logger:    slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),

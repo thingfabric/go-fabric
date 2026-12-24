@@ -3,12 +3,12 @@
 
 // A port of matter.js packages/node/test/behaviors/icd-management/IcdModeTest.ts
 // at effbe2151: the device's idle/active machine on a fake clock
-// (MockTime.advance is Fake.Advance). The two "wall-clock steps" cases need
-// MockTime.stepWallClock, which moves the wall clock apart from the
-// monotonic one; clocktest.Fake has one reading (its Set moves both), and on
-// the system clock a time.Time carries the monotonic reading a wall step
-// does not move, so the machine's deadlines cannot see one — skipped with
-// that reason. "with a clock that advances on every read" wraps the fake in
+// (MockTime.advance is Fake.Advance). The two "wall-clock steps" cases are
+// skipped: the machine takes its deadlines from Clock.Now, whose time.Time
+// on the system clock carries the monotonic reading a wall step does not
+// move, while the Now of clocktest.Fake carries none, so Fake.StepWall
+// (MockTime.stepWallClock) would move the deadlines here alone.
+// "with a clock that advances on every read" wraps the fake in
 // a clock whose every Now is a microsecond later, as the case redefines
 // Time.nowUs.
 package icd_test
@@ -177,7 +177,7 @@ func TestIcdModeState(t *testing.T) {
 			"keeps the active deadline and promise across a backward step",
 		} {
 			t.Run(name, func(t *testing.T) {
-				t.Skip("MockTime.stepWallClock: clocktest.Fake has one reading, and the system clock's time.Time carries the monotonic reading a wall-clock step does not move")
+				t.Skip("MockTime.stepWallClock: ModeState reads Clock.Now; clocktest.Fake's Now has no monotonic reading, which the system clock's time.Time carries and a wall-clock step does not move")
 			})
 		}
 	})

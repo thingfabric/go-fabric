@@ -257,7 +257,8 @@ func testSharedSecretAndVerifiers(t *testing.T, v matterJSVector) {
 }
 
 // testPBKDF verifies PBKDF2(passcode, salt, iter) → (w0, L).
-// Mirrors matter.js PasePairingTest.ts:211-219 and PasePairingTest.ts:113-117.
+// Mirrors matter.js PasePairingTest.ts:211-219 (computeW0L) and
+// PasePairingTest.ts:264-272 (computeW0L of the second case).
 // The passcode 20202021 is encoded as a 4-byte little-endian uint32
 // (hex "614e3401") per Matter §3.10.
 func testPBKDF(t *testing.T, v matterJSVector) {
@@ -289,20 +290,12 @@ func testPBKDF(t *testing.T, v matterJSVector) {
 	}
 }
 
-// testComputeYAndVerifier verifies Y = y·G + w0·N and the receiver-side
-// hBX tag for a pinned (w0, L, y, X) tuple.
-// Mirrors matter.js PasePairingTest.ts:252-260.
-//
-// Note: the context for this vector is SHA-256(SPAKE_CONTEXT || requestPayload
-// || responsePayload). matter.js computes it at runtime via crypto.computeHash;
-// go-fabric does too in the PASE messenger. The parity check here skips the
-// context-hash step and instead pins x from the matter.js test to feed
-// deriveKeys directly, producing hBX from the pinned (y, w0, L, X) inputs.
-//
-// The test verifies Y computation and hBX computation separately from the
-// context-hash step — the context-hash parity is covered by the
-// Spake2pTest.ts:87-110 "context hash test" vector (`computeHash`) in golden_test.go
-// context-binding instead.
+// testComputeYAndVerifier verifies Y = y·G + w0·N for the pinned (w0, y)
+// of "do special successful pase process" (computeY,
+// PasePairingTest.ts:305-310). The vector's hBX is read and not compared
+// here: it depends on the context, SHA-256(SPAKE_CONTEXT || requestPayload
+// || responsePayload), which the vector does not carry.
+// TestPasePairingSpake2Process holds hBX under that context.
 func testComputeYAndVerifier(t *testing.T, v matterJSVector) {
 	t.Helper()
 	w0 := mustBigInt(t, v.Input["w0"])
@@ -332,26 +325,11 @@ func testComputeYAndVerifier(t *testing.T, v matterJSVector) {
 	zMarshal := mustScalarMult(t, xMinusW0M, y).Bytes()
 	vMarshal := mustScalarMult(t, lPt, y).Bytes()
 
-	// hBX uses Matter context (CHIP PAKE V1 Commissioning) — the
-	// matter.js test hashes [SPAKE_CONTEXT, requestPayload, responsePayload]
-	// for the context input to Spake2p.  The context value at the
-	// key-derivation level (the `context` field in the transcript) is
-	// the result of that hash. We use MatterContext here because the
-	// pinned verifier value from matter.js was produced under a hashed
-	// context, not the raw string — but the hBX HMAC key (kcB) only
-	// depends on Z, V, w0 (through TT), not on the context directly.
-	// NOTE: The matter.js test drives `new Spake2p(crypto, contextHash, y, w0)`;
-	// the context rides into TT as raw bytes. Since we do not know the
-	// exact contextHash bytes without running the hash, we skip the Ke/hAY
-	// assertions and only check Y (which does not depend on the context)
-	// and hBX via an independent path: the verifier produces hBX from
-	// HMAC(kcB, X) and kcB is derived through the full TT chain including
-	// the context. Because the context is a 32-byte hash value we cannot
-	// reproduce it here without importing crypto, so we verify only Y.
-	//
-	// Full end-to-end pinning (context+hash+hBX) is covered by the
-	// golden_test.go DeterministicPake1Pake2 test which pins x, y, and
-	// all intermediate values and was validated against chip-tool.
+	// hBX is HMAC(kcB, X), and kcB comes out of the transcript, which
+	// holds the context: the hash of [SPAKE_CONTEXT, requestPayload,
+	// responsePayload] in the matter.js test. The vector carries no
+	// such hash, so Z, V and the expected hBX are computed or read and
+	// not compared; TestPasePairingSpake2Process compares hBX.
 	_ = zMarshal
 	_ = vMarshal
 	_ = wantHBX

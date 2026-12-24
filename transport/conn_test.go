@@ -13,7 +13,8 @@ import (
 )
 
 // TestConnImplementations: both transports satisfy Conn, and only the
-// TCP one is reliable (matter.js TcpChannel.ts:44; Session.ts:355-356).
+// TCP one is reliable (matter.js TcpChannel.ts:44; usesMrp,
+// Session.ts:368-370).
 func TestConnImplementations(t *testing.T) {
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
 	if err != nil {

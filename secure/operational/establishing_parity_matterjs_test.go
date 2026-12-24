@@ -8,7 +8,14 @@ package operational
 // packages/protocol/test/session/SessionManagerTest.ts (describe "session
 // supersession", the rows without supersession) and the device-side rows of
 // packages/node/test/node/SessionViewsTest.ts that this table answers. The
-// controller's table has its own ports in client/exchange.
+// controller's table has its own ports in client/exchange. Not ported
+// here: the observer rows ("lists a session in sessions only after every
+// observer of registeredSessions saw it", SessionManagerTest.ts:664-676;
+// "completes establishment when an observer of sessions throws",
+// SessionManagerTest.ts:715-725; "lists a session in sessions when an
+// observer of its establishment throws", SessionManagerTest.ts:727-738)
+// and "characterization: does not list a session that establishes after
+// it was disposed" (SessionManagerTest.ts:696-704).
 
 import (
 	"slices"

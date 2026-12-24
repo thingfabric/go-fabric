@@ -45,7 +45,7 @@ func TestEcdsaSignatureDERParityMatterJS(t *testing.T) {
 }
 
 // TestX509ExtensionsParityMatterJS mirrors
-// packages/general/test/crypto/X509Test.ts:11-31 at effbe2151: extended
+// packages/general/test/crypto/X509Test.ts:11-38 at effbe2151: extended
 // key usage encodes the known values and refuses an unsupported one, and
 // basic constraints and key usage encode (the X.509 extensions a Matter
 // certificate's DER form carries, tbs_der.go).

@@ -120,7 +120,7 @@ func (b *fakeBus) Close() error {
 	return nil
 }
 
-// setState sets State and emits its change; b.mu is held.
+// setStateLocked sets State and emits its change; b.mu is held.
 func (b *fakeBus) setStateLocked(s string) {
 	b.props["State"] = dbus.MakeVariant(s)
 	b.sigs <- &dbus.Signal{Path: fakeIface, Name: sigPropsChanged, Body: []any{ifaceInterface, map[string]dbus.Variant{"State": dbus.MakeVariant(s)}, []string{}}}

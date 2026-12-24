@@ -3,9 +3,11 @@
 
 package sigma_test
 
-// A port of matter.js packages/protocol/test/fabric/FabricTest.ts at
-// effbe2151: the CASE destination id of a fabric against the matter.js
-// vectors.
+// A port of the destination-id cases of matter.js
+// packages/protocol/test/fabric/FabricTest.ts at effbe2151: the CASE
+// destination id of a fabric against the matter.js vectors. "generates
+// the correct destination ID 2" takes its fabric, and so its root key,
+// from TestFabric and is not ported.
 //
 // matter.js computes it with Fabric.currentDestinationIdFor; the Go
 // computation, shared by the initiator and both responders, is

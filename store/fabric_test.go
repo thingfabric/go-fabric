@@ -114,8 +114,7 @@ func TestFabric_AddAutoFillsGap(t *testing.T) {
 }
 
 // TestFabric_AddExhausted verifies ErrFabricExhausted when all 254 slots are
-// used. To keep the test fast we insert 254 rows directly — AddFabric is
-// correct-by-definition for the content, so we batch them.
+// used.
 func TestFabric_AddExhausted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -477,7 +476,7 @@ func TestFabric_MonotonicCounter_NoReuseAfterRemove(t *testing.T) {
 		t.Fatalf("AddFabric 3: %v", err)
 	}
 	if idx3 == 1 {
-		t.Errorf("AddFabric re-used index 1 immediately after removal (Apple Home cache conflict)")
+		t.Errorf("AddFabric re-used index 1 immediately after removal")
 	}
 }
 
@@ -515,7 +514,7 @@ func TestAddFabric_MetadataCounterOutOfRange(t *testing.T) {
 	s := store.New(db)
 
 	// Corrupt the persisted counter by writing an out-of-range value.
-	// 0 is invalid per Matter §11.18.4.5 (fabric_index must be 1..254).
+	// 0 names no fabric; a fabric index is 1..254 (errFabricCounterRange).
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO matter_metadata (key, value) VALUES ('next_fabric_index', 0)
 		 ON CONFLICT(key) DO UPDATE SET value = 0`)
@@ -655,8 +654,8 @@ func TestAddFabric_ScanFallbackAllSlotsFullExhausted(t *testing.T) {
 }
 
 // TestAddFabric_MissingMetadataRow verifies that AddFabric still allocates
-// index 1 when the matter_metadata row for next_fabric_index is absent
-// (pre-migration-013 schema). This exercises the sql.ErrNoRows branch in
+// an index of 1..254 when matter_metadata has no next_fabric_index row.
+// This exercises the sql.ErrNoRows branch in
 // getNextFabricIndexFromMetadata which returns 1 as the default.
 func TestAddFabric_MissingMetadataRow(t *testing.T) {
 	t.Parallel()
@@ -664,7 +663,7 @@ func TestAddFabric_MissingMetadataRow(t *testing.T) {
 	db := openTestDB(t)
 	s := store.New(db)
 
-	// Remove the seeded metadata row to simulate a pre-013 schema.
+	// Remove the seeded row.
 	if _, err := db.ExecContext(ctx, `DELETE FROM matter_metadata WHERE key = 'next_fabric_index'`); err != nil {
 		t.Fatalf("delete metadata: %v", err)
 	}

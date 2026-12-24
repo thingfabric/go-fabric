@@ -262,12 +262,12 @@ func TestParityMatterJS_CasePairing_Sigma1_BadEphPoint(t *testing.T) {
 
 // TestParityMatterJS_CasePairing_IPKDivergence verifies that peers with
 // different IPKs fail with ErrUnauthenticated. Locks the "IPK prefixes every
-// CASE HKDF salt" invariant — without the IPK prefix the responder derives a
-// different S2K and Apple surfaces INVALID_PARAMETER on Sigma2.
+// CASE HKDF salt" invariant: with another IPK the initiator derives another
+// S2K and cannot open Encrypted2.
 //
 // Source-Origin: derived invariant from the sigma2Salt construction in
-// matter.js packages/protocol/src/session/case/CaseMessages.ts
-// (IPK prefix in sigma2Salt).
+// matter.js packages/protocol/src/session/case/CaseServer.ts:253-258
+// (operationalIdentityProtectionKey first in sigma2Salt).
 func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 	t.Parallel()
 	ipkA := randomIPK(t)
@@ -286,9 +286,11 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 }
 
 // TestParityMatterJS_CasePairing_MulticastIdempotency verifies that N
-// concurrent ProcessSigma1 calls with identical bytes return the same Sigma2.
-// Apple iOS sends Sigma1 as multicast on every interface; the responder must
-// cache the first-computed Sigma2 and replay it byte-for-byte on duplicates.
+// concurrent ProcessSigma1 calls with identical bytes return the same Sigma2:
+// the responder keeps the first Sigma2 it computed and returns it for a
+// duplicate Sigma1 (see docs/matter-ecosystem-observations.md). The cache is
+// this module's own: matter.js's #handleSigma1 keeps no Sigma2
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at effbe2151).
 func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -330,9 +332,9 @@ func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 }
 
 // TestParityMatterJS_CasePairing_Sigma3_Idempotency verifies that a duplicate
-// Sigma3 (Apple MRP retransmit) is accepted after the session is finished:
-// the first step returns the session, the duplicate
-// sigma.ErrSigma3Retransmitted and none.
+// Sigma3 (an MRP retransmission, see docs/matter-ecosystem-observations.md)
+// is accepted after the session is finished: the first step returns the
+// session, the duplicate sigma.ErrSigma3Retransmitted and none.
 func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -353,8 +355,10 @@ func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 // TestParityMatterJS_CasePairing_StateGuards locks the state-machine
 // invariants for both Initiator and Responder.
 //
-// Source-Origin: derived invariant from the state machine enforced in
-// matter.js packages/protocol/src/session/case/CaseServer.ts.
+// Source-Origin: this module's own guards. matter.js's CaseServer has no
+// states to guard: #generateSigma2 sends Sigma2 and reads Sigma3 itself
+// (readSigma3, packages/protocol/src/session/case/CaseServer.ts:287 at
+// effbe2151).
 func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -477,19 +481,23 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry pins the
-// ephemeral-key order asymmetry in the signed-data: the responder signs
-// (respEph, initEph) in Sigma2, and the initiator signs (initEph, respEph) in
-// Sigma3. Swapping the order on either side produces ErrSignatureInvalid.
+// TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry runs a
+// whole handshake between this module's initiator and responder: it succeeds
+// only when each side verifies the ephemeral-key order the other signs. The
+// responder signs (respEph, initEph) in Sigma2 and the initiator signs
+// (initEph, respEph) in Sigma3; a side that verifies the other order answers
+// ErrSignatureInvalid. The test does not compare the order with matter.js's
+// bytes.
 //
-// The asymmetry is intentional per Matter Core Spec §4.14.2.3:
+// The asymmetry is that of Matter Core Spec §4.14.2.3:
 //   - Sigma2 TlvSignedData: {respNOC, respEph [tag 3], initEph [tag 4]}
 //   - Sigma3 TlvSignedData: {initNOC, initEph [tag 3], respEph [tag 4]}
 //
-// Mirrors matter.js packages/protocol/test/session/secure/CasePairingTest.ts:75
-// (case "generates the right bytes for sigma 3") where peerSignatureData is
-// built with `{responderNoc, responderPublicKey: peerEcdhPublicKey,
-// initiatorPublicKey: ecdhPublicKey}` — note the reversed eph order vs Sigma2.
+// matter.js's case "generates the right bytes for sigma 3" builds
+// peerSignatureData the same way, as the responder reading Sigma3
+// (packages/protocol/test/session/secure/CasePairingTest.ts:106-111):
+// responderPublicKey (tag 3) is peerEcdhPublicKey, the initiator's key, and
+// initiatorPublicKey (tag 4) is ecdhPublicKey, its own.
 func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -533,19 +541,16 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 		t.Errorf("eph-order asymmetry regression: I2RKey mismatch\n init=%x\n resp=%x", ik.I2RKey, rk.I2RKey)
 	}
 
-	// Additional tamper test: if Sigma3 is tampered (which would happen when
-	// the initiator computed the wrong signed-data and the AES-CCM tag does
-	// not cover the wrong bytes) it must be rejected.
+	// A tampered Sigma3 must be rejected.
 	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xE5F6, 10, ipk), verifier, 0xB00)
 	responder2 := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0x0708, 10, ipk), Verifier: verifier, SessionID: 0xC00})
 	s1b, _ := initiator2.GenerateSigma1()
 	s2b, _ := sigma2Of(responder2.ProcessSigma1(s1b))
 	s3b, _ := initiator2.ProcessSigma2Bytes(s2b.Marshal())
 
-	// Flip a byte in the middle of the Sigma3 ciphertext (avoids the AES-CCM
-	// tag at the tail, ensuring the decryption itself fails rather than the
-	// tag check — simulating a wrong-eph-order signature that passed encryption
-	// but would fail signature verification after decryption).
+	// Flip a byte in the middle of the Sigma3 message, away from the AES-CCM
+	// tag at the tail: the tag check fails over the changed ciphertext, so
+	// the responder refuses before it reads a signature.
 	corrupted := append([]byte(nil), s3b...)
 	if len(corrupted) > 10 {
 		corrupted[len(corrupted)/2] ^= 0xFF
