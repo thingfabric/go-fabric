@@ -384,7 +384,7 @@ func TestIMWireFixtures_F3Regression(t *testing.T) {
 		}
 		found = true
 		if rec.ByDesignDivergence {
-			t.Fatal("F3 regression fixture must NOT be marked byDesignDivergence")
+			t.Fatal("the suppressResponse=false fixture must NOT be marked byDesignDivergence")
 		}
 
 		want, err := hex.DecodeString(rec.BytesHex)
@@ -397,16 +397,16 @@ func TestIMWireFixtures_F3Regression(t *testing.T) {
 
 		if gotHex != rec.BytesHex {
 			diff := bytesDiff(got, want)
-			t.Errorf("F3 regression: ReportData.MarshalTLV emits wrong bytes for suppressResponse=false.\n"+
+			t.Errorf("ReportData.MarshalTLV emits wrong bytes for suppressResponse=false.\n"+
 				"matter.js always emits it.\n"+
 				"%s", diff)
 		} else {
-			t.Logf("F3 regression fixture passes: suppressResponse=false is always emitted (%s)", gotHex)
+			t.Logf("suppressResponse=false is always emitted (%s)", gotHex)
 		}
 	}
 
 	if !found {
-		t.Fatal("F3 regression fixture not found in im-wire-fixtures.json; regen the fixture file")
+		t.Fatal("the suppressResponse=false fixture is not found in im-wire-fixtures.json; regen the fixture file")
 	}
 }
 
