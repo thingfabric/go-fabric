@@ -157,8 +157,7 @@ func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 // payload protocol answers Success with the newest 1024 bytes — chip's
 // GetLogForIntent fills a kMaxLogContentSize buffer with "the newest
 // diagnostic log entries" (DiagnosticLogsProviderDelegate.h:112-113,
-// DiagnosticLogsCluster.cpp:76-95 at the harness pin). Before ADR 0021 the
-// server answered Exhausted with the first 1024 bytes.
+// DiagnosticLogsCluster.cpp:76-95 at the harness pin).
 func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 	t.Parallel()
 	big := append(bytes.Repeat([]byte("X"), core.MatterDiagnosticLogsInlineCap), []byte("newest")...)
@@ -177,8 +176,7 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 }
 
 // TestDiagLogs_AttachProvider_ProviderError: a failing provider is Denied
-// (DiagnosticLogsCluster.cpp:93 at the harness pin); before ADR 0021 the
-// server answered Busy.
+// (DiagnosticLogsCluster.cpp:93 at the harness pin).
 func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{err: errors.New("transient I/O failure")}}))
@@ -316,7 +314,7 @@ func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	r := resp.(diaglogsdef.RetrieveLogsResponse)
 
 	// Matter epoch offset from Unix: 30 years + 7 leap days = 946684800 s
-	// (Matter §7.19.2.4, as in time_synchronization.go).
+	// (Matter §7.19.2.3, as in time_synchronization.go).
 	const matterEpochOffsetSec int64 = 946684800
 	lo := uint64(before.UnixMicro() - matterEpochOffsetSec*1_000_000)
 	hi := uint64(after.UnixMicro() - matterEpochOffsetSec*1_000_000)

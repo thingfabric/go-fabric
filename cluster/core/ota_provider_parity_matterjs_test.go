@@ -101,7 +101,8 @@ func TestParityMatterJS_OTAProviderResponseFields(t *testing.T) {
 		back.DelayedActionTime != nil {
 		t.Fatalf("UpdateAvailable %+v", back)
 	}
-	// A version other than the token's is refused (the apply table's row 3).
+	// A version other than the token's is refused (#applyAllowed,
+	// SoftwareUpdateManager.ts:1961-1966).
 	a := f.apply(t, *r.UpdateToken, 3)
 	ab, err := spec.DecodeStruct[provdef.ApplyUpdateResponse](spectest.Decode(t, spectest.Encode(t, a)))
 	if err != nil || ab.Action != provdef.ApplyUpdateActionDiscontinue || ab.DelayedActionTime != 120 {
@@ -130,7 +131,7 @@ func (f *otaFixture) removeConsent(version uint32, all bool) {
 
 // TestParityMatterJS_OTAProviderApplyTable ports the apply rows of
 // OtaTest.ts :1864-1956 (applyRewritten), :1658 and :5227 at effbe2151:
-// the table of SoftwareUpdateManager.applyUpdate (:1908-1967).
+// the table of applyUpdate (SoftwareUpdateManager.ts:1913-1972).
 func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	t.Parallel()
 	unknownToken := []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08}
@@ -272,7 +273,7 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 // attempt", the rows of 91df584ef included) on the default manager: the
 // rows that read the attempts and the transfer (admitQuery,
 // SoftwareUpdateManager.ts:1826-1897 at effbe2151). The linked-update half
-// (stillLinked, the suppressed startUp) is controller/softwareupdate's;
+// (stillLinked, the suppressed startUp) is controller/internal/updates';
 // "answers busy and keeps the attempt when the transfer of a node that
 // restarted cannot be cancelled" needs a failing cancel, which the BDX
 // responder's forced close never is — it is ported on the manager's seam.
@@ -478,7 +479,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	// version (OtaSoftwareUpdateProviderServer.ts:202-203, :319).
 	// OtaTest.ts:4918 itself is the manager's choice (updateExistsFor,
 	// SoftwareUpdateManager.ts:673-715, the choice :698-705), ported in
-	// controller/softwareupdate:TestManagerDelegatesConsentOnlyWhenOnParity.
+	// controller/internal/updates:TestManagerDelegatesConsentOnlyWhenOnParity.
 	t.Run("asks its consent port instead of delegating while delegation is off, and delegates while it is on", func(t *testing.T) {
 		t.Parallel()
 		off := newOTAFixture(t, otaNeedsRequestorConsent)
@@ -494,7 +495,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 
 // TestParityMatterJS_OTAProviderUpdateApplied ports the attempt's half of
 // OtaTest.ts :1693 and :4609 at effbe2151: NotifyUpdateApplied ends the
-// attempt of its token Done (#updateApplied :1981-1991), and one under an
+// attempt of its token Done (#updateApplied :1986-1996), and one under an
 // unknown token ends none.
 func TestParityMatterJS_OTAProviderUpdateApplied(t *testing.T) {
 	t.Parallel()

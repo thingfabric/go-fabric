@@ -502,8 +502,8 @@ func TestOTAProvider_Consent(t *testing.T) {
 	}
 }
 
-// TestOTAProvider_DirectConsentApply: a consent granted for the update in
-// progress allows its apply while no other state change reset it
+// TestOTAProvider_DirectConsentApply: an offer made on a consent the
+// provider obtained allows its apply until that consent is removed
 // (SoftwareUpdateManager.ts:1743-1761 at effbe2151, offerUpdate).
 func TestOTAProvider_DirectConsentApply(t *testing.T) {
 	t.Parallel()
@@ -587,11 +587,9 @@ func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 // ApplyUpdateRequest arrives while the responder still closes the transfer
 // that just ended — the invoke runs on its exchange goroutine, the
 // session's OnClosed listener on the responder's. The listener's decision
-// reads the update's state under the provider's lock; before it did, the
-// race detector flagged the read against ApplyUpdateRequest's write
-// (TestReferenceControllerOTA, CI race leg 2026-11-05…07). The interleaving
-// is the scheduler's, so the test repeats the window; under -race one
-// unsynchronised read is enough to fail it.
+// reads the attempt's state in one step under the manager's lock. The
+// interleaving is the scheduler's, so the test repeats the window; under
+// -race one unsynchronised read is enough to fail it.
 func TestOTAProvider_ApplyWhileTheTransferCloses(t *testing.T) {
 	t.Parallel()
 	for range 40 {

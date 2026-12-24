@@ -55,7 +55,9 @@ func wantEnum8List[T ~uint8](values ...T) []byte {
 
 // TestUnitLocalizationServerParityMatterJS ports the describe
 // "UnitLocalizationServer" (UnitLocalizationServerTest.ts:51-171) where
-// it has a Go subject. Left: the replacement of a configured or stored
+// it has a Go subject. The defaults (:52-59) and the refused write
+// (:61-69) are TestParityMatterJS_UnitLocalization's. Left: the
+// replacement of a configured or stored
 // unit the list lacks (:88-100, :153-170) and the warning that goes with
 // it (:102-111) — the module refuses a configured contradictory unit
 // (BD-Matter-Localization-ConfiguredStartValueRefused).
@@ -101,8 +103,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// UnitLocalizationServerTest.ts:113-125. Refused with ErrLocalizationConfig before the hybrid
-	// start.
+	// UnitLocalizationServerTest.ts:113-125.
 	t.Run("starts with a supported unit when Celsius is not in the configured SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin}})

@@ -31,7 +31,9 @@ import (
 // TestLocalizationConfigurationServerParityMatterJS ports the describe
 // "LocalizationConfigurationServer"
 // (LocalizationConfigurationServerTest.ts:52-201) where it has a Go
-// subject. Left: the replacement of a configured or stored locale the
+// subject. The refused write (:67-75) is
+// TestParityMatterJS_LocalizationConfiguration's. Left: the replacement
+// of a configured or stored locale the
 // list lacks (:101-110, :152-169, :171-186) and the warning that goes
 // with it (:112-118) — the module refuses a configured contradictory
 // locale (BD-Matter-Localization-ConfiguredStartValueRefused); the
@@ -103,8 +105,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 
 	// LocalizationConfigurationServerTest.ts:120-127. The detected locale "en-US" is not listed, so matter.js
 	// starts at the first; a Go host that knows no locale but the list
-	// leaves ActiveLocale empty. Refused with ErrLocalizationConfig before
-	// the hybrid start.
+	// leaves ActiveLocale empty.
 	t.Run("starts with a supported locale when the detected locale is not in the configured SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		check(t, build(t, core.LocalizationConfigurationConfig{SupportedLocales: []string{"de-DE", "fr-FR"}}), "de-DE", []string{"de-DE", "fr-FR"})
@@ -133,7 +134,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 
 	// Go's own: an empty, non-nil list is no configuration, as matter.js's
 	// `!supportedLocales?.length` (LocalizationConfigurationServer.ts:17
-	// at effbe2151). Refused with ErrLocalizationConfig before.
+	// at effbe2151).
 	t.Run("seeds an empty SupportedLocales with the ActiveLocale", func(t *testing.T) {
 		t.Parallel()
 		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "de-DE", SupportedLocales: []string{}}), "de-DE", []string{"de-DE"})

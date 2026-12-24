@@ -29,8 +29,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// Every test names the OtaSoftwareUpdateRequestorServer.ts lines (matter.js
-// HEAD) of the rule it holds the Go requestor to.
+// A test that holds the Go requestor to a rule of matter.js names the
+// OtaSoftwareUpdateRequestorServer.ts lines of it, at effbe2151.
 
 // --- fakes -----------------------------------------------------------------
 
@@ -1240,8 +1240,9 @@ func TestOTARequestor_ReadsAndGlobals(t *testing.T) {
 // Querying → DelayedOnQuery (DelayByProvider) and names UpdateState to the
 // change listeners at each move, with the data version bumped first; the
 // retry is floored at minimumQueryInterval, 120 s
-// (OtaSoftwareUpdateRequestorServer.ts :674-684), which is the case's "no
-// QueryImage before 120 s". The bridge half — a root listener reaching the
+// (OtaSoftwareUpdateRequestorServer.ts:678-696), the interval the case
+// waits out without a second QueryImage. The bridge half — a root
+// listener reaching the
 // subscription — is bridge/attribute_notifier_test.go
 // TestAttributeChangeNotifierOnRootIsReported.
 func TestOTARequestor_BusyReportsDelayedOnQuery(t *testing.T) {

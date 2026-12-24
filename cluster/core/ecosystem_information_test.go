@@ -51,8 +51,8 @@ func ecoLocation(id, name string, fabric datatype.FabricIndex) ecodef.EcosystemL
 	}
 }
 
-// ecoRead reads attrID through MatterReadFiltered, or MatterRead for a
-// nil ctx.
+// ecoRead reads attrID through MatterRead with ctx, or as a local read
+// (the internal subject) for a nil ctx.
 func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID datatype.AttributeID) spec.List[spec.Encodable] { //nolint:revive // t first
 	t.Helper()
 	var (
@@ -72,9 +72,10 @@ func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID 
 }
 
 // TestEcosystemInformationFiltersByFabric: a filtered read sees the
-// reading fabric's entries, an unfiltered one every fabric's with a
-// foreign entry reduced to its FabricIndex (AttributeValueEncoder.h
-// :97-107), a local read everything.
+// reading fabric's entries alone (AttributeValueEncoder.h:97-107), an
+// unfiltered one and a local one every fabric's. The server returns the
+// entries whole; the dispatcher withholds the fabric-sensitive fields of
+// another fabric's entry.
 func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	t.Parallel()
 	dir := &ecoDir{
@@ -119,7 +120,9 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 }
 
 // TestEcosystemInformationAppliesChipBuilderRules leaves out the entries
-// connectedhomeip's builders refuse and applies Encode's name rule.
+// connectedhomeip's builders and AddLocationInfo
+// (ecosystem-information-server.cpp:271-288) refuse and applies Encode's
+// name rule.
 func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 65)
