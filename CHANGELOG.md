@@ -14,6 +14,10 @@ pseudo-version of `main`.
 
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.46.0` (was `v0.41.1`) and are tagged `ble/bluez/v0.46.0`, `ble/esphome/v0.46.0` and `wifi/wpasupplicant/v0.46.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.46.0`. What changed in them since `v0.41.1` is under 0.46.0 and the versions between.
 
+### Fixed
+
+- `controller/client`: a node that comes back from `WaitingForDeviceDiscovery` always reports `Reconnecting` before `Connected`. When its subscription was active again at once, the step in between could be missing; the final state was right.
+
 ## [0.46.0] — 2026-12-24
 
 After v0.45.0, a minor release with breaks. **Take a backup of the store before the update:** the store schema is 13, and an older version refuses a store this one has opened (`docs/guides/operations.md`, Upgrading).
