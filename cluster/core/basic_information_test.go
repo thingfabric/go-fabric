@@ -149,13 +149,10 @@ func TestBasicInfo_ReadSpecificationVersion(t *testing.T) {
 func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	// Mandatory attributes per Matter §11.1.6 that we always advertise
-	// on the Root endpoint. LocalConfigDisabled (0x10) and
-	// ConfigurationVersion (0x18) are intentionally OMITTED — matter.js's
-	// bridge sample does not emit them on Root, and go-fabric mirrors
-	// that for Apple-pair compatibility (empirically verified). Reachable
-	// (0x11) IS emitted on Root because Apple's HMAccessory.Reachable
-	// flag depends on it (Run 15 vs Run 16 verification).
+	// Attributes of Matter §11.1.5 the root endpoint always serves: the
+	// mandatory ones, and the optional Reachable (0x11), which this module
+	// serves as the constant true. The optional LocalConfigDisabled (0x10)
+	// is not served.
 	mandatoryIDs := []uint32{
 		0x0000, // DataModelRevision
 		0x0001, // VendorName
@@ -168,7 +165,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0008, // HardwareVersionStr
 		0x0009, // SoftwareVersion
 		0x000A, // SoftwareVersionStr
-		0x0011, // Reachable — Apple needs this on Root
+		0x0011, // Reachable (optional, always served)
 		0x0012, // UniqueID
 		0x0013, // CapabilityMinima
 		0x0015, // SpecificationVersion
@@ -510,7 +507,7 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 
 // TestBasicInfo_MatterEventsContainsAllThree asserts that the description's Events()
 // returns all three event ids (StartUp=0x0000, ShutDown=0x0001,
-// Leave=0x0002), satisfying the MatterClusterEventLister contract.
+// Leave=0x0002).
 func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -534,7 +531,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 // TestBasicInfo_EmitStartUp_FiresEvent asserts that EmitStartUp fires
 // the Matter §11.1.6.1 StartUp event (cluster=0x0028, event=0x0000,
 // priority=Critical) with SoftwareVersion matching the cluster config.
-// Mirrors matter.js basic-information.element.ts:84-90.
+// Mirrors matter.js basic-information.element.ts:107-110.
 func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -581,7 +578,7 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 // TestBasicInfo_EmitShutDown_FiresEvent asserts that EmitShutDown fires
 // the Matter §11.1.6.2 ShutDown event (cluster=0x0028, event=0x0001,
 // priority=Critical) with an empty payload. Mirrors matter.js
-// basic-information.element.ts:91-95.
+// basic-information.element.ts:111.
 func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -616,7 +613,7 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 // TestBasicInfo_EmitLeave_FiresEvent asserts that EmitLeave fires the
 // Matter §11.1.6.3 Leave event (cluster=0x0028, event=0x0002, priority=Info)
 // with the supplied FabricIndex. Mirrors matter.js
-// basic-information.element.ts:96-105.
+// basic-information.element.ts:112-115.
 func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -677,10 +674,8 @@ func TestBasicInfo_EmitLeave_NoOpWhenEmitterNil(t *testing.T) {
 }
 
 // TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum pins the
-// Matter §11.1.5.20 constraint "3 to 10000" with default 3 on both
-// fields. The zero value {0, 0} on the wire makes strict controllers
-// (Apple Home) read SubscriptionsPerFabric=0 and refuse the
-// subscription pipeline against the bridge.
+// constraint "3 to 10000" with default 3 on both fields of
+// CapabilityMinimaStruct (Matter §11.1.4.4).
 //
 // Mirrors matter.js HEAD packages/model/src/standard/elements/
 // basic-information.element.ts:164-171 (CaseSessionsPerFabric and
@@ -724,14 +719,13 @@ func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 			if got.SubscriptionsPerFabric != tc.wantSubscriptions {
 				t.Errorf("SubscriptionsPerFabric = %d, want %d (floor 3)", got.SubscriptionsPerFabric, tc.wantSubscriptions)
 			}
-			// Guard: never let zero reach the wire — strict controllers interpret 0
-			// as "no subscriptions allowed" and silently refuse the subscription
-			// path.
+			// Guard: zero, the value of an unset config field, must never
+			// reach the wire; the constraint's minimum is 3.
 			if got.CaseSessionsPerFabric == 0 {
-				t.Error("CaseSessionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("CaseSessionsPerFabric = 0 — below the minimum of 3")
 			}
 			if got.SubscriptionsPerFabric == 0 {
-				t.Error("SubscriptionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("SubscriptionsPerFabric = 0 — below the minimum of 3")
 			}
 		})
 	}
@@ -942,8 +936,9 @@ func (f *fakeEventEmitter) MatterEmitEvent(_ context.Context, ep datatype.Endpoi
 }
 
 // TestBasicInfo_MatterEventsIncludesReachableChanged verifies that
-// The description's Events() includes the ReachableChanged event (0x0003) so the IM
-// dispatcher synthesises the correct EventList attribute for the cluster.
+// the description's Events() includes the ReachableChanged event (0x0003),
+// which belongs to the served Reachable attribute (conformance "Reachable",
+// basic-information.element.ts:117).
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
@@ -1007,9 +1002,8 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 }
 
 // TestBasicInfo_ValidationVendorIDAboveFFF4 verifies that NewBasicInformation
-// rejects VendorID values in the range 0xFFF5–0xFFFF. These are reserved and
-// not valid device identity values; using them would cause commissioners to
-// reject the device or assign it incorrect ecosystem privileges.
+// rejects VendorID values in the range 0xFFF5–0xFFFF, which are no valid
+// device identity.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
 // basic-information-validators.ts:32 (#3978):
 // vendorId === 0 || vendorId > 0xfff4 → ImplementationError.

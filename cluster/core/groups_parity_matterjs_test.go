@@ -6,7 +6,8 @@ package core_test
 // Behavioural parity for the Groups cluster against matter.js HEAD
 // packages/node/src/behaviors/groups/GroupsServer.ts and the group table
 // it keeps in GroupKeyManagementServer (addEndpointForGroup /
-// removeEndpoint). Each case names the matter.js function it pins.
+// removeEndpoint). The cases name the matter.js functions
+// they pin; the last reads the GroupTable attribute.
 
 import (
 	"context"

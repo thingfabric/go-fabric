@@ -3,7 +3,7 @@
 
 // A port of matter.js packages/node/test/behaviors/basic-information/BasicInformationValidatorsTest.ts
 // at effbe2151: the VendorID/ProductID identity check of
-// validateBasicInfoAttributes (basic-information-validators.ts:29-38).
+// validateBasicInfoAttributes (basic-information-validators.ts:29-40).
 //
 // matter.js calls the validator directly; BasicInformationServer.ts:118 and
 // BridgedDeviceBasicInformationServer.ts:45 call it from initialize. The Go
@@ -11,7 +11,8 @@
 // core.NewBridgedDeviceBasicInformation), so a thrown ImplementationError is
 // a constructor error here. The five identity cases are
 // TestBasicInfo_ValidationVendorIDZero, …AboveFFF4, …ProductIDZero,
-// …VendorID0001Accepted and …VendorIDFFF4Accepted (basic_information_test.go);
+// …VendorID0001Accepted and …VendorIDFFF4Accepted (basic_information_test.go),
+// the last with the upper bound 0xFFF4 where matter.js accepts 0xFFF1;
 // this file ports the sixth.
 package core_test
 

@@ -74,14 +74,14 @@ func TestParityMatterJS_BridgedServer_UniqueIDIsMandatory(t *testing.T) {
 	b := newValidBridged(t)
 	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if !ok {
-		t.Fatalf("UniqueID (0x0012): ok=false — mandatory attribute absent (conformance M)")
+		t.Fatalf("UniqueID (0x0012): ok=false — mandatory attribute absent (mandatory from cluster revision 4)")
 	}
 	uid, ok := v.(string)
 	if !ok {
 		t.Fatalf("UniqueID type = %T, want string", v)
 	}
 	if uid == "" {
-		t.Error("UniqueID is empty — mandatory, non-empty per spec")
+		t.Error("UniqueID is empty — mandatory, and this server refuses an empty one")
 	}
 }
 
@@ -242,16 +242,11 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 
 // TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead
 // verifies that a write to NodeLabel (0x0005) is reflected in the next
-// read. This parity test covers the mutable-attribute round-trip that
-// matter.js BridgedDeviceBasicInformationServer.ts allows via `write`
-// access on NodeLabel.
+// read, so a controller can rename a bridged device.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
 // elements/bridged-device-basic-information.element.ts:30 (NodeLabel, with
-// the access "RW VM" of basic-information.element.ts:36) and
-// packages/node/src/behaviors/bridged-device-basic-information/
-// BridgedDeviceBasicInformationServer.ts (nodeLabel attribute is
-// mutable via write), so a controller can rename a bridged device.
+// the access "RW VM" of basic-information.element.ts:36).
 func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
@@ -283,8 +278,9 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 // TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory
 // asserts that the description's Attributes lists the mandatory attributes of
 // BridgedDeviceBasicInformation, Reachable (0x0011) and UniqueID (0x0012,
-// from revision 4 on), and NodeLabel (0x0005), which is optional and which
-// this server always serves (matter.js packages/model/src/standard/elements/
+// from revision 4 on), and NodeLabel (0x0005), which is optional and served
+// here because the fixture states one (matter.js
+// packages/model/src/standard/elements/
 // bridged-device-basic-information.element.ts:42, Reachable; :43, UniqueId;
 // :30, NodeLabel).
 func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testing.T) {
@@ -331,12 +327,9 @@ func TestParityMatterJS_BridgedServer_ProductAppearanceAbsentWhenUnset(t *testin
 	}
 }
 
-// TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites
-// is the L0-BD-02 regression guard: successive NodeLabel writes must each
-// be independently visible from the next read, and the final value must
-// equal the last write. Earlier go-fabric versions had a bug where
-// only the first write was retained; subsequent writes were silently
-// discarded (regression against the matter.js "RW" attribute contract).
+// TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites:
+// successive NodeLabel writes must each be visible in the next read, and
+// the final value must equal the last write.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
 // elements/bridged-device-basic-information.element.ts:30 (NodeLabel, with
@@ -355,19 +348,19 @@ func TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites(t
 			t.Fatalf("NodeLabel read after writing %q: ok=false", label)
 		}
 		if got := v.(string); got != label {
-			t.Errorf("NodeLabel after writing %q = %q — L0-BD-02 regression: successive writes must each persist", label, got)
+			t.Errorf("NodeLabel after writing %q = %q — successive writes must each persist", label, got)
 		}
 	}
 }
 
 // TestParityMatterJS_BridgedServer_ReachableNoEmitOnSameValue pins the
-// idempotent path. matter.js BridgedDeviceBasicInformationServer.ts
-// only emits reachableChanged when the value actually transitions —
-// no-op writes must not fire spurious events.
+// idempotent path: setting the value Reachable already has emits no
+// ReachableChanged event.
 //
 // Mirrors matter.js packages/node/src/behaviors/bridged-device-basic-
-// information/BridgedDeviceBasicInformationServer.ts setter guard
-// `if (this.state.reachable !== reachable)`.
+// information/BridgedDeviceBasicInformationServer.ts:37, which emits on
+// reachable$Changed, and Datasource.ts:1692-1697, where an equal value is
+// no change.
 func TestParityMatterJS_BridgedServer_ReachableNoEmitOnSameValue(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()

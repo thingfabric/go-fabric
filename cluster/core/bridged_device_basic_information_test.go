@@ -52,9 +52,8 @@ func TestBridgedBasicInfo_ValidationEmptyUniqueID(t *testing.T) {
 // bridged cluster, in matter.js too
 // (BridgedDeviceBasicInformationServer.ts:20 at effbe2151); the attribute's conformance is "O"
 // (bridged-device-basic-information.element.ts:30).
-// A device whose host stated an empty name serves the empty string (until
-// 2026-10-30 the constructor refused it, and the bridged endpoint lost its
-// Descriptor); one whose host stated none serves no NodeLabel
+// A device whose host stated an empty name serves the empty string; one
+// whose host stated none serves no NodeLabel
 // (TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated).
 func TestBridgedBasicInfo_EmptyNodeLabelAccepted(t *testing.T) {
 	t.Parallel()
@@ -282,8 +281,7 @@ type recordedEvent struct {
 }
 
 // fakeEmitter implements [contract.EventEmitter] by appending
-// every call into a slice. Mirrors the GenericSwitch test pattern at
-// `cluster/wire/genericswitch_test.go`.
+// every call into a slice.
 type fakeEmitter struct {
 	mu     sync.Mutex
 	events []recordedEvent
@@ -296,12 +294,11 @@ func (f *fakeEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.Endpo
 }
 
 // TestBridgedBasicInfo_SetReachableEmitsReachableChanged asserts that
-// flipping reachable fires the Matter §9.13.6 ReachableChanged event
-// (id 0x0003) at priority Critical, addressed to the configured
-// endpoint with payload {ReachableNewValue: <new>}. Mirrors matter.js
-// HEAD's BridgedDeviceBasicInformationServer behavior. Without this
-// event Apple Home's HAP-service mapper caches the boot-time reachable
-// value forever — ongoing CCU drop-outs never surface to the user.
+// flipping reachable fires the Matter §9.13.7.2 ReachableChanged event
+// (id 0x0003) at priority Info
+// (bridged-device-basic-information.element.ts:55), addressed to the
+// configured endpoint with payload {ReachableNewValue: <new>}. Mirrors
+// matter.js BridgedDeviceBasicInformationServer.ts:37 and :100-102.
 func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -347,8 +344,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 
 // TestBridgedBasicInfo_SetReachableNoEmitOnSameValue verifies the
 // idempotent path: re-setting the same reachable value must not
-// trigger an event. Apple HAP otherwise sees double "Reachable=true"
-// reports and incorrectly debounces the next real change.
+// trigger an event.
 func TestBridgedBasicInfo_SetReachableNoEmitOnSameValue(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -401,8 +397,7 @@ func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_MatterEvents verifies that the description's Events returns
-// exactly the ReachableChanged event ID (0x0003) and that the cluster
-// satisfies the MatterClusterEventLister interface at compile time.
+// exactly the ReachableChanged event ID (0x0003).
 func TestBridgedBasicInfo_MatterEvents(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
@@ -416,9 +411,8 @@ func TestBridgedBasicInfo_MatterEvents(t *testing.T) {
 	}
 }
 
-// TestBridgedBasicInfo_MatterEventsNotEmpty is a belt-and-suspenders
-// guard: the description's Events must always return a non-nil, non-empty slice so
-// the dispatcher's EventList synthesis produces a valid TLV list.
+// TestBridgedBasicInfo_MatterEventsNotEmpty: the description's Events must
+// always return a non-empty slice, since the server emits ReachableChanged.
 func TestBridgedBasicInfo_MatterEventsNotEmpty(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)

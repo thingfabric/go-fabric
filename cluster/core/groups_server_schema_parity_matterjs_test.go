@@ -10,11 +10,10 @@
 //
 // matter.js compares GroupsServer.schema with the base Groups.schema and
 // invokes AddGroup on endpoint 1 of a MockServerNode (interaction.invoke).
-// The base schema is the generated definition (cluster/spec/groups, whose
-// AddGroupRequest decoder keeps both constraints); the server's schema is
-// the request decoding the node's invoke path applies
-// (bridge/fields_reader_groups.go, which accepts any uint16 and any name).
-// The port asserts the base decoder's refusal and invokes AddGroup over
+// Here one generated definition (cluster/spec/groups) stands for both: it
+// keeps the text of the base's constraints and marks the relaxation beside
+// them (spec.Field.Relaxed), so its AddGroupRequest decoder admits any
+// uint16 and any name. The port asserts that, and invokes AddGroup over
 // the wire of a fabrictest pair on the endpoint of a bridged OnOffLight.
 package core_test
 
@@ -94,7 +93,7 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	return st, respGroupID
 }
 
-// TestGroupsServerSchemaRelaxation ports the three cases of "GroupsServer
+// TestGroupsServerSchemaRelaxation ports the four cases of "GroupsServer
 // schema relaxation".
 func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Parallel()

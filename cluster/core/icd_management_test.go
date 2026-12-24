@@ -44,7 +44,7 @@ func icdStore(t *testing.T) *memstore.Store {
 	return st
 }
 
-// invokeCtx is a command's context on fabric, with privilege granted.
+// icdInvokeCtx is a command's context on fabric, with privilege granted.
 func icdInvokeCtx(fabric datatype.FabricIndex, privilege datatype.Privilege) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
@@ -156,7 +156,7 @@ func TestICDManagementDefaults(t *testing.T) {
 	}
 }
 
-// recorder is a Check-In send that records what it sent.
+// icdRecorder is a Check-In send that records what it sent.
 type icdRecorder struct {
 	mu   sync.Mutex
 	sent []icd.CheckInRequest

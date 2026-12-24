@@ -351,7 +351,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	})
 
 	// Go's own: without the feature matter.js does not look at calendar state
-	// (TimeFormatLocalizationServerTest.ts:21-23); a calendar configured beside NoFeatures is refused, and
+	// (TimeFormatLocalizationServer.ts:21-23); a calendar configured beside NoFeatures is refused, and
 	// HourFormat stays required.
 	t.Run("refuses a calendar configured beside NoFeatures", func(t *testing.T) {
 		t.Parallel()

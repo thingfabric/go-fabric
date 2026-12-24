@@ -166,7 +166,8 @@ func decodeSetTimeZone(t *testing.T, req tsdef.SetTimeZoneRequest) any {
 	return fields
 }
 
-// A changed active offset emits TimeZoneStatus (TimeSynchronizationCluster.cpp:663-725, TimeSynchronizationCluster.cpp:1183-1187); an
+// A changed active offset emits TimeZoneStatus
+// (TimeSynchronizationCluster.cpp:710-726 sets the flag, :1183-1187 emits); an
 // empty list restores the default entry.
 func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	t.Parallel()
@@ -422,7 +423,7 @@ func TestTimeSyncRefusesAnUnknownFeature(t *testing.T) {
 }
 
 // SetUTCTime answers chip's statuses (TimeSynchronizationCluster.cpp:
-// 1110-1136): INVALID_COMMAND for a granularity or a time source outside
+// 1112-1138): INVALID_COMMAND for a granularity or a time source outside
 // its enum, TimeNotAccepted for NoTimeGranularity and for one coarser than
 // the node's MillisecondsGranularity, SUCCESS otherwise; the clock stays.
 func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {

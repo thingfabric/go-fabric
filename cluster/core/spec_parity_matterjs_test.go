@@ -30,7 +30,7 @@ import (
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
-// itself (Descriptor does, for Apple Home's cache) from the conformance
+// itself (Descriptor does, for wildcard reads) from the conformance
 // check, which judges the cluster's own attributes.
 type listedGlobals struct {
 	contract.ClusterServer

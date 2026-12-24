@@ -19,9 +19,10 @@ import (
 )
 
 // TestTimeSnapshotPosixFollowsTimeSynchronization mirrors matter.js
-// GeneralDiagnosticsServer.timeSnapshot: PosixTimeMs is the
-// UTCTime the TimeSynchronization server holds, or nothing — and
-// TC-DGGEN-2.4 fails a node that reports one without it.
+// GeneralDiagnosticsServer.ts:235-251 (timeSnapshot): PosixTimeMs is the
+// time now while the node's TimeSynchronization server has a UTCTime, null
+// otherwise. TC-DGGEN-2.4 fails a node without TimeSynchronization that
+// reports one (TC_DGGEN_2_4.py, step 4a).
 func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	t.Parallel()
 	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))

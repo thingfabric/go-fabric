@@ -57,7 +57,7 @@ func (s *dstRefusingSettings) setRefuse(v bool) {
 	s.mu.Unlock()
 }
 
-// TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone (B6 Nachlese N4a): a
+// TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone: a
 // DST offset and a time zone change at the same instant; the store refuses
 // the cut DST list. The timer does not count that run as settled: it runs
 // again at once, finds the DST state Active — the list is cut in memory —
@@ -94,7 +94,7 @@ func TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone(t *testing.T) {
 	}
 }
 
-// TestTimeSyncUsableWithoutMatterStart (B6 Nachlese N4c): a server used
+// TestTimeSyncUsableWithoutMatterStart: a server used
 // without a bridge — no MatterStart — loads the stored state on its first
 // command and sets the transition timer, as contract.Lifecycle asks of a
 // server used before MatterStart; a later MatterStart does not load over
@@ -139,7 +139,7 @@ func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 
 // TestTimeSyncDropBeforeStartRemovesTheStoredSource: the node reconciles the
 // fabric state while it assembles a topology, before the bridge starts the servers
-// (node/client.go:582, client.go:598). A drop of the stored trusted time source's
+// (node/fabric_state.go, reconcileFabricState). A drop of the stored trusted time source's
 // fabric before any start or command loads the store first, so the source is
 // removed — in the store too, and still after a later MatterStart.
 func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
