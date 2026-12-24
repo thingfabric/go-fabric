@@ -31,7 +31,7 @@ pseudo-version of `main`.
   - `link.PlanRemoval` and `link.Operator.Remove` take a `Removal` in place of a `Link`: `link.Removal{Links: []link.Link{l}}`.
   - A node of which the state does not carry the lists is `ErrNotRead`; `ErrUnknownNode` is a node the controller does not hold.
   - `Operator.Apply` looks at the lists a plan rests on before its first write: a removal whose grants changed since is refused with nothing written (`StageCheck`), where the Binding was removed first. A creation that finds a grant or a binding standing checks it on a fresh read, and refuses the plan when it is gone.
-  - One `Operator` runs one `Apply` or `Remove` at a time on a node, source or target; the next waits until it has ended or its context does. A failed creation leaves entries another client added to the source's list meanwhile, and a grant a binding of its needs.
+  - One `Operator` runs one `Apply` or `Remove` at a time for a source node; the next waits until it has ended or its context does, and reports `StepQueued`. A failed creation leaves entries another client added to the source's list meanwhile, and a grant a binding of its needs.
   - The targets of single clusters that a binding without a cluster works through, its endpoint-wide grant missing, stay and are no `Orphan`.
   - Removing a link also drops the endpoint-wide grant it rested on when nothing else needs it.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.46.0` (was `v0.41.1`) and are tagged `ble/bluez/v0.46.0`, `ble/esphome/v0.46.0` and `wifi/wpasupplicant/v0.46.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.46.0`. What changed in them since `v0.41.1` is under 0.46.0 and the versions between.

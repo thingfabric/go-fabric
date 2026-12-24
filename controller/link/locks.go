@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// nodeLocks lets one operation at a time work on a node. The zero value is
-// ready.
+// nodeLocks lets one operation at a time work on what it guards of a node.
+// The zero value is ready.
 type nodeLocks struct {
 	mu   sync.Mutex
 	held map[datatype.NodeID]*nodeLock
@@ -28,9 +28,10 @@ type nodeLock struct {
 
 // acquire waits until no other operation has one of nodes, and takes them
 // all; release gives them back. Every caller takes them in ascending order,
-// so two that want the same nodes do not wait for each other. When ctx ends
-// first it returns ctx's error, the node it waited for, and holds none.
-func (l *nodeLocks) acquire(ctx context.Context, nodes []datatype.NodeID) (release func(), waited datatype.NodeID, err error) {
+// so two that want the same nodes do not wait for each other. It calls
+// waiting with a node before it blocks on it. When ctx ends first it returns
+// ctx's error, the node it waited for, and holds none.
+func (l *nodeLocks) acquire(ctx context.Context, nodes []datatype.NodeID, waiting func(datatype.NodeID)) (release func(), waited datatype.NodeID, err error) {
 	nodes = slices.Clone(nodes)
 	slices.Sort(nodes)
 	nodes = slices.Compact(nodes)
@@ -42,8 +43,16 @@ func (l *nodeLocks) acquire(ctx context.Context, nodes []datatype.NodeID) (relea
 		}
 	}
 	for _, id := range nodes {
+		k := l.use(id)
 		select {
-		case l.use(id).sem <- struct{}{}:
+		case k.sem <- struct{}{}:
+			taken++
+			continue
+		default:
+		}
+		waiting(id)
+		select {
+		case k.sem <- struct{}{}:
 			taken++
 		case <-ctx.Done():
 			l.leave(id, 1)

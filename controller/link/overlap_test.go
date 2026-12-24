@@ -42,7 +42,7 @@ func TestOverlappingOperations(t *testing.T) {
 	if len(create.ACL) != 0 {
 		t.Fatalf("plan %+v, want it to rest on the first link's grant", create)
 	}
-	created := make(chan error, 1)
+	created, rec := make(chan error, 1), &steps{}
 	link.SetBeforeWrite(s.op, func(st link.Stage, _ datatype.NodeID) {
 		if st != link.StageBinding {
 			return
@@ -50,13 +50,11 @@ func TestOverlappingOperations(t *testing.T) {
 		link.SetBeforeWrite(s.op, nil)
 		done := make(chan struct{})
 		go func() {
-			_, err := s.op.Apply(s.ctx, create, nil)
+			_, err := s.op.Apply(s.ctx, create, rec.record)
 			created <- err
 			close(done)
 		}()
-		// The removal has both nodes; which one the other waits for is the
-		// lower id's.
-		for link.Users(s.op, s.swID)+link.Users(s.op, s.ltID) < 3 {
+		for link.Sources(s.op, s.swID) < 2 {
 			select {
 			case <-done:
 				return
@@ -79,10 +77,13 @@ func TestOverlappingOperations(t *testing.T) {
 	if err := <-created; !errors.Is(err, link.ErrStalePlan) {
 		t.Errorf("the overlapping link: %v, want ErrStalePlan", err)
 	}
+	if end, _ := s.ctx.Deadline(); len(rec.got) == 0 || rec.got[0] != (link.Step{Kind: link.StepQueued, Node: s.swID, Deadline: end}) {
+		t.Errorf("steps %+v, want the wait for the switch told first", rec.got)
+	}
 	if st := s.read(t); missing(st) {
 		t.Errorf("a binding stands without its grant: %+v", link.Evaluate(st))
 	}
-	if n := link.Users(s.op, s.swID) + link.Users(s.op, s.ltID); n != 0 {
+	if n := link.Sources(s.op, s.swID) + link.ACLs(s.op, s.ltID); n != 0 {
 		t.Errorf("%d operations still hold the nodes", n)
 	}
 	s.mustApply(t, second)
@@ -96,11 +97,15 @@ func TestCrossedOperations(t *testing.T) {
 	a, b := link.Endpoint{Node: 0x11, Endpoint: 1}, link.Endpoint{Node: 0x22, Endpoint: 1}
 	ends := make(chan struct{})
 	const rounds = 500
-	for _, r := range []link.Link{{Source: a, Target: b}, {Source: b, Target: a}} {
+	ab, ba := link.Link{Source: a, Target: b}, link.Link{Source: b, Target: a}
+	for _, r := range []link.Removal{
+		{Links: []link.Link{ab}, Grants: []link.Grant{{Subject: b.Node, Target: a}}},
+		{Links: []link.Link{ba}, Grants: []link.Grant{{Subject: a.Node, Target: b}}},
+	} {
 		go func() {
 			for range rounds {
 				// No node is held: refused, after the locks were taken.
-				if _, err := op.Remove(t.Context(), one(r), nil); !errors.Is(err, link.ErrUnknownNode) {
+				if _, err := op.Remove(t.Context(), r, nil); !errors.Is(err, link.ErrUnknownNode) {
 					t.Errorf("%v, want ErrUnknownNode", err)
 				}
 			}
@@ -109,8 +114,130 @@ func TestCrossedOperations(t *testing.T) {
 	}
 	<-ends
 	<-ends
-	if n := link.Users(op, 0x11) + link.Users(op, 0x22); n != 0 {
+	if n := link.Sources(op, 0x11) + link.Sources(op, 0x22); n != 0 {
 		t.Errorf("%d operations still hold the nodes", n)
+	}
+}
+
+// from is a request of switch source for the light's OnOff.
+func (s *linkSite) from(source link.Endpoint) link.Request {
+	return link.Request{Source: source, Targets: []link.Target{{Endpoint: s.light, Clusters: []datatype.ClusterID{onOff}}}}
+}
+
+// planFrom reads what req needs and plans it.
+func (s *linkSite) planFrom(t *testing.T, req link.Request) link.Plan {
+	t.Helper()
+	st, err := s.op.Read(s.ctx, req.Query(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := link.PlanLinks(st, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestTwoSourcesOfOneTarget: while one switch's removal is at its Binding, as
+// when it waits for the switch to wake, another switch is linked to the same
+// light at once.
+func TestTwoSourcesOfOneTarget(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite2(t)
+	s.mustApply(t, s.request(onOff))
+	other := s.planFrom(t, s.from(s.sw3))
+	rec := &steps{}
+	link.SetBeforeWrite(s.op, func(st link.Stage, _ datatype.NodeID) {
+		if st != link.StageBinding {
+			return
+		}
+		link.SetBeforeWrite(s.op, nil)
+		ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
+		defer cancel()
+		if _, err := s.op.Apply(ctx, other, rec.record); err != nil {
+			t.Errorf("the other switch: %v, want its link made meanwhile", err)
+		}
+	})
+	if _, err := s.op.Remove(s.ctx, s.links(onOff), nil); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(rec.kinds(), link.StepQueued) {
+		t.Errorf("steps %v, want no wait", rec.kinds())
+	}
+	if len(s.read(t).Nodes[s.ltID].ACL.Entries) != 2 {
+		t.Errorf("ACL %+v, want the administrator's entry and the other switch's", s.read(t).Nodes[s.ltID].ACL.Entries)
+	}
+}
+
+// TestTwoWritesOfOneACL: two switches linked to one light at the same time
+// take turns at its ACL: the second starts to read only after the first
+// wrote, so neither loses a race, whose repetition is limited to one.
+func TestTwoWritesOfOneACL(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite2(t)
+	first, second := s.planFrom(t, s.from(s.source)), s.planFrom(t, s.from(s.sw3))
+	type end struct {
+		res link.Result
+		err error
+	}
+	ended, rec := make(chan end, 1), &steps{}
+	link.SetBeforeWrite(s.op, func(st link.Stage, _ datatype.NodeID) {
+		if st != link.StageACL {
+			return
+		}
+		link.SetBeforeWrite(s.op, nil)
+		go func() {
+			res, err := s.op.Apply(s.ctx, second, rec.record)
+			ended <- end{res, err}
+		}()
+		for link.ACLs(s.op, s.ltID) < 2 && len(ended) == 0 {
+			<-clock.After(clock.System{}, time.Millisecond)
+		}
+	})
+	res, err := s.op.Apply(s.ctx, first, nil)
+	other := <-ended
+	if err != nil || other.err != nil || res.Retries != 0 || other.res.Retries != 0 {
+		t.Errorf("first %+v %v, second %+v %v, want both written at the first attempt", res, err, other.res, other.err)
+	}
+	if k := rec.kinds(); len(k) == 0 || k[0] != link.StepQueued || rec.got[0].Node != s.ltID {
+		t.Errorf("steps %+v, want the wait for the light's ACL told first", rec.got)
+	}
+	if n := len(s.read(t).Nodes[s.ltID].ACL.Entries); n != 3 {
+		t.Errorf("%d entries, want the administrator's and one per switch", n)
+	}
+}
+
+// TestRemovalLooksAgainAtOtherSubjects: a removal of a link and of another
+// node's grant: a binding that node gets while the removal waits for the
+// link's source keeps the grant.
+func TestRemovalLooksAgainAtOtherSubjects(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite2(t)
+	s.mustApply(t, s.request(onOff))
+	s.setACL(t, func(es []acldef.AccessControlEntryStruct) []acldef.AccessControlEntryStruct {
+		return append(es, operate(s.lt2ID, target(s.ltEP, ptr(onOff))))
+	})
+	r := s.links(onOff)
+	r.Grants = []link.Grant{{Subject: s.lt2ID, Target: s.light, Cluster: ptr(onOff)}}
+	link.SetBeforeWrite(s.op, func(st link.Stage, _ datatype.NodeID) {
+		if st != link.StageBinding {
+			return
+		}
+		path := client.AttributeAt(s.sw3.Endpoint, bindingdef.ClusterID, bindingdef.AttrBinding)
+		if err := client.UpdateFabricScopedList(s.ctx, s.lt2, path, func([]bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+			return []bindingdef.TargetStruct{bindTo(s.ltID, s.ltEP, ptr(onOff))}, nil
+		}); err != nil {
+			t.Error(err)
+		}
+	})
+	_, err := s.op.Remove(s.ctx, r, nil)
+	ae, ok := errors.AsType[*link.ApplyError](err)
+	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageACL || ae.Binding != link.BindingWritten || len(ae.Grants) != 2 {
+		t.Errorf("%v (%+v), want ErrStalePlan at the ACL, the Binding written", err, ae)
+	}
+	st, err := s.op.Read(s.ctx, link.Query{Bindings: []datatype.NodeID{s.swID, s.lt2ID}, ACLs: []datatype.NodeID{s.ltID}}, nil)
+	if err != nil || missing(st) {
+		t.Errorf("findings %+v %v, want the other node's binding covered", link.Evaluate(st), err)
 	}
 }
 

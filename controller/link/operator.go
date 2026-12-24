@@ -46,13 +46,16 @@ type Config struct {
 // Operator reads, applies and removes links on the nodes [Config].Nodes
 // finds. It keeps no list between calls and is safe for concurrent use.
 //
-// One Operator runs one [Operator.Apply] or [Operator.Remove] at a time on a
-// node: a second one that has a node in common with it, as source, as target
-// or as the subject of a grant, waits until it has ended, its rollback
-// included, or until its own context ends. So neither can take a grant
-// away that the other rests on. The wait may be as long as that of the first
-// for a sleeping node. The progress function must not start another
-// operation on the same nodes and wait for it.
+// One Operator runs one [Operator.Apply] or [Operator.Remove] at a time for a
+// source node, the subjects of removed grants included: a second one waits
+// until the first has ended, its rollback included, or until its own context
+// ends, and reports it ([StepQueued]). A grant and the bindings that rest on
+// it have the same source node, so neither operation can take a grant away
+// that the other rests on. The wait may be as long as that of the first for a
+// sleeping node. Operations of different sources run side by side; on one
+// target they take turns for the read and write of its ACL alone. The
+// progress function must not start another operation for the same source and
+// wait for it.
 //
 // Nothing orders it with another Operator, another controller of the fabric
 // or a write past the Operator. Such a change is met by the fresh read of
@@ -63,11 +66,14 @@ type Config struct {
 // reports it [Missing] and it is planned again. It is never a grant too many
 // that is written.
 type Operator struct {
-	locks    nodeLocks
-	nodes    func(datatype.NodeID) (*client.Node, bool)
-	list     func() []datatype.NodeID
-	rollback time.Duration
-	clk      clock.Clock
+	// sources orders the operations by the nodes whose Binding lists they rest
+	// on, acls the read-modify-writes of each node's ACL. An operation takes
+	// its sources first and then one ACL at a time.
+	sources, acls nodeLocks
+	nodes         func(datatype.NodeID) (*client.Node, bool)
+	list          func() []datatype.NodeID
+	rollback      time.Duration
+	clk           clock.Clock
 	// delivery tells what becomes of a request to a node; the tests replace
 	// it (export_test.go).
 	delivery func(context.Context, datatype.NodeID, *client.Node) client.Delivery
@@ -117,9 +123,13 @@ const (
 	// and may answer late. Nothing tells when it wakes; Step.Deadline is the
 	// end of the attempt.
 	StepSleepyNode
-	// StepRead: a node's lists are read, for a [State] or for the check
-	// before an apply's first write.
+	// StepRead: a node's lists are read, for a [State] or for a check of an
+	// apply.
 	StepRead
+	// StepQueued: another operation of the same Operator works with Step.Node
+	// as its source, or on its ACL; this one goes on when that has ended.
+	// Step.Deadline is the end of the apply's context, if it has one.
+	StepQueued
 )
 
 func (k StepKind) String() string {
@@ -140,6 +150,8 @@ func (k StepKind) String() string {
 		return "sleepy node"
 	case StepRead:
 		return "read"
+	case StepQueued:
+		return "queued"
 	}
 	return "unknown"
 }
@@ -192,7 +204,7 @@ func (o *Operator) node(id datatype.NodeID) (*client.Node, error) {
 // written.
 func (o *Operator) Remove(ctx context.Context, r Removal, progress func(Step)) (Result, error) {
 	progress = orNone(progress)
-	release, _, err := o.locks.acquire(ctx, r.Query().nodes())
+	release, _, err := o.sources.acquire(ctx, r.Query().Bindings, queued(ctx, progress))
 	if err != nil {
 		return Result{}, err
 	}
@@ -249,7 +261,7 @@ func (o *Operator) Apply(ctx context.Context, p Plan, progress func(Step)) (Resu
 	if p.Empty() {
 		return Result{UnknownTargets: p.UnknownTargets}, nil
 	}
-	release, waited, err := o.locks.acquire(ctx, p.nodes())
+	release, waited, err := o.sources.acquire(ctx, p.subjects(), queued(ctx, progress))
 	if err != nil {
 		return Result{}, &ApplyError{Stage: StageCheck, Node: waited, Err: err, Binding: BindingUnchanged, Grants: removalOutcomes(p.ACL, nil)}
 	}
@@ -410,22 +422,27 @@ func (o *Operator) writeRemoval(ctx context.Context, p Plan, progress func(Step)
 	return res, nil
 }
 
-// redrop plans the drops of the removal p again on the source's Binding
-// lists as they are after its Binding write, which may have waited long for
-// the source, and is awake now. Another diff than p's is stale. It returns p,
-// with what the ACL writes have to keep brought up to date.
+// redrop plans the drops of the removal p again on the Binding lists as they
+// are after its Binding write, which may have waited long for the source: the
+// source's, which is awake now, then those of the other grants' subjects.
+// Another diff than p's is stale. It returns p, with what the ACL writes have
+// to keep brought up to date.
 func (o *Operator) redrop(ctx context.Context, p Plan, progress func(Step)) (Plan, datatype.NodeID, error) {
-	source := p.Source.Node
-	n, err := o.node(source)
-	if err != nil {
-		return p, source, err
-	}
-	st := p.after.Nodes[source]
-	if st.Bindings, st.UnreadBindings, err = o.readBindings(ctx, source, n, progress); err != nil {
-		return p, source, err
-	}
 	after := State{Nodes: maps.Clone(p.after.Nodes)}
-	after.Nodes[source] = st
+	for _, id := range p.subjects() {
+		st := after.Nodes[id]
+		if st.Unknown {
+			continue
+		}
+		n, err := o.node(id)
+		if err != nil {
+			return p, id, err
+		}
+		if st.Bindings, st.UnreadBindings, err = o.readBindings(ctx, id, n, progress); err != nil {
+			return p, id, err
+		}
+		after.Nodes[id] = st
+	}
 	intents := maps.Clone(p.intents)
 	for _, id := range slices.Sorted(maps.Keys(p.intents)) {
 		np, in, err := planDrop(after, p, id)
@@ -478,6 +495,14 @@ func removalOutcomes(nodes []NodePlan, err error) []GrantOutcome {
 		}
 	}
 	return out
+}
+
+// queued reports the wait for another operation on a node.
+func queued(ctx context.Context, progress func(Step)) func(datatype.NodeID) {
+	return func(id datatype.NodeID) {
+		end, _ := ctx.Deadline()
+		progress(Step{Kind: StepQueued, Node: id, Deadline: end})
+	}
 }
 
 // await reports, before requests that follow each other on n, that they have
@@ -567,6 +592,11 @@ func (o *Operator) writeACL(ctx context.Context, p Plan, np NodePlan, progress f
 	if err != nil {
 		return false, err
 	}
+	release, _, err := o.acls.acquire(ctx, []datatype.NodeID{np.Node}, queued(ctx, progress))
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	in := p.intents[np.Node]
 	return update[acldef.AccessControlEntryStruct](ctx, o, StageACL, np.Node, n, aclPath, progress, res, func(fresh []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
 		got, err := planNode(fresh, np.Node, in)
@@ -585,9 +615,11 @@ func sameGrant(a, b Grant) bool {
 }
 
 // writeBinding writes the source's Binding list and, when the write
-// failed after it went out, restores the list as it was. others is, of a
-// failed write, what the last read of the list had without the plan's own
-// bindings; nil when nothing was read.
+// failed after it went out, restores the list as it was. others are, of a
+// failed write, the bindings of someone else on the list as last read; nil
+// when nothing was read. Of a write that did not go out that is the whole
+// list: a binding of the plan's on it is another client's, for the plan's
+// was never written. Of one that went out it is the list without the plan's.
 func (o *Operator) writeBinding(ctx context.Context, p Plan, progress func(Step), res *Result) (outcome BindingOutcome, others []bindingdef.TargetStruct, err error) {
 	n, err := o.node(p.Source.Node)
 	if err != nil {
@@ -722,7 +754,11 @@ func (o *Operator) withdraw(ctx context.Context, written []NodePlan, keep func(n
 }
 
 func (o *Operator) withdrawOn(ctx context.Context, np NodePlan, n *client.Node, keep []need, outcomes []GrantOutcome, progress func(Step)) error {
-	var err error
+	release, _, err := o.acls.acquire(ctx, []datatype.NodeID{np.Node}, queued(ctx, progress))
+	if err != nil {
+		return err
+	}
+	defer release()
 	sent := false
 	for range 2 {
 		o.await(ctx, np.Node, n, updateRequests, progress)

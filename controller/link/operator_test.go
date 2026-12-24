@@ -42,6 +42,7 @@ type linkSite struct {
 	lt2EP         datatype.EndpointNumber
 	source, light link.Endpoint
 	light2        link.Endpoint
+	sw3           link.Endpoint // a switch on the second light's node
 }
 
 func newLinkSite(t *testing.T) *linkSite {
@@ -97,7 +98,11 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
+		sw3, err := device.NewOnOffLightSwitch(ctx, device.Options{StableKey: device.StringKey("switch3"), Name: "switch3"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2, sw3}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
 		if s.lt2, err = ctl.CommissionNode(ctx, lt2Dev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 			t.Fatal(err)
 		}
@@ -105,6 +110,8 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 		s.lt2ID = addr.NodeID
 		s.lt2EP, _ = lt2.EndpointNumber()
 		s.light2 = link.Endpoint{Node: s.lt2ID, Endpoint: s.lt2EP}
+		ep3, _ := sw3.EndpointNumber()
+		s.sw3 = link.Endpoint{Node: s.lt2ID, Endpoint: ep3}
 		s.nodes[s.lt2ID] = s.lt2
 	}
 	s.op = s.operator(link.Config{})

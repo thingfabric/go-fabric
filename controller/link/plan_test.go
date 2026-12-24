@@ -512,7 +512,7 @@ func TestNames(t *testing.T) {
 	for k := link.Covered; k <= link.SubjectUnread; k++ {
 		names = append(names, k.String())
 	}
-	for k := link.StepAwaitWake; k <= link.StepRead; k++ {
+	for k := link.StepAwaitWake; k <= link.StepQueued; k++ {
 		names = append(names, "step "+k.String())
 	}
 	for o := link.BindingUnchanged; o <= link.BindingUnknown; o++ {

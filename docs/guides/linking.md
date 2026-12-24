@@ -157,14 +157,17 @@ a target that covers the link already, and the source's list when the binding
 stands (a repair). For a removal they are the targets' ACLs and every Binding
 list of the grants' subjects, and the whole removal is planned again on them.
 A difference is `link.ErrStalePlan` in an `ApplyError` at `link.StageCheck`:
-nothing was written. A removal looks at the source's lists once more right
-after its Binding write, which may have waited long for a sleeping source: a
+nothing was written. A removal looks at the source's lists, and those of the other
+grants' subjects, once more right after its Binding write, which may have
+waited long for a sleeping source: a
 grant something needs by then stays, and the apply ends with `ErrStalePlan` at
 `link.StageACL`, the Binding written.
 
-One `Operator`, so one controller, runs one `Apply` or `Remove` at a time on a
-node: another that shares a source, a target or a grant's subject with it
-waits until it has ended, or until its own context does. Nothing orders two
+One `Operator`, so one controller, runs one `Apply` or `Remove` at a time for a
+source node (the subject of a removed grant counts as one): another waits
+until it has ended, or until its own context does, and reports
+`link.StepQueued` with the node. Two switches of one light do not wait for
+each other, except for the moment the light's ACL is read and written. Nothing orders two
 controllers of a fabric. What one of them changes in the list the other
 writes is met by the recompute and the DataVersion; a binding it adds on the
 source after the last look, and before its grant goes, is left without a
@@ -175,7 +178,8 @@ WriteRequest but not as one transaction, so a failed Binding write can leave
 the source's list shorter than before. When the Binding write fails after it
 went out, `Apply` reads the source's list again and, when it differs from
 the list before the write, writes that list back, with the entries another
-client added since. It then withdraws the
+client added since. An entry another client deleted in that time comes back:
+it cannot be told from one the failed write lost. `Apply` then withdraws the
 grants it added — exactly its own diff, each only while its entry still has
 the operation's shape, and not one that a binding of someone else on that
 list needs (`link.ErrGrantNeeded` in its outcome). The rollback runs without the caller's cancellation,

@@ -80,8 +80,6 @@ func (r Removal) Query() Query {
 	return q
 }
 
-func (q Query) nodes() []datatype.NodeID { return slices.Concat(q.Bindings, q.ACLs) }
-
 func appendNode(nodes []datatype.NodeID, id datatype.NodeID) []datatype.NodeID {
 	if slices.Contains(nodes, id) {
 		return nodes
@@ -199,12 +197,13 @@ func (p Plan) Empty() bool {
 	return len(p.AddedBindings) == 0 && len(p.RemovedBindings) == 0 && len(p.ACL) == 0
 }
 
-// nodes are the nodes p reads or writes.
-func (p Plan) nodes() []datatype.NodeID {
+// subjects are the nodes whose Binding lists p rests on: its source, and the
+// subjects of the grants it removes.
+func (p Plan) subjects() []datatype.NodeID {
 	if p.Removal() {
-		return p.removal.Query().nodes()
+		return p.removal.Query().Bindings
 	}
-	return append(targetNodes(p.links), p.Source.Node)
+	return []datatype.NodeID{p.Source.Node}
 }
 
 // Removal reports a plan of [PlanRemoval].

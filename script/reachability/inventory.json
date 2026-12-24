@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13053,
+  "entry_points": 13056,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30150,
-    "reachable": 22891,
-    "whitelisted": 7243,
+    "total_exported": 30152,
+    "reachable": 22892,
+    "whitelisted": 7244,
     "unreachable": 16
   },
   "by_package": [
@@ -31344,6 +31344,13 @@
     },
     {
       "package": "controller/link",
+      "identifier": "ACLs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 40
+    },
+    {
+      "package": "controller/link",
       "identifier": "OfFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
@@ -31379,10 +31386,10 @@
     },
     {
       "package": "controller/link",
-      "identifier": "Users",
+      "identifier": "Sources",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 37
+      "line": 38
     },
     {
       "package": "controller/softwareupdate",

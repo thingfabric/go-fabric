@@ -33,11 +33,16 @@ func OfFabric[T any](list []T, own datatype.FabricIndex, index func(T) datatype.
 	return ofFabric(list, own, index)
 }
 
-// Users is how many operations have node or wait for it.
-func Users(o *Operator, node datatype.NodeID) int {
-	o.locks.mu.Lock()
-	defer o.locks.mu.Unlock()
-	if k := o.locks.held[node]; k != nil {
+// Sources and ACLs are how many operations have node, as their source or for
+// a write of its ACL, or wait for it.
+func Sources(o *Operator, node datatype.NodeID) int { return o.sources.usersOf(node) }
+
+func ACLs(o *Operator, node datatype.NodeID) int { return o.acls.usersOf(node) }
+
+func (l *nodeLocks) usersOf(node datatype.NodeID) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if k := l.held[node]; k != nil {
 		return k.users
 	}
 	return 0
