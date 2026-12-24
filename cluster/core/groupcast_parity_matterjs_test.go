@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -438,9 +438,10 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 
 	// With the Sender feature the group losing its last listed endpoint
 	// stays a sender-only member, binding and properties included
-	// (GroupcastServer.ts:393-408 at effbe2151; connectedhomeip's
+	// (keepsSenderOnly, GroupcastServer.ts:393-408 at effbe2151; connectedhomeip's
 	// kKeepGroupIfEmpty, src/credentials/GroupDataProvider.h:263); a
-	// LeaveGroup without endpoints then removes it (:390-392, :413-416).
+	// LeaveGroup without endpoints then removes it
+	// (entryRemoved, GroupcastServer.ts:390-392, :413-416).
 	t.Run("removes only the listed endpoints, and keeps the group sender-only with the last", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)

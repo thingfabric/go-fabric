@@ -587,7 +587,7 @@ func putCoreTestExtensions(t *testing.T, e *tlv.Encoder, isRoot bool) {
 	}
 	e.PutOctets(tlv.ContextTag(4), bytes.Repeat([]byte{0x5A}, 20)) // SKID
 	// AKID: the issuer's SKID — every fixture key identifier is the same.
-	// matter.js Noc.ts:166-169 requires it on a NOC.
+	// matter.js requires the authorityKeyIdentifier on a NOC (Noc.ts:166-169).
 	e.PutOctets(tlv.ContextTag(5), bytes.Repeat([]byte{0x5A}, 20))
 	if err := e.EndContainer(); err != nil {
 		t.Fatalf("EndContainer ext: %v", err)

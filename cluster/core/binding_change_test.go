@@ -221,7 +221,8 @@ func TestBindingGeneratedValue(t *testing.T) {
 }
 
 // TestBindingRemoveFabric: a removed fabric's entries go and the observers
-// hear it (FabricScopedDataHandler.ts:58-72, :82-97); another fabric's stay.
+// hear it (computeFabricScopedUpdate, FabricScopedDataHandler.ts:58-72;
+// sanitizeAttributeData, FabricScopedDataHandler.ts:82-97); another fabric's stay.
 func TestBindingRemoveFabric(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()

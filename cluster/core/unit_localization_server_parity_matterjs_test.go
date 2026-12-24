@@ -55,7 +55,7 @@ func wantEnum8List[T ~uint8](values ...T) []byte {
 
 // TestUnitLocalizationServerParityMatterJS ports the describe
 // "UnitLocalizationServer" (UnitLocalizationServerTest.ts:51-171) where
-// it has a Go subject. The defaults (:52-59) and the refused write
+// it has a Go subject. The defaults ("initializes", :52-59) and the refused write
 // (:61-69) are TestParityMatterJS_UnitLocalization's. Left: the
 // replacement of a configured or stored
 // unit the list lacks (:88-100, :153-170) and the warning that goes with

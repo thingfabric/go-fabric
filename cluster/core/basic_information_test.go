@@ -530,7 +530,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 // TestBasicInfo_EmitStartUp_FiresEvent asserts that EmitStartUp fires
 // the Matter §11.1.6.1 StartUp event (cluster=0x0028, event=0x0000,
 // priority=Critical) with SoftwareVersion matching the cluster config.
-// Mirrors matter.js basic-information.element.ts:107-110.
+// Mirrors matter.js's event "StartUp" (basic-information.element.ts:107-110).
 func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -576,8 +576,8 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 
 // TestBasicInfo_EmitShutDown_FiresEvent asserts that EmitShutDown fires
 // the Matter §11.1.6.2 ShutDown event (cluster=0x0028, event=0x0001,
-// priority=Critical) with an empty payload. Mirrors matter.js
-// basic-information.element.ts:111.
+// priority=Critical) with an empty payload. Mirrors matter.js's event
+// "ShutDown" (basic-information.element.ts:111).
 func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -611,8 +611,8 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 
 // TestBasicInfo_EmitLeave_FiresEvent asserts that EmitLeave fires the
 // Matter §11.1.6.3 Leave event (cluster=0x0028, event=0x0002, priority=Info)
-// with the supplied FabricIndex. Mirrors matter.js
-// basic-information.element.ts:112-115.
+// with the supplied FabricIndex. Mirrors matter.js's event "Leave"
+// (basic-information.element.ts:112-115).
 func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)

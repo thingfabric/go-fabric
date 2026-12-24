@@ -12234,16 +12234,6 @@
   ],
   "skips": [
     {
-      "test": "cluster/core:TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported",
-      "source": "matter.js packages/node/src/behaviors/basic-information/",
-      "reason": "The `$Changed` observer API has no cluster-layer counterpart; change notification is the node's (contract.Change, OnChanged)."
-    },
-    {
-      "test": "cluster/core:TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported",
-      "source": "matter.js packages/node/test/behaviors/descriptor/",
-      "reason": "The asynchronous MockServerNode lifecycle has no unit-level counterpart; the PartsList lifecycle is ported in the DescriptorServer tests the register names."
-    },
-    {
       "test": "im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred",
       "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:429-437",
       "reason": "The engine's Tick is synchronous and holds no in-flight send state; concurrent sends are exercised by the engine's race test."

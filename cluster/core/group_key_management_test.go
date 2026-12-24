@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -375,8 +375,8 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
 // (access_control.go MatterWrite). connectedhomeip's generated structs
-// leave the field out of a write
-// (src/app/zap-templates/partials/cluster-objects-struct.zapt:70-73, :90 at
+// leave the field out of a write (EncodeForWrite,
+// src/app/zap-templates/partials/cluster-objects-struct.zapt:70-73 at
 // 043d5633), so it decodes as 0; refusing that would fail the whole write.
 func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	t.Parallel()
@@ -762,8 +762,10 @@ func containsStr(s, sub string) bool {
 // fabric.
 //
 // Mirrors matter.js's fabric-filtered read of a fabric-scoped list
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:608-622,
-// the entries of the session's fabric, :491-497, at effbe2151).
+// (createProxy,
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-622; the
+// entries of the session's fabric, #isVisible, ListManager.ts:491-497, at
+// effbe2151).
 func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	t.Parallel()
 
@@ -866,7 +868,7 @@ func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	}
 	// GroupKeyMap carries quality "N C" (group-key-management.element.ts:30
 	// at effbe2151): changesOmitted, so matter.js does not report its
-	// changes (ServerBehaviorBacking.ts:223-245).
+	// changes (#configureEventSuppression, ServerBehaviorBacking.ts:228-245).
 	if slices.Contains(list, datatype.AttributeID(0x0000)) {
 		t.Errorf("description Reportable = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}

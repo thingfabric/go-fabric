@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -650,9 +650,10 @@ func (*captureACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, err
 // struct ignored in a write, and the server stamps the accessing fabric.
 //
 // matter.js takes the fabric of an ACL write from the session
-// (packages/node/src/behaviors/access-control/AccessControlServer.ts:158)
-// and injects it into the written entries
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484).
+// (relevantFabricIndex,
+// packages/node/src/behaviors/access-control/AccessControlServer.ts:158)
+// and injects it into the written entries (#decodeWithSchema,
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484).
 func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 	t.Parallel()
 

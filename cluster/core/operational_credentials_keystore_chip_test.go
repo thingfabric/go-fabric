@@ -48,7 +48,7 @@ func keystoreSigns(t *testing.T, k contract.OperationalKeystore, fabric datatype
 // TestBasicLifeCycle
 // (src/crypto/tests/TestPersistentStorageOpKeyStore.cpp:139-306 at 043d5633) step by step onto the default keystore. Left out:
 // the steps before Init (TestPersistentStorageOpKeyStore.cpp:147-165; the Go keystore has no Init), the
-// storage counts (TestPersistentStorageOpKeyStore.cpp:211-212, TestPersistentStorageOpKeyStore.cpp:242-243, TestPersistentStorageOpKeyStore.cpp:277-278 and those beside the other steps; this keystore writes no
+// storage counts (GetNumKeys, TestPersistentStorageOpKeyStore.cpp:212, TestPersistentStorageOpKeyStore.cpp:242-243, TestPersistentStorageOpKeyStore.cpp:277-278 and those beside the other steps; this keystore writes no
 // storage, the server writes its key with the identity row) and Export
 // (TestPersistentStorageOpKeyStore.cpp:280-286; the port has none).
 func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
@@ -82,7 +82,8 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	if _, err := k.New(ctx, other); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("New for another fabric = %v, want ErrKeystoreFabric", err)
 	}
-	// TestPersistentStorageOpKeyStore.cpp:207-209 — an index over the highest valid one (the undefined
+	// NewOpKeypairForFabric with kMaxValidFabricIndex + 1
+	// (TestPersistentStorageOpKeyStore.cpp:207-209) — an index over the highest valid one (the undefined
 	// index of TestPersistentStorageOpKeyStore.cpp:203-205 is NoFabric here, the target of a CSR for AddNOC).
 	if _, err := k.New(ctx, 255); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("New(255) = %v, want ErrKeystoreFabric", err)

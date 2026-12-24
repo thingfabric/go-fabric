@@ -1579,8 +1579,6 @@ does not test. They count as passes in `go test`; this list is where they are re
 
 | Go test | mirrors | why it skips |
 | --- | --- | --- |
-| `cluster/core:TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported` | matter.js packages/node/src/behaviors/basic-information/ | The `$Changed` observer API has no cluster-layer counterpart; change notification is the node's (contract.Change, OnChanged). |
-| `cluster/core:TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported` | matter.js packages/node/test/behaviors/descriptor/ | The asynchronous MockServerNode lifecycle has no unit-level counterpart; the PartsList lifecycle is ported in the DescriptorServer tests the register names. |
 | `im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred` | matter.js packages/node/src/node/server/ServerSubscription.ts:429-437 | The engine's Tick is synchronous and holds no in-flight send state; concurrent sends are exercised by the engine's race test. |
 | `im/subscription:TestHandlerParity_SKIP_SendUpdateRetryCount` | matter.js packages/node/src/node/server/ServerSubscription.ts:460-521 | The send-error retry count lives in the layer that sends the report, above the engine's Reporter callback; held there by bridge:TestUndeliveredReportIsOneFailedUpdateParity and bridge:TestFailedReportRetriesTheSameDataParity. |
 | `im:TestMessengerParity_ReportDataSuppressResponseFlag` | matter.js InteractionClientMessengerTest.ts:230 | The close/status-ack ordering is Promise sequencing; the flag encoding is covered by TestReadRequestRoundTrip. |

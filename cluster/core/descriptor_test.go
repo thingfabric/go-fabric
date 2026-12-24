@@ -431,7 +431,8 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 
 // TestDescriptorDataVersionFollowsItsLists pins the content-derived
 // DataVersion: stable while ServerList and PartsList are unchanged (so a
-// controller's DataVersionFilter matches — TC-IDM-2.2 step 13), advancing
+// controller's DataVersionFilter matches — connectedhomeip's TC-IDM-2.2
+// step 13), advancing
 // when either changes, never the sentinel.
 func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	t.Parallel()

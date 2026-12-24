@@ -95,7 +95,8 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 
 	t.Run("Expiry callback is called directly when failsafe expires after being rearmed (with 0)", func(t *testing.T) {
 		t.Parallel()
-		// FailsafeTimerTest.ts:44-54: armed for 3 s, re-armed with 0 after 1.5 s.
+		// The case "Expiry callback is called directly when failsafe expires
+		// after being rearmed (with 0)" (FailsafeTimerTest.ts:44-54): armed for 3 s, re-armed with 0 after 1.5 s.
 		f := newFailsafeTimerFixture(t, 900, 900)
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		f.arm(ctx, t, 3, 1)
@@ -118,7 +119,8 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 
 	t.Run("Expiry callback is called when max cumulative failsafe expires", func(t *testing.T) {
 		t.Parallel()
-		// FailsafeTimerTest.ts:56-68 (3 s window, 2 s cumulative; re-arm for
+		// "Expiry callback is called when max cumulative failsafe expires"
+		// (FailsafeTimerTest.ts:56-68; 3 s window, 2 s cumulative; re-arm for
 		// 1 s at 1.5 s; expired 0.5 s later) scaled by 450 so the cumulative
 		// limit is the fixture's 900 s: the re-arm at 675 s for 450 s
 		// would run to 1125 s, the cumulative limit expires it at 900 s. The
@@ -139,7 +141,8 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 
 	t.Run("Expiry callback is not called when failsafe was completed", func(t *testing.T) {
 		t.Parallel()
-		// FailsafeTimerTest.ts:70-82: completed 1.5 s into a 3 s window; the
+		// "Expiry callback is not called when failsafe was completed"
+		// (FailsafeTimerTest.ts:70-82): completed 1.5 s into a 3 s window; the
 		// expiry 1.5 s later does not call back. Completion is
 		// CommissioningComplete over the CASE session of the arming fabric.
 		f := newFailsafeTimerFixture(t, 900, 900)

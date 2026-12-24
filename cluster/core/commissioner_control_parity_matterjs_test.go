@@ -37,7 +37,7 @@ func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 		t.Fatalf("SupportedDeviceCategories %v %v", v, ok)
 	}
 	if !c.Emits(commctrldef.EventCommissioningRequestResult) {
-		t.Fatal("CommissioningRequestResult not in EventList")
+		t.Fatal("CommissioningRequestResult not in the description's Events")
 	}
 	if _, err := NewCommissionerControl(CommissionerControlConfig{}); err == nil {
 		t.Error("no approver accepted")

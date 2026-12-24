@@ -185,10 +185,10 @@ func TestOpcreds_AttestationRequest_BadNonce(t *testing.T) {
 
 	})
 	// matter.js OperationalCredentialsServer.ts:99-100 (effbe2151):
-	// InvalidCommand, over the wire too: the model bounds the nonce to 32
-	// bytes (operational-credentials.element.ts:62), and the server lifts
-	// that constraint from its schema so that the handler answers
-	// (OperationalCredentialsServer.ts:54-67).
+	// InvalidCommand, over the wire too: the model bounds the field
+	// AttestationNonce to 32 bytes (operational-credentials.element.ts:62), and the
+	// server lifts that constraint so that the handler answers
+	// (OperationalCredentialsSchema, OperationalCredentialsServer.ts:54-67).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad nonce length: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
@@ -247,8 +247,8 @@ func TestOpcreds_CSRRequest_BadNonce(t *testing.T) {
 	// matter.js OperationalCredentialsServer.ts:122-123 (effbe2151):
 	// InvalidCommand, over the wire too: the model bounds the nonce to 32
 	// bytes (operational-credentials.element.ts:85), and the server lifts
-	// that constraint from its schema so that the handler answers
-	// (OperationalCredentialsServer.ts:54-67).
+	// that constraint so that the handler answers
+	// (OperationalCredentialsSchema, OperationalCredentialsServer.ts:54-67).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad CSRNonce: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
@@ -383,13 +383,11 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 // carries an identity ([core.WithInvokeSession] — a node's client-stack
 // session, which names no bridge id) is consumed by that session alone: not
 // from another identity, not from a bridge session (an id, with or without
-// its own identity), not from a request that names none — the binding used
-// to fall back to fabric-wide for a CSR without an id (matter.js binds the
+// its own identity), not from a request that names none (matter.js binds the
 // CSR to the requesting session whoever opened it,
 // OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
-// compared at OperationalCredentialsServer.ts:241-246). A bridge session
-// that carries both
-// stamps binds to its identity.
+// and compares csrSessionId, OperationalCredentialsServer.ts:241-246). A
+// bridge session that carries both stamps binds to its identity.
 func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }
@@ -926,9 +924,10 @@ func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 // serves GeneratedCommandList (0xFFF8), AcceptedCommandList (0xFFF9) and
 // AttributeList (0xFFFB). EventList (0xFFFA) is deliberately not served — see
 // TestCoreServersDoNotServeEventList.
-// matter.js fills the three lists for every server
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:112,
-// :139-140 at effbe2151).
+// matter.js fills the three lists for every server (attributeList,
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:112;
+// acceptedCommandList and generatedCommandList,
+// ServerBehaviorBacking.ts:139-140, at effbe2151).
 func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1328,12 +1327,13 @@ type opcredsStatusCoder interface{ MatterStatusCode() contract.Status }
 // TestOpcreds_MalformedArgsReturnInvalidCommand pins that a malformed command
 // argument — a wrong-length attestation/CSR nonce or an unknown
 // CertificateChainType — surfaces as IM Status::InvalidCommand (0x85), not a
-// generic Failure. Mirrors matter.js
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101,
-// OperationalCredentialsServer.ts:122-124, OperationalCredentialsServer.ts:161-165
-// (StatusResponseError(..., Status.InvalidCommand)), over the wire too:
-// the server lifts the nonces' length constraint from its schema
-// (OperationalCredentialsServer.ts:54-67 at effbe2151) so that the handler
+// generic Failure. Mirrors matter.js's attestationNonce check
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101),
+// its csrNonce check (OperationalCredentialsServer.ts:122-124) and
+// certificateChainRequest (OperationalCredentialsServer.ts:161-165), each
+// Status.InvalidCommand, over the wire too: the server lifts the nonces'
+// length constraint (OperationalCredentialsSchema,
+// OperationalCredentialsServer.ts:54-67 at effbe2151) so that the handler
 // answers.
 func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 	t.Parallel()

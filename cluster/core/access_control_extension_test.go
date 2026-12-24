@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -373,8 +373,8 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key store.SettingKey, v
 // TestAccessControl_ExtensionSurvivesARestart pins that the Extension
 // attribute is persisted: a server built on the same store after a reboot
 // serves what the controller wrote, and a removed fabric's entry stays gone.
-// TC-ACL-2.10 step 9 reboots the DUT between write and read
-// (src/python_testing/TC_ACL_2_10.py:128, :275-278).
+// connectedhomeip's TC-ACL-2.10 step 9 reboots the DUT between write and read
+// (request_device_reboot, src/python_testing/TC_ACL_2_10.py:275-278).
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}

@@ -485,8 +485,9 @@ func TestCommissionerControlPasscodeIsDrawn(t *testing.T) {
 	}
 }
 
-// TestCommissioningApprovalRequestMatches: SetUpCodePairer.cpp:695-698,
-// :715-729 — a vendor or product id absent on either side does not filter.
+// TestCommissioningApprovalRequestMatches: IdIsPresent
+// (SetUpCodePairer.cpp:695-698) and the vendorID and productID checks
+// (SetUpCodePairer.cpp:715-729) — a vendor or product id absent on either side does not filter.
 func TestCommissioningApprovalRequestMatches(t *testing.T) {
 	t.Parallel()
 	r := CommissioningApprovalRequest{VendorID: 0xFFF1, ProductID: 0x8001}

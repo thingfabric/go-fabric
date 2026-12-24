@@ -41,7 +41,7 @@ func fabricParityRootPubKey(t *testing.T) []byte {
 // compressed id for them; the expected value is the derivation below
 // computed over these inputs.
 //
-// Mirrors matter.js packages/types/src/datatype/GlobalFabricId.ts:36-47,
+// Mirrors matter.js packages/types/src/datatype/GlobalFabricId.ts,
 // GlobalFabricId.compute — HKDF-SHA256(rootPublicKey[1:], fabricID-BE8,
 // "CompressedFabric", 8). A wrong salt endianness or IKM slice would
 // not reproduce this vector.

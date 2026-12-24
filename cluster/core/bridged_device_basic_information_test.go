@@ -298,7 +298,8 @@ func (f *fakeEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.Endpo
 // (id 0x0003) at priority Info
 // (bridged-device-basic-information.element.ts:55), addressed to the
 // configured endpoint with payload {ReachableNewValue: <new>}. Mirrors
-// matter.js BridgedDeviceBasicInformationServer.ts:37 and :100-102.
+// matter.js's #emitReachableChange
+// (BridgedDeviceBasicInformationServer.ts:100-102).
 func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()

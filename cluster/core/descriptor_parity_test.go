@@ -110,8 +110,9 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 // TestParityMatterJS_DescriptorServer_AddsServersAutomatically verifies
 // that SetServerListProvider can supply a dynamic server list — parity with
 // matter.js DescriptorServer auto-updating ServerList when behaviors are
-// required (packages/node/src/behaviors/descriptor/DescriptorServer.ts:170-178,
-// :275-284).
+// required (ServersChanged,
+// packages/node/src/behaviors/descriptor/DescriptorServer.ts:170-178; the list
+// is #serverList, DescriptorServer.ts:275-284).
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:84 (case "adds servers automatically").

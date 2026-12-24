@@ -209,10 +209,11 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 // attribute on the Root endpoint: this module serves it as the constant
 // true, because a node that answers is reachable.
 //
-// matter.js differs: Reachable (0x0011) is optional
-// (basic-information.element.ts:82, default true), and
-// BasicInformationServer.ts:41-119 sets no value for it; it only reports
-// the changes of a value the application states (:97-116).
+// matter.js differs: the attribute "Reachable" (0x0011,
+// basic-information.element.ts:82) is optional, and the server's
+// initialize (BasicInformationServer.ts:41-119) sets no value for it; it only
+// reports the changes of a value the application states
+// (reachable$Changed, BasicInformationServer.ts:97-116).
 func TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -395,10 +396,10 @@ func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T)
 // that the root BasicInformation cluster does not serve
 // LocalConfigDisabled (0x0010).
 //
-// The attribute is optional (basic-information.element.ts:78-81).
-// matter.js BasicInformationServer.ts:41-119 sets no value for it, and the
-// root of its bridge sample states none
-// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:55-64).
+// The attribute LocalConfigDisabled (basic-information.element.ts:78-81)
+// is optional. matter.js's initialize (BasicInformationServer.ts:41-119)
+// sets no value for it, and the root of its bridge sample states none
+// (basicInformation, examples/device-bridge-onoff/src/BridgedDevicesNode.ts:55-64).
 func TestParityMatterJS_BasicInfoServer_LocalConfigDisabledAbsent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -505,8 +506,8 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 //
 // UniqueID is fixed (quality "F", conformance "Rev >= v4, O",
 // basic-information.element.ts:83-86). The means differ: matter.js creates
-// a random id when none is set (BasicInformationServer.ts:89-91, :161-169)
-// and persists it (:157-159); this module derives it from the
+// a random id when none is set (createUniqueId, BasicInformationServer.ts:161-169)
+// and persists it (enableUniqueIdPersistence, BasicInformationServer.ts:157-159); this module derives it from the
 // configuration (BD-Matter-UniqueID-Stable).
 func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t *testing.T) {
 	t.Parallel()

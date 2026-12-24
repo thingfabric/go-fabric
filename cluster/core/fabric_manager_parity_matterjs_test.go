@@ -15,7 +15,7 @@ package core_test
 // previous identity. The replacement is reported through OnFabricUpdated.
 // The module's ICD registrations are store rows keyed by the fabric index as
 // well (icd_management.go); this file sets none up, so the ICD part of the
-// matter.js case (FabricManagerTest.ts:195-196) is not ported here.
+// matter.js case (REGISTRATION, FabricManagerTest.ts:195-196) is not ported here.
 
 import (
 	"bytes"

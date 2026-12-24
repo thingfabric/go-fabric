@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — AccessControl cluster-server parity tests against
 // matter.js.
@@ -178,9 +178,9 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 // at 0x0001 (EXTS — Extension feature). The bridge advertises the EXTS
 // feature because it serves the Extension attribute (0x0001).
 //
-// The feature is the attribute's conformance in matter.js
-// (packages/model/src/standard/elements/access-control.element.ts:25,
-// :35); notes/parity/by_design.md BD-Matter-P2-D23 records that EXTS
+// The feature is the conformance of the attribute Extension in matter.js
+// (packages/model/src/standard/elements/access-control.element.ts:35);
+// notes/parity/by_design.md BD-Matter-P2-D23 records that EXTS
 // advertises what is served.
 func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 	t.Parallel()
@@ -294,8 +294,8 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 // SubjectsPerAccessControlEntry limit is at least the spec floor of 4.
 //
 // Mirrors matter.js access-control.element.ts:38-41 (constraint
-// "4 to 65534"; Core §9.10.6.5) and the default of 4 in
-// AccessControlServer.ts:58-60.
+// "4 to 65534"; Core §9.10.6.5) and the default of 4 for
+// subjectsPerAccessControlEntry (AccessControlServer.ts:58-60).
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -312,8 +312,8 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 // TargetsPerAccessControlEntry limit is at least 4, matter.js's default.
 //
 // matter.js access-control.element.ts:42-45 gives the constraint
-// "3 to 65534" (Core §9.10.6.6); AccessControlServer.ts:61-63 defaults
-// to 4.
+// "3 to 65534" (Core §9.10.6.6); targetsPerAccessControlEntry
+// (AccessControlServer.ts:61-63) defaults to 4.
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -330,8 +330,8 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 // AccessControlEntriesPerFabric limit is at least 4.
 //
 // Mirrors matter.js access-control.element.ts:46-49 (constraint
-// "4 to 65534"; Core §9.10.6.7) and the default of 4 in
-// AccessControlServer.ts:64-66.
+// "4 to 65534"; Core §9.10.6.7) and the default of 4 for
+// accessControlEntriesPerFabric (AccessControlServer.ts:64-66).
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -348,8 +348,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 // The description's Events() returning both the AccessControlEntryChanged (0x0000)
 // and AccessControlExtensionChanged (0x0001) event IDs. The
 // ExtensionChanged event is required for clusters that advertise the EXTS
-// feature; go-fabric must list both in the description's Events() so that the
-// dispatcher's EventList attribute synthesis (0xFFFA) is accurate.
+// feature, which this server does.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
 // elements/access-control.element.ts:72-88 — events section lists

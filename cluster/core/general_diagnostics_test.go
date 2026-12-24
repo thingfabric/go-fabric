@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -261,7 +261,8 @@ func TestGenDiag_TimeSnapshot(t *testing.T) {
 // the request's checks — disabled triggers or a wrong key ConstraintError,
 // Count above 2048 ConstraintError, an oversized payload ResourceExhausted,
 // otherwise Count copies of Value. connectedhomeip's TC-IDM-1.4 sends the
-// request (src/python_testing/TC_IDM_1_4.py:336-340 at 043d5633).
+// request (PayloadTestRequest, src/python_testing/TC_IDM_1_4.py:336-340 at
+// 043d5633).
 func TestGenDiag_DataModelTest(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))

@@ -357,10 +357,9 @@ func TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites(t
 // idempotent path: setting the value Reachable already has emits no
 // ReachableChanged event.
 //
-// Mirrors matter.js packages/node/src/behaviors/bridged-device-basic-
-// information/BridgedDeviceBasicInformationServer.ts:37, which emits on
-// reachable$Changed, and Datasource.ts:1692-1697, where an equal value is
-// no change.
+// Mirrors matter.js, which emits on reachable$Changed
+// (BridgedDeviceBasicInformationServer.ts:37) and takes an equal value for
+// no change (#noteIfChanged, Datasource.ts:1692-1697).
 func TestParityMatterJS_BridgedServer_ReachableNoEmitOnSameValue(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()

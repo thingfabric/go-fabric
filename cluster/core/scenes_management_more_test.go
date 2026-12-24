@@ -146,7 +146,7 @@ func scenesStatus(t *testing.T, err error) contract.Status {
 // (BD-Matter-Scenes-RecallByCommand): matter.js leaves such a cluster out
 // (ScenesManagementServer.ts:912-915), and its own ColorControlServer moves
 // only the saturation of a scene in hue/saturation mode
-// (ColorControlServer.ts:2024-2032).
+// (moveToSaturationLogic, ColorControlServer.ts:2024-2032).
 func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	t.Parallel()
 	lvl := uint8(77)
