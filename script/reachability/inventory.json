@@ -33139,7 +33139,7 @@
       "identifier": "TestProviderSessionBoundsThroughTheFacade",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_camera_test.go",
-      "line": 227
+      "line": 226
     },
     {
       "package": "device",
@@ -33503,7 +33503,7 @@
       "identifier": "TestZonesThroughTheFacadeContinueAfterThePortsLastID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_camera_test.go",
-      "line": 82
+      "line": 81
     },
     {
       "package": "diagevent",

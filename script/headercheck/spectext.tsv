@@ -3648,7 +3648,7 @@ device/default_selection_internal_test.go	6131a56c7518	0
 device/defaults.go	df7ae4cad1f4	0
 device/defaults_appliance.go	a9cd944a6da1	0
 device/defaults_camera.go	a158061f1016	0
-device/defaults_camera_test.go	499ebd814968	0
+device/defaults_camera_test.go	4f11940a7635	0
 device/defaults_colorpoints_test.go	e88fa5b4fedc	0
 device/defaults_coverage_test.go	0882bf4b5f2b	0
 device/defaults_declared.go	b1f5e98b023e	0
@@ -3998,7 +3998,7 @@ endpoint/devicetype_fakes_test.go	415b0db61685	0
 endpoint/devicetype_model.go	89b4c1b48961	0
 endpoint/devicetype_model_internal_test.go	6af87362df3a	0
 endpoint/devicetype_module_test.go	e285fdf2c9f3	0
-endpoint/devicetype_node_parity_matterjs_test.go	0474ffa9fdff	0
+endpoint/devicetype_node_parity_matterjs_test.go	bb764b0f0dfe	0
 endpoint/devicetype_parity_matterjs_test.go	f01daaec9813	0
 endpoint/devicetype_service_helpers_test.go	b6a251ca1cb0	0
 endpoint/devicetype_service_parity_matterjs_test.go	cca9ff7e5a4c	0
@@ -4006,7 +4006,7 @@ endpoint/devicetype_subject.go	27046074204e	0
 endpoint/devicetype_subject_test.go	59a5adfc1417	0
 endpoint/devicetype_unknown_interface_test.go	e024297fce22	0
 endpoint/devicetype_validation.go	501bcee5227e	0
-endpoint/devicetype_validation_test.go	cfad6e9d81af	0
+endpoint/devicetype_validation_test.go	0ce4161c4430	0
 endpoint/dispatcher.go	017483927e48	0
 endpoint/dispatcher_acl_test.go	fed0056a3899	0
 endpoint/dispatcher_auxiliary_acl_test.go	816e17fa496f	0
@@ -5575,7 +5575,7 @@ script/headercheck/chip.tsv	4190acadc91e	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	b4228e93d705	0
+script/headercheck/decided.tsv	a2dfd5e5fbf5	0
 script/headercheck/exempt.tsv	2e9c373a57f5	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
