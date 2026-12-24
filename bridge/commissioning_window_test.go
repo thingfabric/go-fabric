@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge_test
 
@@ -65,12 +65,10 @@ func TestCommissioningWindow_OpenWindow_Valid_StatusBecomesEnhanced(t *testing.T
 	}
 }
 
-// TestCommissioningWindow_RequestedDurationSeconds_ReflectsOpenWindow is the
-// regression guard for GET /api/v1/matter/status never reporting
-// commissioning_window_duration_seconds: the accessor must report the
-// duration the window was actually opened with while open, and 0 once
-// closed — a client that rehydrates state after a reload needs this to
-// restore its countdown.
+// TestCommissioningWindow_RequestedDurationSeconds_ReflectsOpenWindow: the
+// accessor reports the duration the window was opened with while open, and
+// 0 once closed — a client that restores a countdown after a reload reads
+// it.
 func TestCommissioningWindow_RequestedDurationSeconds_ReflectsOpenWindow(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -296,10 +294,10 @@ func (f *fakeFailSafeArmerChecker) FailSafeArmed() bool {
 	return f.armed.Load()
 }
 
-// TestCommissioningWindow_OpenAfterRevoke_NotBusy verifies the end-to-end
-// H9 regression: a commissioner's PASE session arms the fail-safe,
-// RevokeWindow expires it, and a subsequent OpenWindow must succeed rather
-// than being rejected ErrAdmCommBusy by the FailSafeChecker guard.
+// TestCommissioningWindow_OpenAfterRevoke_NotBusy: a commissioner's PASE
+// session arms the fail-safe, RevokeWindow expires it, and a subsequent
+// OpenWindow must succeed rather than being rejected ErrAdmCommBusy by the
+// FailSafeChecker guard.
 func TestCommissioningWindow_OpenAfterRevoke_NotBusy(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -452,7 +450,8 @@ func TestCommissioningWindow_KindBasic_ClearedOnRevoke(t *testing.T) {
 // TestCommissioningWindow_AdminFabric_StoredFromParams verifies that
 // non-zero AdminFabricIndex / AdminVendorID from OpenWindowParams are
 // reflected in CurrentWindow's snapshot.
-// Mirrors matter.js AdministratorCommissioningServer.ts:176-180.
+// Mirrors matter.js #windowOpened, which sets adminFabricIndex and
+// adminVendorId (AdministratorCommissioningServer.ts:203-204).
 func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -615,8 +614,8 @@ func TestRandomSalt_Length32(t *testing.T) {
 // TestCommissioningWindow_RevokeOverPaseDefersTheClose pins matter.js
 // NodeSession.initiateClose's deferred close: a RevokeCommissioning that
 // arrives over a PASE session closes it only once the command's response
-// is out (TC-CADMIN-1.10 step 9); over CASE, or with nothing to defer to,
-// the close is immediate.
+// is out (connectedhomeip's TC-CADMIN-1.10 step 9); over CASE, or with
+// nothing to defer to, the close is immediate.
 func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -650,9 +649,10 @@ func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 }
 
 // TestCommissioningWindow_FabricRemovedClearsTheAdminFabric pins matter.js
-// #fabricRemovedCallback: removing the fabric that opened the window nulls
+// #fabricRemoved: removing the fabric that opened the window nulls
 // AdminFabricIndex and reports it; the window stays open, AdminVendorId
-// stays, and another fabric's removal changes nothing (TC-CADMIN-1.25).
+// stays, and another fabric's removal changes nothing (connectedhomeip's
+// TC-CADMIN-1.25).
 func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()

@@ -102,8 +102,8 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 
 // TestDisplacedAcksOfOnePassAreAllSent: three reliable messages on one
 // exchange leave two displaced obligations and one pending; a pump pass
-// that takes all three routes all three. Before, the first standalone ack
-// of the pass released the route and the others were dropped.
+// that takes all three routes all three. A route
+// released with the first standalone ack would drop the others.
 func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -147,8 +147,8 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 // TestReplyRouteSurvivesAnArrivalRacingItsRelease: a reliable message
 // that arrives while a reply takes the exchange's owed ack keeps its
 // route — the arrival's route and obligation are recorded in one step
-// against the release. Before, the release could fall between the two
-// (check, then delete) and leave an obligation without a route.
+// against the release. A release between the two (check, then delete)
+// would leave an obligation without a route.
 func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

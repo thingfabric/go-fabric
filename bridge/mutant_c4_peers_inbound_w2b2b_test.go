@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Kill tests for the C4 survivors on the peer and inbound paths:
+// Cases the other tests leave unchecked on the peer and inbound paths:
 // case_initiator.go's connectPeer, subscription_reestablish.go's
-// reestablishPeer, securechannel.go's caseSigma3Wait,
+// reestablishPeer, securechannel_router.go's caseSigma3Wait,
 // devicetype_validation.go, group_messaging.go's dispatch gate and
 // bdx_responder.go's protocol gate (#602).
 
@@ -62,8 +62,7 @@ func withInitiatorW2B2b(b *Bridge, p *countingProviderW2B2b) {
 }
 
 // TestConnectPeerFailureIsNotAFabricUpdateW2B2b: a CASE that fails on its
-// own is not reported as aborted by a fabric update. Kills
-// case_initiator.go:128 (&& → ||).
+// own is not reported as aborted by a fabric update.
 func TestConnectPeerFailureIsNotAFabricUpdateW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -78,7 +77,7 @@ func TestConnectPeerFailureIsNotAFabricUpdateW2B2b(t *testing.T) {
 }
 
 // TestReestablishSkipsABlockedPeerW2B2b: a peer already blocked is not
-// contacted. Kills subscription_reestablish.go:164 (guard off).
+// contacted.
 func TestReestablishSkipsABlockedPeerW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -122,8 +121,6 @@ func (c *refusingConnW2B2b) Send(msg []byte) error {
 // TestReestablishStopsAtABlockMidwayW2B2b: a peer blocked once its
 // re-establishment has connected gets none of its records tried: none is
 // restored in the manager, not even for a moment, and nothing is sent.
-// Kills subscription_reestablish.go:187 (guard off), which restores the
-// record (and releases it when its priming report matches nothing).
 func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -169,7 +166,7 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 }
 
 // TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b: an unset (zero) active
-// interval waits as the default one. Kills securechannel.go:2564 (<= → <).
+// interval waits as the default one.
 func TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b(t *testing.T) {
 	t.Parallel()
 	unset := unstartedBridgeW2B2b(t)
@@ -187,7 +184,7 @@ func TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b(t *testing.T) {
 
 // TestDeviceTypeValidationStatesTheRadioW2B2b: a bridge without a GATT
 // peripheral states that the node does not commission over BLE, whatever
-// the topology said. Kills devicetype_validation.go:72 and :73 (!= → ==).
+// the topology said.
 func TestDeviceTypeValidationStatesTheRadioW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -214,8 +211,7 @@ func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // TestGroupMessageFromANonInitiatorIsDroppedW2B2b: a group message whose
 // protocol header does not mark the initiator is dropped before its body
-// is read. Kills group_messaging.go:318 (guard off), which reads the
-// undecodable body and fails.
+// is read.
 func TestGroupMessageFromANonInitiatorIsDroppedW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -244,8 +240,7 @@ func (r *startedResponderW2B2b) HandleExchange(context.Context, bdx.Peer, bdx.Me
 
 // TestBDXGateLeavesOtherProtocolsW2B2b: a message of another protocol
 // that opens an exchange is left to the ordinary dispatch; a BDX message
-// that states the standard vendor id 0 opens a BDX exchange. Kills
-// bdx_responder.go:224 (&& → ||: the vendor clause).
+// that states the standard vendor id 0 opens a BDX exchange.
 func TestBDXGateLeavesOtherProtocolsW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

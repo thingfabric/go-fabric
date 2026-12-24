@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -25,8 +25,8 @@ import (
 // whichever of AttachRootClusters and AttachCommissioningWindow ran first,
 // so the next OpenCommissioningWindow is not answered BUSY. matter.js
 // DeviceCommissioner ends commissioning on failsafeContext.commissioned
-// (DeviceCommissioner.ts:164); TC-CADMIN-1.3 step 9 opens a window right
-// after a commissioning through one.
+// (DeviceCommissioner.ts:164); connectedhomeip's TC-CADMIN-1.3 step 9
+// opens a window after a commissioning through one.
 func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -48,9 +48,9 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 				t.Fatal(err)
 			}
 			// The commissioner arms the fail-safe over PASE (fabric 0); AddNOC
-			// moves it onto the new fabric (RearmFailSafeForFabric), over whose
-			// CASE session CommissioningComplete arrives. An arm over CASE
-			// while the window is open is BusyWithOtherAdmin (#4602).
+			// moves it onto the new fabric (FailSafeControl.SetCurrentFabric),
+			// over whose CASE session CommissioningComplete arrives. An arm
+			// over CASE while the window is open is BusyWithOtherAdmin (#4602).
 			pase := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
@@ -74,8 +74,9 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 // TestWindowTransitionsReachSubscribers pins that a window opening and
 // closing marks WindowStatus (and the admin attributes) dirty, so a
 // subscription to it reports the change — matter.js sets the
-// AdministratorCommissioning state, whose $Changed reports it. TC-CADMIN-1.3
-// step 9 waits on its WindowStatus subscription for the window to close.
+// AdministratorCommissioning state, whose $Changed reports it.
+// connectedhomeip's TC-CADMIN-1.3 step 9 waits on its WindowStatus
+// subscription for the window to close.
 func TestWindowTransitionsReachSubscribers(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

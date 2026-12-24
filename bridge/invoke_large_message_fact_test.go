@@ -47,7 +47,7 @@ func (*bleLikeConn) Remote() net.Addr { return bleAddr{} }
 
 // TestInvokeStatesWhetherTheSessionCarriesLargeMessages: the bridge states
 // the session fact the invoke path's Large Message gate reads
-// ([im.WithLargeMessageSession]) — false over UDP, true over a TCP
+// (contract.Subject.LargeMessage) — false over UDP, true over a TCP
 // connection — so a Large Message command on a UDP session answers
 // InvalidTransportType (matter.js CommandInvokeResponse.ts:281-285 at
 // effbe2151, connectedhomeip SecureSession.h:163 at 043d5633).

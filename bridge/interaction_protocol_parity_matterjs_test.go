@@ -245,9 +245,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 
 	// InteractionProtocolTest.ts:2467-2481 at effbe2151 (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
-	// generates a CommandDataIB (ref 1) runs both and sends nothing. It
-	// replaces db021da0's two cases that held the response for the
-	// CommandDataIB.
+	// generates a CommandDataIB (ref 1) runs both and sends nothing.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -399,13 +397,13 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 }
 
 // TestEmptyWriteRequestAnsweredFailureParityMatterJS ports matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts "answers a
-// write request without AttributeDataIBs with FAILURE and releases the held
-// attribute" (matter.js 7d45b4db6, at effbe2151): a WriteRequest without
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1747-1788 at
+// effbe2151 ("answers a write request without AttributeDataIBs with FAILURE
+// and releases the held attribute"): a WriteRequest without
 // AttributeDataIBs is answered with a StatusResponse FAILURE, the last
 // message of a chunked write included, and the attribute the write's first
-// chunk held is written by the next write (writeRequests,
-// InteractionServer.ts:555-563).
+// chunk held is written by the next write (`!writeRequests.length`,
+// InteractionServer.ts:560-563).
 // matter.js writes BasicInformation's NodeLabel; this harness writes the
 // GroupKeyMap (an empty list), the writable attribute it serves.
 func TestEmptyWriteRequestAnsweredFailureParityMatterJS(t *testing.T) {

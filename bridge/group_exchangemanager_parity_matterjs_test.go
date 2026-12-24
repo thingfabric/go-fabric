@@ -4,10 +4,15 @@
 package bridge
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151, describe "inbound group messages": the cases whose subject
-// is the device's receive path of a group datagram — matter.js
-// ExchangeManager #receiveMessage (group branch), here
-// [Bridge.dispatchGroupMessage] behind the UDP handler.
+// at effbe2151, describe "inbound group messages": the cases on the source
+// address of a datagram ("gives each message the address of its own
+// datagram", ExchangeManagerTest.ts:323), an unsupported protocol ("drops a
+// group message for an unsupported protocol at debug level",
+// ExchangeManagerTest.ts:522) and the R and A flags. They run through the
+// device's receive path of a group datagram, [Bridge.dispatchGroupMessage]
+// behind the UDP handler (matter.js #receiveMessage, its group branch).
+// Others of that describe are in
+// groups:TestExchangeManagerInboundGroupMessages.
 
 import (
 	"bytes"

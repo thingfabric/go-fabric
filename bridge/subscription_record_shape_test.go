@@ -14,14 +14,14 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
-// earlierRecord is the row the bridge wrote for [subscribeOverCASE]'s
-// subscription before its reports had a state of their own (d1c2002ce).
+// earlierRecord is the row of [subscribeOverCASE]'s subscription, spelled
+// out: the version 1 shape a store may hold from an earlier run.
 func earlierRecord(id uint32) string {
 	return fmt.Sprintf(`{"v":1,"subscriptionId":%d,"peerAddress":{"fabricIndex":1,"nodeId":3233857728},"attributeRequests":[{"endpointId":0,"clusterId":31,"attributeId":0}],"isFabricFiltered":true,"minIntervalFloor":0,"maxIntervalCeiling":120000,"maxInterval":120000,"sendInterval":60000}`, id)
 }
 
-// TestSubscriptionRecordKeepsItsShape: a subscription is recorded as it was, for
-// the subscriber it was made for.
+// TestSubscriptionRecordKeepsItsShape: a subscription is recorded in the
+// shape [earlierRecord] spells out, for the subscriber it was made for.
 func TestSubscriptionRecordKeepsItsShape(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -39,9 +39,9 @@ func TestSubscriptionRecordKeepsItsShape(t *testing.T) {
 	})
 }
 
-// TestAnEarlierRecordIsReestablished: a row written before is taken up after a
-// restart: the subscription primes and reports its data under the old id, and is
-// recorded again as it was.
+// TestAnEarlierRecordIsReestablished: a stored row of that shape is taken up
+// after a restart: the subscription primes and reports its data under the old
+// id, and is recorded again in the same shape.
 func TestAnEarlierRecordIsReestablished(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

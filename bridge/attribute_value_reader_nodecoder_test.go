@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -16,11 +16,12 @@ import (
 // TestAttributeValueReader_ContainerWithoutDecoder writes a container to
 // every attribute of every registered cluster definition — the read-only
 // lists among them have no generated decoder — and expects the reader to
-// return, never panic: TC-ACE-2.2 writes every attribute of every
-// cluster, and OperationalCredentials.TrustedRootCertificates (0x003E:4,
-// a read-only list[octstr]) dereferenced a nil decoder in CI run
-// 41963301696, which left the WriteRequest unanswered (WriteClient.cpp
-// Timeout) instead of UNSUPPORTED_WRITE.
+// return, never panic: a write to a read-only list such as
+// OperationalCredentials.TrustedRootCertificates (0x003E:4, list[octstr])
+// is answered UNSUPPORTED_WRITE only when its value was read.
+// connectedhomeip's TC-ACE-2.2 sends such writes, an empty list to every
+// list attribute (_run_write_access_test_for_cluster_privilege,
+// TC_AccessChecker.py:428-457 at 043d5633).
 func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 	t.Parallel()
 	containers := map[string]func(*tlv.Encoder){
@@ -44,7 +45,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 		path := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: cluster, Attribute: attr}
 		_, _ = attributeValueReader(path, advanceToContent(t, dec), dec)
 	}
-	// The CI case first, by name.
+	// The read-only list of octet strings first, by name.
 	for _, body := range containers {
 		read(t, opcredsdef.ClusterID, opcredsdef.AttrTrustedRootCertificates, body)
 	}

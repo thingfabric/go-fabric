@@ -158,7 +158,7 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 }
 
 // onExchange is the key of a handshake on exchangeID whose initiator named
-// no node id — the key every test that predates [HandshakeKey] used.
+// no node id.
 func onExchange(exchangeID datatype.ExchangeID) HandshakeKey {
 	return HandshakeKey{ExchangeID: exchangeID}
 }

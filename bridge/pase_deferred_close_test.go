@@ -211,7 +211,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 	t.Run("the fail-safe's expiry leaves a deferred close alone", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			// N1: the revoke expires a fail-safe armed over PASE right after
+			// The revoke expires a fail-safe armed over PASE right after
 			// its close was deferred; that rollback closes the PASE session it
 			// finds, and a closing one it does not find (matter.js
 			// packages/protocol/src/session/SessionManager.ts:660-664 at
@@ -275,7 +275,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 	})
 }
 
-// TestClosingPASESessionTakesNoNewExchange: N2 — while a revoked PASE
+// TestClosingPASESessionTakesNoNewExchange: while a revoked PASE
 // session's close is deferred, a message that opens a new exchange on it
 // is dropped: no ack, no reply, the commissioning channel's implicit
 // Administer serves nothing more; a duplicate of a message handled before

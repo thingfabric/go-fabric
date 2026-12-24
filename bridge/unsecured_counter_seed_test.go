@@ -13,10 +13,11 @@ import (
 // counter and the device-initiated exchange ids start at a random value,
 // as both references start them (matter.js
 // packages/protocol/src/protocol/MessageCounter.ts:60
-// `(crypto.randomUint32 >>> 4) + 1`, ExchangeManager.ts:794-808;
+// `(crypto.randomUint32 >>> 4) + 1`, and the ExchangeCounter constructor,
+// ExchangeManager.ts:803-808;
 // connectedhomeip src/messaging/ExchangeMgr.cpp:67
 // `mNextExchangeId = chip::Crypto::GetRandU16()`), not at 1 after every
-// process start. Eight bridges all starting at 1 by chance is a 2^-112
+// process start. Eight seeded bridges all starting at 1 is a 2^-128
 // event for the exchange ids and less for the counter.
 func TestUnsecuredCounterAndExchangeIDStartRandom(t *testing.T) {
 	t.Parallel()

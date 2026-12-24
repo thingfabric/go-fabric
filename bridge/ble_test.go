@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
-// bleAdvert is the harness's basic commissioning window.
+// bleWindow is the harness's basic commissioning window.
 var bleWindow = CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001, CommissioningMode: 1}
 
 // newBLEHarness is the connection harness with an in-memory BLE radio as
@@ -145,7 +145,8 @@ func TestBLERequestRepliedWithoutMRP(t *testing.T) {
 		}
 
 		// The last session's close leaves a BLE connection standing: matter.js
-		// closes only a TCP channel then (ExchangeManager.ts:770-775).
+		// closes only a TCP channel then (#closeTcpChannelIfLastSession behind
+		// the ChannelType.TCP check, ExchangeManager.ts:779-784 at effbe2151).
 		// The close of the last session's route is synchronous
 		// (unbindSessionRoute → closeConnRoute).
 		h.bridge.SessionClosed(harnessLocalSessionID)
@@ -156,8 +157,10 @@ func TestBLERequestRepliedWithoutMRP(t *testing.T) {
 }
 
 // TestBLEDisconnectEvictsSessions: a lost BLE connection closes every
-// session bound to it (matter.js Ble.ts:17-22, BleChannelClosedError), and
-// the next central is served.
+// session bound to it, and the next central is served. On the commissioner's
+// side matter.js force-closes the PASE session of a lost BLE channel
+// (initiateForceClose with BleChannelClosedError,
+// ControllerCommissioner.ts:549-554 at effbe2151).
 func TestBLEDisconnectEvictsSessions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -185,8 +188,9 @@ func TestBLEDisconnectEvictsSessions(t *testing.T) {
 }
 
 // TestBLEOneCentralAtATime: a second central that connects while one is
-// served is disconnected (matter.js's peripheral serves a single
-// connection, BlenoBleServer.ts:129-133); the first stays.
+// served is disconnected; the first stays. matter.js's peripheral serves
+// one session as well ("Cannot handle two sessions!",
+// BlenoBleServer.ts:305-309 at effbe2151).
 func TestBLEOneCentralAtATime(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

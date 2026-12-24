@@ -70,9 +70,9 @@ func TestPaseFailureOfAReplacedWindowWithoutReattach(t *testing.T) {
 }
 
 // TestPaseFailureOfAReplacedWindowAfterReattach: the node facade attaches
-// the new window's acceptor at the change (node/commissioning.go, transition
-// and installVerifierContext), which frees the claim
-// ([Bridge.AttachPaseHandlerProvider]). The old pairing's Pake1 no longer
+// the new window's acceptor at the change (node/window_acceptor.go,
+// commissioningHost.PaseAcceptor), which ends the pairing in progress and
+// frees the claim ([Bridge.attachPase]). The old pairing's Pake1 no longer
 // reaches a handler and its claim no longer runs out: neither counts.
 func TestPaseFailureOfAReplacedWindowAfterReattach(t *testing.T) {
 	t.Parallel()

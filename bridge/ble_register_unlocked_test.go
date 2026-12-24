@@ -54,9 +54,8 @@ func (g *slowGATT) RegisterService(ctx context.Context, c3 []byte) (contract.GAT
 // registration runs ends it instead of waiting for it; a service the platform
 // registers after StopBLE is unregistered, so the next StartBLE registers it
 // again; a host whose RegisterService calls back into the bridge's BLE surface
-// does not deadlock. Before, the registration ran under the lock: StopBLE and
-// Stop waited for it, and a call back from it never returned — each case below
-// then hangs until the test binary's timeout, the regression's signal.
+// does not deadlock. With the registration under the lock each case below
+// would hang until the test binary's timeout.
 func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	t.Run("StopBLE ends the registration", func(t *testing.T) {

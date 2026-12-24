@@ -90,7 +90,7 @@ func TestContainerWrittenToAScalarIsRefused(t *testing.T) {
 // TestAccessControlWritesDecodeThroughTheirDefinitions:
 // AccessControl.ACL, .Extension and GroupKeyManagement.GroupKeyMap
 // decode through their generated definitions: a well-formed list decodes
-// to the cluster's types as before; an over-wide integer, a mistyped
+// to the cluster's types; an over-wide integer, a mistyped
 // field and a list element that is not a struct are refused whole —
 // never cut to width, read as 0 or dropped.
 func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {

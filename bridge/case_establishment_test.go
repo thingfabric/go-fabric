@@ -260,8 +260,8 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 }
 
 // sessionIdleTimeoutForTest is the idle reaper's timeout
-// (secure/operational SessionIdleTimeout), the bound a resumed session's
-// wait had before it had a deadline.
+// (secure/operational SessionIdleTimeout): advancing by it past the
+// deadline shows the deadline fires once.
 const sessionIdleTimeoutForTest = 5 * time.Minute
 
 // TestCASEResumeGiveUpClosesByEntryOnly: for a host that installs a resumed session establishing (the

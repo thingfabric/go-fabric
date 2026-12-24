@@ -42,10 +42,9 @@ var listAppendCluster = func() *spec.Cluster {
 // (null ListIndex) to a list of scalars a registered definition decodes is
 // decoded with that definition — the list's entry type — into a one-entry
 // list of the type the definition decodes the whole list into, the type
-// a REPLACE stored and the dispatcher's appendListValue requires; an entry
-// the entry type refuses is refused. Before, it reached the dispatcher as
-// []any and every append answered CONSTRAINT_ERROR (TC-IDM-3.1 step 13).
-// Mirrors matter.js
+// a REPLACE stored and the dispatcher's appendListValue requires (it
+// answers another one, []any, CONSTRAINT_ERROR); an entry the entry type
+// refuses is refused. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
 // effbe2151 (an ADD decoded with the list schema's elementSchema, :455).
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
@@ -98,9 +97,7 @@ func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 // valueGateFor). matter.js's element schema throws a non-status error for another
 // TLV type (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), which
 // writeValue rethrows
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471). Earlier
-// the entry reached the dispatcher as []any and answered CONSTRAINT_ERROR on its
-// path (measured over a node).
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471).
 func TestScalarAppendedToAStructListEndsTheWrite(t *testing.T) {
 	t.Parallel()
 	for name, list := range map[string]im.ConcreteAttributePath{

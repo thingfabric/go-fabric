@@ -151,9 +151,11 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 // A controller whose source address changes inside one CASE session
 // (IPv6 temporary-address rotation, interface switch) keeps sending
 // authenticated traffic from the new address; matter.js adopts it —
-// "the new message wins" (packages/protocol/src/protocol/
-// ExchangeManager.ts:474-480) — and routes subscription reports through
-// the session's current channel (ServerSubscription.ts:823).
+// the latest message sets the socket of the session's channel
+// (`session.channel.socket = channel`, ExchangeManager.ts:478-480 at
+// effbe2151) — and
+// opens each subscription report's exchange on that session
+// (initiateExchange, ServerSubscription.ts:938).
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

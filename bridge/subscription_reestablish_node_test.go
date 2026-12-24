@@ -18,8 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestReestablishedRecordAnswersForThisNodeOnly: a record written before
-// the node-clearing of a subscription's paths restores as a fresh
+// TestReestablishedRecordAnswersForThisNodeOnly: a record whose paths
+// still name nodes restores as a fresh
 // subscription would be admitted — an attribute path naming this node
 // becomes one naming none, so a change notification (which names none)
 // marks it dirty, and an event path naming another node is left out.

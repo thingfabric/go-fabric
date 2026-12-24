@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Kill tests for the C4 survivors of the repeat at 160079617 outside
-// #602's rows (#630): mutants of bridge/ that neither the bridge tests nor
-// ./node/ killed there. Each test names the row it kills.
+// Cases of the bridge that neither its other tests nor the node's check
+// (#630).
 
 package bridge
 
@@ -33,8 +32,8 @@ import (
 )
 
 // TestSubscriptionTargetOfANilRouteIsNoneAR630: a captured target whose
-// route is nil — none, or that of a typed-nil UDP address — is no target. Kills C4 subscribe.go:415
-// (|| → &&), #630. Defensive: no caller stores such a target today.
+// route is nil — none, or that of a typed-nil UDP address — is no target.
+// Defensive: no caller stores such a target today.
 func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -68,7 +67,7 @@ func (s capturingNotifierAR630) OnMatterValueChanged(fn func(context.Context)) f
 // TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630: a
 // root server's change with no reportable attribute to mark still
 // advances its cluster's DataVersion — the write-hold check applies only
-// to paths there are. Kills C4 subscribe.go:2679 (> → >=), #630.
+// to paths there are.
 func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testing.T) {
 	t.Parallel()
 	const cluster = 0xFFF5
@@ -94,8 +93,8 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 }
 
 // TestReleaseHandshakeOnANilConnRouteAR630: ending a handshake's hold on
-// a typed-nil connection route does nothing. Kills C4 conn.go:380
-// (|| → &&), #630. Defensive: no caller passes a typed-nil route today.
+// a typed-nil connection route does nothing. Defensive: no caller passes
+// a typed-nil route today.
 func TestReleaseHandshakeOnANilConnRouteAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -130,10 +129,9 @@ func readPayloadAR630(t *testing.T, r *unsecuredRig, what string) (message.Heade
 	}
 }
 
-// TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630: a handshake this
-// node opens that gets a failure StatusReport in answer to its Sigma3
-// ends with ErrCaseRejected and establishes nothing. Kills C4
-// case_initiator.go:409 (guard off (err)), #630.
+// TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630: a handshake
+// this node opens that gets a failure StatusReport in answer to its
+// Sigma3 ends with ErrCaseRejected and establishes nothing.
 func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -225,9 +223,9 @@ func (c *countingClockAR630) AfterFunc(d time.Duration, f func()) clock.Timer {
 }
 
 // TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630: the
-// recheck of a session with no deferred close does nothing, even while the
-// session has a timed window open — no recheck timer is scheduled for it.
-// Kills C4 pase_deferred_close.go:205 (guard off), #630.
+// recheck of a session with no deferred close does nothing, even while
+// the session has a timed window open — no recheck timer is scheduled for
+// it.
 func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T) {
 	t.Parallel()
 	clk := &countingClockAR630{}
@@ -249,8 +247,7 @@ func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T
 
 // TestEstablishFormerSubscriptionNeedsADispatcherAR630: re-establishing a
 // former subscription on a bridge with a subscription manager and no
-// dispatcher is refused before anything is restored. Kills C4
-// subscription_reestablish.go:245 (|| → &&), #630.
+// dispatcher is refused before anything is restored.
 func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -271,8 +268,8 @@ func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 
 // TestCaseAdapterWithoutStatedParamsHasNoneAR630: a CASE adapter whose
 // responder has no session parameters from a Sigma1 — none processed yet
-// — reports none, not zero values. Kills C4 handlers.go:1004 (guard off),
-// #630; the PASE twin is TestPaseAdapter_AbsentMRPParamsNil.
+// — reports none, not zero values. The PASE twin is
+// TestPaseAdapter_AbsentMRPParamsNil.
 func TestCaseAdapterWithoutStatedParamsHasNoneAR630(t *testing.T) {
 	t.Parallel()
 	a, _, _ := pairedCaseAdapter(t)
@@ -282,9 +279,9 @@ func TestCaseAdapterWithoutStatedParamsHasNoneAR630(t *testing.T) {
 }
 
 // TestTrackingTheSameMessageAgainIsNoRefusalAR630: a message of a secure
-// exchange tracked again under its own counter takes a fresh place — it is
-// not the earlier message of the exchange that still waits for its
-// acknowledgement. Kills C4 outbound_reliable.go:685 (&& → ||), #630.
+// exchange tracked again under its own counter takes a fresh place — it
+// is not the earlier message of the exchange that still waits for its
+// acknowledgement.
 func TestTrackingTheSameMessageAgainIsNoRefusalAR630(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, clock.System{})

@@ -7,7 +7,7 @@ package bridge
 // ProcessSigma3. Drives a real sigma.Initiator against a real sigma.Responder
 // wrapped in a CaseAdapter, asserting the wire opcodes, the StatusReport
 // success reply on Sigma3, and the onEstablished-fires-exactly-once invariant
-// against Apple-Home-style Sigma3 retransmits.
+// against Sigma3 retransmits.
 
 import (
 	"bytes"
@@ -233,11 +233,12 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 }
 
 // TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce locks the
-// idempotent-retransmit guard: Apple Home's MRP layer resends Sigma3
-// when our StatusReport ACK is in flight. The responder treats the
+// idempotent-retransmit guard: a controller's MRP layer resends Sigma3
+// when our StatusReport ACK is in flight (Apple Home: see
+// docs/matter-ecosystem-observations.md). The responder treats the
 // second invocation as a no-op success — the adapter must not fire
-// onEstablished again, otherwise opMgr.openStaked would
-// register the same session id twice.
+// onEstablished again, otherwise the host would install the same
+// session id twice.
 func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	t.Parallel()
 	a, initiator, responder := pairedCaseAdapter(t)
@@ -273,8 +274,7 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #2 (retransmit): %v", err)
 	}
-	// Third call for good measure — Apple has been observed to retry
-	// at least twice when the StatusReport ACK is slow.
+	// Third call: a further retransmission changes nothing either.
 	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #3 (retransmit): %v", err)
 	}
@@ -457,9 +457,9 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 		// (Sigma1.initiatorSessionID, 0x1234 in buildResumeSigma1) —
 		// same as the full-Sigma branch. matter.js CaseServer.ts:191
 		// `peerSessionId: cx.peerSessionId`. The responder's own id
-		// (0x2001) travels in the Sigma2Resume payload instead; using
-		// it here registered the session under a peer id the initiator
-		// never allocated, so every outbound reply was dropped.
+		// (0x2001) travels in the Sigma2Resume payload instead; under
+		// it the session would be registered with a peer id the
+		// initiator never allocated, and every outbound reply dropped.
 		if peerSessionID != 0x1234 {
 			t.Errorf("peerSessionID=%#x, want 0x1234 (Sigma1.initiatorSessionID)", peerSessionID)
 		}
@@ -518,16 +518,15 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath_CallbackErrorBubbles(t *testin
 	}
 }
 
-// TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard mirrors
-// the behaviour expected when a commissioner reuses an exchange slot
-// for a brand new CASE session: the adapter must reset its
-// established flag so the new handshake's onEstablished fires.
-// Mirrors handlers.go's "Full Sigma path — reset established" branch.
+// TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard: a Sigma1
+// of another initiator on an adapter whose handshake finished begins a
+// new handshake and is answered with a Sigma2; the adapter forgets the
+// step that established last ([CaseAdapter.establishLocked]).
 func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	t.Parallel()
 	a, initiator, responder := pairedCaseAdapter(t)
 
-	// Run handshake #1 to completion to flip established=true.
+	// Run handshake #1 to completion.
 	calls := 0
 	a.setOnEstablished(func(sigma.Established) error {
 		calls++
@@ -547,11 +546,9 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	}
 
 	// Hand the adapter a fresh Sigma1 from a NEW initiator on the same
-	// responder slot — the responder's "default" branch resets state
-	// and the adapter must clear its established flag so a future
-	// Sigma3 can re-fire onEstablished. The IPK mismatch means we
-	// cannot finish handshake #2 here; reaching ProcessSigma1 success
-	// is enough to exercise the reset branch.
+	// responder: the responder begins another handshake. The IPK
+	// mismatch means we cannot finish handshake #2 here; the Sigma2
+	// answer is what this test asserts.
 	initiator2 := newFixtureInitiator(t, newCaseTestIdentity(t, 0xCCCC, 1, [16]byte{}), caseTestVerifier{}, 0x1002)
 	sigma1Bytes2, err := initiator2.GenerateSigma1()
 	if err != nil {
@@ -564,11 +561,9 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	if op != mrp.SCOpcodeSigma2 {
 		t.Errorf("opcode #2=%#x, want Sigma2", op)
 	}
-	// At this point handlers.go has set established=false. We cannot
-	// finish handshake #2 because initiator2's IPK doesn't match the
-	// responder's, but the reset-of-established assertion is already
-	// proven by reaching this point without panicking and by the
-	// responder accepting the new Sigma1.
+	// Handshake #2 cannot finish because initiator2's IPK doesn't match
+	// the responder's: that a later Sigma3 fires onEstablished again is
+	// not asserted here.
 }
 
 // TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished

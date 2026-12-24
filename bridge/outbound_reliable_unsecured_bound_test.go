@@ -147,10 +147,9 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the StatusReport's case. matter.js
 // sends the report as a reliable message and waits for its acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
-// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and :844-852 at effbe2151). Earlier an
-// entry stayed until its retries were spent — with the intervals of parkedPeer, for months; then the failure
-// report went out without the R flag and the success report after Sigma3 was dropped right after it was
-// tracked.
+// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and :844-852 at effbe2151). The test would
+// catch an entry that outlives its handshake, a report without the R flag and a success report dropped with
+// the replies before it.
 func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 	t.Parallel()
 	reply := func(opcode uint8) func([]byte) (mrp.HandshakeReply, error) {
@@ -381,7 +380,7 @@ func (sigma2ThenRefusalHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error
 // sent and tracked all the same, and the entry tracked first loses its
 // place — its retransmissions, nothing else. Entries of secure sessions
 // are neither counted nor evicted: their peers are authenticated. The rule
-// is this module's own; the bound it replaces refused the new reply.
+// is this module's own.
 func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -459,8 +458,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 
 // TestInitiatedHandshakeIsTrackedAtAFullTable: a message of a handshake
 // this node opens shares the unsecured session's table, and at a full table
-// it is tracked like a reply — the oldest entry goes. Under the bound this
-// replaces it was sent with the R flag and not tracked, without an error.
+// it is tracked like a reply — the oldest entry goes.
 func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -491,8 +489,8 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 // acknowledged: what the handshake sent before is dropped first, the report
 // stays. matter.js CaseClient sends it through the same `sendError` as the
 // responder (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :222-249 at effbe2151). Earlier the handshake's end dropped every entry of
-// the exchange, the report it had just tracked included.
+// and :222-249 at effbe2151). A handshake's end that dropped every entry of the
+// exchange would drop the report it had just tracked.
 func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -549,9 +547,9 @@ func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 // TestSigma1FloodDoesNotGrowTheRetransmitTable sends what a peer without
 // any credential can: well-formed Sigma1 messages, each on an exchange of
 // its own and each stating the largest session intervals. Every one is
-// answered, the answer waits for its acknowledgement, and before the bound
-// 500 of them stayed in the table until the process ended (the first
-// retransmission due in 54 days). The same flood through the receive
+// answered and the answer waits for its acknowledgement, but the table holds
+// no more than unsecuredEntryLimit of them, the newest, and none past
+// unsecuredEntryLifetime. The same flood through the receive
 // pipeline, around two handshakes that have to complete, is
 // TestSigma1FloodDoesNotStopLegitimateHandshakes.
 func TestSigma1FloodDoesNotGrowTheRetransmitTable(t *testing.T) {

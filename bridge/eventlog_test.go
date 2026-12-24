@@ -113,12 +113,10 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 
 // TestBridge_ReadEvent_ReturnsBufferedEvents emits 3 events, sends a
 // ReadRequest with an EventPath wildcard through the bridge's dispatch
-// pipeline, and decodes the response to assert 3 EventReportIBs are
-// present in the ReportData.
-//
-// This is the end-to-end path that chip-tool `read-event-by-id` exercises:
-//
-//	ReadRequest (EventPaths=[wildcard]) → ReportData (EventReports=[3 entries])
+// pipeline, the request chip-tool's `read-event-by-id` sends, and asserts
+// that the EventLog holds the 3 records and that [im.NewEventReports],
+// which the Read path evaluates, returns them for a wildcard path. The
+// ReportData itself is not decoded.
 func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -127,12 +125,12 @@ func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 		// Emit three events before the ReadRequest arrives.
 		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical) // StartUp
 		b.EmitEvent(context.Background(), 0, 0x0033, 0x03, nil, contract.EventPriorityCritical) // BootReason
-		b.EmitEvent(context.Background(), 1, 0x0039, 0x02, nil, contract.EventPriorityCritical) // ReachableChanged
+		b.EmitEvent(context.Background(), 1, 0x0039, 0x02, nil, contract.EventPriorityCritical) // Leave
 
 		// Encode a ReadRequest with a wildcard EventPath (no attribute requests).
 		// The TLV shape per Matter §10.7.2:
 		//   Struct {
-		//     [0] AttributeRequests = [] (array)   ← required even if empty
+		//     [0] AttributeRequests = [] (array)   ← optional, sent empty here
 		//     [1] EventRequests = [ List{} ]       ← wildcard EventPathIB
 		//     [3] FabricFiltered = false
 		//   }

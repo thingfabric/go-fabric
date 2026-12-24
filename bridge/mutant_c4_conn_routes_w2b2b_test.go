@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Kill tests for the C4 survivors in conn.go: the route helpers, the
+// Cases the other tests leave unchecked in conn.go: the route helpers, the
 // session-route binding, the handshake holds and the connection close
 // (#602). Each test calls the helper directly and asserts
 // synchronously.
@@ -67,7 +67,7 @@ func boundW2B2b(b *Bridge, sid datatype.SessionID) bool {
 }
 
 // TestSendViaNilUDPAddrHasNoRouteW2B2b: a typed nil UDP address is no
-// route, with a listener too. Kills conn.go:191 (guard off).
+// route, with a listener too.
 func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -84,10 +84,9 @@ func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 	})
 }
 
-// TestNilConnRoutesAreSkippedW2B2b: no route, as the new or the former route of
-// a session, is counted, released and noted nowhere; a live one takes the
-// session-traffic note. Kills conn.go:247 and :253 (&& → ||), :275 (&& → ||, !=
-// → ==).
+// TestNilConnRoutesAreSkippedW2B2b: no route, as the new or the former
+// route of a session, is counted, released and noted nowhere; a live one
+// takes the session-traffic note.
 func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -104,7 +103,7 @@ func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 
 // TestRetransmittedFirstMessageKeepsTheHoldW2B2b: a second first message
 // on an exchange already held leaves the hold as it was, its initiator
-// included. Kills conn.go:364 (guard off).
+// included.
 func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -123,8 +122,7 @@ func TestRetransmittedFirstMessageKeepsTheHoldW2B2b(t *testing.T) {
 
 // TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b: a failure
 // StatusReport over a connection, a success with no source and a reporter
-// that names no session bind nothing. Kills conn.go:432 (guard off),
-// :446 and :479 (&& → ||).
+// that names no session bind nothing.
 func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -148,7 +146,7 @@ func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 }
 
 // TestCloseConnRouteClosesOnlyTCPW2B2b: a connection that is not TCP is
-// left open when its last session goes. Kills conn.go:498 (guard off).
+// left open when its last session goes.
 func TestCloseConnRouteClosesOnlyTCPW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -160,7 +158,7 @@ func TestCloseConnRouteClosesOnlyTCPW2B2b(t *testing.T) {
 }
 
 // TestSessionHoldsSubscriptionWithoutManagerW2B2b: with no subscription
-// manager no session holds a subscription. Kills conn.go:535 (guard off).
+// manager no session holds a subscription.
 func TestSessionHoldsSubscriptionWithoutManagerW2B2b(t *testing.T) {
 	t.Parallel()
 	if unstartedBridgeW2B2b(t).sessionHoldsSubscription(1) {
@@ -169,8 +167,7 @@ func TestSessionHoldsSubscriptionWithoutManagerW2B2b(t *testing.T) {
 }
 
 // TestEvictSessionRegistryMissRecordsNothingW2B2b: a session the registry
-// does not know is not reported closed in the diagnostic trace. Kills
-// conn.go:744 (guard off (err)).
+// does not know is not reported closed in the diagnostic trace.
 func TestEvictSessionRegistryMissRecordsNothingW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)

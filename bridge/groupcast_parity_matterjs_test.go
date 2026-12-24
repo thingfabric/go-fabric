@@ -68,7 +68,6 @@ func hexBytes(t *testing.T, s string) []byte {
 	return b
 }
 
-// encodeValue runs v through the production attribute / event value writer.
 // optionalBytes is [hexBytes] of an optional field, nil when s is empty.
 func optionalBytes(t *testing.T, s string) *[]byte {
 	t.Helper()
@@ -79,6 +78,7 @@ func optionalBytes(t *testing.T, s string) *[]byte {
 	return &b
 }
 
+// encodeValue runs v through the production attribute / event value writer.
 func encodeValue(t *testing.T, v any) string {
 	t.Helper()
 	enc := tlv.NewEncoder()

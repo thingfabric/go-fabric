@@ -48,10 +48,10 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 
 // TestPrimingReportStatusesFirst: the statuses of a priming report's
 // concrete paths precede its first value. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts: 643-671 at
+// packages/node/src/node/server/ServerSubscription.ts:663-691 at
 // effbe2151, which emits AttributeReadResponse's reports — every status of
-// the request first (AttributeReadResponse.ts:88-100) — holding the
-// statuses back until the first value.
+// the request first (addConcrete, AttributeReadResponse.ts:88-100) — holding
+// the statuses back until the first value (delayedStatusReports).
 func TestPrimingReportStatusesFirst(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

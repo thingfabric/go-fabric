@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -20,12 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestTimeSyncStartSettlementReachesTheEventLog (B6 Nachlese N2): the
-// transitions a stored DST list passed while the node was down are settled
-// when the bridge starts the server (MatterStart), and their events reach
-// the bridge's event log — the bridge gives the server its emitter while
-// it assembles the topology, before it starts the servers. chip emits them
-// at the first LocalTime read after its start.
+// TestTimeSyncStartSettlementReachesTheEventLog: the transitions a stored
+// DST list passed while the node was down are settled when the bridge
+// starts the server (MatterStart), and their events reach the bridge's
+// event log — the bridge gives the server its emitter while it assembles
+// the topology, before it starts the servers. connectedhomeip settles them
+// when LocalTime is read (GetLocalTime,
+// TimeSynchronizationCluster.cpp:877-914 at 043d5633).
 func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

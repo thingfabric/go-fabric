@@ -6,10 +6,9 @@
 // the generated ModeOptionStruct) encodes through the generated codec.
 // Lives in package bridge because the writer is unexported.
 //
-// The writer's default branch encodes anything it does not recognise as
-// TLV null, so a list-of-struct attribute without a case of its own
-// reads as "exists, no value" on every controller — a well-formed reply
-// that carries nothing, and no error anywhere to say so.
+// A value of a type no writer knows is im.ErrUnencodableValue, and the
+// read of its path answers FAILURE: a list attribute without an encoding
+// would be refused on every read.
 package bridge
 
 import (
@@ -109,9 +108,9 @@ func decodeSupportedModes(t *testing.T, v im.AttributeValue) []decodedModeOption
 // opening structure element having already been consumed.
 func decodeOneModeOption(t *testing.T, d *tlv.Decoder) decodedModeOption {
 	t.Helper()
-	// tags stays nil until the field is actually seen; pre-seeding it
-	// with an empty slice is what made the "must ride even when empty"
-	// assertion unable to fail.
+	// tags stays nil until the field is actually seen: an empty slice
+	// from the start would make the "must ride even when empty" assertion
+	// unable to fail.
 	var opt decodedModeOption
 	for {
 		el, err := d.Next()

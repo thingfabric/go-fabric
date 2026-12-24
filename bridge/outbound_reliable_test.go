@@ -49,7 +49,7 @@ func TestOutboundReliable_TrackAck(t *testing.T) {
 // the tracker falls back to [mrp.SessionIdleIntervalDefault] (500 ms)
 // per matter.js SessionIntervals.ts:45-49 — the deadline window here
 // must clear that base's jitter ceiling
-// (500ms × 1.1 × 1.25 = 687.5ms), not the old flat 300 ms.
+// (500ms × 1.1 × 1.25 = 687.5ms).
 func TestOutboundReliable_TickRetransmits(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, nil)
@@ -124,12 +124,11 @@ func TestOutboundReliable_TickGivesUp(t *testing.T) {
 	}
 }
 
-// TestOutboundReliable_AbandonExchange verifies that AbandonExchange
-// drops every pending entry tagged with the matching exchangeID,
-// leaves untagged / different-exchange entries in place, returns the
-// drop count. Mirrors the Sigma3-receive cleanup
-// path: once the commissioner has progressed past Sigma2 the bridge
-// must stop retransmitting the now-superseded Sigma2 datagrams.
+// TestOutboundReliable_AbandonExchange verifies that
+// abandonUnsecuredExchange drops every pending entry of the given exchange,
+// leaves another exchange's entries in place and returns the drop count.
+// A handshake that ends or moves on takes this path: once the commissioner
+// has progressed past Sigma2 the bridge must stop retransmitting it.
 func TestOutboundReliable_AbandonExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -243,15 +242,14 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	}
 }
 
-// TestOutboundReliable_AckIsSessionScoped verifies the H4 fix: two
+// TestOutboundReliable_AckIsSessionScoped verifies that two
 // entries tracked under the SAME MessageCounter value but DIFFERENT
 // SessionIDs are independent pending entries. Ack for session A must
 // clear only session A's entry — leaving session B's still pending —
-// and a subsequent Ack for session B then clears B's. Before the
-// (sessionID, counter) keying this was a cross-session counter
-// collision: acking session A's message could also (or instead) clear
+// and a subsequent Ack for session B then clears B's. Keyed by the
+// counter alone, acking session A's message could also (or instead) clear
 // session B's still-in-flight entry whenever their independently
-// seeded MRP counters (Matter §4.6.1.1) happened to coincide.
+// seeded message counters (Matter §4.6.1.1) happened to coincide.
 func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, nil)
@@ -320,7 +318,7 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 	}
 }
 
-// TestCloseSubscriptionByCounter_IsSessionScoped verifies the H4 fix
+// TestCloseSubscriptionByCounter_IsSessionScoped verifies the same scope
 // of the bridge's reports under way: two subscriptions whose ongoing reports
 // happen to reuse the same bare MessageCounter value under different SessionIDs
 // are independent. Reaping session A's counter (retransmit-cap eviction) must
@@ -531,8 +529,9 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 // otherwise-healthy subscription). Only the 3rd consecutive failure
 // crosses the cap and triggers eviction.
 //
-// Mirrors matter.js ServerSubscription.ts retry-up-to-2-then-cancel
-// behaviour.
+// Mirrors matter.js, which requeues the update after the first two failures
+// and gives the subscription up at the third (#sendUpdateErrorCounter,
+// ServerSubscription.ts:579-604).
 func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

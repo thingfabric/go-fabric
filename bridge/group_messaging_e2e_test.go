@@ -317,7 +317,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 			t.Fatal("the write without SuppressResponse cleared IdentifyTime")
 		}
 		// RemoveAllGroups needs Manage; the Group entry grants Operate, so the
-		// administer-command case above left the membership in place.
+		// manage-command case above left the membership in place.
 		if table, _ := gh.groups.GroupTable(context.Background(), gh.fabric); len(table) != 1 || len(table[0].Endpoints) != 2 {
 			t.Fatalf("a group command beyond the Group privilege changed membership: %+v", table)
 		}
@@ -577,7 +577,7 @@ func (m lockingMember) LeaveGroup(ip net.IP) error {
 	return m.fakeMulticastMember.LeaveGroup(ip)
 }
 
-// TestStopGroupNetworkingLeavesWithoutTheLock (ADR 0026 P6): stop takes the
+// TestStopGroupNetworkingLeavesWithoutTheLock (ADR 0026, principle 6): stop takes the
 // joined set under the groups lock and leaves the addresses on the network
 // after releasing it, so a member that takes the lock does not deadlock.
 func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {

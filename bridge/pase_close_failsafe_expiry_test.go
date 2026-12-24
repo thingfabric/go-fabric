@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -126,9 +126,9 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
 // (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered 1 there: an
-// open PASE session ends → closePaseSession, :191-196). Before, the close
-// was the host's call from its own hook, and a host that did not make it kept the commissioning channel's implicit
-// Administer open.
+// open PASE session ends → closePaseSession, :191-196). A host that had to
+// make the close from its own hook, and did not, would keep the
+// commissioning channel's implicit Administer open.
 func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("the timer", func(t *testing.T) {
@@ -183,8 +183,8 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 // session closer on its own: called with the context of an interaction
 // whose response is out — what a fail-safe's timer hands its hooks, the
 // context of the ArmFailSafe that armed it — closes the sessions at once.
-// Before, the close was registered with that interaction's spent
-// after-response list and never ran.
+// A close registered with that interaction's spent after-response list
+// would never run.
 func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 	t.Parallel()
 	b, mgr, _ := paseCloseBridge(t)
@@ -225,7 +225,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("revoked over the PASE session itself", func(t *testing.T) {
 		t.Parallel()
 		// The close waits for the command's response
-		// (TC-CADMIN-1.10 step 9).
+		// (connectedhomeip's TC-CADMIN-1.10 step 9).
 		b, mgr, _ := paseCloseBridge(t)
 		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
@@ -261,8 +261,8 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	})
 	t.Run("a window that was never attached", func(t *testing.T) {
 		t.Parallel()
-		// Without a bridge there are no sessions to own: the revoke is
-		// what it was.
+		// Without a bridge there are no sessions to own: the revoke
+		// succeeds and closes none.
 		w := NewDisarmedWindowForTest()
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)

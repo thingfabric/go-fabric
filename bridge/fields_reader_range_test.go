@@ -25,9 +25,9 @@ import (
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at
 // effbe2151 requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries
 // throws ValidationOutOfBoundsError, a ValidationError carrying
-// Status.ConstraintError). Truncating instead executes a value the
-// controller never asked for — 0x10099 mireds became 153, and an
-// ArmFailSafe of 0x10000 s became a DISARM.
+// Status.ConstraintError). Truncating instead would execute a value the
+// controller never asked for: 0x10099 mireds would be 153, and an
+// ArmFailSafe of 0x10000 s would disarm.
 func TestCommandFieldDecoders_RejectOverWideIntegers(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -83,9 +83,8 @@ func TestCommandFieldDecoders_RejectOverWideIntegers(t *testing.T) {
 // :485-487 at effbe2151); the model rejects the undefined member
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:176-181
 // at effbe2151) and the server's onValidationError answers INVALID_COMMAND
-// (packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:636-638 at effbe2151, through
-// packages/node/src/node/integration/ProtocolService.ts:686-687).
+// (Supervision, OperationalCredentialsServer.ts:636-638 at effbe2151, called
+// from ProtocolService.ts:686-687, onValidationError(errors[0])).
 func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 	dec := buildDecoderAfterStructOpen(func(enc *tlv.Encoder) {
@@ -103,8 +102,7 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 
 // viaFieldsReader decodes the fields after the struct opener through
 // commandFieldsReader, the public path of a command: the definition's
-// decode refuses an over-wide field (the hand readers' own width checks
-// went with the readers).
+// decode refuses an over-wide field.
 func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
 		path := im.WildcardCommandPath{Cluster: cluster, Command: command}

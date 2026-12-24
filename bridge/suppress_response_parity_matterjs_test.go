@@ -26,7 +26,7 @@ import (
 // suppressResponseOf(payload) when the full decode fails, and the sendStatus
 // override sends nothing while it is set. Each case below fails the request
 // before dispatch; with SuppressResponse the bridge sends nothing, without
-// it the error StatusResponse goes out as before.
+// it the error StatusResponse goes out.
 
 func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.CommandPath) []byte {
 	t.Helper()
@@ -95,7 +95,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			},
 			{
 				// A wildcard-endpoint path in a batch: InvalidAction
-				// (CommandInvokeResponse.ts #processConcrete).
+				// (process, CommandInvokeResponse.ts:78-84 at effbe2151).
 				name: "batch reject", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
 					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})

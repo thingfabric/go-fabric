@@ -20,8 +20,8 @@ import (
 // GroupKeyMap before the key set it names. matter.js accepts that write —
 // GroupKeyManagementServer.ts #validateGroupKeyMap leaves the key-set check
 // commented out because certification tests write the map first — and the
-// entry authenticates nothing until the set arrives. Against the real store
-// the write used to fail with Failure on a foreign key.
+// entry authenticates nothing until the set arrives. The test writes
+// through the real store.
 func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

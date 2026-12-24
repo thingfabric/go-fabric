@@ -22,8 +22,8 @@ import (
 // receive — never processed — as matter.js refuses it
 // (packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151,
 // "Previous message ack is missing", thrown before the message reaches the
-// exchange's queue). Before, the Write took effect and only its WriteResponse was
-// refused at the send (TrackOnExchange).
+// exchange's queue). A check made only at the send (TrackOnExchange) would
+// refuse the WriteResponse of a Write that already took effect.
 func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

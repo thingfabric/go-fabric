@@ -4,8 +4,8 @@
 package bridge
 
 // In-process restart test for subscription persistence and
-// re-establishment (docs/adr/0008). A fake controller on a loopback UDP
-// socket subscribes over a CASE session; the bridge is stopped and a new
+// re-establishment (docs/adr/0008). A fake controller on the test's
+// in-memory network subscribes over a CASE session; the bridge is stopped and a new
 // bridge is started over the same subscription store; the new bridge
 // resolves the controller, opens CASE to it as the initiator, re-sends the
 // priming report under the OLD subscription id, and ongoing reports flow

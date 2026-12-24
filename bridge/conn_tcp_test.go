@@ -406,9 +406,9 @@ func (*fakeConn) MaxMessageSize() int { return 0 }
 
 // TestReceiveOverReliableServesUnsecuredDropsGroup: an unsecured
 // (handshake) message over TCP reaches the dispatcher like one over UDP
-// (matter.js ExchangeManager.ts:242-265 creates the unsecured session from
-// whichever channel carried the message; ADR 0019), while group messages
-// stay UDP multicast only.
+// (matter.js creates the unsecured session from whichever channel carried
+// the message: createUnsecuredSession, ExchangeManager.ts:311-328 at
+// effbe2151; ADR 0019), while group messages stay UDP multicast only.
 func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

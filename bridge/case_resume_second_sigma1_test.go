@@ -110,9 +110,9 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 					t.Fatal(err)
 				}
 				_, counter, _ := p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-				// A copy of the resuming Sigma1 — its retransmission, or Apple's
-				// over another interface, under the same message counter —
-				// leaves the wait.
+				// A copy of the resuming Sigma1 — its retransmission, or the
+				// same message over another interface, under the same message
+				// counter — leaves the wait.
 				p.counter--
 				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
 					t.Fatal(err)

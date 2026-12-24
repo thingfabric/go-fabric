@@ -200,8 +200,8 @@ type paseProbe struct {
 // (packages/protocol/src/session/Session.ts:336-339, :315-317 at
 // effbe2151): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
-// is out. The bridge deferred the close past the response for every
-// interaction.
+// is out. A close deferred past the response for every interaction would
+// leave the PASE session open after a response over CASE.
 func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.T) {
 	t.Parallel()
 	// probeAfterResponse arms the rig so that, when the rollback runs, a
@@ -249,11 +249,11 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 			if n := invokeResponsesOn(got, r.casePeerSession); n != 1 {
 				t.Fatalf("InvokeResponses on the CASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
 			}
-			// M1: the PASE session was gone by the time the response was out.
+			// The PASE session was gone by the time the response was out.
 			if p.sessionOpen {
 				t.Errorf("the PASE session %d was still open after the ArmFailSafeResponse went out over CASE; matter.js closes it inside the handler", r.paseSession)
 			}
-			// M2: a request on it in that window is not served.
+			// A request on it in that window is not served.
 			if !errors.Is(p.err, ErrSessionMissing) {
 				t.Errorf("a request on the PASE session after the rollback = %v, want ErrSessionMissing", p.err)
 			}

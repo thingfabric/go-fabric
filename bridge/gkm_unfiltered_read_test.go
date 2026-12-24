@@ -62,10 +62,11 @@ func fabricIndexesOf(t *testing.T, list tlvNode) []uint64 {
 // TestGroupKeyManagementUnfilteredReadsCoverEveryFabric: GroupKeyMap and
 // GroupTable are fabric-scoped lists without fabric-sensitive fields, so a
 // read with isFabricFiltered=false returns every fabric's entries whole,
-// and a fabric-filtered read only the accessing fabric's. Mirrors matter.js
-// ListManager createProxy (filtering only for `session.fabricFiltered ||
-// config.fabricSensitive`) — the same rule OperationalCredentials.Fabrics
-// and NOCs follow here.
+// and a fabric-filtered read only the accessing fabric's. matter.js filters
+// a read of a fabric-scoped list on the same two conditions
+// (`session.fabricFiltered` or `config.fabricSensitive`,
+// ListManager.ts:608-618 at effbe2151); OperationalCredentials.Fabrics and
+// NOCs follow the same rule here.
 func TestGroupKeyManagementUnfilteredReadsCoverEveryFabric(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

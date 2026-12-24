@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -51,9 +51,10 @@ func peerLossKeys(t *testing.T) sigma.SessionKeys {
 // exchange is force-closed without a CloseSession, a session the peer
 // established afterwards survives, and the next connect no longer finds
 // a session to reuse. Mirrors matter.js MessageExchange.ts:656-664 →
-// ExchangeManager.ts:630-653 → SessionManager.ts:742-748 at effbe2151. Observed in
-// TC-SU-2.2 step 2: the provider restarted under the same node id, the
-// requestor kept invoking on the dead session and never reached it.
+// ExchangeManager.ts:630-653 → SessionManager.ts:742-748 at effbe2151.
+// connectedhomeip's TC-SU-2.2 restarts the provider in step 2
+// (restart_provider_not_available, TC_SU_2_2.py:552 at 043d5633): a
+// requestor that kept the session would go on invoking on a dead one.
 func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

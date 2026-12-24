@@ -19,9 +19,9 @@ import (
 // Read, Subscribe or Timed request on a group session has: it is dropped
 // without a reply. Group datagrams leave the receive path before
 // handleIMOpcode (dispatchGroupMessage, which drops them silently), so
-// the gate's group arm is not reached in production — but it answered
-// StatusResponse(InvalidAction), which neither reference does: matter.js
-// throws InvalidAction and sends a status only `if (!isGroupSession)`
+// the gate's group arm is not reached in production. A
+// StatusResponse(InvalidAction) from it is what neither reference sends:
+// matter.js throws InvalidAction and sends a status only `if (!isGroupSession)`
 // (packages/protocol/src/interaction/InteractionMessenger.ts:368-372,
 // :472-474 at effbe2151), chip returns without one
 // (src/app/InteractionModelEngine.cpp:1085-1092 at 043d5633). The header

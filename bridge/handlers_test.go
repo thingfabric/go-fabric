@@ -68,8 +68,10 @@ func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 // payload → the decode error is RETURNED (not swallowed into a
 // self-emitted StatusReport) so the SecureChannel router counts the
 // attempt toward the PASE brute-force cap. matter.js counts every PASE
-// pairing failure — a malformed Pake1 included — toward
-// PASE_COMMISSIONING_MAX_ERRORS, see PaseServer.ts:179 → :94-95.
+// pairing failure — one that throws while reading Pake1 included
+// (readPasePake1, PaseServer.ts:179) — toward the limit of failed attempts:
+// pairingFailed, PaseServer.ts:118-120, is counted by the listener
+// DeviceCommissioner.ts:251 adds (#countFailedAttempt).
 func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(newTestVerifier(t))
@@ -87,8 +89,8 @@ func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 // payload → the decode error is RETURNED (not swallowed into a
 // self-emitted StatusReport) so the SecureChannel router counts the
 // attempt toward the PASE brute-force cap. matter.js counts every PASE
-// pairing failure toward PASE_COMMISSIONING_MAX_ERRORS — see
-// PaseServer.ts:94-95.
+// pairing failure toward its limit of failed attempts (pairingFailed,
+// PaseServer.ts:118-120; #countFailedAttempt, DeviceCommissioner.ts:251).
 func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(newTestVerifier(t))
@@ -250,26 +252,21 @@ func TestPaseAdapter_CallbackInvokedOnSuccess(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock — the daemon's
-// production pickup callback reads adapter state (PeerSessionParams)
-// while handling OnSessionEstablished, so the callback must run
-// outside the adapter mutex. Invoked under a.mu it self-deadlocks
-// the PASE receive goroutine: the commissioner never receives the
-// closing SESSION_ESTABLISHMENT_SUCCESS StatusReport and times out
-// after Pake3 with only a standalone ack on the wire. Mirrors
-// matter.js packages/protocol/src/session/pase/PaseServer.ts:151-157
-// — the pickup reads the initiator's session params post-verify with
-// no adapter lock held.
+// TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock — a host's
+// OnEstablished callback may read adapter state (PeerSessionParams), so
+// the callback must run outside the adapter mutex. Invoked under a.mu it
+// self-deadlocks the PASE receive goroutine: the commissioner never
+// receives the closing success StatusReport and times out after Pake3 with
+// only a standalone ack on the wire.
 func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
 
 	var gotParams atomic.Bool
 	a.setOnEstablished(func(PaseEstablished) error {
-		// Calling back into the adapter is what the daemon's
-		// production callback does; it must not deadlock. Under the
-		// adapter mutex TryLock fails — a deterministic signal, where
-		// the call itself would deadlock.
+		// A host's callback may call back into the adapter; it must not
+		// deadlock. Under the adapter mutex TryLock fails — a
+		// deterministic signal, where the call itself would deadlock.
 		if !a.mu.TryLock() {
 			t.Error("ProcessPake3 deadlocks: OnSessionEstablished ran under the adapter mutex")
 			return nil
@@ -862,9 +859,9 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 }
 
 // TestPaseProviderDropClosesTheVerifier: a provider that lets an adapter go
-// in the middle of its handshake — Forget (the 60 s exchange timeout calls
-// it), Reset — ends the handshake: the verifier the adapter holds after
-// Pake1 is closed, as at every other end of a handshake.
+// in the middle of its handshake — Forget, Reset — ends the handshake: the
+// verifier the adapter holds after Pake1 is closed, as at every other end of
+// a handshake.
 func TestPaseProviderDropClosesTheVerifier(t *testing.T) {
 	t.Parallel()
 	for _, drop := range []struct {

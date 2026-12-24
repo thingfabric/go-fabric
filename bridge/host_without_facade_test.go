@@ -198,7 +198,7 @@ func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string
 // session is established no second PASE is accepted (the registry lists
 // it, Manager.Sessions), and when the session's fail-safe expires
 // the bridge closes it (AttachRootClusters wires the expiry, the registry
-// names the session) and accepts a new PASE again (TM R2.1 rest).
+// names the session) and accepts a new PASE again.
 func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 	t.Parallel()
 	r := newHostRig(t)
@@ -321,9 +321,9 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // builds — the session is installed establishing, kept out of the listing
 // until the bridge reports the handshake completed at the Success's first
 // transmission, then established and listed (matter.js
-// CaseServer.ts:314-331; NodeSession.ts:216-217). Before
-// Manager.OpenEstablishing and CaseConfig.OnCompletion were public, only node
-// could.
+// createSecureSession and completeEstablishment, CaseServer.ts:324-341; the
+// states' table, `establishing: true`, NodeSession.ts:216-217).
+// Manager.OpenEstablishing and CaseConfig.OnCompletion are what it needs.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()
 	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}, reported: make(chan struct{}, 8)}

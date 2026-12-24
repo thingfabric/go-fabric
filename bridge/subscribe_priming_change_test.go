@@ -60,11 +60,9 @@ func changingPath() im.ConcreteAttributePath {
 // data is collected reaches the subscriber in its first report after the
 // SubscribeResponse. matter.js attaches the subscription's change
 // handlers before it reads the initial report
-// (packages/node/src/node/server/ServerSubscription.ts:751-759 at
-// effbe2151); a bridge that read first and admitted after lost the change
-// (the controller-side CI flake "flips requiresAwait when a registered
-// DSLS peer switches SIT→LIT at runtime": the device's OperatingMode
-// flipped inside the recreated subscription's priming read).
+// (`#changeHandlers.on`, ServerSubscription.ts:751-759 at
+// effbe2151); a bridge that read first and admitted afterwards would lose
+// the change.
 func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -157,8 +155,8 @@ func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (
 // recovered by the transport above the handler — leaves no subscription
 // behind. A priming subscription is skipped by the
 // KeepSubscriptions=false teardown and by the session replacement, so one
-// left there sent nothing and held its place in the fabric's quota until
-// its session closed.
+// left there would send nothing and hold its place in the fabric's quota
+// until its session closed.
 func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

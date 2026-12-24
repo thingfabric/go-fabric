@@ -201,9 +201,8 @@ func TestProtocolHeaderSize_WithSecuredExtension(t *testing.T) {
 func TestAnnounceFabric_NilAdvertiser_NoPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t) // noop advertiser is not nil, but we test without it
-		// newStartedBridge uses mdns.NewNoop() which satisfies the advertiser interface.
-		// Call should not panic.
+		b := newStartedBridge(t)
+		// newStartedBridge uses mdns.NewNoop(); the call must not panic.
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		b.AnnounceFabric(ctx, 1, [8]byte{}, 0xDEAD)
@@ -246,10 +245,10 @@ func TestAnnounceAndWithdrawCommissioning_RoundTrip(t *testing.T) {
 //
 // AnnounceCommissioning / AnnounceFabric log at WARN with a
 // "*_not_advertised" message when the wired advertiser is the in-memory
-// [mdns.Noop] (Publish succeeds without ever putting a record on the
-// network — an operator reading an INFO "published" line would then chase
-// a commissioning failure that has an obvious, already-known cause). A
-// real advertiser keeps the original INFO "*_published" line.
+// [mdns.Noop]: Publish succeeds without ever putting a record on the
+// network, and an INFO "published" line would mislead an operator whose
+// commissioning fails for that reason. Any other advertiser gets the INFO
+// "*_published" line.
 
 // fakeAdvertiser is a minimal non-Noop [mdns.Advertiser] used to verify
 // that the "published" log path is taken whenever the wired advertiser is
@@ -484,8 +483,7 @@ func TestReplyStatus_WithSrc_DoesNotPanic(t *testing.T) {
 
 // TestHandlerContext_AfterStop_IsCancelled: a handler dispatched after
 // Stop — an item the ordered pool still drains — runs under the
-// cancelled serve context, not under one that never ends. Before, Stop
-// reset the handler context and such a handler got context.Background.
+// cancelled serve context, not under one that never ends.
 func TestHandlerContext_AfterStop_IsCancelled(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -546,7 +544,7 @@ func TestHandleDatagram_TooShortDoesNotPanic(t *testing.T) {
 //
 // The topology is populated after Start (initial Reassemble). Calling
 // Attach*Clusters on a started bridge exercises the topology-update branches
-// inside those methods (b.topology != nil paths at 71.4% without these tests).
+// inside those methods.
 
 func TestAttachRootClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 	t.Parallel()
@@ -575,7 +573,7 @@ func TestAttachAggregatorClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 	})
 }
 
-// noopCluster is a minimal MatterClusterServer for topology-path tests.
+// noopCluster is a minimal contract.ClusterServer for topology-path tests.
 type noopCluster struct {
 	id uint32
 }

@@ -6,10 +6,8 @@ package bridge
 // A report whose events are all filtered for the subscriber — the access
 // check, or a fabric-sensitive event of another fabric — goes out empty
 // and counts as the subscription's report, as an attribute report whose
-// changes are all filtered does: one rule. Earlier the pass went to the
-// event reporter, which sent nothing, and counted as the subscription's
-// last report, so the keep-alive of the send interval never left; later it
-// sent nothing and did not count.
+// changes are all filtered does: one rule. The keep-alive follows a send
+// interval after it.
 //
 // matter.js at effbe2151 sends a DataReport in that pass, an empty one:
 // #sendUpdateMessage takes the data branch whenever an attribute filter or

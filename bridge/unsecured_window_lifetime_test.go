@@ -197,10 +197,9 @@ func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 
 // TestUnsecuredWindowExchangesAreBounded: while one message of an unsecured
 // source is in dispatch its window is not pruned, and every new message of
-// that source on another exchange used to add the exchange to the window's
-// set — up to every exchange id, each further message then scanning and
-// cloning the whole set under the table's lock. The set holds at most
-// maxUnsecuredWindowExchanges.
+// that source on another exchange binds its exchange to the window. The
+// set holds at most maxUnsecuredWindowExchanges; unbounded, it would grow
+// to every exchange id, and each further message would scan the whole set.
 func TestUnsecuredWindowExchangesAreBounded(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

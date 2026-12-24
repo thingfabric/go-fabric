@@ -95,8 +95,7 @@ func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescrip
 // (completeCommission; step 4 at :156-157 ends the PASE sessions left,
 // closePaseSession).
 // The CASE session the command arrived on stays, and the close is logged
-// with the PASE session's id (matter.session.pase_close, the line the
-// Go-TH leg's TC-DD-3.5 step 15 reads).
+// with the PASE session's id (matter.session.pase_close).
 func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

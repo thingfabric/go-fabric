@@ -187,10 +187,9 @@ func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // and that reply goes on being retransmitted until the peer acknowledges
 // it. The cases call the handlers below the receive rule: such a message is refused on receive
 // over UDP, and the guard is the second line for the residue ([Bridge.endHandshakeUnreported]).
-// Once that reply is acknowledged, the same failure is reported, reliably (the register row in
-// notes/parity/matter_behaviour_findings.md). Before, the reply was dropped and the report sent
-// reliably in both cases. One case per role and per way a failure leaves the handler: an error,
-// and a failure report as the handler's reply.
+// Once that reply is acknowledged, the same failure is reported, reliably (F-db021da0-7,
+// notes/parity/matter_behaviour_findings_closed.md). The cases cover PASE and CASE and both ways
+// a failure leaves the handler: an error, and a failure report as the handler's reply.
 func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

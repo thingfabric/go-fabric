@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Kill tests for the C4 survivors in subscribe.go's change-notifier
-// wiring: wireMeasurementListeners, wireAttributeNotifiers,
+// Cases the other tests leave unchecked in subscribe_wiring.go's
+// change-notifier wiring: wireMeasurementListeners, wireAttributeNotifiers,
 // detachListenersOfGeneration, reportServerChange and valueMemory.refresh
 // (#602). The wiring is called directly on an assembled topology; every
 // assertion counts registrations or reads a DataVersion, synchronously.
@@ -149,10 +149,8 @@ func unstartedBridgeW2B2b(t *testing.T) *Bridge {
 
 // TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b: a notifying
 // source is wired even when its endpoint also carries a measurement that
-// does not notify; a notifier — the source's or a mounted server's —
-// that covers none of the endpoint's reportable paths is not wired.
-// Kills subscribe.go:2410 (!= → ==), :2413 (&& → ||), :2434 (> → >=) and
-// :2465 (guard off).
+// does not notify; a notifier — the source's or a mounted server's — that
+// covers none of the endpoint's reportable paths is not wired.
 func TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b(t *testing.T) {
 	t.Parallel()
 	covering := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}}
@@ -188,8 +186,7 @@ func TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b(t *testing.T) {
 
 // TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b: a detach for a
 // generation a later wiring moved past leaves that wiring's listeners;
-// the current generation's detach runs them. Kills the generation guard
-// of changeWiring.detachGeneration (guard off, != → ==).
+// the current generation's detach runs them.
 func TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -212,7 +209,6 @@ func TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b(t *testing.T) {
 // TestRootChangeNotifierIsNotWiredTwiceW2B2b: a root server that is both
 // a ChangeNotifier and an AttributeChangeNotifier is left to
 // wireRootNotifiers; the same server on a bare endpoint is wired here.
-// Kills subscribe.go:2734 (guard off).
 func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -235,8 +231,7 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 // attribute does nothing; a controller's write outside any write hold is
 // marked without an advance; a host change while a write to the endpoint
 // is applied advances the version once when the write ends, a report
-// view's mark advances nothing. Kills subscribe.go:2772 (guard off),
-// :2783 (drop !) and :2784 (&& → ||).
+// view's mark advances nothing.
 func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	t.Parallel()
 	const cluster = datatype.ClusterID(0xFFF1)
@@ -287,9 +282,8 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 }
 
 // TestPathMemoryRefreshLeavesAnUnheldPathUnheldW2B2b: refresh reads again
-// only a path the memory holds a value of; an unheld path stays unheld and
-// its next settle counts as moved. Kills subscribe.go:3771 (guard off,
-// || → &&).
+// only a path the memory holds a value of; an unheld path stays unheld
+// and its next settle counts as moved.
 func TestPathMemoryRefreshLeavesAnUnheldPathUnheldW2B2b(t *testing.T) {
 	t.Parallel()
 	const cluster = uint32(0xFFF5)

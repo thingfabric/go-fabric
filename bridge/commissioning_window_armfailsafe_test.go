@@ -18,9 +18,9 @@ import (
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen mirrors matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:82-88
 // at effbe2151 (#armFailSafe): the first arm of a fail-safe over CASE answers
-// BusyWithOtherAdmin while a commissioning window is open. wireCommissioned hands the window's
-// state to GeneralCommissioning; before, the predicate was never wired and
-// the CASE arm went through.
+// BusyWithOtherAdmin while a commissioning window is open. The bridge's port
+// ([commissioningSessions], attached by attachGeneralCommissioning) hands the
+// window's state to GeneralCommissioning.
 func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	t.Parallel()
 	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})

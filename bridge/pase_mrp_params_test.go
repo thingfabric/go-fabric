@@ -45,7 +45,8 @@ func buildTestPBKDFParamRequestWithMRP(t *testing.T, initRand []byte) []byte {
 // TestPaseAdapter_DecodesInitiatorMRPParams verifies the commissioner's
 // InitiatorSessionParams (PBKDFParamRequest tag 5) is decoded and retained
 // on the adapter for the session opener. Mirrors matter.js
-// PaseServer.ts:155-157.
+// PaseServer.ts:145 (initiatorSessionParams) and PaseServer.ts:160-163
+// (session.timingParameters).
 func TestPaseAdapter_DecodesInitiatorMRPParams(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)

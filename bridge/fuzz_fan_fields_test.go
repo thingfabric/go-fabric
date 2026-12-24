@@ -18,10 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// FuzzFanStepFieldsReader feeds arbitrary command fields to the FanControl
-// Step decoder, which a controller reaches with any payload: it must not
-// panic, and it must not accept a payload without the mandatory
-// Direction field. Seeded with the payloads matter.js encoded.
 // requestFieldID is the field id of name in the request of cmd, read from
 // the generated definition def.
 func requestFieldID(tb testing.TB, def *spec.Cluster, cmd datatype.CommandID, name string) uint8 {
@@ -34,6 +30,10 @@ func requestFieldID(tb testing.TB, def *spec.Cluster, cmd datatype.CommandID, na
 	return 0
 }
 
+// FuzzFanStepFieldsReader feeds arbitrary command fields to the FanControl
+// Step decoder, which a controller reaches with any payload: it must not
+// panic, and it must not accept a payload without the mandatory
+// Direction field. Seeded with the payloads matter.js encoded.
 func FuzzFanStepFieldsReader(f *testing.F) {
 	var fixtures []applicationWireFixture
 	if err := json.Unmarshal(applicationWireFixturesJSON, &fixtures); err != nil {

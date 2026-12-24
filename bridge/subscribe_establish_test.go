@@ -5,13 +5,13 @@
 // matched-path gate (subscribe.go handleSubscribeRequest,
 // subscribe_dispatch.go newPrimingSource): a Subscribe that matches
 // at least one path establishes normally (initial ReportData +
-// SubscribeResponse, subscription registered), and — the regression
-// this file exists to guard — an all-cached re-subscribe (every
-// matched cluster suppressed by a DataVersionFilter) still establishes
-// rather than being misclassified as "matched nothing". The matched
-// count ([primingSource.matched]) is taken BEFORE DataVersionFilter
-// suppression specifically so this case does not misfire; see matter.js
-// ServerSubscription.ts:727-731 at effbe2151. Companion to subscribe_reject_test.go
+// SubscribeResponse, subscription registered), and so does an
+// all-cached re-subscribe (every matched cluster suppressed by a
+// DataVersionFilter), which must not be taken for one that matched
+// nothing. The matched count ([primingSource.matched]) is therefore
+// taken BEFORE DataVersionFilter suppression, as in matter.js
+// (validAttributes === 0 && validEvents === 0, ServerSubscription.ts:727-731
+// at effbe2151). Companion to subscribe_reject_test.go
 // (the rejection side of the same gate).
 
 package bridge
@@ -43,8 +43,8 @@ import (
 // in order, and closes when the peer's read deadline expires.
 //
 // The wait is keyed on the outbound datagram's own (session, exchange,
-// Initiator) triple, which is exactly what sendReplyOpts stamps
-// (reply.go:153) and what armStatusResponseWait registers.
+// Initiator) triple, which is exactly what replyProtocolHeader (reply.go)
+// stamps and what armStatusResponseWait registers.
 func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 	opcodes := make(chan uint8, 8)
 	go func() {
@@ -209,16 +209,16 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 	})
 }
 
-// TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes
-// is the regression guard for the "matched BEFORE suppression" ordering
-// in the priming source: a Subscribe whose only matched path is fully
+// TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes:
+// a Subscribe whose only matched path is fully
 // suppressed by a DataVersionFilter (the controller's cached version
 // equals the cluster's current version, so the attribute is omitted
 // from the initial report) must still establish — an all-cached
 // re-subscribe is legitimate, not a "matches nothing" Subscribe.
-// Mirrors matter.js ServerSubscription.ts:727-731 at effbe2151: the matched-path
-// count that gates rejection is computed from path resolution, not from
-// what survives DataVersionFilter filtering.
+// matter.js counts alike: the existent attributes its rejection asks for
+// include the version-filtered ones (counts, #filteredCount,
+// AttributeReadResponse.ts:125-131, read by ServerSubscription.ts:694 as
+// attributeReader.counts.existent, at effbe2151).
 //
 // Constructed hermetically: mounts the real cluster/core.AccessControl
 // server (which embeds contract.DataVersionTracker, matching production
@@ -242,15 +242,11 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 			t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
 		}
 		dv := results[0].DataVersion
-		// contract.DataVersionTracker seeds a uniformly-random non-zero
-		// uint32 (see pkg/hmtypes/dataversion.go); the DataVersionFilter
-		// suppression guard of the priming source only fires for
-		// DataVersion > 1 (the sentinel floor for clusters without
-		// per-instance tracking). A value <= 1 here would mean the random
-		// seed degenerated or AccessControl stopped tracking its own
-		// DataVersion — either way the test cannot exercise suppression and
-		// must fail loudly rather than silently pass on an empty report for
-		// the wrong reason.
+		// contract.DataVersionTracker starts at a uniformly random uint32,
+		// 0 included (contract/dataversion.go), and the priming source
+		// compares every version a result has, 0 and 1 included. The check
+		// below asks for more than suppression needs: it fails on a start at
+		// 0 or 1, 2 of 2^32.
 		if dv <= 1 {
 			t.Fatalf("precondition: AccessControl DataVersion = %d, want > 1", dv)
 		}

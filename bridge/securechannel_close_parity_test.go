@@ -17,8 +17,9 @@ package bridge
 //     ignored with a debug log.
 //   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 at effbe2151 —
 //     gracefulClose observer ships the report on a fresh exchange.
-//   - packages/node/src/behavior/system/network/ServerNetworkRuntime.ts
-//     :410-447 — shutdown closes sessions before transport teardown.
+//   - packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:458-489
+//     — prepareRuntimeShutdown closes the sessions before the exchanges
+//     and the TransportSet close.
 
 import (
 	"context"
@@ -324,7 +325,8 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 // resolution order: the SC-learned record wins, then the subscription
 // routing target, then the owed-ack exchange table, and an unknown
 // session resolves to nil (the sender skips — best-effort like the
-// try/catch around matter.js ExchangeManager.ts:663-671).
+// try/catch in matter.js #sendCloseSession, ExchangeManager.ts:790-800
+// at effbe2151).
 func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -363,8 +365,8 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 // with a real operational manager: Stop must ship a decryptable
 // CloseSession StatusReport to the peer BEFORE the listener goes away
 // and leave the session table empty. Mirrors matter.js's shutdown
-// ordering (ServerNetworkRuntime.ts:410-447 — sessions close
-// gracefully before transport teardown).
+// ordering (prepareRuntimeShutdown closes the sessions before the
+// TransportSet, ServerNetworkRuntime.ts:458-489 at effbe2151).
 func TestStop_DrainsSessionsGracefully(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -543,8 +545,7 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 }
 
 // TestDiagnosticEventsRecordSessionAndDiscoveryKinds pins that the two
-// non-pairing kinds the trace declares — and the operator-facing
-// /matter/events surface promises — are actually produced. A declared
+// non-pairing kinds the trace declares are actually produced. A declared
 // kind no producer ever records reads to an operator as "nothing
 // happened", which is indistinguishable from a healthy quiet bridge.
 func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {

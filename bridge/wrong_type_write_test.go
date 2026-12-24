@@ -42,11 +42,13 @@ func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 		}
 	}
 	// A null to a non-nullable scalar is undecodable too: matter.js decodes
-	// a write with the attribute's TLV schema, which is nullable only when
-	// the attribute is, and its TlvNumber throws on the null before any
-	// validation, ending the write interaction with FAILURE
-	// (TlvOfModel.ts:234-236, TlvNumber.ts:124-131,
-	// AttributeWriteResponse.ts:429, :454-460).
+	// a write with the attribute's TLV schema (#decodeWithSchema,
+	// AttributeWriteResponse.ts:436 at effbe2151, and for a list entry
+	// #decodeWithSchema, AttributeWriteResponse.ts:455), which is
+	// nullable only when the attribute is (TlvNullable,
+	// TlvOfModel.ts:242-244), and its TlvNumber throws on the null before
+	// any validation (UnexpectedDataError, TlvNumber.ts:124-132), ending the
+	// write interaction with FAILURE.
 	offTransition := attrPath(lvldef.ClusterID, lvldef.AttrOnOffTransitionTime)
 	if av := writeValueOf(t, offTransition, func(enc *tlv.Encoder) { enc.PutNull(tlv.AnonymousTag()) }); !im.IsUndecodable(av) {
 		t.Errorf("OnOffTransitionTime (not nullable) written null: decoded to %#v, want undecodable", av.Value)

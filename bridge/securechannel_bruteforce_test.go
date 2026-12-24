@@ -9,7 +9,8 @@ package bridge
 // instead of driving them indirectly through dispatchSecureChannel.
 // Mirrors matter.js DeviceCommissioner.ts:44, :181-199 at effbe2151
 // (MAX_FAILED_COMMISSIONING_ATTEMPTS, #countFailedAttempt) — see
-// securechannel.go's recordFailedAttempt doc comment for the full citation.
+// recordFailedAttempt's doc comment (commissioning_attempts.go) for the
+// full citation.
 
 import (
 	"bytes"
@@ -202,10 +203,9 @@ func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 
 // TestBridge_PaseLockedOutAtCap pins that the cap actually STOPS PASE.
 // Revoking the commissioning window is not enough on its own: the
-// configured-passcode acceptor is a long-lived fallback that stays armed
-// with no window open, and RevokeWindow on a closed window is a no-op —
-// so before the latch every paseMaxErrors failures merely reset the
-// counter and guessing continued for the daemon's lifetime.
+// configured-passcode acceptor stays armed with no window open, and
+// RevokeWindow on a closed window is a no-op, so without the lockout the
+// guessing would go on after every paseMaxErrors failures.
 func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -294,11 +294,9 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 }
 
 // TestBridge_PaseInFlightSlotReleasedOnPake1Failure pins that a handshake
-// dying before Pake3 releases the single-active-PASE slot. The Pake3
-// branch is the only other release, so a failed Pake1 used to hold the
-// slot for the full pasePairingTimeout: the operator's immediate retry
-// opens a NEW exchange id, is refused as pase_busy, and pairing is
-// impossible for up to a minute.
+// dying before Pake3 releases the single-active-PASE slot. Held until
+// pasePairingTimeout, the slot would refuse the operator's immediate retry,
+// which comes on a NEW exchange id, as pase_busy for up to a minute.
 func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -325,8 +323,8 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 
 // TestBridge_PaseLockoutExpiresOnItsOwn pins that the brute-force refusal
 // is a cooldown, not a permanent latch. An uncommissioned bridge answers
-// PASE from its configured passcode with no window ever opened, so a
-// refusal that only a fresh acceptor could clear let any LAN host disable
+// PASE from its configured passcode with no window ever opened: a refusal
+// that only a fresh acceptor could clear would let any LAN host disable
 // pairing for the daemon's lifetime with paseMaxErrors malformed
 // datagrams.
 func TestBridge_PaseLockoutExpiresOnItsOwn(t *testing.T) {
@@ -410,12 +408,15 @@ func TestBridge_PaseLockoutBacksOffOnRepeatedCaps(t *testing.T) {
 }
 
 // TestBridge_PaseAbortedByPeerStatusReport pins matter.js
-// PaseServer.onNewExchange's ChannelStatusResponseError path: the
-// commissioner's failure StatusReport on the PASE exchange — chip's answer
-// to a Pake2 whose key confirmation fails, i.e. a wrong passcode — counts
-// a pairing error and frees the single-active-PASE slot at once, so the
-// next attempt is served (TC-CADMIN-1.9). A report on another exchange,
-// or a success report, leaves the handshake alone.
+// PaseServer.onNewExchange's ChannelStatusResponseError path
+// (PaseServer.ts:102-108 at effbe2151): the commissioner's failure
+// StatusReport on the PASE exchange — connectedhomeip's answer to a Pake2
+// whose key confirmation fails, i.e. a wrong passcode (KeyConfirm,
+// PASESession.cpp:771, and SendStatusReport, PASESession.cpp:799, at
+// 043d5633) — counts a pairing error and frees the single-active-PASE slot at
+// once, so the next attempt is served; connectedhomeip's TC-CADMIN-1.9 makes
+// twenty in a row. A report on another exchange, or a success report, leaves
+// the handshake alone.
 func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -464,8 +465,7 @@ func (pake3ReplyHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 // TestBridge_PaseInFlightSlotReleasedBeforePake3Reply pins that the
 // single-active-PASE slot is free by the time the commissioner can read
 // the Pake3 reply: a commissioner that closes the PASE session and opens
-// the next one at once must not be answered pase_busy (the CI flake of
-// node TestSessionAndSubscriptionDiagnostics, 2026-10-14..16).
+// the next one at once must not be answered pase_busy.
 func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

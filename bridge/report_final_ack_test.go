@@ -24,10 +24,9 @@ import (
 // closes the exchange after it and MessageExchange.close sends the
 // standalone ack of the last received message immediately
 // (packages/protocol/src/protocol/MessageExchange.ts:1172-1179 at
-// effbe2151). The tracker here is attached after Start, so no pump runs:
-// before the fix the ack never left, and a controller's StatusResponse
-// waited on it until the controller's MRP gave up or its teardown bound
-// ran out.
+// effbe2151). The tracker here is attached after Start, so no pump runs: an
+// ack left to the pump would never go out, and the controller would
+// retransmit its StatusResponse until its MRP gave up.
 func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

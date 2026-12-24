@@ -301,7 +301,7 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // another address, and the initiator's retransmission of the completing
 // Sigma3 over its route — is acknowledged and not answered once the
 // acknowledgement ended the handshake's record and adapter, and installs no
-// second session; earlier it was answered with the success report again.
+// second session.
 // While the report waits for its acknowledgement the retransmission, which
 // acknowledges the Sigma2 and not the report, is refused on receive, and the
 // report's own retransmission serves the initiator. Neither reference answers
