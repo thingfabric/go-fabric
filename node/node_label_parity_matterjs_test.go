@@ -54,7 +54,7 @@ func (c *nodeLabelChanges) snapshot() []contract.Origin {
 	return slices.Clone(c.list)
 }
 
-// TestSetNodeLabelReportedPersistedParity (issue 414, cases a and b): the
+// TestSetNodeLabelReportedPersistedParity (issue #414): the
 // host's Node.SetNodeLabel is reported to a subscribed controller and to
 // Observers.OnAttributeChanged with OriginHostSet, and is persisted — the
 // node restarted on its store serves it; a controller's later write wins
@@ -163,11 +163,11 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	}
 }
 
-// TestSetNodeLabelBeforeStartAndRefusedParity (issue 414, cases c and d): a
+// TestSetNodeLabelBeforeStartAndRefusedParity (issue #414): a
 // label set between New and Start is configuration — the one the node
 // serves at start, persisted across a restart, and told to no observer
-// (the notifier is wired at Start; matter.js would emit `$Changed` before
-// the node is online, a facade decision); a
+// (the notifier is wired at Start, where matter.js would emit `$Changed`
+// before the node is online); a
 // label over 32 bytes is refused with the status a controller's write of
 // it gets, CONSTRAINT_ERROR ("max 32", basic-information.element.ts:35-38
 // at effbe2151), and the served label stays.

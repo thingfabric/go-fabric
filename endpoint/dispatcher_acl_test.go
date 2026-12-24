@@ -91,8 +91,8 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 	}{
 		// A dispatcher with no ACL source cannot tell an authorised
 		// controller from any other node that completed CASE, so it must
-		// deny. Granting instead made the whole gate hang off one wiring
-		// line in the composition root whose removal nothing observed.
+		// deny. Granting instead would hang the whole gate off one wiring
+		// line in the composition root whose removal nothing observes.
 		{"nil lister denies operational access", nil, 1, datatype.NodeID(peerA), nil, onOff, privManage, contract.StatusUnsupportedAccess},
 		{"nil lister denies even a view read", nil, 1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess},
 		// Fabric 0 is no grant: the implicit Administer is keyed on the

@@ -12,8 +12,9 @@
 // added fabric, calling BindingManager.register with a fake BindingServer;
 // the port commissions the device on fabrictest with the switch under the
 // Aggregator and writes the switch's Binding list locally, as the node's
-// Binding server hands every entry to the manager (BindingServer.ts:
-// 120-157). provisionGroupKey is KeySetWrite and GroupKeyMap on the root's
+// Binding server hands every entry to the manager
+// (manager.register, BindingServer.ts:120-157).
+// provisionGroupKey is KeySetWrite and GroupKeyMap on the root's
 // GroupKeyManagement, locally with the fabric's administrator; the
 // established and removed observers are the node's Bindings().OnEstablished
 // and OnRemoved; a warning is the manager's warn-level log record, its

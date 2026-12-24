@@ -76,9 +76,10 @@ func (r *requestorStack) End(_ context.Context, _ wrdef.WebRTCSessionStruct, rea
 // session on both sides, as the controller's ProvideOffer and the
 // requestor's host would have, then the camera's Answer, IceCandidates and
 // End reach the requestor's port over a CASE session the camera's node
-// initiates (connectedhomeip webrtc-provider-manager.cpp:966-1462 at
-// 043d5633: FindOrEstablishSession on the session's ScopedNodeId, the
-// command at originatingEndpointId). The signals are Large Message
+// initiates (connectedhomeip at 043d5633: EstablishCaseSession on the
+// session's ScopedNodeId, webrtc-provider-manager.cpp:1029-1043, and the
+// command at originatingEndpointId, as SendEndCommand,
+// webrtc-provider-manager.cpp:1434-1462). The signals are Large Message
 // commands, so the session runs over TCP: both nodes take the TCP roles,
 // on a loopback site (docs/adr/0032). The requestor's Operate entry is the
 // one the node installs (webrtc_requestor_acl.go).

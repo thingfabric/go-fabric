@@ -60,7 +60,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 		{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(3)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 1},
 		{Group: new(datatype.GroupID(0x0101)), FabricIndex: 1},
 		{Node: new(datatype.NodeID(4)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 2},
-		// Endpoint 0 and cluster 0 (Identify) named explicitly survive
+		// Endpoint 0 and cluster 0 named explicitly survive
 		// the restart (bindingdef.TargetStruct's presence flags).
 		{Node: new(datatype.NodeID(5)), Endpoint: new(datatype.EndpointNumber(0)), Cluster: new(datatype.ClusterID(0)), FabricIndex: 2},
 		// Node 0 and cluster 0xFFFFFFFF are present fields too: their presence

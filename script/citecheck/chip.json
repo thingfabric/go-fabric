@@ -154,7 +154,7 @@
     {
       "file": "bridge/decode_error_reply_test.go",
       "tree": "connectedhomeip",
-      "line": 87,
+      "line": 86,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -165,7 +165,7 @@
     {
       "file": "bridge/subscribe_filtered_events_keepalive_test.go",
       "tree": "connectedhomeip",
-      "line": 24,
+      "line": 22,
       "citation": "src/app/reporting/Engine.cpp:818-853",
       "resolved": "src/app/reporting/Engine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -968,7 +968,7 @@
     {
       "file": "im/write_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 398,
+      "line": 388,
       "citation": "src/app/tests/TestWriteInteraction.cpp:1551",
       "resolved": "src/app/tests/TestWriteInteraction.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

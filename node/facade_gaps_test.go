@@ -127,10 +127,11 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 // TestOnAttributeChanged: a controller's write to a bridged endpoint
 // reaches OnAttributeChanged once, with the endpoint, the cluster, the
 // attribute and OriginControllerWrite — inline through Config.Observers
-// and queued through ObserveAsync. The node observer tests' counterpart in
-// matter.js is the per-behavior `$Changed` event
-// (packages/node/src/behavior/Events.ts:53-56 at effbe2151); matter.js has
-// no node-wide one to port.
+// and queued through ObserveAsync. matter.js's node-wide counterpart is the
+// `change` observable of ChangeNotificationService
+// (packages/node/src/node/integration/ChangeNotificationService.ts:33-36 at
+// effbe2151), which names the endpoint, the behavior and the properties and
+// carries no origin.
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

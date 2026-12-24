@@ -21,9 +21,9 @@ import (
 )
 
 // stubACLStore is a minimal [mattercore.ACLStoreFacade] used only to
-// construct a real AccessControl cluster server. MinWritePrivilege is a
-// pure (attrID) → privilege switch that never touches the backing store,
-// so the facade need not hold any data.
+// construct a real AccessControl cluster server. The dispatcher takes the
+// write privilege from the schema and the server's description, never from
+// the backing store, so the facade need not hold any data.
 type stubACLStore struct{ noACLExtensions }
 
 func (stubACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]store.ACLEntry, error) {
@@ -67,7 +67,8 @@ var _ mattercore.ACLStoreFacade = (*recordingACLStore)(nil)
 
 // stubOpCredsStore is a minimal [mattercore.StoreFacade] used only to
 // construct a real OperationalCredentials cluster server. Same rationale
-// as [stubACLStore]: MinInvokePrivilege dispatches on cmdID alone.
+// as [stubACLStore]: the invoke privilege comes from the schema and the
+// server's description.
 type stubOpCredsStore struct{}
 
 func (stubOpCredsStore) ListFabrics(_ context.Context) ([]store.FabricRecord, error) {
@@ -134,17 +135,15 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 
 // plainClusterID is an arbitrary cluster ID distinct from AccessControl
 // (0x001F), OperationalCredentials (0x003E) and GeneralCommissioning
-// (0x0030). It stands in for an ordinary cluster that implements neither
-// [contract.ClusterDescription] nor
-// [contract.ClusterDescription], so the dispatcher falls back to the Matter
-// §7.6 default (Operate, 3) for every attribute/command on it.
+// (0x0030): Thermostat's. It stands in for an ordinary cluster whose
+// [contract.ClusterDescription] raises no privilege, so the dispatcher
+// answers what the schema gives each attribute and command of it.
 const plainClusterID datatype.ClusterID = 0x0201
 
 // privilegeTestTopology builds a root endpoint (ID 0) mounting real
 // AccessControl / OperationalCredentials / GeneralCommissioning cluster
-// servers — the three root clusters whose MinWritePrivilege /
-// MinInvokePrivilege implementations back the C1 write/invoke ACL fix —
-// plus one plain [fakeServerFull] (from dispatcher_test.go) representing
+// servers — three root clusters with attributes and commands above
+// Operate — plus one plain [fakeServerFull] (from dispatcher_test.go) representing
 // a cluster with no elevated-privilege requirements at all.
 func privilegeTestTopology(t *testing.T) *Topology {
 	t.Helper()
@@ -209,7 +208,7 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
 		// pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
 		// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
-		// at 043d5633). These three rows read Operate earlier and a View subject was answered UNSUPPORTED_ACCESS.
+		// at 043d5633). At Operate a View subject would be answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
 		// GeneralCommissioning.Breadcrumb is itself Administer-gated
 		// (Matter §11.10, access "RW VA") — not the Operate-level control
@@ -315,11 +314,11 @@ func privilegeEnforcementCtx() context.Context {
 	}())
 }
 
-// TestHandleWriteRequest_EnforcesElevatedWritePrivilege verifies the C1
-// fix's central claim: a WriteRequest against AccessControl.ACL from a
+// TestHandleWriteRequest_EnforcesElevatedWritePrivilege verifies that a
+// WriteRequest against AccessControl.ACL from a
 // fabric whose only ACL entry grants Operate is rejected with
-// StatusUnsupportedAccess — the write dispatcher no longer applies a flat
-// Operate gate. Mirrors matter.js
+// StatusUnsupportedAccess — a flat Operate gate on writes would let it
+// through. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:243-248 at
 // effbe2151 (the access pass at the attribute's write privilege) and chip
 // src/app/WriteHandler.cpp:792-794 at 043d5633.
@@ -553,7 +552,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 
 // TestTopologyDispatcher_MinReadPrivilege locks the read privilege the
 // dispatcher reports: the data model's (schema.AttributeReadPrivilege),
-// raised by a server that asks for more, View for an attribute the data
+// View for an attribute the data
 // model reads at View, and View for a path that does not resolve — an
 // attribute its cluster does not list included, so a View subject is told
 // that it is absent (matter.js

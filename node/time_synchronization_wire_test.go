@@ -63,8 +63,7 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	if !ok || tts.FabricIndex != 1 || tts.NodeId != pair.Controller.Fabric().RootNodeID {
 		t.Errorf("TrustedTimeSource %+v %v", tts, ok)
 	}
-	// The enum attributes go on the wire as their values: a named enum type
-	// went out as null.
+	// The enum attributes go on the wire as their values, not as null.
 	for _, id := range []uint32{uint32(tsdef.AttrTimeZoneDatabase), uint32(tsdef.AttrTimeSource)} {
 		v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, datatype.AttributeID(id)))
 		if err != nil || v.Value.El.IsNull {

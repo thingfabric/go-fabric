@@ -245,7 +245,8 @@ func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 
 // TestStartStopIdempotent: Start twice is one start (matter.js Node.start,
 // Node.ts:114-132), Stop twice one stop, and a stopped node does not
-// start again.
+// start again, where matter.js's does
+// (BD-Matter-Bridge-StartDuringStopRefused).
 func TestStartStopIdempotent(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -302,8 +303,9 @@ func TestRunStopsWithTheContext(t *testing.T) {
 // endpoint kept across the restart keeps its number
 // (BD-Matter-EndpointID-Persistent); one removed keeps its reservation
 // across the restart and gets its number back, as a closed matter.js
-// endpoint does (packages/node/src/node/server/ServerEndpointInitializer.ts:
-// 67-69 at effbe2151); one forgotten and added again gets a fresh one, as
+// endpoint does (deactivateDescendant,
+// packages/node/src/node/server/ServerEndpointInitializer.ts:67-69 at
+// effbe2151); one forgotten and added again gets a fresh one, as
 // the allocator never reissues a released number
 // (BD-Matter-EndpointNumber-Monotonic).
 //
@@ -413,8 +415,8 @@ func (keyless) Spec() endpoint.Spec { return endpoint.Spec{} }
 
 // TestPersistedLabelAndConfigurationVersion: a NodeLabel the store holds
 // for a bridged endpoint is served after a start, and a raised
-// ConfigurationVersion is persisted and served after a restart — the
-// daemon's labels / configVersions (persist.go).
+// ConfigurationVersion is persisted and served after a restart
+// (node/persist.go).
 func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")
@@ -498,7 +500,8 @@ func TestPairingCodes(t *testing.T) {
 	}
 }
 
-// TestConfigValidate holds the daemon's flag checks (main.go:113-131).
+// TestConfigValidate: Config.Validate and New refuse each value out of range
+// and each missing part with ErrInvalidConfig, and accept a minimal Config.
 func TestConfigValidate(t *testing.T) {
 	t.Parallel()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
@@ -535,9 +538,8 @@ func TestConfigValidate(t *testing.T) {
 
 // TestEmptyNodeLabelIsTheProductName: a node configured without a
 // NodeLabel starts and serves its ProductName as the NodeLabel. Mirrors
-// matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts:68 at effbe2151 — setDefault("nodeLabel",
-// state.productName).
+// matter.js BasicInformationServer.ts:68 at effbe2151 —
+// setDefault("nodeLabel", state.productName).
 func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
@@ -575,8 +577,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
 // erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
-// load, :109-130 assignNumber at effbe2151). It replaces TestMarkComplete:
-// v0.13.0 removed Aggregator.MarkComplete and the collection it enabled.
+// load, :109-130 assignNumber at effbe2151).
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

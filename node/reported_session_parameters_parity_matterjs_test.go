@@ -113,7 +113,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // unsecured session, so commissioning can finish — and a resuming Sigma1
 // arrive on another unsecured session — before the device's record is in
 // place. The device then answers with a full Sigma2, and no session is
-// resumed: CI run 48004770790 (#726). matter.js saves the responder's
+// resumed (#726). matter.js saves the responder's
 // record later still, after the Success's acknowledgement wait
 // (packages/protocol/src/session/case/CaseServer.ts:341, :367 at
 // effbe2151); its test resolves the graceful closes with macrotasks

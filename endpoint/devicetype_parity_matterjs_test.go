@@ -393,8 +393,12 @@ func baseMissing(f *fakeTree, l *dtLookups, ep *fakeEP) []string {
 	return out
 }
 
-// The Base requirement cases of "DeviceTypeConformance.missingBaseServersOf"
-// as check reports them.
+// Base requirement cases of "DeviceTypeConformance.missingBaseServersOf" as
+// check reports them. Not ported: "names Binding for a simple endpoint whose
+// application client is an extension", "judges an endpoint outside its node
+// scope under no condition", "reads no sibling for a requirement whose
+// conditions the endpoint decides" and "treats every qualified condition name
+// as undecided".
 func TestParityMatterJSBaseRequirements(t *testing.T) {
 	t.Parallel()
 	l := baseServersModel()

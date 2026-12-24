@@ -17,14 +17,19 @@
 //     Source Configuration, Network Commissioning, Diagnostic Logs, Software
 //     and Ethernet Diagnostics, Time Synchronization, Fixed and User Label)
 //     and BasicInformation serves SerialNumber and Reachable, which the mock
-//     lacks; the
-//     nine clusters the mock serves carry the mock's counts exactly, every
-//     other cluster reports each attribute of its AttributeList once;
+//     lacks; apart from those two the nine clusters the mock serves carry
+//     the mock's counts exactly, every other cluster reports each attribute
+//     of its AttributeList once;
 //   - the device side is a bridge: endpoint 1 is the Aggregator, a device is
 //     a bridged endpoint below it (BridgedDeviceBasicInformation added).
 //
 // Data versions are seeded at random on the Go node (matter.js's mock seeds
 // 0x80808081), so the version filter reads the version first.
+//
+// Not ported here: "reads attributeList global Attribute full wildcard
+// excluding attributerList via WildcardPath Filter"
+// (AttributeReadResponseTest.ts:287-306); the skipAttributeList flag is held
+// by TestWildcardPathFlagsParityMatterJS.
 package node_test
 
 import (
@@ -46,8 +51,8 @@ import (
 // attribute counts.
 var rootFullClusterList = map[uint32]int{29: 9, 31: 11, 40: 22, 48: 10, 51: 11, 60: 8, 62: 11, 63: 9, 101: 10}
 
-// lightClusterCounts is the OnOffLight endpoint of
-// AttributeReadResponseTest.ts:242-248.
+// lightClusterCounts is the OnOffLight endpoint in "reads full wildcard with
+// adding and removing endpoint" (AttributeReadResponseTest.ts:233-239).
 var lightClusterCounts = map[uint32]int{3: 7, 4: 6, 6: 10, 29: 9, 98: 7}
 
 // goRootExtra is what the Go root serves beyond the mock's counts:
@@ -118,8 +123,8 @@ func TestAttributeReadResponseParity(t *testing.T) {
 
 	t.Run("reads non-existent concrete attribute", func(t *testing.T) {
 		t.Parallel()
-		// matter.js reads serialNumber (15), absent on MockServerNode; the
-		// Go node always serves it (cluster/core/basic_information.go), so
+		// matter.js reads serialNumber (15), absent on MockServerNode; this
+		// node has a serial number and serves it, so
 		// the port reads ManufacturingDate (11), absent on both.
 		m := newMockPair(t, mockOptions{light: true})
 		assertOneStatus(t, m, attrPath(0, basicinfo.ClusterID, basicinfo.AttrManufacturingDate), contract.StatusUnsupportedAttribute, datatype.PrivilegeAdminister)
@@ -145,7 +150,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 			t.Fatalf("counts %v, want {0: {40: %d}}", got, rootFullClusterList[uint32(basicinfo.ClusterID)]+goRootExtra)
 		}
 		if _, ok := r.Value(0, basicinfo.ClusterID, basicinfo.AttrSerialNumber); !ok {
-			t.Fatal("no SerialNumber — the one attribute the Go root adds")
+			t.Fatal("no SerialNumber, one of the two attributes the Go root adds")
 		}
 		if len(r.Statuses) != 0 {
 			t.Fatalf("statuses %+v", r.Statuses)
@@ -268,8 +273,9 @@ func readAll(t *testing.T, m *mockPair) *interaction.Report {
 }
 
 // assertRootCounts asserts the root of a full wildcard: the mock's nine
-// clusters at the mock's counts (BasicInformation plus SerialNumber), every
-// other root cluster each attribute of its AttributeList once.
+// clusters at the mock's counts (BasicInformation plus SerialNumber and
+// Reachable), every other root cluster each attribute of its AttributeList
+// once.
 func assertRootCounts(t *testing.T, r *interaction.Report) {
 	t.Helper()
 	got := countAttrs(r)[0]

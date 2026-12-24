@@ -6,18 +6,18 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15184 |
-| Go files citing | 2179 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3846 |
+| Citations | 15262 |
+| Go files citing | 2191 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3848 |
 | Resolved: unique suffix | 355 |
-| Resolved: unique basename | 10983 |
-| Checked at their own `at <sha>`, the pin | 7242 |
+| Resolved: unique basename | 11059 |
+| Checked at their own `at <sha>`, the pin | 7314 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 619 |
-| Drift-checked (the sentence names a name the file contains) | 6705 |
-| Hard-checked only | 8479 |
+| Drift-checked (the sentence names a name the file contains) | 6825 |
+| Hard-checked only | 8437 |
 | **Hard errors** | 0 |
-| **Drift** | 124 |
+| **Drift** | 122 |
 
 ## Off the pin, by commit
 
@@ -33,14 +33,14 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2761 |
-| … whose sentence names another matter.js commit | 76 |
+| A .ts file named without a line part | 2739 |
+| … whose sentence names another matter.js commit | 73 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 635 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3216 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4276 |
-| … naming a commit that is no matter.js commit | 1809 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3206 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4284 |
+| … naming a commit that is no matter.js commit | 1823 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 20 |
 
 | chip commit | chip citations |
@@ -57,12 +57,12 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4823 |
+| Bare line parts in Go files that cite a source | 4822 |
 | … after a file of another language or tree (not checked) | 31 |
-| … no file named before it in the paragraph | 0 |
+| … no file named before it in the paragraph | 7 |
 | … file not found or ambiguous | 0 |
 | … beyond the end of the file | 0 |
-| **Bare line parts that cite nothing a reader can open** | 0 |
+| **Bare line parts that cite nothing a reader can open** | 7 |
 
 ## connectedhomeip citations at the harness commit
 
@@ -73,14 +73,14 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 47 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 19 |
 | Not checked: naming another chip commit | 20 |
-| Checked at the harness commit | 4256 |
-| … resolved: exact path | 1101 |
+| Checked at the harness commit | 4264 |
+| … resolved: exact path | 1103 |
 | … resolved: unique suffix | 96 |
-| … resolved: unique basename | 2860 |
+| … resolved: unique basename | 2866 |
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 181 |
-| … naming no line (resolution only) | 607 |
-| … drift-checked (the sentence names a name the file contains) | 1919 |
+| … naming no line (resolution only) | 603 |
+| … drift-checked (the sentence names a name the file contains) | 1929 |
 | … file not found | 11 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |

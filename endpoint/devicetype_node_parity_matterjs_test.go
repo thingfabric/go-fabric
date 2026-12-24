@@ -63,7 +63,7 @@ func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []da
 
 // lightingFeatureModel is for the cases on a feature's conformance: OnOffLight
 // wants OnOff's Lighting under the given one
-// (validation/DeviceTypeConformanceTest.ts:183-205).
+// (validation/DeviceTypeConformanceTest.ts:190-212 lightingFeatureModel).
 func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
@@ -74,7 +74,7 @@ func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	)
 }
 
-// singletonModel is validation/DeviceTypeConformanceTest.ts:146-171: RootNode
+// singletonModel is validation/DeviceTypeConformanceTest.ts:155-178: RootNode
 // (classified node unless rootIsNode is false) declares GroupKeyManagement
 // a singleton; BridgedNode (classified node when bridgedNodeIsNode)
 // declares Identify one; OnOffLight lists nothing.
@@ -185,7 +185,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:388-399 with ownConformanceModel("O")
-	// (:214-246): OnOff's own definition marks DF, Pending and Pend
+	// (:218-249): OnOff's own definition marks DF, Pending and Pend
 	// optional, not provisional, so OnOffLight's M stands.
 	t.Run("reports a mandatory element its own definition marks optional but not provisional as missing", func(t *testing.T) {
 		t.Parallel()
@@ -239,7 +239,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, ep), "missing BooleanState.StateChange")
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:444-451: completeSwitch (:101).
+	// validation/DeviceTypeConformanceTest.ts:444-451: completeSwitch
+	// (`completeSwitch = switchWith(`, validation/DeviceTypeConformanceTest.ts:106).
 	t.Run("accepts mandatory client clusters in the client list", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
@@ -253,7 +254,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify})), "missing client:OnOff")
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:462-472: switchWithoutIdentify (:105-111).
+	// validation/DeviceTypeConformanceTest.ts:462-472: switchWithoutIdentify
+	// (`switchWithoutIdentify = MutableEndpoint(`, validation/DeviceTypeConformanceTest.ts:110-116).
 	t.Run("reports a cluster missing on both sides once per side", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
@@ -376,8 +378,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:785-791: a node without a BLE
-	// radio has CustomNetworkConfig, so RootNode's NetworkCommissioning
+	// validation/DeviceTypeConformanceTest.ts:785-791: a node that does not
+	// commission over BLE has CustomNetworkConfig, so RootNode's NetworkCommissioning
 	// ("!CustomNetworkConfig") is not required.
 	t.Run("does not require NetworkCommissioning of a node that does not commission over BLE", func(t *testing.T) {
 		t.Parallel()
@@ -478,7 +480,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:898-912: strict mode constructs a light
+	// validation/DeviceTypeConformanceTest.ts:898-912: the node constructs a light
 	// carrying GroupKeyManagement below a BridgedNode that is a node.
 	t.Run("constructs an endpoint carrying an outer singleton below a nested node endpoint", func(t *testing.T) {
 		t.Parallel()

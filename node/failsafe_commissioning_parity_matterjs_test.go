@@ -22,13 +22,13 @@
 // provisional fabric is rolled back, the device stays commissionable — its
 // commissionable record is active — and it announces itself again: the
 // closed PASE session starts a new announcement round of the record
-// (node commissioningHost.reannounceAfterPaseClose, as matter.js's
+// (bridge triggerCommissioningReannounce, as matter.js's
 // DeviceAdvertiser does on `sessions.deleted` for a session with `isPase`,
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162 at effbe2151),
 // exactly once in the AddNOC case — the CASE session's close announces
 // nothing (FailsafeCommissioningTest.ts:290-300). The third
 // (the device's initial ACL creation failing during AddNOC) wraps the
-// device's credential store (node.storeOf(Config.Store).Credentials) so that the
+// device's credential store (Config.Store's Credentials port) so that the
 // ReplaceACL of the initial entry fails, and asserts the commissionable
 // record where matter.js awaits the announcement.
 package node_test
@@ -201,9 +201,9 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 	// refuses the ReplaceACL AddNOC installs the CaseAdminSubject entry
 	// with): the commissioning fails, no fabric stays, the device stays up
 	// and commissionable. matter.js also awaits a commissioning
-	// announcement (adSpy.announced); that is the re-announcement the two
-	// cases above leave missing, so the subtest asserts the commissionable
-	// record instead and is named for it.
+	// announcement (adSpy.announced, FailsafeCommissioningTest.ts:324-334);
+	// the subtest asserts the commissionable record instead and is named
+	// for it.
 	t.Run("recovers cleanly and stays commissionable when initial ACL creation fails during addNOC", func(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)

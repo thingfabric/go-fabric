@@ -25,30 +25,18 @@ import (
 // parity/schema.json, matter.js at the pin: every server a node mounts on
 // its root, and every server the device kit builds for a generated device
 // type with its defaults, answers the snapshot's revision and a FeatureMap
-// whose every bit is a feature the snapshot defines for the cluster. It
-// replaces the tests that compared a revision constant with the snapshot
-// it was generated from: a server that states its revision by hand
-// (OperationalCredentials, AccessControl, GroupKeyManagement) and one that
-// takes it from its generated definition are read the same way, as a
-// controller reads them.
+// whose every bit is a feature the snapshot defines for the cluster. A
+// server that states its revision by hand and one that takes it from its
+// generated definition are read the same way, as a controller reads them.
 //
-// The same walk holds each server's attribute surface together: every attribute it
-// lists — the description's Attributes, or The description's Reportable where the
-// dispatcher falls back to it — answers a read the way the dispatcher reads it
-// (endpoint/dispatcher.go readOne: MatterReadFiltered first, then MatterRead), and
-// every reportable attribute is a listed one. A listed attribute without an answer
-// reads UNSUPPORTED_ATTRIBUTE while AttributeList names it; a reportable one outside
-// the list is a report for an attribute AttributeList does not name. The listed
-// attributes that answer no read at this revision are pinned in
-// unansweredWithDefaults, exactly.
-//
-// And every server says whether a controller's write changed anything
-// (contract.ClusterServer.MatterWrite): a server without it advances its
-// cluster's DataVersion and reports the written attribute after every
-// successful write, an unchanged one included, where matter.js changes
-// nothing (Datasource.ts:1672-1673 at effbe2151). OperationalCredentials is
-// the one exception: every write to it is refused, so no verdict is ever
-// asked for.
+// The same walk holds each server's attribute surface together: every
+// attribute the description's Attributes lists answers MatterRead, as the
+// dispatcher reads it (endpoint/dispatcher.go readOne), and every
+// Reportable attribute is a listed one. A listed attribute without an
+// answer reads FAILURE while AttributeList names it; a reportable one
+// outside the list is a report for an attribute AttributeList does not
+// name. The listed attributes that answer no read at this revision are
+// pinned in unansweredWithDefaults, exactly.
 func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	t.Parallel()
 	type served struct {

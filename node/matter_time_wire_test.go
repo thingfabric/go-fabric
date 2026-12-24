@@ -129,7 +129,8 @@ func TestOneMatterTimePerNode(t *testing.T) {
 		}
 		// The opening still counting down takes the moved time without a
 		// new Open: once the time arrives (#0), and as it moves (#1) —
-		// chip's UpdateAutoCloseTime on UTCTimeAvailabilityChanged.
+		// as chip's all-clusters-app calls UpdateAutoCloseTime from
+		// UTCTimeAvailabilityChanged (ValveControlDelegate.cpp:70-73).
 		if err := site.Eventually(ctx, "AutoCloseTime follows the node's UTC", func() bool {
 			el := autoClose()
 			return el.Type != tlv.TypeNull && near(el.Uint/1_000_000, at.Add(600*time.Second))

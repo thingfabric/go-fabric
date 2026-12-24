@@ -560,10 +560,10 @@ func TestNodeCommandBudgetFollowsTheController(t *testing.T) {
 	}
 	// Just past the default budget, not midway to long: long models a
 	// chip controller's round trip (cmdRecorder.budget), but this
-	// module's own controller gives up after its response wait (41.4 s
-	// here, exchange.MaxPeerResponseTimePadded). A handler past that wait
+	// module's own controller gives up after its response wait
+	// (exchange.MaxPeerResponseTime). A handler past that wait
 	// fails the Invoke, and the entry may not be recorded yet when the
-	// report is read (flaked about 1 in 15 under -race, PR 803).
+	// report is read.
 	handler := short + time.Second
 	sink.set(func(context.Context, bool) error {
 		site.Fake().Advance(handler)

@@ -17,12 +17,13 @@
 // TypeScript StatusResponseError codes are the IM status of the answer
 // (*interaction.StatusError); NOCResponse codes are its StatusCode field.
 //
-// Missing (register): "keeps group keys, endpoints, multicast policy and
-// group ACL of the fabric" asserts besides the group state that the
-// socket's multicast memberships do not change across the update
-// (recordMembershipChanges, multicast-helpers.ts); fabrictest's network
-// has no multicast, so that leg waits for its multicast model — the group state legs run
-// here. "treats UpdateFabricLabel as a final fabric change" and "treats
+// Missing (register): "answers InvalidNoc for an RCAC in the ICAC field"
+// (OperationalCredentialsServerTest.ts:143-151). "keeps group keys,
+// endpoints, multicast policy and group ACL of the fabric" asserts besides
+// the group state that the socket's multicast memberships do not change
+// across the update (recordMembershipChanges, multicast-helpers.ts); the
+// port reads them from fabrictest's multicast model.
+// "treats UpdateFabricLabel as a final fabric change" and "treats
 // SetVIDVerificationStatement as a final fabric change" assert the node's fabricsChanged
 // event "1 updated" (CommissioningServer.ts:118-142 via
 // OperationalCredentialsServer.ts:580-583, at effbe2151), which matter.js raises on every
@@ -462,7 +463,7 @@ func identity(t *testing.T, d *fabrictest.Device, fabric datatype.FabricIndex) s
 // (OperationalCredentialsServerTest.ts:179-331). The Go UpdateNOC replaces
 // the fabric's identity in place (fabric index, group keys, group table and
 // ACL keyed by it), and a fail-safe expiry restores the identity
-// (revertUpdateNOC); "fabrics[0] not equals previous" is the stored NOC
+// (restoreUpdateNOC); "fabrics[0] not equals previous" is the stored NOC
 // changed, FabricManager's replaced event is Observers.OnFabricUpdated, and
 // its deleting/deleted pair is Observers.OnFabricRemoved, the one removal
 // event of the Go node.
@@ -476,7 +477,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 		}
 		previous := identity(t, dev, g.fabric)
 		// recordMembershipChanges and network.isMemberOf
-		// (OperationalCredentialsServerTest.ts:273-274, :272-273): the
+		// (OperationalCredentialsServerTest.ts:274-275): the
 		// socket's memberships on fabrictest's multicast model.
 		changes := watchMemberships(t, g.site)
 		if !holdsGroup(dev, groups.IANAGroupcastAddress) {
@@ -590,8 +591,8 @@ const ocUpdateFabricLabel datatype.CommandID = 0x09
 // fail-safe without AddNOC or UpdateNOC is armed"
 // (OperationalCredentialsServerTest.ts:333-372). matter.js's
 // fabricsChanged(index, "updated") is the host's Observers.OnFabricUpdated
-// (fix: a label or vendor ID change reports the fabric,
-// FabricManager.ts:265-275); its captureLog of errors is the node's records
+// (a label or vendor ID change reports the fabric, as persistCallback
+// emits replaced, FabricManager.ts:265-275); its captureLog of errors is the node's records
 // at error level; CommissioningServer's commissioned is the node holding
 // its one fabric.
 func TestOperationalCredentialsFinalFabricChange(t *testing.T) {

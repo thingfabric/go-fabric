@@ -12,10 +12,11 @@
 // ahead of the stored value, so a host's change of what the Source reads
 // from moves no Set. markChanged is specserver.Server.MarkChanged (the typed
 // route <cluster>def.Server.MarkChanged). matter.js's `reported` list is
-// the protocol's attrsChanged (:95-99); here it is the server's change
+// the protocol's attrsChanged (MarkChangedTest.ts:95-99); here it is the
+// server's change
 // listener, and the two cases that report run on a commissioned
 // fabrictest pair, so a subscriber sees the report and the data version it
-// carries. The servers are generic spec.Servers over the committed
+// carries. The servers are generic specserver.Servers over the committed
 // definitions with their commands left unimplemented: OnOff for the
 // computed light, GeneralDiagnostics (UpTime: changes omitted, "C") and
 // Identify (IdentifyTime: quieter, "Q").
@@ -242,7 +243,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := specserver.MarkChanged(context.Background(), self, onoffdef.AttrOnOff); !errors.Is(err, specserver.ErrNoMarkChanged) || !refusedWith(err, "only a server") {
-			t.Fatalf("MarkChangedOf(self-held) = %v, want ErrNoMarkChanged, only a server", err)
+			t.Fatalf("specserver.MarkChanged(self-held) = %v, want ErrNoMarkChanged, only a server", err)
 		}
 	})
 

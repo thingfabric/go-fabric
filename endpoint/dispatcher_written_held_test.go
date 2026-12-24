@@ -92,7 +92,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			// GroupKeySetId "1 to 65535" (group-key-management.element.ts:109),
 			// read from the generated form; its FabricIndex 0 is the
 			// accessing fabric's to fill and not judged
-			// (AttributeWriteResponse.ts:466-472).
+			// (AttributeWriteResponse.ts:477-484, `tlv.injectField`).
 			name:   "the generated form: GroupKeyMap mapping key set 0",
 			srv:    &heldStub{id: uint32(gkmdef.ClusterID), attrs: []datatype.AttributeID{gkmdef.AttrGroupKeyMap}},
 			attrID: gkmdef.AttrGroupKeyMap, value: []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 0}}, want: contract.StatusConstraintError,

@@ -5,8 +5,8 @@ package node_test
 
 // The device kit's self-held defaults end to end: a controller commissions
 // a bridge of a device.NewDimmableLight and a device.NewContactSensor
-// built with nothing but their options — the gate's consumer experiment —
-// and toggles the light, dims it, and reads the sensor, as a matter.js
+// built with nothing but their options and toggles the light, dims it, and
+// reads the sensor, as a matter.js
 // DimmableLightDevice and ContactSensorDevice answer:
 // packages/node/src/devices/dimmable-light.ts:103-116 and
 // packages/node/src/devices/contact-sensor.ts:68 mount OnOffServer,
@@ -59,8 +59,8 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 		t.Fatalf("OnOff after Toggle %+v, %v", got, err)
 	}
 
-	// LevelControl MoveToLevel — UNSUPPORTED_COMMAND on the generated
-	// stub before this wave.
+	// LevelControl MoveToLevel: the kit's default server runs it; one
+	// without command logic would fail here.
 	move := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: lvldef.ClusterID, Command: lvldef.CmdMoveToLevel}
 	req := lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(0))}
 	if res, err := fabrictest.Invoke(ctx, pair, move.Endpoint, spec.CustomRequest{Cluster: move.Cluster, Command: move.Command, Fields: req}); err != nil || res.Status != contract.StatusSuccess {

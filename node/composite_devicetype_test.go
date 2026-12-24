@@ -17,8 +17,8 @@ import (
 // validation with their components as parts — matter.js counts a simple
 // component on an endpoint below the composite
 // (DeviceTypeConformance.ts:596-613 at effbe2151) — and fail it without
-// them (StandardDeviceTypeCorpusTest.ts:328-358, "component endpoints are
-// the developer's to add").
+// them (FloodlightCamera, StandardDeviceTypeCorpusTest.ts:328-332, and
+// VideoDoorbell, StandardDeviceTypeCorpusTest.ts:355-359).
 func TestCompositeDeviceTypesValidate(t *testing.T) {
 	opts := func(key string) device.Options { return device.Options{StableKey: endpoint.StringKey(key), Name: key} }
 	must := func(err error) {

@@ -144,7 +144,7 @@ func isBusy(err error) bool {
 }
 
 // TestCommissioningWindowLifetime ports the describe "Commissioning window
-// lifetime" (CommissioningWindowLifetimeTest.ts:73-331) where the earlier
+// lifetime" (CommissioningWindowLifetimeTest.ts:77-332) where the earlier
 // ports and the missing cases leave it.
 func TestCommissioningWindowLifetime(t *testing.T) {
 	holdSite(t)

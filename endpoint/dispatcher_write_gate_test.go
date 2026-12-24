@@ -47,7 +47,7 @@ func (s *recordingServer) MatterInvoke(_ context.Context, _ datatype.CommandID, 
 
 var _ contract.ClusterServer = (*recordingServer)(nil)
 
-// recordingSource is a MatterEndpointSource backed by one recordingServer.
+// recordingSource is a contract.EndpointSource backed by one recordingServer.
 type recordingSource struct{ srv *recordingServer }
 
 func (s recordingSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
@@ -63,9 +63,9 @@ func recordedWrite(calls []datatype.AttributeID, attr datatype.AttributeID) bool
 
 // TestWrite_ConcreteReadOnlyAttributeRejected verifies a concrete
 // WriteRequest to a schema-read-only attribute (OnOff.OnOff 0x0000, access
-// "R V") returns UNSUPPORTED_WRITE and never reaches the cluster server —
-// so the write cannot be dispatched to the CCU. Mirrors matter.js
-// AttributeWriteResponse.ts:238-241 at effbe2151.
+// "R V") returns UNSUPPORTED_WRITE and never reaches the cluster server.
+// Mirrors matter.js AttributeWriteResponse.ts:238-241 at effbe2151
+// (`if (!limits.writable)`).
 func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}} // OnOff
@@ -108,7 +108,7 @@ func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 // TestWrite_WildcardSkipsReadOnlyAttribute verifies a wildcard-attribute
 // write silently skips the read-only attribute (no result entry, no
 // dispatch) while still writing the writable one. Mirrors matter.js
-// AttributeWriteResponse.ts:329-331 (`if (!attribute.limits.writable)
+// AttributeWriteResponse.ts:338-340 (`if (!attribute.limits.writable)
 // return;`).
 func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 	t.Parallel()
@@ -151,7 +151,7 @@ func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 // before the access-control gate. matter.js routes exactly this shape
 // (endpointId undefined, clusterId + attributeId set) into
 // #writeAttributeForWildcard, which returns silently
-// (AttributeWriteResponse.ts:329-331).
+// (AttributeWriteResponse.ts:338-340, `if (!attribute.limits.writable)`).
 func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 	t.Parallel()
 	// Two endpoints hosting OnOff — the wildcard resolves to both.
@@ -181,9 +181,10 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 // TestWrite_UnlistedAttributeIsUnsupportedAttribute verifies a concrete write
 // to an attribute the cluster does not list answers UNSUPPORTED_ATTRIBUTE
 // and never reaches the server — before, and regardless of, its schema
-// writability (matter.js AttributeWriteResponse.ts:228-236). OnTime is
-// schema-writable; this server simply does not implement it. Found by the
-// CHIP Python harness (TC-IDM-3.2 step 3).
+// writability (matter.js AttributeWriteResponse.ts:234-236,
+// `Status.UnsupportedAttribute`). OnTime is schema-writable; this server
+// simply does not implement it. connectedhomeip's TC-IDM-3.2 step 3 makes
+// such a write ("write an unsupported attribute", TC_IDM_3_2.py:89).
 func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}}
@@ -200,10 +201,12 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 
 // TestWrite_GlobalAttributesAreNeverWritable pins that a concrete write to
 // any global attribute answers UNSUPPORTED_WRITE without reaching the cluster
-// server — on a cluster outside the read-only table too (ValveConfiguration).
-// TC-ACE-2.2 writes every one of them and accepts only UNSUPPORTED_WRITE or
-// UNSUPPORTED_ACCESS; matter.js models them read-only
-// (AttributeWriteResponse.ts:238-241 at effbe2151).
+// server, which does not list them. connectedhomeip's TC-ACE-2.2 writes the
+// attributes an AttributeList names and accepts only UNSUPPORTED_WRITE or
+// UNSUPPORTED_ACCESS for one that is not writable (`Status.UnsupportedWrite,
+// Status.UnsupportedAccess`, TC_AccessChecker.py:458-462); matter.js models
+// them read-only (AttributeWriteResponse.ts:238-241 at effbe2151,
+// `if (!limits.writable)`).
 func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0081, attrs: []datatype.AttributeID{0x0000}}

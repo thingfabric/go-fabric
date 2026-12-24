@@ -64,7 +64,7 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // TestRequestGateReachesEveryServer: the one request gate sits in the
 // dispatcher in front of every server a wire command reaches
 // ([requestHeld], matter.js ProtocolService.ts:340-343, :664-698 at
-// effbe2151), so the servers that ran no gate of their own before — the
+// effbe2151), so the servers without a gate of their own — the
 // specserver.HostHandlers-based self-held servers and the hand-written
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before

@@ -17,8 +17,8 @@
 // (countingValidations) are not ported; the phases of a construction — a
 // crashed endpoint, an endpoint still initializing, a part constructed
 // before its owner — have no Go subject, since a snapshot holds an
-// endpoint whole or not at all; peers and BLE are not judged on the Go
-// device side; the whole-node cases are
+// endpoint whole or not at all; peers are not judged on the Go device
+// side; the whole-node cases are
 // node:TestDeviceTypeValidationNodeParityMatterJS.
 package endpoint
 

@@ -18,9 +18,9 @@ import (
 // (and aborts its pending handshakes, the same bridge call): what the
 // update replaced is gone whether or not the new identity could be read
 // — and the identity in memory is withdrawn, so the node answers no CASE
-// under an identity the store does not hold, as connectedhomeip never
-// serves one it cannot match with the stored fabric
-// (FabricTable.cpp:2064-2070 at 043d5633).
+// under an identity the store does not hold. connectedhomeip goes further
+// where the commit of an update fails on storage: it deletes the fabric
+// (stickyError, FabricTable.cpp:2064-2070 at 043d5633).
 func TestFabricUpdateWithAFailedReloadStillEndsTheFabricsSessions(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)

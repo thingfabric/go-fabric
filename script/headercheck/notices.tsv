@@ -130,7 +130,6 @@ connectedhomeip	src/app/ReadClient.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/ReadHandler.cpp	2020 Project CHIP Authors
 connectedhomeip	src/app/TestEventTriggerDelegate.h	2022 Project CHIP Authors
 connectedhomeip	src/app/TimedHandler.cpp	2020 Project CHIP Authors
-connectedhomeip	src/app/WriteClient.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/WriteHandler.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/clusters/access-control-server/access-control-cluster.cpp	2021-2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/actions-server/ActionsCluster.cpp	2024-2026 Project CHIP Authors
@@ -345,6 +344,7 @@ connectedhomeip	src/controller/AutoCommissioner.cpp	2021-2024 Project CHIP Autho
 connectedhomeip	src/controller/CHIPDeviceController.cpp	2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/controller/ExamplePersistentStorage.cpp	2020-2022 Project CHIP Authors
 connectedhomeip	src/controller/SetUpCodePairer.cpp	2021 Project CHIP Authors
+connectedhomeip	src/controller/TypedCommandCallback.h	2021 Project CHIP Authors
 connectedhomeip	src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt	2023 Project CHIP Authors; 2019-2023 Google LLC
 connectedhomeip	src/controller/jcm/AutoCommissioner.cpp	2025 Project CHIP Authors
 connectedhomeip	src/controller/jcm/AutoCommissioner.h	2025 Project CHIP Authors
@@ -375,6 +375,7 @@ connectedhomeip	src/crypto/OperationalKeystore.h	2022 Project CHIP Authors
 connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	2022 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestChipCryptoPAL.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Project CHIP Authors
+connectedhomeip	src/darwin/Framework/CHIP/MTRDevice_Concrete.mm	2022-2025 Project CHIP Authors
 connectedhomeip	src/include/platform/CHIPDeviceConfig.h	2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc
 connectedhomeip	src/include/platform/NetworkCommissioning.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/address_resolve/AddressResolve_DefaultImpl.cpp	2022 Project CHIP Authors
@@ -386,7 +387,6 @@ connectedhomeip	src/lib/core/NodeId.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/core/OTAImageHeader.cpp	2022 Project CHIP Authors
 connectedhomeip	src/lib/core/TLVReader.cpp	2020-2023 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/lib/core/TLVReader.h	2020-2023 Project CHIP Authors; 2013-2017 Nest Labs, Inc
-connectedhomeip	src/lib/core/TLVUtilities.cpp	2020 Project CHIP Authors; 2015-2017 Nest Labs, Inc
 connectedhomeip	src/lib/core/TLVWriter.cpp	2020-2021 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/lib/dnssd/Advertiser.h	2020 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp	2020-2022 Project CHIP Authors

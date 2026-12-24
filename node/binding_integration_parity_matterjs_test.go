@@ -159,7 +159,7 @@ func (b *bqSwitch) awaitResolution(t *testing.T, h *bqHost) binding.Resolution {
 var onPath = onoffdef.OnRequest{}
 
 // TestBindingIntegrationParityMatterJS ports the group kind of the
-// describe "Binding integration" (BindingIntegrationTest.ts:57-601).
+// describe "Binding integration" (BindingIntegrationTest.ts:57-637).
 func TestBindingIntegrationParityMatterJS(t *testing.T) {
 	holdSite(t)
 
@@ -501,7 +501,9 @@ func (s *boundLightSite) takeStatuses() []bool {
 
 // TestBindingDefaultSubscriptionParityMatterJS ports the describe
 // "kind=client with a default subscription of one attribute"
-// (BindingIntegrationTest.ts:353-511).
+// (BindingIntegrationTest.ts:353-510). Not ported: "detects a lost peer by
+// the missing ack of a report status and resubscribes once it is back"
+// (BindingIntegrationTest.ts:451-481).
 func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 	holdSite(t)
 

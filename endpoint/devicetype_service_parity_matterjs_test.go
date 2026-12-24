@@ -16,8 +16,9 @@ import (
 // Parity with matter.js packages/node/test/endpoint/validation/
 // DeviceTypeConformanceServiceTest.ts at effbe2151: the service's logging,
 // recording and refusal over the Go DeviceTypeValidator, each state of a
-// fake tree judged as one reassembly (service, devicetype_service_helpers_
-// test.go). matter.js validates one endpoint on request; the Go validator
+// fake tree judged as one reassembly (service,
+// devicetype_service_helpers_test.go). matter.js validates one endpoint on
+// request; the Go validator
 // judges the whole tree, so a case that validates one endpoint judges a
 // tree holding it beside a conforming node endpoint.
 

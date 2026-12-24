@@ -262,12 +262,13 @@ func TestServerNodeFactoryResetParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// Go's own case (matter.js has no erase-then-assign test at the pin;
-	// EndpointNumberConflictTest.ts covers conflicts only): the reset
-	// restarts the numbering, as ServerEndpointStores.ts erase (:63-77) sets
-	// #nextNumber back, so the node that comes back on the erased store
-	// numbers the same sources from 2 as a fresh install — not from the
-	// old high-water mark.
+	// Go's own case beside the port above (matter.js "frees the endpoint
+	// numbers a factory reset erases", ServerNodeTest.ts:850-869, assigns one
+	// number after the erase): the reset restarts the whole numbering, as
+	// ServerEndpointStores.erase sets #nextNumber back to 1
+	// (ServerEndpointStores.ts:63-77), so the node that comes back on the
+	// erased store numbers the same sources from 2 as a fresh install — not
+	// from the old high-water mark.
 	t.Run("restarts the endpoint numbering after a factory reset", func(t *testing.T) {
 		t.Parallel()
 		s := newResetStores(t)

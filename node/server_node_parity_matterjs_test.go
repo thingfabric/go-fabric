@@ -12,11 +12,12 @@
 // port commissions over the wire on fabrictest, a second fabric by a second
 // controller after the device opened a window (Device.OpenWindow), and reads
 // the device's fabric-scoped state locally — the node's fabrics, its ACL
-// store, its event log — as matter.js reads node.state. Most of the file's
-// other cases test the matter.js node runtime (lifecycle events, storage
-// locks, behavior crashes, endpoint-number presets, the controller's factory
-// reset of peers and CA material) and are listed missing in the register
-// with their reason.
+// store, its event log — as matter.js reads node.state. The file's
+// other cases are ported in other tests (the factory reset, the endpoint
+// numbers, the operational port) or stand in the register
+// (notes/parity/matterjs_tests.md) with their reason, most of them because
+// they test the matter.js node runtime (lifecycle events, storage locks,
+// behavior crashes).
 package node_test
 
 import (
@@ -178,12 +179,10 @@ func TestServerNodeParity(t *testing.T) {
 
 	t.Run("decommissions and recommissions", func(t *testing.T) {
 		t.Parallel()
-		// The site's debug log is kept for a failure: the second
-		// commissioning failed on CI (#721, "expected message missing after
-		// 11.229s") with nothing logged; the kept log of a reproduction
-		// showed its PBKDFParamRequest meeting the reopened window before
-		// the node attached its PASE acceptor ("PASE handler not wired");
-		// the window now opens together with it.
+		// The site's debug log is kept for a failure (#721): a second
+		// commissioning whose PBKDFParamRequest meets the reopened window
+		// before the node attached its PASE acceptor fails ("PASE handler
+		// not wired").
 		site := loggedSite(t)
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)

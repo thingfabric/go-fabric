@@ -5,7 +5,10 @@
 // at effbe2151: the cases that need a commissioned node, the multicast
 // model of the network, a second fabric or a restart on one store. The
 // cases on the server alone are in
-// cluster/core/groupcast_parity_matterjs_test.go.
+// cluster/core/groupcast_parity_matterjs_test.go. Not ported: "leaves the
+// multicast address of a group only once when the same commit also changes
+// a key set" (GroupcastServerTest.ts:2579) and "leaves no runtime group
+// state when JoinGroup fails at commit" (GroupcastServerTest.ts:2621).
 //
 // matter.js runs them on MockServerNode with an added fabric and local
 // commands (node.online with a MockExchange of the fabric); the port

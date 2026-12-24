@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/endpoint/server/ProtocolServiceTest.ts
-// at 862ad75f: the node's protocol service as one unit — fabric-filtered
+// at effbe2151: the node's protocol service as one unit — fabric-filtered
 // reads and writes, subscribe and notify, the command lists and the
 // FeatureMap a server publishes, invoke, the deprecated EventList, every
 // attribute value encoding, and command payload validation.
@@ -10,12 +10,12 @@
 // matter.js drives a MockServerNode through its interaction helpers; the
 // port speaks over the wire from commissioned fabrictest pairs, a second
 // fabric commissioned by a second controller. The servers matter.js
-// declares as behaviors are generic spec.Servers here (a command handler
-// registered where matter.js overrides a method, the rest left
+// declares as behaviors are generic specserver servers here (a command
+// handler registered where matter.js overrides a method, the rest left
 // unimplemented); the synthetic TestCluster of the command-validation
 // cases is a definition registered for the test. What has no Go subject
 // is skipped with its reason: the protocol state read with and without a
-// transaction, and the request TLV schema's constraint.
+// transaction.
 package node_test
 
 import (

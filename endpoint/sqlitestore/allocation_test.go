@@ -82,8 +82,8 @@ func TestFullTableIsExhausted(t *testing.T) {
 	}
 }
 
-// TestBusyWriterIsWaitedOut checks the SQLITE_BUSY retry the issue (#121)
-// proposed: a second connection holding a write transaction makes the
+// TestBusyWriterIsWaitedOut: a second connection holding a write
+// transaction makes the
 // upsert fail with SQLITE_BUSY without a busy timeout, and with one — in
 // WAL and in rollback-journal mode — the upsert waits the holder out and
 // succeeds, because BEGIN IMMEDIATE takes the write lock through the busy

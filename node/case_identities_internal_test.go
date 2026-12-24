@@ -18,9 +18,11 @@ import (
 
 // TestCaseIdentitiesResolveEveryIPKOfKeySet0: a Sigma1 is resolved under
 // every key of key set 0 and answered with the key that matched (matter.js
-// Fabric.destinationIdsFor, Fabric.ts:399-403; chip CASESession.cpp:973-990);
+// Fabric.destinationIdsFor, Fabric.ts:399-408; chip tries every key of
+// ipkKeySet with GenerateCaseDestinationId, CASESession.cpp:1019-1038);
 // the identity an initiator uses keys on the second-newest of three
-// (Fabric.currentDestinationIdFor, KeySets.ts:113-121); a KeySetWrite of key
+// (Fabric.currentDestinationIdFor, Fabric.ts:395-397, takes
+// currentKeyForId(0), which returns operationalKeys[1], KeySets.ts:113-121); a KeySetWrite of key
 // set 0 rotates both through the group manager's reload.
 func TestCaseIdentitiesResolveEveryIPKOfKeySet0(t *testing.T) {
 	t.Parallel()

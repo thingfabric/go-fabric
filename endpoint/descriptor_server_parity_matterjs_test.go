@@ -27,7 +27,8 @@
 // The tree is served by a fabrictest device whose host topology
 // (Topology.Snapshotter) is the test's assembler, so the root's and the
 // Aggregator's Descriptors are the node's, with the PartsList providers
-// the node installs (node/root.go attachPartsListProviders).
+// the bridge installs (bridge/bridge_assembly.go
+// installDefaultPartsListProviders).
 package endpoint_test
 
 import (
@@ -310,8 +311,8 @@ func TestDescriptorServerAddTags(t *testing.T) {
 func TestDescriptorServerComposition(t *testing.T) {
 	t.Parallel()
 
-	// DescriptorServerTest.ts:249-321 — the Aggregator and the bridged node list every
-	// descendant, the light its child.
+	// DescriptorServerTest.ts:249-282 ("lists every descendant for an
+	// aggregator and a bridged node and only children for a light").
 	t.Run("lists every descendant for an aggregator and a bridged node and only children for a light", func(t *testing.T) {
 		t.Parallel()
 		d := newDSTree(t)
@@ -486,7 +487,7 @@ func TestDescriptorServerMembershipChangesThatKeepTheCount(t *testing.T) {
 }
 
 // TestDescriptorServerOrdersPartsListNumerically ports "orders PartsList
-// numerically" (DescriptorServerTest.ts:585-596 at effbe2151): lights numbered 10, 9, 8,
+// numerically" (DescriptorServerTest.ts:585-595 at effbe2151): lights numbered 10, 9, 8,
 // 6, 4, 2 and 1 added in that order list [1, 2, 4, 6, 8, 9, 10] on the root.
 // Endpoint 1 is the Go Aggregator, so the lights take the six other
 // numbers, added in matter.js's descending order.

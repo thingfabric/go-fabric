@@ -279,8 +279,10 @@ func wantStatus(t *testing.T, err error, want contract.Status) {
 	}
 }
 
-// The configurations of the test (IcdManagementServerTest.ts:696-702,
-// :856-865, :1114-1121, :1214-1220).
+// The configurations of the test: LIT_CONFIG
+// (IcdManagementServerTest.ts:696-702), idleActiveConfig
+// (IcdManagementServerTest.ts:1114-1121) and checkInConfig
+// (IcdManagementServerTest.ts:1214-1220).
 var (
 	uatHint   = &node.ICDUserActiveModeTrigger{Hint: icddef.UserActiveModeTriggerPowerCycle}
 	litConfig = node.ICDConfig{

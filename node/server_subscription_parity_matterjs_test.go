@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ServerSubscriptionTest.ts at
-// 862ad75f, the cases a subscription over the wire shows: the negotiated
+// effbe2151, the cases a subscription over the wire shows: the negotiated
 // MaxInterval (a floor above the publisher limit, the generic non-ICD
 // calculation), a report of only the changed attribute, and a keep-alive the
 // controller answers with INVALID_SUBSCRIPTION ending the subscription.
@@ -12,7 +12,8 @@
 // on both ends — the controller's negotiated MaxInterval, the device's
 // subscription manager. The subscription's own state machine (peer cancel,
 // close against close-for-shutdown, endpoint selection by event paths) is
-// ported in im/subscription; the rest stays missing in the register.
+// ported in im/subscription; where the file's other cases are ported or why
+// they are not stands in the register (notes/parity/matterjs_tests.md).
 package node_test
 
 import (
@@ -46,8 +47,9 @@ func TestServerSubscriptionParity(t *testing.T) {
 		return sub.MaxInterval()
 	}
 
-	// Spec §8.5.3.2: MinIntervalFloor <= MaxInterval, even above the
-	// 60-minute publisher limit.
+	// A floor above the publisher's 60 minutes raises the MaxInterval with it
+	// (Matter §8.5.3.2; the outer Duration.max of #genericMaxInterval,
+	// ServerSubscription.ts:317-347).
 	t.Run("keeps negotiated maxInterval >= minIntervalFloor when floor exceeds the 60-min publisher limit", func(t *testing.T) {
 		t.Parallel()
 		const floor = 65535 * time.Second
@@ -56,8 +58,9 @@ func TestServerSubscriptionParity(t *testing.T) {
 		}
 	})
 
-	// matter.js: min(configured 3 min, ceiling 60 s) plus up to 10 s of
-	// randomization — at least 60 s, below 70 s.
+	// The ceiling of 60 s is below the publisher's own 3 minutes
+	// (INTERNAL_INTERVAL_PUBLISHER_LIMIT, ServerSubscription.ts:71) and so
+	// decides; the randomization window adds less than 10 s to it.
 	t.Run("uses the generic (non-ICD) interval calculation for a non-ICD publisher", func(t *testing.T) {
 		t.Parallel()
 		if got := negotiated(t, 0, 60*time.Second); got < 60*time.Second || got >= 70*time.Second {

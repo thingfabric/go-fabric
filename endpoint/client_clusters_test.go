@@ -16,7 +16,7 @@ import (
 // Descriptor's ClientList, on a bridged endpoint and on a part — matter.js
 // MutableEndpoint.ts:53-61 registers a type's mandatory client clusters,
 // DescriptorServer.ts:289-295 lists them. A Spec without any serves an
-// empty ClientList, as before the field existed.
+// empty ClientList.
 func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 	t.Parallel()
 	const dtDoorbell, dtPowerSource, chime = 0x0148, 0x0011, 0x0556

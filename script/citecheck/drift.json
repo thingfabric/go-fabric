@@ -38,7 +38,7 @@
   },
   {
     "file": "bridge/attribute_value_reader_listappend_test.go",
-    "line": 101,
+    "line": 100,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "effbe2151",
@@ -158,7 +158,7 @@
   },
   {
     "file": "bridge/outbound_reliable_test.go",
-    "line": 184,
+    "line": 183,
     "citation": "MRP.ts:181",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "effbe2151",
@@ -188,7 +188,7 @@
   },
   {
     "file": "bridge/timed_conformance_test.go",
-    "line": 82,
+    "line": 81,
     "citation": "CommandInvokeResponse.ts:292",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -989,16 +989,6 @@
     "occurrences": 3
   },
   {
-    "file": "im/client_mandatory_test.go",
-    "line": 18,
-    "citation": "TlvObject.ts:131",
-    "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "effbe2151",
-    "identifier": "TlvField",
-    "nearest": 403,
-    "occurrences": 1
-  },
-  {
     "file": "im/event_authorization_test.go",
     "line": 200,
     "citation": "EventReadResponse.ts:79",
@@ -1026,15 +1016,6 @@
     "at": "effbe2151",
     "identifier": "clusterTypeProtocolOf",
     "nearest": 416,
-    "occurrences": 2
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 116,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:317-347",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#determineSendingIntervals",
-    "nearest": 273,
     "occurrences": 2
   },
   {

@@ -123,7 +123,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	}
 	defer sub.Close()
 	// The priming report first: Updated receives it too
-	// (client/interaction/subscribe.go:71-72), so the Replace's change
+	// (interaction.SubscribeRequest), so the Replace's change
 	// report is counted after it (issue #589).
 	primed := 0
 	for len(reports) > 0 {

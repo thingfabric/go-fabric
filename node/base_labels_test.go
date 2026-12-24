@@ -23,9 +23,9 @@ import (
 // TestBaseLabelsByDeclaration: FixedLabel and UserLabel, which the Base
 // device type allows on every endpoint (matter.js
 // packages/model/src/standard/elements/base.element.ts:46-47 at effbe2151),
-// declared on an OnOffLight: a controller reads the fixed labels, its
-// UserLabel write reaches the host's OnChanged, and the written list
-// survives the device's restart.
+// declared on an OnOffLight: a controller reads the fixed labels, and its
+// UserLabel write reaches the host's OnChanged. That the list survives a
+// restart is TestBridgedUserLabelPersisted.
 func TestBaseLabelsByDeclaration(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

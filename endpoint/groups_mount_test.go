@@ -251,8 +251,9 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 
 // TestStackClustersMountWhereTheEndpointOptsIn: an endpoint opts into an
 // optional Groups or ScenesManagement (Spec.OptIn) and the assembler mounts
-// the stack's server — where the device type allows the cluster only
-// (matter.js MutableEndpoint.with, MutableEndpoint.ts:95-112).
+// the stack's server, as matter.js's MutableEndpoint.with adds a behavior
+// (`with(this: MutableEndpoint`, MutableEndpoint.ts:95-112). That only a
+// device type which allows the cluster gets it is this module's rule.
 func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 	t.Parallel()
 	mgr, err := groups.NewManager(nopGroupStore{}, nil)
@@ -356,7 +357,8 @@ func (oneFabricGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 // concrete path does, for a server that does not invalidate itself.
 // matter.js runs a wildcard or group invoke per endpoint through the same
 // command as a concrete one (CommandInvokeResponse.ts:330-358), and the
-// invalidation sits in the command (OnOffServer.ts:98-101, :115-122).
+// invalidation sits in the command (`override on()`, OnOffServer.ts:98-101,
+// and `override off()`, OnOffServer.ts:120-123).
 func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 	t.Parallel()
 	for _, wildcard := range []bool{false, true} {

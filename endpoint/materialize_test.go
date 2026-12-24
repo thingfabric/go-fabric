@@ -59,9 +59,7 @@ func (s fakeServer) MatterDescribe() contract.ClusterDescription {
 
 // fakeMomentarySwitchSource implements both
 // [contract.MeasurementSource] (with MomentarySwitch) and
-// the wire.GenericSwitchSource shape, mirroring how a HM Button
-// surfaces in the live model. The struct lives in the test file so
-// it can pretend to be a Button without pulling the model package.
+// the wire.GenericSwitchSource shape, as a host's push button does.
 type fakeMomentarySwitchSource struct {
 	supportsLong bool
 }
@@ -93,7 +91,7 @@ func TestClusterServersMomentarySwitch(t *testing.T) {
 	servers := ClusterServers(ep)
 	// A bridged endpoint's surface: Identify, the inner cluster, the
 	// Descriptor and BridgedDeviceBasicInformation (an unnamed endpoint
-	// serves an empty NodeLabel; it keeps its Descriptor since 2026-10-30).
+	// serves an empty NodeLabel and keeps its Descriptor).
 	if ids := clusterIDsOf(servers); !hasID(ids, 0x003B) || !hasID(ids, 0x001D) || !hasID(ids, 0x0039) {
 		t.Fatalf("ClusterServers() = %#x, want GenericSwitch 0x003B, Descriptor and BridgedDeviceBasicInformation", ids)
 	}
@@ -142,7 +140,7 @@ func TestClusterServersFromMeasurement(t *testing.T) {
 		Measurement: fakeBoolMeasurement{},
 	}
 	servers := ClusterServers(ep)
-	// OccupancySensing cluster ID per Matter Application Cluster Spec 1.5.1.
+	// OccupancySensing's cluster id (Application Cluster Specification § 2.7.3).
 	const wantID datatype.ClusterID = 0x0406
 	if ids := clusterIDsOf(servers); !hasID(ids, wantID) || !hasID(ids, 0x001D) || !hasID(ids, 0x0039) {
 		t.Errorf("ClusterServers() = %#x, want OccupancySensing 0x%04X, Descriptor and BridgedDeviceBasicInformation", ids, wantID)
@@ -167,8 +165,9 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 // `schema.DeviceTypeRevision(0x13)`.
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
-	// matter.js HEAD `bridged-node.element.ts` defaults revision = 3
-	// at Matter 1.5.1. The codegen'd schema lookup must match.
+	// matter.js's BridgedNode has revision 3 (DeviceTypeList default,
+	// bridged-node.element.ts:20 at effbe2151); the generated schema lookup
+	// must match.
 	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
 	if got == 1 {
 		// `deviceTypeRevision` falls back to 1 when the schema entry
@@ -177,15 +176,15 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 		t.Errorf("deviceTypeRevision(0x0013) = 1 (schema fallback); want explicit schema entry")
 	}
 	if got < 3 {
-		t.Errorf("deviceTypeRevision(0x0013) = %d; matter.js HEAD baseline is 3 (Matter 1.5)", got)
+		t.Errorf("deviceTypeRevision(0x0013) = %d; matter.js has 3 (bridged-node.element.ts)", got)
 	}
 }
 
 // TestClusterServersBridgedNodeHostTypeListedOnce verifies that a bridged
 // endpoint whose host device type is BridgedNode itself lists BridgedNode
 // once in its Descriptor's DeviceTypeList — the Descriptor keeps the first
-// entry of a device type (matter.js effbe2151 packages/node/src/behaviors/
-// descriptor/DescriptorServer.ts:104-108).
+// entry of a device type (matter.js DescriptorServer.ts:104-108 at effbe2151,
+// `existingDeviceType.deviceType === newDeviceType.deviceType`).
 func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 	t.Parallel()
 	dt := uint16(matterDeviceTypeBridgedNode)

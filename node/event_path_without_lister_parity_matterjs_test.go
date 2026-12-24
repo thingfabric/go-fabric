@@ -20,9 +20,9 @@ import (
 
 // TestSubscribeToEventsOfAClusterWithoutEventsIsRefused: a subscription
 // whose only path is an event path on a cluster whose server lists no
-// event — GeneralCommissioning's on the root endpoint, which implements no
-// contract.ClusterDescription — selects nothing, whether the path names an
-// event or not, and is refused with INVALID_ACTION; the same path on
+// event — GeneralCommissioning's on the root endpoint, whose
+// contract.ClusterDescription has no Events — selects nothing, whether the
+// path names an event or not, and is refused with INVALID_ACTION; the same path on
 // BasicInformation, which has events, establishes. Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts at effbe2151: a
 // wildcard event registers one path per event of the cluster type
