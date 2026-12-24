@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"strconv"
 	"sync"
@@ -67,14 +68,16 @@ func TestOpenTransportsRetriesATakenPair(t *testing.T) {
 		t.Fatalf("binding on the IPv6 loopback: %v", err)
 	}
 	defer func() { _ = tcpL.Close(); _ = udpL.Close() }()
-	if len(f.asked) != 3 {
-		t.Fatalf("TCP binds %v, want 3 (two taken, one bound)", f.asked)
+	// More than three where the system refuses the port it gave the UDP
+	// socket for TCP, as Windows does in an excluded block.
+	if len(f.asked) < 3 {
+		t.Fatalf("TCP binds %v, want 3 or more (two taken, one bound)", f.asked)
 	}
 	if got, want := tcpL.Addr().Port, udpL.LocalAddr().Port; got != want {
 		t.Fatalf("TCP port %d, UDP port %d", got, want)
 	}
-	if f.asked[2] != "[::1]:"+strconv.Itoa(udpL.LocalAddr().Port) {
-		t.Fatalf("last bind asked for %s", f.asked[2])
+	if last := f.asked[len(f.asked)-1]; last != "[::1]:"+strconv.Itoa(udpL.LocalAddr().Port) {
+		t.Fatalf("last bind asked for %s", last)
 	}
 }
 
@@ -152,17 +155,30 @@ func setRetryAddr(t *testing.T, next func(call int) string) *[]error {
 	return &asked
 }
 
-// freeUDPPort is a port no socket of this test holds on the IPv6
-// loopback.
-func freeUDPPort(t *testing.T) int {
+// freePort is a port that binds for UDP and for TCP on the IPv6 loopback
+// and that no socket of this test holds. Windows may give a UDP socket a port
+// out of a block it refuses for TCP; the next try is then a port of the
+// dynamic range by chance, not the neighbour the system would name.
+func freePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6loopback})
-	if err != nil {
-		t.Fatalf("binding on the IPv6 loopback: %v", err)
+	port := 0
+	var last error
+	for range 50 {
+		u, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv6loopback, Port: port})
+		if err == nil {
+			got := u.LocalAddr().(*net.UDPAddr).Port
+			var l *net.TCPListener
+			l, err = net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv6loopback, Port: got})
+			_ = u.Close()
+			if err == nil {
+				_ = l.Close()
+				return got
+			}
+		}
+		last, port = err, 49152+rand.IntN(65536-49152)
 	}
-	port := l.LocalAddr().(*net.UDPAddr).Port
-	_ = l.Close()
-	return port
+	t.Fatalf("no port of the IPv6 loopback binds for UDP and TCP: %v", last)
+	return 0
 }
 
 // TestOpenTransportsLeavesAnExcludedBlock: when the refusal moves the
@@ -170,7 +186,7 @@ func freeUDPPort(t *testing.T) int {
 // WSAEACCES, #784), the next UDP socket binds the address RetryAddr
 // names and the TCP listener its twin.
 func TestOpenTransportsLeavesAnExcludedBlock(t *testing.T) {
-	port := freeUDPPort(t)
+	port := freePort(t)
 	f := &failingTCPListen{fail: 1, err: syscall.EADDRINUSE}
 	setTCPListen(t, f.listen)
 	asked := setRetryAddr(t, func(int) string { return "[::1]:" + strconv.Itoa(port) })
@@ -203,7 +219,7 @@ func TestOpenTransportsCountsATakenRetryPort(t *testing.T) {
 	heldAddr := held.LocalAddr().String()
 
 	t.Run("taken once", func(t *testing.T) {
-		port := freeUDPPort(t)
+		port := freePort(t)
 		f := &failingTCPListen{fail: 1, err: syscall.EADDRINUSE}
 		setTCPListen(t, f.listen)
 		asked := setRetryAddr(t, func(call int) string {

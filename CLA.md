@@ -50,7 +50,7 @@ contribution and every later one.
 8. **Notification.** You will tell the Owner if any representation above
    becomes inaccurate.
 
-Sections 2 to 4, 7 and 8 follow the Individual Contributor License
+Sections 1 to 4, 7 and 8 follow the Individual Contributor License
 Agreement of the Apache Software Foundation.
 
 How to agree: include the line `I have read and agree to CLA.md` in your

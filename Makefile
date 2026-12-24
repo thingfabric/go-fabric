@@ -6,7 +6,7 @@ GOFUMPT         ?= gofumpt
 GOLANGCI_LINT   ?= golangci-lint
 # The linter's wall-clock budget: a guard bundle beside it on the same
 # machine has taken a cold run past five minutes.
-GOLANGCI_TIMEOUT ?= 15m
+GOLANGCI_TIMEOUT ?= 25m
 GOVULNCHECK     ?= govulncheck
 MATTERJS_DIR    ?= ../matter.js
 MATTERJS_REF    ?= HEAD
