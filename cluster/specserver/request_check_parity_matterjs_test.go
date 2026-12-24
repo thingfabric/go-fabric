@@ -71,8 +71,8 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	}
 	// DoorLock, a command without configuration: the schema holds it, a
 	// SigningKey of 31 bytes against "32" is CONSTRAINT_ERROR (matter.js
-	// exempts single commands and fields only, DoorLockServer.ts:1498-1528
-	// at effbe2151).
+	// exempts single commands and fields only, by onValidationError and
+	// constraint = false, DoorLockServer.ts:1498-1526 at effbe2151).
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetAliroReaderConfig, lockdef.SetAliroReaderConfigRequest{
 		SigningKey: make([]byte, 31), VerificationKey: make([]byte, 65), GroupIdentifier: make([]byte, 16),
 	}); status(err) != contract.StatusConstraintError {
@@ -177,9 +177,9 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 		{"SetWeekDaySchedule StartHour 24", lockdef.CmdSetWeekDaySchedule, weekDayRequest(func(r *lockdef.SetWeekDayScheduleRequest) {
 			r.StartHour = 24
 		})},
-		// A mandatory field missing (conformance;
-		// packages/node/src/behavior/state/validation/ValueValidator.ts:146,
-		// read by 6a's reference read, not re-read).
+		// A mandatory field missing: a ConformanceError of the model
+		// validator (requireValue, conformance-compiler.ts:716-720 at
+		// effbe2151).
 		{"SetWeekDaySchedule without EndMinute", lockdef.CmdSetWeekDaySchedule, rawRequest(func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.StartStruct(tag)
 			spec.PutUint[uint8](enc, tlv.ContextTag(0), 1)

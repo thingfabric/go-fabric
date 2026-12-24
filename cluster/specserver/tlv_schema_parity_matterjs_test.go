@@ -12,8 +12,9 @@ import (
 )
 
 // nullableCluster carries the nullable values of
-// packages/types/test/tlv/TlvNullableTest.ts:101-153 and
-// TlvOfModelTest.ts:256-266 at effbe2151.
+// packages/types/test/tlv/TlvNullableTest.ts:101-156 and
+// ("keeps the bound of a nullable type that states one",
+// TlvOfModelTest.ts:256-268) at effbe2151.
 var nullableCluster = func() *spec.Cluster {
 	x := spec.Quality{Nullable: true}
 	map8 := &spec.Bitmap{Name: "Map8", Bits: 8, Members: []spec.BitmapMember{{Name: "Lsb", Bit: 0, Width: 1}, {Name: "Msb", Bit: 7, Width: 1}}}
@@ -33,11 +34,11 @@ var nullableCluster = func() *spec.Cluster {
 }()
 
 // TestTlvNullableParityMatterJS mirrors
-// packages/types/test/tlv/TlvNullableTest.ts:101-153 at effbe2151: a
+// packages/types/test/tlv/TlvNullableTest.ts:101-156 at effbe2151: a
 // nullable integer reserves the sentinel of its type whatever its bound
 // (the maximum of uint64, the minimum of int64), a bounded one admits the
 // extremes it states, and a nullable bitmap reserves its most-significant
-// bit (§ 7.19.1.2) — map8 bit 7, map16 bit 15. TlvOfModelTest.ts:256-266
+// bit (§ 7.19.1.2) — map8 bit 7, map16 bit 15. TlvOfModelTest.ts:256-268
 // ("keeps the bound of a nullable type that states one") is the bounded
 // int64 row.
 func TestTlvNullableParityMatterJS(t *testing.T) {
@@ -70,8 +71,9 @@ func TestTlvNullableParityMatterJS(t *testing.T) {
 			}
 		})
 	}
-	// TlvOfModelTest.ts:173-175 ("admits the widest value the bound
-	// states"): a uint64 admits 2^64 - 2 against its 0..2^64-2 bound.
+	// "admits the widest value the bound states" (TlvOfModelTest.ts:173-175):
+	// a uint64 admits 2^64 - 2. matter.js's attribute states the bound 0 to
+	// 2^64 - 2; Big states none, as spec.Bound holds an int64.
 	if _, err := inst.CheckValue(6, uint64(math.MaxUint64-1), nil); err != nil {
 		t.Errorf("CheckValue(Big, 2^64-2) = %v, want admitted", err)
 	}

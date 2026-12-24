@@ -138,7 +138,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:99-114: "max MaxVal".
+	// "max with reference" (state/validation/constraintTest.ts:99-111): "max MaxVal".
 	t.Run("max with reference", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "max maxVal", Max: &spec.Bound{Ref: "maxVal"}}
@@ -150,7 +150,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:182-197: "0 to NumberOfPositions-1".
+	// "range with expression" (state/validation/constraintTest.ts:182-194): "0 to NumberOfPositions-1".
 	t.Run("range with expression", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: plus("numberOfPositions", -1)}}
@@ -160,7 +160,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:198-262: "Limits.HoldTimeMin to Limits.HoldTimeMax", the dotted
+	// state/validation/constraintTest.ts:198-259: "Limits.HoldTimeMin to Limits.HoldTimeMax", the dotted
 	// reference the generator keeps as a qualified Ref.
 	t.Run("range with dot-qualified reference", func(t *testing.T) {
 		t.Parallel()

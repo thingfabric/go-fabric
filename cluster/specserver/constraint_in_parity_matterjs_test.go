@@ -104,11 +104,10 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 // TestConstraintInStartUpAndSetParityMatterJS: an "in" constraint holds
 // the initial state — judged after every initial value is applied, so the
 // id order of the two attributes does not matter — and a host Set, judged
-// against the state with the change applied. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:60-63 (the
-// whole state validated after the initializer) and
-// packages/node/src/behavior/state/managed/values/StructManager.ts:273-287
-// (an assigned property validated against its siblings).
+// against the state with the change applied. Mirrors matter.js, which
+// validates the whole state after the initializer (finalizeState,
+// ServerBehaviorBacking.ts:50-68 at effbe2151) and an assigned property
+// against its siblings (acceptInvalid, StructManager.ts:278-298).
 func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 	t.Parallel()
 	type startUp struct {

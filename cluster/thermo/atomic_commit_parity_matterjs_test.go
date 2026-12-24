@@ -3,12 +3,14 @@
 
 // A port of the "CommitWrite of more than one attribute (§7.15.6.4.2)"
 // cases of matter.js packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts
-// at effbe2151 (:416-540), on a thermostat serving Presets and Schedules
+// at effbe2151 (:416-542), on a thermostat serving Presets and Schedules
 // (createPresetsAndSchedulesNode, :184-214).
 //
 // matter.js stages each value through AtomicWriteHandler.writeAttribute
-// (stageAs, AtomicWriteHandlerTest.ts:96-103), which checks a Schedules value
-// no further than its schema at commit; the port stages Presets and a valid
+// (stageAs, AtomicWriteHandlerTest.ts:96-103), which runs the server's own
+// check of a Schedules value (schedules$AtomicChanging) but not the
+// schema's, so a TransitionTime of 1440 is refused at the commit only
+// (AtomicWriteHandlerTest.ts:525-534); the port stages Presets and a valid
 // Schedules list through the server's write (MatterWrite, the peer's context)
 // and the one value the write would refuse — a TransitionTime of 1440 — on
 // the atomic-write state directly, which is why the port runs in the package.
@@ -78,8 +80,8 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 }
 
 // peerContext is the request context of node 1 on fabric 1 with every
-// privilege, invoking on endpoint 1 — matter.js invokeAs
-// (AtomicWriteHandlerTest.ts:114-129).
+// privilege, invoking on endpoint 1 — matter.js's invokeAs, which holds
+// Manage (AtomicWriteHandlerTest.ts:114-129).
 func peerContext() context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {

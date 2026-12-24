@@ -35,7 +35,7 @@ import (
 // widgetFlags is WidgetStruct's map8 Flags (ValuePatcherTest.ts:51-58).
 type widgetFlags uint8
 
-// widget is WidgetStruct (ValuePatcherTest.ts:43-68).
+// widget is WidgetStruct (ValuePatcherTest.ts:40-70).
 type widget struct {
 	Id       *uint16 //nolint:revive // the field name the definition states ("Id")
 	Extra    *uint16
