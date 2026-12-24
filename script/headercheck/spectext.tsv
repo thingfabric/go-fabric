@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	d9867db399c4	0
+CHANGELOG.md	e321ca6fa8b6	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -98,7 +98,7 @@ ble/bluez/cmd/reference-controller/main.go	d04ab48fc01a	0
 ble/bluez/constructor_ctx_linux_test.go	76a084489bd7	0
 ble/bluez/doc.go	81c88cbea3bb	0
 ble/bluez/fakebus_linux_test.go	4143948fc503	0
-ble/bluez/go.mod	b88877b9ec9b	0
+ble/bluez/go.mod	7bdc4a947e2d	0
 ble/bluez/peripheral_adapter_linux_test.go	227ccbebf3f2	0
 ble/bluez/peripheral_linux.go	6716b96e27d7	0
 ble/bluez/peripheral_linux_test.go	56057abe5107	0
@@ -133,7 +133,7 @@ ble/esphome/esphometest/esphometest_internal_test.go	0a101bbb32ed	0
 ble/esphome/esphometest/mdns.go	292fcd5dea93	0
 ble/esphome/export_test.go	151eea9de591	0
 ble/esphome/gatt.go	2e57adc372cf	0
-ble/esphome/go.mod	60234af96d1e	0
+ble/esphome/go.mod	70ed029f1efe	0
 ble/esphome/header_bytes_ext_test.go	4e8b40e3aa12	0
 ble/esphome/internal/wire/fieldnumber_a8_test.go	956110029998	0
 ble/esphome/internal/wire/frame.go	e2a84c82ef96	0
@@ -4104,7 +4104,7 @@ endpoint/write_unchanged_parity_matterjs_test.go	0cdc187c1fdd	0
 endpoint/write_verdict_table_test.go	e01fd939b342	0
 endpoint/written_fabric_test.go	18d0e204eea6	0
 endpoint/zero_subject_test.go	e93181c3799b	0
-examples/ble-wifi-light/go.mod	82ed0d455512	0
+examples/ble-wifi-light/go.mod	5352ad4d27e5	0
 examples/ble-wifi-light/main.go	1ece6f6ff76e	0
 examples/ble-wifi-light/main_test.go	570da9843da8	0
 examples/host-view/main.go	0b5f463014a2	0
@@ -6237,7 +6237,7 @@ wifi/wpasupplicant/doc.go	55f3af082da1	0
 wifi/wpasupplicant/driver.go	7637add98cc9	0
 wifi/wpasupplicant/driver_test.go	6e518126b7f4	0
 wifi/wpasupplicant/fakebus_test.go	1dfd044aee6c	0
-wifi/wpasupplicant/go.mod	001023549f5a	0
+wifi/wpasupplicant/go.mod	30c7b99c2dd1	0
 wifi/wpasupplicant/live_linux_test.go	3b2484807f0a	0
 wifi/wpasupplicant/new_linux.go	4cc4f02de305	0
 wifi/wpasupplicant/new_other.go	c47535a24b5b	0
