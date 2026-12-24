@@ -57,7 +57,7 @@ func (e *energyEvents) ids() []datatype.EventID {
 	return out
 }
 
-// demHost is an DemManager that counts the hooks and fails on request.
+// demHost is a DemManager that counts the hooks and fails on request.
 type demHost struct {
 	energy.NopDemManager
 	mu       sync.Mutex
@@ -131,8 +131,8 @@ func demInvoke(srv contract.ClusterServer, cmd datatype.CommandID, fields any) e
 }
 
 // The PowerAdjustment trigger's capability (connectedhomeip
-// examples/energy-management/energy-management-triggers/
-// DEMTestEventTriggers.cpp:137-155): 5 kW to 30 kW for 10 s to 60 s.
+// SetTestEventTrigger_PowerAdjustment, DEMTestEventTriggers.cpp:137-155):
+// 5 kW to 30 kW for 10 s to 60 s.
 func triggerCapability() *dem.PowerAdjustCapabilityStruct {
 	return &dem.PowerAdjustCapabilityStruct{
 		PowerAdjustCapability: spec.ValueOf([]dem.PowerAdjustStruct{{MinPower: 5000000, MaxPower: 30000000, MinDuration: 10, MaxDuration: 60}}),
@@ -170,9 +170,11 @@ func triggerForecast(now uint32) *dem.ForecastStruct {
 const demPFRSet = dem.FeaturePowerAdjustment | dem.FeaturePowerForecastReporting | dem.FeatureStartTimeAdjustment |
 	dem.FeaturePausable | dem.FeatureForecastAdjustment | dem.FeatureConstraintBasedAdjustment
 
-// TestDEMPowerAdjustLifecycle follows chip's PowerAdjustRequest
-// (DeviceEnergyManagementCluster.cpp:336-391,
-// DeviceEnergyManagementDelegateImpl.cpp:100-241): no capability or out of
+// TestDEMPowerAdjustLifecycle follows connectedhomeip's
+// HandlePowerAdjustRequest and HandleCancelPowerAdjustRequest
+// (DeviceEnergyManagementCluster.cpp:336-426) with the delegate's
+// PowerAdjustRequest, its timer and CancelPowerAdjustRequest
+// (DeviceEnergyManagementDelegateImpl.cpp:100-298): no capability or out of
 // range is CONSTRAINT_ERROR; a request starts the adjustment with
 // PowerAdjustStart once, a second one restarts the timer without another; the
 // timer ends it with PowerAdjustEnd NormalCompletion; a cancel ends it with
@@ -349,8 +351,9 @@ func TestDEMStartTimeAndCancel(t *testing.T) {
 	srv, _ := newDEM(t, demPFRSet, &demHost{})
 	now := demEpoch(time.Now())
 	f := triggerForecast(now)
-	// The StartTimeAdjustment trigger's times (DEMTestEventTriggers.cpp:
-	// 179-208).
+	// The StartTimeAdjustment trigger's times
+	// (SetTestEventTrigger_StartTimeAdjustment,
+	// DEMTestEventTriggers.cpp:179-208).
 	earliest, latest := spec.ValueOf(now-60), now*3+60
 	f.StartTime, f.EarliestStartTime, f.EndTime, f.LatestEndTime = now, &earliest, now*3, &latest
 	if err := srv.SetForecast(context.Background(), f); err != nil {
@@ -383,8 +386,9 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	srv, _ := newDEM(t, demPFRSet, host)
 	now := demEpoch(time.Now())
 	f := triggerForecast(now)
-	// The ForecastAdjustment trigger's slot 0 (DEMTestEventTriggers.cpp:
-	// 261-275).
+	// The ForecastAdjustment trigger's slot 0
+	// (SetTestEventTrigger_ForecastAdjustment,
+	// DEMTestEventTriggers.cpp:261-275).
 	minPA, maxPA, minDA, maxDA := int64(20), int64(2000), uint32(120), uint32(240)
 	f.Slots[0].MinPowerAdjustment, f.Slots[0].MaxPowerAdjustment = &minPA, &maxPA
 	f.Slots[0].MinDurationAdjustment, f.Slots[0].MaxDurationAdjustment = &minDA, &maxDA

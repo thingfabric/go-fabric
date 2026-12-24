@@ -82,7 +82,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	}
 }
 
-// TestMoveToTakesTheGeneratedRequest pins the shape the bridge now hands
+// TestMoveToTakesTheGeneratedRequest pins the shape the bridge hands
 // over: MoveTo decodes through the generated definition.
 func TestMoveToTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()

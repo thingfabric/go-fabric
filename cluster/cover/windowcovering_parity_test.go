@@ -24,8 +24,8 @@ import (
 // Bit positions come from the ConfigStatusBitmap datatype in
 // packages/model/src/standard/elements/window-covering-cluster.element.ts:109-116:
 // Operational constraint "0", OnlineReserved "1", LiftMovementReversed "2",
-// LiftPositionAware "3". Bits are sparse-by-name here, so they are read
-// from the element file rather than counted from the field order.
+// LiftPositionAware "3". The bits are read from each field's constraint,
+// not counted from the field order.
 func TestParity_WindowCovering_ConfigStatus_Bitmap(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(cover.New(cover.Config{

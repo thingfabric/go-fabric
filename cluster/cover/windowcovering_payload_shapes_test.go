@@ -81,8 +81,8 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 	cases := map[string]any{
 		"nil typed pointer": (*wcdef.GoToLiftPercentageRequest)(nil),
 		"the Tilt request":  wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 5000},
-		// The tag map, the "percent" map and the bare value are no
-		// longer read: the generated request is the one shape.
+		// The tag map, the "percent" map and the bare value are not
+		// read: the generated request is the one shape.
 		"tag map":         map[uint8]any{0: uint64(5000)},
 		"string map":      map[string]any{"percent": uint16(5000)},
 		"bare uint16":     uint16(5000),
@@ -174,9 +174,8 @@ func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 
 // TestWindowCoveringReadsEveryAdvertisedAttribute walks the description's Attributes
 // and requires MatterRead to answer each one. A server that lists an
-// attribute it cannot read answers UnsupportedAttribute on a wildcard
-// read, which Apple Home and chip-tool both treat as a conformance
-// failure.
+// attribute it cannot read answers FAILURE on a concrete read and leaves
+// the attribute out of a wildcard read, while AttributeList names it.
 func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
@@ -186,8 +185,8 @@ func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 		}
 	}
 	// An attribute this profile does not carry stays unsupported: tilt
-	// needs the TL feature (window-covering-cluster.element.ts:96-99).
-	// CurrentPositionTiltPercent100ths, id 0xf.
+	// needs the TL and PA_TL features (CurrentPositionTiltPercent100ths,
+	// id 0xf, window-covering-cluster.element.ts:74-77).
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
 		t.Error("CurrentPositionTiltPercent100ths answered on a lift-only server")
 	}
@@ -196,9 +195,9 @@ func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 // TestWindowCoveringDeprecatedLiftPercentageTracksPercent100ths pins the
 // scaling of the deprecated uint8 CurrentPositionLiftPercentage (id 0x8)
 // against the percent100ths attribute (id 0xe,
-// window-covering-cluster.element.ts:71). A Matter 1.0 controller reads
-// only the former, so a wrong divisor shows it a blind at the wrong
-// height with nothing else disagreeing.
+// window-covering-cluster.element.ts:71). A wrong divisor shows a
+// controller that reads only the former a blind at the wrong height with
+// nothing else disagreeing.
 func TestWindowCoveringDeprecatedLiftPercentageTracksPercent100ths(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()

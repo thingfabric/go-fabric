@@ -37,9 +37,9 @@ func read(t *testing.T, srv interface {
 	return v
 }
 
-// The PriceUpdate trigger's price (connectedhomeip examples/
-// energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp:
-// 34-76): 15.916 p/kWh, level 3, "Medium", ExVAT and VAT components.
+// The PriceUpdate trigger's price (connectedhomeip
+// SetTestEventTrigger_PriceUpdate, CommodityPriceEventTriggers.cpp:34-76):
+// 15.916 p/kWh, level 3, "Medium", ExVAT and VAT components.
 func triggerPrice(start uint32) cp.CommodityPriceStruct {
 	amount := int64(15916)
 	return cp.CommodityPriceStruct{
@@ -334,8 +334,9 @@ func tariffComponent(id uint32, price int64, level int16, threshold spec.Nullabl
 }
 
 // sample2 is the app's second preset (CommodityTariffSamples.h:211-352,
-// :396-414): seven 4-hour day entries on every day, three components with
-// thresholds under BlockMode Combined, three periods.
+// :396-414): six 4-hour day entries and a seventh of one hour at minute
+// 1440 on every day, three components with thresholds under BlockMode
+// Combined, three periods.
 func sample2() energy.Tariff {
 	entry := func(id uint32, start, duration uint16) ct.DayEntryStruct {
 		return ct.DayEntryStruct{DayEntryId: id, StartTime: start, Duration: &duration, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
