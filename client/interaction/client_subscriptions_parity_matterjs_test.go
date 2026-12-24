@@ -4,8 +4,9 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/subscription/ClientSubscriptionsTest.ts at
-// 862ad75f: the controller's subscription liveness timer and the
-// report-started observer.
+// effbe2151: the controller's subscription liveness timer and the
+// report-started observer. The two cases that step the wall clock are not
+// ported.
 //
 // matter.js drives ClientSubscriptions with a fake PeerSubscription and
 // emits reportStarted by hand; the Go registry has one ReportStarted
@@ -31,7 +32,8 @@ func TestClientSubscriptionsResetTimer(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// The Go subscription's timeout is derived from the granted max
-			// interval (PeerSubscription.ts:38-40), not set directly: the
+			// interval (Seconds(maxInterval) + 2 × maxPeerResponseTime,
+			// PeerSubscription.ts:43-45), not set directly: the
 			// timer is armed for exactly that timeout (timeoutAt = now +
 			// timeout, ClientSubscriptionsTest.ts:51) and expires at the
 			// instant it is reached (:53-55).
@@ -129,8 +131,8 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// Go has one callback, not a list of observers: the report is read
-			// to its end although it panics (ClientSubscriptionsTest.ts:162 at
-			// effbe2151).
+			// to its end although it panics ("contains an observer that throws",
+			// ClientSubscriptionsTest.ts:151-165 at effbe2151).
 			s := newScripted(t)
 			reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(context.Context, *exchange.Session) {
 				panic("observer is broken")

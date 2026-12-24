@@ -5,8 +5,10 @@ package exchange_test
 
 // A port of matter.js
 // packages/protocol/test/securechannel/SecureChannelMessengerTest.ts at
-// effbe2151: the status report that must not be reliable — CloseSession —
-// as the controller's exchange manager sends it.
+// effbe2151, describe "status reports that must not be reliable":
+// CloseSession as the controller's exchange manager sends it. The R flag of
+// Busy is checked where the manager answers a refused Sigma1 (expectBusy,
+// unsecured_bounds_test.go); the "decode" cases are not ported.
 
 import (
 	"bytes"

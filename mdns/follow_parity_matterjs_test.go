@@ -23,6 +23,12 @@ import (
 // is ended after its first announcement (ServiceConnected), as the matter.js
 // fixture registers without a schedule, so only the change publications
 // are on the wire.
+//
+// Not ported: "reads the details again after a change, also shortly after a
+// read reported none", "keeps the interface check working when a generator
+// throws after a change", "publishes on every interface when the host name
+// changes" and "sends nothing when the server closes while it handles a
+// change". The two cases of the periodic check are this module's own.
 
 // newChangeFixture is the beforeEach: eth0 (1) with 10.0.0.2 and
 // 2001:db8:1::10, one operational service announced.
@@ -40,7 +46,7 @@ func newChangeFixture(t *testing.T, links map[int][]string) (*Responder, *fakeWi
 	return r, w, clk
 }
 
-// addressRecords is the test's addressRecords: "interface value ttl" of
+// sentAddresses is the test's addressRecords: "interface value ttl" of
 // every address record sent, in order.
 func sentAddresses(sent []sentPacket) []string {
 	var out []string

@@ -128,13 +128,14 @@ func TestSubscribe(t *testing.T) {
 	})
 }
 
-// TestSubscriptionLiveness: the registry's one timer runs for the earliest
-// deadline, the maximum interval plus twice the maximum peer response time
-// of a 10 s processing time (PeerSubscription.ts:43-45,
-// ClientInteraction.ts:1127); a subscription past it closes
-// (ClientSubscriptions.ts:224-277, PeerSubscription.ts:47-58); CloseForPeer
-// closes the peer's subscriptions (ClientSubscriptions.ts:160-171 at
-// effbe2151); Close closes everything (ClientSubscriptions.ts:200-222).
+// TestSubscriptionLiveness: each subscription is due after the maximum
+// interval plus twice the maximum peer response time of a 10 s processing
+// time (timeout, PeerSubscription.ts:43-45; maxPeerResponseTime,
+// ClientInteraction.ts:1127); one past that closes (timedOut,
+// PeerSubscription.ts:47-58), by a timer of its own where matter.js runs one
+// for all (ClientSubscriptions.ts:224-277). CloseForPeer closes the peer's
+// subscriptions (closeForPeer, ClientSubscriptions.ts:160-171 at effbe2151);
+// Close closes everything (close, ClientSubscriptions.ts:200-222).
 func TestSubscriptionLiveness(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -206,9 +207,12 @@ func TestSubscribeReplaces(t *testing.T) {
 	})
 }
 
-// TestSubscribeRefused: the requests matter.js refuses
-// (ClientInteraction.ts:1024-1032, :1063-1069, Subscribe.ts:46-60) and a
-// registry-less interaction.
+// TestSubscribeRefused: a request without paths is refused
+// (`subscriptionPathsCount`, ClientInteraction.ts:1024-1027), and so are a
+// maximum interval below the floor (`maxIntervalCeiling`,
+// ClientInteraction.ts:1063-1069), an interval out of range
+// (Subscribe.ts:46-60), a peer without a fabric (`peerAddress` undefined,
+// ClientInteraction.ts:1039-1042) and an interaction without a registry.
 func TestSubscribeRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -294,9 +298,8 @@ func (h closeOnSubscribed) WithGroup(string) slog.Handler      { return h }
 
 // TestSubscribeClosedBeforeReturnLeavesNothingActive: a plain
 // subscription closed after it was registered by (peer, id) and before
-// Subscribe returned is not left in the active set (the active set was
-// joined in a second step, after the Close had deleted the
-// subscription).
+// Subscribe returned is not left in the active set. A subscription that
+// joined the set in a second step, after the Close removed it, would be.
 func TestSubscribeClosedBeforeReturnLeavesNothingActive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

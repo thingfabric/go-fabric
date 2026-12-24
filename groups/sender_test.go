@@ -150,7 +150,8 @@ func TestSenderKeySelection(t *testing.T) {
 	}
 	m.clock = clocktest.New(now)
 
-	// Without a transport there is no interface (GroupSession.ts:144-148);
+	// Without a transport there is no interface (operationalInterface,
+	// GroupSession.ts:187-191);
 	// without a counter store nothing can be numbered.
 	m.SetTransport(nil)
 	if _, err := m.Sender(ctx, 1, 257); !errors.Is(err, ErrNoInterface) {
@@ -234,7 +235,7 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 	var ran int
 	for _, f := range fixtures {
 		if !f.Privacy {
-			continue // a Sender always sets the P flag (GroupSession.ts:173-179)
+			continue // a Sender always sets the P flag (usePrivacy, GroupSession.ts:220-222)
 		}
 		ran++
 		// The node id is read from the manager's fabric (Sender.liveNodeID).

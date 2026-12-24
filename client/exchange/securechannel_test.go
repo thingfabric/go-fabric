@@ -62,7 +62,7 @@ func TestPeerCloseSession(t *testing.T) {
 // Secure Channel message are acknowledged and leave the session alone; a
 // standalone ack without R opens nothing (SecureChannelProtocol.ts:36-52,
 // :69-77; ExchangeManager.ts:462-470); another protocol's message is
-// acknowledged (:490-500).
+// acknowledged when it asks for it (ExchangeManager.ts:490-500).
 func TestPeerSecureChannelOthers(t *testing.T) {
 	t.Parallel()
 	m, conn, _ := newTestManager(t, Config{})
@@ -76,7 +76,8 @@ func TestPeerSecureChannelOthers(t *testing.T) {
 		{"busy status", peerOpens(0x5001, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true), statusBody(8, 4), true},
 		{"short status", peerOpens(0x5002, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true), []byte{1}, true},
 		{"sigma1", peerOpens(0x5003, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), true), nil, true},
-		// A standalone ack never takes an ack, R or not (MessageExchange.ts:519-522).
+		// A standalone ack never takes an ack, R or not (isStandaloneAck,
+		// MessageExchange.ts:562-565).
 		{"ack with R", peerOpens(0x5004, mrp.SecureChannelProtocolID, uint8(mrp.StandaloneAckOpcode), true), nil, false},
 		{"bare ack", peerOpens(0x5005, mrp.SecureChannelProtocolID, uint8(mrp.StandaloneAckOpcode), false), nil, false},
 		{"im report", peerOpens(0x5006, im.InteractionModelProtocolID, im.OpcodeReportData, true), nil, true},

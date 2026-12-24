@@ -23,9 +23,7 @@ import (
 // address is IPv6 link-local (routerLL) and never answers; the node itself
 // answers at its ULA, the operational address addr1, under its own host
 // (node1234.local). The cases measure on the fake clock when Sigma1 goes
-// to the ULA and in which order the attempts start. The cases that assert
-// the behaviour the issue asks for are skipped until it is fixed; each was
-// run without its skip and failed as its skip message says.
+// to the ULA and in which order the attempts start.
 
 // The TXT records of issue 507: the router's answer and the node's own.
 var (
@@ -130,9 +128,8 @@ const i507Step = 250 * time.Millisecond
 // Advance over the step fires a timer at, say, 100 ms and moves on to the
 // step's end while the woken goroutine still runs, so a goroutine that
 // reads Now and then arms its next timer arms it against the later
-// reading — the deadline slips by the rest of the step, a scheduler race
-// that made TestPeerConnectionBusyParity's retry after a Busy arrive a
-// step late under -race (issue 680).
+// reading — the deadline slips by the rest of the step, and a retry after
+// a Busy arrives a step late (issue 680).
 func (r *rig507) advance(d time.Duration) {
 	r.t.Helper()
 	for d > 0 {
@@ -294,11 +291,12 @@ func (r *rig507) waitAddrs(n int, host string) {
 // carries only the router's target. With the proven host known, the
 // operational address is queued as fallback and ranked first; the
 // router's link-local address follows DelayBeforeNextAddress later
-// (BD-Matter-ProvenOperationalHost). Without a proven host the fallback is
-// not queued — discovery has an address and no proven host is absent —
-// and the ULA is never attempted: the attempt at the link-local address
-// never ends on its own. The case asserts what the issue asks for: the
-// ULA's first Sigma1 within DelayBeforeNextAddress of the start.
+// (BD-Matter-ProvenOperationalHost). Without a proven host the operational
+// address is anchored (anchorLocked), queued and ranked first although
+// discovery has an address. The case asserts the ULA's first Sigma1 within
+// DelayBeforeNextAddress of the start in both; queued only when discovery
+// has no address, the ULA would never be attempted, for the attempt at the
+// link-local address does not end on its own.
 func TestIssue507_RouterOnlyAtStart(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, host string }{{"proven host", i507Host}, {"host never learned", ""}} {
@@ -326,16 +324,14 @@ func TestIssue507_RouterOnlyAtStart(t *testing.T) {
 
 // TestIssue507_ProvenHostWithdrawnWhileAttempting: the ULA's attempt is in
 // flight when discovery stops carrying the node's host and carries the
-// router's. deleteAddressLocked keeps the operational address's attempt as
-// fallback only while it is the only attempt; with another attempt in
-// flight — the node's second address, or the router's link-local address
-// started before the node's host went — the ULA's attempt is aborted
-// ("aborting attempt because address is expired"), and
-// maybeAttemptFallbackLocked does not queue it again while the router's
-// address is pending or attempted. The ULA is next tried when the node's
-// host is advertised again. The case asserts what the issue asks for: an
-// attempt at the ULA in flight within DelayBeforeNextAddress of the flip,
-// with the proven host known or not.
+// router's, and another attempt is in flight too — at the node's second
+// address, or at the router's link-local address started before the node's
+// host went. The ULA is retained and its attempt goes on (retainLocked,
+// BD-Matter-ProvenAddressRetention), where matter.js keeps the operational
+// address's attempt only while no other remains (`remainingNonOperational`,
+// PeerConnection.ts:435-439). The case asserts an attempt at the ULA in
+// flight within DelayBeforeNextAddress of the flip, with the proven host
+// known or not.
 func TestIssue507_ProvenHostWithdrawnWhileAttempting(t *testing.T) {
 	t.Parallel()
 	type variant struct {
@@ -393,9 +389,7 @@ func TestIssue507_ProvenHostWithdrawnWhileAttempting(t *testing.T) {
 // passed. Without a proven host the operational address is retained the
 // same way (retainLocked), so the fallback retirement passes it by, and the
 // router's address — the first discovered beside the anchor — starts at
-// the flip, without the stagger (anchorBesideLocked). Before
-// the fix whether retireStaleFallback aborted it there depended on the
-// order its goroutine and the process's loop saw the change in;
+// the flip, without the stagger (anchorBesideLocked).
 // TestIssue507_FallbackRetiredWithoutRetention pins matter.js's retirement.
 func TestIssue507_OnlyAttemptSurvivesTheFlip(t *testing.T) {
 	t.Parallel()
@@ -440,11 +434,12 @@ func TestIssue507_OnlyAttemptSurvivesTheFlip(t *testing.T) {
 // TestIssue507_BusyNodeAcrossFlips: the node answers the ULA's Sigma1
 // with Busy and the largest delay (65535 ms); the attempt waits it plus
 // the jitter of DelayAfterNetworkError (the harness's rand is 0.5:
-// 65.535 s + 7.5 s). A flip to the router's target, its link-local attempt
-// already started, aborts the attempt and cancels its wait; when the
-// node's host is advertised again the ULA is attempted at once — a fresh
-// Sigma1 before the Busy delay passed. The case asserts what the issue
-// asks for: no fresh Sigma1 to the node before its Busy delay passed.
+// 65.535 s + 7.5 s). The Busy came from the proven address, so it holds
+// the peer (BD-Matter-PeerBusyDeadline) through a flip to the router's
+// target, its link-local attempt already started, and back to the node's
+// host. The case asserts that no fresh Sigma1 goes to the node inside that
+// wait; a wait that ended with its attempt, or an address attempted anew
+// when it is advertised again, would send one.
 func TestIssue507_BusyNodeAcrossFlips(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

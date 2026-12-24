@@ -201,9 +201,11 @@ func TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache(t *testing.T) {
 	}
 	// The invalid instance waits for a valid TXT with one Service and one
 	// observer. matter.js's search re-runs #onDiscovered over every discovered
-	// name (CommissionableMdnsScanner.ts:173-175) and opens a further pair each
-	// time (:344-376), which it never releases — by_design
-	// BD-Matter-ScannerPendingObserverOnce guards that here.
+	// name (CommissionableMdnsScanner.ts:172-174) and opens a further
+	// IpService and pendingObserver each time
+	// (CommissionableMdnsScanner.ts:347-375). Once the TXT is valid it keeps
+	// the last pair and never releases the others — by_design
+	// BD-Matter-ScannerPendingObserverOnce.
 	if got := pendingCount(t, s); got != 1 {
 		t.Errorf("pending = %d, want 1", got)
 	}

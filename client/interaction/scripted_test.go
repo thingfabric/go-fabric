@@ -420,8 +420,9 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 }
 
 // TestReadEvents: Read sends the event paths, the event filters and the
-// DataVersionFilters, unfiltered when asked (Read.ts:40, :171-176), and
-// decodes the event reports (InputChunk.ts:417-498).
+// DataVersionFilters (Read.ts:79-89), not fabric-filtered when asked
+// (`fabricFilter`, Read.ts:40), and decodes the event reports
+// (InputChunk.ts:417-498).
 func TestReadEvents(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

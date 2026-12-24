@@ -220,8 +220,7 @@ func decodeReport(t *testing.T, b []byte) im.ReportData {
 // decodeInvokeResponse decodes an InvokeResponse as a client does: the
 // response's fields as a node tree. wire.CommandFieldsReader is the
 // server's request reader; it refuses a response command's fields
-// (AddGroupResponse) with INVALID_COMMAND, which fails the response
-// (R2-C2-wire-0551).
+// (AddGroupResponse) with INVALID_COMMAND, which fails the response.
 func decodeInvokeResponse(t *testing.T, b []byte) im.InvokeResponse {
 	t.Helper()
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
@@ -685,9 +684,9 @@ func TestServeInvokeLargeResponse(t *testing.T) {
 }
 
 // TestServeTimed: a TimedRequest is answered Success and the write or
-// invoke it announces runs timed; anything else after it is
-// InvalidAction; a window that closes without a request ends the
-// exchange.
+// invoke it announces runs timed; another message after it is
+// InvalidAction, a request that is not marked timed TimedRequestMismatch; a
+// window that closes without a request ends the exchange.
 func TestServeTimed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -814,7 +813,7 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 // that is not CASE — a commissionee's PASE session carries no fabric, and
 // a session that names no peer node has no subject — is answered
 // UnsupportedAccess before anything is dispatched, whatever the
-// dispatcher's ACL would say (W5 B7 L3).
+// dispatcher's ACL would say.
 func TestServeRefusesANonCASESession(t *testing.T) {
 	t.Parallel()
 	for _, sess := range []struct {

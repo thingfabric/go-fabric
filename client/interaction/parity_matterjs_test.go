@@ -18,10 +18,10 @@ import (
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultTimedRequestTimeout != 10*time.Second {
-		t.Errorf("DEFAULT_TIMED_REQUEST_TIMEOUT (:159) = %v, want 10s", interaction.DefaultTimedRequestTimeout)
+		t.Errorf("DEFAULT_TIMED_REQUEST_TIMEOUT (ClientInteraction.ts:194) = %v, want 10s", interaction.DefaultTimedRequestTimeout)
 	}
 	if interaction.DefaultMinimumResponseTimeoutWithFailsafe != 30*time.Second {
-		t.Errorf("DEFAULT_MINIMUM_RESPONSE_TIMEOUT_WITH_FAILSAFE (:160) = %v, want 30s", interaction.DefaultMinimumResponseTimeoutWithFailsafe)
+		t.Errorf("DEFAULT_MINIMUM_RESPONSE_TIMEOUT_WITH_FAILSAFE (ClientInteraction.ts:195) = %v, want 30s", interaction.DefaultMinimumResponseTimeoutWithFailsafe)
 	}
 }
 

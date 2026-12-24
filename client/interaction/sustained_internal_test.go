@@ -74,10 +74,9 @@ func (p *feedInWindow) get() *icd.PeerWakefulness {
 // TestSustainedHoldsWakefulnessFedAfterEstablishment: a registration fed
 // after the hold decision of an established attempt but before its wait
 // recreates the subscription, which then holds the wakefulness — no
-// Check-In is reported due beside an active subscription. Before the fix
-// the wait read the wakefulness a second time and waited for a mode flip
-// of a wakefulness the subscription never held (the race job's hang in
-// controller/client TestIcdClientParity/availability).
+// Check-In is reported due beside an active subscription. A wait that read
+// the wakefulness a second time would wait for a mode flip of a wakefulness
+// the subscription never held, and hang.
 func TestSustainedHoldsWakefulnessFedAfterEstablishment(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -12,7 +12,8 @@ package peer
 // matter.js's fixture starts two addresses one second apart with no
 // jitter (delayBeforeNextAddress 1 s, delayAfterNetworkError 0); the rig
 // runs with DelayAfterNetworkError 4 s and keeps the harness's random 0.5,
-// so every wait ends 2 s (busyJitter) after matter.js's. A Busy holds every address
+// so every wait but that of the random-delay case, whose jitter is
+// matter.js's own, ends 2 s (busyJitter) after matter.js's. A Busy holds every address
 // here only when it came from the address a session proved to be the
 // node's (BD-Matter-PeerBusyDeadline), so the cases whose BUSY holds
 // another address take it from the operational address fd00::1; one from
@@ -380,9 +381,8 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 	// session fd00::1 establishes ends it. The session is handed to the set
 	// with r.set.Adopt, not by completing the CASE in flight at fd00::1:
 	// the harness answers Sigma1 with status reports only and has no CASE
-	// responder (no client/peer test completes a handshake), and adopting a
-	// session is what ends the process either way (as in
-	// TestIssue507_BusyDeadline's "a session clears it").
+	// responder, and adopting a session is what ends the process either way
+	// (as in TestIssue507_BusyDeadline's "a session clears it").
 	t.Run("ends waiting attempts when the attempt in progress establishes a session", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {

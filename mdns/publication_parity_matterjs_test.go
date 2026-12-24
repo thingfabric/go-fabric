@@ -16,12 +16,17 @@ import (
 )
 
 // The goodbye scope and the goodbye retry, ported by meaning from matter.js
-// at effbe2151 (#4844): the describe "Goodbye" of packages/protocol/test/
-// mdns/MdnsServerTest.ts (:1715-2692), the retry cases of
-// MdnsServerTransportTest.ts (:215-541) and the goodbye-scope cases of
-// MdnsTest.ts (:911-952, :998-1044). The fake wire stands in for the UDP transport;
-// its failure rule is the test network's failing multicast (ReachFailed) and
-// its IPv4-failing multicast on an interface with IPv6 (ReachSome).
+// at effbe2151 (#4844): cases of the describe "Goodbye" of
+// packages/protocol/test/mdns/MdnsServerTest.ts (:1715-2694), the retry
+// cases of MdnsServerTransportTest.ts (:214-539, up to "tries a goodbye that
+// left on IPv6 only again until it leaves on IPv4") and the goodbye-scope
+// cases of MdnsTest.ts (:911-952). Two later cases of MdnsTest.ts have no port
+// ("keeps answering for an advertisement that replaced one of the same
+// service", MdnsTest.ts:998, and "says goodbye to the vendor pointer when the
+// commissioning window becomes privacy masked", MdnsTest.ts:1023).
+// The fake wire stands in for the UDP transport; its failure rule is the
+// test network's failing multicast (ReachFailed) and its IPv4-failing
+// multicast on an interface with IPv6 (ReachSome).
 
 const (
 	gbHost        = "abcd.local."
@@ -144,7 +149,7 @@ func expectStrings(t *testing.T, what string, got, want []string) {
 }
 
 // TestMdnsServerGoodbye is the describe "Goodbye" of MdnsServerTest.ts
-// (:1715-2692 at effbe2151) for the goodbye scope: a goodbye names only the
+// (:1715-2694 at effbe2151) for the goodbye scope: a goodbye names only the
 // records no remaining service publishes (InterfaceResponder.ts
 // #goodbyesFor, :492-510), in the publication that announces the rest
 // (:445-490).
@@ -349,8 +354,9 @@ func TestMdnsServerGoodbye(t *testing.T) {
 }
 
 // TestMdnsServerTransport ports the goodbye retry of
-// MdnsServerTransportTest.ts (:215-541 at effbe2151): the intervals, that a
-// retry has goodbyes and nothing else, and its two ends, success and the TTL
+// MdnsServerTransportTest.ts (:214-539 at effbe2151): the intervals, that a
+// retry has goodbyes and nothing else where no service replaces the
+// records, and its two ends, success and the TTL
 // (InterfaceResponder.ts:512-547, #retryGoodbyes and #settleGoodbyes).
 func TestMdnsServerTransport(t *testing.T) {
 	t.Parallel()

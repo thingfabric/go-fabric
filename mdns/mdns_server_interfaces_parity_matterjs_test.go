@@ -7,11 +7,12 @@ package mdns
 // packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151
 // (:3238-3943), ported by meaning on a three-interface fake wire: lo (1,
 // 127.0.0.1), eth0 (2, 10.0.0.2) and docker0 (3, 172.17.0.1), as the
-// describe's beforeEach (:3366-3376). The service is a published
-// operational Service, so its address records follow each interface's
-// addresses, as matter.js's generator's (:3352-3354). An interface the
-// fake wire no longer lists has no addresses: the responder reads
-// addresses on every record rebuild and keeps no last details
+// describe's beforeEach has them (interfaces, MdnsServerTest.ts:3371-3375).
+// The service is a published operational Service, so its address records
+// follow each interface's addresses, as in matter.js's test
+// (ARecord per ipV4 address, MdnsServerTest.ts:3352-3355). An interface the
+// fake wire no longer lists has no addresses: the responder reads addresses on
+// every record rebuild and keeps no last details
 // (BD-Matter-MdnsFollowsAdvertisedAddresses).
 
 import (
@@ -206,10 +207,11 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 	})
 }
 
-// MdnsServerTest.ts:3440-3504, services announced because of a goodbye. The
-// responder never re-chooses the host name
-// (BD-Matter-MdnsFollowsAdvertisedAddresses), so here a host address changes
-// and not the host name.
+// The describe "announcing the services whose records replace records that
+// get a goodbye", MdnsServerTest.ts:3440-3502. In matter.js's first case the
+// host name moves with a MAC; here the host name stays the Service's
+// (BD-Matter-MdnsFollowsAdvertisedAddresses), so that case changes a host
+// address. In the second case nothing is replaced.
 func TestMdnsServerHostNameReplacingAnnouncements(t *testing.T) {
 	t.Parallel()
 	const bar = "bar.b.c.d."

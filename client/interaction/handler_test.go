@@ -125,8 +125,11 @@ func TestInboundReports(t *testing.T) {
 // TestInboundReportsRefused: the answers of ClientSubscriptionHandler.ts
 // to a report it cannot take — no subscription id (:76-86), an unknown id
 // (:88-104), a blocked registry (:33-43), a later chunk of another
-// subscription (:174-192) — and InvalidAction for a first message that is
-// not a report (InteractionMessenger.ts:429-433).
+// subscription (sendInvalidSubscription, ClientSubscriptionHandler.ts:189-199)
+// — and InvalidAction for a first message that is not a report. That one is
+// this module's own answer: in matter.js the InteractionServer keeps such a
+// message (packages/node/src/node/server/InteractionServer.ts:248-250 hands
+// only a ReportData to the clientHandler).
 func TestInboundReportsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

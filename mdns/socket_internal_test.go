@@ -90,11 +90,9 @@ func TestListMulticastInterfaces_ReturnsNonNilOnAnyOS(t *testing.T) {
 	}
 }
 
-// TestIsPrimaryV4_AllInterfaces exercises isPrimaryV4 against every
-// interface on the host so the function body is exercised regardless
-// of which flag combinations the test runner has. We only check that
-// the call does not panic — correctness of the "true" case depends on
-// the host having a non-loopback IPv4 interface.
+// TestIsPrimaryV4_AllSystemInterfaces calls isPrimaryV4 on every interface
+// of the host: none that is loopback or point-to-point is primary. What is
+// primary depends on the host and is not checked.
 func TestIsPrimaryV4_AllSystemInterfaces(t *testing.T) {
 	t.Parallel()
 	ifaces, err := net.Interfaces()

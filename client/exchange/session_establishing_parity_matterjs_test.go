@@ -168,8 +168,8 @@ func TestSessionManagerEstablishing(t *testing.T) {
 			s, _ := newResponderSession(t, m, 0x0150+uint16(i), false)
 			sessions = append(sessions, s)
 		}
-		// Registered at the clock's earliest reading so far: the least
-		// recently used of all, if it were counted.
+		// Its timestamp is set to the zero time below: the least recently
+		// used of all, if it were counted.
 		establishing, _ := newResponderSession(t, m, 0x015A, true)
 		establishing.mu.Lock()
 		establishing.timestamp = time.Time{}
@@ -279,8 +279,9 @@ func sessionViews(t *testing.T) (m *Manager, conn *fakeConn, established, establ
 	return m, conn, established, establishing, p
 }
 
-// seen is the members of the fixture's pair, established first as
-// SessionViewsTest's expectation lists them, that are in got.
+// seen is the members of the fixture's pair, the establishing one first as
+// SessionViewsTest lists them (`both: [establishing, established]`,
+// SessionViewsTest.ts:342), that are in got.
 func seen(established, establishing *Session, got []*Session) []*Session {
 	var out []*Session
 	for _, s := range []*Session{establishing, established} {

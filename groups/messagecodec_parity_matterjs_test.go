@@ -19,7 +19,7 @@ func TestMessageCodecPrivacyTruncated(t *testing.T) {
 	t.Parallel()
 	t.Run("rejects a privacy-enhanced packet truncated below the MIC length", func(t *testing.T) {
 		t.Parallel()
-		// MessageCodecTest.ts:167: an 18-byte header + 8 payload bytes.
+		// `wire`, MessageCodecTest.ts:173: an 18-byte header + 8 payload bytes.
 		wire, err := hex.DecodeString("067ddb81d926afce24c8a0981bdd44f4e7302b2f915a66c95962")
 		if err != nil {
 			t.Fatal(err)

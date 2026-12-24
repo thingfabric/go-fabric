@@ -4,10 +4,15 @@
 package exchange_test
 
 // A port of matter.js packages/protocol/test/session/SessionParametersTest.ts
-// at 862ad75f: the SessionParameters factory (exchange.PeerParameters) — its
+// at effbe2151: the SessionParameters factory (exchange.PeerParameters) — its
 // intervals, maxPathsPerInvoke fallback and TCP spec-version gate — and
 // SessionParameters.reported, whose Go counterpart is the decoded
-// sessionparams.Parameters itself (a zero field is "not sent").
+// sessionparams.Parameters itself (a zero field is "not sent"). The
+// "maxTcpMessageSize" cases are in messagechannel_tcp_parity_matterjs_test.go,
+// the gate at 1.5.0 and the size without TCP in secure/sessionparams. Not
+// ported: "assumes one for a persisted limit the wire could not have
+// carried" and "keeps supported transports given as an object", values the
+// Go types cannot hold.
 
 import (
 	"testing"

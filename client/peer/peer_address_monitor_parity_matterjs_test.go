@@ -149,7 +149,7 @@ func TestPeerAddressMonitorVerifyReachability(t *testing.T) {
 		}()
 		// close stops the debounce first, on its own goroutine: wait for
 		// that rather than read the timers after one Yield, which may come
-		// before close ran (the -race flake of make ci on 2026-11-19).
+		// before close ran.
 		eventually(t, "close stopping the debounce", func() bool { return !h.clock.hasTimer(99 * time.Hour) })
 		h.clock.Yield()
 		select {
@@ -212,7 +212,9 @@ func TestPeerAddressMonitorCoalescing(t *testing.T) {
 }
 
 // TestPeerAddressMonitorBackoff is the describe "PeerAddressMonitor
-// backoff": the discovered set never holds the current address.
+// backoff": the discovered set never holds the current address. The cases
+// of a stepped wall clock and "a timer-fired address check is tracked
+// exactly once" (PeerAddressMonitorTest.ts:395-446) are not ported.
 func TestPeerAddressMonitorBackoff(t *testing.T) {
 	t.Parallel()
 	backoff := func(t *testing.T) (*harness, *Peer, nodeSide) {

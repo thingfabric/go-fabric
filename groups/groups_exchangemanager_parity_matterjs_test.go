@@ -130,7 +130,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 	t.Run("drops a message without a mapped key set and logs nothing above debug", func(t *testing.T) {
 		t.Parallel()
 		// Decode level: the log line is the bridge's Debug
-		// matter.rx.group.drop (bridge/group_messaging.go:174).
+		// matter.rx.group.drop (bridge/group_messaging.go).
 		m, st, _ := secureSessionGroupFabric(t)
 		secureSessionUnmap(t, m, st)
 		datagram := emCheckIn(t, st, 1, 0x2000, checkIn)

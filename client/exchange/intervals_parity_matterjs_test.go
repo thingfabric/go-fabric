@@ -7,6 +7,10 @@ package exchange_test
 // at effbe2151: the interval defaults and overrides (exchange.IntervalsOf, the
 // SessionIntervals factory) and their clamping for advertisement (the
 // mdns record builders, which apply SessionIntervals.forAdvertisement).
+// Not ported: "accepts an active threshold over 65535 milliseconds"
+// (SessionIntervalsTest.ts:35-37), which the uint16 of
+// SessionActiveThreshold cannot hold, and the three cases of
+// "advertisable" (SessionIntervalsTest.ts:69-98).
 
 import (
 	"strconv"

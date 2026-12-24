@@ -274,8 +274,9 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 }
 
 // TestCASEServerUnknownFabric: a Sigma1 whose destination id names no
-// fabric of ours is answered with NoSharedTrustRoots (FabricManager.ts:333,
-// CaseServer.ts:90-92); the node sees the peer's status, a transient error.
+// fabric of ours is answered with NoSharedTrustRoots (FabricNotFoundError,
+// FabricManager.ts:381; CaseServer.ts:90-92); the node sees the peer's
+// status, a transient error.
 func TestCASEServerUnknownFabric(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -297,10 +298,8 @@ func TestCASEServerUnknownFabric(t *testing.T) {
 // send and returns; the unsecured session closes either way (Serve's
 // doc). The node's retransmitted Sigma1 runs the handshake again,
 // since a Sigma1 that matched no fabric is not remembered, and its
-// StatusReport reaches the node. Before this test the failed send was
-// reached only when a test's cleanup closed the server while it waited
-// for the node's acknowledgement — on a loaded runner not always, which
-// moved the package's coverage below its floor.
+// StatusReport reaches the node. The test reaches the failed send in every
+// run and fails when no StatusReport was refused.
 func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -391,12 +390,9 @@ func TestCASEServerResumeMICFallsBack(t *testing.T) {
 // responder of a resumption holds the session in its manager before its
 // Sigma2_Resume leaves, so the initiator's first message on the session,
 // which may follow Sigma2_Resume at once, finds it. Registered after the
-// send, that message met no session when the responder's goroutine was
-// slow to return from the send, and was dropped: over TCP for good, the
-// camera's first signal over its own CASE session after a restart waited
-// out its 35 s response timeout (TestServiceOnTheFabric under load). The
-// check reads the manager as the datagram goes to the socket, so it does
-// not depend on scheduling.
+// send, that message could meet no session and be dropped — over TCP,
+// which does not retransmit, for good. The check reads the manager as the
+// datagram goes to the socket, so it does not depend on scheduling.
 func TestCASEServerRegistersTheResumedSessionBeforeSigma2Resume(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -448,7 +444,8 @@ func TestCASEServerRegistersTheResumedSessionBeforeSigma2Resume(t *testing.T) {
 }
 
 // TestCASEServerResumptionPairRequired: a Sigma1 with a resumption id but
-// no resume MIC is refused with InvalidParam (CaseServer.ts:108-111).
+// no resume MIC is refused with InvalidParam (UnexpectedDataError,
+// CaseServer.ts:111-112).
 func TestCASEServerResumptionPairRequired(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)

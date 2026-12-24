@@ -15,9 +15,11 @@ import (
 // TestFailedAttemptAdvances: an attempt that fails without reaching the
 // node starts the next pending address at once, not
 // DelayBeforeNextAddress after the first began — a send failure at once,
-// a CASE timeout (Sigma1 acknowledged, Sigma2 missing) when it expires;
-// a status report from the node keeps the stagger (issue 478, chip's
-// OperationalSessionSetup.cpp:457-480); a Sigma1 the node never
+// a CASE timeout (Sigma1 acknowledged, Sigma2 missing) when it expires, as
+// connectedhomeip takes the next resolved address on a timeout
+// (`TryNextResult`, OperationalSessionSetup.cpp:463-484 at 043d5633);
+// a status report from the node keeps the stagger (issue 478,
+// BD-Matter-PeerAttemptFailAdvance); a Sigma1 the node never
 // acknowledges advances when its contact schedule switches to fresh ones.
 func TestFailedAttemptAdvances(t *testing.T) {
 	t.Parallel()

@@ -30,19 +30,19 @@ func TestParityTimingDefaults(t *testing.T) {
 		want time.Duration
 		line string
 	}{
-		{"defaultConnectionTimeout", d.DefaultConnectionTimeout, 90 * time.Second, ":188"},
-		{"maxDelayBetweenInitialContactRetries", d.MaxDelayBetweenInitialContactRetries, 2 * time.Minute, ":184, :189"},
-		{"delayBeforeNextAddress", d.DelayBeforeNextAddress, 45 * time.Second, ":193"},
-		{"delayAfterNetworkError", d.DelayAfterNetworkError, 15 * time.Second, ":194"},
-		{"delayAfterPeerError", d.DelayAfterPeerError, 5 * time.Minute, ":195"},
-		{"delayAfterUnhandledError", d.DelayAfterUnhandledError, 2 * time.Minute, ":196"},
-		{"kickThrottleInterval", d.KickThrottleInterval, 3 * time.Second, ":197"},
-		{"kickMinRestartSaving", d.KickMinRestartSaving, time.Minute, ":199 (half of :184)"},
-		{"kickRestartCooldown.addressChange", d.KickRestartCooldown.AddressChange, 30 * time.Minute, ":201"},
-		{"kickRestartCooldown.connect", d.KickRestartCooldown.Connect, 10 * time.Minute, ":202"},
-		{"addressChangeStabilizationDelay", d.AddressChangeStabilizationDelay, 10 * time.Second, ":204"},
-		{"addressChangeProbeCooldown.minimum", d.AddressChangeProbeCooldown.Min, 10 * time.Minute, ":206"},
-		{"addressChangeProbeCooldown.maximum", d.AddressChangeProbeCooldown.Max, 24 * time.Hour, ":207"},
+		{"defaultConnectionTimeout", d.DefaultConnectionTimeout, 90 * time.Second, ":190"},
+		{"maxDelayBetweenInitialContactRetries", d.MaxDelayBetweenInitialContactRetries, 2 * time.Minute, ":186, :191"},
+		{"delayBeforeNextAddress", d.DelayBeforeNextAddress, 45 * time.Second, ":195"},
+		{"delayAfterNetworkError", d.DelayAfterNetworkError, 15 * time.Second, ":196"},
+		{"delayAfterPeerError", d.DelayAfterPeerError, 5 * time.Minute, ":197"},
+		{"delayAfterUnhandledError", d.DelayAfterUnhandledError, 2 * time.Minute, ":198"},
+		{"kickThrottleInterval", d.KickThrottleInterval, 3 * time.Second, ":199"},
+		{"kickMinRestartSaving", d.KickMinRestartSaving, time.Minute, ":201 (half of :186)"},
+		{"kickRestartCooldown.addressChange", d.KickRestartCooldown.AddressChange, 30 * time.Minute, ":203"},
+		{"kickRestartCooldown.connect", d.KickRestartCooldown.Connect, 10 * time.Minute, ":204"},
+		{"addressChangeStabilizationDelay", d.AddressChangeStabilizationDelay, 10 * time.Second, ":206"},
+		{"addressChangeProbeCooldown.minimum", d.AddressChangeProbeCooldown.Min, 10 * time.Minute, ":208"},
+		{"addressChangeProbeCooldown.maximum", d.AddressChangeProbeCooldown.Max, 24 * time.Hour, ":209"},
 	}
 	for _, r := range rows {
 		if r.got != r.want {
@@ -50,7 +50,7 @@ func TestParityTimingDefaults(t *testing.T) {
 		}
 	}
 	if d.KickMinRetransmissions != 2 {
-		t.Errorf("kickMinRetransmissions (:198) = %d, want 2", d.KickMinRetransmissions)
+		t.Errorf("kickMinRetransmissions (:200) = %d, want 2", d.KickMinRetransmissions)
 	}
 }
 
@@ -107,15 +107,15 @@ func TestParityErrorDelays(t *testing.T) {
 		category  failure
 		line      string
 	}{
-		{"busy 1000 ms, jitter 0.5", status(8, 4, []byte{0xE8, 0x03}), false, time.Second + 7500*time.Millisecond, true, "busy", ":678-680"},
-		{"busy without protocol Busy", status(8, 2, []byte{0xE8, 0x03}), false, 5 * time.Minute, true, "peer", ":686-689"},
-		{"busy with three bytes", status(8, 4, []byte{1, 2, 3}), false, 5 * time.Minute, true, "peer", ":686-689"},
-		{"NoSharedTrustRoots, record deleted", status(1, 1, nil), true, 0, false, "resumption", ":681-685"},
-		{"NoSharedTrustRoots, no record", status(1, 1, nil), false, 5 * time.Minute, true, "peer", ":686-689"},
-		{"InvalidParam", status(1, 2, nil), false, 5 * time.Minute, true, "peer", ":686-689"},
-		{"transient", &exchange.PeerMessageMissingError{}, false, 15 * time.Second, true, "network", ":690-692"},
-		{"unhandled", errors.New("x"), false, 2 * time.Minute, true, "general", ":693-696"},
-		{"network", exchange.ErrNetwork, false, 2 * time.Minute, true, "general", ":693-696, :700-702"},
+		{"busy 1000 ms, jitter 0.5", status(8, 4, []byte{0xE8, 0x03}), false, time.Second + 7500*time.Millisecond, true, "busy", ":747-749"},
+		{"busy without protocol Busy", status(8, 2, []byte{0xE8, 0x03}), false, 5 * time.Minute, true, "peer", ":755-758"},
+		{"busy with three bytes", status(8, 4, []byte{1, 2, 3}), false, 5 * time.Minute, true, "peer", ":755-758"},
+		{"NoSharedTrustRoots, record deleted", status(1, 1, nil), true, 0, false, "resumption", ":750-754"},
+		{"NoSharedTrustRoots, no record", status(1, 1, nil), false, 5 * time.Minute, true, "peer", ":755-758"},
+		{"InvalidParam", status(1, 2, nil), false, 5 * time.Minute, true, "peer", ":755-758"},
+		{"transient", &exchange.PeerMessageMissingError{}, false, 15 * time.Second, true, "network", ":759-761"},
+		{"unhandled", errors.New("x"), false, 2 * time.Minute, true, "general", ":762-764"},
+		{"network", exchange.ErrNetwork, false, 2 * time.Minute, true, "general", ":762-764, :769-771"},
 	}
 	for _, r := range rows {
 		deleted := false
@@ -155,7 +155,8 @@ func TestParityProbeCooldownFibonacci(t *testing.T) {
 }
 
 // TestParityKnownPeerMerge: the merge rules of PeerSet.addKnownPeer
-// (PeerSet.ts:315-337) — one row per field.
+// (PeerSet.ts:315-337) for the operational address, the discovery data and
+// the reported session parameters.
 func TestParityKnownPeerMerge(t *testing.T) {
 	t.Parallel()
 	old := 800 * time.Millisecond

@@ -6,8 +6,13 @@ package exchange
 // A port of matter.js packages/protocol/test/protocol/MessageExchangeTest.ts
 // at effbe2151: peer-loss declaration, the unacked state, the BDX liveness
 // kick and retransmission cap, timers that outlive their message, activity,
-// close, cross-protocol StatusReports and the ack-wait abort; at b25ed960
-// the onTransmitted hook of a send (TestMessageExchangeOnTransmitted).
+// close, cross-protocol StatusReports, the ack-wait abort and the
+// onTransmitted hook of a send (TestMessageExchangeOnTransmitted). The
+// backoff margin, the padded BDX cap and a second close are in
+// margins_parity_matterjs_test.go. Not ported: "emits closed but not
+// closing when destroyed", "emits closing for an ack-only exchange on a
+// reliable channel, which sends nothing" and "does not wake a sleeping LIT
+// peer on an outbound message".
 //
 // matter.js drives MessageExchange through ProtocolMocks.NodeSession and
 // calls onMessageReceived directly; the Go exchange runs on a secure session

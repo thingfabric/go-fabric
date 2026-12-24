@@ -11,8 +11,13 @@ package interaction_test
 // formulates the request inside Interaction.Invoke, so each case reads the
 // InvokeRequest off the wire of a scripted peer. The multi-command and
 // suppressResponse cases use im.InvokeRequest with
-// im.MarshalInvokeRequestTLV, the request encoder, because
-// Interaction.Invoke sends one command without a suppress option.
+// im.MarshalInvokeRequestTLV, the request encoder: Interaction.Invoke
+// sends one command, and invokeCaptured answers every invoke.
+//
+// Not ported here: the missing and the repeated commandRef, the request
+// without commands or arguments and the "log output" cases, which test the
+// Invoke() call and its log line, and the custom interactionModelRevision,
+// which TestInvokeBatcherParity covers.
 
 import (
 	"bytes"

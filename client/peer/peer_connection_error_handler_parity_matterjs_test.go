@@ -10,7 +10,10 @@ package peer
 // matter.js tests isolated copies of the expressions; Go drives the
 // handler through the connection process (a refused Sigma1 and the pause
 // before the next one) and the gate through flagsUnreachable, which the
-// process calls. A thrown handler error is Go's returned fatal error.
+// process calls. A thrown handler error is Go's returned fatal error. The
+// describe "commissioning NoSharedTrustRoots handler" is
+// TestPeerConnectionErrorHandlerNoSharedTrustRoots in
+// controller/commissioner.
 
 import (
 	"errors"

@@ -262,7 +262,7 @@ func TestMonitorScheduledByAServiceChange(t *testing.T) {
 }
 
 // TestSessionMoveCarriesOperationalAddress: a session the exchange
-// manager moves to a new address — here through SetAddr, the path a
+// manager moves to a new address — here through SetRoute, the path a
 // node-opened exchange from another address takes — carries the
 // descriptor's operational address with it (Peer.ts:161-163).
 func TestSessionMoveCarriesOperationalAddress(t *testing.T) {

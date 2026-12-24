@@ -9,6 +9,8 @@ package exchange
 // session while another uses it and closes with its last, the transport of
 // a session. A fake Channel stands in for TcpChannel. The TCP session
 // selection cases are client/peer's (TestPeerTCPSessionSelectionParity).
+// Not here: the two cases on the origin of the log lines a drop produces
+// and the three that test the mock transport itself.
 
 import (
 	"context"
@@ -386,7 +388,7 @@ func sigma1Datagram() []byte {
 	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
 }
 
-// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 principle 5): a Close
 // whose ctx is already done still closes every session and attached
 // channel and starts no goroutine afterwards; it returns at once — nil
 // when no goroutine of the manager is left, else an error wrapping

@@ -7,9 +7,10 @@ package interaction_test
 // at effbe2151: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
 // trimming of DataVersionFilters is im's TestMessengerParity_*, the chunking of
-// a write TestInteractionClientMessengerWriteChunking; the abandonSubscription
-// group (:361-539) has no messenger-level counterpart and stays in the
-// register's missing list.
+// a write TestInteractionClientMessengerWriteChunking. The
+// "abandonSubscription" group (InteractionClientMessengerTest.ts:361-539) has
+// no messenger-level counterpart; what an abandoned subscribe answers is held
+// by TestClientInteractionSubscribeAbandonedReportParity.
 
 import (
 	"bytes"
@@ -191,7 +192,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 	})
 }
 
-// icmEntry is ENTRY of InteractionClientMessengerTest.ts:533, 300 bytes.
+// icmEntry is ENTRY of InteractionClientMessengerTest.ts:542, 300 bytes.
 var icmEntry = bytes.Repeat([]byte{0xab}, 300)
 
 func icmOctets(b []byte) spec.Node {

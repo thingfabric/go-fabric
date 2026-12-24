@@ -50,22 +50,13 @@ func TestParityMdnsServer_RespondsToANYQuery(t *testing.T) {
 	}
 }
 
-// ─── Answer suppression ───────────────────────────────────────────────────────
+// ─── Unknown names and host names ────────────────────────────────────────────
 
-// ─── Duplicate question suppression ──────────────────────────────────────────
-
-// ─── Unicast response mode ────────────────────────────────────────────────────
-
-// ─── Unknown-name query rejection ────────────────────────────────────────────
-
-// TestParityMdnsServer_NoResponseForUnknownName verifies that the advertiser
-// does NOT respond to queries for names it does not serve.
-//
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1343 at effbe2151
-// (case "does not respond to queries for names we do not serve").
-//
-// go-fabric mapping: Active() only contains explicitly Published services;
-// querying for an absent name produces no Active entry.
+// TestParityMdnsServer_NoResponseForUnknownName: Active lists the published
+// service and no name that was not published. The answer engine's side,
+// matter.js's case "does not respond to queries for names we do not serve"
+// (MdnsServerTest.ts:1343 at effbe2151), is ported in
+// responder_server_parity_matterjs_test.go.
 func TestParityMdnsServer_NoResponseForUnknownName(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -85,14 +76,11 @@ func TestParityMdnsServer_NoResponseForUnknownName(t *testing.T) {
 	}
 }
 
-// TestParityMdnsServer_RespondsToHostARecordByHostname verifies that the
-// advertiser serves the A record when the host name is queried directly.
-//
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1373 at effbe2151
-// (case "responds to A-record host name even though it differs from the service qname").
-//
-// go-fabric mapping: after Publish, the service is in Active(); the
-// HostName field is separate from the InstanceName so both can be queried.
+// TestParityMdnsServer_RespondsToHostARecordByHostname: the service in
+// Active carries a host name. The query for it, matter.js's case "responds
+// to A-record host name even though it differs from the service qname"
+// (MdnsServerTest.ts:1373 at effbe2151), is ported in
+// responder_server_parity_matterjs_test.go.
 func TestParityMdnsServer_RespondsToHostARecordByHostname(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -112,14 +100,11 @@ func TestParityMdnsServer_RespondsToHostARecordByHostname(t *testing.T) {
 	}
 }
 
-// TestParityMdnsServer_RecordsGeneratorReplacement verifies that after
-// replacing the records generator, queries for the old name no longer match
-// and queries for the new name do.
-//
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1558 at effbe2151
-// (case "picks up new names after the records generator is replaced").
-//
-// go-fabric mapping: re-publishing replaces the active service record.
+// TestParityMdnsServer_RecordsGeneratorReplacement: after a service is
+// withdrawn and another published, Active lists the new name alone. The
+// queries for both names, matter.js's case "picks up new names after the
+// records generator is replaced" (MdnsServerTest.ts:1558 at effbe2151), are
+// ported in responder_server_parity_matterjs_test.go.
 func TestParityMdnsServer_RecordsGeneratorReplacement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -150,23 +135,21 @@ func TestParityMdnsServer_RecordsGeneratorReplacement(t *testing.T) {
 	}
 }
 
-// ─── RFC 6762 §16 case-insensitive matching ────────────────────────────────
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
 // ─── Commissionable TXT-schema lock ──────────────────────────────────────────
 
-// TestParityMdnsServer_CommissionableTXTSchemaLock verifies that
-// BuildCommissionableService emits ALL required TXT keys from the Matter
-// §4.3.1.6 mandatory set: {D, VP, CM, DT, SII, SAI, SAT, PH}.
+// TestParityMdnsServer_CommissionableTXTSchemaLock verifies the keys
+// BuildCommissionableService always writes for a device with a vendor id: D,
+// VP, CM, DT, SII, SAI, SAT and PH. Of these the specification makes VP
+// (§4.3.1.6), DT (§4.3.1.8), PH (§4.3.1.11) and the three intervals (§4.3.4)
+// optional.
 //
 // matter.js writes D, CM, DT and PH always and VP unless the record is
 // privacy masked
 // (packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts:73-99
 // at effbe2151), and SII, SAI and SAT only off their defaults
 // (MdnsAdvertisement.ts:187-208, an ICD apart); the builder writes those
-// three always (BD-mDNS-SAT-AlwaysEmitted). The required keys match chip
-// src/lib/dnssd/TxtFields.cpp.
+// three always (BD-mDNS-SAT-AlwaysEmitted). connectedhomeip knows the same
+// key names (txtFieldInfo, src/lib/dnssd/TxtFields.h:96-109 at 043d5633).
 func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 	t.Parallel()
 
@@ -189,11 +172,11 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 		txtMap[rec.Key] = rec.Value
 	}
 
-	// The Matter §4.3.1.6 mandatory commissionable TXT keys:
+	// The keys the builder always writes for a device with a vendor id:
 	required := []string{"D", "VP", "CM", "DT", "SII", "SAI", "SAT", "PH"}
 	for _, key := range required {
 		if _, ok := txtMap[key]; !ok {
-			t.Errorf("commissionable TXT missing mandatory key %q — Matter §4.3.1.6 + matter.js CommissionableMdnsAdvertisement.ts txtValues", key)
+			t.Errorf("commissionable TXT missing key %q, which BuildCommissionableService always writes", key)
 		}
 	}
 
@@ -208,16 +191,11 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 	}
 }
 
-// ─── Operational SII floor regression guard ──────────────────────────────────
+// ─── Operational SII and SAI defaults ────────────────────────────────────────
 
 // TestParityMdnsServer_OperationalSIIFloor500ms verifies that the operational
-// `_matter._tcp` record emits SII=500ms and SAI=300ms when the caller passes
-// zero (the "use spec default" signal). This is the regression guard for the
-// SII/SAI default mismatch that caused go-fabric to emit SII=5000 ms on the operational
-// record (the commissionable default) instead of the correct 500 ms, making
-// the bridge appear unreachable after post-CommissioningComplete CASE
-// reconnect because the controller's MRP retry budget was sized for a sleeping
-// commissioner, not an always-on bridge.
+// `_matter._tcp` record carries SII=500 and SAI=300 when the caller passes
+// zero, the module's "use the default".
 //
 // The values are matter.js's SessionIntervals.defaults, 500 ms idle and
 // 300 ms active (packages/protocol/src/session/SessionIntervals.ts:45-49 at
@@ -233,8 +211,7 @@ func TestParityMdnsServer_OperationalSIIFloor500ms(t *testing.T) {
 		Port:               5540,
 		HostName:           "testbridge",
 		Addresses:          []net.IP{net.ParseIP("192.0.2.1")},
-		// Explicit zeros → must resolve to 500 / 300, NOT to 5000 / 300
-		// (commissionable defaults must not bleed into operational record).
+		// Zeros resolve to the defaults, 500 and 300.
 		SessionIdleInterval:   0,
 		SessionActiveInterval: 0,
 	})
@@ -244,21 +221,21 @@ func TestParityMdnsServer_OperationalSIIFloor500ms(t *testing.T) {
 		txtMap[rec.Key] = rec.Value
 	}
 
-	// SII must be 500ms (operational default), NOT 5000ms (commissionable).
+	// SII must be 500 ms, the default.
 	sii := txtMap["SII"]
 	if sii != "500" {
-		t.Errorf("operational SII=%q, want 500 (matter.js MATTER_OPERATION_SII_DEFAULT = 500ms; L7-D01 regression: emitting 5000ms breaks post-CASE MRP retry budget)", sii)
+		t.Errorf("operational SII=%q, want 500 (matter.js SessionIntervals.defaults.idleInterval)", sii)
 	}
 
 	// SAI must be 300ms.
 	sai := txtMap["SAI"]
 	if sai != "300" {
-		t.Errorf("operational SAI=%q, want 300 (matter.js MATTER_OPERATION_SAI_DEFAULT = 300ms)", sai)
+		t.Errorf("operational SAI=%q, want 300 (matter.js SessionIntervals.defaults.activeInterval)", sai)
 	}
 
-	// SII for operational must not equal the commissionable default (5000ms).
+	// 5000 ms is no default of either record.
 	if sii == "5000" {
-		t.Errorf("operational SII=5000ms — commissionable SII leaked into operational record (L7-D01 regression)")
+		t.Errorf("operational SII=5000ms, want the 500 ms default")
 	}
 }
 

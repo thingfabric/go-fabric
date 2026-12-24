@@ -6,7 +6,9 @@ package groups
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
 // effbe2151: describe "group data message counter" — the node-global group
 // data counter and the group message reception state a key set's removal
-// or rewrite forgets. The unicast session cases live in
+// or rewrite forgets. Not ported: "closes the counter it replaces when
+// cleared" and "seeds the global counter above legacy per-key counters and
+// clears them (Q-02 migration)". The unicast session cases live in
 // secure/operational/sessionmanager_parity_matterjs_test.go, the local
 // parameter cases in client/exchange/sessionmanager_parity_matterjs_test.go.
 
@@ -63,7 +65,7 @@ func sessionManagerOperationalKey(t *testing.T, epochKey []byte) []byte {
 }
 
 // sessionManagerGroups is testFabric() of SessionManagerTest.ts:51-70 with a
-// counter store and a transport: fabric 1, node id 1.
+// counter store: fabric 1, node id 1.
 func sessionManagerGroups(t *testing.T) (*Manager, *memStore) {
 	t.Helper()
 	st := newMemStore()
@@ -84,7 +86,7 @@ func sessionManagerGroups(t *testing.T) (*Manager, *memStore) {
 func TestSessionManagerGroupDataMessageCounter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const source uint64 = 2 // SessionManagerTest.ts:612
+	const source uint64 = 2 // `source`, SessionManagerTest.ts:950
 
 	next := func(t *testing.T, m *Manager) uint32 {
 		t.Helper()

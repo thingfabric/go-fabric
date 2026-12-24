@@ -13,9 +13,9 @@ package interaction
 // port does the same through the interaction's attempt seam and a provider
 // that counts its probes, the subscription being Interaction.Subscribe with
 // Sustain. matter.js's `inactive` observable is !Active; its "icdLit"
-// network is ExchangeOptions.Priority; its flush() — macrotask drains — is a
-// wait for the loop's effect, and "nothing happened" a wait for the loop to
-// settle: every case runs in a synctest bubble, and settling is
+// network is ExchangeOptions.Network NetworkICDLit; its flush() — macrotask
+// drains — is a wait for the loop's effect, and "nothing happened" a wait for
+// the loop to settle: every case runs in a synctest bubble, and settling is
 // synctest.Wait — every goroutine of the bubble durably blocked.
 
 import (
@@ -189,8 +189,7 @@ func (r *icdRig) lose() {
 // reached cond. Every case runs in a synctest bubble on the rig's fake
 // clock: once every goroutine of the bubble is durably blocked, the loop
 // waits on a fake timer or a channel only the test moves, so a cond that
-// does not hold then never will (issue #383: a wall-clock window here was
-// the flake).
+// does not hold then never will.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	synctest.Wait()

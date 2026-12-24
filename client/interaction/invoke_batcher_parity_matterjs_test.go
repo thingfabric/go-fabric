@@ -106,10 +106,11 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("commands without options share a batch (characterization)", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInvokeTest.ts:736-753, and "executes commands via the
-			// batcher" (ClientInvokeTest.ts:168-195): two commands of one tick go in one
-			// message, each numbered by its CommandRef, and each caller
-			// gets its own answer.
+			// Two commands of one tick go in one message
+			// (ClientInvokeTest.ts:736-753), through the batcher that "executes
+			// commands via the batcher" (ClientInvokeTest.ts:168-195) shows with
+			// one toggle. Each command is numbered by its CommandRef, and each
+			// caller gets its own answer.
 			s, c := batchingPair(t, 10)
 			on := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
 			queued(t, c, 1)
@@ -264,8 +265,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("infers a timed invoke from the model and keeps it out of the batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// DoorLock LockDoor (endpoint 1) is timed in the model; with zero
-			// options it goes alone after a TimedRequest, as matter.js
+			// DoorLock LockDoor (endpoint 1) is timed in the model; without the
+			// Timed option it goes alone after a TimedRequest, as matter.js
 			// Invoke.ts:140-143 infers and ClientInteraction.ts:219 keeps it out of
 			// the batch.
 			s, c := batchingPair(t, 10)
@@ -291,7 +292,9 @@ func TestInvokeBatcherParity(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			// matter.js `options.timed === false` is respected "even if we know
 			// it better" (Invoke.ts:140-143): no TimedRequest. The command goes
-			// on its own, as the batch request would infer timed again.
+			// on its own here, because this module's batch request would infer
+			// timed again; matter.js batches it and sends the batch with
+			// `timed: false` (batchRequest, ClientInteraction.ts:968-972).
 			s, c := batchingPair(t, 10)
 			lock := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0101, Command: 0x00}
 			opts := batched()
@@ -313,12 +316,12 @@ func TestInvokeBatcherParity(t *testing.T) {
 		// processing time" (ClientInvokeTest.ts:869-884) and "does not batch L commands" of
 		// InvokeLargeMessageTest.ts: a command that sets an option the
 		// batch request does not rebuild goes at once and on its own
-		// (isBatchable, ClientInteraction.ts:204-235), and the option
-		// reaches its InvokeRequest. The interactionModelRevision row is
-		// matter.js's fallback − 1 (ClientInvokeTest.ts:548-551): one below
-		// this module's default; the delayReportData row is
-		// ClientInvokeTest.ts:557. The beforeDispatch row
-		// (ClientInvokeTest.ts:554) is a register left: a server-only field (Invoke.ts:53-57).
+		// (isBatchable, ClientInteraction.ts:204-235); an option the
+		// InvokeRequest carries is read from it. The interactionModelRevision
+		// row is matter.js's fallback − 1 (ClientInvokeTest.ts:548-551): one
+		// below this module's default; the delayReportData row is
+		// ClientInvokeTest.ts:557. beforeDispatch (ClientInvokeTest.ts:554) has
+		// no row: it is a server-only field (Invoke.ts:53-57).
 		delay := 3 * time.Second
 		large := true
 		rows := []struct {
@@ -452,8 +455,8 @@ func TestInvokeBatcherParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// ClientInvokeTest.ts:775-790, and "batches for different networks do
-			// not wait on each other" (ClientInvokeTest.ts:792-808): the lane of one network flushes at its
-			// own deadline.
+			// not wait on each other" (ClientInvokeTest.ts:792-811): the lane of
+			// one network flushes at its own deadline.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
 			queued(t, c, 1)
@@ -542,8 +545,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("a command left without an answer is NoResponse", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// ClientInteraction.ts:1001-1006 with Invoke's contract: the peer
-			// answers one command of two.
+			// The peer answers one command of two. matter.js gives the other a
+			// Status.NoCommandResponse (#invokeSingle,
+			// ClientInteraction.ts:638-667); Interaction.Invoke returns
+			// ErrNoResponse for it.
 			s, c := batchingPair(t, 10)
 			a := ciInvoke(context.Background(), c, ciPath(1, ciOn), batched())
 			queued(t, c, 1)

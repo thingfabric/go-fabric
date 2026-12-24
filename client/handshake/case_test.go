@@ -225,8 +225,8 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 
 // TestCASEUnknownDestination: Sigma1 for a node id the node is not makes
 // it answer with a StatusReport error, which is transient — the peer
-// reported the failure itself, so no InvalidParam goes back
-// (CaseClient.ts:86-89).
+// reported the failure itself, so no InvalidParam goes back (causedBy
+// TransientPeerCommunicationError, CaseClient.ts:88-92).
 func TestCASEUnknownDestination(t *testing.T) {
 	t.Parallel()
 	addr, fabric := commissionedFabric(t)

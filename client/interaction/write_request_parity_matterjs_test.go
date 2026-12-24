@@ -119,9 +119,10 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 }
 
 // TestWriteRequestTimedFromModel: a write of an attribute with the timed
-// access quality is timed without the option — matter.js Write.ts:188. No
-// attribute of the snapshot at the pin carries it, so the test names one;
-// sequential, because it swaps the package's lookup.
+// access quality is timed without the option — matter.js's
+// `result.timedRequest`, Write.ts:195. No attribute of the snapshot at the
+// pin carries it, so the test names one; sequential, because it swaps the
+// package's lookup.
 func TestWriteRequestTimedFromModel(t *testing.T) {
 	restore := interaction.SetTimedWrite(writeOnOff[0].Path.Cluster, writeOnOff[0].Path.Attribute)
 	defer restore()
@@ -200,7 +201,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
 			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "a DataVersion needs a path that names its endpoint") {
-				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:235-246
+				t.Fatalf("%v, want a malformed request", err) // "rejects a data version on a wildcard-endpoint", WriteTest.ts:235-253
 			}
 		})
 	}

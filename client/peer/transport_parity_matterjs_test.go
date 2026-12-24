@@ -241,6 +241,8 @@ func tcpOwnershipPeer(t *testing.T) (*harness, *Peer, chan *harnessTCP) {
 // at effbe2151: a TCP attempt's channel is closed when the pairing fails or
 // is aborted (PeerConnection.ts:574-576, :710-718); the success case — the
 // session adopts the channel — is controller:TestLargeMessageReadOverTCP.
+// Not ported: "does not close the channel when a later step throws after
+// ownership transferred" (PeerConnectionSocketOwnershipTest.ts:109-126).
 func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 	t.Parallel()
 	t.Run("TCP", func(t *testing.T) {

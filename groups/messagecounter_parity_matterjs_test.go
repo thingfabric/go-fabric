@@ -9,6 +9,11 @@ package groups
 // reserve of 1000, a rollover callback (a warning) and the default rollover
 // info difference of 100 000 — so the cases run with those options; the
 // in-memory counter cases live in transport/mrp.
+//
+// Not ported: a negative and a non-numeric stored value (the store holds an
+// unsigned number), "Message counter throws if rollover is not allowed",
+// "Message counter rolls over if allowed", whose step the 0xFFFFFFFF case
+// takes too, the seed, and an invalid reserve.
 
 import (
 	"context"

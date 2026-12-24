@@ -50,7 +50,8 @@ func TestNewSetNeedsItsCollaborators(t *testing.T) {
 }
 
 // TestSetForGetAndUnknownFabric: For creates once and returns the same
-// peer after; an unknown fabric index is refused (PeerSet.ts:159-175).
+// peer after (`for`, PeerSet.ts:164-175); an unknown fabric index is
+// refused, which matter.js's `for` does not check.
 func TestSetForGetAndUnknownFabric(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -75,9 +76,11 @@ func TestSetForGetAndUnknownFabric(t *testing.T) {
 }
 
 // TestAddKnownPeerMergeAndCoalescedSave: the merge table of
-// PeerSet.ts:315-337 — operational address and CATs replace, discovery
-// data fills what the peer lacks, reported parameters only when unknown
-// — and one save per burst of changes (packages/protocol/src/peer/Peer.ts:99-106 at effbe2151).
+// PeerSet.ts:315-337 — the operational address replaces, discovery data
+// fills what the peer lacks, reported parameters only when unknown; the
+// CATs matter.js replaces too have no field in a Descriptor — and one save
+// per burst of changes (`isSaving`, packages/protocol/src/peer/Peer.ts:99-106
+// at effbe2151).
 func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -158,9 +161,8 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 		// effbe2151): the old record's eviction changes the parameters only
 		// when a TXT record installed strictly after it remains
 		// (IpService.ts:240-247, Service.isSuperseded). Without the advance
-		// the step raced the first wait — when that wait found the record
-		// without sleeping, both records carried one InstalledAt, the
-		// eviction was no supersession and the peer kept SII.
+		// both records may carry one InstalledAt; the eviction is then no
+		// supersession and the peer keeps SII.
 		time.Sleep(time.Second)
 		h.mdns.announce(t, txtRR(h.qname, 0, "SII=800", "SAI=300"), txtRR(h.qname, 120, "SAI=500"))
 		eventually(t, "the second TXT record", func() bool {
@@ -170,10 +172,10 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 	})
 }
 
-// TestAdoptSessions: a CASE session of our fabric becomes its peer's —
-// operational address and reported parameters follow it, NewestSession is
-// the one last heard from, and a closing session leaves the peer, the last
-// firing Disconnected (PeerSet.ts:95-125, Peer.ts:141-187, :562-592).
+// TestAdoptSessions: a CASE session of our fabric becomes its peer's — the
+// operational address follows it, NewestSession is the one last heard from,
+// and a closing session leaves the peer, the last firing Disconnected
+// (PeerSet.ts:95-125, Peer.ts:141-187, Peer.ts:562-592).
 func TestAdoptSessions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -233,9 +235,10 @@ func TestSessionParametersPreferTheReport(t *testing.T) {
 }
 
 // TestCloseDeleteAndDisconnect: Close sends CloseSession for each session
-// and leaves the set (Peer.ts:534-556); Delete forgets the resumption
-// record and the stored descriptor (:520-532); Disconnect with a cause
-// gives the sessions up without a word (:495-518).
+// and leaves the set (`close`, Peer.ts:537-556); Delete forgets the
+// resumption record (`delete`, Peer.ts:523-532) and, here, the stored
+// descriptor; Disconnect with a cause gives the sessions up without a word
+// (`disconnect`, Peer.ts:502-518).
 func TestCloseDeleteAndDisconnect(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -304,8 +307,9 @@ func TestInitiateConnectionWithLiveSession(t *testing.T) {
 
 // TestCloseSweepsSessionsAfterWorkers: a CASE session an attempt
 // registers while Close runs — after Close's first sweep, before the
-// workers are done — is closed too, not left owned by nobody. Mirrors the
-// close order of matter.js Peer.close (Peer.ts:537-556).
+// workers are done — is closed too, not left owned by nobody. matter.js
+// sweeps once, before it awaits the workers (`close`, Peer.ts:537-556);
+// the second sweep is this module's.
 func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

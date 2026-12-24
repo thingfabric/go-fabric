@@ -11,8 +11,9 @@
 // go-fabric mapping:
 //   [Noop] advertiser implements Withdraw via in-memory delete only
 //   (no multicast TTL=0 packets — Noop is test / boot-phase only).
-//   [Responder] sends the record set with TTL 0 on Withdraw and Close
-//   (announce.go goodbyeLocked; the packets are pinned by
+//   [Responder] says goodbye, with TTL 0, on Withdraw and Close to the
+//   records peers may cache that no remaining service publishes
+//   (publication.go goodbyesLocked; the packets are pinned by
 //   TestMdnsAdvertisementParity and TestSubtypePTRTTLParity). This file
 //   covers the structural contract that [Advertiser.Withdraw] removes the
 //   record from the active set so subsequent [Advertiser.Active] no longer
@@ -65,8 +66,8 @@ func TestParityMatterJS_Goodbye_WithdrawRemovesFromActive(t *testing.T) {
 // TestParityMatterJS_Goodbye_WithdrawUnknownReturnsError verifies that
 // Withdraw on an instance that was never published returns an error.
 // matter.js's #withdraw returns without an error for a registration the
-// server does not hold (#withdraw, MdnsServer.ts:172-185); this module returns one, so
-// that a caller sees a second withdrawal.
+// server does not hold (#withdraw, MdnsServer.ts:172-185); this module
+// returns ErrServiceNotFound.
 func TestParityMatterJS_Goodbye_WithdrawUnknownReturnsError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -85,10 +86,9 @@ func TestParityMatterJS_Goodbye_WithdrawUnknownReturnsError(t *testing.T) {
 // live advertiser returns nil.
 //
 // matter.js sends no goodbye at its end for the services still registered
-// (#close, MdnsServer.ts:442-452). The production [Responder] sends goodbye packets
-// (TTL=0) for all active records and clears the active set. The [Noop] advertiser is test / boot-phase
-// only and does not perform multicast — the no-TTL-0 divergence is
-// documented in notes/parity/by_design.md.
+// (#close, MdnsServer.ts:442-452). The [Responder]'s Close does
+// (notes/parity/by_design.md BD-mDNS-Close-Goodbye); the [Noop] advertiser
+// of this test sends no packets at all.
 func TestParityMatterJS_Goodbye_CloseDoesNotError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -212,7 +212,7 @@ func buildGoodbyeTestService(t *testing.T) mdns.Service {
 }
 
 // TestParityMatterJS_OperationalInstanceQName pins the operational instance
-// name the subscription re-establishment path queries to matter.js
+// name client/discovery's OperationalQName queries to matter.js
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37 (getOperationalDeviceQname):
 // the global fabric id and the node id in capital hexadecimal digits, a hyphen
 // between them, under _matter._tcp.local — and to the name this module advertises for the same identity.

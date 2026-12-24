@@ -21,9 +21,11 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 )
 
-// TestDropReasons: every entry the manager cannot use is dropped with
-// matter.js's reason verbatim (BindingManager.ts:239-337, :704-720), and
-// nothing is established.
+// TestDropReasons: an entry the manager cannot use is dropped with a reason,
+// and nothing is established. The reasons are worded here, each for a warning
+// of matter.js (#resolveAndEmit, BindingManager.ts:239-337;
+// ignoredEntryReason, BindingManager.ts:707-720), except that of a node
+// without its client stack.
 func TestDropReasons(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -165,8 +167,8 @@ func TestParkedAgainWithoutObserver(t *testing.T) {
 }
 
 // TestClientEstablishedOnSession: a node entry registers the peer,
-// connects in the background (info "Initiating CASE session for bound
-// peer") and is established once the peer has a session — on its
+// connects in the background (logged at info) and is established once the
+// peer has a session — on its
 // SessionAdded, or at once when it already has one (BindingManager.ts:569-611).
 func TestClientEstablishedOnSession(t *testing.T) {
 	t.Parallel()
@@ -211,7 +213,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 
 // TestUnregister: an established entry's unregister emits removed
 // (BindingManager.ts:131-141, :149-189); a pending one's cancels it, so a later session
-// establishes nothing; a dormant one's forgets it.
+// establishes nothing.
 func TestUnregister(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -475,7 +477,7 @@ func sourcedBinding() *mattercore.Binding {
 
 // TestDetachRemovesInTheOrderOfEstablishment: removed is emitted for a
 // disposed server's entries in the order they were established, as matter.js
-// iterates its Map (disposeServer, BindingManager.ts:194, :218-227 at
+// iterates its Map (disposeServer, BindingManager.ts:191-227 at
 // effbe2151), not in the order of their keys.
 func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	t.Parallel()
@@ -581,9 +583,9 @@ func TestRecheckGroupsAfterReattach(t *testing.T) {
 // TestWakeResolvesInDormantOrder: dormant entries resolve in the order they
 // went dormant. An entry registered first that went dormant last — its
 // peer's session came last, when nothing observed established any more —
-// resolves last, as in matter.js's Map of them
-// (packages/node/src/behaviors/binding/BindingManager.ts:380-381, :416-418
-// at effbe2151).
+// resolves last, as in matter.js's Map of them (BindingManager.entryKey and
+// rec.dormant, packages/node/src/behaviors/binding/BindingManager.ts:380-383,
+// :416-418 at effbe2151).
 func TestWakeResolvesInDormantOrder(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

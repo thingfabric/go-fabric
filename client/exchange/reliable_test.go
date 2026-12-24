@@ -17,8 +17,8 @@ import (
 // TestReliableManagerRunsNoMRP: on a reliable carrier (BTP) nothing asks
 // for an acknowledgement, a send returns without waiting for one, no
 // standalone ack is sent for a peer message that asks, and Next waits the
-// reliable channel's time — matter.js Session.ts:355-356,
-// MessageExchange.ts:449-453, :660, :666-668, MRP.ts:111-113.
+// reliable channel's time — matter.js usesMrp, Session.ts:368-370;
+// onMessageReceived, MessageExchange.ts:488-496; MRP.ts:111-113.
 func TestReliableManagerRunsNoMRP(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

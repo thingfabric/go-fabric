@@ -148,12 +148,15 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 	})
 }
 
-// The inference cases of InvokeLargeMessageTest.ts ("inferLargeMessage",
-// "ClientInteraction.invoke inference policy") at effbe2151: an invoke the
-// caller left undecided carries LargeMessage when any of its commands has
-// the "L" quality in the snapshot (ClientInteraction.ts:130-146,
-// :726-729), and the inferred flag requires TCP on the exchange and on
-// every part of a split.
+// TestInferLargeMessageParity holds the inference cases of
+// InvokeLargeMessageTest.ts ("inferLargeMessage", "ClientInteraction.invoke
+// inference policy") at effbe2151: an invoke the caller left undecided
+// carries LargeMessage when any of its commands has the "L" quality in the
+// snapshot (inferLargeMessage, ClientInteraction.ts:130-146, called by
+// invoke, ClientInteraction.ts:726-729), and the inferred flag requires TCP
+// on the exchange and on every part of a split. The legacy request, the
+// wildcard request and the rethrown model error of matter.js's cases have no
+// form here.
 func TestInferLargeMessageParity(t *testing.T) {
 	t.Parallel()
 	no := false

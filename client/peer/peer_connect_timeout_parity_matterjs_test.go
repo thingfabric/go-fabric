@@ -76,8 +76,8 @@ func TestPeerConnectTimeout(t *testing.T) {
 			// An hour, far past the 90 s default, deadline by deadline:
 			// each Sigma1 retransmission fires on its own, and the work it
 			// woke arms the next before the clock moves again (a minute's
-			// step fired whichever ones that work had armed in time). Once
-			// nothing is armed the rest of the hour passes.
+			// step would fire only those armed in time). Once nothing is
+			// armed the rest of the hour passes.
 			hour := h.clock.Monotonic() + time.Hour
 			for h.clock.Monotonic() < hour {
 				synctest.Wait()

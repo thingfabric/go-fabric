@@ -223,7 +223,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// MdnsServerTransportTest.ts:421-434.
+	// withdrawing beside closing, MdnsServerTransportTest.ts:421-433.
 	t.Run("does not try a goodbye again that failed while the server closes", func(t *testing.T) {
 		t.Parallel()
 		r, _, clk, _ := fixture(t)

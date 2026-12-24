@@ -206,7 +206,7 @@ func TestGroupLeavingTheTableLosesItsProperties(t *testing.T) {
 }
 
 // TestGroupRetainedSenderOnly pins the retainedSenderOnly mark of
-// GroupcastServer (GroupcastServer.ts:685-700 at effbe2151): a removal that keeps the
+// GroupcastServer (GroupcastServer.ts:702-713 at effbe2151): a removal that keeps the
 // group sender-only leaves its properties, so it stays a Membership entry
 // without endpoints, without an auxiliary ACL entry and without a
 // multicast membership to receive on; a later plain removal of a re-added
@@ -252,9 +252,10 @@ func TestGroupRetainedSenderOnly(t *testing.T) {
 	}
 }
 
-// TestAuxiliaryACLEntries pins GroupcastServer #emitAuxAcl: one Operate
-// Group entry per member with HasAuxiliaryAcl and listener endpoints, the
-// group id its subject and its endpoints the targets.
+// TestAuxiliaryACLEntries pins what matter.js's emitAuxAcl does
+// (GroupcastServer.ts:92-121): one Operate Group entry per member with
+// HasAuxiliaryAcl and listener endpoints, the group id its subject and its
+// endpoints the targets.
 func TestAuxiliaryACLEntries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

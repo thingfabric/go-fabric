@@ -167,7 +167,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 	// subjectFor decodes a message to group gid authenticated under the
 	// shared key: nil when GroupKeyMap does not allow the key for gid,
 	// which Decode refuses as matter.js does (GroupSession.ts:432-434 at
-	// effbe2151; since db021da0).
+	// effbe2151).
 	subjectFor := func(t *testing.T, gid uint16) *Message {
 		t.Helper()
 		opKey, err := OperationalKey(shared, compressed)

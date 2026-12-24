@@ -57,7 +57,7 @@ func TestParityDiscovery_OneQueryPerResponse(t *testing.T) {
 // timers are due at one instant ask in one query. A search asks for the
 // service type and its own subtype from one call; without jitter their
 // timers stay together. matter.js at effbe2151 sends one packet for each
-// retry then, 120 runs of 120, as notes/parity/matter/dnssd-query-packets.ts
+// retry then, as notes/parity/matter/dnssd-query-packets.ts
 // prints ("retries", apartMs 0): Node runs the timers that are due in one
 // pass, and the solicitor gathers after a pause that begins with the first
 // of them (packages/general/src/net/dns-sd/DnssdSolicitor.ts:196-222). For

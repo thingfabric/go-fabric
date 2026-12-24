@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingManagerTest.ts
-// at effbe2151: the cases that run on the manager alone. The cases that need
+// at effbe2151: cases that run on the manager alone; manager_test.go holds
+// others of them. The cases that need
 // a commissioned node — the register queue before the node is online, two
 // Binding servers sharing one group session, the server check against a
 // client-only cluster, the fabric replacement — are in
@@ -18,7 +19,7 @@
 // coming online (`peer.lifecycle.online.emit`) is the fake link's
 // sessionAdded, the stand-in of the peer's session the Go manager waits
 // for; settle is the worker's flush; a warning is the manager's warn-level
-// log record's reason, matter.js's message verbatim; provisionGroupKey is
+// log record's reason, which is worded here (reason.go); provisionGroupKey is
 // the fake topology's key; a key change of the fabric's group key maps is
 // GroupKeysChanged, which the node calls on every GroupKeyMap or key-set
 // change (node/client.go).
@@ -503,7 +504,10 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 
 // TestBindingManagerWithoutObserverParityMatterJS ports the describe
 // "without an observer of established" (BindingManagerTest.ts:1107-1374),
-// the cases the register lists open. matter.js's
+// except its cases of a client entry, of a self-binding, of an entry that is
+// unregistered alone and of an observer that went away. TestDormantThenWoken
+// holds the self-binding, TestParkedAgainWithoutObserver the observer that
+// went away. matter.js's
 // `established.observed.isObserved` after a dispose, an unregister or a
 // close is the record's listener watch (BindingManager.ts:383-394); the Go
 // manager watches its observers as a whole (OnEstablished) and keeps no

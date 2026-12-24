@@ -58,7 +58,8 @@ func (r *lossRecorder) count(s *Session) int {
 
 // TestSessionHandlePeerLoss: the session is marked lost, the hook runs
 // once, every exchange ends with the cause, and the session closes without
-// a CloseSession (NodeSession.ts:311-314, :389-395).
+// a CloseSession (handlePeerLoss, NodeSession.ts:412-415;
+// a lost peer gets no gracefulClose, NodeSession.ts:485-496).
 func TestSessionHandlePeerLoss(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
@@ -162,9 +163,7 @@ func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 // Initiate returns ErrSessionClosed, as connectedhomeip's NewContext
 // refuses an inactive session (ExchangeMgr.cpp:115-129 at 043d5633) — and
 // the deferred close still runs when the spared exchange ends, without a
-// CloseSession (BD-Matter-InitiateRefusedOnPeerLostSession). Before the
-// refusal the new exchange joined the session after the loss's snapshot,
-// was never aborted and held the lost session open.
+// CloseSession (BD-Matter-InitiateRefusedOnPeerLostSession).
 func TestInitiateRefusedOnPeerLostSession(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder

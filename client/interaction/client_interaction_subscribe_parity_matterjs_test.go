@@ -21,7 +21,9 @@ import (
 // ClientInteractionSubscribeTest (packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts
 // at effbe2151) on the scripted peer: Close (ClientInteraction.ts:286-316),
 // the in-flight set it drains, and the abandoned establishment
-// (ClientInteraction.ts:1103-1114, InteractionMessenger.ts:1171-1192).
+// (ClientInteraction.ts:1103-1114, InteractionMessenger.ts:1171-1192). Not
+// ported: the attempt that reuses an abandoned subscribe's request, the
+// exchange whose close fails, and the three cases on a BDX exchange.
 
 // protoOn is a reliable message of the peer on to's exchange.
 func protoOn(to msg, opcode uint8) message.ProtocolHeader {
@@ -98,8 +100,9 @@ func TestClientInteractionSubscribeAbandonedReportParity(t *testing.T) {
 
 // TestClientInteractionSubscribeClosedWhileProcessingParity: a report
 // being processed when the interaction closes is answered
-// INVALID_SUBSCRIPTION once, without retransmission, and Close returns
-// (ClientInteractionSubscribeTest.ts:291-327).
+// INVALID_SUBSCRIPTION once, and Close returns although the peer never
+// acknowledges that answer ("answers a report it still owes once",
+// ClientInteractionSubscribeTest.ts:291-327).
 func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

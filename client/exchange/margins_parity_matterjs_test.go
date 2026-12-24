@@ -81,7 +81,8 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 		})
 	}
 	t.Run("adds fixedBackoff as a flat pad after the backoff, not amplified by the exponent", func(t *testing.T) {
-		// MRPTest.ts:113-126: transmission 2 of an active peer.
+		// MRPTest.ts:113-126 with fixedBackoff; it takes transmissions 0, 1
+		// and 4 of an active peer, this case takes 2.
 		fixed := Pad{Fixed: 200 * time.Millisecond}
 		with := RetransmissionInterval(2, mrpParams, true, 0.5, fixed)
 		without := RetransmissionInterval(2, mrpParams, true, 0.5, Pad{})

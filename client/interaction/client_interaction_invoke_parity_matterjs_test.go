@@ -237,11 +237,13 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 }
 
 // TestClientInteractionInvokeLargeMessageInference ports the inference case
-// (ClientInteractionInvokeTest.ts:673-701 at effbe2151): an invoke of
+// ("does not mutate the caller's request when inferring largeMessage",
+// ClientInteractionInvokeTest.ts:673-704 at effbe2151): an invoke of
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
 // infers LargeMessage on a copy (ClientInteraction.ts:726-729) — the
 // caller's options keep their nil. The session-bound rig ignores the
-// required transport (ClientRequest.ts:96-99), so the request goes out.
+// required transport, as matter.js's DedicatedChannelExchangeProvider does
+// (ClientRequest.ts:95-97), so the request goes out.
 func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 	t.Parallel()
 	t.Run("does not mutate the caller's request when inferring largeMessage", func(t *testing.T) {

@@ -132,7 +132,8 @@ func ssEstablish(t *testing.T, s *scripted, id uint32, maxInterval uint16, numbe
 
 var ssAllEvents = []im.ConcreteEventPath{{}}
 
-// TestSustainedSubscriptionClose: SustainedSubscriptionTest.ts:115-131 —
+// TestSustainedSubscriptionClose: "close() resolves done() even when peer
+// never fires request.closed" (SustainedSubscriptionTest.ts:115-130) —
 // Close ends the loop although the peer never reports a closure, the
 // subscription not active and its peer subscription closed.
 func TestSustainedSubscriptionClose(t *testing.T) {
@@ -161,8 +162,13 @@ func TestSustainedSubscriptionClose(t *testing.T) {
 	})
 }
 
-// TestSustainedSubscriptionNonICD: the non-ICD describe group
-// (SustainedSubscriptionTest.ts:133-454).
+// TestSustainedSubscriptionNonICD: four cases of the describe "non-ICD
+// behavior" (SustainedSubscriptionTest.ts:132-456): the two closes, the
+// maxInterval and the keepalive forwarding. Its two wakefulness cases are in
+// TestSustainedSubscriptionICD; the retry, the probe and the close during the
+// backoff are TestSustainedSubscription and TestSustainedCloseWhileRetrying.
+// Its cases of an inactive observer that closes or throws and of an active
+// observer that throws are not ported: ActiveChanged is one callback.
 func TestSustainedSubscriptionNonICD(t *testing.T) {
 	t.Parallel()
 	t.Run("never reports active when closed while the subscribe is in flight and then succeeds", func(t *testing.T) {
@@ -262,8 +268,11 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 	})
 }
 
-// TestSustainedSubscriptionEventNumbers: the event numbers describe group
-// (SustainedSubscriptionTest.ts:1196-1520).
+// TestSustainedSubscriptionEventNumbers: four cases of the describe "event
+// numbers"; TestSustainedSubscriptionMaxEventNumberChanged holds five more.
+// Not ported are "requests events above the bootstrap read's highest event"
+// (SustainedSubscriptionTest.ts:1352-1374) and the cases of a report whose
+// processing fails, but for a failing MaxEventNumberChanged.
 func TestSustainedSubscriptionEventNumbers(t *testing.T) {
 	t.Parallel()
 	consume := func(context.Context, *interaction.Report) error { return nil }

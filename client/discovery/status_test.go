@@ -15,12 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// eventually polls cond until it holds or five seconds pass.
-// eventually polls cond on the wall clock for up to five seconds. It is the
-// package's one poll: the scanner and resolver tests run the DNS-SD cache
-// over real multicast sockets (scanner_live_test.go, names_test.go) and
-// over subjects with their own goroutines; the session parity cases run in
-// synctest bubbles instead.
+// eventually polls cond on the wall clock until it holds, for up to five
+// seconds: the caches and services under test run goroutines of their own.
+// The session parity cases run in synctest bubbles instead.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -103,9 +100,9 @@ func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 	}
 }
 
-// TestService_Changes: one coalesced signal per batch of address or TXT
-// changes; the channel closes with its context (IpService.ts:122-124,
-// :342-355).
+// TestService_Changes: a batch of address changes signals, and so does a
+// change of the TXT record; the channel closes with its context
+// (IpService.ts:122-124, changed; :342-355, #notify).
 func TestService_Changes(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
