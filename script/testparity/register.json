@@ -8310,12 +8310,12 @@
       "go": [
         "client/interaction:TestInvokeRequestBuildBasic",
         "client/interaction:TestInvokeRequestBuildMultipleCommands",
-        "client/interaction:TestInvokeRequestBuildOptions"
+        "client/interaction:TestInvokeRequestBuildOptions",
+        "client/interaction:TestInvokeBatcherParity"
       ],
       "missing": [
         "throws when commandRef missing for multiple commands",
         "throws on duplicate commandRef",
-        "uses custom interaction model revision",
         "throws when no commands provided",
         "throws when called with no arguments",
         "replaces secret command fields",
@@ -8323,7 +8323,7 @@
         "keeps fields of a legacy request of a cluster the standard model does not define",
         "replaces secret response fields"
       ],
-      "reason": "The single-command request read off the wire of Interaction.Invoke (path, fields, the bare call, suppress default, timed flag and timeout, revision present, processing time as the response wait) and the commandRefs and suppress flag of im.MarshalInvokeRequestTLV are ported; missing are the client-side refusals of a multi-command batch and of an empty or absent command list (Interaction.Invoke takes exactly one path, no multi-command builder exists) and a custom revision (Go always stamps its own). Pin lift b25ed960: the redaction of secret fields in the request's log output (#4931) is open.",
+      "reason": "The single-command request read off the wire of Interaction.Invoke (path, fields, the bare call, suppress default, timed flag and timeout, revision present, processing time as the response wait) and the commandRefs and suppress flag of im.MarshalInvokeRequestTLV are ported. Missing are the client-side refusals of a multi-command batch and of an empty or absent command list (Interaction.Invoke takes exactly one path, no multi-command builder exists). A custom revision is asserted on the wire (client/interaction:TestInvokeBatcherParity). Pin lift b25ed960: the redaction of secret fields in the request's log output (#4931) is open.",
       "snapshotSha": "17f1034af2903c6a91ddc2fa6a747f4bb1a72d8e"
     },
     {
@@ -10049,7 +10049,7 @@
         "client/peer:TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt",
         "client/peer:TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt"
       ],
-      "reason": "All nine cases ported by meaning through the connection process on the fake clock. The rig keeps the harness's random 0.5, so every wait ends 2 s after matter.js's; a BUSY holds every address only when it came from the proven operational address (BD-Matter-PeerBusyDeadline), so the cases whose BUSY holds another address take it from there, the second BUSY of the extension case is the hold its handling records, and the later-end cases measure the address held by both the peer's and its own attempt's deadline. The socket re-check runs on a TCP dial, the one step that blocks between the attempt's first wait and its Sigma1.",
+      "reason": "All nine cases ported by meaning through the connection process on the fake clock. The rig keeps the harness's random 0.5, so every wait but that of the random-delay case ends 2 s after matter.js's; a BUSY holds every address only when it came from the proven operational address (BD-Matter-PeerBusyDeadline), so the cases whose BUSY holds another address take it from there, the second BUSY of the extension case is the hold its handling records, and the later-end cases measure the address held by both the peer's and its own attempt's deadline. The socket re-check runs on a TCP dial, the one step that blocks between the attempt's first wait and its Sigma1.",
       "snapshotSha": "c1416b757fb64dbd01fc93771f4632b31b975551"
     },
     {
@@ -10255,7 +10255,7 @@
         "stops observing the transport channel address without closing the channel",
         "closes the transport channel of an unreliable transport on close"
       ],
-      "reason": "The socket swap is ported against Session.SetAddr (the Go MessageChannel is folded into the Session and has no address observable, so the change is held as the reported and used address); the release cases have no Go counterpart, because every session sends on the manager's one socket and owns no transport channel to release or close. Pin lift (#433): the TCP limit of matter.js #4793 — the peer's MAX_TCP_MESSAGE_SIZE under the channel's own, the spec default without one, never below the UDP message size, a larger message refused with ErrMessageTooLarge before it reaches the channel — on a session bound to a fake TCP channel; the two non-TCP cases as a session without a channel (client/exchange:TestMessageChannelTCPLimitParity).",
+      "reason": "The socket swap is ported against Session.SetRoute (the Go MessageChannel is folded into the Session; the change is held as the reported and used address, and Session.OnRouteChanged, the networkAddressChanged observable, is tested in client/exchange/address_test.go); the release cases have no Go counterpart, because every session sends on the manager's one socket and owns no transport channel to release or close. Pin lift (#433): the TCP limit of matter.js #4793 — the peer's MAX_TCP_MESSAGE_SIZE under the channel's own, the spec default without one, never below the UDP message size, a larger message refused with ErrMessageTooLarge before it reaches the channel — on a session bound to a fake TCP channel; the two non-TCP cases as a session without a channel (client/exchange:TestMessageChannelTCPLimitParity).",
       "snapshotSha": "59cf9deb0ce2a262ea2ab36284f76100dd5f1f0d"
     },
     {
@@ -10417,15 +10417,15 @@
       "path": "packages/protocol/test/securechannel/SecureChannelMessengerTest.ts",
       "status": "partial",
       "go": [
-        "client/exchange:TestSecureChannelMessengerStatusReportsThatMustNotBeReliable"
+        "client/exchange:TestSecureChannelMessengerStatusReportsThatMustNotBeReliable",
+        "client/exchange:TestInboundUnsecuredSessionHoldsOneHandshake"
       ],
       "missing": [
-        "sends Busy with the R flag clear",
         "returns the decoded payload",
         "reports a schema violation as UnexpectedDataError naming message and field",
         "passes other decode errors through unchanged"
       ],
-      "reason": "CloseSession leaving the controller's exchange manager without the R flag is ported; no Go path sends Busy (matter.js defines sendBusy but no protocol path calls it), and there is no generic schema-bound decode — each Go handshake decoder wraps every decode failure, a read error included, in its own ErrUnexpectedData.",
+      "reason": "CloseSession leaving the controller's exchange manager without the R flag is ported, and the R flag of the Busy that answers a refused Sigma1 is asserted (client/exchange:TestInboundUnsecuredSessionHoldsOneHandshake); there is no generic schema-bound decode — each Go handshake decoder wraps every decode failure, a read error included, in its own ErrUnexpectedData.",
       "snapshotSha": "75e7b7b0399f0ad3b344d723b851b6785c15b0fd"
     },
     {
