@@ -57,7 +57,8 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 }
 
 // dacRevoked asks the store about the fixture's DAC as the validator does
-// (DeviceAttestationValidator.ts:343-355).
+// (dclCertificateService.isRevoked, DeviceAttestationValidator.ts:480-484 at
+// effbe2151).
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert

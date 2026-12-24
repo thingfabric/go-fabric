@@ -1430,8 +1430,8 @@ func sliceAResolveAudio(ctx context.Context, m *manager, sdp *sdpVideoConstraint
 	return m.resolveAudioStream(ctx, audioRequest{t: tTarget, usage: liveView, sdp: sdp, hints: hints}, state)
 }
 
-// sliceAAACOnly is an offer whose only video is absent and whose audio
-// receives AAC alone.
+// sliceAAACOnly is an offer without a video section whose audio section
+// receives codecs; nil states none.
 func sliceAAACOnly(codecs []string) *sdpVideoConstraints {
 	return &sdpVideoConstraints{
 		video: mediaDisposition{state: mediaAbsent},

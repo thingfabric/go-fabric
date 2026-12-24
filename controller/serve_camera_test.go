@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package controller_test
 
@@ -33,9 +33,11 @@ import (
 // controller's own WebRtcTransportRequestor over the session the
 // controller opened — RootNodeID the camera's PeerNodeID, as matter.js's
 // one-node controller receives it (matterjs-server ControllerNode.ts:147,
-// ControllerCommandHandler.ts:768-771 at 0bd06f2) and as chip's camera-app
-// sends it on the newest live session with the peer
-// (OperationalSessionSetup.cpp:75-94 at 043d5633).
+// ControllerCommandHandler.ts:768-771 at 0bd06f2). connectedhomeip's
+// camera-app sends it on an existing session as well
+// (AttachToExistingSecureSession, OperationalSessionSetup.cpp:75-94 at
+// 043d5633): of the TCP sessions with the peer, the one last heard from
+// (tcpSession, src/transport/SessionManager.cpp:1413-1417 at 043d5633).
 func TestControllerServesTheCameraRequestor(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})
@@ -163,10 +165,11 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	// controller and its next signal opens CASE over TCP to RootNodeID
 	// from the camera node's client stack (docs/adr/0032): the site
 	// answers the controller's operational record, the controller's CASE
-	// responder takes the session, and the Answer arrives on it — chip's
-	// camera-app fallback (OperationalSessionSetup.cpp:119,:138-142 at
-	// 043d5633). The provider keeps its session table across the restart,
-	// as the test holds the device's servers.
+	// responder takes the session, and the Answer arrives on it.
+	// connectedhomeip looks the peer up too when it has no session to attach
+	// to (LookupPeerAddress, OperationalSessionSetup.cpp:118-125 at 043d5633).
+	// The provider keeps its session table across the restart, as the test
+	// holds the device's servers.
 	run(n.Disable)
 	run(dev.Restart)
 	run(func(ctx context.Context) error { return provider.Answer(ctx, session, "v=0 answer again") })
@@ -303,8 +306,8 @@ func testLogger(t *testing.T) *slog.Logger {
 	return slog.New(slog.NewTextHandler(f, &slog.HandlerOptions{Level: slog.LevelDebug}))
 }
 
-// awaitSignal takes the next signal, or fails with why when the test's
-// context ends first.
+// awaitSignal takes the next signal, or fails with why when none comes
+// within 30 seconds.
 func awaitSignal(t *testing.T, signals <-chan controller.CameraSignal, why string) controller.CameraSignal {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

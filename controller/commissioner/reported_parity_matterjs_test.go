@@ -126,7 +126,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 		tr, f := newTrust(t, &delegate{})
 		r := f.report(t)
 		// The administrator fabric's Label past 32 and its NOC past 400
-		// bytes: the generated decoders refused both.
+		// bytes: the generated decoders refuse both.
 		noc := append(append([]byte(nil), f.noc...), make([]byte, 401)...)
 		for i := range r.Attributes {
 			a := &r.Attributes[i]

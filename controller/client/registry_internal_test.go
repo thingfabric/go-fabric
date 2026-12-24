@@ -190,11 +190,13 @@ type idsFailingStore struct{ MemoryStore }
 
 func (*idsFailingStore) NodeIDs(context.Context) ([]string, error) { return nil, errors.New("down") }
 
-// TestRegistryRestore: Peers.initialize — every stored node is restored in
-// id order, a commissioned one bound to its protocol peer from its record
-// (CommissioningClient.ts:139-142, :699-706); a node that cannot load is
-// logged and kept, unavailable (Peers.ts:144-161); the id counter passes
-// every stored peerN.
+// TestRegistryRestore: every stored node is restored (the restore loop of
+// Peers.ts:150-167 at effbe2151), here in id order, where matter.js takes
+// the order of its stores (knownIds, ClientNodeStores.ts:117-121); a
+// commissioned one is bound to its protocol peer from its record (#bindPeer,
+// CommissioningClient.ts:810-839); a node that cannot load is logged and
+// kept, unavailable; the id counter passes every stored peerN
+// (#nextAutomaticId, ClientNodeStores.ts:47-57).
 func TestRegistryRestore(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
@@ -315,8 +317,9 @@ func TestRegistryAutoStart(t *testing.T) {
 	}
 }
 
-// TestRegistryErase: Peers.erase deletes every node — store, registry and
-// protocol peer; a node that cannot be deleted is closed and dropped.
+// TestRegistryErase: erase deletes every node (Peers.ts:513-532 at
+// effbe2151): store, registry and protocol peer. The node whose deletion
+// fails is not covered here.
 func TestRegistryErase(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)

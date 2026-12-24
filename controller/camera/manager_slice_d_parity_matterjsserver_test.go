@@ -79,7 +79,8 @@ func sliceDAsync(f func()) <-chan struct{} {
 }
 
 // sliceDAdvanceBudget advances clk by the cleanup budget once the budget's
-// timer is armed: settle arms it after it started the give-backs.
+// timer is armed: settle and release arm it before their first give-back
+// or EndSession.
 func sliceDAdvanceBudget(t *testing.T, clk *clocktest.Fake) {
 	t.Helper()
 	sliceDEventually(t, func() bool { return clk.Pending() > 0 })
@@ -173,7 +174,9 @@ func sliceDFeatures(fs ...csdef.Feature) csdef.Feature {
 	return out
 }
 
-// sliceDCodecs is TS preferredVideoCodec's H264 and H265 constants.
+// sliceDH264 and sliceDH265 are the two codecs of the source's
+// describe("preferredVideoCodec") (CameraStreamManagerTest.ts:7817-7956,
+// matterjs-server at 0bd06f2).
 const (
 	sliceDH264 = csdef.VideoCodecH264
 	sliceDH265 = csdef.VideoCodecHevc
@@ -495,7 +498,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		// Divergence: the give-back was cut at the budget, not abandoned, so
 		// its late answer reaches no one and the lease stays while the camera
 		// still reports the stream; the camera's report that the stream is gone
-		// drops it (reconcileLeases: the camera named it, then stopped
+		// drops it (leases.reconcile: the camera named it, then stopped
 		// naming it).
 		answer.open()
 		if !m.ownsStream(tTarget, StreamVideo, 9) {

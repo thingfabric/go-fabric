@@ -504,7 +504,7 @@ func TestResolveThreadNetworkName(t *testing.T) {
 		// A dataset that walks but does not decode — a one-byte PAN ID
 		// TLV (OperationalDataset.ts:123-124) — keeps the given name rather
 		// than verify it against the Network Name TLV it carries
-		// (ControllerCommissioningFlow.ts:269-276).
+		// (resolveThreadNetworkName's catch, ControllerCommissioningFlow.ts:286-291).
 		{"Other", append([]byte{0x01, 0x01, 0x0b}, threadDataset("MyHome")...), "Other", nil},
 	} {
 		got, err := resolveThreadNetworkName(&ThreadNetwork{NetworkName: c.given, OperationalDataset: c.dataset}, log)

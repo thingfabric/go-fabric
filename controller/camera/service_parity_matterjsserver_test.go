@@ -20,8 +20,8 @@ import (
 // packages/ws-controller/test/MatterControllerCameraStreamsTest.ts:31-216 at
 // 0bd06f2 the module carries, ported onto the service's own wiring: the
 // peer's End drops the registry entry, a report's vanished session leaves
-// the requestor, a removed node's sessions end, and Close ends the
-// sessions before it lets go of the controller.
+// the requestor, a removed node's sessions end, and Close waits for the
+// EndSession of every open session.
 
 // svcTracked is a service over the psFixture with session 7 of node 5
 // endpoint 1 started through it and held by the requestor.
@@ -50,8 +50,13 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 	return f, io
 }
 
-// TestServiceWiringParityMatterjsServer is describe("MatterController.cameraStreamsIfCreated")
+// TestServiceWiringParityMatterjsServer is five cases of
+// describe("MatterController.cameraStreamsIfCreated")
 // (MatterControllerCameraStreamsTest.ts:31-216, matterjs-server at 0bd06f2).
+// The controller that was never started is TestServiceRefusesWithoutRequestor.
+// Not ported: the two cases of the lazily created service, the one of every
+// getter of a controller not started, and the shared callback that meets an
+// endpoint id out of range.
 func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	t.Run("the cameraStreams getter itself still fails typed once stopped", func(t *testing.T) {
 		f := newPSFixture()

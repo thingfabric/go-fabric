@@ -4,12 +4,16 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleScannerTest.ts at
-// effbe2151: the parser vectors (SERVICE_DATA_A/B, :13) and the cases
-// of the record store and of the discoveries — deduplication and aging,
-// forgetCommissionedDevice, reachability, overlapping discoveries,
-// discoveries for one identifier, close. Each case names its matter.js
-// title. MockTime is fakeClock; "settleDiscovery" is waiting for the
-// waiter; a callback that throws is one that panics.
+// effbe2151: the parser vectors (SERVICE_DATA_A and SERVICE_DATA_B,
+// BleScannerTest.ts:13-14) and the cases of the record store and of the
+// discoveries — deduplication and aging, a commissioned device forgotten,
+// reachability, overlapping discoveries, discoveries for one identifier,
+// close. A subtest bears its matter.js title. Not here: "hands a discovery a
+// peripheral whose vendor ID is outside the valid range" and "keeps the
+// deadline of a continuous discovery across a wall-clock step". MockTime is
+// fakeClock;
+// "settleDiscovery" is waiting for the waiter; a callback that throws is
+// one that panics.
 
 import (
 	"context"
@@ -41,10 +45,10 @@ type fakeClock = clocktest.Fake
 
 func newFakeClock() *fakeClock { return clocktest.New(time.Unix(1_000_000, 0)) }
 
-// mockClient is MockOneShotBleScannerClient (BleScannerTest.ts:17-109):
-// it records each scan call, can hold a start or a stop in flight, and
-// reports no listening time; with a meter it is MockBleScannerClient's
-// radio.
+// mockClient is MockOneShotBleScannerClient (BleScannerTest.ts:103-107) with
+// what it inherits from MockBleScannerClient (BleScannerTest.ts:17-100): it
+// records each scan call, can hold a start or a stop in flight, and reports
+// no listening time; with a meter it is MockBleScannerClient's radio.
 type mockClient struct {
 	mu        sync.Mutex
 	cb        func(Peripheral, []byte)
@@ -115,7 +119,7 @@ func (m *mockClient) listenLocked(on bool) {
 	}
 }
 
-// stopListening is the radio stopping on its own (BleScannerTest.ts:91-93).
+// stopListening is the radio stopping on its own (BleScannerTest.ts:92-95).
 func (m *mockClient) stopListening() {
 	m.mu.Lock()
 	m.listenLocked(false)
@@ -135,7 +139,7 @@ func (m *mockClient) setStopErr(err error) {
 }
 
 // holdStart / releaseStart and holdStop / releaseStop leave the next
-// call in flight (BleScannerTest.ts:53-75).
+// call in flight (BleScannerTest.ts:53-77).
 func (m *mockClient) holdStart() {
 	m.mu.Lock()
 	m.startGate = make(chan struct{})
@@ -606,10 +610,10 @@ func TestBleScannerTimeoutEndsOneDiscovery(t *testing.T) {
 // continuous discovery is inside its callback still ends the discovery.
 // The waiter for the next advertisement is registered before the callback
 // runs, in the critical section of the closed check (Scanner.nextRound),
-// so the close finds and finishes it; registered after the callback, it
-// was never finished and the discovery waited forever — the stress job's
-// 10-minute hang of TestBleScannerTimeoutEndsOneDiscovery (#306), whose
-// Close follows the callback's send without a pause.
+// so the close finds and finishes it. Registered after the callback, the
+// waiter would never be finished and the discovery would wait forever
+// (#306); TestBleScannerTimeoutEndsOneDiscovery's Close, which follows the
+// callback's send without a pause, can meet the same moment.
 func TestBleScannerCloseDuringContinuousCallback(t *testing.T) {
 	clock := newFakeClock()
 	c := newListening(clock)
@@ -781,7 +785,8 @@ func TestBleScannerCloseSettlesContinuousDiscovery(t *testing.T) {
 	}
 	want(t, <-res)
 	// A discovery after close returns at once, without an error
-	// (BleScannerTest.ts:982-999).
+	// ("returns a one-shot discovery started after the scanner closed at
+	// once", BleScannerTest.ts:1003-1021).
 	if d, err := s.Find(context.Background(), discovery.ByLongDiscriminator(1737), time.Second, false); err != nil || len(d) != 0 {
 		t.Fatalf("Find after Close: %v, %v", d, err)
 	}
@@ -798,7 +803,7 @@ func TestBleScannerIgnoresNonMatterServiceData(t *testing.T) {
 	}
 }
 
-// --- the cases ported at 862ad75f, one test per describe group ---
+// --- the other cases, one test per describe group ---
 
 // collector gathers the addresses a continuous discovery's callback
 // receives.
@@ -885,7 +890,9 @@ func endAddrs(t *testing.T, s *Scanner, res <-chan findResult, got *collector, a
 var bg = context.Background()
 
 // TestBleScannerDeduplicationAndAging covers the rest of
-// "service-data-based deduplication and aging" (BleScannerTest.ts:148-506).
+// "service-data-based deduplication and aging" (BleScannerTest.ts:148-506)
+// but "hands a discovery a peripheral whose vendor ID is outside the valid
+// range" (BleScannerTest.ts:340-358).
 func TestBleScannerDeduplicationAndAging(t *testing.T) {
 	sd6 := discovery.ByShortDiscriminator(6)
 	t.Run("keeps offering a peripheral while the radio does not scan, though we asked it to", func(t *testing.T) {
@@ -1447,7 +1454,7 @@ func TestBleScannerOverlapping(t *testing.T) {
 }
 
 // TestBleScannerDiscoveriesForOneIdentifier covers the rest of
-// "discoveries for one identifier" (BleScannerTest.ts:1179-1309).
+// "discoveries for one identifier" (BleScannerTest.ts:1132-1306).
 func TestBleScannerDiscoveriesForOneIdentifier(t *testing.T) {
 	t.Run("hands an advertisement to discoveries by vendor, product and without identifier", func(t *testing.T) {
 		c := newListening(newFakeClock())
@@ -1470,7 +1477,7 @@ func TestBleScannerDiscoveriesForOneIdentifier(t *testing.T) {
 	})
 }
 
-// TestBleScannerClose covers the rest of "close" (BleScannerTest.ts:1311-1341).
+// TestBleScannerClose covers the rest of "close" (BleScannerTest.ts:1308-1362).
 func TestBleScannerClose(t *testing.T) {
 	d1737 := discovery.ByLongDiscriminator(1737)
 	t.Run("settles a timeout-less continuous discovery with an internal cancel signal", func(t *testing.T) {

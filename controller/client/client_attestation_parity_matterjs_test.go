@@ -12,8 +12,9 @@
 // the port gives the commissioner an attestation.StaticStore with the
 // roots the case names (fabrictest.ControllerOptions.Attestation, and
 // NoAttestationStore for "no DclCertificateService"): the device's chain
-// ends in the VID-less CSA test PAA as MockServerNode's does, so "correct
-// PAA" is that root (TestCert_PAA_NoVID) and "wrong PAA" the FFF1 one.
+// ends in the VID-less CSA test PAA, so "correct PAA" is that root
+// (TestCert_PAA_NoVID_Cert, ClientAttestationTest.ts:470) and "wrong PAA"
+// the FFF1 one.
 // onAttestationFailure is attestation.Policy: its undefined is
 // AcceptUnjudged, not the zero value, which rejects
 // (BD-Matter-AttestationPolicy-ZeroRejects); its booleans are Accept and

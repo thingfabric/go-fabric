@@ -22,11 +22,11 @@ import (
 // The BDX-liveness and reboot-armer cases of matter.js's OtaTest
 // (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) on the
 // manager rig. matter.js replaces BdxProtocol.sessionFor with a session of
-// its own whose transferredBytes and dataLength the case moves
-// (OtaTest.ts:2411-2418, :2452-2459 at effbe2151); the manager's bdxSession
-// seam is that replacement here. The rig queues its entry directly, so each
-// case runs the queue check addUpdateConsent would trigger
-// (#triggerQueuedUpdate) itself, which starts the periodic check.
+// its own: one that names its peer only (sessionFor, OtaTest.ts:2411-2418),
+// or one whose transferredBytes the case sets (OtaTest.ts:2452-2459); the
+// manager's bdxSession seam is that replacement here. The rig queues its
+// entry directly, so each case runs the queue check addUpdateConsent would
+// trigger (#triggerQueuedUpdate) itself, which starts the periodic check.
 
 // fakeTransfer is the cases' { peerAddress, transferredBytes, dataLength }.
 type fakeTransfer struct {
@@ -112,7 +112,7 @@ func wantStatus(t *testing.T, u softwareupdate.PendingUpdate, status softwareupd
 	}
 }
 
-// messageRecorder counts the records with each message.
+// messageRecorder keeps the message of every record.
 type messageRecorder struct {
 	mu   sync.Mutex
 	msgs []string
@@ -134,10 +134,13 @@ func (h *messageRecorder) has(msg string) bool {
 	return slices.Contains(h.msgs, msg)
 }
 
-// TestManagerBDXLivenessParity ports OtaTest.ts:2389-2981 (the manager's
-// half): a running transfer is the update's progress
+// TestManagerBDXLivenessParity ports five cases of OtaTest.ts:2389-2981: a
+// running transfer is the update's progress
 // (#triggerQueuedUpdate, #isTransferring, queuedUpdates;
-// SoftwareUpdateManager.ts:392-447, :1302-1444 at effbe2151).
+// SoftwareUpdateManager.ts:392-447, :1302-1444 at effbe2151). The case of a
+// "session opened for a retry", OtaTest.ts:2778, is the provider's
+// (cluster/core/ota_provider_progress_parity_matterjs_test.go), and
+// describe("download attempts"), OtaTest.ts:2561, is about the requestor.
 func TestManagerBDXLivenessParity(t *testing.T) {
 	t.Parallel()
 	length := uint64(6_000_000)
@@ -270,9 +273,9 @@ func applying(t *testing.T, r *managerRig) {
 // failed-apply detection (a startUp with the previous version while
 // Applying, #onSoftwareVersionChanged) fails the update and leaves the
 // reboot armer armed, so its return-timeout backstop still recovers the
-// peer — matter.js's case spies on disarm; here the backstop firing after
-// the detection is the proof no disarm ran (RebootResubscribeArmer.ts:
-// 102-104, 174-204 at effbe2151).
+// peer. matter.js's case spies on disarm; here the backstop firing after
+// the detection is the proof no disarm ran (#onReturnTimeout,
+// RebootResubscribeArmer.ts:195-210 at effbe2151).
 func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 	t.Parallel()
 	calls := &armerCalls{}

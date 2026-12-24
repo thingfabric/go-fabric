@@ -137,7 +137,7 @@ func sleepingLITPeer(t *testing.T) (*icdPair, *icdCommands) {
 	return p, p.commands
 }
 
-// restored is the registry's node of p after a controller restart.
+// restarted is the registry's node of p after a controller restart.
 func (p *icdPair) restarted(t *testing.T) *client.Node {
 	t.Helper()
 	if err := p.pair.Controller.Restart(parityCtx(t)); err != nil {
@@ -150,8 +150,8 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 	return n
 }
 
-// TestIcdClientSeamParity holds the IcdClientTest.ts cases of the seam
-// wave (issue #396): a device that refuses or counts its registration
+// TestIcdClientSeamParity holds IcdClientTest.ts cases that need a test
+// seam (issue #396): a device that refuses or counts its registration
 // commands (icdCommands), a controller restarted across a pending key or an
 // abandoned unregister (fabrictest.Controller.Restart), a sleeping peer
 // (fabrictest.Network.Filter dropping the device's datagrams). A port of

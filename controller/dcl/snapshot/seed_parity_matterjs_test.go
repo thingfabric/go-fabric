@@ -94,7 +94,11 @@ func dclCertSvcSeedID(t *testing.T, skid string) []byte {
 	return b
 }
 
-// TestDclCertificateServiceSeed ports describe("DclCertificateService seed").
+// TestDclCertificateServiceSeed ports describe("DclCertificateService seed")
+// but for "kind=test maps to isProduction=false",
+// DclCertificateServiceSeedTest.ts:114, and "includes test-kind entries when
+// fetchTestCertificates is true", DclCertificateServiceSeedTest.ts:147: a
+// Snapshot holds the production set alone.
 func TestDclCertificateServiceSeed(t *testing.T) {
 	t.Parallel()
 	noVID, fff1 := dclCertSvcSeedID(t, dclCertSvcSeedNoVID), dclCertSvcSeedID(t, dclCertSvcSeedFFF1)
@@ -171,7 +175,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 		// Consumed, but a PAA's certificate is no CD signer: it counts
-		// only if it verifies (lookupCdSigner, dcl/
+		// only if it verifies (lookupCdSigner,
 		// DclCertificateService.ts:918-970 at effbe2151).
 		if _, cds := snap.Len(); cds != 1 {
 			t.Fatal("the CD signer stream was not consumed")

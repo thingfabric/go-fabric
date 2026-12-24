@@ -22,7 +22,7 @@ import (
 // (packages/node/test/node/client/PeersLoadFailureTest.ts at effbe2151): the
 // controller has no fabric for the address of a stored node, as after a
 // restore of half the data. The node is kept, unavailable with the cause
-// (Peers.ts:150-167 at effbe2151), the warning logged once and naming it; the
+// (Peers.ts:150-167 at effbe2151), and the warning is logged once; the
 // fabric's other node loads and is the one commissioned node.
 func TestPeersLoadFailureParity(t *testing.T) {
 	t.Parallel()

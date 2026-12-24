@@ -5,7 +5,8 @@
 // packages/node/test/node/client/ClientNodeInteractionIcdTest.ts:202-217 at
 // effbe2151: a read of an await-mode LIT peer, held until the peer wakes,
 // goes out through the unthrottled "icdLit" network profile
-// (ClientNodeInteraction.ts:78-81, :300-318). matter.js records the ids
+// (`useIcdLit`, ClientNodeInteraction.ts:81-84; `#awaitModeIcdRouting`,
+// ClientNodeInteraction.ts:321-324). matter.js records the ids
 // NetworkProfiles.select is called with; Go counts the grants of the
 // icdLit profile's semaphore.
 package client_test

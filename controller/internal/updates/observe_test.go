@@ -69,7 +69,7 @@ func observeEvents(t *testing.T, m *Manager) *eventLog {
 	return l
 }
 
-// observeExcept is observe without the events of the kinds skip.
+// observeExcept is observeEvents without the events of the kinds skip.
 func observeExcept(t *testing.T, m *Manager, skip ...softwareupdate.UpdateEventKind) *eventLog {
 	t.Helper()
 	l := &eventLog{}
@@ -293,9 +293,9 @@ func TestUpdateEventKindNames(t *testing.T) {
 // TestObserveEveryObserverGetsEveryEvent: a second observer beside the
 // controller's (its trace observes first) gets every event the first gets,
 // in the same order — the statuses the provider reports included, as
-// UpdateStatus with the status and the attempt's version, which the
-// manager's OnStatus hook delivered before. A panicking observer is logged
-// and the others still run; a stopped one hears nothing more.
+// UpdateStatus with the status and the attempt's version. A panicking
+// observer is logged and the others still run; a stopped one hears nothing
+// more.
 func TestObserveEveryObserverGetsEveryEvent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

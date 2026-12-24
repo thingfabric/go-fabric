@@ -36,11 +36,12 @@ func (cp *clientPair) ping(t *testing.T, n *client.Node, addr netip.AddrPort) (t
 	return rtt, perr
 }
 
-// TestPingAddress is the acceptance of issue #398 on a commissioned pair:
-// a ping of the device's address answers, a ping of an address on the
-// in-memory network nobody listens on fails naming it — and neither moves
-// the session's address, the record's addresses or the peer's liveness
-// (matter.js ClientInteraction.probe with addressOverride,
+// TestPingAddress pings by address on a commissioned pair (issue #398): the
+// device's address answers, an address on the in-memory network nobody
+// listens on fails with an error naming it, and an address outside the
+// record is refused. After the failed ping the record's addresses are
+// unchanged, the default subscription is active and the device's address
+// answers again (matter.js ClientInteraction.probe with addressOverride,
 // packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
 // effbe2151).
 func TestPingAddress(t *testing.T) {

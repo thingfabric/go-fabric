@@ -6,15 +6,23 @@ package dcl
 // A port of matter.js packages/protocol/test/dcl/DclCrlAuthenticationTest.ts
 // at effbe2151: the CRL authentication of DclCertificateService.isRevoked
 // (Matter Core §6.2.4.1) — signer forms, vendor and product, the CRL
-// checks, the authority name, partitions, retrying and ML-DSA.
+// checks, the authority name, partitions and retrying. Not ported:
+// describe("ML-DSA"), DclCrlAuthenticationTest.ts:821-885, whose cases turn
+// on the forward feature pqc-phase-1; the signers delegated "without basic
+// constraints", by the PAA, DclCrlAuthenticationTest.ts:297-301, and "a PAI
+// delegated", DclCrlAuthenticationTest.ts:398-406; the PAA of a signer that
+// "may not sign certificates", DclCrlAuthenticationTest.ts:303-314; the PAI
+// "signing its own CRL that violates the PAI profile",
+// DclCrlAuthenticationTest.ts:370-373; and the two signers "whose VendorID is
+// malformed", DclCrlAuthenticationTest.ts:461-475.
 //
 // The Go surface is CertificateStore.IsRevoked over the shared fakeDCL
 // (loopback, as the package's other revocation tests): a matter.js
 // `revoked(skid, points, serial, trusted)` is dclCrlRevoked, MockFetch's
-// call log is fakeDCL.hit. Certificates and CRLs are built as the test's
-// issue() and TestHelpers.ts's buildSignedTestCrl build them — UTF8String
-// names, one attribute per RDN — by hand, since crypto/x509 cannot state
-// a foreign issuer name, a forged signature or a malformed CRL.
+// call log is fakeDCL.hit. Certificates and CRLs state what the test's
+// issue() and TestHelpers.ts's buildSignedTestCrl make them state. Names
+// (UTF8String, one attribute per RDN) and CRLs are built by hand, since
+// crypto/x509 writes no malformed CRL.
 
 import (
 	"context"
@@ -570,8 +578,9 @@ func TestDclCrlAuthenticationSignerForms(t *testing.T) {
 	})
 	t.Run("ignores a delegator that is not a PAI", func(t *testing.T) {
 		t.Parallel()
-		// Only the CA flag is missing (DclCrlAuthenticationTest.ts:415-424 at
-		// effbe2151).
+		// The approved PAA issued it, but it is no CA ("ignores a delegator that
+		// violates the PAI profile by not being a CA",
+		// DclCrlAuthenticationTest.ts:415-424 at effbe2151).
 		notPAI := dclCrlIssue(t, "Not a PAI", dclCrlIssueOptions{issuer: &paa, vid: vid})
 		delegate := dclCrlIssue(t, "PAI CRL signer", dclCrlIssueOptions{issuer: &notPAI})
 		dclCrlWant(t, dclCrlRevoked(t, notPAI.skid, []dclCrlPoint{{signer: delegate.der, delegator: notPAI.der, crl: by(t, delegate)}}, dclCrlPAA(paa.der)), false)

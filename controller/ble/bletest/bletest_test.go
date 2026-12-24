@@ -110,15 +110,15 @@ func TestConnectionOperations(t *testing.T) {
 	if err := conn.UnsubscribeC2(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	// A peripheral that refuses the BTP version drops the connection.
+	// No peripheral has this address: Advertise reports nothing.
 	c.Advertise("unknown")
 }
 
 // TestPeripheralStallAndFaults drives a stalled peripheral and its GATT
 // faults through the connection: the handshake completed at the offered
 // size and the data withheld, the unsubscribe that lets a new handshake
-// start, each fault, the pending ATT_MTU exchange and the dropped
-// connection.
+// start, each fault but HangUnsubscribeC2From, the pending ATT_MTU
+// exchange and the dropped connection.
 func TestPeripheralStallAndFaults(t *testing.T) {
 	request := func(segment int) []byte {
 		return btp.EncodeHandshakeRequest(btp.HandshakeRequest{Versions: btp.SupportedVersions, ATTMTU: uint16(segment), ClientWindowSize: 4}) //nolint:gosec // a segment size

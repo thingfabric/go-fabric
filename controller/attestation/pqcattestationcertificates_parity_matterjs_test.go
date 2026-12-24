@@ -52,7 +52,7 @@ func pqcRewrite(t *testing.T, der []byte, from, to string, count int) []byte {
 	return out
 }
 
-// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:265-273): the
+// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:260-269): the
 // PAI's TBSCertificate with alter applied to its elements, re-signed with
 // ECDSA SHA-256 by the PAA key as X509.sign does. elements are the TBS
 // children: version, serial, signature, issuer, validity, subject,
@@ -239,7 +239,8 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 			t.Fatal("parseAttCert accepted a signature algorithm tagged INTEGER")
 		}
 	})
-	// rejects ${description} (PqcAttestationCertificatesTest.ts:316-341).
+	// The cases "rejects ${description}" of the table,
+	// PqcAttestationCertificatesTest.ts:319-341.
 	for _, c := range []struct{ description, from, to string }{
 		{"a public key algorithm that is not an OBJECT IDENTIFIER", "06072a8648ce3d0201", "02072a8648ce3d0201"},
 		{"a curve that is not an OBJECT IDENTIFIER", "06082a8648ce3d030107", "02082a8648ce3d030107"},

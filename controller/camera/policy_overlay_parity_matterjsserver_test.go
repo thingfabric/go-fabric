@@ -30,7 +30,7 @@ func overlaysOf(t *testing.T, s overlaySelection) overlayBounds {
 }
 
 // TestOverlaySupportParityMatterjsServer is describe("overlaySupport")
-// (OverlayPolicyTest.ts:23-35, matterjs-server at 0bd06f2).
+// (OverlayPolicyTest.ts:23-34, matterjs-server at 0bd06f2).
 func TestOverlaySupportParityMatterjsServer(t *testing.T) {
 	t.Run("states each feature against a camera that has stated its map", func(t *testing.T) {
 		if got := supportOf(csdef.FeatureVideo | csdef.FeatureWatermark); got != (overlaySupport{watermark: flagOn, osd: flagOff}) {
@@ -45,7 +45,7 @@ func TestOverlaySupportParityMatterjsServer(t *testing.T) {
 }
 
 // TestResolveOverlaysParityMatterjsServer is describe("resolveOverlays")
-// (OverlayPolicyTest.ts:37-80, matterjs-server at 0bd06f2).
+// (OverlayPolicyTest.ts:36-79, matterjs-server at 0bd06f2).
 func TestResolveOverlaysParityMatterjsServer(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -86,7 +86,7 @@ func TestResolveOverlaysParityMatterjsServer(t *testing.T) {
 }
 
 // TestOverlaysMatchParityMatterjsServer is describe("overlaysMatch")
-// (OverlayPolicyTest.ts:82-110, matterjs-server at 0bd06f2).
+// (OverlayPolicyTest.ts:81-110, matterjs-server at 0bd06f2).
 func TestOverlaysMatchParityMatterjsServer(t *testing.T) {
 	carried := overlayBounds{watermark: flagOn, osd: flagOff}
 	cases := []struct {

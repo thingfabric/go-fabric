@@ -69,9 +69,7 @@ func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p exchange.PeerA
 // with an update queued, ends the update without an event (#forgetPeer,
 // SoftwareUpdateManager.ts:312-341 at effbe2151), so the hand-off reaches no
 // host OnUpdateFailed — one that would block or close the controller is
-// never called — and Close returns. Earlier NodeDeleted reported the update
-// failed from the hand-off, and these were two cases: a blocking callback
-// and one that closes the controller.
+// never called — and Close returns.
 func TestCloseAfterADeletedNodeWithAQueuedUpdate(t *testing.T) {
 	t.Parallel()
 	called := make(chan exchange.PeerAddress, 4)

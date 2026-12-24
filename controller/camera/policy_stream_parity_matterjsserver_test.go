@@ -38,7 +38,8 @@ func spCapabilities() videoCapabilities {
 	}
 }
 
-// spReferenceCamera has the attributes of the reference camera app.
+// spReferenceCamera is the fixture's REFERENCE_CAMERA
+// (StreamPolicyTest.ts:83-89, matterjs-server at 0bd06f2).
 var spReferenceCamera = videoCapabilities{
 	sensor:               resolution{1920, 1080},
 	maxFrameRate:         120,
@@ -64,7 +65,7 @@ func codecOnly(codec csdef.VideoCodecEnum) selectedVideoCodecLimits {
 
 func rangeHints(b videoRangeBounds) *videoHints { return &videoHints{videoRangeBounds: b} }
 
-// selectVideo is computeVideoEnvelope with no overlay asked for.
+// selectVideo runs computeVideoEnvelope without overlay bounds.
 func selectVideo(caps videoCapabilities, limits selectedVideoCodecLimits, hints *videoHints) videoSelection {
 	return computeVideoEnvelope(videoEnvelopeArgs{capabilities: caps, limits: limits, hints: hints})
 }
@@ -84,7 +85,7 @@ func envelopeOf(t *testing.T, caps videoCapabilities, limits selectedVideoCodecL
 }
 
 // TestComputeVideoEnvelopeParityMatterjsServer is describe("computeVideoEnvelope")
-// (StreamPolicyTest.ts:146-581, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:146-579, matterjs-server at 0bd06f2).
 //
 //nolint:funlen // one subtest per ported case
 func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
@@ -321,7 +322,7 @@ func spPointCapabilities(points ...rateDistortionPoint) videoCapabilities {
 }
 
 // TestPlanBitRateFloorParityMatterjsServer is describe("the bit rate floor
-// of each window") (StreamPolicyTest.ts:583-661, matterjs-server at 0bd06f2).
+// of each window") (StreamPolicyTest.ts:581-661, matterjs-server at 0bd06f2).
 func TestPlanBitRateFloorParityMatterjsServer(t *testing.T) {
 	for _, order := range []struct {
 		name   string
@@ -456,7 +457,8 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 		f(&env)
 		return env
 	}
-	// reusable is a plan the streams of these cases fit, with the budget free.
+	// reusable returns the id of the stream findReusableVideoStream picks
+	// for a plan of the envelope, with the budget free.
 	reusable := func(streams []allocatedVideoStream, env videoEnvelope, bounds videoCallerBounds) int {
 		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, rate(env.maxFrameRate), preferredUsage{}))
 	}
@@ -594,7 +596,7 @@ var spStream = allocatedVideoStream{
 }
 
 // TestSatisfiesVideoCallerBoundsParityMatterjsServer is
-// describe("satisfiesVideoCallerBounds") (StreamPolicyTest.ts:986-1050,
+// describe("satisfiesVideoCallerBounds") (StreamPolicyTest.ts:986-1049,
 // matterjs-server at 0bd06f2).
 func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 	offer := func(l videoCodecLimits) videoCallerBounds {
@@ -634,7 +636,7 @@ func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 }
 
 // TestFindDegradedVideoStreamParityMatterjsServer is
-// describe("findDegradedVideoStream") (StreamPolicyTest.ts:1052-1233,
+// describe("findDegradedVideoStream") (StreamPolicyTest.ts:1051-1223,
 // matterjs-server at 0bd06f2).
 func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 	inUseWide := spStream
@@ -696,7 +698,7 @@ func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 }
 
 // TestFreeEncodedPixelRateParityMatterjsServer is describe("freeEncodedPixelRate")
-// (StreamPolicyTest.ts:1235-1317, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1225-1317, matterjs-server at 0bd06f2).
 func TestFreeEncodedPixelRateParityMatterjsServer(t *testing.T) {
 	sensor := videoEnvelope{codec: spH265, minResolution: resolution{640, 360}, maxResolution: resolution{2560, 1440}, minFrameRate: 30, maxFrameRate: 30, minBitRate: 800000, maxBitRate: 4000000, keyFrameInterval: 4000}
 	const sensorRate = 2560 * 1440 * 30
@@ -758,7 +760,7 @@ func TestSatisfiesAudioCallerBoundsParityMatterjsServer(t *testing.T) {
 }
 
 // TestChooseEvictionVictimParityMatterjsServer is describe("chooseEvictionVictim")
-// (StreamPolicyTest.ts:1341-1399, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1341-1400, matterjs-server at 0bd06f2).
 func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 	priorities := []csdef.StreamUsageEnum{spLiveView, spRecording, spAnalysis}
 	idle := func(id uint16, usage csdef.StreamUsageEnum) allocatedVideoStream {
@@ -805,7 +807,7 @@ func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 }
 
 // TestComputeAudioEnvelopeParityMatterjsServer is describe("computeAudioEnvelope")
-// (StreamPolicyTest.ts:1402-1606, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1402-1607, matterjs-server at 0bd06f2).
 func TestComputeAudioEnvelopeParityMatterjsServer(t *testing.T) {
 	const opus, aac = csdef.AudioCodecOpus, csdef.AudioCodecAacLc
 	caps := func(codecs ...csdef.AudioCodecEnum) audioCapabilities {
@@ -820,7 +822,7 @@ func TestComputeAudioEnvelopeParityMatterjsServer(t *testing.T) {
 		caps  audioCapabilities
 		sdp   *sdpVideoConstraints
 		hints *audioHints
-		// want nil: no envelope; check, when set, holds the envelope.
+		// want nil: no envelope; bound, when set, is the bound refused.
 		want  *audioEnvelope
 		bound *IncompatibleBound
 	}{

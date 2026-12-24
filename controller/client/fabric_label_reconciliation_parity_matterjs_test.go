@@ -10,10 +10,10 @@
 // node's per start (client.Node latchLabel), so the port starts the
 // registry's node again, whose first SubscriptionAlive reconciles
 // (Registry.reconcileLabel). The controller's fabric label is the
-// commissioner fabric's Label, a field the registry's work reads; matter.js's
-// controllerFabric.setLabel has no Go setter, so the label is set between a
-// controller restart (which waits for the registry's work) and the node's
-// start. The device's label is the one its store holds for the fabric.
+// commissioner fabric's Label; matter.js's controllerFabric.setLabel is its
+// SetLabel, called between a controller restart (which waits for the
+// registry's work) and the node's start. The device's label is the one its
+// store holds for the fabric.
 package client_test
 
 import (

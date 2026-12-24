@@ -31,10 +31,10 @@ import (
 )
 
 // otaRig is a site with a controller whose OTA push runs on its own identity
-// and a device with the module's OTA requestor (harness mode: it applies
-// in place and reports the new version, node/ota.go) — the setting of
-// matter.js's OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at
-// 862ad75f: a controller with the provider, a device with the requestor).
+// and a device with the module's OTA requestor (in harness mode its applier
+// applies in place and reports the new version, ota_applier_test.go) — the
+// setting of matter.js's OtaTest: a controller with the provider, a device
+// with the requestor (initOtaSite, ota-utils.ts:204-245 at effbe2151).
 type otaRig struct {
 	site   *fabrictest.Site
 	dev    *fabrictest.Device
@@ -240,7 +240,7 @@ func (r *otaRig) snapshot() (statuses []mattercore.OTAUpdateStatus, done, failed
 }
 
 // updateDone reports the update done and its Done status recorded: the
-// two arrive by separate hooks, so the one can be seen before the other.
+// two arrive as separate events, so the one can be seen before the other.
 func (r *otaRig) updateDone() bool {
 	statuses, done, _ := r.snapshot()
 	return done > 0 && len(statuses) > 0 && statuses[len(statuses)-1] == mattercore.OTAUpdateDone
@@ -292,9 +292,10 @@ var wantPushStatuses = []mattercore.OTAUpdateStatus{mattercore.OTAUpdateQuerying
 
 // TestOTAPushApplyServedBeforeTheQueuedEOFAck: the flow's goroutine is held
 // on the queued BlockAckEof until the ApplyUpdateRequest that follows it
-// has been served, the interleaving that made the provider force-close a
-// completed transfer (issue 452). The ack finished the download at its
-// arrival, so the order still holds, the provider closes the transfer
+// has been served. A provider that counted the transfer as finished only
+// once the flow took the ack would force-close a completed transfer here
+// (issue 452). The ack finishes the download at its arrival, so the order
+// still holds, the provider closes the transfer
 // without force — no ota.provider.bdx_close_failed, no failed transfer —
 // as matter.js's provider does once the transfer is known as completed
 // (OtaSoftwareUpdateProviderServer.ts:341-347 at effbe2151).
@@ -343,8 +344,8 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 
 // TestOTAQueryDuringTheTransferIsBusy: a query the requestor repeats on the
 // session its transfer runs on is Busy, and the transfer goes on to the
-// update's end; the provider took it for the requestor's restart, cancelled
-// the transfer and offered the image again. Mirrors matter.js
+// update's end; a provider that took it for the requestor's restart would
+// cancel the transfer and offer the image again. Mirrors matter.js
 // packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at effbe2151
 // (admitQuery).
 func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {

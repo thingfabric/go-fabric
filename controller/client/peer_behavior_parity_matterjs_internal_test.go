@@ -179,8 +179,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// PeerBehaviorTest.ts:353-362: no revision reported — the model's; 1 for
-	// a cluster the model does not know.
+	// PeerBehaviorTest.ts:353-362: a cluster the model does not know,
+	// reported without a revision, has revision 1.
 	t.Run("tolerates a peer that does not report a revision", func(t *testing.T) {
 		t.Parallel()
 		if r := discovered(unknownCluster, 0, 0, 2).Revision(); r != 1 {

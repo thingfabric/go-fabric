@@ -84,9 +84,10 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 	})
 }
 
-// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3797
-// WithOnOffTransition's LevelControl: the globals, CurrentLevel, OnLevel and
-// the three transition times.
+// levelControlList stands in for the AttributeList of a LevelControl with the
+// three transition times WithOnOffTransition sets
+// (ClientNodeTest.ts:3793-3797): the globals, CurrentLevel, OnLevel and these
+// three.
 func levelControlList(without ...uint32) []uint64 {
 	ids := []uint32{
 		0x0000, uint32(levelcontrol.AttrOnOffTransitionTime), uint32(levelcontrol.AttrOnLevel), uint32(levelcontrol.AttrOnTransitionTime), uint32(levelcontrol.AttrOffTransitionTime),

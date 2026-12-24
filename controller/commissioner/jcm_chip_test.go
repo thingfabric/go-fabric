@@ -189,7 +189,9 @@ func TestTrustVerificationStageFinishedProgressesThroughStages(t *testing.T) {
 }
 
 // TestTrustVerificationStageFinishedHandlesUserConsent is
-// TestJCMCommissioner.cpp:470-487.
+// TestJCMCommissioner.cpp:470-487 (mShouldConsent = false), run from the
+// first stage: four progress updates where connectedhomeip's, entered at
+// the finished vendor id verification, counts two.
 func TestTrustVerificationStageFinishedHandlesUserConsent(t *testing.T) {
 	d := &delegate{consent: false}
 	tr, f := newTrust(t, d)
@@ -205,8 +207,9 @@ func TestTrustVerificationStageFinishedHandlesUserConsent(t *testing.T) {
 }
 
 // TestTrustVerificationStageFinishedHandlesError is
-// TestJCMCommissioner.cpp:489-506: without the fabric's root the vendor id
-// verification fails.
+// TestJCMCommissioner.cpp:489-506 (mVerifyVendorIdError), run from the
+// first stage — three progress updates for connectedhomeip's two — with the
+// failure made by a fabric without its root, not by the delegate.
 func TestTrustVerificationStageFinishedHandlesError(t *testing.T) {
 	d := &delegate{consent: true}
 	tr, f := newTrust(t, d)

@@ -242,8 +242,10 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 // update that then fails replaces a stale stored one (matter.js
 // expectFabricIndexReported after updateFailure,
 // OperationalCertificateUpdateTest.ts:179-183 with
-// OperationalCertificateUpdateTest.ts:108-120). A Go case, not a port: the
-// facade half of the rejected updates.
+// OperationalCertificateUpdateTest.ts:108-120). It is the stored-index half
+// of "arms nothing while Breadcrumb is not 0"
+// (OperationalCertificateUpdateTest.ts:879-900); the rest of that case is in
+// controller/commissioner.
 func TestCertificateUpdateStoresIndexOfFailedUpdate(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{})

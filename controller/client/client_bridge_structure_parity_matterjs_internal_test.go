@@ -56,7 +56,7 @@ func deviceTypeList(entries ...dtRev) spec.Node {
 	return n
 }
 
-// descriptorAttr is ClientBridgeStructureTest.ts:137-150: one Descriptor
+// descriptorAttr is ClientBridgeStructureTest.ts:137-149: one Descriptor
 // attribute of an endpoint.
 func descriptorAttr(ep datatype.EndpointNumber, attr datatype.AttributeID, v spec.Node, version uint32) *report {
 	return (&report{}).attr(ep, descriptor.ClusterID, attr, v, version)
@@ -105,8 +105,9 @@ func oneInteraction(chunks ...*report) *report {
 	return out
 }
 
-// bridgePeer is ClientBridgeStructureTest.ts peerOf: the image of a
-// commissioned peer whose device is a bare root.
+// bridgePeer stands in for ClientBridgeStructureTest.ts peerOf: the image of
+// a commissioned peer that has reported its root alone. The matter.js peer
+// also has the OnOffLight of the site's device on endpoint 1.
 func bridgePeer(t *testing.T) (*Node, *recorder, *warnRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &warnRecorder{}
@@ -155,7 +156,7 @@ func treeOf(n *Node) []string {
 	return out
 }
 
-// parentsOf is ClientBridgeStructureTest.ts:1382-1390.
+// parentsOf is ClientBridgeStructureTest.ts:1382-1392.
 func parentsOf(n *Node) map[uint16]uint16 {
 	out := map[uint16]uint16{}
 	var walk func(ep *Endpoint)
@@ -402,7 +403,9 @@ func TestClientBridgeStructureChangesParity(t *testing.T) {
 	})
 }
 
-// The nested bridge of ClientBridgeStructureTest.ts:706-818.
+// The nested bridge: ZIGBEE_AGGREGATOR and the numbers after it
+// (ClientBridgeStructureTest.ts:979-984), NESTED_BRIDGE_TREE
+// (ClientBridgeStructureTest.ts:1044-1051).
 const (
 	zigbeeAggregator = 11
 	daliAggregator   = 14
@@ -421,7 +424,7 @@ var (
 	rootParts = []uint16{11, 12, 13, 14, 21, 22, 23, 31, 32, 33}
 )
 
-// nestedBridgeReports is ClientBridgeStructureTest.ts:994-1044, one report
+// nestedBridgeReports is ClientBridgeStructureTest.ts:994-1042, one report
 // per endpoint, the endpoint first.
 func nestedBridgeReports(version uint32) []struct {
 	ep datatype.EndpointNumber
@@ -778,9 +781,8 @@ const incompleteRootMsg = "matter.controller.client.root_parts_list_incomplete"
 // pairPeer is peerOf of describe("a peer whose root names only its
 // aggregator"): the image of a commissioned peer over st whose device is
 // MockSite's pair device — the root and an OnOffLight on endpoint 1
-// (observed in the matter.js run log at b25ed960: "device2.part0 ready
-// endpoint#: 1 type: OnOffLight"), so endpoint 1 is placed below the root
-// before the case reports anything.
+// (addDevice, packages/node/src/testing/mock-site.ts:134-139), so endpoint 1
+// is placed below the root before the case reports anything.
 func pairPeer(t *testing.T, st Store) (*Node, *warnRecorder) {
 	t.Helper()
 	logs := &warnRecorder{}

@@ -36,10 +36,10 @@ func withinItsContext(t *testing.T, what string, release func(), call func(ctx c
 
 // TestStartReturnsWithItsContextWhileAHookBlocks: Start begins with the
 // cache's adoption of the default subscription's fabric filter, which
-// waits for the node's queued report jobs — and a hook that blocks held
-// it without bound, here the hook a Stop had left behind. Start now waits
-// within its context and returns the context's error with the node not
-// started; once the hook returned it starts.
+// waits for the node's queued report jobs, and a hook that blocks, here
+// one a Stop left behind, would hold it without bound. Start waits within
+// its context and returns the context's error with the node not started;
+// once the hook returned it starts.
 func TestStartReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

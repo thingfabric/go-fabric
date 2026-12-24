@@ -181,9 +181,10 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 		}
 	})
 	t.Run("an Answer before the requestor holds the session is refused NOT_FOUND and observed", func(t *testing.T) {
-		// The remaining window (the findings register's WebRTC
-		// decode-window row): the requestor refuses, and the refusal is
-		// what the controller's cameraPort reports.
+		// The controller registers the session as the response arrives
+		// (BD-Matter-Camera-RequestorRegistersAtArrival); for an Answer
+		// ahead of that the requestor refuses, and the refusal is what
+		// the controller's cameraPort reports.
 		f, port, r, _ := raceFixture(t)
 		var answerErr error
 		establishing := func(id uint16) { answerErr = cameraAnswers(r, id) }

@@ -17,7 +17,7 @@ import (
 )
 
 // The reboot-armer case of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) that runs a
+// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that runs a
 // device and listens on the report notifications the armer is fed;
 // controller.ObserveArmer is that listener here (export_ota_test.go).
 

@@ -52,7 +52,9 @@ func TestParityConstants(t *testing.T) {
 }
 
 // TestParityStepTable: the steps of an IP channel and their order
-// (ControllerCommissioningFlow.ts:565-692): 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 18.1, 20.1, 98.1 —
+// (ControllerCommissioningFlow.ts:565-692): 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 18.1, 20.1, 98.1,
+// and after 8.2 this module's 8.3 (terms and conditions), a step
+// matter.js does not have (BD-Matter-Commissioner-TermsRequirementRead) —
 // no NetworkCommissioning steps (BLE only, ControllerCommissioningFlow.ts:624-654), no OTA provider step
 // (its option, :677-684); the breadcrumb starts at 1 (:349).
 func TestParityStepTable(t *testing.T) {

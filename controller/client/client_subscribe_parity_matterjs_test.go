@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// 862ad75f: the controller's subscribe through a client node — the empty
+// effbe2151: the controller's subscribe through a client node — the empty
 // subscription refused, the data version filters a read or subscription
 // sends (injected, the caller's kept and winning, none with the other
 // fabric filter, recomputed for a replaced sustained subscription), and
@@ -15,16 +15,15 @@
 // client.ObserveRequests, and otherwise what the device sends back: a
 // cluster with a current version is absent from the report. The refused
 // subscription is the Go error interaction.ErrMalformedRequest where
-// matter.js throws an ImplementationError with the same message.
+// matter.js throws an ImplementationError.
 //
-// Not ported (each with its reason in the register): includeKnownVersions
-// on a subscription (client.Node.Subscribe takes an
-// interaction.SubscribeRequest, which has no such field); the runtime
-// change of the default subscription and its fabric filter, the cache's
-// recorded fabric filter and its storage failures (the Go cache records no
-// filter and the default subscription is fixed at Start); the default
-// subscription's ownership across replacements; and the priming report
-// answered INVALID_SUBSCRIPTION after a cancel (client/interaction).
+// The other cases have files of their own: the default subscription and
+// its fabric filter in client_subscribe_default_parity_matterjs_test.go,
+// data of an interaction begun before a switch of the filter in
+// client_subscribe_epoch_parity_matterjs_internal_test.go, a cancel during
+// the establishment in client_subscribe_cancelled_parity_matterjs_test.go.
+// Not ported: "answers the priming report with INVALID_SUBSCRIPTION when
+// the session signal aborts" (its reason is in the register).
 package client_test
 
 import (
@@ -77,7 +76,7 @@ func readClusters(t *testing.T, cp *clientPair, req client.ReadRequest) map[uint
 	return got
 }
 
-// primingClusters is ClientSubscribeTest.ts:86-101 primingClusters: a
+// primingClusters is ClientSubscribeTest.ts:86-97 primingClusters: a
 // subscription of endpoint 0 that keeps the others, closed after its
 // priming report, and the clusters that report carried.
 func primingClusters(t *testing.T, cp *clientPair, req interaction.SubscribeRequest) map[uint32]uint32 {
@@ -113,11 +112,12 @@ func primingClustersOf(t *testing.T, cp *clientPair, req client.SubscribeRequest
 // resubscribedClusters is resubscribedClusters
 // (ClientSubscribeTest.ts:103-131): the clusters of the priming report a
 // sustained subscription of endpoint 0 gets when it is established anew.
-// matter.js stops and starts the device; the Go node draws new random data
-// versions at every start (contract.DataVersionTracker) where matter.js
-// persists them, so the port loses the underlying subscriptions to the
-// controller's registry instead (interaction.Subscriptions.CloseForPeer, as
-// TestLiveClientNode does) and keeps the device's versions.
+// matter.js stops and starts the device; the site's device is built anew at
+// every start and draws new random data versions
+// (contract.DataVersionTracker), so the port loses the underlying
+// subscriptions to the controller's registry instead
+// (interaction.Subscriptions.CloseForPeer, as TestLiveClientNode does) and
+// keeps the device's versions.
 func resubscribedClusters(t *testing.T, req interaction.SubscribeRequest) map[uint32]uint32 {
 	t.Helper()
 	return resubscribedClustersOf(t, req)

@@ -232,7 +232,7 @@ func TestConnectionHoldingResponder(t *testing.T) {
 // address only — the device's next address is tried, and the mismatch is
 // the result only when no address is left (connectedhomeip's rule, ahead
 // of matter.js, which drops the device). A responder at one address of the
-// device — a spoofed one — therefore no longer decides for the device.
+// device — a spoofed one — therefore does not decide for the device.
 func TestConnectionPasscodeMismatchEndsTheAddress(t *testing.T) {
 	t.Parallel()
 	t.Run("the device's next address wins", func(t *testing.T) {
@@ -281,9 +281,9 @@ func TestConnectionPasscodeMismatchEndsTheAddress(t *testing.T) {
 // run was decided — here by the budget — is given up
 // (connectionConfig.giveUp, the commissioner's disarm), and a run without
 // a winner returns only once the give-up has returned, so its devices are
-// free when Commission returns. (The test's other half, the next address
-// launched beside the give-up, needed a device dropped for a wrong
-// passcode; no device is dropped.)
+// free when Commission returns. (That the next address launches beside
+// the give-up is not tested: it takes a device dropped for a wrong
+// passcode, and no device is dropped.)
 func TestConnectionLosingGiveUpHoldsTheRun(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

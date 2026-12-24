@@ -23,10 +23,9 @@ import (
 // sequence Config.ManualStart documents, and matter.js's autoConnect: false
 // followed by connect() (packages/matter.js/src/CommissioningController.ts:878-880,
 // 726-739).
-// Before the fix the registry was built with AutoStart off under
-// ManualStart, so its Start started no node and the node never connected.
-// Every test before it paired after the start, and a pairing starts its
-// node by itself.
+// A registry built with AutoStart off would start no node in its Start. Only
+// a node stored before the start shows it: a pairing starts its node by
+// itself.
 func TestManualStartRegistryStartConnectsStoredNodes(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})

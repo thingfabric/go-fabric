@@ -201,9 +201,10 @@ func (h *hookLog) wait(t *testing.T, want client.ConnectionState) {
 }
 
 // TestDefaultSubscription: a newly commissioned node reads first
-// (NetworkClient.ts:137-143) and then subscribes, sustained, with the
-// versions the read brought as filters and the event minimum
-// (:149-156, ClientNodeInteraction.ts:136); a re-subscription after the
+// (`isNewlyCommissioned`, NetworkClient.ts:147-153) and then subscribes,
+// sustained, with the versions the read brought as filters and the event
+// minimum (`eventFilters`, NetworkClient.ts:174; `withKnownVersions`,
+// ClientNodeInteraction.ts:136); a re-subscription after the
 // loss carries the refreshed filters and the event minimum past the
 // highest event seen (ClientNodeInteraction.ts:162-168). The next node on
 // the store bootstraps with a read carrying them (SustainedSubscription.ts:209-223).
@@ -331,7 +332,8 @@ func TestDefaultSubscription(t *testing.T) {
 
 // TestIncludeKnownVersions: a read carries the cached versions unless
 // IncludeKnownVersions (ClientNodeInteraction.ts:92-94), and not when
-// its fabric filter differs from the default subscription's.
+// its fabric filter differs from the cache's (`cacheFabricFiltered`,
+// ClientStructure.ts:302).
 func TestIncludeKnownVersions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -535,11 +537,9 @@ func (s *scripted) quiet(t *testing.T, d time.Duration) {
 // that deadline started run until the bubble blocks. A fixed step is not
 // safe: Advance also fires the timers that work arms while Advance still
 // runs, so a minute's step over the sustained subscription's 15 s retry
-// wait fired the replacement's MRP retransmissions and its exchange
-// timeout (15.039 s) inside the same call whenever the sustain goroutine
-// armed them before Advance returned — the replacement failed before the
-// test's reply reached it (TestDefaultSubscription's "no transition to
-// Connected"; 3 of 400 under -race with the minute's step).
+// wait can fire the replacement's MRP retransmissions and its exchange
+// timeout inside the same call, and the replacement fails before the
+// test's reply reaches it.
 func (s *scripted) nextAdvancing(t *testing.T) msg {
 	t.Helper()
 	for range 600 {
@@ -555,8 +555,8 @@ func (s *scripted) nextAdvancing(t *testing.T) msg {
 // TestStopDuringInitialReadEstablishesNothing: a Stop while a newly
 // commissioned node's initial read runs leaves the node without a default
 // subscription — the sync re-checks the node after the read, and a
-// subscription that completes after the Stop closes. Mirrors matter.js
-// NetworkClient.ts:114-132 and :208-222 (isCurrent after subscribe).
+// subscription that completes after the Stop closes, as matter.js's does
+// (`isCurrent` after subscribe, NetworkClient.ts:219-223).
 func TestStopDuringInitialReadEstablishesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

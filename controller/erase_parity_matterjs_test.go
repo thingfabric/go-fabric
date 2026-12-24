@@ -16,8 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestControllerEraseParityMatterJS ports the controller factory-reset
-// cases of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151.
+// TestControllerEraseParityMatterJS ports three of the controller
+// factory-reset cases of matter.js packages/node/test/node/ServerNodeTest.ts
+// at effbe2151: "erases peers and CA key material", ServerNodeTest.ts:1317-1338,
+// and the two named below. The seven from "closes the fabric authority the
+// node owns", ServerNodeTest.ts:1340, to "keeps serving events from the one
+// event manager", ServerNodeTest.ts:1458, are not ported.
 // A Go controller is single-use: Erase closes it and erases its database,
 // and the host builds the controller that comes back on the same database
 // (BD-Matter-FactoryResetEndsTheNode); "commissions again on the same

@@ -19,9 +19,8 @@ import (
 // nothing: the port cases need no discovery, and the default opener
 // (discovery.Open) would join the host's multicast group, where a Thread
 // border router announcing itself on the LAN reaches the controller's
-// border-router registry — a local run then covers the diagnostics
-// watch's border-router arm (diagnostics.go watchDiscovery) and CI never
-// does, which moved the package's coverage by half a point.
+// border-router registry (diagnostics.go watchDiscovery), and what a run
+// covers would depend on the network around it.
 type offlineConn struct{ out chan mdns.QueryResponse }
 
 func (c offlineConn) Send([]byte) error                    { return nil }

@@ -20,8 +20,8 @@ import (
 // TestBlockingHookDoesNotDelayStatusResponse: a subscription report's final
 // StatusResponse goes out before the image, the store and the host hooks see
 // the report, so a blocking OnChanged does not hold it. Mirrors matter.js
-// ClientStructure.ts:417-513 and InteractionMessenger.ts:1020-1045 at
-// effbe2151.
+// mutate (ClientStructure.ts:417-513) and readDataReports
+// (InteractionMessenger.ts:1038-1075) at effbe2151.
 func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
@@ -52,7 +52,7 @@ func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	const id = 0x51
 	sr.subscribe(t, n, sr.imageWithOpCreds("ours"), id)
 	// The first alive starts the label reconciliation before the host's
-	// hook runs (Registry.hooksFor): received, it is the start the
+	// hook runs (Node.queueAlive): received, it is the start the
 	// registry's work is waited for after (see client.WaitRegistry).
 	waitSignal(t, alive, "no SubscriptionAlive after the subscribe")
 	client.WaitRegistry(sr.reg)

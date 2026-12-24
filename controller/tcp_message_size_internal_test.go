@@ -18,9 +18,10 @@ import (
 )
 
 // TestTCPMaxMessageSizeResolves: the TCP message bound resolves as
-// matter.js resolveTcpConfig does — the default for zero or without a TCP
-// role, the configured value otherwise — and is what the session
-// parameters state.
+// matter.js's does (resolveTcpConfig, NetworkServer.ts:276-291 at
+// effbe2151) — the default when it is not set, which is zero here, or
+// without a TCP role, the configured value otherwise — and is what the
+// session parameters state.
 func TestTCPMaxMessageSizeResolves(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -47,8 +48,8 @@ func TestTCPMaxMessageSizeResolves(t *testing.T) {
 
 // TestTCPMaxMessageSizeRefusals: with a TCP role, a bound below the UDP
 // message size or above the uint32 maximum is ErrConfiguration, as
-// matter.js's assertMaxTcpMessageSize throws; without one the field is not
-// used.
+// matter.js throws (assertMaxTcpMessageSize, SessionParameters.ts:128-137 at
+// effbe2151); without one the field is not used.
 func TestTCPMaxMessageSizeRefusals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

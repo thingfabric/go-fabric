@@ -10,6 +10,12 @@
 // device addresses, moved addresses and blocked DNS-SD stay with the peer
 // set's tests (client/peer) and in the register's missing list:
 // fabrictest gives a device one address and answers DNS-SD in-process.
+// "refreshes a Sigma1 that is never acknowledged" is
+// TestConnectionRefreshesUnacknowledgedSigma1Parity in client/peer. Not
+// ported: "tracks peer online status with session lifecycle", "subscribes to
+// a peer that is not initially available (recreate)" and "replaces a
+// subscription that primes compactly once the peer does not acknowledge a
+// report status".
 //
 // matter.js's lifecycle.isOnline is the node's connection state, a
 // subscription id the controller's underlying subscription of the peer
@@ -224,8 +230,9 @@ func TestClientConnectivityParity(t *testing.T) {
 	})
 
 	// Deleting the node closes the host's sustained subscription instead of
-	// re-establishing it against the deleted peer (ClientNode.ts:291-300,
-	// ClientInteraction.ts:264-282).
+	// re-establishing it against the deleted peer (cancelWithMutex,
+	// ClientNode.ts:326-340; close over #established,
+	// packages/protocol/src/action/client/ClientInteraction.ts:286-299).
 	t.Run("closes a host's sustained subscription when the node is deleted", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

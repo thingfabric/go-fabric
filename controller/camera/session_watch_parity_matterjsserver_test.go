@@ -34,7 +34,7 @@ const (
 	wController = uint64(200)
 )
 
-// watchFixture is the fixture of WebRtcProviderSessionWatchTest.ts:22-63,
+// watchFixture is the Fixture of WebRtcProviderSessionWatchTest.ts:25-65,
 // matterjs-server at 0bd06f2.
 type watchFixture struct {
 	mu          sync.Mutex
@@ -140,7 +140,8 @@ func ours(ids ...uint16) []sessionPeer {
 	return out
 }
 
-// recordingHandler keeps every slog record as "LEVEL msg session=…".
+// recordingHandler keeps every slog record as "LEVEL msg", with its
+// webrtc_session_id and count.
 type recordingHandler struct {
 	mu   *sync.Mutex
 	logs *[]string
@@ -180,7 +181,8 @@ func newWatchFixture() (*watchFixture, *sessionWatch, *clocktest.Fake, func() []
 }
 
 // pastFirstBatch gets the reports of the first batch out of a test's way
-// (WebRtcProviderSessionWatchTest.ts:71-73, matterjs-server at 0bd06f2).
+// (pastFirstBatch, WebRtcProviderSessionWatchTest.ts:72-75, matterjs-server
+// at 0bd06f2).
 func pastFirstBatch(f *watchFixture, w *sessionWatch) {
 	w.reportCompleted(datatype.NodeID(wCamera))
 	w.wait()

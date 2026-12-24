@@ -6,8 +6,11 @@
 // node.Config.ICD — registration, the LIT auto-registration, Check-In
 // receipt, the key refresh, unregister, forget, stay-active, the feature
 // getters, the restore after a controller restart, availability, the awake
-// getter, decommission, the sustained subscription's routing, the peer's
-// timings, the MRP idle-interval floor and the address monitor.
+// getter, decommission and the peer's timings. Other cases of the file are
+// in icd_key_store_parity_matterjs_test.go (a failing client store),
+// icd_operations_parity_matterjs_test.go (operations that meet),
+// icd_seam_parity_matterjs_test.go and client/peer
+// (TestIcdClientPeerParity).
 //
 // matter.js's MockSite pair is a commissioned fabrictest pair through the
 // controller's registry (controller.peers is client.Registry, peer1 its
@@ -17,10 +20,8 @@
 // is the registry's ICD peer table; deviceLink(device).silence() a network
 // filter dropping the device's datagrams; MockTime.advance the site's clock.
 // Go's keys come from crypto/rand, so matter.js's mintDistinctKeys has no
-// counterpart. What has no Go subject is skipped with its reason in the
-// register: the "ICD state held by another transaction" group (the Go
-// client has no transaction model), a failing client store, and the
-// operation interleavings at matter.js's await points.
+// counterpart. The cases without a Go subject, those that need matter.js's
+// transactions, are in the register with their reason.
 package client_test
 
 import (
@@ -166,7 +167,7 @@ func (p *icdPair) wakefulness(t *testing.T) *icd.PeerWakefulness {
 	return p.table(t).WakefulnessFor(p.peerAddr(t).NodeID)
 }
 
-// run runs a call of the client under the site.
+// do runs a call of the client under the site.
 func (p *icdPair) do(t *testing.T, fn func(ctx context.Context) error) error {
 	t.Helper()
 	var err error
@@ -223,8 +224,8 @@ func (p *icdPair) silence(silent bool) {
 // icdReRegister replaces p's registration with one under the uncovered
 // subject. An automatic registration (onSubscriptionActive on a LIT peer)
 // may start between the Unregister and the Register, or run when the
-// Register admits again, and refuse it with ErrICDOperation — "other
-// options in progress" while it runs, "exists" once it finished: the
+// Register admits again, and refuse it with ErrICDOperation — "has other
+// options" while it runs, "exists" once it finished: the
 // helper waits, on the site's clock, until no registration is in flight
 // and goes again, a bounded number of rounds.
 func icdReRegister(t *testing.T, p *icdPair) {
@@ -745,22 +746,21 @@ func TestIcdClientParity(t *testing.T) {
 		t.Run("has no nextExpectedCheckin while subscribed", func(t *testing.T) {
 			p := litOperatingPair(t)
 			// The registration recreates the subscription; ten awaited 200 ms
-			// advances bring it up (IcdClientTest.ts:2272-2276), each one a
-			// Step that waits for the site to go quiet, so the recreate's
-			// exchanges finish between the clock moves. One 2 s step fired
-			// the timers in a row and the assertion saw the gap between the
-			// released and the new hold.
+			// advances bring it up ("has no nextExpectedCheckin while
+			// subscribed", IcdClientTest.ts:2269-2280), each one a Step that
+			// waits for the site to go quiet, so the recreate's exchanges
+			// finish between the clock moves.
 			for range 10 {
 				p.advance(t, 200*time.Millisecond)
 			}
 			// Under load the recreate's exchanges may still be in flight
-			// after the tenth step (seen in the race job of #346): wait for
-			// the subscription to be established — matter.js's settled()
-			// after each advance — before reading the deadline.
+			// after the tenth step: wait for the subscription to be
+			// established — matter.js's settled() after each advance — before
+			// reading the deadline.
 			//
-			// The step ends on the event (issue #383): the active flag can
-			// flip before the new subscription takes its hold, so a single
-			// read right after it saw the gap. The site runs until the
+			// The active flag can flip before the new subscription takes its
+			// hold, so a single read right after it could see the gap. The site
+			// runs until the
 			// subscription holds the peer, then the settled site is checked
 			// again — the steady state, not a window.
 			p.eventually(t, "the recreated subscription holding the peer", func() bool {
@@ -1029,8 +1029,8 @@ func forceSIT(t *testing.T, p *icdPair) {
 
 // TestIcdReRegisterWaitsForARunningRegistration (a harness test, not a port): an
 // automatic registration that starts after the helper's Unregister and is still
-// in flight when the helper's Register admits again refuses that Register ("other
-// options in progress"); the helper waits for it to end and replaces it
+// in flight when the helper's Register admits again refuses that Register ("has
+// other options"); the helper waits for it to end and replaces it
 // under the uncovered subject. The automatic registration is stood in for
 // by a Register with its options (AllowMultiAdmin, IcdClient.ts:217-272 as
 // cited in icd.go), started once the Register's checks passed, its RegisterClient

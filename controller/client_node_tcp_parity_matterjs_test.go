@@ -4,14 +4,17 @@
 package controller_test
 
 // A port of matter.js packages/node/test/node/ClientNodeTcpTest.ts at
-// 862ad75f: the TCP roles of controller and device, the transport
+// effbe2151: the TCP roles of controller and device, the transport
 // preference, commissioning and default traffic over UDP, the soft TCP
 // preference, the session-parameter gate and the tcp-unsupported flag, on
 // a loopback site (TCP runs over kernel sockets). The gate cases that set
 // a peer's reported parameters by hand are client/peer's
-// (TestPeerTransportGateParity). Beyond matter.js, whose mock TCP does not
-// survive CASE (ClientNodeTcpTest.ts:32-33 at effbe2151), a large-message read runs
-// over a real TCP session here.
+// (TestPeerTransportGateParity). Not ported are the five cases on the
+// device's maxMessageSize and on a restart with TCP disabled
+// (ClientNodeTcpTest.ts:111-162, from "accepts and announces the configured
+// TCP maxMessageSize"). Beyond matter.js, whose mock TCP does not survive
+// CASE (ClientNodeTcpTest.ts:32-33), a large-message read runs over a real
+// TCP session here.
 
 import (
 	"context"
@@ -37,7 +40,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// tcpPair is commissionPair (ClientNodeTcpTest.ts:44-70) on a loopback
+// tcpPair is commissionPair (ClientNodeTcpTest.ts:47-72) on a loopback
 // site: a controller with ctl's TCP roles and preference, a device with
 // TCP in both roles when deviceTCP (matter.js `{ tcp: true }`), an
 // OnOffLight on it, commissioned over UDP.
@@ -104,7 +107,7 @@ func (tp *tcpPair) run(t *testing.T, fn func(ctx context.Context) error) {
 	}
 }
 
-// peer is protocolPeer (ClientNodeTcpTest.ts:75-80).
+// peer is protocolPeer (ClientNodeTcpTest.ts:77-82).
 func (tp *tcpPair) peer(t *testing.T) *peer.Peer {
 	t.Helper()
 	ps := tp.c.Peers().Peers()
@@ -369,8 +372,8 @@ func TestClientNodeTcpParity(t *testing.T) {
 	})
 }
 
-// TestLargeMessageReadOverTCP: a large-message read (ClientRequest.largeMessage,
-// ClientRequest.ts:77-101) establishes a TCP session and is answered on it —
+// TestLargeMessageReadOverTCP: a large-message read (largeMessage,
+// ClientRequest.ts:84-101) establishes a TCP session and is answered on it —
 // the end-to-end path matter.js's mock cannot run (ClientNodeTcpTest.ts:32-33
 // at effbe2151).
 func TestLargeMessageReadOverTCP(t *testing.T) {

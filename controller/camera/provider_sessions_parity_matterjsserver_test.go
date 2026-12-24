@@ -49,7 +49,7 @@ const (
 	psNarrowed = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n"
 )
 
-// psFixture is the fixture of WebRtcProviderSessionsTest.ts:62-138,
+// psFixture is the fixture of WebRtcProviderSessionsTest.ts:61-131,
 // matterjs-server at 0bd06f2: a camera's CurrentSessions per endpoint, the
 // requestor's table, every invoke and time push, the reports, and the
 // signals the service routes.
@@ -217,7 +217,7 @@ func (f *psFixture) reportsNow() []string {
 }
 
 // trackedSession is the fixture's trackedSession
-// (WebRtcProviderSessionsTest.ts:48-57, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionsTest.ts:48-59, matterjs-server at 0bd06f2).
 func trackedSession(edit func(*wrdef.WebRTCSessionStruct)) wrdef.WebRTCSessionStruct {
 	s := wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint), StreamUsage: 3, VideoStreams: &[]uint16{1}, FabricIndex: datatype.FabricIndex(psFabric)}
 	if edit != nil {
@@ -255,9 +255,9 @@ func newPSFixture() *psFixture {
 	return f
 }
 
-// pastFirstBatch: the first batch end reports and sweeps every provider
-// endpoint (WebRtcProviderSessionsTest.ts:140-144, matterjs-server at
-// 0bd06f2).
+// pastFirstBatch runs one batch end and forgets its reports, so a case sees
+// only what follows (WebRtcProviderSessionsTest.ts:134-137, matterjs-server
+// at 0bd06f2).
 func (f *psFixture) pastFirstBatch() {
 	f.batch()
 	f.mu.Lock()
@@ -313,8 +313,9 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("ignores other attributes of the provider and the same attribute id of another cluster", func(t *testing.T) {
-		// The image is compared on CurrentSessions only, so a change of
-		// another attribute, or of another cluster, reaches nothing.
+		// The service compares CurrentSessions alone at a batch end; the
+		// fixture carries no other attribute, so what is shown is that an
+		// unchanged list reports nothing.
 		f := newPSFixture()
 		f.pastFirstBatch()
 		f.batch()

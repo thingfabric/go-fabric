@@ -17,7 +17,7 @@ import (
 )
 
 // commissionBound is the CommissionTimeout of the tests below, shorter
-// than the 13.5 s the site's exchange takes to give up on a silent peer.
+// than the site's exchange takes to give up on a silent peer.
 const commissionBound = 5 * time.Second
 
 // silenceAfterPASE is a Progress hook that drops every datagram of site
@@ -37,7 +37,7 @@ func silenceAfterPASE(site *fabrictest.Site) func(context.Context, controller.Pa
 // context.DeadlineExceeded (commissioner flow.go, cancelError; matter.js
 // rejects with the cancel's reason, ControllerCommissioningFlow.ts:486 at
 // effbe2151). Without the bound the step ends when its exchange gives up,
-// "peer is no longer responding" (measured on the site), which is not it.
+// "peer is no longer responding", which is not it.
 // The end's time on the site's clock is no measure: the failed step is
 // reported after the fail-safe's expiry (expireFailsafe before the
 // report).

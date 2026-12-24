@@ -119,9 +119,11 @@ func TestRecordDecodeErrors(t *testing.T) {
 	}
 }
 
-// TestRecordApplyPeer: CommissioningClient.#update — the peer's operational
-// address replaces the addresses as the one address; its CATs and reported
-// parameters are taken; its discovery data replaces the TXT fields.
+// TestRecordApplyPeer: CommissioningClient.#update
+// (CommissioningClient.ts:846-866 at effbe2151) — the peer's operational
+// address replaces the addresses as the one address, its reported parameters
+// are taken and its discovery data replaces the TXT fields. The CATs
+// matter.js stores here too are not kept.
 func TestRecordApplyPeer(t *testing.T) {
 	t.Parallel()
 	r := fullRecord()
@@ -329,10 +331,10 @@ func TestNodeRecord(t *testing.T) {
 	}
 }
 
-// TestRecordIgnoresRetiredCATs reads a record stored before the db021da0
-// lift, which still carries the configured CATs at field 1: the field is
-// ignored and the next save clears it (CaseClient.ts:396-404 at effbe2151:
-// a CASE session's CATs are the peer's NOC's).
+// TestRecordIgnoresRetiredCATs reads a stored record that carries CATs at
+// field 1: the field is ignored and the next save clears it. A CASE
+// session's CATs are the peer's NOC's (PairOptions.caseAuthenticatedTags,
+// CaseClient.ts:396-404 at effbe2151).
 func TestRecordIgnoresRetiredCATs(t *testing.T) {
 	t.Parallel()
 	values, err := fullRecord().encode()

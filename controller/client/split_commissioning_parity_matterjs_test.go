@@ -92,9 +92,9 @@ func TestSplitCommissioningParity(t *testing.T) {
 		}
 		// A second call that passed that check before the first's
 		// ForAddress, and reaches the fabric operation after the first
-		// succeeded, is refused there and leaves the node. Before, it sent
-		// CommissioningComplete again and, with the fail-safe gone, deleted the
-		// node the first commissioned.
+		// succeeded, is refused there and leaves the node. Were it let
+		// through, it would send CommissioningComplete again and, with the
+		// fail-safe gone, delete the node the first commissioned.
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
 			return client.CompleteOperation(ctx, reg, n, client.CompleteOptions{})
 		})

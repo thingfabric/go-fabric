@@ -11,7 +11,7 @@
 // registry's [client.Registry.UpdateOperationalCertificate] of a
 // fabrictest pair, the device the module's node. matter.js injects its
 // faults by replacing ClientInteraction.prototype.invoke and read
-// (OperationalCertificateUpdateTest.ts:304-355, :461-513),
+// (OperationalCertificateUpdateTest.ts:304-356, :461-513),
 // Peer.prototype.connect (:741-749),
 // SessionManager.prototype.deleteResumptionRecord (:1567-1570),
 // ClientSubscriptions.prototype.closeForPeer (:1571-1576); the port replaces
@@ -26,9 +26,11 @@
 // server.
 //
 // The facade's stored fabric index is asserted against the node's
-// record; the ports that first store a stale index (STALE_FABRIC_INDEX)
-// and the refusal of an uncommissioned node live in controller/client,
-// which can set the record. Not ported: the two "after another
+// record; the cases that first set the record or fail its store — a stale
+// index (STALE_FABRIC_INDEX), no index, an uncommissioned node, a store
+// that fails — and "closing one interaction leaves the subscriptions of
+// another to the same peer open" live in controller/client, which can set
+// the record. Not ported: the two "after another
 // transaction releases the commissioning state" cases (OperationalCertificateUpdateTest.ts:1064, :1077) —
 // matter.js's transaction lock on the behaviour state has no Go
 // counterpart, the record write takes no such lock.
@@ -313,7 +315,7 @@ type fault struct {
 	afterDelivery       func(ctx context.Context)
 }
 
-// intercept is interceptCommand (OperationalCertificateUpdateTest.ts:315-355): the number of attempts to
+// intercept is interceptCommand (OperationalCertificateUpdateTest.ts:315-356): the number of attempts to
 // send the command.
 func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.CommandID, f fault) *atomic.Int32 {
 	sent := new(atomic.Int32)

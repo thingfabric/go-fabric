@@ -11,7 +11,7 @@ package attestation_test
 // FFF1 (matter.js: AttestationCertificateManager under TestCert_PAA_NoVID);
 // matter.js's DclCertificateService is an attestation.StaticStore (its
 // isProduction flag is PAA.Production, acceptsTestCertificates is
-// AcceptTest, fetchedAt is FetchedAt); and the signed DCL CRLs of the
+// AcceptsTestCertificates, fetchedAt is FetchedAt); and the signed DCL CRLs of the
 // revocation cases are the Revocations interface the validator queries,
 // answered by davRevocations with the (issuer SKID, serial, issuer DN)
 // triples the matter.js test puts in its CRLs.
@@ -309,7 +309,7 @@ func TestDeviceAttestationValidatorVendorID(t *testing.T) {
 	t.Run("throws VendorIdMismatch when DAC vendorId does not match PAI vendorId", func(t *testing.T) {
 		t.Parallel()
 		s := defaultSpec()
-		s.dacVID = 0xFFF2 // DeviceAttestationValidatorTest.ts:74
+		s.dacVID = 0xFFF2 // wrongVendorId, DeviceAttestationValidatorTest.ts:77
 		f := newFixture(t, s, defaultCD())
 		davReject(t, f, attestation.VendorIDMismatch, `the DAC is for vendor 0x[0-9A-F]{4}, its PAI for 0x[0-9A-F]{4}`)
 	})
@@ -634,15 +634,17 @@ func TestDeviceAttestationValidatorPAAFetchTime(t *testing.T) {
 	})
 }
 
-// davTestOnly is a store whose PAA FFF1 has production false (addCertificate
-// isProduction: false) with the test CD signer; acceptTest is the
-// service's fetchTestCertificates.
+// davTestOnly is a store whose PAA FFF1 has Production as given (false is
+// addCertificate's isProduction: false); acceptTest is the service's
+// acceptsTestCertificates (DclCertificateService.ts:433-435).
 func davTestOnly(production, acceptTest bool) *attestation.StaticStore {
 	return roots(acceptTest, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: production})
 }
 
 // TestDeviceAttestationValidatorTestCertificatePAA: describe
 // "test-certificate PAA detection" (DeviceAttestationValidatorTest.ts:934).
+// The first row is this module's own: the describe has no case in which
+// the finding is emitted.
 func TestDeviceAttestationValidatorTestCertificatePAA(t *testing.T) {
 	t.Parallel()
 	rows := []struct {

@@ -160,8 +160,8 @@ func TestManagerOneConsentPerNodeParity(t *testing.T) {
 }
 
 // TestManagerRefusesAForcedUpdateParity: a refused forced update changes
-// nothing — not the consent, the queued update, the outcomes, the transfer
-// or the right to apply an offer made before.
+// nothing — not the consent, the queued update, the outcomes or the right
+// to apply an offer made before.
 func TestManagerRefusesAForcedUpdateParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

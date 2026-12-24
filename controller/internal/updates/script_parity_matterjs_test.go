@@ -215,7 +215,8 @@ func TestScriptedApplyUpdate(t *testing.T) {
 		t.Fatalf("exchanges %+v", s.exchanges)
 	}
 	// A scripted Discontinue under the token of an update that applies
-	// already proceeds, as a resent ApplyUpdateRequest (row 4).
+	// already proceeds, as a resent ApplyUpdateRequest
+	// does (SoftwareUpdateManager.ts:1922 at effbe2151).
 	s.applies = []controllerseam.ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, req, s.ownApply(req))
 	if err != nil || got.Action != provdef.ApplyUpdateActionProceed {

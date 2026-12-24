@@ -111,8 +111,8 @@ func want(codec csdef.VideoCodecEnum, maxPixels, maxPixelsPerSecond, maxFrameRat
 }
 
 // TestParseSdpVideoConstraintsLimitsParityMatterjsServer is the limit cases
-// of describe("parseSdpVideoConstraints") (SdpConstraintsTest.ts:315-511,
-// :666-682, matterjs-server at 0bd06f2).
+// of describe("parseSdpVideoConstraints") (SdpConstraintsTest.ts:314-683,
+// matterjs-server at 0bd06f2).
 func TestParseSdpVideoConstraintsLimitsParityMatterjsServer(t *testing.T) {
 	cases := []struct {
 		name string

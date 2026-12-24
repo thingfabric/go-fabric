@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceRevocationTest.ts at
-// 862ad75f: revocation information installed outside the DCL, the offline
+// effbe2151: revocation information installed outside the DCL, the offline
 // store, and the revocation-set reader.
 
 import (
@@ -52,9 +52,9 @@ func dclRevBytes(t *testing.T, h string) []byte {
 // dclRevService is service() (DclCertificateServiceRevocationTest.ts:48-53 at
 // effbe2151) over a ledger with no roots that knows nothing about any
 // authority (fakeDCL answers 404, dclKnowsNothing,
-// DclCertificateServiceRevocationTest.ts:56-62). The constructor's revocations
-// option has no Go counterpart, so a case that passes it installs the set
-// right after opening.
+// DclCertificateServiceRevocationTest.ts:56-62). set is installed right after
+// opening; the constructor's revocations option is
+// CertificateOptions.Revocations, which the case of that option uses.
 func dclRevService(t *testing.T, set []RevocationSetEntry) (*CertificateStore, *fakeDCL) {
 	t.Helper()
 	f := newFakeDCL(t)
@@ -299,6 +299,8 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 	// (Chip-Test-CD-Signing-Cert.pem in connectedhomeip's
 	// credentials/test/certification-declaration at 043d5633), which the
 	// validator knows built in; the store leaves it to the validator.
+	// matter.js asks lookupCdSigner for an identifier no signer has
+	// (DclCertificateServiceRevocationTest.ts:283 at effbe2151).
 	t.Run("answers a CD signer it does not hold without asking the DCL", func(t *testing.T) {
 		s := dclRevOpen(t, CertificateOptions{UpdateInterval: -1})
 		if key, ok := s.CDSigner(context.Background(), dclRevBytes(t, "62FA823359ACFAA9963E1CFA140ADDF504F37160")); ok || key != nil {

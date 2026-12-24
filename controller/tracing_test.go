@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -24,8 +24,8 @@ import (
 // TestPairTracing: with [controller.Config].Tracer a Pair is the span
 // matter.controller.pair — the transport the device was found on, the
 // paired node's id — over matter.commissioning, whose children are the
-// commissioning's steps in the order Progress reports them, each named
-// by matter.js's step name with its result; the client stack's spans
+// commissioning's steps in the order Progress reports them, each with the
+// name Progress gives it and its result; the client stack's spans
 // (the PASE handshake, the Interaction Model requests) lie under the
 // step that ran them. Every span ends. The reconnect's CASE is not
 // asserted: the peer set's connection process runs it on a context of

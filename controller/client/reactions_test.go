@@ -214,8 +214,8 @@ func TestReactionLeave(t *testing.T) {
 		sr.pushEvents(t, 33, leaveEvent(12, 3))
 		waitUntil(t, "the deletion", func() bool { return sr.reg.Size() == 0 })
 		client.WaitRegistry(sr.reg)
-		// The store is waited on, not read once (report AU: one -race run read
-		// it before the erase was visible).
+		// The store is waited on, not read once: the erase may become visible
+		// after the node is gone.
 		waitUntil(t, "the erased store", func() bool { ids, _ := sr.store.NodeIDs(context.Background()); return len(ids) == 0 })
 		sr.hooks.mu.Lock()
 		defer sr.hooks.mu.Unlock()

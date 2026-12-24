@@ -101,7 +101,9 @@ func pqcMlDsaCertCases(t *testing.T, certs pqcCerts) {
 		})
 	}
 	t.Run("rejects a SubjectPublicKeyInfo", func(t *testing.T) {
-		// MlDsaTest.ts:139-188: trailing data, a truncated key, parameters.
+		// Of describe "rejects a SubjectPublicKeyInfo" (MlDsaTest.ts:139-188)
+		// the case "with trailing data"; the truncated key is this module's.
+		// Its other six cases are not ported.
 		spki := certs(t, "paaMlDsa44").RawSubjectPublicKeyInfo
 		for name, bad := range map[string][]byte{
 			"with trailing data": append(bytes.Clone(spki), 0),
@@ -141,13 +143,15 @@ func pqcMlDsaCertCases(t *testing.T, certs pqcCerts) {
 		}
 	})
 	t.Run("rejects a signature checked against another key of the same parameter set", func(t *testing.T) {
-		// MlDsaTest.ts:231-238: the ML-DSA-65 PAI is no signer of the PAA.
+		// MlDsaTest.ts:231-238: issuerKey("paiMlDsa65ByPaaMlDsa65"), the PAI's
+		// own key, did not sign the PAI.
 		if err := attestation.VerifyIssuedBy(certs(t, "paiMlDsa65ByPaaMlDsa65"), certs(t, "paiMlDsa65ByPaaMlDsa65")); err == nil {
 			t.Fatal("verified with another ML-DSA-65 key")
 		}
 	})
 	t.Run("rejects a signature of the other parameter set's length", func(t *testing.T) {
-		// MlDsaTest.ts:240-247: an ML-DSA-65 signature checked by an ML-DSA-44 key.
+		// MlDsaTest.ts:240-247 gives verifyMlDsa("ML-DSA-65", …) the signature
+		// of paiMlDsa44ByPaaMlDsa44; here the sets are the other way round.
 		if err := attestation.VerifyIssuedBy(certs(t, "paiMlDsa65ByPaaMlDsa65"), certs(t, "paaMlDsa44")); err == nil {
 			t.Fatal("an ML-DSA-65 signature verified with an ML-DSA-44 key")
 		}
@@ -273,7 +277,9 @@ func TestPqcAttestationChains(t *testing.T) {
 		davReject(t, f, attestation.CertificateUnparseable, "EC P-256")
 	})
 	t.Run("accepts a chain under an ML-DSA PAA and PAI", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:582-596.
+		// "accepts a chain under an ML-DSA PAA and PAI",
+		// PqcAttestationCertificatesTest.ts:582-592, has the layout ML-DSA-65
+		// over ML-DSA-44; the other four are this module's.
 		for _, l := range []struct{ paa, pai attestation.KeyAlgorithm }{
 			{attestation.KeyMLDSA65, attestation.KeyMLDSA65},
 			{attestation.KeyMLDSA65, attestation.KeyMLDSA44},
@@ -346,10 +352,12 @@ func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
 	})
 }
 
-// TestPqcAttestationFeatureOff covers the describe "PQC Phase 1
+// TestPqcAttestationFeatureOff covers, of the describe "PQC Phase 1
 // attestation certificates while forward Matter features are off"
-// (PqcAttestationCertificatesTest.ts:618): every example certificate and a chain under ML-DSA roots are
-// refused.
+// (PqcAttestationCertificatesTest.ts:618), the example certificates and the
+// chain of an ML-DSA-44 PAI under an ML-DSA-65 PAA: they are refused. The
+// chain with an ECDSA PAI and the describe "trust store" in it
+// (PqcAttestationCertificatesTest.ts:672) have no case here.
 func TestPqcAttestationFeatureOff(t *testing.T) {
 	if forward.Enabled(forward.PQCPhase1) {
 		t.Fatal("PQC Phase 1 is on outside the tests that enable it")

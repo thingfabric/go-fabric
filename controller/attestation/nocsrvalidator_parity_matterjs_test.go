@@ -138,7 +138,9 @@ func nocsrMustHex(t *testing.T, s string) []byte {
 	return b
 }
 
-// TestNocsrValidatorParity is the describe "NocsrValidator" (NocsrValidatorTest.ts:17).
+// TestNocsrValidatorParity is the describe "NocsrValidator" (NocsrValidatorTest.ts:17)
+// but for "passes a defect of its own crypto through unchanged"
+// (NocsrValidatorTest.ts:195-206): ValidateNOCSR takes no crypto to replace.
 func TestNocsrValidatorParity(t *testing.T) {
 	t.Parallel()
 	t.Run("returns the operational public key of a valid response", func(t *testing.T) {

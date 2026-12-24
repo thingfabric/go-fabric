@@ -3,10 +3,10 @@
 
 // A port of matter.js packages/node/test/node/NodeLifecycleSeededTest.ts at
 // effbe2151: when the client node considers its structure seeded, and the
-// warning for a node of its root only (Peers.ts #evaluateSeeded); at
-// db91886c the placement cases of a7ac64f19 and 097e5a8da — an
-// aggregator's devices reported before the root's PartsList, and describe
-// "ClientNode with a root that reports no device type". matter.js
+// warning for a node of its root only (Peers.ts #evaluateSeeded); the
+// placement of an aggregator's devices reported before the root's
+// PartsList, and describe "ClientNode with a root that reports no device
+// type". matter.js
 // applies Descriptor reports to an unread peer through
 // clientStructureOf(peer).mutate; the port applies them to a node through
 // Node.apply. matter.js installs BasicInformation on the unread peer by
@@ -321,9 +321,9 @@ func TestNodeLifecycleSeededParity(t *testing.T) {
 // reported DeviceTypeList names no device type.
 const rootWithoutDeviceTypeMsg = "matter.controller.client.root_without_device_type"
 
-// TestNodeLifecycleSeededRootWithoutDeviceTypeParity is describe("ClientNode
-// with a root that reports no device type") (NodeLifecycleSeededTest.ts
-// :456-610 at effbe2151, a7ac64f19 and 097e5a8da).
+// TestNodeLifecycleSeededRootWithoutDeviceTypeParity is describe "ClientNode
+// with a root that reports no device type"
+// (NodeLifecycleSeededTest.ts:456-620 at effbe2151).
 func TestNodeLifecycleSeededRootWithoutDeviceTypeParity(t *testing.T) {
 	t.Parallel()
 	both := func(rs ...*report) *report {

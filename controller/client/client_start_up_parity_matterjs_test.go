@@ -2,13 +2,12 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientStartUpTest.ts at
-// 862ad75f: the controller's handling of a peer's StartUp event against its
+// effbe2151: the controller's handling of a peer's StartUp event against its
 // sessions (Peers.ts #onStartUp; client.Registry.onStartUp). The case with
 // a live session and an active subscription runs on fabrictest; the other
-// two are the registry's scripted tests (TestReactionsNeedSubscription,
-// TestReactionStartUp — at effbe2151 "closes the sessions registered before
-// the current session when startUp fires", by registration order), named
-// in the register.
+// two are the registry's scripted tests: TestReactionsNeedSubscription, and
+// TestReactionStartUp for "closes the sessions registered before the current
+// session when startUp fires", by registration order.
 package client_test
 
 import (

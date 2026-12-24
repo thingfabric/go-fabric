@@ -23,8 +23,9 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/WebRtcSessionStreamsTest.ts:21-933 at
-// 0bd06f2 the typed Go fields can carry: a list or id that is not a
-// number, a fractional, negative or NaN id, cannot arise in them.
+// 0bd06f2 the typed Go fields can carry: a list that is not one, an id that
+// is not a number, or a fractional, negative, NaN or over-uint16 id, cannot
+// arise in them.
 
 func ssID(v uint16) *spec.Nullable[uint16] { return &spec.Nullable[uint16]{Value: v} }
 
@@ -179,9 +180,10 @@ func TestSessionStreamsTrackableParityMatterjsServer(t *testing.T) {
 	}
 }
 
-// ssFixture is the establish io of WebRtcSessionStreamsTest.ts:226-245 and
-// :769-795, matterjs-server at 0bd06f2: the camera's answers, the
-// requestor's upserts and the steps they took, the recorded offers.
+// ssFixture is the io the establish cases run on, as recording
+// (WebRtcSessionStreamsTest.ts:769-791, matterjs-server at 0bd06f2): the
+// camera's answers, the requestor's upserts and the steps they took, the
+// recorded offers.
 type ssFixture struct {
 	mu        sync.Mutex
 	steps     []string

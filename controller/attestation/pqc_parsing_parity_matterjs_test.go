@@ -87,9 +87,9 @@ func pqcRefused(t *testing.T, der []byte, paa *x509.Certificate) string {
 }
 
 // TestPqcAttestationCertificatesParsingParityMatterJS ports the six
-// PqcAttestationCertificatesTest.ts parsing cases on
-// paiMlDsa44ByPaaMlDsa44 (:194-258 at effbe2151) that matter.js's
-// parseAsn1Certificate refuses on the DER: differing inner and outer
+// PqcAttestationCertificatesTest.ts parsing cases (:194-258 at effbe2151),
+// five of them on paiMlDsa44ByPaaMlDsa44, in which Pai.fromAsn1 refuses
+// the DER: differing inner and outer
 // signature algorithms (:194-204), an ML-DSA signature of the wrong
 // length (:206-214), an ML-DSA signature algorithm with parameters
 // (:216-232), a signature BIT STRING with unused bits (:234-239), a

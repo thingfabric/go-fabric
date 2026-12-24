@@ -76,9 +76,9 @@ func TestRevocationAnchorsInTheCurrentTrustStore(t *testing.T) {
 	}
 }
 
-// TestRevocationMatchesNamesAndSerials: the issuer names match by value,
-// whatever the case of the hex; a stated name that is not hex matches no
-// named entry, and an installed entry without a name matches every one.
+// TestRevocationMatchesNamesAndSerials: the issuer names match by value;
+// bytes that are no name match no named entry, and an installed entry without
+// a name matches every one.
 func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)

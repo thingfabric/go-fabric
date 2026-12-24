@@ -25,7 +25,10 @@ import (
 )
 
 // The cases of the describe "sessions" (CameraStreamManagerTest.ts:2599-5600,
-// matterjs-server at 0bd06f2), ported by meaning.
+// matterjs-server at 0bd06f2), ported by meaning, but the three of a listener
+// that throws or rejects, from "reports the stop even when a listener of the
+// ending throws" on (CameraStreamManagerTest.ts:3543-3590): the end callback
+// of the Go manager returns nothing.
 
 var sliceBCtx = context.Background()
 
@@ -977,7 +980,8 @@ func TestSliceBSessionsTalkbackParityMatterjsServer(t *testing.T) {
 }
 
 // Stops, releases and the endings they announce
-// (CameraStreamManagerTest.ts:3415-3746, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:3415-3746, matterjs-server at 0bd06f2), without
+// the three cases of a listener that throws or rejects.
 func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("ends the session without deallocating the stream", func(t *testing.T) {
 		m, io := sliceBTracked(t)

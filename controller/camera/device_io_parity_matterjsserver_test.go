@@ -19,10 +19,10 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/MatterCameraDeviceIoTest.ts:28-733 at
+// packages/ws-controller/test/MatterCameraDeviceIoTest.ts:28-732 at
 // 0bd06f2 that need no device: the conversion of the image's AVSM state
-// and the routing of the controller's invokes. The image reads run on
-// fabrictest in device_fabrictest_internal_test.go.
+// (toCameraState) and the routing of the controller's invokes. The image
+// reads run on fabrictest in device_fabrictest_internal_test.go.
 
 // dioAttrs are the AVSM attributes toCameraState reads.
 var dioAttrs = []datatype.AttributeID{
@@ -211,7 +211,9 @@ func dioRouted(send func(ctx context.Context, t target, cluster datatype.Cluster
 
 // TestDeviceIORoutingParityMatterjsServer is describe("MatterCameraDeviceIo.invoke
 // (webrtcProvider routing)") (MatterCameraDeviceIoTest.ts:324-597,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 0bd06f2) but the two cases of a local tracking that
+// fails to be dropped and the one of an EndSession without a numeric
+// webRtcSessionId.
 func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()
 	at := target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}

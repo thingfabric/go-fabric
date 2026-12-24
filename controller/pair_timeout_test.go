@@ -22,8 +22,7 @@ import (
 // that was found — matter.js's commissionNode has no overall deadline
 // (CommissioningController.ts:465-510 at effbe2151), only the discovery's
 // timeout (CommissioningDiscovery.ts:41-46). A flow that is still running
-// when the timeout passes completes; found on BLE-to-Thread pairings that
-// ended exactly one minute after their start, in the step-18 reconnect.
+// when the timeout passes completes.
 func TestPairTimeoutBoundsTheSearchOnly(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)
