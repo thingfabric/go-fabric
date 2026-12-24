@@ -16,9 +16,8 @@ import (
 
 // ---- helpers ----
 
-// mkEventPath builds a ConcreteEventPath.  Pass 0 for HasEndpoint=false,
-// HasCluster=false or HasEvent=false by omitting the dimension from the
-// Has* flags — use the named args pattern below for clarity.
+// mkEventPath builds a ConcreteEventPath with endpoint, cluster and event
+// all present.
 func mkEventPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) im.ConcreteEventPath {
 	return im.ConcreteEventPath{
 		Endpoint:    endpoint,
@@ -58,13 +57,13 @@ func newEventManager(cfg subscription.Config) (m *subscription.Manager, fire fun
 	}
 }
 
-// eventReporterCall captures one EventReporter invocation.
+// eventReporterCall captures one [subscription.EventsHook] call.
 type eventReporterCall struct {
 	sub    *subscription.Subscription
 	events []im.EventReport
 }
 
-// chanEventReporter returns an EventReporter that sends to ch.
+// chanEventReporter returns an EventsHook that sends to ch.
 func chanEventReporter(ch chan eventReporterCall) subscription.EventsHook {
 	return func(_ context.Context, sub *subscription.Subscription, events []im.EventReport) {
 		ch <- eventReporterCall{sub: sub, events: events}
@@ -78,7 +77,7 @@ type flushReporterCall struct {
 	paths  []im.ConcreteAttributePath
 }
 
-// chanFlushReporter returns a FlushReporter that sends to ch.
+// chanFlushReporter returns a FlushHook that sends to ch.
 func chanFlushReporter(ch chan flushReporterCall) subscription.FlushHook {
 	return func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 		ch <- flushReporterCall{sub: sub, events: events, paths: paths}
@@ -235,8 +234,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 // A Critical event is reported no sooner than any other: matter.js reads
 // urgency from the subscriber's path (ServerSubscription.ts:404-412 at
 // effbe2151), never from the event's priority, and the report an urgent
-// event asks for waits for the floor (:468-477). Earlier a Critical
-// event went out past the floor here.
+// event asks for waits for the floor (:468-477).
 func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
@@ -353,10 +351,11 @@ func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 }
 
 // FlushFabric reports what the fabric's subscriptions owe at once — an
-// Info event behind its min interval included — and leaves the invoking
-// session's and the other fabrics' subscriptions alone: matter.js
-// Fabric.leave's closeSubscriptions(true) on every session of the fabric
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151).
+// Info event behind its min interval included — and leaves the session the
+// caller excepts and the other fabrics' subscriptions alone. matter.js
+// Fabric.leave calls closeSubscriptions(true) on every session of the fabric
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151); the excepted
+// session is this module's own parameter.
 func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)

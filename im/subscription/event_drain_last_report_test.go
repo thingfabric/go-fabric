@@ -29,8 +29,8 @@ func (unselectedEvents) Query(datatype.EndpointNumber, datatype.ClusterID, datat
 // TestEventDrainThatSendsNothingIsNoReport: a pass an urgent event asked
 // for that yields no event — no event source, the event gone from the
 // log, none of the subscription's paths — is not a report: it does not
-// move the time of the last report. Before, it did, so a dirty attribute
-// waited another whole MinIntervalFloor and the keep-alive another whole
+// move the time of the last report. Otherwise a dirty attribute would
+// wait another whole MinIntervalFloor and the keep-alive another whole
 // send interval after a report that was never sent.
 func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 	t.Parallel()

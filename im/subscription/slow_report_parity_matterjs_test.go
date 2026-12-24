@@ -131,7 +131,9 @@ func (r *slowReports) sent() []time.Time {
 
 // TestSlowReportParityMatterJS ports the cases of matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts at effbe2151 in which a
-// report is still being sent when the next falls due.
+// report is still being sent when the next falls due, but for the flush on
+// close of a queued report under a deferral and the wall clock steps
+// (script/testparity/register.json).
 func TestSlowReportParityMatterJS(t *testing.T) {
 	t.Parallel()
 	const sendInterval = 8 * time.Second

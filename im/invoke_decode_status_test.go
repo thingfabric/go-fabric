@@ -114,7 +114,7 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 
 // TestInvokeRequest_UntypedFieldsErrorStillFailsTheRequest is the
 // negative control: a reader error without a status is a malformed
-// request, exactly as before.
+// request.
 func TestInvokeRequest_UntypedFieldsErrorStillFailsTheRequest(t *testing.T) {
 	t.Parallel()
 	reader := func(_ CommandPath, _ *tlv.Decoder, _ tlv.Element) (any, error) {

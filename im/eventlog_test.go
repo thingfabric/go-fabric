@@ -56,7 +56,7 @@ func TestEventLog_QueryWildcard(t *testing.T) {
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
 	// Endpoint 1, Cluster 0x0033 (GeneralDiagnostics), Event 0x03 (BootReason)
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0033, EventID: 0x03})
-	// Endpoint 2, Cluster 0x0039 (BridgedDeviceBasicInformation), Event 0x02 (ReachableChanged)
+	// Endpoint 2, Cluster 0x0039 (BridgedDeviceBasicInformation), Event 0x02 (Leave)
 	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 2, Cluster: 0x0039, EventID: 0x02})
 	// Endpoint 2, Cluster 0x001F (AccessControl), Event 0x00 (EntryChanged)
 	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x001F, EventID: 0x00})
@@ -125,16 +125,11 @@ func appendN(log *EventLog, n int, priority EventPriority, cluster datatype.Clus
 	}
 }
 
-// TestEventLog_HarvestKeepsCriticalUnderInfoFlood is the regression this
-// buffer exists for. The boot-once BasicInformation StartUp (0x0028/0x00) and
-// GeneralDiagnostics BootReason (0x0033/0x03) events are Critical and are
-// never re-emitted; a controller reads them out-of-band at Subscribe-Initial.
-// Ordinary Info traffic — a CCU interface flap flips Reachable on every
-// bridged device at once — must not be able to push them out.
-//
-// The predecessor buffer held a fixed 64 Critical records with no regard for
-// the other classes, and a 36-device central flapping once produced enough
-// Critical events (Reachable was miscategorised too) to evict both.
+// TestEventLog_HarvestKeepsCriticalUnderInfoFlood: a flood of Info records
+// (here ReachableChanged, 0x0039/0x03) does not push the Critical ones out
+// of the buffer. BasicInformation StartUp (0x0028/0x00) and
+// GeneralDiagnostics BootReason (0x0033/0x03) are Critical and appended once
+// per boot, so a client that reads them later finds them only if they stay.
 func TestEventLog_HarvestKeepsCriticalUnderInfoFlood(t *testing.T) {
 	t.Parallel()
 	log := harvestLog(20, 24, 4, 2)

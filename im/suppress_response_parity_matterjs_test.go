@@ -61,10 +61,12 @@ func TestParityMatterJS_SuppressResponseOf(t *testing.T) {
 }
 
 // TestParityMatterJS_InvokeRequestDelayReportData mirrors matter.js
-// packages/types/src/protocol/messages/TlvInvokeRequest.ts (67be3a83,
-// #4569): DelayReportData (tag 3) is always decoded — both uint16 fields
-// default to 0 — and a malformed one fails the request: a wrong type with
-// Failure, a value outside uint16 with ConstraintError.
+// delayReportData (packages/types/src/protocol/messages/TlvInvokeRequest.ts:36
+// at effbe2151): DelayReportData (tag 3) is always decoded — both uint16
+// fields default to 0 (delayMinMs, delayJitterWindowMs,
+// packages/types/src/protocol/types/TlvDelayReportData.ts:19-22) — and a
+// malformed one fails the request: a wrong type with Failure, a value
+// outside uint16 with ConstraintError.
 func TestParityMatterJS_InvokeRequestDelayReportData(t *testing.T) {
 	request := func(drd func(e *tlv.Encoder)) []byte {
 		return encodeStruct(t, func(e *tlv.Encoder) {

@@ -91,7 +91,7 @@ func TestAuthorizeEventReports_FabricSensitiveOwningFabricKept(t *testing.T) {
 // TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped verifies that a
 // DIFFERENT fabric — even one holding Administer — never receives another
 // fabric's fabric-sensitive AccessControl event (Matter §8.4.3.2 /
-// §9.10.9.1). Reproduces the cross-fabric leak the fix closes.
+// §9.10.9.1). It fails when the record reaches another fabric.
 func TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{

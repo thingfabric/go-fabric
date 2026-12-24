@@ -33,7 +33,8 @@ func (s *esStorage) persist(ceiling uint64) {
 }
 
 // esStart boots a log on storage with the given epoch: seeded from the
-// stored ceiling, then wired to persist (node/node.go:290-298).
+// stored ceiling, then wired to persist, in the order node/node.go does it
+// (SeedNumber, then SetCeilingPersistence).
 func esStart(s *esStorage, epoch uint64) *EventLog {
 	l := NewEventLog()
 	s.mu.Lock()

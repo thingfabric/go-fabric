@@ -7,15 +7,12 @@
 // Primary sources:
 //   - packages/node/src/node/server/ServerSubscription.ts
 //   - packages/node/test/node/ServerSubscriptionTest.ts
-//   - packages/node/test/node/AttributeSubscriptionResponseTest.ts
 //
 // Conversion notes:
 //   - matter.js uses per-subscription timer objects; go-fabric uses a
 //     shared Tick-based engine. Tests exercise the same observable
 //     invariants via deterministic Tick calls instead of MockTime.advance.
-//   - TypeScript Promise-orchestration tests (async session tear-down,
-//     exchange.send blocking) have no direct Go equivalent in the engine
-//     layer and are marked t.Skip("FixMe: ...").
+//   - Cases another test holds are marked t.Skip("FixMe: ...") and name it.
 
 package subscription_test
 
@@ -114,7 +111,7 @@ func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
 
 // ---- Case 3 ---------------------------------------------------------------
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:317-347
-// (case "#determineSendingIntervals maxInterval is publisher min, not raw ceil")
+// (case "#genericMaxInterval: maxInterval is publisher min, not raw ceil")
 //
 // When the publisher-configured maxInterval (INTERNAL_INTERVAL_PUBLISHER_LIMIT=3 min)
 // is lower than the controller's ceiling, the publisher limit wins.
@@ -197,9 +194,9 @@ func TestHandlerParity_PeerCancel_RemovesSubscriptionFromActive(t *testing.T) {
 // Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:475-519
 // (case "closes subscription even when in-flight exchange close throws")
 //
-// In go-fabric there is no per-subscription exchange object; the
-// equivalent invariant is that Close() on a mid-send subscription
-// (IsClosed is called while dirty) still marks closed + removes from Active.
+// In go-fabric there is no per-subscription exchange object. The test holds
+// the plain part of the case: Close() after a change was reported marks the
+// subscription closed and removes it from Active.
 func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:475-519
 	// (try/finally guarantee: this.close() runs even if exchange.close() throws)
@@ -209,12 +206,11 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 	var closedDuringReport bool
 
 	reporter := func(_ context.Context, sub *subscription.Subscription, _ []im.ConcreteAttributePath) {
-		// Simulate close arriving while the reporter (≈ send) is in progress.
+		// The report itself does nothing but note that it ran.
 		mu.Lock()
 		closedDuringReport = true
 		mu.Unlock()
-		// Close via Manager while "sending".
-		_ = sub // the test closes outside; this just records the race window
+		_ = sub // the test closes after Tick
 	}
 	m := newManager(subscription.Config{}, reporter)
 
@@ -231,7 +227,7 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 	// Drive Tick so reporter fires.
 	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
-	// Close during or after the reporter call — must not panic, must mark closed.
+	// Close after the report — must not panic, must mark closed.
 	if err := m.Close(sub.ID); err != nil && !errors.Is(err, subscription.ErrNotFound) {
 		t.Fatalf("Close: unexpected error %v", err)
 	}
@@ -250,9 +246,10 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 // (case "activate() — outstandingAttributeUpdates present before activate → trigger send")
 //
 // matter.js: changes received *during seeding* (before activate()) are queued
-// in #outstandingAttributeUpdates. After activate() a pending send is triggered.
-// go-fabric equivalent: markDirty called before the first Tick → dirty paths
-// must be emitted on the first eligible Tick (MinIntervalFloor elapsed).
+// in #outstandingAttributeUpdates, and activate() sends them at once.
+// go-fabric: a change marked before the first Tick is emitted on the first
+// Tick after the MinIntervalFloor; the difference is
+// BD-chip-SubscriptionFloorAfterPriming in notes/parity/by_design.md.
 func TestHandlerParity_Activate_PendingDirtyBeforeFirstTick_EmittedAfterFloor(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:447-449
 	t.Parallel()
@@ -341,13 +338,10 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 }
 
 // ---- Case 8 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:362-386
-// (#handleClusterStateChanges seeded-version skip)
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:368-370
+// (#handleClusterStateChanges, the #isClosed guard)
 //
-// matter.js: when a change arrives *during seeding* at the same cluster version
-// already included in the initial report, it is skipped (subscriber already
-// has it). In go-fabric the equivalent invariant is that an attribute change
-// on a *closed* subscription (IsClosed=true) is silently dropped:
+// An attribute change on a closed subscription is silently dropped:
 // markDirty records nothing and no dirty report fires.
 func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:368-370
@@ -384,27 +378,25 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:524-533
 // (#triggerSendUpdate — send already in progress: set #sendNextUpdateImmediately)
 //
-// Untranslatable: the "send already in progress" state exists only inside an
-// async Promise chain in matter.js; go-fabric's Tick is synchronous and the
-// reporter is invoked inline — there is no in-flight send state at the engine
-// layer. The deduplication of concurrent sends is tested implicitly by
-// TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close.
+// The case is held elsewhere: TestChangesDuringAReportInFlightLeaveInOneNextReport
+// (changes while a report is being sent leave in one next report) and
+// TestSlowReportParityMatterJS (a queued report behind a slow one).
 func TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:524-533
-	t.Skip("FixMe: TypeScript Promise in-flight state has no direct Go engine equivalent — covered implicitly by concurrent race test")
+	t.Skip("FixMe: held by TestChangesDuringAReportInFlightLeaveInOneNextReport and TestSlowReportParityMatterJS")
 }
 
 // ---- Case 10 --------------------------------------------------------------
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:538-626
 // (#sendUpdate retry — up to 2 re-queue cycles on transport error, cancel on 3rd)
 //
-// Untranslatable at the engine layer: error counting lives inside
-// #sendUpdate which wraps the exchange messenger; go-fabric's Reporter is
-// a pure callback — transport errors are handled by the caller of the Reporter,
-// not by the subscription engine.
+// The count is the bridge's, whose sender owes a failed report's data again
+// and closes the subscription at the third failure; bridge's
+// TestUndeliveredReportIsOneFailedUpdateParity and
+// TestFailedReportRetriesTheSameDataParity hold it.
 func TestHandlerParity_SKIP_SendUpdateRetryCount(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:578-609
-	t.Skip("FixMe: go-fabric gap — send-error retry count (≤2 re-queue, cancel on 3rd) lives in the transport layer above the engine; drift L10-Dxx-FUTURE")
+	t.Skip("FixMe: the send-error retry count (≤2 re-queue, cancel on 3rd) is the bridge's, held by its TestUndeliveredReportIsOneFailedUpdateParity")
 }
 
 // ---- Case 11 --------------------------------------------------------------
@@ -440,10 +432,11 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 // Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 // (KeepSubscriptions=false → ClosePeer before admitting new subscription)
 //
-// When a SubscribeRequest arrives with KeepSubscriptions=false the InteractionServer
-// calls ClosePeer for every existing subscription from the same (fabric, peer)
-// before admitting the new one. After ClosePeer the quota must be freed so the
-// new subscribe succeeds.
+// When a SubscribeRequest arrives with KeepSubscriptions=false the matter.js
+// InteractionServer cancels every existing subscription of the same peer
+// (handlePeerCancel) before admitting the new one; the bridge calls ClosePeer
+// for it. After ClosePeer the quota must be freed so the new subscribe
+// succeeds.
 func TestHandlerParity_KeepSubscriptionsFalse_ClosePeerFreesQuota(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 	// (keepSubscriptions=false path: existing subs cleared before new admission)
@@ -539,8 +532,9 @@ func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *tes
 }
 
 // ---- Case 16 --------------------------------------------------------------
-// Two parallel SubscribeRequests from the same CASE session (same SessionID
-// and PeerNodeID) must result in exactly one live subscription: the newer
+// Two SubscribeRequests from the same CASE session (same SessionID and
+// PeerNodeID) that ask for ReplaceSessionDuplicate, as the bridge does for
+// KeepSubscriptions=false, leave exactly one live subscription: the newer
 // one survives, the older is closed and its quota slot freed.
 //
 // Scenario: peer reconnects and its first Subscribe attempt is still live
@@ -738,10 +732,8 @@ func TestSubscribe_ReplaceSessionDuplicate_QuotaFreedForResubscribe(t *testing.T
 // Manager.OnEventFired reaches the subscriber. This locks the EventPaths-wiring invariant:
 // EventPaths wired from req.EventRequests in Manager.Subscribe.
 //
-// Apple Home sends EventRequests for Switch-cluster (0x003B) subscriptions;
-// go-fabric must propagate those paths so switch-press events flow to the
-// right subscription. Without this fix OnEventFired finds no matching
-// EventPaths and the event silently drops.
+// Without the paths OnEventFired finds no match and the event of a
+// subscribed cluster — the test takes Switch (0x003B) — is lost.
 func TestHandlerParity_EventPathsWiredFromSubscribeArgs(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:172-175
 	// (#constructor keeps the request)
@@ -765,7 +757,7 @@ func TestHandlerParity_EventPathsWiredFromSubscribeArgs(t *testing.T) {
 
 	// The Subscription must carry the EventPaths from the request.
 	if len(sub.EventPaths) != 1 {
-		t.Fatalf("EventPaths count=%d, want 1 (L10-D02: EventPaths not wired from Subscribe args)", len(sub.EventPaths))
+		t.Fatalf("EventPaths count=%d, want 1 (EventPaths not wired from Subscribe args)", len(sub.EventPaths))
 	}
 	ep := sub.EventPaths[0]
 	if !ep.HasEndpoint || ep.Endpoint != 1 {

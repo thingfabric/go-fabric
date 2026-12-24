@@ -173,8 +173,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
 
-	// No Group subject in the context, or a dispatcher that cannot
-	// authorize a wildcard command: nothing runs.
+	// No Group subject: nothing runs.
 	d = &groupFakeDispatcher{}
 	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if len(d.invoked) != 0 {
@@ -331,14 +330,13 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 	}
 }
 
-// TestGroupWriteIsNeverTimed: a group session is never timed, so the
-// dispatcher's timed-attribute gate skips an attribute with the timed
-// quality on a group write — matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
-// effbe2151 (`if (attribute.limits.timed && !this.session.timed) return;`)
-// on the
-// wildcard path a group write takes. Without the stamp the gate does not
-// know and lets the write through.
+// TestGroupWriteIsNeverTimed: a group write hands the dispatcher a peer's
+// subject that is not timed, which is what the dispatcher's gate for
+// attributes with the timed quality decides on; without a peer's subject the
+// gate does not know and lets the write through. matter.js leaves such an
+// attribute out on the wildcard path a group write takes
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
+// effbe2151, `attribute.limits.timed && !this.session.timed`).
 func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}

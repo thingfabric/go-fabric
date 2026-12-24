@@ -192,8 +192,9 @@ func TestInvokeResponse_MarshalTLV_DataEntry(t *testing.T) {
 	}
 }
 
-// TestInvokeResponse_MarshalTLV_CommandRef verifies that CommandRef
-// is encoded when HasCommandRef is true.
+// TestInvokeResponse_MarshalTLV_CommandRef verifies that a response with
+// a CommandRef encodes into a container; the CommandRef itself is not read
+// back.
 func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 	t.Parallel()
 	ir := InvokeResponse{

@@ -31,9 +31,8 @@ func mkPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrib
 	}
 }
 
-// mkWildcardPath builds a path where only the supplied dimensions are
-// constrained. Pass 0 for a dimension to leave it as a wildcard
-// (HasX = false). Use the named helpers below for clarity.
+// mkWildcardCluster builds a path constrained to cluster alone; every other
+// dimension is a wildcard.
 func mkWildcardCluster(cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Cluster:    cluster,
@@ -142,20 +141,10 @@ func TestSubscribe_Success_UniqueID_ActiveOne(t *testing.T) {
 }
 
 // TestSubscribe_DoesNotEmitImmediateKeepAlive verifies that the engine
-// does NOT fire an empty keep-alive ReportData on the very first tick
-// after Subscribe(). Before the fix the manager left
-// [Subscription.lastReport] at its zero value at admission; the engine's
-// 250 ms tick then observed [Subscription.lastReport.IsZero], treated
-// it as "heartbeat elapsed", and emitted an empty ReportData. The
-// chip-tool subscribe-pump received this 52-byte report before it had
-// piggyback-acked the bridge's initial report and dropped it with
-// `Dropping message without piggyback ack when we are waiting for an
-// ack` — eventually timing out the subscription.
-//
-// The fix stamps lastReport=now at admission inside [Manager.Subscribe]
-// so the very first tick — even one that fires before the bridge's
-// follow-up [Subscription.TouchLastReport] — sees a fresh stamp and
-// skips the keep-alive path.
+// does NOT fire an empty keep-alive ReportData on the first ticks after
+// Subscribe(): [Manager.Subscribe] stamps lastReport at admission, so a tick
+// that runs before the bridge's follow-up [Subscription.TouchLastReport]
+// finds the send interval not yet elapsed.
 func TestSubscribe_DoesNotEmitImmediateKeepAlive(t *testing.T) {
 	t.Parallel()
 
@@ -183,9 +172,8 @@ func TestSubscribe_DoesNotEmitImmediateKeepAlive(t *testing.T) {
 	m.Start(ctx)
 	t.Cleanup(m.Stop)
 
-	// Run the engine for ~100 ms — ten ticks. Without the fix every
-	// tick saw lastReport.IsZero() and emitted a keep-alive; with the
-	// fix no keep-alive fires until the sendInterval (~48 s) elapses.
+	// Run the engine for ~100 ms — ten ticks. No keep-alive fires until the
+	// sendInterval (~48 s) elapses.
 	time.Sleep(100 * time.Millisecond)
 
 	mu.Lock()
@@ -287,7 +275,7 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // subscription, terminated, whichever peer holds it, and leaves every other
 // fabric's alone — connectedhomeip's eviction from the requesting fabric
 // (src/app/InteractionModelEngine.cpp:1358-1367, the oldest :1240-1247 at
-// 043d5633);
+// 043d5633).
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
@@ -492,8 +480,8 @@ func TestOnAttributeChanged_NoMatchingPath_NoEffect(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now()
 
-	// First Tick: lastReport is zero so MaxInterval fires immediately as a
-	// keepalive. Drain it so subsequent checks are clean.
+	// First Tick: lastReport is stamped at admission, so nothing is due;
+	// the drain keeps the later checks clean either way.
 	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
@@ -527,7 +515,7 @@ func TestOnAttributeChanged_MatchingPath_MarksDirty(t *testing.T) {
 
 	ctx := context.Background()
 	t0 := time.Now()
-	// First tick: MinInterval hasn't elapsed (lastReport = zero → elapsed immediately).
+	// 2 s after admission: the MinIntervalFloor has elapsed.
 	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	select {
@@ -615,7 +603,7 @@ func TestTick_MinIntervalNotElapsed_DirtyPathsRetained(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	// First Tick sets lastReport (via keepalive because MaxInterval elapsed on a fresh sub).
+	// First Tick: lastReport is stamped at admission, nothing is due yet.
 	t0 := time.Now()
 	subscriptionseam.Of(m).Tick(ctx, t0)
 	// Drain the keepalive call if any.
@@ -756,10 +744,7 @@ func TestTick_Heartbeat_FiresAtSendInterval(t *testing.T) {
 	t0 := time.Now()
 
 	// First Tick: subscription was admitted at ~t0 with lastReport
-	// already stamped (see [Manager.Subscribe]). No immediate keep-alive
-	// — would arrive at chip-tool
-	// before the bridge's initial-report-stream completes and trip
-	// the MRP "Dropping message without piggyback ack" race.
+	// already stamped (see [Manager.Subscribe]), so no keep-alive is due.
 	subscriptionseam.Of(m).Tick(ctx, t0)
 	if len(ch) != 0 {
 		t.Errorf("got %d reporter calls at t0, want 0 (lastReport pre-stamped by Subscribe)", len(ch))
@@ -822,12 +807,10 @@ func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 	}
 }
 
-// TestTick_Heartbeat_CappedAtMaxIntervalCeiling verifies the
-// degenerate path: sub-second / sub-cap MaxInterval (e.g. tests
-// that subscribe with max=2) clamps the heartbeat to that
-// MaxInterval rather than the 5 s default cap. Without this clamp
-// a max=2 subscription would sit silent for 5 s on every gap and
-// trigger MaxInterval-based timeouts on the commissioner side.
+// TestTick_Heartbeat_CappedAtMaxIntervalCeiling verifies the heartbeat of a
+// very small MaxInterval: 80 % of max=2 is 1.6 s, raised to the 2 s minimum
+// (matter.js subscriptionMinInterval, ServerSubscription.ts:288-293 at
+// effbe2151), so the keep-alive goes out at the ceiling.
 func TestTick_Heartbeat_CappedAtMaxIntervalCeiling(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
@@ -1136,8 +1119,7 @@ func TestManager_ClosePeer_DecrementsFabricQuota(t *testing.T) {
 // when the floor ends: one reporter call, carrying both, and no second
 // report a tick or a floor later. matter.js ServerSubscription.ts:543-560
 // at effbe2151 (#sendUpdate takes the attribute filter and the events'
-// minimum number in one pass). Earlier the Critical event went out inside
-// the floor and the attribute a floor after it.
+// minimum number in one pass).
 func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	t.Parallel()
 	// Reporter counts how many attribute-report calls arrive.
@@ -1151,7 +1133,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 		}
 	}
 
-	// EventReporter counts its calls and the paths it took with the events.
+	// eventReporter counts its calls and the paths it took with the events.
 	var evMu sync.Mutex
 	eventCalls := 0
 	var tookPaths []im.ConcreteAttributePath
@@ -1226,7 +1208,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	}
 }
 
-// ---- MinIntervalFloor > MaxIntervalCeiling not re-validated post-clamp ----
+// ---- MinIntervalFloor > MaxIntervalCeiling after the clamp ----
 
 // TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp verifies
 // both sides of the post-clamp check. The manager's ceiling cap never takes
@@ -1372,11 +1354,10 @@ func TestStart_TickLoop_ReporterFires(t *testing.T) {
 	})
 }
 
-// ---- CloseEndpoint ----
+// ---- CloseSession ----
 
 // TestCloseSession_ClosesMatchingSessionSubscription verifies that
 // CloseSession tears down subscriptions on the given session.
-// This is the mechanism used by the KeepSubscriptions=false PASE path.
 func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{}, nil)
@@ -1538,10 +1519,9 @@ func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 // TestPrimingSubscriptionStaysSilent pins the priming state: a
 // subscription admitted with Priming gets no keep-alive and no change
 // report — however long its priming report takes — until EndPriming;
-// changes marked meanwhile go out after it. matter.js activates a
-// subscription only once its initial report completed. Found by the CHIP
-// Python harness (TC-IDM-4.3): a keep-alive sent during a 37-chunk priming
-// report was answered INVALID_SUBSCRIPTION and ended the subscription.
+// changes marked meanwhile go out after it. matter.js sends updates only
+// from activation on (#sendUpdatesActivated, ServerSubscription.ts:433 at
+// effbe2151), once the initial report completed.
 func TestPrimingSubscriptionStaysSilent(t *testing.T) {
 	t.Parallel()
 	var reports int
@@ -1683,14 +1663,11 @@ func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 	}
 }
 
-// TestZeroFloorReportsAChangeRightAfterAReport pins the report timing
-// TC-CC-2.2 depends on: a subscription that requests MinIntervalFloor 0
-// reports a change made 150 ms after its previous report on the next
-// tick, not a second later. matter.js ServerSubscription
-// #prepareDataUpdate holds a report only until lastUpdateTime + the
-// requested minIntervalFloor, then sends 50 ms later; the module's
-// default once lifted every floor to 1 s, so a RemainingTime reported at
-// a command's time went out up to 1.25 s late and read 12 tenths short.
+// TestZeroFloorReportsAChangeRightAfterAReport pins the report timing of a
+// subscription that requests MinIntervalFloor 0: a change made right after
+// its previous report is reported on the next tick, not a second later.
+// matter.js holds a report only until lastUpdateTime + the requested
+// minIntervalFloor (`earliest`, ServerSubscription.ts:470 at effbe2151).
 func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -1729,12 +1706,13 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	subscriptionseam.Of(held).Tick(context.Background(), time.Now().Add(250*time.Millisecond))
 }
 
-// TestDeferReports ports matter.js packages/node/test/node/DelayReportDataTest.ts:
-// a DelayReportData holds the next report by its delay; a running
-// deferral is only shortened; none outlasts the send interval; a
-// subscription that selects none of the endpoints is not held. An urgent
-// event is held as an attribute change is
-// (TestEventReportParityMatterJS).
+// TestDeferReports ports cases of matter.js
+// packages/node/test/node/DelayReportDataTest.ts: a DelayReportData holds the
+// next report by its delay; a running deferral is only shortened; none
+// outlasts the send interval; a subscription that selects none of the
+// endpoints is not held. The other cases are in
+// node/delay_report_data_parity_matterjs_test.go. An urgent event is held as
+// an attribute change is (TestEventReportParityMatterJS).
 func TestDeferReports(t *testing.T) {
 	t.Parallel()
 	p := defaultArgs().AttributePaths[0]

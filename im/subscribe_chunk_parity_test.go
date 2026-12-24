@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Copyright 2015-2017 Nest Labs, Inc, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -11,32 +11,27 @@ import (
 
 // TestParity_Subscribe_InitialDecode_ChunkBoundary verifies that
 // UnmarshalSubscribeRequestTLV correctly decodes a SubscribeRequest
-// containing multiple AttributeRequests in a single TLV payload. Apple
-// Home's MTRDevice sends a wildcard read on the initial Subscribe that
-// includes several AttributePath entries; decoding must not stop early
-// at an internal chunk boundary in the array (missing paths would
-// produce an incomplete initial report and cause the subscription to
-// re-establish immediately). Mirrors matter.js
-// packages/types/src/protocol/messages/TlvSubscribeRequest.ts round-trip
-// behaviour for multi-path subscribes.
+// containing multiple AttributeRequests in a single TLV payload: a decoder
+// that stopped early in the array would lose paths, and the initial report
+// would be incomplete. The array is matter.js's attributeRequests
+// (packages/types/src/protocol/messages/TlvSubscribeRequest.ts:30).
 func TestParity_Subscribe_InitialDecode_ChunkBoundary(t *testing.T) {
 	t.Parallel()
 
-	// Build a SubscribeRequest with three AttributeRequests: two cluster-scoped
-	// paths (cluster 0x0006, cluster 0x0008) and one wildcard (all clusters
-	// on endpoint 1). This is representative of the Apple Home initial
-	// Subscribe payload seen in practice.
+	// Build a SubscribeRequest with three AttributeRequests: the clusters
+	// 0x0006, 0x0008 and 0x0201 on endpoint 1.
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutBool(tlv.ContextTag(tagSubReqKeepSubscriptions), false)
 	enc.PutUint(tlv.ContextTag(tagSubReqMinIntervalFloor), 1)
 	enc.PutUint(tlv.ContextTag(tagSubReqMaxIntervalCeiling), 60)
 
-	// AttributeRequests array (context tag 2) — three paths.
+	// AttributeRequests array (context tag 3) — three paths.
 	enc.StartArray(tlv.ContextTag(tagSubReqAttributeRequests))
 	for _, clusterID := range []uint32{0x0006, 0x0008, 0x0201} {
-		// AttributePathIB is encoded as a List (0x17), not a Struct,
-		// per Matter Core Spec §10.6.2 and chip src/lib/core/TLVUtilities.cpp.
+		// AttributePathIB is encoded as a List (0x17), not a Struct
+		// (Matter Core Spec §10.6.2; matter.js TlvAttributePath,
+		// packages/types/src/protocol/types/TlvAttributePath.ts:19).
 		enc.StartList(tlv.AnonymousTag())
 		enc.PutUint(tlv.ContextTag(2), 1)                 // EndpointID
 		enc.PutUint(tlv.ContextTag(3), uint64(clusterID)) // ClusterID
@@ -63,7 +58,7 @@ func TestParity_Subscribe_InitialDecode_ChunkBoundary(t *testing.T) {
 		t.Fatalf("UnmarshalSubscribeRequestTLV: %v", err)
 	}
 	if got := len(req.AttributeRequests); got != 3 {
-		t.Errorf("AttributeRequests len = %d, want 3 (chunk-boundary decode must not drop paths)", got)
+		t.Errorf("AttributeRequests len = %d, want 3 (the decode must not drop paths)", got)
 	}
 	if !req.FabricFiltered {
 		t.Error("FabricFiltered = false, want true")

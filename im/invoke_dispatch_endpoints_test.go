@@ -85,11 +85,15 @@ func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) contract.Status {
 	return contract.StatusSuccess
 }
 
-// TestDispatchEndpoints is matter.js's dispatch-endpoint set
-// (packages/node/test/node/CommandInvokeResponseTest.ts:667-790 at
-// effbe2151, the "reports the endpoints" cases): a concrete path that passes its
-// checks, the targets of a wildcard, nothing for a refused path; and the
-// wildcard invoke runs on the targets only.
+// TestDispatchEndpoints: the endpoints an invoke will run on are the one of
+// a concrete path that passes its checks and the targets of a wildcard, none
+// for a refused path; and the wildcard invoke runs on the targets only.
+// Mirrors three cases of matter.js
+// packages/node/test/node/CommandInvokeResponseTest.ts:667-790 at effbe2151
+// ("names the endpoint of a concrete path", "names every endpoint a wildcard
+// path expands to", "leaves out a concrete path that fails validation"). Its
+// cases for a missing timed interaction and for a fabric-scoped command on a
+// session without a fabric are not here.
 func TestDispatchEndpoints(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55})
@@ -122,7 +126,8 @@ func TestDispatchEndpoints(t *testing.T) {
 
 // TestDeniedEventPathStatusesExistence: a concrete event path that does not
 // exist answers its existence status (EventReadResponse.ts:158-224 at
-// effbe2151); a wildcard is skipped; Messages is fabric-sensitive.
+// effbe2151); a wildcard is skipped. The event scope of Messages 0x00 is
+// fabric-sensitive, and AccountLogin 0x00 reads at Administer.
 func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
 	d := &gateDispatcher{}
@@ -136,7 +141,7 @@ func TestDeniedEventPathStatusesExistence(t *testing.T) {
 		t.Fatalf("statuses %+v", got)
 	}
 	if !eventScope(0x0097, 0x00).Sensitive || eventScope(0x050E, 0x00).ReadPrivilege != 5 {
-		t.Fatal("Messages / AccountLogin not fabric-sensitive")
+		t.Fatal("Messages not fabric-sensitive, or AccountLogin not read at Administer")
 	}
 }
 

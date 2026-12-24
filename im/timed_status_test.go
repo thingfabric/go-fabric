@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -12,8 +12,6 @@ import (
 
 // TestUnmarshalTimedRequestTLV_Basic verifies that a well-formed
 // TimedRequestMessage is decoded correctly.
-//
-// Mirrors chip src/app/tests/TestTimedHandler.cpp.
 func TestUnmarshalTimedRequestTLV_Basic(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
@@ -56,7 +54,7 @@ func TestUnmarshalTimedRequestTLV_WithIMRevision(t *testing.T) {
 	}
 }
 
-// TestStatusResponse_MarshalTLV verifies that StatusResponse encodes
+// TestStatusResponse_MarshalTLV_Success verifies that StatusResponse encodes
 // a struct containing the status code and IM revision.
 func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 	t.Parallel()
@@ -105,8 +103,9 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 	}
 }
 
-// TestSubscribeResponse_MarshalTLV verifies the SubscribeResponse wire shape.
-// Mirrors matter.js packages/types/src/protocol/types/TlvSubscribeResponse.ts.
+// TestSubscribeResponse_MarshalTLV verifies that a SubscribeResponse encodes
+// as a structure (matter.js TlvSubscribeResponse,
+// packages/types/src/protocol/messages/TlvSubscribeResponse.ts).
 func TestSubscribeResponse_MarshalTLV(t *testing.T) {
 	t.Parallel()
 	sr := SubscribeResponse{

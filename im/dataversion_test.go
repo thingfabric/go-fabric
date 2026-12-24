@@ -159,7 +159,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 	}
 }
 
-// TestMatchDataVersionFilter covers the exported helper directly.
+// TestMatchDataVersionFilter covers [matchDataVersionFilter] directly.
 func TestMatchDataVersionFilter(t *testing.T) {
 	t.Parallel()
 

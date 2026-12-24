@@ -55,8 +55,7 @@ func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 // BenchmarkTakeDirtyOfALargeSubscription is a cost guard: 200 changed
 // paths of a subscription with 10 000 concrete request paths are sorted
 // under s.mu, which every markDirty waits on. Each path's request-path
-// index is taken once per drain; a scan per comparison cost about 28 ms
-// a drain.
+// index is taken once per drain; a scan per comparison would show here.
 func BenchmarkTakeDirtyOfALargeSubscription(b *testing.B) {
 	paths := make([]im.ConcreteAttributePath, 10_000)
 	for i := range paths {

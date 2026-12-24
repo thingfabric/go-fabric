@@ -131,7 +131,8 @@ func fabricScopedCtx(fabricIndex datatype.FabricIndex, pase bool) context.Contex
 // before AddNOC has no fabric (matter.js RemoteActorContext.ts:211,
 // `fabric?.fabricIndex ?? FabricIndex.NO_FABRIC`; chip
 // SecureSession.cpp:175-177); after AddNOC it carries the new one
-// (OperationalCredentialsServer.ts:280-282 `session.fabric = fabric`; chip
+// (matter.js `if (session.isPase)`, `session.fabric = fabric`,
+// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:281-284; chip
 // OperationalCredentialsCluster.cpp:543-546 AdoptFabricIndex) and writes.
 func TestWriteFabricScopedAttributeNeedsAccessingFabric(t *testing.T) {
 	t.Parallel()

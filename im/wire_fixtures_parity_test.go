@@ -23,8 +23,10 @@
 //
 // Fixtures with byDesignDivergence=true are skipped in the byte-equality
 // assertion. These document cases where the Go encoder intentionally diverges
-// from matter.js (the fixed-width SubscriptionId encoding Apple Home
-// requires). See the byDesignNote in each fixture and notes/parity/by_design.md
+// from matter.js (the fixed-width SubscriptionId encoding, L5-Apple-Width).
+// The InvokeRequest fixtures carry the mark too, but their bytes are equal
+// (TestInvokeClientRequestParityMatterJS). See the byDesignNote in each
+// fixture and notes/parity/by_design.md
 // for the rationale. An empty attributeReports or eventReports array is no
 // such case: both senders omit it (report_data_omit_empty_parity_matterjs_test.go).
 
@@ -295,9 +297,8 @@ func encodeInvokeResponse(t *testing.T, raw json.RawMessage) []byte {
 // Fixtures with byDesignDivergence=true are reported but not failed — they
 // document intentional encoding differences. Run with -v to see the full list.
 //
-// The F3 regression fixture (report_data_supress_false_empty_attrs) must pass:
-// before fix F3, go-fabric omitted suppressResponse when the value was false;
-// matter.js always emits it. That fixture is the proof-of-life for the fix.
+// The fixture report_data_supress_false_empty_attrs holds that an explicit
+// suppressResponse=false is written, as matter.js writes it.
 func TestIMWireFixtures_MarshalParity(t *testing.T) {
 	t.Parallel()
 	records := loadFixtures(t)
@@ -364,17 +365,14 @@ func TestIMWireFixtures_MarshalParity(t *testing.T) {
 	}
 }
 
-// TestIMWireFixtures_F3Regression is the proof-of-life for fix F3.
-//
-// Before F3: ReportData.MarshalTLV omitted the suppressResponse field when its
-// value was false, diverging from matter.js (TlvDataReportForSend.ts:27 declares
-// suppressResponse as TlvOptionalField and ServerSubscription always passes a
-// concrete value). Apple Home treated the absent field as "unknown" and did not
-// emit the mandatory StatusResponse(Success), leaving the Subscribe handshake
-// incomplete.
-//
-// After F3: suppressResponse is always emitted, including the explicit false.
-// This test locks that behavior: the fixture hex must match matter.js exactly.
+// TestIMWireFixtures_F3Regression: ReportData.MarshalTLV writes
+// suppressResponse also when it is false. matter.js declares
+// suppressResponse as a TlvOptionalField
+// (packages/types/src/protocol/messages/TlvDataReportForSend.ts:27), and
+// ServerSubscription passes false for a report without data and with data
+// alike (suppressResponse,
+// packages/node/src/node/server/ServerSubscription.ts:952-966 at effbe2151). The fixture hex must match
+// matter.js exactly.
 func TestIMWireFixtures_F3Regression(t *testing.T) {
 	t.Parallel()
 	records := loadFixtures(t)
@@ -400,7 +398,7 @@ func TestIMWireFixtures_F3Regression(t *testing.T) {
 		if gotHex != rec.BytesHex {
 			diff := bytesDiff(got, want)
 			t.Errorf("F3 regression: ReportData.MarshalTLV emits wrong bytes for suppressResponse=false.\n"+
-				"Before fix F3, suppressResponse was omitted when false; matter.js always emits it.\n"+
+				"matter.js always emits it.\n"+
 				"%s", diff)
 		} else {
 			t.Logf("F3 regression fixture passes: suppressResponse=false is always emitted (%s)", gotHex)
@@ -412,8 +410,8 @@ func TestIMWireFixtures_F3Regression(t *testing.T) {
 	}
 }
 
-// TestIMWireFixtures_ByDesignCoverage verifies that all by-design divergences
-// are documented and that the encoder does not panic on them.
+// TestIMWireFixtures_ByDesignCoverage lists the fixtures marked as by-design
+// divergences and checks that the encoder does not panic on them.
 func TestIMWireFixtures_ByDesignCoverage(t *testing.T) {
 	t.Parallel()
 	records := loadFixtures(t)
@@ -438,8 +436,9 @@ func TestIMWireFixtures_ByDesignCoverage(t *testing.T) {
 		case "InvokeResponse":
 			_ = encodeInvokeResponse(t, rec.Fixture)
 		}
-		// Decode-only types (WriteRequest, InvokeRequest, TimedRequest,
-		// ReadRequest, SubscribeRequest) have no MarshalTLV — no encode test.
+		// The client requests (WriteRequest, InvokeRequest, TimedRequest,
+		// ReadRequest, SubscribeRequest) are encoded in
+		// TestIMWireFixtures_MarshalParity.
 	}
 
 	t.Logf("by-design divergences (%d): %s", len(byDesignLabels), strings.Join(byDesignLabels, ", "))

@@ -7,9 +7,9 @@
 // The matter.js test operates a real InteractionClientMessenger against
 // a mock MessageExchange. Our Go equivalent exercises the same
 // request/response message shapes via direct marshal → unmarshal
-// round-trips — validating that the wire bytes the Go messenger
-// produces (and consumes) are structurally equivalent to what
-// matter.js describes.
+// round-trips: what the Go encoder writes, the Go decoder reads back. The
+// client itself is tested in client/interaction
+// (interaction_client_messenger_parity_matterjs_test.go).
 
 package im
 
@@ -28,8 +28,10 @@ import (
 // ReadRequest TLV round-trips without truncation.
 func TestMessengerParity_ReadRequestFitsPayload(t *testing.T) {
 	t.Parallel()
-	// Mirrors matter.js InteractionClientMessenger.sendReadRequest:
-	// the test asserts payload.byteLength < exchange.maxPayloadSize.
+	// matter.js drops data version filters from a read request larger than
+	// exchange.maxPayloadSize
+	// (packages/protocol/src/interaction/InteractionMessenger.ts:1205,
+	// `encoded.byteLength <= this.exchange.maxPayloadSize`).
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{}, // wildcard — equivalent to matter.js attributeRequests: [{}]
@@ -60,21 +62,13 @@ func TestMessengerParity_ReadRequestFitsPayload(t *testing.T) {
 	}
 }
 
-// TestMessengerParity_ReadRequestWithManyDataVersionFilters
-//
-// Source-Origin: derived invariant. The matter.js source
-// InteractionClientMessengerTest.ts:170 (case "reads attributes with too many
-// dataVersionFilters") tests the CLIENT-side truncation behaviour: the
-// InteractionClientMessenger truncates the DataVersionFilters list to 68
-// entries before sending, because encoding 70 would exceed maxPayloadSize.
-// That invariant lives in the client messenger send path and is untranslatable
-// to our Go bridge (which is a server — it only decodes ReadRequests).
-//
-// This Go test covers the server-side decoder invariant: the bridge must
-// correctly decode a ReadRequestMessage that contains 70 DataVersionFilter
-// entries regardless of whether any client would actually send that many.
-// The TLV is built manually because ReadRequest.MarshalTLV (server-send path)
-// does not encode filters.
+// TestMessengerParity_ReadRequestWithManyDataVersionFilters: a
+// ReadRequestMessage with 70 DataVersionFilter entries decodes whole. The
+// matter.js case "reads attributes with too many dataVersionFilters"
+// (InteractionClientMessengerTest.ts:170) is the sender's side of it: its
+// client drops filters until the request fits a message and sends 68 of
+// 70. The TLV is written by hand, so the decoder is not held to this
+// module's encoder.
 func TestMessengerParity_ReadRequestWithManyDataVersionFilters(t *testing.T) {
 	t.Parallel()
 	const n = 70
@@ -166,19 +160,12 @@ func TestMessengerParity_SubscribeRequestRoundTrip(t *testing.T) {
 	}
 }
 
-// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters
-//
-// Source-Origin: derived invariant. The matter.js source
-// InteractionClientMessengerTest.ts:247 (case "subscribes attributes with too
-// many dataVersionFilters") tests CLIENT-side truncation: the messenger reduces
-// the filter list to 67 entries to fit maxPayloadSize. The bridge is the server
-// and only decodes SubscribeRequests from controllers, so the client truncation
-// path is not exercisable here.
-//
-// This Go test covers the server-side decoder invariant: a SubscribeRequestMessage
-// with 70 DataVersionFilter entries must decode correctly.
-// SubscribeRequest.MarshalTLV (server-send path) does not encode DataVersionFilters
-// so the TLV is built manually.
+// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters: a
+// SubscribeRequestMessage with 70 DataVersionFilter entries decodes whole.
+// The matter.js case "subscribes attributes with too many
+// dataVersionFilters" (InteractionClientMessengerTest.ts:247) is the
+// sender's side of it: its client sends 67 of 70. The TLV is written by
+// hand, so the decoder is not held to this module's encoder.
 func TestMessengerParity_SubscribeRequestWithManyDataVersionFilters(t *testing.T) {
 	t.Parallel()
 	const n = 70
@@ -228,35 +215,21 @@ func TestMessengerParity_SubscribeRequestWithManyDataVersionFilters(t *testing.T
 	}
 }
 
-// TestMessengerParity_SubscribeRequestEventRequestsRoundTrip
-//
-// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:205
-// (case "subscribes attributes") — extended to the EventRequests field.
-//
-// The matter.js subscribe test exercises the full SubscribeRequestMessage wire
-// shape. In matter.js HEAD the SubscribeRequest TS type includes an optional
-// eventRequests field (tag 4 per Matter Core Spec §10.7.4). Apple Home and
-// chip-tool both set EventRequests when subscribing to event-emitting clusters
-// (e.g. Switch — cluster 0x003B). The bridge must propagate the EventRequests
-// list from the decoded SubscribeRequestMessage to the Subscription.EventPaths
-// stored by the Manager so the event fan-out in Manager.OnEventFired reaches
-// the correct subscriber.
-//
-// Invariant: a SubscribeRequest with one EventRequest path round-trips through
-// MarshalTLV → UnmarshalSubscribeRequestTLV without losing the EventRequests
-// entry. This locks the EventPaths-wiring invariant: EventPaths are wired in from
-// req.EventRequests when the bridge processes the decoded SubscribeRequest.
+// TestMessengerParity_SubscribeRequestEventRequestsRoundTrip: a
+// SubscribeRequest with one event path keeps it through MarshalTLV and
+// UnmarshalSubscribeRequestTLV; the field is matter.js's optional
+// eventRequests, tag 4
+// (packages/types/src/protocol/messages/TlvSubscribeRequest.ts:33). An event
+// path lost here would leave the subscription's EventPaths empty, and
+// Manager.OnEventFired would have no subscriber for the event.
 func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
-	// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:205
-	// (case "subscribes attributes") — EventRequests extension.
 	t.Parallel()
 	req := SubscribeRequest{
 		KeepSubscriptions:  true,
 		MinIntervalFloor:   1,
 		MaxIntervalCeiling: 30,
 		AttributeRequests:  []ConcreteAttributePath{{}},
-		// EventRequests: one Switch-cluster (0x003B) event path — this is
-		// the pattern Apple Home and chip-tool send for event-aware subscriptions.
+		// EventRequests: one Switch-cluster (0x003B) event path.
 		EventRequests: []ConcreteEventPath{
 			{
 				Endpoint:    1,
@@ -281,7 +254,7 @@ func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
 	}
 	// EventRequests must survive the round-trip.
 	if len(out.EventRequests) != 1 {
-		t.Fatalf("EventRequests count=%d, want 1 (L10-D02: EventPaths lost in decode)", len(out.EventRequests))
+		t.Fatalf("EventRequests count=%d, want 1 (event paths lost in decode)", len(out.EventRequests))
 	}
 	ep := out.EventRequests[0]
 	if !ep.HasEndpoint || ep.Endpoint != 1 {
@@ -299,10 +272,9 @@ func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
 // InteractionClientMessengerTest.ts:299 (case "does not block report
 // iteration on final status ack and waits on close").
 //
-// The async-flow part (Promise ordering) is un-translatable to
-// synchronous Go. We translate the structural invariant: a ReportData
-// with suppressResponse=false and moreChunkedMessages=false encodes
-// the flag correctly and survives decode.
+// The case is about the order of the StatusResponse and the close of the
+// exchange, which nothing in this package decides; the encoding of the two
+// flags is held by TestReportDataOmitsEmptyReportArrays.
 func TestMessengerParity_ReportDataSuppressResponseFlag(t *testing.T) {
-	t.Skip("FixMe: async close/status-ack ordering (Promise-sequencing) has no direct Go equivalent; structural flag encoding is already covered by TestReadRequestRoundTrip")
+	t.Skip("FixMe: async close/status-ack ordering (Promise-sequencing) has no direct Go equivalent; the encoding of the flags is covered by TestReportDataOmitsEmptyReportArrays")
 }

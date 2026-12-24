@@ -5,7 +5,7 @@ package subscription
 
 // Ports by meaning of matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts at effbe2151, the
-// subscription-side rows of the session supersession cases (:1490-1882):
+// subscription-side rows of the session supersession cases (:1490-1917):
 // the move onto a superseding session ([Manager.MoveSession]) and the
 // resend at once of a report that failed on the session the subscription
 // left. The failure count a move resets is the bridge's
@@ -38,7 +38,7 @@ type sentReport struct {
 	at      time.Time
 }
 
-// recordingSender records every report and lets fail decide, per report,
+// recordingSender records every report and lets onRep decide, per report,
 // how its sending ends: it may move the subscription and owe the data
 // again, as the bridge's sender does for a failed report.
 type recordingSender struct {

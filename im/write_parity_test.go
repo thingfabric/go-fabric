@@ -33,14 +33,13 @@ import (
 // This test holds what the gate rests on: the flag survives the decode.
 func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 	t.Parallel()
-	// Build a WriteRequestMessage TLV manually — WriteRequest has no
-	// MarshalTLV method (bridge is the server, never the write-client).
+	// Build a WriteRequestMessage TLV by hand, as the peer sends it.
 	// Wire layout per Matter Core Spec §10.7.6:
 	//   Structure {
 	//     [0] bool SuppressResponse = false
 	//     [1] bool TimedRequest     = true
-	//     [2] bool MoreChunked      = false (omitted)
-	//     [3] Array WriteRequests { … }
+	//     [2] Array WriteRequests { … }
+	//     [3] bool MoreChunked      (omitted)
 	//   }
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())   // top WriteRequestMessage
@@ -166,12 +165,9 @@ func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 	}
 }
 
-// TestWriteParity_SuppressResponse mirrors the SuppressResponse path of
-// chip src/app/tests/TestWriteInteraction.cpp:1738 (TestWriteRoundtrip).
-//
-// Invariant: SuppressResponse=true on the WriteRequest is propagated
-// through the round-trip; controllers use it to suppress the
-// WriteResponse message when they fire-and-forget.
+// TestWriteParity_SuppressResponse: SuppressResponse=true on the
+// WriteRequest survives the decode; the server reads it to leave the
+// WriteResponse out.
 func TestWriteParity_SuppressResponse(t *testing.T) {
 	t.Parallel()
 	// Build WriteRequestMessage TLV manually.
@@ -197,8 +193,9 @@ func TestWriteParity_SuppressResponse(t *testing.T) {
 }
 
 // TestWriteParity_MoreChunkedMessages_Preserved mirrors matter.js
-// packages/protocol/src/action/request/Write.ts moreChunkedMessages
-// field (Matter §10.7.6.2 tag 3): a WriteRequestMessage that sets tag 3
+// moreChunkedMessages
+// (packages/types/src/protocol/messages/TlvWriteRequest.ts:33 at effbe2151,
+// tag 3): a WriteRequestMessage that sets tag 3
 // true must decode with MoreChunkedMessages==true so the dispatch
 // layer can enforce the chunked-write InvalidAction rules
 // (InteractionServer.ts:415-420, :424-429 at effbe2151).
@@ -255,13 +252,10 @@ func TestWriteParity_MoreChunkedMessages_DefaultFalse(t *testing.T) {
 	}
 }
 
-// TestWriteParity_InvalidMessage_EmptyWriteRequest mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:2085
-// (TestWriteHandlerReceiveEmptyWriteRequest).
-//
-// Invariant: an empty WriteRequests array is accepted by the TLV
-// decoder (it is structurally valid), and the handler produces zero
-// WriteResponse entries.
+// TestWriteParity_InvalidMessage_EmptyWriteRequest: a WriteRequest without
+// AttributeDataIBs produces no WriteResponse entry. The FAILURE it is
+// answered with is held in
+// bridge/interaction_protocol_parity_matterjs_test.go.
 func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{}
@@ -272,12 +266,9 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	}
 }
 
-// TestWriteParity_InvalidMessage_MalformedTLV mirrors chip
-// src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
-//
-// Invariant: a buffer that is not a valid IM WriteRequestMessage TLV
-// structure returns an error from the decoder; the caller must not
-// crash and must surface a non-nil error.
+// TestWriteParity_InvalidMessage_MalformedTLV: a buffer that is not a valid
+// IM WriteRequestMessage TLV structure returns an error from the decoder;
+// the caller must not crash and must surface a non-nil error.
 func TestWriteParity_InvalidMessage_MalformedTLV(t *testing.T) {
 	t.Parallel()
 	// Supply a garbage byte sequence that is not a valid TLV struct.
@@ -324,8 +315,7 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 }
 
 // clusterStatusDispatcher returns a WriteResult with HasClusterStatus=true and
-// a configurable global status. Used to test the StatusIB-clamping invariant
-// (Fix F).
+// a configurable global status. Used to test the StatusIB-clamping invariant.
 type clusterStatusDispatcher struct {
 	testCapabilities
 

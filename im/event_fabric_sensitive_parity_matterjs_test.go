@@ -57,8 +57,8 @@ func messageCompleteReport(recordFabric uint8) EventReport {
 
 func TestEventReadParity_FabricSensitiveFilteredToAccessingFabric(t *testing.T) {
 	t.Parallel()
-	// The ACL grants nothing on fabric 5 itself: what a PASE session reads
-	// rests on its implicit grant, what a CASE session reads on the ACL.
+	// The ACL grants fabric 5 everything and any other fabric nothing. A
+	// CASE session reads on the ACL, a PASE session on its implicit grant.
 	checker := fakeEventACL{allowFabric: 5, maxPriv: 5}
 	cases := []struct {
 		name string

@@ -3,8 +3,8 @@
 
 package im
 
-// Parity of the client encoders and decoders (ADR 0020, stage 3) with
-// matter.js at 0ceb202d: the ReadRequest, SubscribeRequest, WriteRequest
+// Parity of the client encoders and decoders (ADR 0020) with matter.js:
+// the ReadRequest, SubscribeRequest, WriteRequest
 // and TimedRequest fixtures of testdata/im-wire-fixtures.json are encoded
 // with this package's MarshalTLV and compared byte for byte; the
 // WriteResponse, SubscribeResponse and ReportData fixtures are decoded
@@ -255,9 +255,9 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 // WriteRequest and TimedRequest fixture is the client encoder's output
 // byte for byte — the optional lists omitted when empty, the
 // InteractionModelRevision stamped (TlvReadRequest.ts:19-35,
-// TlvSubscribeRequest.ts:19-44, TlvWriteRequest.ts:16-27 with Write.ts:69,
-// TlvTimedRequest.ts:13-17). None of them is a by-design divergence any
-// more.
+// TlvSubscribeRequest.ts:19-44; suppressResponse to
+// interactionModelRevision, TlvWriteRequest.ts:16-35, with Write.ts:69;
+// TlvTimedRequest.ts:13-17).
 func TestParityClientRequestFixtures(t *testing.T) {
 	t.Parallel()
 	seen := map[string]int{}

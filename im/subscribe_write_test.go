@@ -208,8 +208,8 @@ func TestUnmarshalWriteRequestTLV_SingleWrite(t *testing.T) {
 	}
 }
 
-// TestHandleWriteRequest_ACLChecker verifies that HandleWrite
-// respects an ACLChecker that returns an error.
+// TestHandleWriteRequest_ACLChecker: HandleWrite answers one write of the
+// node itself with one response. No ACL takes part.
 func TestHandleWriteRequest_ACLChecker(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{

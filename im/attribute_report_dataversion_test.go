@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -14,21 +14,15 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestAttributeReport_DataVersionPresent is an ADR-0013 "earlier-catch" test
-// for Decision #3.
-//
-// Bug-pattern: AttributeReport.marshal previously emitted AttributeDataIB
-// without a DataVersion field (context tag 0). chip-tool's ClusterStateCache
-// surfaces CHIP_ERROR_KEY_NOT_FOUND on every read because it expects tag 0 to
-// exist unconditionally (Matter §8.9.2.8 makes DataVersion mandatory in a
-// report's AttributeDataIB).
+// TestAttributeReport_DataVersionPresent: a data-bearing AttributeReport
+// encodes its AttributeDataIB with a DataVersion (context tag 0), which
+// Matter §8.9.2.8 requires in a report. connectedhomeip's ReadClient ends
+// the processing of the report when the field is missing (GetDataVersion,
+// src/app/ReadClient.cpp:908-909 at 043d5633).
 //
 // The test encodes a non-status AttributeReport and walks the raw TLV to verify
 // that at least one context-tag-0 element exists inside the AttributeDataIB
 // struct (i.e. the DataVersion field is actually emitted on the wire).
-//
-// Regression: if the DataVersion field is removed from marshal(), this test
-// fails with "AttributeDataIB missing DataVersion (context tag 0)".
 func TestAttributeReport_DataVersionPresent(t *testing.T) {
 	t.Parallel()
 
@@ -114,7 +108,7 @@ func TestAttributeReport_DataVersionPresent(t *testing.T) {
 	}
 
 	if !foundDataVersion {
-		t.Error("ADR-0013 D#3: AttributeDataIB missing DataVersion (context tag 0); " +
-			"chip-tool ClusterStateCache will surface CHIP_ERROR_KEY_NOT_FOUND on every read")
+		t.Error("AttributeDataIB missing DataVersion (context tag 0); " +
+			"connectedhomeip's ReadClient refuses such a report")
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -45,15 +45,17 @@ func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.Endpoi
 	return contract.StatusSuccess
 }
 
-// TestChunkedWriteIsAuthorizedOnce pins chip WriteHandler::CheckWriteAccess,
+// TestChunkedWriteIsAuthorizedOnce pins connectedhomeip's
+// WriteHandler::CheckWriteAccess (mLastSuccessfullyWrittenPath,
+// src/app/WriteHandler.cpp:830-847),
 // which checks a path again only after another one came between: the appends
 // that follow a successful REPLACE-ALL of the same attribute in one
 // WriteRequest are not re-authorized, so an administrator rewriting the ACL in
 // chunks keeps the write its own empty replace would otherwise revoke
-// (TC-ACL-2.6, 2.8). A different attribute in between, or a later request, is
-// authorized again — a write of the attribute itself there, as an append after
-// another attribute or alone is BUSY (InteractionServer.ts:516-536 at
-// effbe2151).
+// (connectedhomeip's TC-ACL-2.6, 2.8). A different attribute in between, or a
+// later request, is authorized again — a write of the attribute itself there,
+// as an append after another attribute or alone is BUSY
+// (InteractionServer.ts:516-536 at effbe2151).
 func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	t.Parallel()
 	acl := ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
@@ -93,7 +95,8 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 // the chunks of one write interaction: the REPLACE-ALL in a message that
 // announces more and the append in the next message, both under the
 // interaction's [WriteTransaction], are authorized once — the append is
-// not refused by the ACL its own replace emptied (TC-ACL-2.6, 2.8).
+// not refused by the ACL its own replace emptied (connectedhomeip's
+// TC-ACL-2.6, 2.8).
 func TestChunkedWriteIsAuthorizedOnceAcrossMessages(t *testing.T) {
 	t.Parallel()
 	acl := ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
