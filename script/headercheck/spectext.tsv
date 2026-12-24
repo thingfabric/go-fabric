@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	e321ca6fa8b6	0
+CHANGELOG.md	cc14fb47dcba	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3118,7 +3118,7 @@ controller/client/label.go	2690aa23faad	0
 controller/client/label_test.go	faf3a670b0d5	0
 controller/client/leave_priming_test.go	f1a7100a8a4d	0
 controller/client/live_test.go	83fad7f1c13c	0
-controller/client/network.go	a9fafe409029	0
+controller/client/network.go	471aec228624	0
 controller/client/network_event_cursor_test.go	d1a53343befc	0
 controller/client/network_test.go	b06d1892db7f	0
 controller/client/never_sent_test.go	179ff8e099a0	0
@@ -5602,7 +5602,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	be3175f5ed38	0
+script/headercheck/reads.tsv	4772762797bb	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
