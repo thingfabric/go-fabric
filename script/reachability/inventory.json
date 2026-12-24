@@ -14827,14 +14827,14 @@
       "identifier": "TestAccessControlFailingSourceWarnsOncePerDebtW2B4",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/acl_aux_settle_w2b4_test.go",
-      "line": 52
+      "line": 51
     },
     {
       "package": "cluster/core",
       "identifier": "TestAccessControlFilteredReadSettlesOnceW2B4",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/acl_aux_settle_w2b4_test.go",
-      "line": 24
+      "line": 23
     },
     {
       "package": "cluster/core",
@@ -15009,7 +15009,7 @@
       "identifier": "TestCommissionerControlDropsTheRequestOfAGoneFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 518
+      "line": 519
     },
     {
       "package": "cluster/core",
@@ -15065,7 +15065,7 @@
       "identifier": "TestCommissioningApprovalRequestMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 490
+      "line": 491
     },
     {
       "package": "cluster/core",
@@ -15121,21 +15121,21 @@
       "identifier": "TestEcosystemInformationAppliesChipBuilderRules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ecosystem_information_test.go",
-      "line": 123
+      "line": 126
     },
     {
       "package": "cluster/core",
       "identifier": "TestEcosystemInformationDirectoryChanged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ecosystem_information_test.go",
-      "line": 180
+      "line": 183
     },
     {
       "package": "cluster/core",
       "identifier": "TestEcosystemInformationFiltersByFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ecosystem_information_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "cluster/core",
@@ -15569,7 +15569,7 @@
       "identifier": "TestOTAProviderAttemptStatusObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 768
+      "line": 766
     },
     {
       "package": "cluster/core",
@@ -15625,7 +15625,7 @@
       "identifier": "TestOTAProviderRefusesDefaultManagerSettingsBesideAManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 751
+      "line": 749
     },
     {
       "package": "cluster/core",
@@ -15639,7 +15639,7 @@
       "identifier": "TestOTAProvider_ApplyWhileTheTransferCloses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 595
+      "line": 593
     },
     {
       "package": "cluster/core",
@@ -15660,7 +15660,7 @@
       "identifier": "TestOTAProvider_ClosedTransferCancelsOnlyUnsettled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 627
+      "line": 625
     },
     {
       "package": "cluster/core",
@@ -15744,7 +15744,7 @@
       "identifier": "TestOTAProvider_RebootJudgedBySessionActivity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 658
+      "line": 656
     },
     {
       "package": "cluster/core",
@@ -15793,84 +15793,84 @@
       "identifier": "TestOTARequestorHTTPS_BDXOfferStillWorks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 506
+      "line": 508
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Config",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 547
+      "line": 549
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Download",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 154
+      "line": 156
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_FetchRejected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 485
+      "line": 487
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_ImageOfExactlyMaxDownloadSize",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_download_parity_matterjs_test.go",
-      "line": 99
+      "line": 101
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Redirect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 206
+      "line": 208
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Refused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 450
+      "line": 452
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_SizeCap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 293
+      "line": 295
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_SlowButSteady",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 387
+      "line": 389
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Stall",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 322
+      "line": 324
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_StatusNotOK",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 261
+      "line": 263
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_TruncatedBody",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 272
+      "line": 274
     },
     {
       "package": "cluster/core",
@@ -15940,7 +15940,7 @@
       "identifier": "TestOTARequestor_AnnouncementDuringQuery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1329
+      "line": 1330
     },
     {
       "package": "cluster/core",
@@ -15982,49 +15982,49 @@
       "identifier": "TestOTARequestor_BDXIdleTimeOutCountsTheBytesReceived",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 113
+      "line": 115
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXIdleTimeOutReportsTimeOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 79
+      "line": 81
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXIdleWindowOnTheMonotonicClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 235
+      "line": 237
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXProviderStatusClosesTheIdleWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 196
+      "line": 198
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXProviderStatusRetriedAtOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 261
+      "line": 263
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 161
+      "line": 163
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_BDXSilentProviderRetriedWithinIdleWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 45
+      "line": 47
     },
     {
       "package": "cluster/core",
@@ -16038,7 +16038,7 @@
       "identifier": "TestOTARequestor_BusyReportsDelayedOnQuery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1247
+      "line": 1248
     },
     {
       "package": "cluster/core",
@@ -16073,7 +16073,7 @@
       "identifier": "TestOTARequestor_DefaultProvidersWriteReportsAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1364
+      "line": 1365
     },
     {
       "package": "cluster/core",
@@ -16108,14 +16108,14 @@
       "identifier": "TestOTARequestor_FailedApplyRequestDropsTheImage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 316
+      "line": 318
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_FailedQueryReportsFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
-      "line": 283
+      "line": 285
     },
     {
       "package": "cluster/core",
@@ -16157,7 +16157,7 @@
       "identifier": "TestOTARequestor_MaxDownloadSizeValidated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_download_parity_matterjs_test.go",
-      "line": 79
+      "line": 81
     },
     {
       "package": "cluster/core",
@@ -16241,21 +16241,21 @@
       "identifier": "TestOTAStandaloneManagerUnderItsLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 698
+      "line": 696
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAUpdateApplied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1390
+      "line": 1391
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAUpdateAttemptZeroValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 726
+      "line": 724
     },
     {
       "package": "cluster/core",
@@ -16318,7 +16318,7 @@
       "identifier": "TestOtaRequestorBdxBlockSizeByChannel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1305
+      "line": 1306
     },
     {
       "package": "cluster/core",
@@ -16332,35 +16332,35 @@
       "identifier": "TestParityMatterJS_ClusterIDs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 309
+      "line": 298
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_CompressedFabricID_HKDF",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/fabric_compressed_id_parity_test.go",
-      "line": 46
+      "line": 48
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_CompressedFabricID_IKMStripsPrefix",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/fabric_compressed_id_parity_test.go",
-      "line": 104
+      "line": 106
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_CompressedFabricID_Shape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/fabric_compressed_id_parity_test.go",
-      "line": 78
+      "line": 80
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_DeviceTypeRevisions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 417
+      "line": 401
     },
     {
       "package": "cluster/core",
@@ -16388,42 +16388,42 @@
       "identifier": "TestParityMatterJS_MandatoryAttributeCoverage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 330
+      "line": 319
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_NoSpuriousAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 384
+      "line": 369
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_OTAProviderAdmission",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_parity_matterjs_test.go",
-      "line": 279
+      "line": 280
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_OTAProviderApplyDelay",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_parity_matterjs_test.go",
-      "line": 229
+      "line": 230
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_OTAProviderApplyTable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_parity_matterjs_test.go",
-      "line": 134
+      "line": 135
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_OTAProviderConsentWhileQuerying",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_parity_matterjs_test.go",
-      "line": 424
+      "line": 425
     },
     {
       "package": "cluster/core",
@@ -16465,7 +16465,7 @@
       "identifier": "TestParityMatterJS_OTAProviderUpdateApplied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_parity_matterjs_test.go",
-      "line": 499
+      "line": 500
     },
     {
       "package": "cluster/core",
@@ -16535,7 +16535,7 @@
       "identifier": "TestQueryReportsAnIdleProgressOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_software_update_requestor_test.go",
-      "line": 1416
+      "line": 1417
     },
     {
       "package": "cluster/core",
@@ -16668,7 +16668,7 @@
       "identifier": "TestStoreKeystore_AddNOCBindsAPendingKeyDrawnForNoFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/operational_credentials_keystore_chip_test.go",
-      "line": 181
+      "line": 183
     },
     {
       "package": "cluster/core",
@@ -16787,7 +16787,7 @@
       "identifier": "TestTimeSnapshotPosixFollowsTimeSynchronization",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/time_synchronization_snapshot_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "cluster/core",
@@ -16801,7 +16801,7 @@
       "identifier": "TestTimeSynchronizationWriteIsUnsupported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/time_synchronization_snapshot_test.go",
-      "line": 64
+      "line": 65
     },
     {
       "package": "cluster/core",
