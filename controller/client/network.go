@@ -726,12 +726,23 @@ func (n *Node) recompute() {
 	if st == Connected || st == Disconnected {
 		n.likelyOffline = false
 	}
-	changed := st != n.connState
+	was := n.connState
+	changed := st != was
 	n.connState = st
-	if changed {
+	report := func(st ConnectionState) {
 		n.states.Add(func() {
 			fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, st)
 		})
+	}
+	// A new session takes the node out of WaitingForDeviceDiscovery before a
+	// subscription can be active on it. The subscription may be active by the
+	// time the session's signal gets here, so the step in between is reported
+	// from the transition, not from what this call happens to see.
+	if was == WaitingForDeviceDiscovery && st == Connected {
+		report(Reconnecting)
+	}
+	if changed {
+		report(st)
 	}
 	n.mu.Unlock()
 	n.states.Deliver(false)
