@@ -374,8 +374,9 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 // TestAddNOC_SecondInSameFailSafeIsConstraintError pins matter.js
 // OperationalCredentialsServer.addNoc / updateNoc: once AddNOC succeeded
 // in a fail-safe context, a further AddNOC or UpdateNOC in it fails with
-// the IM status ConstraintError before any other check (TC-OPCREDS-3.1
-// step 25).
+// the IM status ConstraintError: updateNoc's first check
+// (OperationalCredentialsServer.ts:324-329 at effbe2151), addNoc's first
+// after the AdminVendorId (:218-232). TC-OPCREDS-3.1 step 25.
 func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

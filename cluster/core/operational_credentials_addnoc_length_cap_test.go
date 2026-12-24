@@ -26,8 +26,8 @@ import (
 // The 400-byte case is the negative control that ties the assertion to the
 // boundary itself: a payload exactly at the cap passes the length gate and
 // is answered in band, for a different reason (no trusted root, the first
-// of addNoc's checks). Without it a broken cap (say, "reject everything")
-// would still satisfy the over-cap cases.
+// of addNoc's in-band answers). Without it a broken cap (say, "reject
+// everything") would still satisfy the over-cap cases.
 func TestPin_AddNOC_LengthCap(t *testing.T) {
 	t.Parallel()
 

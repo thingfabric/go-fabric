@@ -7,8 +7,8 @@ package core_test
 // writes its fabric row as pending, the commit of CommissioningComplete
 // and the rollback of the fail-safe's end or of a start move it, and the
 // fail-safe context in memory names no more than which row it wrote. Each
-// test is the scenario of the finding it names, over the node's wiring of
-// the two clusters (node/root.go).
+// test is one scenario, over the node's wiring of the two clusters
+// (node/root.go).
 
 import (
 	"bytes"

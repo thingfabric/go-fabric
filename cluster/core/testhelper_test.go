@@ -587,7 +587,7 @@ func putCoreTestExtensions(t *testing.T, e *tlv.Encoder, isRoot bool) {
 	}
 	e.PutOctets(tlv.ContextTag(4), bytes.Repeat([]byte{0x5A}, 20)) // SKID
 	// AKID: the issuer's SKID — every fixture key identifier is the same.
-	// matter.js Noc.ts:163-168 requires it on a NOC.
+	// matter.js Noc.ts:166-169 requires it on a NOC.
 	e.PutOctets(tlv.ContextTag(5), bytes.Repeat([]byte{0x5A}, 20))
 	if err := e.EndContainer(); err != nil {
 		t.Fatalf("EndContainer ext: %v", err)
@@ -738,7 +738,7 @@ func buildTestNOCAndRoot(t *testing.T) (
 }
 
 // extractPendingCSRPubKey decodes a CSRResponse.NOCSRElements payload
-// (Matter §11.18.6.6: an anonymous Structure with context tag 1 = DER
+// (Matter §11.18.4.8: an anonymous Structure with context tag 1 = DER
 // PKCS#10 CSR, tag 2 = the echoed nonce), parses the CSR, and returns
 // the embedded ECDSA public key both as the raw uncompressed EC-P256
 // point (65 bytes, 0x04-prefixed — the shape [buildCoreSignedCertForPubKey]
@@ -785,12 +785,6 @@ func extractPendingCSRPubKey(t *testing.T, nocsrElements []byte) (raw []byte, pu
 	return raw, ecdsaPub
 }
 
-// issueCSRPendingPubKey invokes CSRRequest (opcode 0x04) against oc and
-// returns the raw 65-byte EC-P256 public key from the returned
-// CSRResponse — the key a real commissioner would sign the follow-up
-// NOC over. forUpdate mirrors [opcredsdef.CsrRequestRequest.IsForUpdateNOC]; callers
-// issuing an UpdateNOC-bound CSR pass a ctx that already carries the
-// CASE fabric filter (see [im.WithFabricFilter]).
 // sessionChallengeCtx names a session attestation challenge on ctx unless
 // the caller stamped its own: AttestationRequest, CSRRequest and
 // SignVIDVerificationRequest sign over the challenge of the session the
@@ -820,6 +814,12 @@ func overPASE(ctx context.Context) context.Context {
 	return contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 }
 
+// issueCSRPendingPubKey invokes CSRRequest (opcode 0x04) against oc and
+// returns the raw 65-byte EC-P256 public key from the returned
+// CSRResponse — the key a real commissioner would sign the follow-up
+// NOC over. forUpdate is [opcredsdef.CsrRequestRequest.IsForUpdateNoc];
+// callers issuing an UpdateNOC-bound CSR pass a ctx that already carries
+// the fabric's CASE subject ([contract.WithSubject]).
 func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, forUpdate bool) []byte {
 	t.Helper()
 
@@ -885,8 +885,8 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 }
 
 // mintUpdateNOC issues an IsForUpdateNOC CSR against fabCtx (a context
-// already carrying the CASE fabric filter for fabricIndex — see
-// [im.WithFabricFilter]) and mints a NOC over the resulting pending
+// already carrying the CASE subject of fabricIndex — see
+// [contract.WithSubject]) and mints a NOC over the resulting pending
 // key, signed by signerPriv and stamped with fabricID/nodeID. Returns
 // the raw NOC bytes ready for an UpdateNOC (0x07) invoke on the same
 // fabCtx. Used by UpdateNOC behaviour tests that need to vary the
