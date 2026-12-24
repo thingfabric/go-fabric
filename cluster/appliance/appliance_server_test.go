@@ -386,7 +386,7 @@ func TestLaundryDryerControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Unsupported level: CONSTRAINT_ERROR
-	// (MicrowaveOvenControlCluster.cpp:48-51).
+	// (IsSupportedDrynessLevel, LaundryDryerControlsCluster.cpp:50-53).
 	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelMax)); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("Max: %v", err)
 	}
@@ -501,12 +501,12 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 }
 
 // TestLaundryWasherControlsCertificationStep holds the answer
-// TC-WASHERCTRL-2.2 step 6 expects (Test_TC_WASHERCTRL_2_2.yaml:86-95 at
-// 043d5633): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
-// is INVALID_IN_STATE — chip judges it as a rinse count the device does
-// not support (LaundryWasherControlsCluster.cpp:132-145), where the
-// model's enum answered CONSTRAINT_ERROR first. A value past the enum's
-// width stays CONSTRAINT_ERROR. A supported value other than None is stored
+// connectedhomeip's TC-WASHERCTRL-2.2 expects in step 6
+// (Test_TC_WASHERCTRL_2_2.yaml:86-95 at 043d5633): NumberOfRinses 4, a
+// value NumberOfRinsesEnum does not define, is INVALID_IN_STATE — chip
+// judges it as a rinse count the device does not support
+// (LaundryWasherControlsCluster.cpp:132-145), where a check against the
+// model's enum would answer CONSTRAINT_ERROR. A value past the enum's
 // and None, unsupported, refused, so the check reads the written value
 // rather than a None it fell back to.
 func TestLaundryWasherControlsCertificationStep(t *testing.T) {

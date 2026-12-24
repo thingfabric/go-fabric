@@ -1117,7 +1117,7 @@ func TestSyncsOfDifferentNodesRunSideBySide(t *testing.T) {
 }
 
 // TestUpdateGroupRewritesTheGroupsSubjects is the UpdateGroup subject cases
-// (TestJointFabricDatastore.cpp:3846-4046): UpdateGroupRewritesCatSubjectToNewVersion,
+// (TestJointFabricDatastore.cpp:3846-4059): UpdateGroupRewritesCatSubjectToNewVersion,
 // UpdateGroupIgnoresCaseSubjectEqualToGroupId,
 // UpdateGroupRewritesOnCatIdentifierChange,
 // UpdateGroupRewritesEntryLeftAtOlderVersion,

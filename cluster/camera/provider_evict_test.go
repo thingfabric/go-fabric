@@ -159,10 +159,10 @@ func wantEnded(t *testing.T, port *evictPort, ids ...uint16) {
 	}
 }
 
-// TestProviderEvictOwnIdleSession (issue test 1): at the fabric's bound
-// with an entry idle for EvictIdle, ProvideOffer succeeds; the oldest
-// entry leaves CurrentSessions, the port ends it and its requestor is
-// sent End, both with OutOfResources.
+// TestProviderEvictOwnIdleSession: at the fabric's bound with an entry
+// idle for EvictIdle, ProvideOffer succeeds; the oldest entry leaves
+// CurrentSessions, the port ends it and its requestor is sent End, both
+// with OutOfResources.
 func TestProviderEvictOwnIdleSession(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -182,9 +182,9 @@ func TestProviderEvictOwnIdleSession(t *testing.T) {
 	}
 }
 
-// TestProviderEvictNoneIdleLongEnough (issue test 2): at the bound with
-// no entry idle for EvictIdle, ProvideOffer is RESOURCE_EXHAUSTED as
-// without eviction, and nothing is ended.
+// TestProviderEvictNoneIdleLongEnough: at the bound with no entry idle for
+// EvictIdle, ProvideOffer is RESOURCE_EXHAUSTED as without eviction, and
+// nothing is ended.
 func TestProviderEvictNoneIdleLongEnough(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -204,10 +204,10 @@ func TestProviderEvictNoneIdleLongEnough(t *testing.T) {
 	}
 }
 
-// TestProviderEvictNeverAnotherFabric (issue test 3): another fabric's
-// idle session is never taken — not when it is older than the accessing
-// fabric's, and not at the provider's bound when the accessing fabric
-// holds none.
+// TestProviderEvictNeverAnotherFabric: without EvictAcrossFabrics another
+// fabric's idle session is never taken — not when it is older than the
+// accessing fabric's, and not at the provider's bound when the accessing
+// fabric holds none.
 func TestProviderEvictNeverAnotherFabric(t *testing.T) {
 	t.Parallel()
 	a, b := peer(1, 0x55), peer(2, 0x66)
@@ -234,9 +234,9 @@ func TestProviderEvictNeverAnotherFabric(t *testing.T) {
 	}
 }
 
-// TestProviderEvictSolicitOffer (issue test 4): SolicitOffer at the bound
-// follows the same rule — with a victim it opens its session through the
-// port; without one it is answered with an id and End, as before.
+// TestProviderEvictSolicitOffer: SolicitOffer at the bound follows the
+// same rule — with a victim it opens its session through the port; without
+// one it is answered with an id and End, as without eviction.
 func TestProviderEvictSolicitOffer(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
@@ -277,11 +277,11 @@ type evictTrace struct {
 	ended     []portEnd
 }
 
-// TestProviderEvictIdleZeroByteForByte (issue test 5): EvictIdle 0 — and
+// TestProviderEvictIdleZeroByteForByte: EvictIdle 0 — and
 // EvictAcrossFabrics without it, or EvictIdle without a bound — answers a
 // sequence of offers, past every idle time, exactly as the provider
 // without either field: the same responses and statuses, the same table,
-// the same port calls. The tests of provider_cap_test.go run unchanged.
+// the same port calls.
 func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 	t.Parallel()
 	a, b, c := peer(1, 0x55), peer(2, 0x66), peer(3, 0x77)
@@ -746,7 +746,7 @@ func TestProviderEvictRaces(t *testing.T) {
 	})
 }
 
-// TestProviderEvictAcrossFabricsWalk (§8.6): 8 sessions, 4 per fabric; A
+// TestProviderEvictAcrossFabricsWalk: 8 sessions, 4 per fabric; A
 // and B hold four each, C offers. With three fabrics the share is 2, A
 // and B hold borrowed entries: C's first two offers take the longest-idle
 // of them (A's, then B's) — A3 B3 C2; at its share C's third has the own

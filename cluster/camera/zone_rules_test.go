@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
-// The ZoneManagement rules no chip case reaches, each against the
-// function of ZoneManagementCluster.cpp it holds.
+// ZoneManagement rules beside the ported cases of zone_chip_test.go, each
+// against the function of ZoneManagementCluster.cpp it holds.
 package camera_test
 
 import (

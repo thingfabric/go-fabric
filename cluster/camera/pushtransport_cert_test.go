@@ -55,7 +55,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 	// with MotionSensitivity 11 on a camera with PERZONESENS is
 	// INVALID_COMMAND — a MotionSensitivity is not expected there
 	// (PushAVStreamTransportLogic.cpp:755-761 at 043d5633), whatever its
-	// value; the model's "1 to 10" answered CONSTRAINT_ERROR first.
+	// value; the model's "1 to 10" would answer CONSTRAINT_ERROR.
 	t.Run("TC-PAVST-2.3 step 25", func(t *testing.T) {
 		p, _ := newPush(t)
 		o := motionOptions()
@@ -78,11 +78,11 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 	})
 
 	// TC-PAVST-2.4 step 5 (TC_PAVST_2_4.py:199-212) and TC-PAVST-2.6
-	// step 8 (TC_PAVST_2_6.py:283-299): ModifyPushTransport with the
+	// step 8 (TC_PAVST_2_6.py:283-297): ModifyPushTransport with the
 	// deprecated stream ids and empty VideoStreams and AudioStreams lists
-	// succeeds — an empty list is no stream field
-	// (PushAVStreamTransportLogic.cpp:672-678); the model's "1 to 16"
-	// answered CONSTRAINT_ERROR first.
+	// succeeds — an empty list is no stream field (listHasElements,
+	// PushAVStreamTransportLogic.cpp:856-862); the model's "1 to 16"
+	// would answer CONSTRAINT_ERROR.
 	t.Run("TC-PAVST-2.4 step 5, TC-PAVST-2.6 step 8", func(t *testing.T) {
 		p, _ := newPush(t)
 		conn := allocatePush(t, p, motionOptions())
@@ -96,7 +96,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 	// beside a VideoStreams list naming the same stream, AudioStreams
 	// empty, is INVALID_COMMAND — old and new stream fields together
 	// (PushAVStreamTransportLogic.cpp:865-866); the model's "1 to 16" on
-	// the empty AudioStreams answered CONSTRAINT_ERROR first.
+	// the empty AudioStreams would answer CONSTRAINT_ERROR.
 	t.Run("TC-PAVST-2.11 step 21a", func(t *testing.T) {
 		p, _ := newPush(t)
 		o := motionOptions()
@@ -107,7 +107,7 @@ func TestPushTransportCertificationSteps(t *testing.T) {
 		wantCode(t, "AllocatePushTransport with old and new stream fields", statusOf(err), contract.StatusInvalidCommand)
 	})
 
-	// More than 16 streams stays a CONSTRAINT_ERROR, now the server's
+	// More than 16 streams is a CONSTRAINT_ERROR, the server's own
 	// (pushtransport.go's maxPushStreams).
 	t.Run("17 video streams", func(t *testing.T) {
 		p, _ := newPush(t)

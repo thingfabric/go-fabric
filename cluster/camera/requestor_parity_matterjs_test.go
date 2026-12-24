@@ -7,12 +7,14 @@
 // groups "upsertSession / removeSession", "command identity checks and
 // events" and "ACL install"; the hold of early signals and the signals
 // through the interaction server are requestor_hold_parity_matterjs_test.go.
-// matter.js's withPeerContext (:85-97)
+// matter.js's withPeerContext (WebRtcTransportRequestorServerTest.ts:85-97)
 // invokes the server's methods under a mocked remote actor with a fabric
 // and a peer node; here peer is the context the bridge stamps for a CASE
-// invoke (im.WithFabricFilter, im.WithSubject) and the command runs
-// through MatterInvoke. The ACL cases (:1448-1523) and one signal of each
-// kind run over the wire on fabrictest.
+// invoke (contract.WithSubject) and the command runs through MatterInvoke.
+// The "ACL install" cases (WebRtcTransportRequestorServerTest.ts:1448-1523),
+// a delivered Answer and a refused Offer run over the wire on fabrictest.
+// The cases that read matter.js's log lines are left out
+// (notes/parity/matterjs_tests.md).
 package camera_test
 
 import (
@@ -191,7 +193,7 @@ func end(r *camera.Requestor, fabric datatype.FabricIndex, nodeID datatype.NodeI
 	return err
 }
 
-// TestParityMatterJS_RequestorUpsertRemove is "upsertSession /removeSession"
+// TestParityMatterJS_RequestorUpsertRemove is "upsertSession / removeSession"
 // (WebRtcTransportRequestorServerTest.ts:133-347).
 func TestParityMatterJS_RequestorUpsertRemove(t *testing.T) {
 	t.Run("inserts a new session by id", func(t *testing.T) {
@@ -470,7 +472,7 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 const deviceTypeCameraController = 0x0147
 
 // cameraPair commissions a device whose "camera-controller" endpoint serves r
-// (createTestNode, WebRtcTransportRequestorServerTest.ts:60-83). The four
+// (createTestNode, WebRtcTransportRequestorServerTest.ts:62-83). The four
 // signalling commands are large messages (quality L,
 // web-rtc-transport-requestor.element.ts:27-61), which a controller sends
 // over TCP only: the site runs on loopback sockets and both sides speak TCP.
@@ -541,8 +543,12 @@ func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointN
 // (WebRtcTransportRequestorServerTest.ts:1448-1523): the node installs the
 // Operate entry when a fabric its host grants
 // (node.WebRTCRequestorConfig.GrantFabric) arrives, and once only. The
-// repeated online event of :1505-1522 is a restart of the device, which runs
-// the installation again with the fabric present.
+// repeated online event (WebRtcTransportRequestorServerTest.ts:1505-1522) is
+// a restart of the device, which runs the installation again with the
+// fabric present. "ACL install adds an entry for a requestor endpoint added
+// to a node that is online with a fabric"
+// (WebRtcTransportRequestorServerTest.ts:1485) is node's
+// TestWebRTCRequestorACLOnEndpointAddedAfterStart.
 func TestParityMatterJS_RequestorACLInstall(t *testing.T) {
 	t.Run("ACL install adds one entry on first online", func(t *testing.T) {
 		_, pair, ep := cameraPair(t, newRequestor(t, nil))

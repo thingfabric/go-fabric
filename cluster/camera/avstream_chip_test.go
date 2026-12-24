@@ -4,7 +4,11 @@
 // CameraAvStreamManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-stream-management-server/tests/
 // TestCameraAVStreamManagementCluster.cpp, by meaning, its 57 cases of
-// 6170af84. chip's ClusterTester reads, writes and invokes the cluster
+// 6170af84; the lines in the subtest names are that commit's, the lines in
+// the comments those of 043d5633. The twelve cases 043d5633 has beyond them
+// (TestSoftRecordingPrivacyModeWriteRetriedAfterStoreFailure,
+// TestUnstartedClusterRejectsPersistingWrites and ten on the startup) are
+// not among them. chip's ClusterTester reads, writes and invokes the cluster
 // directly; here the server's MatterRead, MatterWrite and MatterInvoke do.
 // The fixture and the mock delegate are chip's, each cited where it stands.
 // The seven cases of TestCodegenCameraAVStreamManagementMigration are left
@@ -51,8 +55,9 @@ func rateDistortionTradeOffPoints() []csdef.RateDistortionTradeOffPointsStruct {
 func snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 	// RequiresHardwareEncoder is "RequiresEncodedPixels == true": the
 	// first capability, a snapshot taken from a video stream's encoded
-	// pixels without a hardware encoder, states both (before it named no
-	// encoded pixels).
+	// pixels without a hardware encoder, states both. chip's fixture has
+	// false for both in its first entry (GetSnapshotCapabilities,
+	// TestCameraAVStreamManagementCluster.cpp:78).
 	f, t := false, true
 	return []csdef.SnapshotCapabilitiesStruct{
 		{Resolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxFrameRate: 30, ImageCodec: csdef.ImageCodecJpeg, RequiresEncodedPixels: true, RequiresHardwareEncoder: &f},
@@ -62,8 +67,8 @@ func snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 
 var supportedStreamUsages = []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
 
-// dummyJPEG is the start of the mock's image
-// (TestCameraAVStreamManagementCluster.cpp:281-290).
+// dummyJPEG is the first twelve bytes of the mock's image and its end
+// marker (dummyImageData, TestCameraAVStreamManagementCluster.cpp:281-290).
 var dummyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9}
 
 // mockStreams is MockCameraAVStreamManagementDelegate
@@ -241,7 +246,7 @@ func newChipAvStream(t *testing.T, edit ...func(*camera.AvStreamConfig)) (*camer
 	return a, m
 }
 
-// readAv reads an attribute as T.
+// readStream reads an attribute as T.
 func readStream[T any](t *testing.T, a *camera.AvStream, attrID datatype.AttributeID) T {
 	t.Helper()
 	v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
@@ -523,11 +528,11 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 	}
 }
 
-// toggles are the chip cases that read a value, write others and read
-// them back, each write succeeding.
+// TestChipAvStreamReadWrite holds the chip cases that read a value, write
+// others and read them back, each write succeeding.
 func TestChipAvStreamReadWrite(t *testing.T) {
 	cases := []struct {
-		name    string // chip TEST_F, its lines
+		name    string // chip TEST_F
 		attrID  datatype.AttributeID
 		initial any
 		writes  []any

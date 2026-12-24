@@ -3,7 +3,7 @@
 
 // JointFabricAdministrator rules: connectedhomeip has no unit test of the
 // server file (joint-fabric-administrator-server.cpp at 043d5633); its
-// statuses are the ones the Python cases TC_JFADMIN_1_x and 2_x check.
+// Python cases TC_JFADMIN_1_2 and TC_JFADMIN_1_4 check some of its statuses.
 package jointfabric
 
 import (
@@ -95,7 +95,8 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	}
 }
 
-// TestAnnounceJointFabricAdministrator is joint-fabric-administrator-server.cpp:256-411: the trust
+// TestAnnounceJointFabricAdministrator is HandleAnnounceJointFabricAdministrator
+// (joint-fabric-administrator-server.cpp:256-381): the trust
 // verification of the announcing commissioner marks the accessing
 // fabric's VID verified; an invalid endpoint is a ConstraintError, a
 // failing verification FAILURE.
@@ -191,7 +192,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	}
 }
 
-// TestAddICAC is HandleAddICAC (joint-fabric-administrator-server.cpp:487-637): the ICAC of the accessing
+// TestAddICAC is HandleAddICAC (joint-fabric-administrator-server.cpp:487-641): the ICAC of the accessing
 // fabric for the CSR's key passes, once per fail-safe.
 func TestAddICAC(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
@@ -254,10 +255,12 @@ func TestTransferAnchorAnswersSuccess(t *testing.T) {
 }
 
 // TestAnchorOnCommissioningComplete: a fabric with the administrator and
-// anchor CATs becomes AdministratorFabricIndex and the datastore's anchor
-// (JFAManager.cpp:95-157); its removal, as the node tells it (the
-// administrator's MatterDropFabric, the datastore's MatterDropFabric),
-// wipes the datastore and sets the attribute null.
+// anchor CATs (GetJointFabric, JFAManagerBase.cpp:72-87) becomes
+// AdministratorFabricIndex and the datastore's anchor
+// (RestoreJointFabricState, JFAManagerBase.cpp:89-143); its removal, as
+// the node tells it (the administrator's MatterDropFabric, the
+// datastore's MatterDropFabric), wipes the datastore and sets the
+// attribute null.
 func TestAnchorOnCommissioningComplete(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
@@ -315,9 +318,9 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 // TestAnnounceWithoutTrustAnchorsFailsClosed: an administrator built
 // without a trust anchor lookup fails the announcing commissioner's Vendor
 // ID Verification — the announcement answers FAILURE and no fabric is
-// marked verified — where it used to take the commissioner's own RCAC as
-// the vendor's anchor, connectedhomeip's placeholder
-// (JCMCommissionee.cpp:71-81 at 043d5633). jcm.SelfAnchored is the
+// marked verified. It does not take the commissioner's own RCAC as the
+// vendor's anchor, which connectedhomeip's OnLookupOperationalTrustAnchor
+// does (JCMCommissionee.cpp:71-81 at 043d5633). jcm.SelfAnchored is the
 // explicit opt-in.
 func TestAnnounceWithoutTrustAnchorsFailsClosed(t *testing.T) {
 	fx := adminFixtureOf(t, AdministratorConfig{}, false)

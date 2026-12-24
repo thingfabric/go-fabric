@@ -18,14 +18,14 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The session bounds of a WebRtcTransportProvider (issue #590 item 1):
+// The session bounds of a WebRtcTransportProvider (issue #590):
 // ProviderConfig.MaxSessions bounds the provider's sessions, as the
-// camera app's delegate does (connectedhomeip
-// examples/camera-app/linux/src/clusters/webrtc-provider/
-// webrtc-provider-manager.cpp at 043d5633, kMaxConcurrentWebRTCSessions
-// :39, SolicitOffer :306-322, ProvideOffer :516-521, the End :1098-1101);
+// delegate of connectedhomeip's camera app does
+// (kMaxConcurrentWebRTCSessions, webrtc-provider-manager.cpp:39 at
+// 043d5633; HandleSolicitOffer webrtc-provider-manager.cpp:306-322,
+// HandleProvideOffer webrtc-provider-manager.cpp:516-521, the End in
+// OnDeviceConnected webrtc-provider-manager.cpp:1098-1101);
 // ProviderConfig.MaxSessionsPerFabric is this module's own bound per
-// accessing fabric.
 
 // endOutOfResources is WebRTCEndReasonEnum OutOfResources
 // (parity/schema.json, WebRTCEndReasonEnum id 8).
@@ -141,11 +141,11 @@ func hostSession(id uint16, fabric datatype.FabricIndex) wpdef.WebRTCSessionStru
 	return wpdef.WebRTCSessionStruct{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 }
 
-// TestProviderMaxSessionsProvideOffer (red test 1): n new sessions
-// through both commands are accepted; ProvideOffer n+1 is
-// RESOURCE_EXHAUSTED before the id and the port — the port is not asked,
-// CurrentSessions and the next id stay (webrtc-provider-manager.cpp
-// :516-521 counts in the delegate).
+// TestProviderMaxSessionsProvideOffer: n new sessions through both
+// commands are accepted; ProvideOffer n+1 is RESOURCE_EXHAUSTED before the
+// id and the port — the port is not asked, CurrentSessions and the next id
+// stay. The camera app counts in the delegate (HandleProvideOffer,
+// webrtc-provider-manager.cpp:516-521).
 func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -177,11 +177,12 @@ func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsSolicitOffer (red test 2): SolicitOffer over the
-// bound is answered with a fresh id and no deferred offer; the port is not
-// asked, CurrentSessions stays, and the requestor's End with OutOfResources
+// TestProviderMaxSessionsSolicitOffer: SolicitOffer over the bound is
+// answered with a fresh id and no deferred offer; the port is not asked,
+// CurrentSessions stays, and the requestor's End with OutOfResources
 // reaches the invoker's node and fabric at its OriginatingEndpointID, after
-// the response (webrtc-provider-manager.cpp :306-322, :1098-1101).
+// the response (HandleSolicitOffer, webrtc-provider-manager.cpp:306-322,
+// and OnDeviceConnected, webrtc-provider-manager.cpp:1098-1101).
 func TestProviderMaxSessionsSolicitOffer(t *testing.T) {
 	t.Parallel()
 	p, m, peers := capProvider(t, 1, 0)
@@ -216,9 +217,9 @@ func TestProviderMaxSessionsSolicitOffer(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsSolicitOfferEndQueue (red test 2): the Ends wait
-// in a queue of at most the bound; with the queue full, and without a
-// connector, SolicitOffer over the bound is RESOURCE_EXHAUSTED instead.
+// TestProviderMaxSessionsSolicitOfferEndQueue: the Ends wait in a queue of
+// at most the bound; with the queue full, and without a connector,
+// SolicitOffer over the bound is RESOURCE_EXHAUSTED instead.
 func TestProviderMaxSessionsSolicitOfferEndQueue(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -250,8 +251,8 @@ func TestProviderMaxSessionsSolicitOfferEndQueue(t *testing.T) {
 	wantCode(t, "SolicitOffer without a connector", statusOf(err), contract.StatusResourceExhausted)
 }
 
-// TestProviderMaxSessionsReOffer (red test 3): a re-offer of a held
-// session is not a new session and passes at the bound.
+// TestProviderMaxSessionsReOffer: a re-offer of a held session is not a
+// new session and passes at the bound.
 func TestProviderMaxSessionsReOffer(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -267,9 +268,9 @@ func TestProviderMaxSessionsReOffer(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsFreedSlot (red test 4): each way a session
-// leaves — EndSession, Provider.End, RemoveSession, the fabric's removal —
-// lets a new one in.
+// TestProviderMaxSessionsFreedSlot: each way a session leaves —
+// EndSession, Provider.End, RemoveSession, the fabric's removal — lets a
+// new one in.
 func TestProviderMaxSessionsFreedSlot(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -305,9 +306,9 @@ func TestProviderMaxSessionsFreedSlot(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsInvalidRequestFirst (red test 5): at the bound an
-// invalid request answers its own status — the bound is checked after
-// every validation, directly before the session id.
+// TestProviderMaxSessionsInvalidRequestFirst: at the bound an invalid
+// request answers its own status — the bound is checked after every
+// validation, directly before the session id.
 func TestProviderMaxSessionsInvalidRequestFirst(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -338,8 +339,8 @@ func TestProviderMaxSessionsInvalidRequestFirst(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsConcurrentOffers (red test 6): two offers at n-1
-// from two goroutines — exactly one is accepted. Run with -race -count=20.
+// TestProviderMaxSessionsConcurrentOffers: of two offers at n-1 from two
+// goroutines exactly one is accepted. Run with -race -count=20.
 func TestProviderMaxSessionsConcurrentOffers(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -369,8 +370,8 @@ func TestProviderMaxSessionsConcurrentOffers(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsHostRows (red test 7): the host's rows count
-// against the bound, and UpsertSession at the bound still stores.
+// TestProviderMaxSessionsHostRows: the host's rows count against the
+// bound, and UpsertSession at the bound still stores.
 func TestProviderMaxSessionsHostRows(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -387,8 +388,8 @@ func TestProviderMaxSessionsHostRows(t *testing.T) {
 	}
 }
 
-// TestProviderMaxSessionsZero (red test 8): no bound is v0.25.0's
-// behaviour.
+// TestProviderMaxSessionsZero: with both bounds 0, twelve sessions are
+// accepted; 0 is no bound.
 func TestProviderMaxSessionsZero(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -444,12 +445,15 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 	wantCode(t, "the provider's bound over the fabric's", statusOf(err), contract.StatusResourceExhausted)
 }
 
-// TestProviderSessionBoundParityChip (red test 9): the pair the camera
-// app's delegate answers at kMaxConcurrentWebRTCSessions (5,
+// TestProviderSessionBoundParityChip: the pair the camera app's delegate
+// answers at its bound of 5 (kMaxConcurrentWebRTCSessions,
 // webrtc-provider-manager.cpp:39 at 043d5633) — ProvideOffer
-// RESOURCE_EXHAUSTED (:516-521); SolicitOffer answered, then the
-// requestor's End with OutOfResources (:306-322, :1098-1101); TC-WEBRTCP-2.12
-// and 2.16 drive them.
+// RESOURCE_EXHAUSTED (HandleProvideOffer,
+// webrtc-provider-manager.cpp:516-521), which connectedhomeip's
+// TC-WEBRTCP-2.16 drives; SolicitOffer answered, then the requestor's End
+// with OutOfResources (HandleSolicitOffer,
+// webrtc-provider-manager.cpp:306-322, and OnDeviceConnected,
+// webrtc-provider-manager.cpp:1098-1101), which its TC-WEBRTCP-2.12 drives.
 func TestProviderSessionBoundParityChip(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)

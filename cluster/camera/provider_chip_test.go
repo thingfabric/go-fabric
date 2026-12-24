@@ -5,8 +5,12 @@
 // src/app/clusters/webrtc-transport-provider-server/tests/
 // TestWebRTCTransportProviderCluster.cpp by meaning: the attribute
 // and session-table cases, all it had at 6170af84; the line numbers are at
-// 043d5633. The handler paths are in provider_rules_test.go.
-// MockWebRTCTransportProviderDelegate (TestWebRTCTransportProviderCluster.cpp:55-193) is mockProvider.
+// 043d5633. Its four later cases (TestFabricRemovedTearsDownSessions,
+// TestCurrentSessionsOwnsStreamLists,
+// TestReOfferPreservesAndUpdatesOwnedStreamLists,
+// TestReOfferPassesStreamsToDelegate) are not among them. The handler paths
+// are in provider_rules_test.go. MockWebRTCTransportProviderDelegate
+// (TestWebRTCTransportProviderCluster.cpp:55-193) is mockProvider.
 package camera_test
 
 import (

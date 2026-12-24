@@ -118,8 +118,9 @@ func TestProviderSignalsNeedAConnector(t *testing.T) {
 }
 
 // TestProviderSignalsUnknownSession: a session id CurrentSessions does not
-// hold is ErrUnknownSession, and nothing is sent (chip webrtc-provider-manager.cpp:1331-1335,
-// "WebTransport not found for sessionId").
+// hold is ErrUnknownSession, and nothing is sent; chip refuses a session
+// without a transport alike (SendAnswerCommand,
+// webrtc-provider-manager.cpp:1331-1336).
 func TestProviderSignalsUnknownSession(t *testing.T) {
 	p, peers := signalProvider(t)
 	for name, signal := range map[string]func() error{
@@ -175,7 +176,8 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
-			// A candidate without a mid: chip webrtc-provider-manager.cpp:1394-1401 sends SDPMid null.
+			// A candidate without a mid: chip sends SDPMid null
+			// (SendICECandidatesCommand, webrtc-provider-manager.cpp:1394-1397).
 			{Candidate: "candidate:3"},
 		}
 		if err := p.IceCandidates(context.Background(), 5, in); err != nil {

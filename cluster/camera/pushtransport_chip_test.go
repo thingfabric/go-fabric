@@ -189,10 +189,10 @@ func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.P
 func u8(v uint8) *uint8    { return &v }
 func u16(v uint16) *uint16 { return &v }
 
-// motionOptions are the cases' transport options
-// (TestPushAVStreamTransportCluster.cpp:1746-1810): Analysis, the deprecated
-// stream ids 1 and 2, a Motion trigger on zones 1 (5) and 2 (10), CMAF of
-// 1000 ms segments.
+// motionOptions are the cases' transport options (cmafContainerOptions to
+// transportOptions, TestPushAVStreamTransportCluster.cpp:1739-1809):
+// Analysis, the deprecated stream ids 1 and 2, a Motion trigger on zones 1
+// (5) and 2 (10), CMAF of 1000 ms segments.
 func motionOptions() padef.TransportOptionsStruct {
 	track := "video"
 	zones := spec.ValueOf([]padef.TransportZoneOptionsStruct{
@@ -401,7 +401,8 @@ func TestPushSetStatusTrigger(t *testing.T) {
 
 // TestURLParsing.cpp's TestValidateUrl cases (TestURLParsing.cpp:475-651):
 // the URL check of AllocatePushTransport. The TestUriExtractionHelpers cases
-// (:241-473) test uriparser's own helpers and are left out.
+// (TestURLParsing.cpp:241-473) test connectedhomeip's own extractTextRange
+// and extractPath over uriparser's types and are left out.
 func TestPushValidateURL(t *testing.T) {
 	cases := map[string][]struct {
 		url  string

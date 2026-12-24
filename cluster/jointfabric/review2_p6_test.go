@@ -475,8 +475,8 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 	}
 }
 
-// TestDatastoreReadsAreTheAnchorFabrics (R2-P6-sec-1103 reads, option
-// (b)): a request of another fabric, or of any fabric while no anchor is
+// TestDatastoreReadsAreTheAnchorFabrics (R2-P6-sec-1103, the reads): a
+// request of another fabric, or of any fabric while no anchor is
 // recorded, reads no epoch key — every list empty, every other attribute
 // zero; the anchor fabric and the host read the tables.
 func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
@@ -855,7 +855,7 @@ func (sliceTable) GetIdentity(context.Context, datatype.FabricIndex) (store.Iden
 }
 
 // TestAnUncomparableTableIsAdmitted: the admission cache does not
-// compare the table (an uncomparable host type panicked there).
+// compare the table (comparing an uncomparable host type panics).
 func TestAnUncomparableTableIsAdmitted(t *testing.T) {
 	d := newStore(t, nil)
 	d.AttachNode(sliceTable(tableOf(4, 0xA).fabrics), nil)

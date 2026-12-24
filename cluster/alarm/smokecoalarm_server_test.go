@@ -221,8 +221,9 @@ func TestReadsProjectTheHostState(t *testing.T) {
 
 func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	t.Parallel()
-	// matter.js SmokeCoAlarmBaseServer.initialize: everything Normal /
-	// false; the sensitivity reads Standard.
+	// Without a value given, matter.js sets the states the cluster or an
+	// enabled feature mandates to Normal or false (SmokeCoAlarmBaseServer
+	// initialize, SmokeCoAlarmServer.ts:19-41 at effbe2151).
 	srv, err := alarm.New(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrContaminationState}})
 	if err != nil {
 		t.Fatal(err)
