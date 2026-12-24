@@ -355,7 +355,7 @@ func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
 // TestPqcAttestationFeatureOff covers, of the describe "PQC Phase 1
 // attestation certificates while forward Matter features are off"
 // (PqcAttestationCertificatesTest.ts:618), the example certificates and the
-// chain of an ML-DSA-44 PAI under an ML-DSA-65 PAA: they are refused. The
+// chain with the layout ML-DSA-65 over ML-DSA-44: they are refused. The
 // chain with an ECDSA PAI and the describe "trust store" in it
 // (PqcAttestationCertificatesTest.ts:672) have no case here.
 func TestPqcAttestationFeatureOff(t *testing.T) {

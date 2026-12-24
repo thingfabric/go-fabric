@@ -13,8 +13,8 @@
 // roots the case names (fabrictest.ControllerOptions.Attestation, and
 // NoAttestationStore for "no DclCertificateService"): the device's chain
 // ends in the VID-less CSA test PAA, so "correct PAA" is that root
-// (TestCert_PAA_NoVID_Cert, ClientAttestationTest.ts:470) and "wrong PAA"
-// the FFF1 one.
+// and "wrong PAA" the FFF1 one. The source has the same root in "commissions
+// with default policy" (dclPaaCert, ClientAttestationTest.ts:470).
 // onAttestationFailure is attestation.Policy: its undefined is
 // AcceptUnjudged, not the zero value, which rejects
 // (BD-Matter-AttestationPolicy-ZeroRejects); its booleans are Accept and
