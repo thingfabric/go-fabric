@@ -70,7 +70,7 @@ func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 // matter.js's FakeElectricalReadingsHandler
 // (FakeElectricalReadingsHandler.ts at effbe2151; matter.js's own cases,
 // "AllDevicesTestInstance electrical-sensor",
-// all-devices-test-instance.test.ts:319-423, are ported as
+// all-devices-test-instance.test.ts:319-424, are ported as
 // TestFakeElectricalReadingsHandler below): the readings step through the
 // nine values, the step runs on
 // across a stop and a start, the cumulative energy adds each interval's,
@@ -244,7 +244,7 @@ func (m *mountedReadings) exported() int64 {
 
 // TestFakeElectricalReadingsHandler ports matter.js's "AllDevicesTestInstance
 // electrical-sensor" cases
-// (all-devices-test-instance.test.ts:319-423 at effbe2151) by meaning, through
+// (all-devices-test-instance.test.ts:319-424 at effbe2151) by meaning, through
 // the daemon's TestEventTrigger dispatch on a started fleet. The daemon's
 // meter declares ImportedEnergy and CumulativeEnergy only, so the periodic
 // and the exported measurements matter.js's cases read are checked on the

@@ -73,8 +73,8 @@ func TestDecodeStatusReportParityMatterJS(t *testing.T) {
 
 // TestStatusCodesParityMatterJS holds the code values to matter.js at
 // effbe2151: GeneralStatusCode
-// (packages/types/src/protocol/definitions/general.ts:7-60) and
-// SecureChannelStatusCode (secure-channel.ts:65-84).
+// (packages/types/src/protocol/definitions/general.ts:7-61) and
+// SecureChannelStatusCode (secure-channel.ts:65-85).
 func TestStatusCodesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	general := []mrp.GeneralStatusCode{

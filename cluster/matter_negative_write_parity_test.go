@@ -393,7 +393,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:78-80
+			// Mirrors matter.js
+			// packages/model/src/standard/elements/window-covering-cluster.element.ts:78-81
 			// Mode attribute constraint "max 15".
 			name: "WindowCovering/Mode write > 15 → ConstraintError",
 			build: func() interface {
@@ -710,8 +711,10 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusFailure,
 		},
 		{
-			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:90-96
-			// GoToLiftPercentage LiftPercent100thsValue: constraint "desc", its percent100ths type bounds it at 10000.
+			// Mirrors matter.js
+			// packages/model/src/standard/elements/window-covering-cluster.element.ts:90-97
+			// GoToLiftPercentage LiftPercent100thsValue: constraint "desc", its
+			// percent100ths type bounds it at 10000.
 			name: "WindowCovering/GoToLiftPercentage liftPercent100ths > 10000 → ConstraintError",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)

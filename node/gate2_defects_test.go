@@ -32,7 +32,7 @@ import (
 // events after the commit of each state write (postCommit,
 // packages/node/src/behavior/state/managed/Datasource.ts:1494-1527); the
 // quieter ("Q") throttle stands in front of the wire only (QuietEvent,
-// packages/node/src/behavior/Events.ts:269-297; #quietObservers,
+// packages/node/src/behavior/Events.ts:269-296; #quietObservers,
 // ServerBehaviorBacking.ts:261-264).
 
 // levelSeen is one change of the light's level as the host saw it.

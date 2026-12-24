@@ -19,9 +19,9 @@ import (
 // The X.509 half of matter.js's CertificatesTest.ts at effbe2151:
 // Rcac/Icac/Noc.fromAsn1 ([DecodeDER]), asSignedDer ([EncodeDER]) and
 // asUnsignedDer ([TBSToDER]) on the CERTIFICATE_SETS and on the external
-// certificates of TestCertificates.ts:215-249.
+// certificates of TestCertificates.ts:215-250.
 
-// certificatesExternal is EXTERNAL_TEST_CERTIFICATES (TestCertificates.ts:215-249
+// certificatesExternal is EXTERNAL_TEST_CERTIFICATES (TestCertificates.ts:215-250
 // at effbe2151): an RCAC, an ICAC and a NOC of an external PKI in DER.
 var certificatesExternal = map[string]string{
 	"RCAC": "MIIBlzCCATygAwIBAgIBATAKBggqhkjOPQQDAjAiMSAwHgYKKwYBBAGConwBBAwQMDAwMDAwMDAwMDAwMDAwMTAeFw0yMTAxMDEwMDAwMDBaFw0zMDEyMzAwMDAwMDBaMCIxIDAeBgorBgEEAYKifAEEDBAwMDAwMDAwMDAwMDAwMDAxMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1Z8+sLnCFqRvBAr/39VYF8qKPckhqmJNpRaLqQdm1zvwjkgM0PXMlGU6ktd3GdmwBHR9X32jne22fsVPfLxq3qNjMGEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYEFBkNojfgeCqcWP7LvV3UifbQAMrRMB8GA1UdIwQYMBaAFBkNojfgeCqcWP7LvV3UifbQAMrRMAoGCCqGSM49BAMCA0kAMEYCIQDDOq80q3nQa9/iT4hK7tBp4QUtlLvHGCDnSwDW7s0aWQIhANwRcs4MBcDq92J61vDDxosEg8m4lZkknpk+pirVnH79",

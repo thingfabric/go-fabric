@@ -16,7 +16,7 @@ import (
 // last wins, not the highest id, and this node's own sends do not move
 // it. matter.js newestSession (Peer.ts:572-592 at effbe2151) takes the
 // highest activeTimestamp, which moves on a received message only
-// (Session.ts:142-147).
+// (Session.ts:142-148).
 func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))

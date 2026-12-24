@@ -252,7 +252,7 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 // TestStackClustersMountWhereTheEndpointOptsIn: an endpoint opts into an
 // optional Groups or ScenesManagement (Spec.OptIn) and the assembler mounts
 // the stack's server, as matter.js's MutableEndpoint.with adds a behavior
-// (`with(this: MutableEndpoint`, MutableEndpoint.ts:95-112). That only a
+// (`with(this: MutableEndpoint`, MutableEndpoint.ts:95-113). That only a
 // device type which allows the cluster gets it is this module's rule.
 func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 	t.Parallel()

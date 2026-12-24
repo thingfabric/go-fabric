@@ -246,7 +246,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}{
 		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
 		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusTimedRequestMismatch, nil},
-		// InteractionProtocolTest.ts:2105-2144 at effbe2151: an absent
+		// InteractionProtocolTest.ts:2105-2143 at effbe2151: an absent
 		// SuppressResponse counts as true (InteractionServer.ts:410-413),
 		// so a chunked one is refused as SuppressResponse with
 		// MoreChunkedMessages; an explicit false is refused.

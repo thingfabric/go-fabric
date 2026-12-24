@@ -39,7 +39,7 @@ func unhex(t *testing.T, s string) []byte {
 }
 
 // TestCcmVectorsParityMatterJS mirrors
-// packages/general/test/crypto/aes/CcmTest.ts:145-181 at effbe2151: each
+// packages/general/test/crypto/aes/CcmTest.ts:145-180 at effbe2151: each
 // vector encrypts to its ciphertext and tag and decrypts back.
 func TestCcmVectorsParityMatterJS(t *testing.T) {
 	t.Parallel()

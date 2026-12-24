@@ -154,7 +154,7 @@ func TestProperties(t *testing.T) {
 		t.Fatalf("bounds %v %v", floor, ceiling)
 	}
 
-	// Frozen while stopped (ClientNodePhysicalProperties.ts:106-111).
+	// Frozen while stopped (ClientNodePhysicalProperties.ts:106-110).
 	ctx := context.Background()
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)

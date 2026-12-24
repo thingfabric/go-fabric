@@ -190,7 +190,7 @@ func (g *hookedGroups) Sender(ctx context.Context, fabricIndex datatype.FabricIn
 }
 
 // TestBindingManagerParityMatterJS ports the describe "BindingManager"
-// (BindingManagerTest.ts:109-885), the cases that run on the manager alone.
+// (BindingManagerTest.ts:109-884), the cases that run on the manager alone.
 func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	switchClients := func(t *testing.T) []datatype.ClusterID {
@@ -379,7 +379,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 }
 
 // TestBindingManagerClientSelectionParityMatterJS ports the describe
-// "client selection" (BindingManagerTest.ts:886-1106). The behaviors
+// "client selection" (BindingManagerTest.ts:886-1105). The behaviors
 // matter.js installs on the bound endpoint are the resolution's Clients
 // (BindingManager.ts:547-567, binding/resolve.go selectClientClusters).
 func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {

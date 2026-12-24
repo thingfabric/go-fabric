@@ -34,7 +34,7 @@ import (
 // and a device with the module's OTA requestor (in harness mode its applier
 // applies in place and reports the new version, ota_applier_test.go) — the
 // setting of matter.js's OtaTest: a controller with the provider, a device
-// with the requestor (initOtaSite, ota-utils.ts:204-245 at effbe2151).
+// with the requestor (initOtaSite, ota-utils.ts:204-246 at effbe2151).
 type otaRig struct {
 	site   *fabrictest.Site
 	dev    *fabrictest.Device

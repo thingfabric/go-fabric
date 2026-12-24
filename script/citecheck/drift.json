@@ -1030,7 +1030,7 @@
   },
   {
     "file": "internal/chiptool/gocert_light_test.go",
-    "line": 395,
+    "line": 396,
     "citation": "TC-I-3.2.test.ts:20",
     "resolved": "support/chip-testing/test/cert/TC-I-3.2.test.ts",
     "identifier": "identifyTime",

@@ -34,7 +34,7 @@ import (
 // refusedDefaults are the device types whose constructor refuses its
 // defaults, with the part of the error that says why. A mandatory cluster
 // whose features the application must choose is not mounted by default in
-// matter.js either (RequirementGenerator.ts:188-199, EndpointFile.ts:144-158);
+// matter.js either (RequirementGenerator.ts:188-198, EndpointFile.ts:144-158);
 // the rest name a cluster without a default server here.
 var refusedDefaults = map[string]string{
 	// Mandatory with extension: the host selects the features.

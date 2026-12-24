@@ -11,7 +11,7 @@
 // supportedCalendarTypes" constraint; the Go assertion is the IM status
 // CONSTRAINT_ERROR the runtime answers.
 //
-// The start-up, write and restart cases (#4901) run DetectingServer,
+// The start-up, write and restart cases (matter.js #4901) run DetectingServer,
 // whose detected hour format is 24Hr and detected calendar Gregorian
 // (TimeFormatLocalizationServerTest.ts:20-29), with its state set on the root (rootWith TimeFormatLocalizationServerTest.ts:31-33), and write as
 // a controller (writeAttribute TimeFormatLocalizationServerTest.ts:46-55). The Go server has no detection of

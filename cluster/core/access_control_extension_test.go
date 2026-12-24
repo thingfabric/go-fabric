@@ -20,7 +20,7 @@ import (
 
 // encodeExtensionTLV returns a minimal well-formed TLV List — the shape
 // AccessControl.Extension's Data field must decode as per matter.js
-// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator). Test helper
+// AccessControlServer.ts:414-431 at effbe2151 (extensionEntryValidator). Test helper
 // for the entries validateAccessControlExtensionData is meant to accept.
 func encodeExtensionTLV(t *testing.T) []byte {
 	t.Helper()
@@ -131,7 +131,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 
 // TestAccessControl_Extension_Write_InvalidTLV rejects a Data blob that
 // does not decode as a well-formed TLV List — matter.js
-// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator) rejects the
+// AccessControlServer.ts:414-431 at effbe2151 (extensionEntryValidator) rejects the
 // same shape with ConstraintError so a garbage write cannot wedge a
 // later fabric-scoped read.
 func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {

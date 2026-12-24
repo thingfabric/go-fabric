@@ -278,7 +278,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 // TestWrongBlockAckEOFCounterIsRefused: a BlockAckEof for another counter
 // does not finish the transfer at its arrival; the read refuses it with
 // BadBlockCounter, as matter.js's `finalizeTransfer` does through
-// `validateCounter` (flow/OutboundFlow.ts:115-118, flow/Flow.ts:104-112 at
+// `validateCounter` (flow/OutboundFlow.ts:115-119, flow/Flow.ts:104-112 at
 // effbe2151), and the transfer is cancelled.
 func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 	t.Parallel()

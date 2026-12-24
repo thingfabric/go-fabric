@@ -8,7 +8,8 @@
 // output to the matter.js HEAD reference values.
 //
 // Test-vector provenance:
-//   - ietf_draft01_*   — Spake2pTest.ts:15-62 at effbe2151 (IETF draft-bar-cfrg-spake2plus-01)
+// - ietf_draft01_* — Spake2pTest.ts:15-63 at effbe2151 (IETF
+// draft-bar-cfrg-spake2plus-01)
 //   - pase_*           — PasePairingTest.ts:205-315 at effbe2151 ("test fix
 //     for elliptic library failure" :206-261, "do special successful pase
 //     process" :263-314)
@@ -152,7 +153,7 @@ func TestParityMatterJS_Spake2_Vectors(t *testing.T) {
 }
 
 // testComputeX verifies X = x·G + w0·M.
-// Mirrors matter.js Spake2pTest.ts:36-39.
+// Mirrors matter.js Spake2pTest.ts:36-40.
 func testComputeX(t *testing.T, v matterJSVector) {
 	t.Helper()
 	w0 := mustBigInt(t, v.Input["w0"])
@@ -168,7 +169,7 @@ func testComputeX(t *testing.T, v matterJSVector) {
 }
 
 // testComputeY verifies Y = y·G + w0·N.
-// Mirrors matter.js Spake2pTest.ts:42-45.
+// Mirrors matter.js Spake2pTest.ts:42-46.
 func testComputeY(t *testing.T, v matterJSVector) {
 	t.Helper()
 	w0 := mustBigInt(t, v.Input["w0"])

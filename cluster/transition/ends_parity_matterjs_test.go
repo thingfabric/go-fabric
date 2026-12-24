@@ -248,7 +248,7 @@ func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
 // meaning: the step timer comes earlier where a transition reaches its
 // end before the next interval, so the transition ends at its transition
 // time, not on the next interval (#scheduleStep, #nextStepDelay
-// Transitions.ts:401-427 at effbe2151).
+// Transitions.ts:401-426 at effbe2151).
 func TestLastStepLandsAtTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})

@@ -199,7 +199,7 @@ func TestHardFailures(t *testing.T) {
 		{"undecodable CD content", nil, func(c *cdSpec) { c.corruptTLV = true }, nil, attestation.CertificationDeclarationUnparseable},
 		{"CD signature invalid", nil, func(c *cdSpec) { c.signer = otherKey }, nil, attestation.CertificationDeclarationSignatureInvalid},
 		// Where BasicInformation is not what the CD says, the result has an
-		// error finding and no failure (#4939):
+		// error finding and no failure (matter.js #4939):
 		// TestDeviceAttestationValidatorCDFields.
 		{"only a dac origin vendor id", nil, func(c *cdSpec) { v := uint16(0xFFF1); c.originVID = &v }, nil, attestation.CertificationDeclarationFieldMismatch},
 		{"dac origin vendor mismatch", nil, func(c *cdSpec) {

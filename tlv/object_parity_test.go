@@ -295,7 +295,7 @@ func TestObjectParity_Array_Decode(t *testing.T) {
 
 // TestObjectParity_Array_RoundTrip verifies that encoding and then decoding
 // ["a","b"] produces the original slice.
-// Mirrors matter.js packages/types/test/tlv/TlvArrayTest.ts:106-116
+// Mirrors matter.js packages/types/test/tlv/TlvArrayTest.ts:106-117
 // (case "decodes an array" — self-encoded roundtrip)
 func TestObjectParity_Array_RoundTrip(t *testing.T) {
 	t.Parallel()
@@ -613,7 +613,7 @@ func TestEncoder_ContextTagInArray_Panics(t *testing.T) {
 	enc := NewEncoder()
 	enc.StartArray(AnonymousTag())
 	// This must panic. chip's writer refuses it as well; matter.js's array
-	// reader does (decodeTlvInternalValue, TlvArray.ts:72-82), its writer
+	// reader does (decodeTlvInternalValue, TlvArray.ts:72-83), its writer
 	// does not check.
 	enc.PutUint(ContextTag(1), 42)
 }

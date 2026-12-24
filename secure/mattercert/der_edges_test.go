@@ -475,8 +475,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
 	// — OperationalCertificateVerifyTest.ts:1014-1019 at effbe2151); a
 	// repeated standard attribute is kept, every value in order
-	// (DistinguishedNameTest.ts:203-237,
-	// OperationalCertificateVerifyTest.ts:1021-1030).
+	// (DistinguishedNameTest.ts:203-237).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		_, err := derDN(name(attr(oid, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFabricID, asn1.TagUTF8String, "00000000000000AB"), attr(oid, asn1.TagUTF8String, "0000000000000002")))
 		if err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "repeated") {
@@ -499,8 +498,9 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if want := []DNTag{1, 8, DNNodeID, 16, 8, DNFabricID, 1, 16}; !slices.Equal(tagsOf(dn), want) { // commonName 1, organizationalUnitName 8
 		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
-	// matter-firmware-signing-id is read from DER and counts as an RDN
-	// (asn.ts:98-99; OperationalCertificateVerifyTest.ts:864-879 at effbe2151).
+	// matter-firmware-signing-id is read from DER (asn.ts:98-99;
+	// OperationalCertificateVerifyTest.ts:864-879 at effbe2151) and is an
+	// entry of the name here.
 	fw, err := derDN(name(attr(oidMatterNodeID, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFirmwareSigningID, asn1.TagUTF8String, "FFFFFFFFFFFFFFFF")))
 	if err != nil || !fw.Has(DNFirmwareSigningID) || !slices.Equal(fw, DistinguishedName{{Tag: DNNodeID, ID: 1}, {Tag: DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
 		t.Fatalf("derDN(firmware signing id) = %+v, %v", fw, err)
@@ -700,7 +700,8 @@ func TestVerifierConstructionAndExtractionRefusals(t *testing.T) {
 }
 
 // ValidateRCAC's refusals, each on the external RCAC with one field
-// moved — chip CHIPCert.cpp:1131-1144 (ValidateRCAC's own comments).
+// moved: the checks of connectedhomeip's ValidateChipRCAC
+// (CHIPCert.cpp:1131-1143).
 func TestValidateRCACRefusals(t *testing.T) {
 	t.Parallel()
 	root := certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))

@@ -205,7 +205,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		}
 		ssEstablish(t, r.s, 1, 60)
 		states.wait(t, true)
-		r.s.push(t, 0x7303, im.OpcodeReportData, ssEventReport(t, 1, false, false, 4)) // SustainedSubscriptionTest.ts:1448-1470
+		r.s.push(t, 0x7303, im.OpcodeReportData, ssEventReport(t, 1, false, false, 4)) // SustainedSubscriptionTest.ts:1448-1469
 		if n := await(t, entered); n != 4 {
 			t.Fatalf("hook called with %d, want 4", n)
 		}

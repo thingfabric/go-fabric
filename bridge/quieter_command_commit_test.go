@@ -18,7 +18,7 @@ import (
 // advances the version at the commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
 // effbe2151) and reports a quieter property only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-266).
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-267).
 func TestQuieterChangeDuringACommandWaitsForItsThrottle(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

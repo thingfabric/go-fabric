@@ -66,7 +66,7 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws
 // (packages/types/src/tlv/TlvObject.ts:253-262), an element of another
 // type throws (packages/types/src/tlv/TlvNumber.ts:124-131,
-// packages/types/src/tlv/TlvBoolean.ts:22-24), a UInt16 above
+// packages/types/src/tlv/TlvBoolean.ts:22-25), a UInt16 above
 // 0xFFFF fails its bound (TlvNumber.ts:155); SecureChannelMessenger.decode
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),

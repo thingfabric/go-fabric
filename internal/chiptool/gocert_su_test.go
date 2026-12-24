@@ -71,7 +71,7 @@ const (
 )
 
 // otaTestPayload is the staged payload, a pure function of the offset
-// (otaTestPayload, OtaTestIdentity.ts:36-41).
+// (otaTestPayload, OtaTestIdentity.ts:36-42).
 func otaTestPayload(size int) []byte {
 	p := make([]byte, size)
 	for i := range p {

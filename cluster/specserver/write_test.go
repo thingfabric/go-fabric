@@ -111,7 +111,7 @@ func TestValidateWrite(t *testing.T) {
 		{5, int64(1), float64(1)},
 		{6, true, true},
 		{7, "abcd", "abcd"},
-		{7, "äö", "äö"}, // four bytes in UTF-8 (#4995)
+		{7, "äö", "äö"}, // four bytes in UTF-8 (matter.js #4995)
 		{8, []byte{1, 2}, []byte{1, 2}},
 		{9, []any{1}, []any{1}},
 		{10, uint8(0), uint64(0)},
@@ -146,7 +146,7 @@ func TestValidateWrite(t *testing.T) {
 		{0, uint16(256), contract.StatusConstraintError},
 		{0, int64(-1), contract.StatusConstraintError},
 		{0, "1", contract.StatusConstraintError},
-		{7, "äöü", contract.StatusConstraintError}, // three characters, six bytes over "max 4" (#4995)
+		{7, "äöü", contract.StatusConstraintError}, // three characters, six bytes over "max 4" (matter.js #4995)
 		{1, uint32(0xFFFFFF), contract.StatusConstraintError},
 		{2, int64(-32768), contract.StatusConstraintError},
 		{2, int64(-27316), contract.StatusConstraintError},

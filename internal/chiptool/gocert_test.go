@@ -229,7 +229,7 @@ type goStepRecord struct {
 }
 
 // errGoSkip is a step that skips itself at run time (matter.js
-// notApplicableAtRun, cert-dsl.ts:169-219), with its reason.
+// notApplicableAtRun, cert-dsl.ts:169-218), with its reason.
 type errGoSkip struct{ reason string }
 
 func (e errGoSkip) Error() string { return "skipped: " + e.reason }

@@ -25,7 +25,7 @@ import (
 // TestTimeSyncRefusedStoreKeepsTheValue: a store that refuses leaves
 // DefaultNTP and DSTOffset as they were, reports no change and emits no
 // DSTStatus; DefaultNTP answers FAILURE and SetDSTOffset CONSTRAINT_ERROR
-// (chip's statuses, TimeSynchronizationCluster.cpp:1271-1274, :1228-1238
+// (chip's statuses, TimeSynchronizationCluster.cpp:1271-1273, :1228-1238
 // at 043d5633).
 func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()

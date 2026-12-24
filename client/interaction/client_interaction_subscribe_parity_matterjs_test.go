@@ -161,7 +161,7 @@ func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 // closesOnUnacknowledgedFinalStatus subscribes with req on the scripted
 // peer and reports whether an unacknowledged final report status ends the
 // subscription — closesOnUnacknowledgedFinalStatus of
-// ClientInteractionSubscribeTest.ts:199-218 at effbe2151.
+// ClientInteractionSubscribeTest.ts:199-217 at effbe2151.
 func closesOnUnacknowledgedFinalStatus(t *testing.T, req interaction.SubscribeRequest) bool {
 	t.Helper()
 	s := newScripted(t)
@@ -183,7 +183,7 @@ func closesOnUnacknowledgedFinalStatus(t *testing.T, req interaction.SubscribeRe
 var onOffCluster = im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, HasEndpoint: true, HasCluster: true}
 
 // TestClientInteractionSubscribeCompactPrimingParity ports the "compact
-// priming" group (ClientInteractionSubscribeTest.ts:387-422 at effbe2151,
+// priming" group (ClientInteractionSubscribeTest.ts:387-423 at effbe2151,
 // #4943): the estimate primesCompactly (ClientInteraction.ts:82-99) makes
 // of the subscribe request, seen through whether an unacknowledged final
 // report status closes the subscription.

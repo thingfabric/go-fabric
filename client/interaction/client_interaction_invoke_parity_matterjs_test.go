@@ -282,7 +282,7 @@ func TestClientInteractionInvokeDelayReportData(t *testing.T) {
 
 // TestClientInteractionRequestFlags ports the "ClientInteraction request
 // flags" group of ClientInteractionInvokeTest.ts:847-917 at effbe2151
-// (#5069): with OmitFalseFlags an Invoke goes without its false
+// (matter.js #5069): with OmitFalseFlags an Invoke goes without its false
 // SuppressResponse and TimedRequest and a Write without its false
 // TimedRequest (the Go write never carries a false SuppressResponse);
 // without the option both Invoke flags go as false — this module's own

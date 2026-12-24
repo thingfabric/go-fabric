@@ -219,7 +219,9 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 }
 
 // AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GenericNetworkCommissioningThreadDriver.cpp:101-250;
-// NetworkCommissioningCluster.cpp NetworkCommissioningCluster.cpp:560-730, NetworkCommissioningCluster.cpp:848-907, NetworkCommissioningCluster.cpp:989-1019).
+// NetworkCommissioningCluster.cpp NetworkCommissioningCluster.cpp:560-729,
+// NetworkCommissioningCluster.cpp:848-907,
+// NetworkCommissioningCluster.cpp:989-1019).
 func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{}

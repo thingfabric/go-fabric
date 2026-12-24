@@ -140,7 +140,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		}
 	})
 
-	// ThermostatBehaviorTest.ts:67-82 at effbe2151 (#5057): the optional
+	// ThermostatBehaviorTest.ts:67-82 at effbe2151 (matter.js #5057): the optional
 	// ThermostatRunningMode, served with AutoMode and Events.
 	t.Run("ThermostatRunningMode", func(t *testing.T) {
 		t.Run("is not exposed with AutoMode and without Events", func(t *testing.T) {

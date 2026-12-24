@@ -164,7 +164,7 @@ func TestPeerProvider(t *testing.T) {
 // configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
-// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).
+// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-620).
 func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	t.Parallel()
 	m, err := exchange.NewManager(&fakeConn{ch: make(chan []byte, 16)}, exchange.Config{

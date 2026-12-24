@@ -556,7 +556,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | G/2.2 | (c) harness | TC-G-2.2 step 7a (the Groups revision 4 path) writes MaxGroupsPerFabric+1 GroupKeyMap entries and expects Success; chip's own GroupDataProviderImpl::SetGroupKeyAt refuses the entry beyond MaxGroupsPerFabric at the image commit (src/credentials/GroupDataProviderImpl.cpp:1713, CHIP_ERROR_INVALID_LIST_LENGTH), as does matter.js GroupKeyManagementServer #validateGroupKeyMap (ResourceExhausted) and this module |
 | G/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | GRPKEY/5.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| I/2.4 | (c) harness | TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts:8) |
+| I/2.4 | (c) harness | TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts) |
 | IDM/10.7 | (c) harness | TC_IDM_10_7.py asks an operator to hold the DUT's NFC interface to an NFC reader (:39) and reads the tag through that reader (:56); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader |
 | IDM/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | IDM/6.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -818,7 +818,7 @@ the harness image lists; those a family lists carry the same reason on their row
 
 | Case | Class | Reason |
 | --- | --- | --- |
-| TBRM/3.1 | (b) not supported | controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-140) |
+| TBRM/3.1 | (b) not supported | controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-141) |
 
 ### matter.js certification cases not run
 

@@ -3,7 +3,7 @@
 
 package exchange
 
-// Ports of matter.js at effbe2151 (#4882) against the controller's Manager:
+// Ports of matter.js at effbe2151 (matter.js #4882) against the controller's Manager:
 // the CASE responder session's establishing state and peer loss by
 // registration order (packages/protocol/test/session/SessionManagerTest.ts,
 // describes "session supersession" and "peer loss by registration order"),
@@ -388,7 +388,7 @@ func TestFabricSessionsForPeer(t *testing.T) {
 		// SessionsFor of each peer (node.closeClientFabricSessions,
 		// client/peer.Peer.Close); an establishing responder session is
 		// among them, as it is in matter.js's fabric session set
-		// (NodeSession.ts:166, Fabric.ts:493-496 at effbe2151), and it is
+		// (NodeSession.ts:166, Fabric.ts:493-497 at effbe2151), and it is
 		// then never established.
 		m, _, _ := newTestManager(t, Config{})
 		establishing, _ := newResponderSession(t, m, 0x0401, true)

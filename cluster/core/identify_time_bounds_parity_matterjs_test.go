@@ -22,7 +22,7 @@ import (
 // attribute as it was; a value of another type is INVALID_ACTION —
 // matter.js
 // packages/types/src/tlv/TlvNumber.ts:145-156 and
-// packages/types/src/common/ValidationError.ts:35-38 at effbe2151.
+// packages/types/src/common/ValidationError.ts:35-39 at effbe2151.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

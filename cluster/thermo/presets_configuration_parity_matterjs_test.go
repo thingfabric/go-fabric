@@ -4,7 +4,7 @@
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts
 // at db91886c: the write rules without configured presets, presets the
 // configuration supplies, and a start whose stored presets exceed
-// NumberOfPresets (#4467).
+// NumberOfPresets (matter.js #4467).
 //
 // The remote case runs over the wire on a commissioned fabrictest pair;
 // the others on a fabrictest device (MockServerNode.createOnline), a local

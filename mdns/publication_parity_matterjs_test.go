@@ -16,7 +16,7 @@ import (
 )
 
 // The goodbye scope and the goodbye retry, ported by meaning from matter.js
-// at effbe2151 (#4844): cases of the describe "Goodbye" of
+// at effbe2151 (matter.js #4844): cases of the describe "Goodbye" of
 // packages/protocol/test/mdns/MdnsServerTest.ts (:1715-2694), the retry
 // cases of MdnsServerTransportTest.ts (:214-539, up to "tries a goodbye that
 // left on IPv6 only again until it leaves on IPv4") and the goodbye-scope

@@ -88,7 +88,7 @@ func TestAheadThermostatDisabled(t *testing.T) {
 }
 
 // TestAheadThermostatSchedulesNeedNoExtension: matter.js released
-// MatterScheduleConfiguration (#5044), so the feature composes under the
+// MatterScheduleConfiguration (matter.js #5044), so the feature composes under the
 // zero-value policies, untagged. The ID BD-chip-Thermostat-Schedules names
 // no declared row: enabling it does not change the surface.
 func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {

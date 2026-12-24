@@ -188,7 +188,7 @@ func (r *otaRig) step(t *testing.T, d time.Duration) {
 // back from its apply on a session of its own ends the controller's older
 // sessions with it (Mechanism A), and has its subscription replaced only
 // when it does not feed it within the grace that follows (Mechanism B;
-// RebootResubscribeArmer.ts:134-175 at effbe2151). matter.js counts the calls of
+// RebootResubscribeArmer.ts:134-174 at effbe2151). matter.js counts the calls of
 // handlePeerShutdown and closeForPeer; here the sessions and the
 // subscription themselves are read.
 func TestOTARebootParity(t *testing.T) {

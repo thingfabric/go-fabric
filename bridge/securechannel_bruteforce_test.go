@@ -171,7 +171,7 @@ func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
 // cap ends the window as the end of commissioning does: a commissioning
 // already past PASE keeps its PASE-armed fail-safe and its PASE session,
 // so failed handshakes of another party cannot roll its fabric back.
-// Mirrors matter.js DeviceCommissioner.ts:181-198 (#countFailedAttempt
+// Mirrors matter.js DeviceCommissioner.ts:181-199 (#countFailedAttempt
 // closes the window at MAX_FAILED_COMMISSIONING_ATTEMPTS) and :318-334
 // (#closeWindow: no fail-safe, no session close) at effbe2151.
 func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {

@@ -25,7 +25,7 @@ import (
 // The manager's queue cases of matter.js's OtaTest
 // (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that report an
 // attempt's status to the manager themselves (reportStatus,
-// OtaTest.ts:123-135) rather than have a device download the image. Here the
+// OtaTest.ts:123-134) rather than have a device download the image. Here the
 // startUp and the resubscription, for which matter.js restarts or resubscribes
 // the device, are calls of the manager too. The cases that run a device are
 // the controller's (controller/ota_parity_matterjs_test.go).
@@ -108,7 +108,7 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 // an applicable node (SoftwareUpdateManager.ts:1590-1625 at effbe2151),
 // without the queue run; with status, the entry is in progress following
 // an answered attempt that offers target and reports status at the current
-// time, as after reportStatus (OtaTest.ts:123-135).
+// time, as after reportStatus (OtaTest.ts:123-134).
 func (r *managerRig) queue(target uint32, status *mattercore.OTAUpdateStatus) *queueEntry {
 	t := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: target}
 	e := &queueEntry{Target: t, peer: testPeer, phase: &updatePhase{state: phaseQueued}}
@@ -296,7 +296,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 
 // TestManagerCleanupPurgesTestImagesParity: with test images not allowed
 // the update check purges the stored test-mode image and keeps the prod
-// and local ones — OtaTest.ts:3457-3502, #cleanupObsoleteUpdates
+// and local ones — OtaTest.ts:3457-3501, #cleanupObsoleteUpdates
 // (SoftwareUpdateManager.ts:734-799).
 func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 	t.Parallel()

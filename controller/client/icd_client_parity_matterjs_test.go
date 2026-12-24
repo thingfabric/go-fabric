@@ -747,7 +747,7 @@ func TestIcdClientParity(t *testing.T) {
 			p := litOperatingPair(t)
 			// The registration recreates the subscription; ten awaited 200 ms
 			// advances bring it up ("has no nextExpectedCheckin while
-			// subscribed", IcdClientTest.ts:2269-2280), each one a Step that
+			// subscribed", IcdClientTest.ts:2269-2279), each one a Step that
 			// waits for the site to go quiet, so the recreate's exchanges
 			// finish between the clock moves.
 			for range 10 {

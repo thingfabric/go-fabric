@@ -47,7 +47,7 @@ func groupWriteIdentifyTimeAt(t *testing.T, node datatype.NodeID, seconds uint64
 // which returns for a path naming another node
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:125-130
 // at effbe2151), the node's id being its id on the session's fabric
-// (DataResponse.ts:57-62) — for a group session the group's fabric.
+// (DataResponse.ts:57-63) — for a group session the group's fabric.
 func TestGroupWriteNamingAnotherNodeParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -276,7 +276,7 @@ func openWindowChecked(th *goTH, opener *client.Node, basic bool, who string) (c
 	return out, nil
 }
 
-// checkCommissioned is checkCommissioned (tc-cadmin-support.ts:460-485):
+// checkCommissioned is checkCommissioned (tc-cadmin-support.ts:460-486):
 // the fresh CASE session reads VendorID 0xfff1, and the daemon logged the
 // completed commissioning since the mark.
 func checkCommissioned(th *goTH, n *client.Node, who string, from int) error {
@@ -351,7 +351,7 @@ func describeFabricEntries(fs []operationalcredentials.FabricDescriptorStruct) s
 	return strings.Join(parts, ", ")
 }
 
-// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): by
+// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-566): by
 // index it is found in the Fabrics list, by instance name on DNS-SD.
 type controllerFabric struct {
 	index    uint8
@@ -462,7 +462,7 @@ func readNodeLabelChecked(th *goTH, n *client.Node, who, expected string) error 
 	return nil
 }
 
-// checkWindowNotOpen is checkWindowNotOpen (tc-cadmin-support.ts:675-687):
+// checkWindowNotOpen is checkWindowNotOpen (tc-cadmin-support.ts:675-686):
 // WindowStatus reads WindowNotOpen (0).
 func checkWindowNotOpen(th *goTH, n *client.Node, who string) error {
 	v, err := th.readValue(n, attrPath(0, admincomm.ClusterID, admincomm.AttrWindowStatus))
@@ -528,7 +528,7 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 // TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1368-1407). Two things must
 // be so. The commissioner gives up within ABSENT_DEVICE_GIVE_UP
 // (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-288, over
-// isCommissioningGiveUp, tc-dd-support.ts:1486-1496): in matter.js a
+// isCommissioningGiveUp, tc-dd-support.ts:1486-1495): in matter.js a
 // DiscoveryError or a DiscoveryAggregateError, here gocontroller.ErrNoDevice
 // when there was no candidate, or the PASE step reported failed when there was
 // one (controller/pair_race.go pairDiscovered). And the window is really shut:
@@ -1127,7 +1127,7 @@ func caseCADMIN118() goCertCase {
 				if err != nil {
 					return err
 				}
-				// removeFabricResponseFailure (tc-cadmin-support.ts:198-211):
+				// removeFabricResponseFailure (tc-cadmin-support.ts:198-210):
 				// a success that is about another fabric is none.
 				if st, ok := structField(r.Fields, 0); !ok || st.El.Uint != 0 {
 					return fmt.Errorf("RemoveFabric did not answer with success: NOCResponse statusCode is %s, not Ok", describeNode(st))
@@ -1301,7 +1301,7 @@ func caseDGWIFI32() goCertCase {
 				if _, err := th.invoke(node, cmdPath(0, wifinetworkdiagnostics.ClusterID, wifinetworkdiagnostics.CmdResetCounts), nil, false, client.InvokeOptions{}); err != nil {
 					return err
 				}
-				// sendCommand's expectCommandPayload (tc-support.ts:1825-1839):
+				// sendCommand's expectCommandPayload (tc-support.ts:1825-1838):
 				// the TH received the command, with no fields.
 				line, err := awaitTHLine(th, from, certLogTimeout, "msg=matter.rx.im.invoke ", `req_paths="ep=0 cl=0x0036 cmd=0x0"`)
 				if err != nil {

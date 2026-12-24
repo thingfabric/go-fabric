@@ -368,7 +368,7 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 //
 // matter.js injects the accessing fabric into every fabric-scoped struct
 // before the behaviour sees it
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483,
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484,
 // unconditionally on a write, overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
 // GroupKeyManagementServer.ts:344-399 at effbe2151 #validateGroupKeyMap never

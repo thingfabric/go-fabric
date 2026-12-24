@@ -9,7 +9,7 @@ import (
 )
 
 // TestNext_EndOfContainerConsumesTagBytesBeforeClassifying pins the
-// byte-consumption order matter.js TlvCodec.ts:155-158 readTagType uses:
+// byte-consumption order matter.js TlvCodec.ts:155-157 readTagType uses:
 // the tag bytes selected by the control byte's tag-control field are read
 // unconditionally before the element is classified as EndOfContainer.
 // A non-anonymous tag-control paired with the EndOfContainer element type

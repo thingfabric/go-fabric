@@ -21,8 +21,8 @@ import (
 // rollback: the uncommitted fabric goes, and the host hears
 // OnFabricRemoved before Stop returns, as matter.js's
 // DeviceCommissioner.close closes the fail-safe context, which rolls
-// back while armed (DeviceCommissioner.ts:361-374,
-// FailsafeContext.ts:198-207 at effbe2151).
+// back while armed (DeviceCommissioner.ts:361-375,
+// FailsafeContext.ts:198-208 at effbe2151).
 func TestStopRollsBackAnArmedFailSafe(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

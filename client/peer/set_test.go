@@ -157,7 +157,7 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 			t.Fatalf("SessionParameters from TXT = %+v", sp)
 		}
 		// The replacement arrives later on the bubble's clock, as matter.js's
-		// test advances MockTime before it (DnssdNamesTest.ts:1203-1215 at
+		// test advances MockTime before it (DnssdNamesTest.ts:1203-1216 at
 		// effbe2151): the old record's eviction changes the parameters only
 		// when a TXT record installed strictly after it remains
 		// (IpService.ts:240-247, Service.isSuperseded). Without the advance

@@ -372,7 +372,7 @@ func TestClientNodeInteractionIcdParity(t *testing.T) {
 			}
 		})
 		// matter.js counts the device's StayActiveRequests and expects none
-		// (CountingDslsIcdServer, ClientNodeInteractionIcdTest.ts:292-327);
+		// (CountingDslsIcdServer, ClientNodeInteractionIcdTest.ts:292-328);
 		// this case shows only that the call ends with the context's error
 		// and the device wakes.
 		t.Run("abandons a held command when its acting context aborts, so the device never receives it", func(t *testing.T) {

@@ -337,14 +337,13 @@ func TestInvokeBatcherParity(t *testing.T) {
 			{"batchDuration false", interaction.InvokeOptions{NoBatch: true, ExpectedProcessingTime: 90 * time.Second}},
 			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: im.MatterInteractionModelRevision - 1}},
 			{"delayReportData", interaction.InvokeOptions{DelayReportData: &im.DelayReportData{}}},
-			// ClientInvokeTest.ts:559 at effbe2151 (#4928); the rig's provider is
-			// bound to its session, which the option does not change.
+			// ClientInvokeTest.ts:559 at effbe2151 (matter.js #4928); the rig's provider
+			// is bound to its session, which the option does not change.
 			{"requireExistingSession", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}}},
 			// Go only: ResponseArrived has no matter.js counterpart (issue 464).
 			{"responseArrived", interaction.InvokeOptions{ResponseArrived: func(context.Context, interaction.Result) {}}},
-			// ClientInvokeTest.ts:553 at effbe2151 (#5069): omitFalseFlags is a
-			// blocking key of isBatchable (ClientInteraction.ts:204-235, the
-			// key :223).
+			// ClientInvokeTest.ts:553 at effbe2151 (matter.js #5069): omitFalseFlags is a
+			// blocking key of isBatchable (ClientInteraction.ts:204-235, the key :223).
 			{"omitFalseFlags", interaction.InvokeOptions{OmitFalseFlags: true}},
 		}
 		for _, row := range rows {

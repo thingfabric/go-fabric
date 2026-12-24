@@ -392,7 +392,7 @@ const (
 var groupEpochKey0 = []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 
 // epochUs converts microseconds since 1970 to the wire's epoch-us, since 2000.
-// The TS states Unix times: matter.js takes an `epoch-us` as a Unix timestamp
+// The TS passes Unix times to its own encoder, which wants them so
 // (groupKeySet, TC-G-3.2.test.ts:59-64).
 func epochUs(unixUs uint64) uint64 { return unixUs - matterEpochSec*1_000_000 }
 

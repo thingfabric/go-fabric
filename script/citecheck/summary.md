@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15444 |
-| Go files citing | 2201 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3847 |
-| Resolved: unique suffix | 358 |
-| Resolved: unique basename | 11239 |
-| Checked at their own `at <sha>`, the pin | 7355 |
+| Citations | 15521 |
+| Go files citing | 2208 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3848 |
+| Resolved: unique suffix | 359 |
+| Resolved: unique basename | 11314 |
+| Checked at their own `at <sha>`, the pin | 7367 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 624 |
-| Drift-checked (the sentence names a name the file contains) | 7067 |
-| Hard-checked only | 8377 |
+| Drift-checked (the sentence names a name the file contains) | 7151 |
+| Hard-checked only | 8370 |
 | **Hard errors** | 0 |
 | **Drift** | 122 |
 
@@ -33,14 +33,14 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2725 |
-| … whose sentence names another matter.js commit | 49 |
+| A .ts file named without a line part | 2696 |
+| … whose sentence names another matter.js commit | 46 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 625 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
 | A bare line part after a .ts citation or after no file (read by paragraph, below) | 3151 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4295 |
-| … naming a commit that is no matter.js commit | 1832 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4314 |
+| … naming a commit that is no matter.js commit | 1846 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 20 |
 
 | chip commit | chip citations |
@@ -57,8 +57,8 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4741 |
-| … after a file of another language or tree (not checked) | 27 |
+| Bare line parts in Go files that cite a source | 4740 |
+| … after a file of another language or tree (not checked) | 32 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |
 | … beyond the end of the file | 0 |
@@ -70,22 +70,22 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 
 | Metric | Count |
 |---|---|
-| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 47 |
-| Named in a chip sentence, dropped: a file of this repository, none of the tree | 19 |
+| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 45 |
+| Named in a chip sentence, dropped: a file of this repository, none of the tree | 20 |
 | Not checked: naming another chip commit | 20 |
-| Checked at the harness commit | 4275 |
-| … resolved: exact path | 1107 |
+| Checked at the harness commit | 4294 |
+| … resolved: exact path | 1111 |
 | … resolved: unique suffix | 96 |
-| … resolved: unique basename | 2873 |
+| … resolved: unique basename | 2889 |
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 181 |
-| … naming no line (resolution only) | 600 |
-| … drift-checked (the sentence names a name the file contains) | 1947 |
-| … file not found | 11 |
+| … naming no line (resolution only) | 597 |
+| … drift-checked (the sentence names a name the file contains) | 1968 |
+| … file not found | 10 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |
-| **Chip hard errors** | 18 |
-| **Chip drift** | 105 |
+| **Chip hard errors** | 17 |
+| **Chip drift** | 104 |
 
 ## Where the cited ranges start
 

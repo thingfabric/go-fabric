@@ -163,7 +163,7 @@ func TestSubscribeRequestBuildIntervalValidation(t *testing.T) {
 			r.Attributes = subscribeOnOff
 			_, err := subscribeInteraction(s).Subscribe(context.Background(), r)
 			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "out of range") {
-				t.Fatalf("%v, want a malformed request out of range", err) // SubscribeTest.ts:172-228
+				t.Fatalf("%v, want a malformed request out of range", err) // SubscribeTest.ts:172-227
 			}
 		})
 	}

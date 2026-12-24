@@ -20,7 +20,7 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsServerTest.ts at effbe2151 (#4881), ported by meaning on
+// GeneralDiagnosticsServerTest.ts at effbe2151 (matter.js #4881), ported by meaning on
 // the server: matter.js's createDevice configures deviceTestEnableKey and a
 // TriggerServer that supports one trigger, here the configuration's
 // TestEnableKey with a TestEventTriggers handler that supports one.

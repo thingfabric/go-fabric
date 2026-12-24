@@ -130,7 +130,7 @@ func tcpSessionOf(ss []*exchange.Session) (*exchange.Session, error) {
 	return tcp[0], nil
 }
 
-// readVendorName is the read commissionOverTcp (tc-sc-8-support.ts:74-82) and
+// readVendorName is the read commissionOverTcp (tc-sc-8-support.ts:74-81) and
 // recordReestablishedSession (:765-773) send: matter.js marks it
 // largeMessage, making TCP a hard requirement; the Go TH prefers TCP for
 // the peer (Config.TransportPreference), and the session the read used is

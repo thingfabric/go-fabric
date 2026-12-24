@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatSuggestionsTest.ts
-// at effbe2151 (#4993): the commands, the unique ids, the
+// at effbe2151 (matter.js #4993): the commands, the unique ids, the
 // selection, the timer, time synchronisation, following, the manual
 // override, also across a restart, the setpoint hold, the suggestions of a
 // removed preset, the startup with stored entries,

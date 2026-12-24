@@ -12,7 +12,7 @@ import (
 )
 
 // TestDerCodecDecodeRefusalsParityMatterJS mirrors
-// packages/general/test/codec/DerCodecTest.ts:102-130 at effbe2151: the
+// packages/general/test/codec/DerCodecTest.ts:102-131 at effbe2151: the
 // element shapes matter.js's DerCodec.decode refuses — empty data, a
 // declared length past the buffer, a 4-byte long-form length with its
 // high bit set, the BER indefinite-length marker DER forbids, a long-form

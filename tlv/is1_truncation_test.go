@@ -91,7 +91,7 @@ func TestUTF8String_IS1KeepsTheRawLength(t *testing.T) {
 		t.Fatalf("RawLength %d without an IS1, want 0", el.RawLength)
 	}
 	// Counted in UTF-8 bytes, as matter.js's byteLengthOf counts it
-	// (#4995): an astral rune counts four.
+	// (matter.js #4995): an astral rune counts four.
 	el, err = NewDecoder([]byte{0x0C, 0x06, 'a', 0x1F, 0xF0, 0x9F, 0x98, 0x80}).Next()
 	if err != nil {
 		t.Fatalf("Next: %v", err)

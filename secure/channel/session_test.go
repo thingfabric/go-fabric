@@ -391,7 +391,7 @@ func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
 // the point at which matter.js winds the session down
 // (packages/protocol/src/protocol/MessageCounter.ts:13 ROLLOVER_INFO_DIFFERENCE,
 // MessageCounter.ts:71-76 onRollover;
-// packages/protocol/src/session/NodeSession.ts:469-482 #scheduleRolloverClose).
+// packages/protocol/src/session/NodeSession.ts:469-483 #scheduleRolloverClose).
 func TestRolloverDueOnceNearExhaustion(t *testing.T) {
 	aCfg, _ := aliceBobConfigs()
 	aCfg.InitialCounter = 0xFFFFFFFF - 100_001

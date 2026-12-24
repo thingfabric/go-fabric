@@ -70,7 +70,7 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // — UDP, TCP or BLE all enter Bridge.receive — and the lockout a failure on
 // one transport engages refuses PASE on the others (matter.js counts every
 // failed pairing of its one PaseServer against the open window,
-// PaseServer.ts:102-120 and DeviceCommissioner.ts:181-198, :251 at
+// PaseServer.ts:102-120 and DeviceCommissioner.ts:181-199, :251 at
 // effbe2151, whatever channel the exchange came over; docs/security.md
 // states the shared budget).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {

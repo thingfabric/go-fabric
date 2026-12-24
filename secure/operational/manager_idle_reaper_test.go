@@ -9,7 +9,7 @@ package operational
 // seal chokepoints refresh MarkActiveRx / MarkActiveTx). The reaper is
 // this module's own: matter.js has none (BD-Matter-IdleSessionReaper).
 // The two activity stamps it reads follow matter.js's notifyActivity
-// (Session.ts:142-147 at effbe2151); the
+// (Session.ts:142-148 at effbe2151); the
 // graceful farewell semantics of the sweep itself are pinned in
 // manager_close_parity_test.go.
 //

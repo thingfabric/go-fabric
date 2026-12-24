@@ -325,7 +325,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		}
 	})
 
-	// ClientSubscribeTest.ts:237-255.
+	// ClientSubscribeTest.ts:237-256.
 	t.Run("sends only the caller's data version filters with includeKnownVersions", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

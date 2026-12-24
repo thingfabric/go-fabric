@@ -259,7 +259,7 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 // (UnchosenRuns). The generator writes every run of a case from one test
 // method's properties and changes only name, app and config per run
 // (matter.js support/chip/support/generate-test-descriptor, lines
-// 393-462 at effbe2151: the properties of the method up to line 438, then a
+// 393-462 at effbe2151: the properties of the method up to line 440, then a
 // member per run), so the runs share the case's subpath, PICS and steps; the
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping
@@ -624,8 +624,8 @@ func onlyKnownProblems(t *testing.T, out string, known knownProblems) bool {
 // and otherwise falls back to the working directory itself, which holds no
 // PAA, and fails every commissioning with "Failed Device Attestation". The
 // harness's working directories are host paths under the module root
-// (launchHarness), so a checkout two levels deeper than the usual one — an
-// agent worktree under .claude/worktrees/ — puts / out of reach. Naming
+// (launchHarness), so a checkout two levels deeper than the usual one
+// puts / out of reach. Naming
 // the store the walk finds from a shallower checkout keeps the run
 // independent of where the module lives.
 const chipPAATrustStore = "/credentials/development/paa-root-certs"

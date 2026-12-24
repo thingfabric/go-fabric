@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// WebRtcTransportRequestor's hold of early signals (#5045): a port of the
+// WebRtcTransportRequestor's hold of early signals (matter.js #5045): a port of the
 // groups "holdUnknownSignals" (WebRtcTransportRequestorServerTest.ts:712-1038) and "signals invoked through the
 // interaction server" (WebRtcTransportRequestorServerTest.ts:1040-1446) of matter.js
 // packages/node/test/behaviors/web-rtc-transport-requestor/
@@ -37,8 +37,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// holdFixture is the "holdUnknownSignals" fixture (WebRtcTransportRequestorServerTest.ts:712-822): a requestor
-// on a driven clock, its port the recorder.
+// holdFixture is the "holdUnknownSignals" fixture
+// (WebRtcTransportRequestorServerTest.ts:712-821): a requestor on a driven
+// clock, its port the recorder.
 type holdFixture struct {
 	r   *camera.Requestor
 	rec *recorder

@@ -626,7 +626,7 @@ func TestAdmComm_TypedErrors_Interface(t *testing.T) {
 
 // TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE pins the check
 // order of matter.js AdministratorCommissioningServer.ts:70-97 at
-// effbe2151 (#4878): the Busy gates — an armed fail-safe, an
+// effbe2151 (matter.js #4878): the Busy gates — an armed fail-safe, an
 // administrator's open window — run before the PAKE parameters are
 // looked at, so a request that is both malformed (bad verifier length)
 // and busy surfaces Busy, not the PAKEParameterError; and a 13-bit

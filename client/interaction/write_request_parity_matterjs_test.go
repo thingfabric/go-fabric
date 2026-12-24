@@ -78,7 +78,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 	t.Parallel()
 	t.Run("carries omitFalseFlags to the request", func(t *testing.T) {
 		t.Parallel()
-		// WriteTest.ts:17-29 at effbe2151 (#5069): the option reaches the
+		// WriteTest.ts:17-29 at effbe2151 (matter.js #5069): the option reaches the
 		// request; on the wire, its false TimedRequest is left out.
 		_, payload, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{OmitFalseFlags: true})
 		if tags := icmTopTags(t, payload); slices.Contains(tags, 1) {

@@ -79,7 +79,7 @@ func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	}
 }
 
-// ipRecords is IPDnsRecords (MdnsTest.ts:76-96): the AAAA, and the A when the server
+// ipRecords is IPDnsRecords (MdnsTest.ts:76-95): the AAAA, and the A when the server
 // has an IPv4 address, both cache-flush.
 func ipRecords(withIPv4 bool) []dns.RR {
 	out := []dns.RR{flushed(addrRR(serverHost+".local", serverIPv6))}
@@ -154,7 +154,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 				expectSent(t, got, 1)
 				expectAnnouncement(t, got[0], want)
 				// And expire: the same set with TTL 0, the cache-flush
-				// bits kept (MdnsTest.ts:362-418).
+				// bits kept (MdnsTest.ts:362-419).
 				if err := r.Withdraw(ctx, svc.InstanceName, svc.ServiceType); err != nil {
 					t.Fatal(err)
 				}

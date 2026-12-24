@@ -77,7 +77,7 @@ func TestCouplingErrorsReachTheCommand(t *testing.T) {
 // TestAnOnOverAPortLeavesOnLevelToTheHost: with the OO feature the server
 // follows an On that no level command made; over a host's port the host
 // applies OnLevel itself (matter.js handleOnOffChange's on branch,
-// LevelControlServer.ts:786-796 at effbe2151, moves the held state), so
+// LevelControlServer.ts:786-797 at effbe2151, moves the held state), so
 // the server moves nothing.
 func TestAnOnOverAPortLeavesOnLevelToTheHost(t *testing.T) {
 	o := &notifyingOnOff{}

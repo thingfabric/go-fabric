@@ -518,7 +518,7 @@ func (r *brRun) step1b(th *goTH) error {
 
 // step1e: the TH toggles; the DUT's own OnOff of LIGHT_1 reaches the
 // toggled value on its subscription alone, then the state checks
-// (TC-BR-4.test.ts:445-478).
+// (TC-BR-4.test.ts:445-479).
 func (r *brRun) step1e(th *goTH) error {
 	before, ok := held(r.n, r.light1(), onoff.ClusterID, onoff.AttrOnOff)
 	if !ok || (before.El.Type != tlv.TypeBoolFalse && before.El.Type != tlv.TypeBoolTrue) {
@@ -544,7 +544,7 @@ func (r *brRun) step1e(th *goTH) error {
 }
 
 // step1g: the TH warms all four sensors; every held MeasuredValue reaches
-// one degree more, then the state checks (TC-BR-4.test.ts:500-555).
+// one degree more, then the state checks (TC-BR-4.test.ts:500-556).
 func (r *brRun) step1g(th *goTH) error {
 	before := heldBefore(r.n, r.sensors, temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue)
 	expected := map[uint16]int64{}
@@ -585,7 +585,7 @@ func (r *brRun) step1g(th *goTH) error {
 }
 
 // step1h: the DUT's own BatChargeLevel of the composed device equals the
-// TH's answer (TC-BR-4.test.ts:566-597).
+// TH's answer (TC-BR-4.test.ts:566-598).
 func (r *brRun) step1h(th *goTH) error {
 	h, ok := held(r.n, r.composed, powersource.ClusterID, powersource.AttrBatChargeLevel)
 	var before *spec.Node
@@ -610,7 +610,7 @@ func (r *brRun) step1h(th *goTH) error {
 }
 
 // step2a: the DUT switches LIGHT_1 off, then on; the TH logs the On
-// command (expectCommandInvoke) and the light reads on (TC-BR-4.test.ts:607-684).
+// command (expectCommandInvoke) and the light reads on (TC-BR-4.test.ts:607-685).
 func (r *brRun) step2a(th *goTH) error {
 	ep := r.light1()
 	if _, err := th.invoke(r.n, cmdPath(ep, onoff.ClusterID, onoff.CmdOff), emptyFields, false, client.InvokeOptions{}); err != nil {
@@ -643,7 +643,7 @@ func (r *brRun) step2a(th *goTH) error {
 }
 
 // step3a: the TH renames the lights; the DUT's own NodeLabel of LIGHT_1
-// reaches "Light 1b" (TC-BR-4.test.ts:695-712).
+// reaches "Light 1b" (TC-BR-4.test.ts:695-713).
 func (r *brRun) step3a(th *goTH) error {
 	start := time.Now()
 	if err := backchannel(th, "renameBridgedLights"); err != nil {
@@ -662,7 +662,7 @@ func (r *brRun) step3a(th *goTH) error {
 }
 
 // step3b: the TH reports "Light 1b" and the DUT already held it
-// (TC-BR-4.test.ts:725-745).
+// (TC-BR-4.test.ts:725-746).
 func (r *brRun) step3b(th *goTH) error {
 	h, ok := held(r.n, r.light1(), bridgeddevicebasicinformation.ClusterID, bridgeddevicebasicinformation.AttrNodeLabel)
 	var before *spec.Node
@@ -684,8 +684,8 @@ func (r *brRun) step3b(th *goTH) error {
 // step3c: the TH adds the second light; a new endpoint appears in the
 // DUT's image on its subscription alone; the root and the aggregator name
 // it, it answers its own PartsList, its DeviceTypeList holds an On/Off
-// Light (TC-BR-4.test.ts:755-821). A reassembly reports the PartsList of the root and the
-// aggregator and every attribute of the added endpoint
+// Light (TC-BR-4.test.ts:755-822). A reassembly reports the PartsList of the
+// root and the aggregator and every attribute of the added endpoint
 // (bridge/bridge.go Reassemble, announceAddedEndpoints).
 func (r *brRun) step3c(th *goTH) error {
 	known := heldEndpoints(r.n)
@@ -737,7 +737,7 @@ func (r *brRun) step3c(th *goTH) error {
 }
 
 // step3d: the DUT's image holds the added endpoint as an On/Off Light
-// (TC-BR-4.test.ts:834-848).
+// (TC-BR-4.test.ts:834-849).
 func (r *brRun) step3d(th *goTH) error {
 	if r.added == 0 {
 		return errors.New("step 3c found no added endpoint")
@@ -758,7 +758,7 @@ func (r *brRun) step3d(th *goTH) error {
 // names it any more, so it left the node and the image erases it
 // (ClientStructure.ts:1533-1566 at effbe2151; controller/client
 // structure.go eraseEndpointsOffTheNode) —, and the root and the
-// aggregator no longer name it (TC-BR-4.test.ts:858-897).
+// aggregator no longer name it (TC-BR-4.test.ts:858-898).
 func (r *brRun) step3e(th *goTH) error {
 	start := time.Now()
 	if err := backchannel(th, "removeBridgedLight"); err != nil {
@@ -783,7 +783,7 @@ func (r *brRun) step3e(th *goTH) error {
 	return nil
 }
 
-// step3f: the DUT's image no longer names the removed device (TC-BR-4.test.ts:909-920).
+// step3f: the DUT's image no longer names the removed device (TC-BR-4.test.ts:909-921).
 func (r *brRun) step3f(th *goTH) error {
 	eps := heldEndpoints(r.n)
 	if slices.Contains(eps, r.light1()) {

@@ -14,7 +14,7 @@ import (
 )
 
 // TestCameraPrivacyCovers is the table of which mode stops which usage
-// (connectedhomeip camera-avstream-controller.h:61-85 at 043d5633).
+// (connectedhomeip camera-avstream-controller.h:61-84 at 043d5633).
 func TestCameraPrivacyCovers(t *testing.T) {
 	t.Parallel()
 	const live, rec, analysis, internal = csdef.StreamUsageLiveView, csdef.StreamUsageRecording, csdef.StreamUsageAnalysis, csdef.StreamUsageInternal

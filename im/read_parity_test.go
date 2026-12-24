@@ -297,9 +297,9 @@ func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
 
 // TestValidateReadPaths_WildcardCluster_NonGlobalAttribute mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadAttributesPath (#3926): wildcard cluster (HasCluster=false) combined
-// with a concrete non-global attribute is illegal — the action must be rejected
-// up front with StatusInvalidAction.
+// validateReadAttributesPath (matter.js #3926): wildcard cluster
+// (HasCluster=false) combined with a concrete non-global attribute is illegal
+// — the action must be rejected up front with StatusInvalidAction.
 func TestValidateReadPaths_WildcardCluster_NonGlobalAttribute(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -313,8 +313,9 @@ func TestValidateReadPaths_WildcardCluster_NonGlobalAttribute(t *testing.T) {
 
 // TestValidateReadPaths_WildcardCluster_GlobalAttribute mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadAttributesPath (#3926): a global attribute ID (0xFFF8–0xFFFD) on a
-// wildcard-cluster path is legal and must return StatusSuccess.
+// validateReadAttributesPath (matter.js #3926): a global attribute ID
+// (0xFFF8–0xFFFD) on a wildcard-cluster path is legal and must return
+// StatusSuccess.
 func TestValidateReadPaths_WildcardCluster_GlobalAttribute(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -328,8 +329,8 @@ func TestValidateReadPaths_WildcardCluster_GlobalAttribute(t *testing.T) {
 
 // TestValidateReadPaths_WildcardCluster_ConcreteEvent mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadEventPath (#3926): wildcard cluster combined with a concrete event
-// (HasEvent=true) is illegal — must return StatusInvalidAction.
+// validateReadEventPath (matter.js #3926): wildcard cluster combined with a
+// concrete event (HasEvent=true) is illegal — must return StatusInvalidAction.
 func TestValidateReadPaths_WildcardCluster_ConcreteEvent(t *testing.T) {
 	t.Parallel()
 	events := []ConcreteEventPath{

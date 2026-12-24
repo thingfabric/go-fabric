@@ -261,7 +261,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("leaves false flags out of the encoded write when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:602-610 at effbe2151 (#5069):
+		// InteractionClientMessengerTest.ts:602-610 at effbe2151 (matter.js #5069):
 		// with omitFalseFlags the WriteRequest carries neither flag.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

@@ -39,7 +39,7 @@ func (s *stampWire) collect() {
 }
 
 // waitFor is the test's waitFor: d passes in 5 ms steps while the sends
-// of each step are collected (MdnsServerTest.ts:85-86).
+// of each step are collected (MdnsServerTest.ts:85-87).
 func (s *stampWire) waitFor(d time.Duration) {
 	s.collect()
 	for d > 0 {

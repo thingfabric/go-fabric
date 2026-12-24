@@ -13,7 +13,7 @@
 // the port commissions the device on fabrictest with the switch under the
 // Aggregator and writes the switch's Binding list locally, as the node's
 // Binding server hands every entry to the manager
-// (manager.register, BindingServer.ts:120-157).
+// (manager.register, BindingServer.ts:120-158).
 // provisionGroupKey is KeySetWrite and GroupKeyMap on the root's
 // GroupKeyManagement, locally with the fabric's administrator; the
 // established and removed observers are the node's Bindings().OnEstablished
@@ -309,7 +309,7 @@ func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) bindingdef.TargetStru
 }
 
 // TestBindingManagerNodeParityMatterJS ports the cases of the describe
-// "BindingManager" (BindingManagerTest.ts:109-885) that need a
+// "BindingManager" (BindingManagerTest.ts:109-884) that need a
 // commissioned node.
 func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 	holdSite(t)
@@ -430,7 +430,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BindingManagerTest.ts:822-853. matter.js provisions the key through the
+	// BindingManagerTest.ts:822-852. matter.js provisions the key through the
 	// Fabric that a session older than the UpdateNOC refers to. The Go node keeps one group state per fabric index (groups.Manager)
 	// and closes the fabric's sessions on UpdateNOC, so nothing holds a
 	// superseded fabric: the key goes in the way an administrator's session

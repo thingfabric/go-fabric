@@ -212,8 +212,8 @@ type bridgeOptions struct {
 	extraArgs []string
 }
 
-// chipTestEnableKey is the test enable key CHIP's apps and certification
-// cases use by default (PIXIT.DGGEN.TEST_EVENT_TRIGGER_KEY,
+// chipTestEnableKey is the test enable key the certification cases' CI
+// arguments pass (PIXIT.DGGEN.TEST_EVENT_TRIGGER_KEY,
 // 000102030405060708090a0b0c0d0e0f).
 const chipTestEnableKey = "000102030405060708090a0b0c0d0e0f"
 

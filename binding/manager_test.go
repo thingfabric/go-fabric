@@ -477,7 +477,7 @@ func sourcedBinding() *mattercore.Binding {
 
 // TestDetachRemovesInTheOrderOfEstablishment: removed is emitted for a
 // disposed server's entries in the order they were established, as matter.js
-// iterates its Map (disposeServer, BindingManager.ts:191-227 at
+// iterates its Map (disposeServer, BindingManager.ts:191-228 at
 // effbe2151), not in the order of their keys.
 func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	t.Parallel()

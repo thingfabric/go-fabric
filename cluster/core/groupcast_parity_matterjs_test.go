@@ -705,7 +705,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 
 	// EnableSenderTesting (conformance SD) is accepted like
 	// EnableListenerTesting: FabricUnderTest is the accessing fabric for
-	// 60 s by default (GroupcastServer.ts:455-475, :83 at effbe2151).
+	// 60 s by default (GroupcastServer.ts:455-476, :83 at effbe2151).
 	if _, st := f.invoke(as(2, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(2)}); st != contract.StatusSuccess {
 		t.Fatalf("EnableSenderTesting: %v", st)
 	}
@@ -1962,7 +1962,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	// The group's own address only when the group table holds endpoints
 	// for it — the address the node joined; a sender-only PerGroup group
 	// was never joined, so its message most likely arrived on the IANA
-	// address. Mirrors matter.js GroupcastServer.ts:565-570 at effbe2151
+	// address. Mirrors matter.js GroupcastServer.ts:565-571 at effbe2151
 	// (#arrivalAddress, `!groups.endpoints.has(groupId)`).
 	t.Run("a sender-only group's message arrives on the IANA address", func(t *testing.T) {
 		t.Parallel()

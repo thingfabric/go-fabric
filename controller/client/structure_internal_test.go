@@ -588,7 +588,7 @@ func TestStructureEvents(t *testing.T) {
 }
 
 // TestParityMatterJS_ClientEventNotificationDelayed ports two cases of
-// ClientEventNotificationTest.ts at effbe2151 (#5030), on two of the
+// ClientEventNotificationTest.ts at effbe2151 (matter.js #5030), on two of the
 // conditions under which #emitEvent delays an event: an earlier one in
 // delayedEvents (ClientStructure.ts:638-639) and a cluster without a
 // behavior (`endpoint.clusters.get`, ClientStructure.ts:642-643);

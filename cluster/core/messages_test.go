@@ -325,7 +325,7 @@ func (p presentWithBareOption) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // CONSTRAINT_ERROR (MessagesCluster.cpp:365-367), an option without id or label
 // INVALID_COMMAND (MessagesCluster.cpp:375-377), a MessageResponseID below 1 CONSTRAINT_ERROR
 // (MessagesCluster.cpp:379-381), a label above 32 CONSTRAINT_ERROR
-// (MessagesCluster.cpp:383-385). None of them reaches the presenter.
+// (MessagesCluster.cpp:383-386). None of them reaches the presenter.
 func TestMessagesResponseOptionRules(t *testing.T) {
 	t.Parallel()
 	m, d, _ := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse)

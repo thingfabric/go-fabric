@@ -133,7 +133,7 @@ func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	}
 }
 
-// OtbrRestClientTest.ts:140-160.
+// OtbrRestClientTest.ts:140-159.
 func TestOtbrRestClientGetNodeCamel(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodeCamel)
@@ -381,8 +381,8 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	if s.last(t).body != `"disable"` {
 		t.Errorf("setState(false) %+v", s.last(t))
 	}
-	// OtbrRestClientTest.ts:479-497: the dataset as text/plain hex, the encoded TLVs of a
-	// decoded dataset equal to the source.
+	// OtbrRestClientTest.ts:479-496: the dataset as text/plain hex, the encoded
+	// TLVs of a decoded dataset equal to the source.
 	s.on("PUT", "/node/dataset/active", 200, "")
 	if err := c.setDataset(ctx, false, []byte{0xaa, 0xbb, 0xcc}); err != nil {
 		t.Fatal(err)
@@ -438,7 +438,7 @@ func TestOtbrRestClientCollectionReads(t *testing.T) {
 	expectCode(t, err, CodeProtocol)
 }
 
-// OtbrRestClientTest.ts:701-729.
+// OtbrRestClientTest.ts:701-730.
 func TestOtbrRestClientDetectDiagnosticsAPI(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

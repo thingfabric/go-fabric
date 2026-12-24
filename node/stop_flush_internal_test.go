@@ -19,7 +19,7 @@ import (
 // emits reaches a subscription whose event path is not urgent — the event
 // waits for the subscription's next report, and Stop's flush is that report —
 // before the sessions end. matter.js emits ShutDown when the node goes
-// offline (BasicInformationServer.ts:178-179, on lifecycle.goingOffline,
+// offline (BasicInformationServer.ts:178-180, on lifecycle.goingOffline,
 // Node.ts:222) before the runtime closes and its closeAllSessions flushes
 // every subscription (ServerNetworkRuntime.ts:456-459, ServerNode.ts:152-155,
 // SessionManager.ts:1189-1205 at effbe2151).

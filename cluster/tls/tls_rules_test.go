@@ -314,7 +314,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // Core §14.5.7.5
 	wantStatus(t, "in use", err, contract.StatusInvalidInState)
 	// An update keeps the id and the count, so the endpoint stays in use
-	// (tls-client-management-instance.cpp:310-326 at 043d5633).
+	// (tls-client-management-instance.cpp:310-325 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, contract.StatusSuccess)

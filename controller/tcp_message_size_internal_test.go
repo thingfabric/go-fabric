@@ -48,7 +48,7 @@ func TestTCPMaxMessageSizeResolves(t *testing.T) {
 
 // TestTCPMaxMessageSizeRefusals: with a TCP role, a bound below the UDP
 // message size or above the uint32 maximum is ErrConfiguration, as
-// matter.js throws (assertMaxTcpMessageSize, SessionParameters.ts:128-137 at
+// matter.js throws (assertMaxTcpMessageSize, SessionParameters.ts:128-138 at
 // effbe2151); without one the field is not used.
 func TestTCPMaxMessageSizeRefusals(t *testing.T) {
 	t.Parallel()

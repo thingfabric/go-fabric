@@ -6,7 +6,7 @@
 // momentary press state machines with and without long and multi press, the
 // action switch, and resetState.
 //
-// The harness, translated (SwitchServerTest.ts:13-155):
+// The harness, translated (SwitchServerTest.ts:13-154):
 //
 //   - MockEndpoint.createWith(SwitchServer.with(...)) is [New] with those
 //     features on a clocktest.Fake (MockTime);

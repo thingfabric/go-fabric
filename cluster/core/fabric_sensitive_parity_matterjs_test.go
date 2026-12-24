@@ -60,7 +60,7 @@ func wantWire(t *testing.T, what string, got []byte, want ...spec.Encodable) {
 
 // TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields:
 // every field of MessageStruct but FabricIndex is "S"
-// (messages.element.ts:121-133), so another fabric's message reads as its
+// (messages.element.ts:121-134), so another fabric's message reads as its
 // FabricIndex alone.
 func TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields(t *testing.T) {
 	t.Parallel()

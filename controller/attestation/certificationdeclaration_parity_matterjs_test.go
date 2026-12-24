@@ -166,7 +166,7 @@ func cdFormatRefused(t *testing.T, cd []byte, want string) {
 }
 
 // TestCertificationDeclarationEnvelope: the CMS envelope rules of
-// CertificationDeclarationTest.ts:116-231 at effbe2151.
+// CertificationDeclarationTest.ts:116-230 at effbe2151.
 func TestCertificationDeclarationEnvelope(t *testing.T) {
 	t.Parallel()
 	generated, err := secattestation.BuildTestCertificationDeclaration(0xFFF1, 0x8000)

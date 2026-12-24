@@ -41,7 +41,7 @@ const (
 
 var zoneTwoDMax = zmdef.TwoDCartesianVertexStruct{X: 640, Y: 480}
 
-// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-169):
+// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-168):
 // the calls counted, the zone IDs the server assigned kept (chip's delegate
 // assigns them, from 1; here the server does), the triggers kept.
 type mockZones struct {

@@ -135,7 +135,7 @@ func fabricCtx() context.Context {
 
 // TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies the
 // LockOperationType wire value: 1, Unlock, for UnlockDoor and for UnboltDoor
-// (matter.js effbe2151 DoorLockServer.ts:208-217, :1024-1025).
+// (matter.js effbe2151 DoorLockServer.ts:208-216, :1024-1025).
 func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	t.Parallel()
 

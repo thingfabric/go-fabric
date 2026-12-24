@@ -152,8 +152,8 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ModeBaseFeatures pins the FeatureMap: DEPONOFF is
-// "X" everywhere and never advertised; DIRECTMODECH is RvcRunMode's and
+// TestParityMatterJS_ModeBaseFeatures pins the features' conformance:
+// DEPONOFF is "X" everywhere; DIRECTMODECH is RvcRunMode's and
 // RvcCleanMode's, at the bit matter.js gives it.
 func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 	t.Parallel()
@@ -212,8 +212,9 @@ func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ModeBaseEnumValues pins the tag and status values
-// against mode-base.element.ts and the derivations' datatypes.
+// TestParityMatterJS_ModeBaseEnumValues pins the tag and status constants
+// to the values of mode-base.element.ts and the derivations' datatypes,
+// stated here as literals.
 func TestParityMatterJS_ModeBaseEnumValues(t *testing.T) {
 	t.Parallel()
 	tagValues := []uint16{

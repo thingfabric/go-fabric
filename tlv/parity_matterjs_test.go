@@ -174,7 +174,7 @@ func encode(t *testing.T, label string) []byte {
 		enc.PutUint(FullyQualifiedTag(0x5678, 0x1234, 0xDEADBEEF), 42)
 
 	// ImplicitProfile tags — matter.js has no such path: its writeTag
-	// (TlvCodec.ts:292-339) knows no implicit profile and its readTag
+	// (TlvCodec.ts:292-340) knows no implicit profile and its readTag
 	// refuses one (:169-171). The bytes follow the tag control values of
 	// Core A.7.2.
 	case "implicit2_id_1234_uint8_42":

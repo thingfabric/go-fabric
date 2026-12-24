@@ -4,7 +4,7 @@
 // A port of matter.js packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts
 // at 862ad75f: BeginWrite's command-level and per-attribute answers, the
 // timeout, and a write held by another peer — Presets BUSY and, ported at
-// b25ed960 (#4467), Schedules INVALID_IN_STATE.
+// b25ed960 (matter.js #4467), Schedules INVALID_IN_STATE.
 //
 // matter.js invokes on a MockServerNode as peers 1, 2 and 0 of one fabric
 // (invokeAs); the port invokes over the wire from fabrictest pairs: the

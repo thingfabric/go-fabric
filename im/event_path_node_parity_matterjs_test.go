@@ -19,7 +19,7 @@ import (
 // before any access check (#addConcrete :159-162), a wildcard path naming
 // another node selects nothing (#addWildcard :138-140); the node's id is
 // its id on the session's fabric, UNSPECIFIED without one
-// (DataResponse.ts:57-62). matter.js has no test case for it; this test
+// (DataResponse.ts:57-63). matter.js has no test case for it; this test
 // states those lines.
 
 const (

@@ -39,7 +39,7 @@ func waitAttached(t *testing.T, n *node.Node, want []datatype.EndpointNumber) {
 
 // TestNodeBindingsFollowTheTopology: the node's binding manager listens to
 // the Binding server of every endpoint the bridge serves once the node
-// runs, and leaves one whose endpoint goes (BindingServer.ts:120-126,
+// runs, and leaves one whose endpoint goes (BindingServer.ts:120-125,
 // :160-163). Without Config.Client there is no peer set.
 func TestNodeBindingsFollowTheTopology(t *testing.T) {
 	t.Parallel()

@@ -60,7 +60,7 @@ func (c *computedOnOff) MatterAttribute(_ context.Context, attrID datatype.Attri
 	return nil, false
 }
 
-// computedServer is computedNode's server (MarkChangedTest.ts:91-104)
+// computedServer is computedNode's server (MarkChangedTest.ts:91-103)
 // and the attribute ids its change listener saw.
 type computedServer struct {
 	srv      *specserver.Server

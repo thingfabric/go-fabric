@@ -79,7 +79,7 @@ func TestBindingPersist(t *testing.T) {
 	}
 
 	// The restart: a new server restores the list before an observer
-	// registers (BindingServer.ts:120-126).
+	// registers (BindingServer.ts:120-125).
 	restarted := sourcedBinding()
 	if err := restarted.Persist(context.Background(), st.config()); err != nil {
 		t.Fatal(err)

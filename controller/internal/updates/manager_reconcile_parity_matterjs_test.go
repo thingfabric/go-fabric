@@ -723,7 +723,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 }
 
 // TestManagerQueuePhasesParity ports OtaTest's cases of the queue's phases
-// (OtaTest.ts at effbe2151; SoftwareUpdateManager.ts:87-145, :1295-1415).
+// (OtaTest.ts at effbe2151; SoftwareUpdateManager.ts:87-144, :1295-1415).
 func TestManagerQueuePhasesParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:1621

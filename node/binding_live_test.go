@@ -546,7 +546,7 @@ func TestLiveBinding(t *testing.T) {
 
 	// The restart: a new node.New on the DUT's database restores the
 	// switch's Binding list (nonvolatile, binding.element.ts:21-25) before
-	// the binding manager registers it (BindingServer.ts:120-126), so the
+	// the binding manager registers it (BindingServer.ts:120-125), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
 	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})

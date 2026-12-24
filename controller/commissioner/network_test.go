@@ -240,8 +240,8 @@ func TestNetworkWiFiConfiguresAndConnects(t *testing.T) {
 		t.Fatalf("calls %v breadcrumbs %v", ops, crumbs)
 	}
 	// The connect and CASE reconnect window was armed: 90 s + 5 min on a
-	// concurrent IP device is only the connect time (ControllerCommissioningFlow.ts:1013-1025), so the
-	// default failsafe sufficed.
+	// concurrent IP device is only the connect time
+	// (ControllerCommissioningFlow.ts:1013-1024), so the default failsafe sufficed.
 	if f.connectNetworkFailsafeTime(90*time.Second) != 90*time.Second {
 		t.Fatal("IP connect failsafe")
 	}

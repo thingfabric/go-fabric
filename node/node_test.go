@@ -576,7 +576,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // TestStoredNumbersSurviveAbsence: a stored endpoint absent from a
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
-// erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
+// erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-44
 // load, :109-130 assignNumber at effbe2151).
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
@@ -751,7 +751,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 
 // TestStartFailureLeavesTheNodeStartable: a Start that fails — its UDP
 // port held by another socket — leaves the node startable, as matter.js's
-// Node.start does (packages/node/src/node/Node.ts:114-129 at effbe2151:
+// Node.start does (packages/node/src/node/Node.ts:114-130 at effbe2151:
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later

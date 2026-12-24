@@ -48,26 +48,20 @@
       "kind": "file not found"
     },
     {
-      "file": "internal/chiptool/chipcases_test.go",
-      "line": 644,
-      "citation": "admin_storage.json",
-      "kind": "file not found"
-    },
-    {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 534,
+      "line": 540,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 792,
+      "line": 797,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 866,
+      "line": 870,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
     },
@@ -979,7 +973,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 259,
+      "line": 261,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -990,7 +984,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 369,
+      "line": 371,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1001,7 +995,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 752,
+      "line": 757,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1012,7 +1006,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 813,
+      "line": 818,
       "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1023,7 +1017,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1017,
+      "line": 1021,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1034,7 +1028,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1390,
+      "line": 1394,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1045,18 +1039,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1390,
-      "citation": "webrtc-provider-manager.cpp:605-609",
-      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "ProvideOffer",
-      "nearest": 518,
-      "occurrences": 1
-    },
-    {
-      "file": "internal/chiptool/families_table_test.go",
-      "tree": "connectedhomeip",
-      "line": 1449,
+      "line": 1452,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1067,7 +1050,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1461,
+      "line": 1464,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1089,7 +1072,7 @@
     {
       "file": "internal/chiptool/otaplumbing_test.go",
       "tree": "connectedhomeip",
-      "line": 125,
+      "line": 124,
       "citation": "TC_SU_2_2.py:143-152",
       "resolved": "src/python_testing/TC_SU_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1232,7 +1215,7 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 200,
+      "line": 198,
       "citation": "src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1243,7 +1226,7 @@
     {
       "file": "store/fabric_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 294,
+      "line": 293,
       "citation": "src/credentials/tests/TestFabricTable.cpp:3249",
       "resolved": "src/credentials/tests/TestFabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

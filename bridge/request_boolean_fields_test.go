@@ -103,7 +103,7 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 // path, a Read, Subscribe, Write or Invoke whose boolean field carries
 // another TLV type is answered with a StatusResponse FAILURE and not
 // processed — a request whose TimedRequest has another type does not run as
-// an untimed one. Mirrors matter.js at effbe2151: TlvBoolean.ts:22-24 throws
+// an untimed one. Mirrors matter.js at effbe2151: TlvBoolean.ts:22-25 throws
 // UnexpectedDataError, InteractionMessenger.handleRequest
 // (packages/protocol/src/interaction/InteractionMessenger.ts:358) decodes each
 // request inside its try (:374, :391, :403, :409) and answers an error that

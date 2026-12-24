@@ -303,11 +303,10 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // acknowledgement ended the handshake's record and adapter, and installs no
 // second session.
 // While the report waits for its acknowledgement the retransmission, which
-// acknowledges the Sigma2 and not the report, is refused on receive, and the
-// report's own retransmission serves the initiator. Neither reference answers
-// it: in matter.js it is a duplicate on the handshake's live exchange, an
-// error that is only logged, or an opening message SecureChannel does not
-// take (packages/protocol/src/protocol/MessageExchange.ts:514-524 and
+// acknowledges the Sigma2 and not the report, is refused on receive. Neither
+// reference answers it: in matter.js it is a duplicate on the handshake's live
+// exchange, an error that is only logged, or an opening message SecureChannel
+// does not take (packages/protocol/src/protocol/MessageExchange.ts:514-524 and
 // :535-547, ExchangeManager.ts:429-431 and :485-488,
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:138-139 at
 // effbe2151); connectedhomeip takes only Sigma1 unsolicited
@@ -407,8 +406,7 @@ func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) 
 // acknowledgement stays tracked to the initiator through any Sigma3 that is
 // not that acknowledgement — other bytes, or the completing bytes from
 // another address — and through any Sigma2_Resume on the handshake's key,
-// which is acknowledged and not answered as such a Sigma3 is, through a
-// PerExchangeCaseProvider. Each such message — the initiator's own
+// through a PerExchangeCaseProvider. Each such message — the initiator's own
 // retransmission of the completing Sigma3 included, which acknowledges the
 // Sigma2 — is refused on receive, not acknowledged. In matter.js a new
 // message on the exchange while the report is unacknowledged throws before
@@ -547,9 +545,9 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // the handshake. matter.js never sends the first Sigma2 again: on the
 // handshake's live exchange the message is a duplicate or a flow error
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524, :534-547 at
-// effbe2151); once the exchange is gone (CaseServer.ts:97-100) the CASE server
-// begins afresh with a new random and key pair (CaseServer.ts:62-65, :104-143,
-// :243, :249).
+// effbe2151); once the unsecured session is closed (initiateClose,
+// CaseServer.ts:97-100) the CASE server begins afresh with a new random and
+// key pair (CaseServer.ts:62-65, :104-143, :243, :249).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()
 	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}

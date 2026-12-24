@@ -44,7 +44,7 @@ func (l fabricSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescri
 // the subscription's change reports as it does for its priming report —
 // matter.js filters a path's nodeId against the node's id on the session's
 // fabric only (packages/protocol/src/action/server/AttributeReadResponse.ts
-// :160-162 and :205-208 at effbe2151, DataResponse.ts:57-62), and builds a
+// :160-162 and :205-208 at effbe2151, DataResponse.ts:57-63), and builds a
 // subscription's updates through the same reader. The change notification
 // names no node.
 func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {

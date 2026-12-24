@@ -86,9 +86,9 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// state/validation/constraintTest.ts:26-37: percent100ths "0.01% to 100.00%", which the generator writes
-	// in the encoded unit (1 to 10000) as it does ClosureDimension's
-	// Resolution.
+	// state/validation/constraintTest.ts:26-36: percent100ths "0.01% to 100.00%",
+	// which the generator writes in the encoded unit (1 to 10000) as it does
+	// ClosureDimension's Resolution.
 	t.Run("percentage bound", func(t *testing.T) {
 		t.Parallel()
 		resolution := cddef.Definition.Attribute(cddef.AttrResolution)
@@ -102,7 +102,8 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:38-56: the entry constraint of a list of percent100ths.
+	// state/validation/constraintTest.ts:38-55: the entry constraint of a list of
+	// percent100ths.
 	t.Run("percentage bound of a list entry", func(t *testing.T) {
 		t.Parallel()
 		entry := spec.Constraint{Text: "0% to 100%", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 10000}}
@@ -114,7 +115,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:57-70: "min MinVal", MinVal nullable.
+	// state/validation/constraintTest.ts:57-69: "min MinVal", MinVal nullable.
 	t.Run("min with reference", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min minVal", Min: &spec.Bound{Ref: "minVal"}}
@@ -126,7 +127,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:71-84: "min (MinVal + 1)".
+	// state/validation/constraintTest.ts:71-83: "min (MinVal + 1)".
 	t.Run("min with expression", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min minVal + 1", Min: &spec.Bound{Expr: plus("minVal", 1)}}
@@ -183,7 +184,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 	})
 
 	// state/validation/constraintTest.ts:540-562 at effbe2151: "max 2" bounds the length in UTF-8 bytes
-	// (#4995), so "éa", two characters, is three bytes and over.
+	// (matter.js #4995), so "éa", two characters, is three bytes and over.
 	t.Run("string length", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}

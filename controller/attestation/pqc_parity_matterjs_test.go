@@ -47,7 +47,7 @@ func TestMlDsa(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
 	pqcMlDsaCertCases(t, attestation.PQCExample)
 	t.Run("refuses to encode a public key of the wrong length", func(t *testing.T) {
-		// MlDsaTest.ts:190-194 and "rejects a public key of the wrong length"
+		// MlDsaTest.ts:190-193 and "rejects a public key of the wrong length"
 		// (:268-274).
 		if _, err := mldsa.NewPublicKey(mldsa.MLDSA44(), make([]byte, 1311)); err == nil {
 			t.Fatal("a 1311-byte ML-DSA-44 key was accepted")
@@ -79,7 +79,7 @@ func TestMlDsa(t *testing.T) {
 func pqcMlDsaCertCases(t *testing.T, certs pqcCerts) {
 	t.Helper()
 	t.Run("resolves the RFC 9881 algorithm OIDs and names the signature algorithm of every example certificate", func(t *testing.T) {
-		// MlDsaTest.ts:116-128.
+		// MlDsaTest.ts:116-127.
 		for _, a := range attestation.PQCExamples {
 			c := certs(t, a.Name)
 			if alg, err := attestation.KeyAlgorithmOf(c); err != nil || alg != a.Key {

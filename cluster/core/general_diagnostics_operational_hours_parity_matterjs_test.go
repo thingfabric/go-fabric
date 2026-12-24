@@ -127,7 +127,7 @@ func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T
 
 // TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart ports "resets
 // upTime's high-water mark across a restart"
-// (GeneralDiagnosticsOperationalHoursTest.ts:101-115): 5 min, a forward step
+// (GeneralDiagnosticsOperationalHoursTest.ts:101-114): 5 min, a forward step
 // of 10 min, UpTime 900; after stop and start, 0. matter.js resets the mark
 // in #online (GeneralDiagnosticsServer.ts:427); a Go restart builds a new server.
 func TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart(t *testing.T) {

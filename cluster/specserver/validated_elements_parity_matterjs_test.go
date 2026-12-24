@@ -251,7 +251,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "element IDs" (ValidatedElementsTest.ts:595-668).
+	// "element IDs" (ValidatedElementsTest.ts:595-669).
 	t.Run("refuses illegal attribute, command and event IDs together", func(t *testing.T) { // ValidatedElementsTest.ts:596-611
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"IllegalCommand": {id: 0xFFF1_0100, conformance: "O"}},

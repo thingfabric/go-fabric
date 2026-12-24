@@ -242,19 +242,22 @@ func mediaLauncherCase(tc string, cmd datatype.CommandID, name string, fields sp
 	)
 }
 
-// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp (TC-APPLAUNCHER-3.7.1.test.ts:24-25).
+// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp
+// (TC-APPLAUNCHER-3.7.1.test.ts:24-26).
 func caseAPPLAUNCHER371() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.7.1", launcherdef.CmdLaunchApp, "LaunchApp",
 		launcherdef.LaunchAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C00.Tx")
 }
 
-// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp (TC-APPLAUNCHER-3.8.1.test.ts:24-25).
+// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp
+// (TC-APPLAUNCHER-3.8.1.test.ts:24-26).
 func caseAPPLAUNCHER381() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.8.1", launcherdef.CmdStopApp, "StopApp",
 		launcherdef.StopAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C01.Tx")
 }
 
-// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp (TC-APPLAUNCHER-3.9.1.test.ts:24-25).
+// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp
+// (TC-APPLAUNCHER-3.9.1.test.ts:24-26).
 func caseAPPLAUNCHER391() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.9.1", launcherdef.CmdHideApp, "HideApp",
 		launcherdef.HideAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C02.Tx")

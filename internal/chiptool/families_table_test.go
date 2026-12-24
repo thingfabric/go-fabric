@@ -54,8 +54,8 @@ const (
 // not-applicable one beside its PICS —; one no family lists is a row of the
 // status page's "Controller role" section.
 var controllerRoleCases = map[string]gap{
-	// TC-TBRM-3.1.test.ts:133-140: chip's network-manager app as the TH.
-	"TBRM/3.1": {class: classNotSupported, reason: "controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-140)"},
+	// TC-TBRM-3.1.test.ts:133-141: chip's network-manager app as the TH.
+	"TBRM/3.1": {class: classNotSupported, reason: "controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-141)"},
 }
 
 // gap is one case of a family that is not run, with its class and reason.
@@ -1056,7 +1056,7 @@ var chipFamilies = []family{
 	{
 		name: "I", deviceType: dtOnOffLight,
 		exclude: map[string]gap{
-			"2.4": {classHarness, "TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts:8)", false},
+			"2.4": {classHarness, "TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts)", false},
 		},
 	},
 	{name: "LVL", deviceType: dtColorTempLight},

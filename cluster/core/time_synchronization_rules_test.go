@@ -196,7 +196,8 @@ func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 }
 
 // With a database that knows the zone, SetTimeZone takes its DST offsets
-// and answers DSTOffsetRequired false with DSTStatus(true) (SetTimeZoneResponse, TimeSynchronizationCluster.cpp:1192-1203).
+// and answers DSTOffsetRequired false with DSTStatus(true)
+// (SetTimeZoneResponse, TimeSynchronizationCluster.cpp:1192-1202).
 func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	t.Parallel()
 	full := tsdef.TimeZoneDatabaseFull

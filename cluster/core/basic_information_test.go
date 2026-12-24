@@ -1004,7 +1004,7 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 // rejects VendorID values in the range 0xFFF5–0xFFFF, which are no valid
 // device identity.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978):
+// basic-information-validators.ts:32 (matter.js #3978):
 // vendorId === 0 || vendorId > 0xfff4 → ImplementationError.
 func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 	t.Parallel()
@@ -1024,7 +1024,7 @@ func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 // TestBasicInfo_ValidationVendorIDFFF4Accepted verifies that VendorID=0xFFF4
 // (the inclusive upper boundary of the valid 0x0001–0xFFF4 range) is accepted.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978).
+// basic-information-validators.ts:32 (matter.js #3978).
 func TestBasicInfo_ValidationVendorIDFFF4Accepted(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1038,7 +1038,7 @@ func TestBasicInfo_ValidationVendorIDFFF4Accepted(t *testing.T) {
 // TestBasicInfo_ValidationVendorID0001Accepted verifies that VendorID=0x0001
 // (the inclusive lower boundary of the valid range) is accepted.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978):
+// basic-information-validators.ts:32 (matter.js #3978):
 // 0x0000 is reserved; 0x0001 is the first valid device identity VendorID.
 func TestBasicInfo_ValidationVendorID0001Accepted(t *testing.T) {
 	t.Parallel()

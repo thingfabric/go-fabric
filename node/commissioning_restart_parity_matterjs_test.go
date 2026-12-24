@@ -42,7 +42,7 @@ func stopStart(t *testing.T, d *fabrictest.Device) {
 }
 
 // TestCommissioningRestart ports the describe "A node taken offline and
-// started again" (CommissioningRestartTest.ts:12-42).
+// started again" (CommissioningRestartTest.ts:12-43).
 func TestCommissioningRestart(t *testing.T) {
 	holdSite(t)
 

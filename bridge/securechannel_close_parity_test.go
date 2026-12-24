@@ -11,7 +11,7 @@ package bridge
 //     ProtocolCode=CloseSession, requiresAck=false).
 //   - packages/types/src/protocol/definitions/secure-channel.ts:76
 //     CloseSession = 0x0003.
-//   - packages/protocol/src/securechannel/SecureChannelProtocol.ts:54-82
+//   - packages/protocol/src/securechannel/SecureChannelProtocol.ts:54-83
 //     handleInitialStatusReport — an inbound CloseSession closes the
 //     session ("Closed by peer"); any other initial StatusReport is
 //     ignored with a debug log.

@@ -20,7 +20,7 @@ import (
 // TestPairTimeoutBoundsTheSearchOnly: with a context without a deadline
 // DefaultPairTimeout ends the search, not the commissioning of a device
 // that was found — matter.js's commissionNode has no overall deadline
-// (CommissioningController.ts:465-510 at effbe2151), only the discovery's
+// (CommissioningController.ts:465-511 at effbe2151), only the discovery's
 // timeout (CommissioningDiscovery.ts:41-46). A flow that is still running
 // when the timeout passes completes.
 func TestPairTimeoutBoundsTheSearchOnly(t *testing.T) {

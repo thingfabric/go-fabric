@@ -19,7 +19,7 @@ import (
 )
 
 // openBasicWindowRequest is OpenBasicCommissioningWindow with a 180 s
-// timeout (CommissioningWindowLifetimeTest.ts:157-176 at effbe2151).
+// timeout (CommissioningWindowLifetimeTest.ts:157-175 at effbe2151).
 type openBasicWindowRequest struct{ timeout uint16 }
 
 func (r openBasicWindowRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -33,7 +33,7 @@ func (r openBasicWindowRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 var openBasicCommissioningWindowPath = im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x01}
 
 // TestCommissioningWindowLifetime_AdministratorBasicWindow ports
-// CommissioningWindowLifetimeTest.ts:157-176 at effbe2151: on a
+// CommissioningWindowLifetimeTest.ts:157-175 at effbe2151: on a
 // node with the Basic feature (BasicCapableRootEndpoint there,
 // node.Commissioning.BasicCommissioning here) the administrator's
 // OpenBasicCommissioningWindow replaces the node's own window, the window

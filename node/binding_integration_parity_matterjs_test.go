@@ -127,7 +127,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 	return out
 }
 
-// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:647-660):
+// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:647-659):
 // OnOffLightSwitchDevice.withClientClusters(GroupsClient), its established
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {

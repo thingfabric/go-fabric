@@ -744,7 +744,7 @@ func TestStartAppliesOneCommandTogether(t *testing.T) {
 // running transition without starting a gradual one — an immediate move,
 // or one already at its target — reports at its conclusion the name's
 // value and then RemainingTime 0 (matter.js Transitions.start,
-// Transitions.ts:150-172, #reportCommandEnd :215-221 at effbe2151; the
+// Transitions.ts:150-173, #reportCommandEnd :215-221 at effbe2151; the
 // rule connectedhomeip implements as well, LevelControlCluster.cpp:351,
 // :731-735 at 043d5633).
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {

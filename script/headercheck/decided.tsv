@@ -85,7 +85,6 @@ internal/chiptool/testdata/blewifi_driver.py	740d253c5e691abc	nothing of chips i
 internal/controllerseam/controllerseam.go	notice	matter.js	read against packages/testing/src/chip/cert/controller-adapter.ts:415-610 at effbe2151: hook types of another shape
 mdns/responder_helpers_test.go	names a test	matter.js	read against packages/protocol/test/mdns/MdnsServerTest.ts:50-102 at effbe2151: test helpers that name the test they stand in for, no case of it
 mdns/responder_test.go	names a test	matter.js	read against packages/protocol/src/mdns/InterfaceResponder.ts:445 at effbe2151: its own cases hold the behaviour of the source, no case of a test file
-node/client_stack_test.go	names a test	matter.js	read against packages/node/test/node/ClientNodeTcpTest.ts:37-440 at effbe2151: the test file named holds none of these cases
 node/composite_devicetype_test.go	names a test	matter.js	read against packages/node/src/endpoint/validation/DeviceTypeConformance.ts:596-613 at effbe2151: its own cases hold the behaviour of the source, no case of a test file
 node/inspect.go	1f0384ed1e2fdeb0	mirrors matterjs commissioningservers state passcode discriminator and the	read against packages/node/src/behavior/system/commissioning/CommissioningServer.ts:409-418 and :421-454 at effbe2151: state fields there, an own SetupPayload struct here
 node/system_set_wiring_test.go	names a test	matter.js	read against GeneralDiagnosticsServer.ts:186 at effbe2151: its own cases hold the behaviour of the source, no case of a test file

@@ -50,7 +50,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// The commissioner arms the fail-safe over PASE (fabric 0); AddNOC
 			// moves it onto the new fabric (FailSafeControl.SetCurrentFabric),
 			// over whose CASE session CommissioningComplete arrives. An arm
-			// over CASE while the window is open is BusyWithOtherAdmin (#4602).
+			// over CASE while the window is open is BusyWithOtherAdmin (matter.js #4602).
 			pase := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
@@ -72,8 +72,8 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 }
 
 // TestWindowTransitionsReachSubscribers pins that a window opening and
-// closing marks WindowStatus (and the admin attributes) dirty, so a
-// subscription to it reports the change — matter.js sets the
+// closing marks WindowStatus dirty, so a subscription to it reports a
+// change (one report after both transitions) — matter.js sets the
 // AdministratorCommissioning state, whose $Changed reports it.
 // connectedhomeip's TC-CADMIN-1.3 step 9 waits on its WindowStatus
 // subscription for the window to close.

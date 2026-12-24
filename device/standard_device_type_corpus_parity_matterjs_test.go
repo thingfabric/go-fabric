@@ -46,7 +46,7 @@ import (
 )
 
 // standardDeviceTypeNames is STANDARD_DEVICE_TYPE_NAMES
-// (StandardDeviceTypeCorpusTest.ts:433-526).
+// (StandardDeviceTypeCorpusTest.ts:433-525).
 var standardDeviceTypeNames = []string{
 	"Aggregator", "AirPurifier", "AirQualitySensor", "AudioDoorbell", "BasicVideoPlayer", "BatteryStorage",
 	"BridgedNode", "Camera", "CameraController", "CastingVideoClient", "CastingVideoPlayer", "Chime", "Closure",

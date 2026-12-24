@@ -7,7 +7,7 @@ import "testing"
 
 // TestDecodeUTF8_ReplacesIllFormedLikeTextDecoder pins the matter.js read
 // of an ill-formed UTF-8 string element: DataReader.readUtf8String uses a
-// non-fatal TextDecoder (packages/general/src/util/DataReader.ts:66-68 at
+// non-fatal TextDecoder (packages/general/src/util/DataReader.ts:66-69 at
 // effbe2151), which replaces each maximal subpart with one U+FFFD.
 func TestDecodeUTF8_ReplacesIllFormedLikeTextDecoder(t *testing.T) {
 	cases := []struct {

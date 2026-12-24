@@ -122,7 +122,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 			{"application group ids within the cap", 2, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 0xFEFF, GroupKeySetId: 1}}, contract.StatusSuccess},
 			// GroupKeyMapStruct.GroupKeySetId carries "1 to 65535"
 			// (group-key-management.element.ts:109); matter.js validates
-			// every entry as the list accepts it (ListManager.ts:367-374),
+			// every entry as the list accepts it (ListManager.ts:367-375),
 			// before the $Changing reactor runs #validateGroupKeyMap, so the
 			// key set's ConstraintError wins over the other entries' rules.
 			{"key set 0 (the IPK) cannot be mapped", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 0}}, contract.StatusConstraintError},
