@@ -378,8 +378,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:785-791: a node that does not
-	// commission over BLE has CustomNetworkConfig, so RootNode's NetworkCommissioning
+	// validation/DeviceTypeConformanceTest.ts:785-791: a node
+	// commissioned without BLE has CustomNetworkConfig, so RootNode's NetworkCommissioning
 	// ("!CustomNetworkConfig") is not required.
 	t.Run("does not require NetworkCommissioning of a node that does not commission over BLE", func(t *testing.T) {
 		t.Parallel()

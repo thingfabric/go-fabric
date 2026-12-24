@@ -32376,14 +32376,14 @@
       "identifier": "TestADeclaredSelectionTheServerDoesNotServeIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
-      "line": 145
+      "line": 146
     },
     {
       "package": "device",
       "identifier": "TestADefaultSelectionKeepsTheGeneratedServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
-      "line": 169
+      "line": 170
     },
     {
       "package": "device",
@@ -32467,21 +32467,21 @@
       "identifier": "TestAheadThermostatEnabled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 152
+      "line": 151
     },
     {
       "package": "device",
       "identifier": "TestAheadThermostatNotSelected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 127
+      "line": 126
     },
     {
       "package": "device",
       "identifier": "TestAheadThermostatSchedulesNeedNoExtension",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/surface_ahead_test.go",
-      "line": 95
+      "line": 94
     },
     {
       "package": "device",
@@ -32502,7 +32502,7 @@
       "identifier": "TestAnOptionalCommandThePortLacksIsUnsupported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_media_optional_test.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "device",
@@ -32642,7 +32642,7 @@
       "identifier": "TestConfigFillLeavesAValueItsFieldCannotHold",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/sensing_errors_internal_test.go",
-      "line": 53
+      "line": 52
     },
     {
       "package": "device",
@@ -32740,14 +32740,14 @@
       "identifier": "TestDimmableLightCouplesItsServers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
-      "line": 192
+      "line": 193
     },
     {
       "package": "device",
       "identifier": "TestDimmableLightCouplingIsTheCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
-      "line": 224
+      "line": 227
     },
     {
       "package": "device",
@@ -33006,7 +33006,7 @@
       "identifier": "TestMediaDeviceTypesMountTheMediaServers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/media_test.go",
-      "line": 132
+      "line": 131
     },
     {
       "package": "device",
@@ -33216,7 +33216,7 @@
       "identifier": "TestSelfHeldDefaults",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "device",
@@ -33293,7 +33293,7 @@
       "identifier": "TestStandardDeviceTypeCorpusParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/standard_device_type_corpus_parity_matterjs_test.go",
-      "line": 156
+      "line": 157
     },
     {
       "package": "device",
@@ -33503,7 +33503,7 @@
       "identifier": "TestZonesThroughTheFacadeContinueAfterThePortsLastID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_camera_test.go",
-      "line": 81
+      "line": 82
     },
     {
       "package": "diagevent",
@@ -33776,7 +33776,7 @@
       "identifier": "TestAssemblyRefusesBridgedInfoBeyondItsConstraint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/bridged_info_check_test.go",
-      "line": 26
+      "line": 25
     },
     {
       "package": "endpoint",
@@ -33797,7 +33797,7 @@
       "identifier": "TestAssignOrReuseID_DeviceTypeDrift",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1474
+      "line": 1472
     },
     {
       "package": "endpoint",
@@ -33818,7 +33818,7 @@
       "identifier": "TestBaseMandatesBinding",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/binding_mount_test.go",
-      "line": 105
+      "line": 106
     },
     {
       "package": "endpoint",
@@ -33832,7 +33832,7 @@
       "identifier": "TestBindingMountParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/binding_mount_test.go",
-      "line": 185
+      "line": 186
     },
     {
       "package": "endpoint",
@@ -33853,14 +33853,14 @@
       "identifier": "TestBridgedInfoCheckIsTheServingEndpoints",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/bridged_info_check_test.go",
-      "line": 75
+      "line": 74
     },
     {
       "package": "endpoint",
       "identifier": "TestBridgedInfoCheckRefusesAnIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/bridged_info_check_test.go",
-      "line": 101
+      "line": 100
     },
     {
       "package": "endpoint",
@@ -33874,7 +33874,7 @@
       "identifier": "TestBridgedNodeRevisionFromSchema",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 168
+      "line": 166
     },
     {
       "package": "endpoint",
@@ -33923,42 +33923,42 @@
       "identifier": "TestClusterDataVersion_WithVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1161
+      "line": 1159
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterDataVersion_WithoutVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1170
+      "line": 1168
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersBothNilReturnsNil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 153
+      "line": 151
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersBridgedNodeHostTypeListedOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 189
+      "line": 188
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersFromMeasurement",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 138
+      "line": 136
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersFromSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 115
+      "line": 113
     },
     {
       "package": "endpoint",
@@ -33972,21 +33972,21 @@
       "identifier": "TestClusterServersMomentarySwitch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 87
+      "line": 85
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersNilEndpoint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 76
+      "line": 74
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersRootReturnsNil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 103
+      "line": 101
     },
     {
       "package": "endpoint",
@@ -34014,7 +34014,7 @@
       "identifier": "TestCommandListsReadAscending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1606
+      "line": 1600
     },
     {
       "package": "endpoint",
@@ -34063,35 +34063,35 @@
       "identifier": "TestCurrentDataVersion_BridgedIgnoresInstanceTracker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1331
+      "line": 1329
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_BridgedStableAcrossCalls",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1311
+      "line": 1309
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_ClusterNotFound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1296
+      "line": 1294
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_RootUsesInstanceTracker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1356
+      "line": 1354
     },
     {
       "package": "endpoint",
       "identifier": "TestDeclaredClientMountsBinding",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/binding_mount_test.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "endpoint",
@@ -34175,7 +34175,7 @@
       "identifier": "TestDeviceTypeConformanceServiceParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_service_parity_matterjs_test.go",
-      "line": 64
+      "line": 65
     },
     {
       "package": "endpoint",
@@ -34210,14 +34210,14 @@
       "identifier": "TestDeviceTypeRevision_KnownType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1444
+      "line": 1442
     },
     {
       "package": "endpoint",
       "identifier": "TestDeviceTypeRevision_UnknownType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1460
+      "line": 1458
     },
     {
       "package": "endpoint",
@@ -34280,7 +34280,7 @@
       "identifier": "TestEveryReadOnlyAttributeOfTheSnapshotIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/write_read_only_parity_matterjs_test.go",
-      "line": 230
+      "line": 228
     },
     {
       "package": "endpoint",
@@ -34364,49 +34364,49 @@
       "identifier": "TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 402
+      "line": 401
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 354
+      "line": 353
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 380
+      "line": 379
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleWriteRequest_EnforcesElevatedWritePrivilege",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 326
+      "line": 325
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 429
+      "line": 428
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleWriteRequest_RejectsWildcardAttributePath",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 459
+      "line": 458
     },
     {
       "package": "endpoint",
       "identifier": "TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 510
+      "line": 509
     },
     {
       "package": "endpoint",
@@ -34434,14 +34434,14 @@
       "identifier": "TestInvokeErrorStatus_InvalidCommandArgument",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 992
+      "line": 990
     },
     {
       "package": "endpoint",
       "identifier": "TestInvokeErrorStatus_Nil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 980
+      "line": 978
     },
     {
       "package": "endpoint",
@@ -34455,7 +34455,7 @@
       "identifier": "TestInvokeUnsupportedCommandMapsTo0x81",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1573
+      "line": 1567
     },
     {
       "package": "endpoint",
@@ -34469,14 +34469,14 @@
       "identifier": "TestInvoke_SuccessAndUnknownCommand",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 720
+      "line": 717
     },
     {
       "package": "endpoint",
       "identifier": "TestInvoke_TypedStatusCodeError_TakesPriority",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 852
+      "line": 849
     },
     {
       "package": "endpoint",
@@ -34574,7 +34574,7 @@
       "identifier": "TestParityMatterJSBaseRequirements",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_parity_matterjs_test.go",
-      "line": 398
+      "line": 402
     },
     {
       "package": "endpoint",
@@ -34651,7 +34651,7 @@
       "identifier": "TestParityMatterJSStructuralConditionSpelling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_parity_matterjs_test.go",
-      "line": 456
+      "line": 460
     },
     {
       "package": "endpoint",
@@ -34707,42 +34707,42 @@
       "identifier": "TestReadOneListedWithoutValueFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1086
+      "line": 1084
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_FallThrough",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1259
+      "line": 1257
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_NilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1245
+      "line": 1243
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_NonNilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1231
+      "line": 1229
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_MatterRead_NilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1279
+      "line": 1277
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_SynthesizeGlobal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1101
+      "line": 1099
     },
     {
       "package": "endpoint",
@@ -34756,7 +34756,7 @@
       "identifier": "TestRead_ConcreteEndpointReturnsUnsupportedCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 616
+      "line": 613
     },
     {
       "package": "endpoint",
@@ -34791,35 +34791,35 @@
       "identifier": "TestRead_WildcardAttributeReturnsGlobals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 358
+      "line": 359
     },
     {
       "package": "endpoint",
       "identifier": "TestRead_WildcardAttribute_GlobalsOnlyInModelOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 425
+      "line": 423
     },
     {
       "package": "endpoint",
       "identifier": "TestRead_WildcardAttribute_ListerExpands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 533
+      "line": 530
     },
     {
       "package": "endpoint",
       "identifier": "TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 497
+      "line": 494
     },
     {
       "package": "endpoint",
       "identifier": "TestRead_WildcardClusterFansOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 326
+      "line": 327
     },
     {
       "package": "endpoint",
@@ -34833,7 +34833,7 @@
       "identifier": "TestRead_WildcardEndpointSkipsEndpointsWithoutCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 588
+      "line": 585
     },
     {
       "package": "endpoint",
@@ -34854,35 +34854,35 @@
       "identifier": "TestRenderSourceKey_EndpointKeyPointer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1406
+      "line": 1404
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_Nil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1386
+      "line": 1384
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_NilPointer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1416
+      "line": 1414
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_SourceKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1397
+      "line": 1395
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_Stringer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1430
+      "line": 1428
     },
     {
       "package": "endpoint",
@@ -34959,7 +34959,7 @@
       "identifier": "TestScenesMountWiresOnOffScenesPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/groups_mount_test.go",
-      "line": 300
+      "line": 301
     },
     {
       "package": "endpoint",
@@ -35036,7 +35036,7 @@
       "identifier": "TestStackClustersMountWhereTheEndpointOptsIn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/groups_mount_test.go",
-      "line": 256
+      "line": 257
     },
     {
       "package": "endpoint",
@@ -35071,21 +35071,21 @@
       "identifier": "TestSynthesizeGlobalRead_AcceptedCommandList_WithLister",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1029
+      "line": 1027
     },
     {
       "package": "endpoint",
       "identifier": "TestSynthesizeGlobalRead_EventList_ReturnsUnsupported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1073
+      "line": 1071
     },
     {
       "package": "endpoint",
       "identifier": "TestSynthesizeGlobalRead_GeneratedCommandList_WithLister",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1051
+      "line": 1049
     },
     {
       "package": "endpoint",
@@ -35127,21 +35127,21 @@
       "identifier": "TestTopologyDispatcher_MinInvokePrivilege",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 251
+      "line": 250
     },
     {
       "package": "endpoint",
       "identifier": "TestTopologyDispatcher_MinReadPrivilege",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 562
+      "line": 561
     },
     {
       "package": "endpoint",
       "identifier": "TestTopologyDispatcher_MinWritePrivilege",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_invoke_privilege_test.go",
-      "line": 185
+      "line": 184
     },
     {
       "package": "endpoint",
@@ -35162,7 +35162,7 @@
       "identifier": "TestUnchangedWriteKeepsTheDataVersionParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/write_unchanged_parity_matterjs_test.go",
-      "line": 34
+      "line": 35
     },
     {
       "package": "endpoint",
@@ -35253,7 +35253,7 @@
       "identifier": "TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/groups_mount_test.go",
-      "line": 360
+      "line": 362
     },
     {
       "package": "endpoint",
@@ -35281,7 +35281,7 @@
       "identifier": "TestWriteErrorStatus_WordingIsNoStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 950
+      "line": 947
     },
     {
       "package": "endpoint",
@@ -35309,7 +35309,7 @@
       "identifier": "TestWriteToAnAbsentAttributeStaysUnsupportedAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/write_read_only_parity_matterjs_test.go",
-      "line": 213
+      "line": 211
     },
     {
       "package": "endpoint",
@@ -35323,7 +35323,7 @@
       "identifier": "TestWriteToWritableAttributeKeepsItsGates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/write_read_only_parity_matterjs_test.go",
-      "line": 171
+      "line": 169
     },
     {
       "package": "endpoint",
@@ -35344,28 +35344,28 @@
       "identifier": "TestWrite_ConstraintMaps",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 687
+      "line": 684
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_GenericErrorMapsToFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 701
+      "line": 698
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_GlobalAttributesAreNeverWritable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_gate_test.go",
-      "line": 207
+      "line": 210
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_GroupListAppendOnEveryMemberEndpoint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_gate_test.go",
-      "line": 298
+      "line": 301
     },
     {
       "package": "endpoint",
@@ -35379,70 +35379,70 @@
       "identifier": "TestWrite_IsNull",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 928
+      "line": 926
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_ListAppendAppendsToTheCurrentList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_gate_test.go",
-      "line": 270
+      "line": 273
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_ReadOnlyMapsToUnsupportedWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 657
+      "line": 654
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_Success",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 642
+      "line": 639
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_TypedStatusCodeError_TakesPriority",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 830
+      "line": 827
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_TypedStatusCodeError_WrappedInFmt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 870
+      "line": 867
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_UnknownAttributeMaps",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 672
+      "line": 669
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_UnlistedAttributeIsUnsupportedAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_write_gate_test.go",
-      "line": 187
+      "line": 188
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_UnsupportedCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 912
+      "line": 909
     },
     {
       "package": "endpoint",
       "identifier": "TestWrite_UnsupportedEndpoint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 896
+      "line": 893
     },
     {
       "package": "endpoint",
@@ -43772,7 +43772,7 @@
       "identifier": "TestCaseIdentitiesResolveEveryIPKOfKeySet0",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_identities_internal_test.go",
-      "line": 25
+      "line": 27
     },
     {
       "package": "node",
@@ -43968,7 +43968,7 @@
       "identifier": "TestInitiatorRecordKeepsTheMergedParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/initiator_record_parameters_internal_test.go",
-      "line": 20
+      "line": 21
     },
     {
       "package": "node",
@@ -44101,7 +44101,7 @@
       "identifier": "TestPersistedKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 107
+      "line": 108
     },
     {
       "package": "node",
@@ -44185,28 +44185,28 @@
       "identifier": "TestRetransmitIntervalFollowsThePeer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/retransmit_interval_internal_test.go",
-      "line": 27
+      "line": 29
     },
     {
       "package": "node",
       "identifier": "TestRingLogs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 159
+      "line": 160
     },
     {
       "package": "node",
       "identifier": "TestRingLogsCarryNoPeerDetail",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 182
+      "line": 183
     },
     {
       "package": "node",
       "identifier": "TestRingLogsServeTheAccessingFabricsOwnSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 214
+      "line": 215
     },
     {
       "package": "node",
@@ -44444,7 +44444,7 @@
       "identifier": "TestUniqueIDRotationOnOffOn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 261
+      "line": 262
     },
     {
       "package": "node",

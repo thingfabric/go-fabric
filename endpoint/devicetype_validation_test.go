@@ -64,7 +64,7 @@ const (
 )
 
 // standardTree is a fake tree judged in the snapshot's model, with the
-// node condition of a node that does not commission over BLE.
+// node condition of a node commissioned without BLE.
 func standardTree() (*fakeTree, *fakeEP) {
 	f := newFakeTree()
 	f.node = []string{string(schema.ConditionCustomNetworkConfig)}

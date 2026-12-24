@@ -303,7 +303,6 @@ connectedhomeip	src/app/server/Server.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	none
 connectedhomeip	src/app/tests/TestCommandInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestReadInteraction.cpp	2021 Project CHIP Authors
-connectedhomeip	src/app/tests/TestTimedHandler.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestWriteInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/TestBinding.yaml	2022 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/TestCluster.yaml	2021 Project CHIP Authors
@@ -480,6 +479,7 @@ connectedhomeip	src/python_testing/TC_ICDM_2_1.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ICDM_3_2.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ICDM_3_4.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_IDM_1_4.py	2023 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_IDM_3_2.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_JFADMIN_1_2.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_LVL_2_3.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_MCORE_FS_1_4.py	2024 Project CHIP Authors

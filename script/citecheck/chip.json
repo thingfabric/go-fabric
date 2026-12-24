@@ -1164,17 +1164,6 @@
       "occurrences": 3
     },
     {
-      "file": "node/fabric_update_reload_failed_test.go",
-      "tree": "connectedhomeip",
-      "line": 23,
-      "citation": "FabricTable.cpp:2064-2070",
-      "resolved": "src/credentials/FabricTable.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "UpdateNOC",
-      "nearest": 2283,
-      "occurrences": 4
-    },
-    {
       "file": "node/matter_time_readers_wire_test.go",
       "tree": "connectedhomeip",
       "line": 57,

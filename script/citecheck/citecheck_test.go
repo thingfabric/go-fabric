@@ -31,7 +31,7 @@ import (
 // It is an exact ratchet, checked in both directions on purpose, as
 // reachabilityUnreachedRatchet is: growth has to be justified in the commit
 // that raises it, and a drop has to be locked in by lowering it.
-const citecheckDriftRatchet = 124
+const citecheckDriftRatchet = 122
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -846,7 +846,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // the commit, a drop lowers the ratchet in the same commit.
 const (
 	citecheckChipHardRatchet  = 18
-	citecheckChipDriftRatchet = 106
+	citecheckChipDriftRatchet = 105
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

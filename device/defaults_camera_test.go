@@ -76,9 +76,8 @@ func (k keptZones) LastZoneID() (uint16, bool) { return k.last, true }
 // TestZonesThroughTheFacadeContinueAfterThePortsLastID: a camera built
 // through the device facade, restarted with its zones 0 and 1 and a port
 // that reports 2 as the last ID it was handed (zone 2 was removed), gives
-// the next zone 3 — ZoneManagementServerTest.ts:272-292 at effbe2151, "does
-// not reuse the ID of a removed zone after a restart". Without the port's
-// last ID the zone would get 2.
+// the next zone 3 — ZoneManagementServerTest.ts:272-292 at effbe2151, on ids
+// after a restart. Without the port's last ID the zone would get 2.
 func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	square := func(offset uint16) zmdef.TwoDCartesianZoneStruct {
 		return zmdef.TwoDCartesianZoneStruct{Name: "zone", Use: zmdef.ZoneUsePrivacy, Vertices: []zmdef.TwoDCartesianVertexStruct{
