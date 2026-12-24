@@ -6231,35 +6231,35 @@
       "identifier": "TestOpenTransportsCountsATakenRetryPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 197
+      "line": 213
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsGivesUpOnATakenPair",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 85
+      "line": 88
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsKeepsAConfiguredPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 119
+      "line": 122
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsLeavesAnExcludedBlock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 172
+      "line": 188
     },
     {
       "package": "bridge",
       "identifier": "TestOpenTransportsRetriesATakenPair",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/tcp_listen_internal_test.go",
-      "line": 62
+      "line": 63
     },
     {
       "package": "bridge",

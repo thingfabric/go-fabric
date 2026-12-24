@@ -27,7 +27,7 @@ AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
 CHANGELOG.md	517db46db807	0
-CLA.md	b91ffc6ce9ed	0
+CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
 Makefile	1dd8a8941605	0
@@ -659,7 +659,7 @@ bridge/switch_positions_wire_test.go	06acc5ee3881	0
 bridge/table.go	ee0162611d62	0
 bridge/tcp_inbound_bound_test.go	91f2d7604fa5	0
 bridge/tcp_listen.go	684cd1ab7c9a	0
-bridge/tcp_listen_internal_test.go	19b7f15a159c	0
+bridge/tcp_listen_internal_test.go	d8c5c907ffea	0
 bridge/temp_topology_test.go	6f587b33ab14	0
 bridge/testdata/application-wire-fixtures.json	7f3d1fe5be79	0
 bridge/testdata/colorcontrol-wire-fixtures.json	1010879ac975	0
@@ -5328,7 +5328,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	3a2411a006fe	0
 node/window_salt_internal_test.go	52f4b92216e1	0
 node/wiring_internal_test.go	e45a7156ccc9	0
-notes/parity/by_design.md	7043a6566f9f	0
+notes/parity/by_design.md	d123d2e55696	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
