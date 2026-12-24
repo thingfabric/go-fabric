@@ -76,6 +76,7 @@ CHANGELOG.md	618166d74838a89a
 CHANGELOG.md	618cb40301ed5738
 CHANGELOG.md	63931822c498257d
 CHANGELOG.md	644cf5be50938b4f
+CHANGELOG.md	6774ce0605ca967d
 CHANGELOG.md	69eb6c89a212a56a
 CHANGELOG.md	6b8467cb2398f11d
 CHANGELOG.md	6b9b62971a5a0210
@@ -1726,6 +1727,7 @@ controller/client/commissioning_window_parity_matterjs_test.go	b35b1c1f4b2f7ad7
 controller/client/commissioning_window_parity_matterjs_test.go	c5d34130824f1125
 controller/client/conformance.go	649e997726d4e81d
 controller/client/conformance_internal_test.go	547654e5624aa26e
+controller/client/delivery.go	566467636c03cef9
 controller/client/endpoint.go	7c8ca1b2abe309f4
 controller/client/endpoint.go	cf3655451097642b
 controller/client/entries_internal_test.go	6ae832a7b66863b2
@@ -1938,14 +1940,15 @@ controller/inventory.go	a96c47b2aaa7a7fb
 controller/link/doc.go	7efbd29616e92ef1
 controller/link/doc.go	9c49ea1dce23b43a
 controller/link/errors.go	14afa82208be9d52
-controller/link/operator.go	e9ae5a65e4fe32bb
+controller/link/evaluate.go	9d970c292f097981
 controller/link/plan.go	0b1868fa2eff4f4b
 controller/link/plan.go	316a83aff5277bb0
 controller/link/plan.go	3340200fee2163a1
 controller/link/plan.go	8469724d4f40c42b
-controller/link/types.go	4346ecc1df396869
 controller/link/types.go	499b2c2159c8ad63
-controller/link/types.go	4bd6995392951b7d
+controller/link/types.go	addcb96754e74159
+controller/link/types.go	b2b0c736117206e2
+controller/link/types.go	cc0f26a2ec743430
 controller/links.go	4ae3b235f36ffb4b
 controller/links.go	8931f4b36c7722cf
 controller/ota_parity_matterjs_test.go	e88a342b21855ea0
@@ -2418,8 +2421,8 @@ docs/guides/limits.md	8fdf1ee7663111ce
 docs/guides/limits.md	aa585320053f4f4e
 docs/guides/limits.md	b5ace60b1569575f
 docs/guides/linking.md	08148bc9bcb649d0
+docs/guides/linking.md	4496a7bc6491b69e
 docs/guides/linking.md	936f835f723b92eb
-docs/guides/linking.md	dba50498e7e8c02b
 docs/guides/migrating-to-the-facade.md	0a022919379a0eac
 docs/guides/migrating-to-the-facade.md	10b0a872b3834760
 docs/guides/migrating-to-the-facade.md	36ea053295abd892
@@ -2880,6 +2883,7 @@ examples/reference-bridge/wiring_test.go	a81fca58496a5251
 examples/reference-bridge/wiring_test.go	c986532bb4c56242
 examples/reference-bridge/wiring_test.go	cd88f532c302151c
 examples/reference-bridge/wiring_test.go	e51c1b895cd0aac2
+examples/reference-controller/README.md	115538b21c747a39
 examples/reference-controller/README.md	1610510b4414782d
 examples/reference-controller/README.md	37094bc4f96496e3
 examples/reference-controller/README.md	3ca9ad5ac199d69b
@@ -2910,6 +2914,8 @@ examples/reference-controller/cli/group.go	3bd8aac70926143f
 examples/reference-controller/cli/group.go	701f809f7c3a1779
 examples/reference-controller/cli/group.go	a6646d97ce08c9c0
 examples/reference-controller/cli/group.go	c3b244d8aebf6359
+examples/reference-controller/cli/links.go	720783c010635e76
+examples/reference-controller/cli/links.go	9d06630f7f13bcb1
 examples/reference-controller/cli/main_test.go	207ca8595f94102c
 examples/reference-controller/cli/ota.go	758d6aaa72bdaea8
 examples/reference-controller/cli/ota.go	ff936c839a5fc91e
