@@ -28,7 +28,7 @@ func (s *readingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts)
 	return s.refSigner.Sign(r, digest, opts)
 }
 
-// TestGenerateNOCSignsWithoutTheLock (ADR 0026 P6): the NOC is signed —
+// TestGenerateNOCSignsWithoutTheLock (ADR 0026 principle 6): the NOC is signed —
 // by a host's signer — and the counter saved with the CA's state lock
 // released, so a signer that reads the CA does not deadlock.
 func TestGenerateNOCSignsWithoutTheLock(t *testing.T) {

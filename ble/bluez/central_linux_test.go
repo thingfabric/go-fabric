@@ -614,7 +614,7 @@ func TestDevicePathAndAddress(t *testing.T) {
 }
 
 // TestCloseWaitsForTheSignalLoop pins the central as the owner of its
-// signal loop (ADR 0026 P5): Close returns after the loop did, a second
+// signal loop (ADR 0026 principle 5): Close returns after the loop did, a second
 // Close too.
 func TestCloseWaitsForTheSignalLoop(t *testing.T) {
 	c, err := newCentral(t.Context(), newFakeBus(), testAdapter)

@@ -76,7 +76,7 @@ func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fak
 // removal that waits (a fail-safe armed) when Stop begins, and whose wait
 // ends after the bridge stopped — between br.Stop, which stopped the
 // window's timer, and the end of the node's lifetime — opens no window and
-// leaves no timer armed on the stopped node's clock (ADR 0026 P5). That is
+// leaves no timer armed on the stopped node's clock (ADR 0026 principle 5). That is
 // FactoryReset's order: RemoveFabric starts the reopen, then the node
 // stops.
 func TestReopenPendingAtStopArmsNoWindow(t *testing.T) {

@@ -26,6 +26,7 @@ import (
 // and webrtc-provider-manager.cpp:516-521, the End in
 // OnDeviceConnected webrtc-provider-manager.cpp:1098-1101);
 // ProviderConfig.MaxSessionsPerFabric is this module's own bound per
+// fabric.
 
 // endOutOfResources is WebRTCEndReasonEnum OutOfResources
 // (parity/schema.json, WebRTCEndReasonEnum id 8).

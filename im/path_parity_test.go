@@ -139,16 +139,16 @@ func TestPathParity_FullWildcard(t *testing.T) {
 	}
 }
 
-// TestPathParity_DedupeByFullKey mirrors
-// matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts:26
-// (case "dedupes by (endpointId, clusterId, attributeId)").
+// TestPathParity_DedupeByFullKey holds the equality a deduplication by path
+// rests on, the subject of matter.js
+// packages/protocol/test/action/request/ReadAttributePathsTest.ts:26 and :33
+// ("dedupes by (endpointId, clusterId, attributeId)" and its counterpart);
+// it does not call [DedupAttributePaths].
 //
 // Invariant: two ConcreteAttributePath values with identical (Endpoint,
 // Cluster, Attribute) fields compare equal. [DedupAttributePaths] and the
 // subscription's pendingDirty map use the path as a map key.
 func TestPathParity_DedupeByFullKey(t *testing.T) {
-	// Mirrors matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts:26
-	// (case "dedupes by (endpointId, clusterId, attributeId)")
 	t.Parallel()
 	a := ConcreteAttributePath{
 		Endpoint: 1, HasEndpoint: true,

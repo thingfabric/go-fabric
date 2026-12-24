@@ -188,7 +188,7 @@ func (f encFn) encode() ([]byte, error) { return f() }
 // TestBdxMessagesParityMatterJS: every BDX message encodes to matter.js's
 // bytes (BdxMessage.encode), and decodes back to what matter.js decodes
 // (BdxMessage.decode) — the zero length of an indefinite *Init dropped as
-// matter.js drops it (BdxInitMessagesSchema.ts:131, :164-166).
+// matter.js drops it (BdxInitMessagesSchema.ts:131, :165-167).
 func TestBdxMessagesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, fx := range loadFixtures(t).Messages {

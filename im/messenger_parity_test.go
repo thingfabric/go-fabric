@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// at effbe2151, its read and subscribe cases (:99, :170, :205, :247, :299).
+// at effbe2151, its read and subscribe cases :99 and :205, and the
+// receiver's side of :170 and :247. The case :299 is not ported (skipped).
 //
 // The matter.js test operates a real InteractionClientMessenger against
 // a mock MessageExchange. Our Go equivalent exercises the same
@@ -268,9 +269,9 @@ func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
 	}
 }
 
-// TestMessengerParity_ReportDataSuppressResponseFlag mirrors
-// InteractionClientMessengerTest.ts:299 (case "does not block report
-// iteration on final status ack and waits on close").
+// TestMessengerParity_ReportDataSuppressResponseFlag stands for
+// InteractionClientMessengerTest.ts:299, which is not ported (case "does not
+// block report iteration on final status ack and waits on close").
 //
 // The case is about the order of the StatusResponse and the close of the
 // exchange, which nothing in this package decides; the encoding of the two

@@ -25,7 +25,7 @@ func (s *readingStore) EraseNode(ctx context.Context, nodeID string) error {
 	return s.MemoryStore.EraseNode(ctx, nodeID)
 }
 
-// TestEraseCallsTheStoreWithoutTheLock (ADR 0026 P6): Erase erases the
+// TestEraseCallsTheStoreWithoutTheLock (ADR 0026 principle 6): Erase erases the
 // host's store with the node's lock released.
 func TestEraseCallsTheStoreWithoutTheLock(t *testing.T) {
 	t.Parallel()

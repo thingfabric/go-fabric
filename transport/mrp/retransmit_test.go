@@ -14,7 +14,7 @@ import (
 // TestBackoffDuration_TransmissionExponent verifies the retransmission
 // interval formula across the transmission/jitter matrix:
 //
-//	interval = base × MARGIN × THRESHOLD^max(0, n-1) × (1 + jitter × JITTER_FACTOR)
+//	interval = base × MARGIN × BASE^max(0, n-1) × (1 + jitter × JITTER_FACTOR)
 //
 // Mirrors matter.js retransmissionIntervalOf, MRP.ts:162-190. The
 // exponent is zero for transmission 0 AND 1 — max(0, n-1), as in chip
@@ -33,7 +33,7 @@ func TestBackoffDuration_TransmissionExponent(t *testing.T) {
 		name         string
 		transmission int
 		rand01       func() float64
-		wantFactor   float64 // THRESHOLD^max(0, n-1)
+		wantFactor   float64 // BASE^max(0, n-1)
 		wantJitter   float64 // 1 + rand01()*JITTER_FACTOR
 	}{
 		{"transmission0_noJitter", 0, always0, 1, 1},

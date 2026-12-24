@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// TestStopLeavesNoTimerArmed pins ADR 0026 P5 for timers: once Stop
+// TestStopLeavesNoTimerArmed pins ADR 0026 principle 5 for timers: once Stop
 // returned, nothing the node started is armed on its clock — the
 // uncommissioned node's own commissioning window (48 h) and the bridge's
 // session-close budget included.

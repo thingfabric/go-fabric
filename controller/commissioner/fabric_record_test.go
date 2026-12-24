@@ -209,7 +209,7 @@ func TestCreateFabricNeverReplacesAStoredFabric(t *testing.T) {
 // TestRotationDoesNotHoldTheObserverLock: while DefaultFabric's rotation
 // waits for the store, OnFabricAdded and its unsubscribe return — the
 // authority's lock is not held across the CA's signer or the store
-// (ADR 0026 P6).
+// (ADR 0026 principle 6).
 func TestRotationDoesNotHoldTheObserverLock(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}

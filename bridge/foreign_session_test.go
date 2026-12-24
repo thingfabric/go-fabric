@@ -978,10 +978,10 @@ func TestForeignSessionRefused(t *testing.T) {
 
 // TestSupersessionAcrossStacks: a subscription follows its subscriber to a
 // newer session of either stack and reports there from then on, keeping its
-// id; the older session stays. A newer session that is gone already takes
-// nothing: the subscription closes. Mirrors matter.js
+// id; the older session stays. Mirrors matter.js
 // packages/node/src/node/server/ServerSubscription.ts:819-834 at effbe2151
-// (#follow, for a session of either role).
+// (#follow, for a session of either role). A newer session that is gone
+// already takes nothing: the subscription closes, which is this module's own.
 func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Parallel()
 	readOwn := func(t *testing.T, r *stackRig) uint8 {
@@ -1683,7 +1683,7 @@ func TestInvokeSessionFacts(t *testing.T) {
 		}
 
 		// A session without a challenge has none: not the one of a session
-		// of the bridge, and a command that signs over it fails.
+		// of the bridge.
 		r.other.unchallenged = true
 		r.request(t, true, im.OpcodeInvokeRequest, invokePayload(t, nil, 0))
 		if c := r.seen.challenge; len(c) != 0 {
@@ -1692,8 +1692,8 @@ func TestInvokeSessionFacts(t *testing.T) {
 	})
 }
 
-// TestCommandOfTheOtherStackMovesNoSession: AddNOC moves the PASE session it
-// came on onto its fabric. A session the node opened is none, and its command
+// TestCommandOfTheOtherStackMovesNoSession: a commissioning command
+// moves the session it came on. A session the node opened is none, and its command
 // moves no session of the bridge that has the id by then.
 func TestCommandOfTheOtherStackMovesNoSession(t *testing.T) {
 	t.Parallel()

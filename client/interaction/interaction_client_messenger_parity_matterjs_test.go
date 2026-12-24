@@ -6,7 +6,7 @@ package interaction_test
 // A port of matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
 // at effbe2151: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
-// trimming of DataVersionFilters is im's TestMessengerParity_*, the chunking of
+// trimming of DataVersionFilters is held by TestEncodeFitting, the chunking of
 // a write TestInteractionClientMessengerWriteChunking. The
 // "abandonSubscription" group (InteractionClientMessengerTest.ts:361-539) has
 // no messenger-level counterpart; what an abandoned subscribe answers is held
@@ -163,7 +163,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
 		// effbe2151): every filter was sent, so the wildcard subscription
 		// primes compactly — an unacknowledged final report status closes it
-		// (ClientInteraction.ts:82-99).
+		// (PeerSubscription.ts:104).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
 		select {
 		case <-res.sub.Done():
@@ -173,8 +173,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 	})
 	t.Run("subscribes attributes with too many dataVersionFilters", func(t *testing.T) {
 		t.Parallel()
-		// The shortening itself is im's
-		// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters;
+		// The shortening itself is held by
+		// TestEncodeFitting;
 		// this case holds allDataVersionFiltersSent false
 		// (InteractionClientMessengerTest.ts:288-289 at effbe2151) through the compact-priming estimate.
 		s := newScripted(t)

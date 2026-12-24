@@ -46,7 +46,7 @@ func (p *readingPresenter) CancelMessage(context.Context, []byte) error {
 	return nil
 }
 
-// TestMessagesPresenterRunsWithoutTheLock (ADR 0026 P6): the presenter
+// TestMessagesPresenterRunsWithoutTheLock (ADR 0026 principle 6): the presenter
 // is host code and runs with the server's lock released, so a presenter
 // that reads the server does not deadlock, and the queue it changed is
 // the one applied.

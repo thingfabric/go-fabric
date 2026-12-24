@@ -29,7 +29,7 @@ func (r *heldResponder) HandleExchange(ctx context.Context, _ bdx.Peer, _ bdx.Me
 }
 
 // TestStopWaitsForTheBDXResponder pins the bridge as the owner of the
-// per-exchange BDX responder goroutine (ADR 0026 P5): Stop cancels it
+// per-exchange BDX responder goroutine (ADR 0026 principle 5): Stop cancels it
 // with the handler context and returns only after it returned.
 func TestStopWaitsForTheBDXResponder(t *testing.T) {
 	t.Parallel()

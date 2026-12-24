@@ -84,7 +84,8 @@ func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" +
 // TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is not
 // delegated) revokes the DAC serial it lists, under the PAI's name; another
 // serial or issuer name is not revoked. The lookup is cached and lives an hour
-// past its last use (DclCertificateService.ts:362-367 at effbe2151).
+// past its last use; matter.js's cache takes the same hour (Hours(1),
+// DclCertificateService.ts:362-367 at effbe2151).
 func TestRevocationPAISignedCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -126,8 +127,9 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 // TestRevocationLookupFailures: an issuer without points (NOT_FOUND) is cached
 // as not revoked (DclCertificateService.ts:1561-1565 at effbe2151); a ledger
 // failure is not revoked and not cached (DclCertificateService.ts:1566-1571);
-// a CRL the server refuses (4xx) is a rejected point, cached; one it fails
-// (5xx) is transient, not cached (DclCertificateService.ts:1642-1647).
+// a CRL the server refuses (4xx; matter.js excepts 408 and 429) is a
+// rejected point, cached; one it fails (5xx) is transient, not cached
+// (DclCertificateService.ts:1642-1647).
 func TestRevocationLookupFailures(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)

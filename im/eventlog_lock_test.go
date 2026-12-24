@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestEventLog_PersistRunsWithoutTheLock (ADR 0026 P6): the counter
+// TestEventLog_PersistRunsWithoutTheLock (ADR 0026 principle 6): the counter
 // ceiling is persisted — the host's store — with the log's lock released,
 // so a persist that reads the log does not deadlock; and under concurrent
 // Appends no number is handed out before a ceiling covering it was

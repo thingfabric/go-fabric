@@ -25,7 +25,7 @@ func (w *countingWall) Now() time.Time {
 	return w.System.Now()
 }
 
-// TestSettleMeasuresOnTheInjectedWallClock (ADR 0026 P4): the quiet check
+// TestSettleMeasuresOnTheInjectedWallClock (ADR 0026 principle 4): the quiet check
 // reads the wall clock the site was given (Options.Wall), not one it
 // builds itself.
 func TestSettleMeasuresOnTheInjectedWallClock(t *testing.T) {

@@ -13,10 +13,10 @@ import (
 
 // TestGenerateNOCValidatesTheCATList mirrors matter.js
 // CaseAuthenticatedTag.validateNocTagList (datatype/CaseAuthenticatedTag.ts:96-105
-// at effbe2151: at most three tags, identifier values unique) and the
-// constructor's version rule (:32-33: version 0 refused), which
+// at effbe2151: at most three tags, identifier values unique), which
 // kinds/DistinguishedName.ts:491 (distinguishedNameToAsn1) applies when
-// the NOC subject becomes ASN.1.
+// the NOC subject becomes ASN.1, and the constructor's version rule
+// (CaseAuthenticatedTag.ts:32-33: version 0 refused).
 // A NOC the device would refuse at AddNOC (InvalidNOC) is never signed.
 func TestGenerateNOCValidatesTheCATList(t *testing.T) {
 	t.Parallel()

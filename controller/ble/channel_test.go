@@ -460,7 +460,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 	}
 }
 
-// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 principle 5): a Close
 // whose ctx is already done releases the channel all the same — its life
 // ended, the manager, the BTP session and the GATT connection closed, as
 // the peripheral's C2 unsubscribe and the central's disconnect show —
@@ -530,7 +530,7 @@ func (r *disconnectRecorder) Disconnect() error {
 	return r.Connection.Disconnect()
 }
 
-// TestCloseReleasesBeforeItWaitsForAHandler (#739, ADR 0026 P5): Close
+// TestCloseReleasesBeforeItWaitsForAHandler (#739, ADR 0026 principle 5): Close
 // with a live ctx releases the channel — the BTP session closed, which
 // unsubscribes C2, the GATT connection dropped, Closed fired — before it
 // waits for a handler of the exchange manager that blocks in host code;

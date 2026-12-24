@@ -31,7 +31,7 @@ func (s *slowGroupStore) UpsertGroupTableEntry(ctx context.Context, e store.Grou
 	return s.memStore.UpsertGroupTableEntry(ctx, e)
 }
 
-// TestGroupsStoreWriteWithoutTheLock (ADR 0026 P6): a group table write
+// TestGroupsStoreWriteWithoutTheLock (ADR 0026 principle 6): a group table write
 // reaches the store with the manager's state lock released — the store
 // itself may read the manager, and the CASE identity lookup (IPKKeys)
 // does not wait for the disk — while the write still lands in the cache

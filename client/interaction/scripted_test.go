@@ -302,9 +302,9 @@ func attrStatus(path im.ConcreteAttributePath, status contract.Status) func(e *t
 }
 
 // TestReadTwoChunks: the ReadRequest's shape (TlvReadRequest: the paths,
-// fabric-filtered, the revision), a report in two chunks with a list
+// fabric-filtered), a report in two chunks with a list
 // that ends the first and is continued by a null ListIndex in the second,
-// the Success after the first chunk and after the last
+// the Success after the first chunk and a StatusResponse after the last
 // (InteractionMessenger.ts:1038-1075).
 func TestReadTwoChunks(t *testing.T) {
 	t.Parallel()

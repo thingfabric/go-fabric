@@ -149,7 +149,11 @@ func TestDiagnosticsTables(t *testing.T) {
 	}
 }
 
-// DirectThreadNetworkDiagnosticsProvider.cpp:104-145: the role as chip maps otDeviceRole.
+// DirectThreadNetworkDiagnosticsProvider.cpp:104-145 maps otDeviceRole to the
+// role. The cases of a child differ in what they read: connectedhomeip takes
+// the link mode of its own stack and Reed from otThreadIsRouterEligible; here
+// the mode comes from the node's diagnostic response, an FTD child is Reed,
+// and so is a child without a mode.
 func TestDiagnosticsRoutingRole(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -178,8 +182,9 @@ func TestDiagnosticsRoutingRole(t *testing.T) {
 }
 
 // DirectThreadNetworkDiagnosticsProvider.cpp:65-92: without a configured dataset the nullable attributes are
-// null; a border router that does not answer reads so too, and Refresh
-// returns its error.
+// null (eleven of the eighteen are read here); with a border router that
+// does not answer RoutingRole and RouteTable are read, and Refresh returns
+// its error.
 func TestDiagnosticsUnconfigured(t *testing.T) {
 	t.Parallel()
 	br := newFake()
