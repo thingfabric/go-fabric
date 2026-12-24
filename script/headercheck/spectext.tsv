@@ -1138,7 +1138,7 @@ cluster/camera/provider_gone_test.go	a41c812ee1ad	0
 cluster/camera/provider_peer.go	ae92e6805e07	0
 cluster/camera/provider_peer_a3_test.go	7fdb8428caa2	0
 cluster/camera/provider_peer_test.go	d89f048833e5	0
-cluster/camera/provider_rules_test.go	f8311a1bdb79	0
+cluster/camera/provider_rules_test.go	d9e9b5e01d2c	0
 cluster/camera/publish_test.go	7d3bc1895bf9	0
 cluster/camera/push_commit_test.go	5b2ac181bda6	0
 cluster/camera/push_reference_test.go	99b13fa725da	0
@@ -1855,7 +1855,7 @@ cluster/lock/schedules_table_test.go	aac5a9d8c66f	0
 cluster/lock/store_check_test.go	2304970a4e83	0
 cluster/lock/users.go	c5c782fc7b5b	0
 cluster/lock/wire_gate_test.go	f5571cd70c7e	0
-cluster/matter_negative_write_parity_test.go	d97e68f1e2aa	0
+cluster/matter_negative_write_parity_test.go	1260792305da	0
 cluster/measurement/boolean_state_server_parity_matterjs_test.go	b2ba3d48b857	0
 cluster/measurement/booleanstate_held.go	870fd3830948	0
 cluster/measurement/booleanstate_held_test.go	010ffd09fc51	0
@@ -2617,7 +2617,7 @@ cluster/specserver/unlisted_command_test.go	f82c4b228c31	0
 cluster/specserver/validate_named_test.go	c382607c056e	0
 cluster/specserver/validated_elements_parity_matterjs_test.go	6d2d8037e493	0
 cluster/specserver/value_patcher_parity_matterjs_test.go	b22cdcaa3c47	0
-cluster/specserver/value_validator_parity_matterjs_test.go	6c2a0080e984	0
+cluster/specserver/value_validator_parity_matterjs_test.go	9d7efddf54ef	0
 cluster/specserver/vocabseam.go	df13783024e8	0
 cluster/specserver/wire_gate_test.go	85616d115644	0
 cluster/specserver/wrapper.go	c17540fe3619	0
@@ -2665,7 +2665,7 @@ cluster/thermo/measured_temperature_parity_matterjs_test.go	bb93db11b474	0
 cluster/thermo/must_server_internal_test.go	e71fda5bb1b2	0
 cluster/thermo/must_server_test.go	e71fda5bb1b2	0
 cluster/thermo/origin_test.go	561f6419bad0	0
-cluster/thermo/preset_helpers_parity_matterjs_test.go	bfa83274b5c8	0
+cluster/thermo/preset_helpers_parity_matterjs_test.go	54e322b37360	0
 cluster/thermo/preset_sink_reread_test.go	fee04998112b	0
 cluster/thermo/presets.go	d0cc12a8c608	0
 cluster/thermo/presets_atomic_write_parity_matterjs_test.go	da5944cbba19	0
@@ -2676,7 +2676,7 @@ cluster/thermo/presets_resave_test.go	3aaa19331f8c	0
 cluster/thermo/quiesce_test.go	c534154d80e2	0
 cluster/thermo/repeat_test.go	ffa6aead2149	0
 cluster/thermo/running_mode_parity_matterjs_test.go	feec505dacf4	0
-cluster/thermo/schedule_helpers_parity_matterjs_test.go	098893788444	0
+cluster/thermo/schedule_helpers_parity_matterjs_test.go	021b924ba924	0
 cluster/thermo/schedules.go	03302d89c437	0
 cluster/thermo/schedules_atomic_write_parity_matterjs_test.go	df04a855dbb1	0
 cluster/thermo/schedules_chip_test.go	a386c5066b6e	0
@@ -5575,7 +5575,7 @@ script/headercheck/chip.tsv	0278479bc0cb	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	9a7244d548e7	0
+script/headercheck/decided.tsv	591f0d931d7e	0
 script/headercheck/exempt.tsv	2e9c373a57f5	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
