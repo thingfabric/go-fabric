@@ -62,7 +62,8 @@ func TestSuggestionExpiresOnTheTimer(t *testing.T) {
 
 // TestSuggestionTakesEffectLater pins the timer this server arms for a
 // suggestion whose EffectiveTime lies ahead, which the reference delegate
-// leaves to the next command: it is listed, not current, and becomes
+// leaves to the next re-evaluation, a command's or an expiry's: it is listed,
+// not current, and becomes
 // current — and followed — when its time comes.
 func TestSuggestionTakesEffectLater(t *testing.T) {
 	t.Parallel()
@@ -128,8 +129,8 @@ func TestAddRemovesExpiredSuggestionsAfterTheFullCheck(t *testing.T) {
 // modulo 256 and skipping the ids held — matter.js
 // ThermostatServer.ts:2505-2513 at effbe2151 (#nextSuggestionUniqueId) —
 // on the ids this server issued itself: ThermostatSuggestionsTest.ts's
-// "wraps after 255 and skips values in use" starts from stored entries,
-// which the server does not hold (see the register entry).
+// "wraps after 255 and skips values in use" starts from stored entries (its
+// port is in thermostat_suggestions_parity_matterjs_test.go).
 func TestSuggestionUniqueIDs(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()

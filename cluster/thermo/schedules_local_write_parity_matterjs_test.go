@@ -33,9 +33,9 @@
 // the stored schedules", "refuses to remove the active schedule" (the
 // replace clears it) and "refuses to remove a schedule the application
 // marked built-in" are not ported; schedules_host_test.go holds the Go
-// behaviour. Planned: "keeps the generated handle across a
-// restart" — the Go server keeps the schedules in memory or behind the
-// host's SchedulePort; persisting them is a unit of its own.
+// behaviour. "keeps the generated handle across a restart" is not ported
+// either: the Go server keeps the schedules in memory or behind the host's
+// SchedulePort and stores none.
 package thermo_test
 
 import (

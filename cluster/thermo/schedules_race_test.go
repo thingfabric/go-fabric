@@ -37,8 +37,8 @@ func (d *droppingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleS
 func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.T) {
 	t.Parallel()
 	port := &droppingSchedulePort{keep: []tdef.ScheduleStruct{builtInSchedule(2)}}
-	// Schedule 1 is not built in: the host may drop it (a built-in
-	// schedule cannot be removed, ThermostatServer.ts:3037-3043 at effbe2151).
+	// Schedule 1 is not built in; the host's replace may drop a built-in one
+	// as well (BD-Thermostat-HostSchedules).
 	dropped := builtInSchedule(1)
 	dropped.BuiltIn = spec.ValueOf(false)
 	cfg := mschConfig(withSchedules(dropped, builtInSchedule(2)))

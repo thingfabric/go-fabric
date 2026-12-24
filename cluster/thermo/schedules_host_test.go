@@ -22,7 +22,8 @@ import (
 // TestSchedulesFromTheDevice: the device's schedules — configured or
 // stored by SetSchedules — are the host's authoritative replace
 // (BD-Thermostat-HostSchedules): held to matter.js's content rules
-// (ThermostatServer.ts:2666-2976 at effbe2151) and normalised — a null
+// (#validateScheduleWriteRequest and #validateScheduleTransitions,
+// ThermostatServer.ts:2666-2975 at effbe2151) and normalised — a null
 // handle gets one, a null BuiltIn takes the stored schedule's or false
 // (:3001-3022) — while matter.js's lifecycle rules of a Matter write do
 // not apply: a handle the device never issued is a new schedule, a

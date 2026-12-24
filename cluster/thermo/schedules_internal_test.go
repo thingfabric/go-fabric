@@ -61,7 +61,7 @@ func TestScheduleHelpersInternal(t *testing.T) {
 		out[0].Transitions[0].SystemMode == in[0].Transitions[0].SystemMode ||
 		out[0].Transitions[0].CoolingSetpoint == in[0].Transitions[0].CoolingSetpoint ||
 		out[0].Transitions[0].HeatingSetpoint == in[0].Transitions[0].HeatingSetpoint {
-		t.Fatal("cloneSchedules shares a pointer with its input")
+		t.Fatal("deepcopy.Each shares a pointer with its input")
 	}
 	if !schedulesTLVEqual(in, out) {
 		t.Fatal("the clone does not encode alike")

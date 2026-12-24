@@ -10,16 +10,15 @@
 // refuses it in thermo.NewThermostat with thermo.ErrSchedules. A local write is
 // SetSchedules, a remote one the write of a fabrictest pair.
 //
-// Not ported here: js-runtime-only: "serves schedules a
-// behavior type supplies as its own default", "leaves the schedules a
-// behavior type supplies untouched" (a behavior type's defaults) and
-// "seeds from configuration, not from schedules a device stored before
-// the accessor existed" (a migration of matter.js's state field). Planned:
-// "starts with stored schedules that no longer meet the configured
-// limits" and "starts with more stored schedules and transitions than the
-// limits allow and raises the limits" — the Go server keeps the schedules
-// in memory or behind the host's SchedulePort; persisting them is a unit
-// of its own.
+// Not ported here: "serves schedules a behavior type supplies as its own
+// default" and "leaves the schedules a behavior type supplies untouched"
+// (a Go server has no behavior type's defaults), "seeds from configuration,
+// not from schedules a device stored before the accessor existed" (an older
+// state field of matter.js), "starts with stored schedules that no longer
+// meet the configured limits" and "starts with more stored schedules and
+// transitions than the limits allow and raises the limits" (the Go server
+// keeps the schedules in memory or behind the host's SchedulePort and
+// stores none).
 package thermo_test
 
 import (
@@ -33,7 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// startupRefusal is SchedulesConfigurationTest.ts:30-43: the reason
+// startupRefusal is startupRefusals, SchedulesConfigurationTest.ts:29-42: the reason
 // thermo.NewThermostat refuses cfg, "" when it accepts it.
 func startupRefusal(t *testing.T, cfg thermo.ThermostatConfig) string {
 	t.Helper()
