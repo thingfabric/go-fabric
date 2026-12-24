@@ -389,7 +389,7 @@ connectedhomeip	src/lib/core/TLVReader.h	2020-2023 Project CHIP Authors; 2013-20
 connectedhomeip	src/lib/core/TLVWriter.cpp	2020-2021 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/lib/dnssd/Advertiser.h	2020 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp	2020-2022 Project CHIP Authors
-connectedhomeip	src/lib/dnssd/TxtFields.cpp	2021 Project CHIP Authors
+connectedhomeip	src/lib/dnssd/TxtFields.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/wire/QName.cpp	2020 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/wire/records/Txt.h	2020 Project CHIP Authors
 connectedhomeip	src/lib/support/TestGroupData.h	2022 Project CHIP Authors

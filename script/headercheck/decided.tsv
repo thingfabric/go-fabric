@@ -12,6 +12,7 @@ bridge/subscribe_dispatch_test.go	notice	connectedhomeip	read against src/app/Re
 bridge/subscription_resume_e2e_test.go	names a test	matter.js	read against packages/node/test/behavior/system/subscriptions/SubscriptionsServerTest.ts:29-96 at effbe2151: the test file named holds none of these cases
 bridge/write_report_test.go	notice	connectedhomeip	read against src/python_testing/TC_IDM_2_3.py:179-207 and TC_IDM_1_5.py:107-195 at 043d5633: tests of this module's own report marking on its own fakes, no code of the source
 client/discovery/browse.go	notice	matter.js	read against packages/protocol/src/mdns/CommissionableMdnsScanner.ts:99-102, 361-364, 409-418 at effbe2151: one expression in common, the browse and its bound have no counterpart
+client/discovery/characterization_queries_test.go	notice	matter.js	read against packages/general/src/net/dns-sd/DnssdSolicitor.ts:20-185 at effbe2151: cases on this module's own fake network and packets, no case and no code of the source
 client/discovery/doc.go	notice	matter.js	read against packages/general/src/net/dns-sd/DnssdNames.ts:151-314 at effbe2151: a package comment without code
 client/discovery/omap.go	notice	matter.js	read against packages/general/src/net/dns-sd/DnssdNames.ts:151-314 at effbe2151: a wrapper over internal/ordered
 client/discovery/operational.go	wording:d6aca82ba27e73b4	the txt records sii sai and sat are	client/discovery/operational.go:95: no better knowledge of the peer

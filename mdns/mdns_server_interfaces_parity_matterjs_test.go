@@ -207,8 +207,8 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 	})
 }
 
-// The describe "announcing the services whose records replace records that
-// get a goodbye", MdnsServerTest.ts:3440-3502. In matter.js's first case the
+// The two cases of MdnsServerTest.ts:3440-3502, which announce a service
+// whose records take the place of withdrawn ones. In matter.js's first case the
 // host name moves with a MAC; here the host name stays the Service's
 // (BD-Matter-MdnsFollowsAdvertisedAddresses), so that case changes a host
 // address. In the second case nothing is replaced.

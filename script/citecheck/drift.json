@@ -256,7 +256,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 328,
+    "line": 327,
     "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -266,7 +266,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 500,
+    "line": 497,
     "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "effbe2151",
@@ -330,7 +330,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 480,
+    "line": 479,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -852,7 +852,7 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 160,
+    "line": 159,
     "citation": "OtaTest.ts:2039-2074",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "queuedUpdates",
@@ -861,7 +861,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 253,
+    "line": 252,
     "citation": "SoftwareUpdateManager.ts:1510-1523",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "forceUpdate",
@@ -920,7 +920,7 @@
   },
   {
     "file": "groups/groupcast_test.go",
-    "line": 428,
+    "line": 429,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -960,7 +960,7 @@
   },
   {
     "file": "groups/reception_replay_test.go",
-    "line": 237,
+    "line": 236,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",

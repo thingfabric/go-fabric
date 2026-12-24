@@ -175,7 +175,7 @@ controller/attestation/attestationcertificateprofile_parity_matterjs_test.go	mat
 controller/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	order
 controller/attestation/cdsigners.go	matter.js	packages/protocol/src/certificate/CdSigners.ts	order
 controller/attestation/cdsigners_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CdSignersTest.ts	order
-controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies
+controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies, order
 controller/attestation/chipvectors_test.go	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	order
 controller/attestation/deviceattestationvalidatorchipcd_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorChipCdTest.ts	order
 controller/attestation/nocsrvalidator_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/NocsrValidatorTest.ts	order
