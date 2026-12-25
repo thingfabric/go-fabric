@@ -12153,7 +12153,7 @@
     },
     {
       "path": "packages/types/test/tlv/TlvStringTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "tlv:TestCodecParity_UTF8String_ASCII",
         "tlv:TestCodecParity_UTF8String_UTF8Encoded",
@@ -12169,10 +12169,8 @@
         "cluster/spec:TestTlvBoundsParityMatterJS",
         "cluster/spec:TestDecodeStringInBoundsTheLengthBeforeIS1",
         "tlv:TestTlvStringLengthFieldInBytesParityMatterJS",
-        "cluster/spec:TestTlvStringBoundsInBytesParityMatterJS"
-      ],
-      "missing": [
-        "throws an error if a character string contains Information Separator 1 (0x1F)"
+        "cluster/spec:TestTlvStringBoundsInBytesParityMatterJS",
+        "cluster/spec:TestEncodeWrittenRefusesAStringWithAnIS1ParityMatterJS"
       ],
       "left": [
         {
@@ -12186,7 +12184,7 @@
           "reason": "TlvSchema.validate of an untyped JavaScript value; a Go value has its static type, and a wire element of the wrong type is refused by the typed decoders (cluster/spec DecodeBool, DecodeUintIn, DecodeStringIn)"
         }
       ],
-      "reason": "Strings and byte strings encoded, decoded and measured, the IS1 truncation of a character string (and none of a byte string), the length bound against the raw length, and the 4..6 bounds on cluster/spec DecodeStringIn / DecodeBytesIn. Missing: the encoder writes an IS1 inside a character string matter.js's validate refuses (findings register). Pin lift b25ed960: the length field and the bounds count UTF-8 bytes (#4995): the encoder chose the width by bytes already; the bounds and RawLength moved.",
+      "reason": "Strings and byte strings encoded, decoded and measured, the IS1 truncation of a character string (and none of a byte string), the length bound against the raw length, and the 4..6 bounds on cluster/spec DecodeStringIn / DecodeBytesIn. An IS1 in a character string is refused in a written value (cluster/spec EncodeWritten); the encoder itself, and with it a command's fields, still writes it (findings register). Pin lift b25ed960: the length field and the bounds count UTF-8 bytes (#4995): the encoder chose the width by bytes already; the bounds and RawLength moved.",
       "snapshotSha": "8427cef413ef020969ae798d4415e05a3066ed12"
     },
     {

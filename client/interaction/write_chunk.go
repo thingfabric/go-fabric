@@ -211,7 +211,7 @@ func (c *writeChunker) write(w im.AttributeWrite) error {
 	}
 	replaceAll := func(count int) im.AttributeWrite {
 		r := w
-		r.Value = im.AttributeValue{Value: rawNode(spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: entries[:count]})}
+		r.Value = im.AttributeValue{Value: spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: entries[:count]}}
 		return r
 	}
 	count := 0
@@ -226,7 +226,7 @@ func (c *writeChunker) write(w im.AttributeWrite) error {
 	for _, e := range entries[count:] {
 		a := w
 		a.Path.HasListIndex, a.Path.ListAppend = true, true
-		a.Value = im.AttributeValue{Value: rawNode(e)}
+		a.Value = im.AttributeValue{Value: e}
 		if err := c.add(a); err != nil {
 			return err
 		}

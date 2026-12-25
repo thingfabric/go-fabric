@@ -4,8 +4,10 @@
 package interaction_test
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"testing"
 
@@ -111,5 +113,33 @@ func TestWriteFabricScopedListParityMatterJS(t *testing.T) {
 	_, payload, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(0, acldef.ClusterID, acldef.AttrAcl), Value: acl}}, interaction.WriteOptions{})
 	if got := hex.EncodeToString(payload); got != want {
 		t.Errorf("sent %s\nwant %s", got, want)
+	}
+}
+
+// TestWriteRefusesWhatWouldGoOutCut: a write with a character string that holds
+// U+001F is refused before anything of it is sent, the timed request and the
+// writes before it included: a node read cut, whole or as an entry of a list
+// that goes in chunks, and a typed string behind a write that is fine.
+func TestWriteRefusesWhatWouldGoOutCut(t *testing.T) {
+	t.Parallel()
+	cut, err := spec.ReadElement(tlv.NewDecoder([]byte("\x0C\x05ab\x1Fcd")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := attrPath(1, bindingdef.ClusterID, bindingdef.AttrBinding)
+	for name, value := range map[string]spec.Encodable{
+		"a string": spec.ValueOf("ab\x1Fcd"),
+		"raw":      interaction.Raw(cut),
+		"raw list": interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: []spec.Node{cut}}),
+	} {
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: path, Value: spec.ValueOf(uint8(1))}, {Path: path, Value: value}}, interaction.WriteOptions{})
+		if !errors.Is(err, im.ErrUnencodableValue) {
+			t.Errorf("%s: %v, want ErrUnencodableValue", name, err)
+		}
+		if n := len(s.conn.destinations()); n != 0 {
+			t.Errorf("%s: %d messages sent, want none", name, n)
+		}
 	}
 }

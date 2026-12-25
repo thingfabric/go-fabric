@@ -414,7 +414,13 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 //
 // A value whose EncodeTLV writes no element, or more than one, is
 // [im.ErrUnencodableValue] and nothing is written, so a write never sends
-// an AttributeDataIB without its value.
+// an AttributeDataIB without its value. So is a [List] with such an entry, which
+// the error names, and a character string that holds U+001F (IS1), which the
+// device would end there, or that was read cut at one. matter.js's string
+// schema refuses that character in validate
+// (packages/types/src/tlv/TlvString.ts:88-91 at effbe2151), which its command
+// builder and its legacy attribute client run; its Write() request builder
+// encodes without validating (BD-Matter-ClientWriteRefusesIS1).
 func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 	n, err := onlyElement(v)
 	if err != nil {
@@ -424,8 +430,18 @@ func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 	return nil
 }
 
-// onlyElement is the one element v writes.
+// onlyElement is the one element v writes, for a write: no string in it is cut
+// ([wholeStrings]), and every entry of a [List] is one element too.
 func onlyElement(v Encodable) (Node, error) {
+	if n, ok := v.(Node); ok {
+		// Its encoding no longer tells that a string was cut.
+		if err := wholeStrings(n); err != nil {
+			return Node{}, err
+		}
+	}
+	if err := checkEntries(v); err != nil {
+		return Node{}, err
+	}
 	enc := tlv.NewEncoder()
 	v.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()
@@ -443,7 +459,37 @@ func onlyElement(v Encodable) (Node, error) {
 	if _, next := dec.Next(); next == nil {
 		return Node{}, errors.New("spec: more than one element")
 	}
-	return n, nil
+	return n, wholeStrings(n)
+}
+
+// wholeStrings is an error when the decoder cut a character string of n at its
+// first IS1.
+func wholeStrings(n Node) error {
+	if n.El.RawLength != 0 {
+		return errors.New("spec: a character string holds U+001F (IS1), which ends it")
+	}
+	for _, c := range n.Children {
+		if err := wholeStrings(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkEntries is the error of the first entry of v that does not write one
+// element, when v is a [List] or a [Nullable] of one.
+func checkEntries(v any) error {
+	if n, ok := v.(nullable); ok {
+		held, null := n.nullValue()
+		if null {
+			return nil
+		}
+		return checkEntries(held)
+	}
+	if l, ok := v.(interface{ checkEntries() error }); ok {
+		return l.checkEntries()
+	}
+	return nil
 }
 
 // DropWrittenFabricIndex is n, a value a client wrote to a fabric-scoped
@@ -664,6 +710,17 @@ func (l List[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 		v.EncodeTLV(enc, tlv.AnonymousTag())
 	}
 	_ = enc.EndContainer()
+}
+
+// checkEntries is the error of the first entry that does not write one element,
+// which the list's encoding would leave out or take for two.
+func (l List[T]) checkEntries() error {
+	for i, v := range l {
+		if _, err := onlyElement(v); err != nil {
+			return fmt.Errorf("entry %d: %w", i, err)
+		}
+	}
+	return nil
 }
 
 // Put encodes one value.
