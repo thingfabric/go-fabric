@@ -100,8 +100,8 @@ func caseIDM11() goCertCase {
 
 // caseIDM13 mirrors TC-IDM-1.3: a batched Invoke Request with two unique
 // paths, each answered with Success (in how many messages is not checked);
-// the steps that need the TH to
-// answer wrongly on purpose need chip's FaultInjection cluster. The case
+// the steps in which the TH
+// answers with injected faults need chip's FaultInjection cluster. The case
 // declares the controller capability batch-invoke (TC-IDM-1.3.test.ts:130) beside its PICS:
 // matter.js skips it for a controller that cannot batch. The Go controller
 // can (client.Node.InvokeBatch), and step 1 is that batch.

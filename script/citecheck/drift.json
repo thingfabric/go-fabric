@@ -148,7 +148,7 @@
   },
   {
     "file": "bridge/interaction_protocol_parity_matterjs_test.go",
-    "line": 198,
+    "line": 199,
     "citation": "InteractionProtocolTest.ts:2242-2254",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
     "at": "effbe2151",
@@ -273,6 +273,15 @@
     "identifier": "CloseSession",
     "nearest": 806,
     "occurrences": 1
+  },
+  {
+    "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
+    "line": 21,
+    "citation": "ClientInteractionInvokeTest.ts:151",
+    "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
+    "identifier": "DelayReportData",
+    "nearest": 788,
+    "occurrences": 5
   },
   {
     "file": "client/interaction/invoke.go",
@@ -434,7 +443,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 956,
+    "line": 957,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "effbe2151",
@@ -504,7 +513,7 @@
   },
   {
     "file": "cluster/core/ota_provider_test.go",
-    "line": 361,
+    "line": 360,
     "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "at": "effbe2151",
@@ -619,7 +628,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 352,
+    "line": 354,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -629,7 +638,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 366,
+    "line": 368,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -1089,7 +1098,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 836,
+    "line": 838,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

@@ -15,10 +15,12 @@ package interaction_test
 // request's and the session's abort signal.
 //
 // Not ported: "does not synthesize NO_COMMAND_RESPONSE for an unanswered
-// wildcard command (no concrete path)", "passes a stray CommandStatusIB up
-// to the caller (spec submits all status entries)", "sends DelayReportData
-// in its own message" and "refuses a request with DelayReportData before
-// anything is sent" (ClientInteractionInvokeTest.ts:151, :186, :823, :835).
+// wildcard command (no concrete path)" (ClientInteractionInvokeTest.ts:151),
+// "passes a stray CommandStatusIB up to the caller (spec submits all status
+// entries)" (ClientInteractionInvokeTest.ts:186), "sends DelayReportData in
+// its own message" (ClientInteractionInvokeTest.ts:823) and "refuses a
+// request with DelayReportData before anything is sent"
+// (ClientInteractionInvokeTest.ts:835).
 
 import (
 	"context"

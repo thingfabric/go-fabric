@@ -252,7 +252,7 @@ func f() {
 const (
 	citecheckConstructRatchet    = 0
 	citecheckNamesNothingInCode  = 5728
-	citecheckNamesNothingInTests = 3263
+	citecheckNamesNothingInTests = 3237
 	citecheckNamesNothingInDocs  = 767
 )
 
