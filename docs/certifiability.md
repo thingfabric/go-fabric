@@ -1077,7 +1077,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
 | TC-CNET-4.23 | passes | run 50886669957 (2026-12-21); the two runs before it failed on the light and on the control alike, because the leg commissioned before the case did, and the leg now leaves the commissioning to the case. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
-| TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
+| TC-CNET-4.25, 4.26, 4.27, 4.28, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
 | TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 
 The leg is not a required check; the release gate includes it. Until the

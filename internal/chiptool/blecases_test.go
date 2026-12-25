@@ -81,8 +81,6 @@ const (
 // leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
 // the Ethernet one, F02, do not apply to a Wi-Fi node), except
-// TC_CNET_4_28.py, which needs the per-device credentials 4.25 to 4.27 and
-// 4.29 skip themselves for, and
 // TC_CNET_4_11_provisional.py, a (c) harness row of docs/certifiability.md
 // that the leg does not run: it moves the DUT between two access points on
 // distinct networks and has the TH re-associate its own Wi-Fi with them
@@ -117,6 +115,7 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.25", script: "TC_CNET_4_25.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.26", script: "TC_CNET_4_26.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.27", script: "TC_CNET_4_27.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
+	{id: "TC-CNET-4.28", script: "TC_CNET_4_28.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.29", script: "TC_CNET_4_29.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 }
 
