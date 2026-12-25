@@ -10,13 +10,17 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
+
 ### Fixed
 
 - `controller/dcl`: the signer of a revocation list is held to the certificate rules of its role, as in matter.js. A signer that a PAA or a PAI delegated is accepted without basic constraints, which it may omit; its list was ignored, and a certificate it revoked passed attestation. A PAI that signs its own list, or that delegated the signer, has to meet the PAI profile (path length 0, `keyCertSign` and `cRLSign`, both extensions critical); a list under a PAI that does not is ignored.
 - `client/interaction`: a PASE session takes a subscription, as in matter.js; `Subscribe` refused it with `ErrUncommissioned`, which is left for an unsecured session. The peer address of a PASE session (`Provider.PeerAddress`) has no fabric and is the same for every one, so `ReplaceSubscriptions` and `CloseSubscriptions` on one reach the subscriptions of the others in the registry. `fabrictest`'s and `bridge/bridgetest`'s PASE sessions subscribe too.
 - `clock/clocktest`: `Fake.Next` names the deadline as `Now` will read it, also after `StepWall`. After a step forward `fabrictest`'s `Site.Run` and `Site.Eventually` no longer moved the clock, and a wait on a timer did not end.
 - `cluster/lock`: the lockout after too many wrong codes is measured on the monotonic clock, as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock forward ended it early. Nothing changes with the default clock.
-- `secure/operational`: session ids run from 1 to 0xFFFF, as in matter.js; 0xFFFF was never handed out. `SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534).
+- `secure/operational`: session ids run from 1 to 0xFFFF, as in matter.js; 0xFFFF was never handed out.
 - `cluster/core`: a write of Acl, Extension or GroupKeyMap by the node itself (`MatterWrite` with `contract.InternalSubject()`) is the list of all fabrics, as in matter.js. Each entry stays on the fabric its FabricIndex names, and a fabric the list leaves out loses its entries. Acl put every entry on the fabric of the first one, so a host that read the list, appended to it and wrote it back moved the entries of one fabric to another; Extension and GroupKeyMap refused the node. The list is stored for all fabrics or for none, and no AccessControl change event is emitted. The Acl limit of entries per fabric does not hold for the node. **Migration:** a host that wrote the Acl of one fabric this way writes the list of all of them, or adds an entry with `AccessControl.EnsureEntry`; a write with a context that has no subject stays refused.
 
 ## [0.47.0] — 2026-12-24

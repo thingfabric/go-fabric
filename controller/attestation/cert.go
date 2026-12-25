@@ -37,12 +37,13 @@ func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, 
 // "ECDSA-P256" key algorithm (kinds/CertificateSignature.ts:55-57).
 func P256Key(c *x509.Certificate) (*ecdsa.PublicKey, error) { return attestcert.P256Key(c) }
 
-// VerifySignedBy is Certificate.verifySignature with an ECDSA P-256 signer
-// (kinds/CertificateSignature.ts:101-120): the certificate's
-// ecdsa-with-SHA256 signature over its TBS DER verifies with key.
+// VerifySignedBy reports whether the certificate's ecdsa-with-SHA256
+// signature over its TBS DER verifies with key. Mirrors matter.js
+// verifyCertificateSignature for an ECDSA P-256 signer
+// (kinds/CertificateSignature.ts:101-120 at effbe2151).
 func VerifySignedBy(c *x509.Certificate, key *ecdsa.PublicKey) error {
 	if c.SignatureAlgorithm != x509.ECDSAWithSHA256 {
-		return fmt.Errorf("attestation: signature algorithm %v is not ecdsa-with-SHA256", c.SignatureAlgorithm)
+		return fmt.Errorf("attestation: signed with %v, want ecdsa-with-SHA256", c.SignatureAlgorithm)
 	}
 	digest := sha256.Sum256(c.RawTBSCertificate)
 	if !ecdsa.VerifyASN1(key, digest[:], c.Signature) {

@@ -65,6 +65,13 @@ func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 		dac := certificatesParse(t, certificatesDER(t, certificatesNukiDAC), true)
 		certificatesID(t, "vendorId", dac.VendorID, 0x135d)
 		certificatesID(t, "productId", dac.ProductID, 0x00a1)
+
+		vid, pid, err := MatterIDs(dac.X509)
+		if err != nil {
+			t.Fatal(err)
+		}
+		certificatesID(t, "MatterIDs vendorId", vid, 0x135d)
+		certificatesID(t, "MatterIDs productId", pid, 0x00a1)
 	})
 	t.Run("parses fallback VendorID from a PAI commonName", func(t *testing.T) {
 		pai := certificatesParse(t, certificatesDER(t, certificatesNukiPAI), true)
