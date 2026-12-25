@@ -242,15 +242,6 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 			t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
 		}
 		dv := results[0].DataVersion
-		// contract.DataVersionTracker starts at a uniformly random uint32,
-		// 0 included (contract/dataversion.go), and the priming source
-		// compares every version a result has, 0 and 1 included. The check
-		// below asks for more than suppression needs: it fails on a start at
-		// 0 or 1, 2 of 2^32.
-		if dv <= 1 {
-			t.Fatalf("precondition: AccessControl DataVersion = %d, want > 1", dv)
-		}
-
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}

@@ -8,6 +8,7 @@ package bridge
 // Lives in package bridge for unexported-symbol access.
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"testing"
@@ -53,41 +54,47 @@ func TestPrimingReport_EmptyRequest_EmptyReport(t *testing.T) {
 }
 
 // TestPrimingReport_SortOrder checks the order of a wildcard's attribute
-// reports: ascending by (endpoint, cluster, attribute), this module's own
-// order ([primingSource]) — matter.js sorts nothing in a read. The context
-// here names no subject, which may read nothing, so the report it compares
-// is empty.
+// reports: ascending by (endpoint, cluster), this module's own order
+// ([primingSource]) — matter.js sorts nothing in a read — and within a cluster
+// as [im.CompareAttributeIDs] has them.
 func TestPrimingReport_SortOrder(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
+		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
 		dispatcher := b.Dispatcher()
 		if dispatcher == nil {
 			t.Fatal("Start left no dispatcher")
 		}
-
-		// Wildcard read across all endpoints + clusters — let the real
-		// dispatcher populate whatever the no-device topology exposes and
-		// verify the sort invariant holds regardless of count.
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{
 				{HasEndpoint: false, HasCluster: false, HasAttribute: false},
 			},
 		}
-		report, matched := b.primingReport(context.Background(), dispatcher, req)
+		// A PASE subscriber: the PASE auth mode, not fabric 0, grants.
+		report, matched := b.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, req)
 		if matched != len(report.Reports) {
 			t.Errorf("primingReport: matched = %d, want %d (len(report.Reports), no event paths requested)", matched, len(report.Reports))
 		}
-		for i := 1; i < len(report.Reports); i++ {
-			prev, curr := report.Reports[i-1].Path, report.Reports[i].Path
-			less := prev.Endpoint < curr.Endpoint ||
-				(prev.Endpoint == curr.Endpoint && prev.Cluster < curr.Cluster) ||
-				(prev.Endpoint == curr.Endpoint && prev.Cluster == curr.Cluster && prev.Attribute <= curr.Attribute)
-			if !less {
-				t.Errorf("sort violation at index %d: [%d] ep=%d cl=0x%04X attr=0x%04X > [%d] ep=%d cl=0x%04X attr=0x%04X",
-					i, i-1, prev.Endpoint, prev.Cluster, prev.Attribute,
-					i, curr.Endpoint, curr.Cluster, curr.Attribute)
+		endpoints, clusters := map[datatype.EndpointNumber]bool{}, map[datatype.ClusterID]bool{}
+		for i := range report.Reports {
+			curr := report.Reports[i].Path
+			endpoints[curr.Endpoint], clusters[curr.Cluster] = true, true
+			if i == 0 {
+				continue
 			}
+			prev := report.Reports[i-1].Path
+			order := cmp.Or(cmp.Compare(prev.Endpoint, curr.Endpoint), cmp.Compare(prev.Cluster, curr.Cluster))
+			if order == 0 {
+				order = im.CompareAttributeIDs(curr.Cluster, prev.Attribute, curr.Attribute)
+			}
+			if order >= 0 {
+				t.Errorf("sort violation at index %d: [%d] ep=%d cl=0x%04X attr=0x%04X, then ep=%d cl=0x%04X attr=0x%04X",
+					i, i-1, prev.Endpoint, prev.Cluster, prev.Attribute,
+					curr.Endpoint, curr.Cluster, curr.Attribute)
+			}
+		}
+		if len(endpoints) < 3 || len(clusters) < 3 {
+			t.Errorf("%d reports of %d endpoints and %d clusters: too few to show an order", len(report.Reports), len(endpoints), len(clusters))
 		}
 	})
 }

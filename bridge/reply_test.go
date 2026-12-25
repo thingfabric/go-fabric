@@ -12,6 +12,7 @@ package bridge
 // loopbackSrc) are available because they share the same package.
 
 import (
+	"bytes"
 	"errors"
 	"log/slog"
 	"math"
@@ -847,10 +848,13 @@ func encodeFabricList(t *testing.T, fabrics []opcredsdef.FabricDescriptorStruct)
 	return b
 }
 
-// TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil
-// encodes a descriptor whose VidVerificationStatement (tag 0x06) is nil and
-// scans the TLV output for the byte 0x26. It does not show that the field is
-// left out: the scan does not see a statement (below).
+// vidStatementHeader is what a one-byte-length octet string under the context
+// tag 0x06 starts with: a VidVerificationStatement.
+var vidStatementHeader = []byte{0x30, 0x06}
+
+// TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil: a
+// descriptor whose VidVerificationStatement (tag 0x06) is nil has no field of
+// that tag.
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *testing.T) {
 	t.Parallel()
 	fabrics := []opcredsdef.FabricDescriptorStruct{
@@ -864,17 +868,14 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *te
 		},
 	}
 	raw := encodeFabricList(t, fabrics)
-	// 0x26 is the control byte of a context-tagged 4-byte unsigned integer,
-	// which no field of this list is written as. The statement is an octet
-	// string and would start with 0x30 0x06: this scan does not see it.
-	if slices.Contains(raw, 0x26) {
-		t.Error("control byte 0x26 present in TLV of a descriptor without a VidVerificationStatement")
+	if bytes.Contains(raw, vidStatementHeader) {
+		t.Errorf("a VidVerificationStatement in the TLV of a descriptor without one: %x", raw)
 	}
 }
 
 // TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet
-// verifies that the payload of a non-nil VidVerificationStatement (tag 0x06)
-// is in the TLV output, by its first byte; the tag is not checked.
+// verifies that a non-nil VidVerificationStatement is in the TLV output under
+// tag 0x06, whole.
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *testing.T) {
 	t.Parallel()
 	stmt := make([]byte, 10)
@@ -891,10 +892,8 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *te
 		},
 	}
 	raw := encodeFabricList(t, fabrics)
-	// Verify byte 0xAB appears (the payload content).
-	found := slices.Contains(raw, 0xAB)
-	if !found {
-		t.Error("VidVerificationStatement payload byte 0xAB not found in TLV")
+	if want := slices.Concat(vidStatementHeader, []byte{byte(len(stmt))}, stmt); !bytes.Contains(raw, want) {
+		t.Errorf("no VidVerificationStatement %x in %x", want, raw)
 	}
 }
 
