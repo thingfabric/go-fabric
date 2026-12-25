@@ -6,14 +6,6 @@
 // "authorization of lock operations" — WrongCodeEntryLimit,
 // UserCodeTemporaryDisableTime and the attempt count, on
 // setUpScheduledLock (doorlockserver_harness_test.go).
-//
-// "measures the lockout on the monotonic clock"
-// (DoorLockServerTest.ts:1457-1471 at effbe2151) is not ported: it steps
-// MockTime's wall clock alone and expects the lockout to hold. The server
-// compares Clock.Now readings, which clock.System carries with a monotonic
-// part — the matter.js behaviour in production — while clocktest.Fake's Now
-// follows a wall-clock step (Fake.StepWall), so the lockout would end early
-// on it.
 
 package lock_test
 
@@ -93,6 +85,22 @@ func TestDoorLockServerWrongCodeLockoutParity(t *testing.T) {
 		}
 		if got := f.alarmsSoFar(); !equalAlarms(got, wrongCodeOnce) {
 			t.Errorf("alarms %v, want %v", got, wrongCodeOnce)
+		}
+	})
+
+	t.Run("measures the lockout on the monotonic clock", func(t *testing.T) {
+		// MockTime.stepWallClock is Fake.StepWall; the site's clock is the
+		// case's own, so nothing steps it back.
+		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
+		f.site.Fake().StepWall(time.Minute)
+		f.enterLockout()
+		f.site.Fake().StepWall(20 * time.Second)
+		if err := f.unlockScheduled(); err == nil {
+			t.Fatal("unlock during the lockout was granted after a step of the wall clock")
+		}
+		f.advance(10 * time.Second)
+		if err := f.unlockScheduled(); err != nil {
+			t.Fatalf("unlock after the lockout: %v", err)
 		}
 	})
 

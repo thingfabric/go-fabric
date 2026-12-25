@@ -15,8 +15,8 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | status | files |
 | --- | ---: |
-| ported | 191 |
-| partial | 157 |
+| ported | 192 |
+| partial | 156 |
 | planned | 2 |
 | excluded | 302 |
 | total | 652 |
@@ -80,7 +80,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 | [node/test/behaviors/concentration-measurement](#nodetestbehaviorsconcentration-measurement) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behaviors/descriptor](#nodetestbehaviorsdescriptor) | 2 | 1 | 1 | 0 | 0 |
 | [node/test/behaviors/dishwasher-mode](#nodetestbehaviorsdishwasher-mode) | 1 | 1 | 0 | 0 | 0 |
-| [node/test/behaviors/door-lock](#nodetestbehaviorsdoor-lock) | 1 | 0 | 1 | 0 | 0 |
+| [node/test/behaviors/door-lock](#nodetestbehaviorsdoor-lock) | 1 | 1 | 0 | 0 | 0 |
 | [node/test/behaviors/energy-evse-mode](#nodetestbehaviorsenergy-evse-mode) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behaviors/fan-control](#nodetestbehaviorsfan-control) | 1 | 1 | 0 | 0 | 0 |
 | [node/test/behaviors/fixed-label](#nodetestbehaviorsfixed-label) | 1 | 1 | 0 | 0 | 0 |
@@ -675,7 +675,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | file | lines | status | Go tests or class | note |
 | --- | ---: | --- | --- | --- |
-| DoorLockServerTest.ts | 2037 | partial | `cluster/lock:TestDoorLockServerParity`<br>`cluster/lock:TestDoorLockServerScheduleRestrictedAccessParity`<br>`cluster/lock:TestDoorLockServerWeekDayWindowBoundsParity`<br>`cluster/lock:TestDoorLockServerAutoRelockParity`<br>`cluster/lock:TestDoorLockServerAutoRelockLargestTimeParity`<br>`cluster/lock:TestDoorLockServerExpiringUserTimeoutParity`<br>`cluster/lock:TestDoorLockServerAuthorizationParity`<br>`cluster/lock:TestDoorLockServerWrongCodeLockoutParity`<br>`cluster/lock:TestDoorLockServerOperatingModeParity`<br>`cluster/lock:TestDoorLockServerLockHardwareParity`<br>`cluster/lock:TestDoorLockServerLockOperationEventsParity`<br>`cluster/lock:TestDoorLockServerLockUserChangeParity`<br>`cluster/lock:TestDoorLockServerFaceCredentialParity` | 70 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe("DoorLockServer") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Missing, M4: findings entry "clock.Clock has no monotonic reading": the monotonic-lockout case steps MockTime's wall clock apart from its timers; the server compares Clock.Now readings, monotonic under clock.System, and clocktest.Fake's Now follows StepWall, so the lockout would end early on it. Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: "refuses to store a user type Matter does not define" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, "does not define the enum value 99", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted. Missing: “measures the lockout on the monotonic clock”. |
+| DoorLockServerTest.ts | 2037 | ported | `cluster/lock:TestDoorLockServerParity`<br>`cluster/lock:TestDoorLockServerScheduleRestrictedAccessParity`<br>`cluster/lock:TestDoorLockServerWeekDayWindowBoundsParity`<br>`cluster/lock:TestDoorLockServerAutoRelockParity`<br>`cluster/lock:TestDoorLockServerAutoRelockLargestTimeParity`<br>`cluster/lock:TestDoorLockServerExpiringUserTimeoutParity`<br>`cluster/lock:TestDoorLockServerAuthorizationParity`<br>`cluster/lock:TestDoorLockServerWrongCodeLockoutParity`<br>`cluster/lock:TestDoorLockServerOperatingModeParity`<br>`cluster/lock:TestDoorLockServerLockHardwareParity`<br>`cluster/lock:TestDoorLockServerLockOperationEventsParity`<br>`cluster/lock:TestDoorLockServerLockUserChangeParity`<br>`cluster/lock:TestDoorLockServerFaceCredentialParity` | 71 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe("DoorLockServer") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: "refuses to store a user type Matter does not define" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, "does not define the enum value 99", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted. |
 
 ## node/test/behaviors/energy-evse-mode
 

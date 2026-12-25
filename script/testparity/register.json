@@ -3988,7 +3988,7 @@
     },
     {
       "path": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/lock:TestDoorLockServerParity",
         "cluster/lock:TestDoorLockServerScheduleRestrictedAccessParity",
@@ -4004,10 +4004,7 @@
         "cluster/lock:TestDoorLockServerLockUserChangeParity",
         "cluster/lock:TestDoorLockServerFaceCredentialParity"
       ],
-      "missing": [
-        "measures the lockout on the monotonic clock"
-      ],
-      "reason": "70 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the monotonic-lockout case steps MockTime's wall clock apart from its timers; the server compares Clock.Now readings, monotonic under clock.System, and clocktest.Fake's Now follows StepWall, so the lockout would end early on it. Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
+      "reason": "71 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
       "snapshotSha": "978448f0403d2851b727a867901fe956f70a8d64"
     },
     {
