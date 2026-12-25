@@ -312,7 +312,7 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 			t.Errorf("reports = %q", got)
 		}
 	})
-	// matter.js's server is told of each attribute and ignores the others
+	// matterjs-server is told of each attribute and ignores the others
 	// ("ignores other attributes of the provider and the same attribute id
 	// of another cluster"); the service here reads CurrentSessions at a
 	// batch end and is told of none.
