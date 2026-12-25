@@ -18,6 +18,10 @@ pseudo-version of `main`.
 - `node`, `cluster/core`: `Limits.SupportedFabrics` and `core.OpcredsConfig.SupportedFabrics` below 5 are refused, by `Config.Validate` and `core.NewOperationalCredentials`, which refuses 255 too: the attribute's constraint is 5 to 254 (Core §11.18.5). **Migration:** a host that set 1 to 4 sets 5, or leaves the field at 0 for the default.
 - `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
 
+### Added
+
+- `cluster/boolcfg`: `Config.Events` selects the optional SensorFault event without the FaultEvents feature ("FAULTEV, O").
+
 ### Fixed
 
 - `cluster/core`: the operational time and `UpTime` of GeneralDiagnostics count on the monotonic clock (`Clock.Monotonic`), as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock backward lost operational time and held `UpTime`. Nothing changes with the default clock.

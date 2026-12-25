@@ -2432,7 +2432,12 @@ SupportedSensitivityLevels clamp, the DefaultSensitivityLevel and
 CurrentSensitivityLevel caps, SuppressAlarm refused without the
 VisualAlarm or AudibleAlarm feature, and EnableDisableAlarm / SuppressAlarm
 as chip handles them. A `Delegate` refusal answers the status it names, else
-FAILURE (`BD-chip-HostRefusal-NamedStatus`). The
+FAILURE (`BD-chip-HostRefusal-NamedStatus`). The SensorFault event goes out
+when it is selected, by FAULTEV or by `Config.Events` ("FAULTEV, O"), as every
+event of a server here; chip has no selection of events and emits it at every
+call (`BooleanStateConfigurationCluster.cpp:306-308`). `Server.State` keeps the
+fault also where the SensorFault attribute is not served, where chip's member
+stays as it was (`:310-318`); nothing on the wire shows that. The
 chip-tool family BOOLCFG passes (#45). Retire when matter.js's server gains
 these rules; then re-derive from it.
 

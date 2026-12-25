@@ -421,8 +421,8 @@ func TestDeviceSideAlarms(t *testing.T) {
 // TestSensorFault: the event on every call and the attribute with it, as in
 // chip (GenerateSensorFault, BooleanStateConfigurationCluster.cpp:302-319).
 // chip emits whatever the selection is and stores the fault only when the
-// attribute is served; here the event needs its place in the selection and
-// the state records the fault in any case.
+// attribute is served; here the event needs its place in the selection, by
+// FAULTEV or by Config.Events, and the state records the fault in any case.
 func TestSensorFault(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
@@ -444,16 +444,27 @@ func TestSensorFault(t *testing.T) {
 	if len(em2.take()) != 0 || quiet.State().SensorFault != def.SensorFaultGeneralFault {
 		t.Error("FAULTEV off")
 	}
+	// The event is optional without FAULTEV ("FAULTEV, O").
+	chosen, em3 := newServer(t, boolcfg.Config{Features: def.FeatureVisual, Events: []datatype.EventID{def.EventSensorFault}})
+	if !slices.Contains(chosen.MatterDescribe().Events, def.EventSensorFault) {
+		t.Errorf("events %v, want SensorFault among them", chosen.MatterDescribe().Events)
+	}
+	chosen.SetSensorFault(context.Background(), def.SensorFaultGeneralFault)
+	if evs := em3.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
+		t.Errorf("SensorFault selected without FAULTEV: events %+v", evs)
+	}
 }
 
 // TestConfigRefusals covers the configurations the model refuses.
 func TestConfigRefusals(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]boolcfg.Config{
-		"unknown alarm mode":      {Features: def.FeatureVisual, AlarmsSupported: 4},
-		"enabled not supported":   {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeAudible},
-		"audible without AUD":     {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeAudible},
-		"SPRS without VIS or AUD": {Features: def.FeatureAlarmSuppress},
+		"unknown alarm mode":                    {Features: def.FeatureVisual, AlarmsSupported: 4},
+		"enabled not supported":                 {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeAudible},
+		"audible without AUD":                   {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeAudible},
+		"SPRS without VIS or AUD":               {Features: def.FeatureAlarmSuppress},
+		"an unknown event":                      {Events: []datatype.EventID{0x7F}},
+		"AlarmsStateChanged without VIS or AUD": {Events: []datatype.EventID{def.EventAlarmsStateChanged}},
 	} {
 		if _, err := boolcfg.New(cfg); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 			t.Errorf("%s: %v", name, err)
