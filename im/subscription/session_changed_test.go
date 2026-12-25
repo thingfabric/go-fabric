@@ -12,27 +12,38 @@ import (
 )
 
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
-// when a subscription is added on it and again when CloseSession closes it,
-// until it is stopped (matter.js SessionManager subscriptionsChanged,
+// when a subscription is added on it and when one is closed on it, until it is
+// stopped (matter.js SessionManager subscriptionsChanged,
 // SessionManager.ts:315-325 at effbe2151; observed in
-// SessionsBehavior.ts:55, :76-95). matter.js stays silent for a session that
-// is closing (session.isClosing, SessionManager.ts:317-319); here the hook
-// fires for that too.
+// SessionsBehavior.ts:55, :76-95), and says nothing for the session's own
+// close: matter.js stays silent for a session that is closing
+// (session.isClosing, SessionManager.ts:317-319).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{})
 	var seen []uint16
 	stop := m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
-	sub, err := m.Subscribe(SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
-		AttributePaths: []im.ConcreteAttributePath{{}},
-	})
-	if err != nil {
+	subscribe := func() *Subscription {
+		t.Helper()
+		sub, err := m.Subscribe(SubscribeArgs{
+			FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
+			AttributePaths: []im.ConcreteAttributePath{{}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sub
+	}
+	first, second := subscribe(), subscribe()
+	if err := m.Close(first.ID); err != nil {
 		t.Fatal(err)
 	}
-	m.CloseSession(sub.CurrentSessionID())
-	if want := []uint16{5, 5}; !slices.Equal(seen, want) {
-		t.Fatalf("hook saw %v, want %v (added, closed)", seen, want)
+	if want := []uint16{5, 5, 5}; !slices.Equal(seen, want) {
+		t.Fatalf("hook saw %v, want %v (two added, one closed)", seen, want)
+	}
+	m.CloseSession(second.CurrentSessionID())
+	if !second.IsClosed() || len(seen) != 3 {
+		t.Fatalf("hook saw %v after the session closed (subscription closed: %v), want nothing more", seen, second.IsClosed())
 	}
 	stop()
 	if _, err := m.Subscribe(SubscribeArgs{
@@ -41,7 +52,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) != 2 {
+	if len(seen) != 3 {
 		t.Errorf("a detached hook fired: %v", seen)
 	}
 }

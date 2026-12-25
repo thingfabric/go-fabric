@@ -185,11 +185,12 @@ func (m *Manager) eventSourceOf() EventSource {
 
 // OnSessionSubscriptionsChanged registers fn, called after a
 // session's set of subscriptions changed — a subscription added on it, or
-// one closed on it by any close path — with the session's id, outside the
+// one closed on it, except by the close of the session itself
+// ([Manager.CloseSession]) — with the session's id, outside the
 // manager's lock; stop ends that. matter.js's SessionManager raises
-// subscriptionsChanged for both
-// (packages/protocol/src/session/SessionManager.ts:315-325 at
-// effbe2151), which SessionsBehavior observes
+// subscriptionsChanged for both and stays silent for a closing session
+// (packages/protocol/src/session/SessionManager.ts:315-325, :317-319 and
+// :327-330, at effbe2151), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
 // :76-95).
 func (m *Manager) OnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) (stop func()) {
@@ -240,11 +241,16 @@ type State interface {
 // ([State.Ended]).
 func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 	for _, sub := range victims {
-		sub.close()
-		if sub.State != nil {
-			sub.State.Ended(sub, terminated)
-		}
+		endSubscription(sub, terminated)
 		m.tellSessionChanged(sub.sessionID)
+	}
+}
+
+// endSubscription ends a victim without telling its session's listeners.
+func endSubscription(sub *Subscription, terminated bool) {
+	sub.close()
+	if sub.State != nil {
+		sub.State.Ended(sub, terminated)
 	}
 }
 
@@ -570,7 +576,8 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 // terminated: a session that went away (peer close, idle reap, shutdown)
 // says nothing about whether the peer still wants them, so a persisted
 // record survives (matter.js SubscriptionsServer keeps a cancelled but
-// not terminated subscription).
+// not terminated subscription). The [Manager.OnSessionSubscriptionsChanged]
+// listeners are not told: the session ends with them, and its own close says so.
 func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 	m.closeSession(sessionID, false)
 }
@@ -631,8 +638,9 @@ func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
 }
 
 func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
-	victims := m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID })
-	m.finishClose(victims, terminated)
+	for _, sub := range m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID }) {
+		endSubscription(sub, terminated)
+	}
 }
 
 // ClosePeer terminates every subscription owned by the (fabric, peer)

@@ -99,6 +99,7 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 	}
 	e.mu.Unlock()
 	if closedMeanwhile {
+		last = e.recounted(last)
 		e.reachClosed(last)
 		e.emit("session_closed", last, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 	}
@@ -112,6 +113,20 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 	}
 	_, err := n.sec.sessions.Get(id)
 	return err == nil
+}
+
+// recounted is info with the subscriptions its session has now: none once it
+// closed, whose subscriptions end before the close is reported
+// ([thingfabric.dev/go-fabric/im/subscription.Manager.CloseSession], which
+// reports no change of its own).
+// matter.js converts the closed session at that moment too, after its
+// subscriptions left it (SessionsBehavior.ts:73, NodeSession.ts:489-506).
+func (e *sessionEvents) recounted(info SessionInfo) SessionInfo {
+	if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
+		ids := n.subscriptionIDs()[info.ID]
+		info.Subscriptions, info.SubscriptionIDs = len(ids), ids
+	}
+	return info
 }
 
 // closed reports an announced session's close with its last state
@@ -130,6 +145,7 @@ func (e *sessionEvents) closed(id datatype.SessionID) {
 	if !ok {
 		return
 	}
+	info = e.recounted(info)
 	e.reachClosed(info)
 	e.emit("session_closed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 }
@@ -145,9 +161,8 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 	}
 	if now, live := e.info(id); live {
 		info = now
-	} else if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
-		ids := n.subscriptionIDs()[id]
-		info.Subscriptions, info.SubscriptionIDs = len(ids), ids
+	} else {
+		info = e.recounted(info)
 	}
 	e.mu.Lock()
 	if _, still := e.known[id]; still {

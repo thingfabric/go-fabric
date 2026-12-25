@@ -140,7 +140,8 @@ type Observers struct {
 	// sessions/SessionsBehavior.ts:58-65, declared at :130, at effbe2151).
 	OnSessionOpened func(ctx context.Context, session SessionInfo)
 	// OnSessionClosed runs after a session OnSessionOpened reported closed,
-	// with its last state. Mirrors SessionsBehavior's `closed` event
+	// with its last state and no subscription: what it had ended with it,
+	// which OnSubscriptionsChanged does not report. Mirrors SessionsBehavior's `closed` event
 	// (SessionsBehavior.ts:67-74, :131 at effbe2151).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
@@ -151,7 +152,8 @@ type Observers struct {
 	OnSessionClosed func(ctx context.Context, session SessionInfo)
 	// OnSubscriptionsChanged runs after a subscription was added to or
 	// closed on a session OnSessionOpened reported, with the session and
-	// its new Subscriptions count. Mirrors SessionsBehavior's
+	// its new Subscriptions count, except when the session itself closes
+	// (OnSessionClosed). Mirrors SessionsBehavior's
 	// `subscriptionsChanged` event (SessionsBehavior.ts:76-95, :132 at effbe2151).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the

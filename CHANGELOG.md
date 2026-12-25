@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Changed
 
 - `controller/client`: a registered ICD that misses its Check-In is `WaitingForDeviceDiscovery`, as in matter.js, until the next session with it; it stayed `Reconnecting`. `Node.ConnectionState`, `ConnectionStateChanged` and the diagnostics that count waiting nodes show it.
+- `im/subscription`, `node`: the close of a session reports no change of its subscriptions, as in matter.js: `subscription.Manager.OnSessionSubscriptionsChanged` and `node.Observers.OnSubscriptionsChanged` no longer run for it. `Observers.OnSessionClosed` follows with a count of 0. **Migration:** a host that updated its view of a session in `OnSubscriptionsChanged` alone takes the end from `OnSessionClosed`.
 - `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
 
 ### Fixed
