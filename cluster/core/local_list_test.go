@@ -355,7 +355,8 @@ func TestLocalListWritePastTheFabricsLimit(t *testing.T) {
 
 // TestLocalListWriteStoreFails: when the store refuses the second fabric's
 // list, the first fabric gets back what it held, also when the context ended;
-// one the store does not take back keeps the written list, and is reported.
+// one the store does not take back keeps the written list, and is reported. The
+// version moves whenever a list was stored, also one that was put back.
 func TestLocalListWriteStoreFails(t *testing.T) {
 	t.Parallel()
 	refusal := errors.New("the store refuses")
@@ -396,8 +397,11 @@ func TestLocalListWriteStoreFails(t *testing.T) {
 				t.Errorf("second store refused: changed %v, err %v; want FAILURE", changed, err)
 			}
 			l.mustHold(t, "second store refused", a, b)
-			if told != 0 || l.srv.MatterDataVersion() != version {
-				t.Errorf("writes that changed nothing: %d reports, version %d (was %d)", told, l.srv.MatterDataVersion(), version)
+			if told != 0 {
+				t.Errorf("%d reports of writes that changed nothing", told)
+			}
+			if l.srv.MatterDataVersion() == version {
+				t.Error("the version stayed though the first fabric's list was stored and put back")
 			}
 
 			st.writes = 0

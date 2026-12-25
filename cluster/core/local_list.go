@@ -104,14 +104,16 @@ func localChanges[E any](attr string, parts []localPart[E], held func(datatype.F
 // whose list could not be put back either keeps the new one: it is in standing
 // and named by the error. Without an error every change stands.
 //
-// The three lists have one rule for the version and the report: they follow
-// standing. A write that leaves every list as it was moves no version, though a
-// read of Acl or GroupKeyMap, which takes no lock of the server, may have met a
-// list before it was put back.
+// The three lists have one rule: the version moves when stored is true, the
+// report follows standing. stored reports that a list was stored, be it put
+// back since: a read that takes no lock of the server may have met it, and a
+// peer that has it asks for changes by the version it read with it
+// (DataVersionFilter), so that version must not be the one the former lists
+// are served under.
 //
 // The lists are put back also when ctx has ended, which may be why the store
 // refused.
-func storeLocalChanges[E any](ctx context.Context, attr string, changes []localChange[E], put func(ctx context.Context, fabric datatype.FabricIndex, entries []E) error) (standing []localChange[E], err error) {
+func storeLocalChanges[E any](ctx context.Context, attr string, changes []localChange[E], put func(ctx context.Context, fabric datatype.FabricIndex, entries []E) error) (standing []localChange[E], stored bool, err error) {
 	for i, c := range changes {
 		err := put(ctx, c.fabric, c.next)
 		if err == nil {
@@ -124,7 +126,7 @@ func storeLocalChanges[E any](ctx context.Context, attr string, changes []localC
 				failure = errors.Join(failure, fmt.Errorf("fabric %d keeps the written list, its former one could not be put back: %w", done.fabric, err))
 			}
 		}
-		return standing, spec.Errorf(contract.StatusFailure, "core: %s write by the node: %w", attr, storeFailure(failure))
+		return standing, i > 0, spec.Errorf(contract.StatusFailure, "core: %s write by the node: %w", attr, storeFailure(failure))
 	}
-	return changes, nil
+	return changes, len(changes) > 0, nil
 }

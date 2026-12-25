@@ -48,21 +48,21 @@ func (a *AccessControl) writeLocalACL(ctx context.Context, value any) ([]datatyp
 	for fabric, part := range byFabric {
 		byFabric[fabric] = stageACL(part, fabric)
 	}
-	return a.writeLocal(ctx, acldef.AttrAcl, func() (changed bool, err error) {
+	return a.writeLocal(ctx, acldef.AttrAcl, func() (stored, changed bool, err error) {
 		parts, err := localParts(ctx, a.store, attr, byFabric)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		held := func(f datatype.FabricIndex) ([]store.ACLEntry, error) { return a.store.ListACL(ctx, f) }
 		changes, err := localChanges(attr, parts, held, sameACLGrant)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
-		standing, err := storeLocalChanges(ctx, attr, changes, a.store.ReplaceACL)
+		standing, stored, err := storeLocalChanges(ctx, attr, changes, a.store.ReplaceACL)
 		for _, c := range standing {
 			a.markACLHeld(c.fabric, len(c.next) > 0)
 		}
-		return len(standing) > 0, err
+		return stored, len(standing) > 0, err
 	})
 }
 
@@ -84,19 +84,19 @@ func (a *AccessControl) writeLocalExtension(ctx context.Context, value any) ([]d
 		}
 		byFabric[fabric] = stageExtension(byFabric[fabric], fabric)
 	}
-	return a.writeLocal(ctx, acldef.AttrExtension, func() (changed bool, err error) {
+	return a.writeLocal(ctx, acldef.AttrExtension, func() (stored, changed bool, err error) {
 		parts, err := localParts(ctx, a.store, attr, byFabric)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		held := func(f datatype.FabricIndex) ([]acldef.AccessControlExtensionStruct, error) {
 			return a.heldExtension(ctx, f)
 		}
 		changes, err := localChanges(attr, parts, held, sameExtension)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
-		standing, err := storeLocalChanges(ctx, attr, changes, a.persistExtension)
+		standing, stored, err := storeLocalChanges(ctx, attr, changes, a.persistExtension)
 		// Reads serve the entries from memory, which follows the store: a
 		// list that was put back was never seen.
 		a.mu.Lock()
@@ -104,20 +104,21 @@ func (a *AccessControl) writeLocalExtension(ctx context.Context, value any) ([]d
 			a.fabric(c.fabric).extension = c.next
 		}
 		a.mu.Unlock()
-		return len(standing) > 0, err
+		return stored, len(standing) > 0, err
 	})
 }
 
-// writeLocal runs commit under writeMu. commit answers whether a list it
-// stored stands; the version moves then alone ([storeLocalChanges]). The change
+// writeLocal runs commit under writeMu. commit answers whether it stored a
+// list, which moves the version ([storeLocalChanges]), and whether one it
+// stored stands, which is a change. The change
 // is reported once the lock is released, as no bridge reports a write that no
 // request made.
-func (a *AccessControl) writeLocal(ctx context.Context, attrID datatype.AttributeID, commit func() (changed bool, err error)) ([]datatype.AttributeID, error) {
+func (a *AccessControl) writeLocal(ctx context.Context, attrID datatype.AttributeID, commit func() (stored, changed bool, err error)) ([]datatype.AttributeID, error) {
 	changed, err := func() (bool, error) {
 		a.writeMu.Lock()
 		defer a.writeMu.Unlock()
-		changed, err := commit()
-		if changed {
+		stored, changed, err := commit()
+		if stored {
 			a.dataVersion.Bump()
 		}
 		return changed, err
