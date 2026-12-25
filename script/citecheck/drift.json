@@ -275,24 +275,6 @@
     "occurrences": 1
   },
   {
-    "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
-    "line": 18,
-    "citation": "ClientInteractionInvokeTest.ts:151",
-    "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
-    "identifier": "CommandStatusIB",
-    "nearest": 186,
-    "occurrences": 1
-  },
-  {
-    "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
-    "line": 20,
-    "citation": "ClientInteractionInvokeTest.ts:186",
-    "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
-    "identifier": "DelayReportData",
-    "nearest": 788,
-    "occurrences": 5
-  },
-  {
     "file": "client/interaction/invoke.go",
     "line": 159,
     "citation": "InteractionMessenger.ts:1293-1320",

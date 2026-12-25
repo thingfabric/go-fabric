@@ -24795,7 +24795,7 @@
       "identifier": "TestCertificatesGetPublicKeyFromCsr",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/attestation/csr_parity_matterjs_test.go",
-      "line": 99
+      "line": 100
     },
     {
       "package": "controller/attestation",
@@ -34168,7 +34168,7 @@
       "identifier": "TestDeviceTypeConformanceNodeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_node_parity_matterjs_test.go",
-      "line": 130
+      "line": 129
     },
     {
       "package": "endpoint",
