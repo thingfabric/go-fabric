@@ -107,10 +107,9 @@ func TestProvenanceRequiredCI(t *testing.T) {
 // TestProvenanceVerdict runs release-provenance.sh against a scratch
 // repository (a tag on a commit that origin/main contains) with a stub gh
 // that answers each API path with the text the script's --jq would
-// produce. The jq expressions themselves are proven against the real API
-// (fix notes, tags v0.22.1 and v0.22.2); this holds what the script makes
-// of the answers: a pending non-required job does not block, and an
-// answer that is no count fails closed.
+// produce. The jq expressions themselves are not run here; this holds what
+// the script makes of the answers: a pending non-required job does not
+// block, and an answer that is no count fails closed.
 func TestProvenanceVerdict(t *testing.T) {
 	t.Parallel()
 	bash := lookBash(t)
@@ -141,8 +140,8 @@ func TestProvenanceVerdict(t *testing.T) {
 		}
 		return strings.Join(lines, "\n") + "\n"
 	}
-	// Jobs of a ci run the protection does not require (none in ci.yml
-	// today; the names are the fixture's own).
+	// Jobs of a ci run the protection does not require; the names are the
+	// fixture's own.
 	pending := []string{"failure\tan advisory job", "failure\tanother advisory job"}
 
 	repo := scratchRepo(t)
@@ -164,8 +163,8 @@ func TestProvenanceVerdict(t *testing.T) {
 		{"run id not a number", map[string]string{"runs": "1\nnull\n"}, 2},
 		{"jobs total_count null", map[string]string{"runs": "1\n7\tcompleted\n", "jobs-7": "null\n" + strings.Join(required, "\n")}, 2},
 		{"gh fails", map[string]string{"runs": "1\n7\tcompleted\n", "fail": ""}, 2},
-		// A tag pushed while the commit's ci run is still going (v0.40.0 on
-		// 4c306e4e5): the check waits for the run and decides on its end. A
+		// A tag pushed while the commit's ci run is still going: the check
+		// waits for the run and decides on its end. A
 		// file name@N answers the Nth reading of the runs.
 		{"in progress, then passed", map[string]string{
 			"runs": "1\n7\tin_progress\n", "jobs-7": without("lint", "none"),

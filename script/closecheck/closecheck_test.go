@@ -4,13 +4,12 @@
 // Package closecheck guards the part of ADR 0026 principle 5 a syntax
 // tree can see beyond script/quiescecheck: a type that starts goroutines
 // and has a Close takes a context in it, so its owner bounds the wait for
-// that work (ADR 0036 decision 4, amended into ADR 0026 on 2026-12-07).
+// that work (ADR 0036 decision 4).
 //
 // The decision's full sentence — every type with a Close takes a context
-// — does not hold for the tree: measured on 2026-12-09 with this walk, of
-// the 80 types with a Close, 10 take a context, 48 take none and start no
-// goroutine in a method, 22 take none and start one. The guard holds the
-// narrower rule over the last group instead, per named type
+// — does not hold for the tree: many types whose methods start no
+// goroutine have a Close without one. The guard holds the
+// narrower rule over the types that start one, per named type
 // and syntactic (go/parser): a type one of whose methods contains a go
 // statement (in a function literal included) and that declares a Close
 // without a context.Context parameter is an entry of [exceptions]. The
@@ -43,25 +42,23 @@ var skippedTop = map[string]bool{"examples": true, "script": true, "notes": true
 
 // exceptions are the types, keyed "dir.Type", that start goroutines and
 // have a Close without a context, with the reason each may. Each reason
-// was read on 2026-12-09 (follow-up fu-closecheck) and names the
-// mechanism; one that says "not fixed" records a Close that does not wait
-// for every goroutine, kept until its fix is decided.
+// names the mechanism.
 var exceptions = map[string]string{
-	"binding.Manager":                      "waits for the worker, the Connect calls and the releases on wg (binding/manager.go:643); the Connects end on the life Close cancels (:635), the releases run p.Disconnect; a blocking OnEstablished/OnRemoved handler is the host's (documented: not to be called from a handler)",
-	"ble/bluez.peripheral":                 "waits for the dispatcher (<-p.dispatched, ble/bluez/peripheral_linux.go:324) and every readvertise/followAdapter (p.readvertising.Wait, :321); its bus calls run under peripheralTimeout; Close() error is the io.Closer a host asserts on the returned contract.GATTPeripheral",
-	"ble/esphome.Central":                  "cancels the life and waits for the discovery loop and every proxy run on wg (ble/esphome/central.go:278-279)",
-	"ble/esphome/esphometest.Proxy":        "test double: closes the listener and the clients and waits for accept, serve, advertise and the slot watchers on wg (ble/esphome/esphometest/esphometest.go:216)",
-	"bridge/bridgetest.Commissioner":       "test double: stops the serve and waits for it (<-c.served, bridge/bridgetest/commissioner.go:304); every inner close is bounded by closeTimeout (:285)",
-	"client/discovery.Service":             "waits for its resolution (client/discovery/service.go:296) and its AddressChanges streams, which end on the close (s.streams.Wait, service.go:303); a Changes watcher (status.go) belongs to the caller's ctx and ends with the cache too",
-	"client/interaction.Interaction":       "waits for every exchange (c.inflight.Wait, client/interaction/interaction.go:245) but not for the sustained subscriptions' loops it closes (sustained.go:323), as matter.js, whose ClientInteraction.close awaits its interactions, not the sustained loops (ClientInteraction.ts:286-316, :297-299)",
-	"client/interaction.Subscription":      "Close signals and returns; a sustained subscription's end runs on a goroutine (client/interaction/subscriptions.go:490) that waits for its loop, then calls the request's Closed; Done (subscriptions.go:393) is the wait. As matter.js, whose ClientSubscription.close returns without awaiting the end (ClientSubscription.ts:65-97, :81-87); waiting would deadlock a close from the loop's own goroutine (ActiveChanged, sustained.go:342-344) or from a Closed callback (subscriptions.go:483-486)",
-	"cluster/core.Identify":                "waits for the countdown's goroutine (endRun, cluster/core/identify.go:247); the stop it reports to the host runs on a goroutine it does not wait for, by design (identify.go:232-234) — MatterClose(ctx) (identify.go:293) is the lifecycle form",
-	"controller/commissioner.Commissioner": "starts no goroutine Close owns: establishOverChannel waits for its channel watcher (<-watched, controller/commissioner/commissioner.go:520), and the session watcher it leaves (:543-548) ends with the session it returned (s.Closing) or its channel",
-	"controller/topology.Service":          "cancels the reads (life) and waits for every refresh, timer rebuild and read worker on work (controller/topology/service.go:662), the workers counted when they start (:515)",
-	"fabrictest.Site":                      "test harness: runs every host's close in turn (fabrictest/site.go:272), each bounded by closeTimeout; Run's goroutine (:713) is Run's, which cancels fn's context when it gives up",
-	"im/subscription.Manager":              "Close(id) ends one subscription, not the manager (im/subscription/manager.go:533); the lifecycle is Start/Stop, and Stop waits for the run and the ticks on wg (:341)",
-	"transport/tcp.Listener":               "Close only signals because it runs on Serve's cancel and from handlers (transport/tcp/listener.go:404-409); the bounded wait is WaitIdle(ctx) (:410)",
-	"transport/udp.Listener":               "Close only shuts the socket (transport/udp/listener.go:415) and runs on Serve's cancel; the bounded wait for the dispatch goroutines is WaitIdle(ctx) (:359)",
+	"binding.Manager":                      "waits for the worker, the Connect calls and the releases on wg (binding/manager.go); the Connects end on the life Close cancels, the releases run p.Disconnect; a blocking OnEstablished/OnRemoved handler is the host's (documented: not to be called from a handler)",
+	"ble/bluez.peripheral":                 "waits for the dispatcher (<-p.dispatched, ble/bluez/peripheral_linux.go) and every readvertise/followAdapter (p.readvertising.Wait); its bus calls run under peripheralTimeout; Close() error is the io.Closer a host asserts on the returned contract.GATTPeripheral",
+	"ble/esphome.Central":                  "cancels the life and waits for the discovery loop and every proxy run on wg (ble/esphome/central.go)",
+	"ble/esphome/esphometest.Proxy":        "test double: closes the listener and the clients and waits for accept, serve, advertise and the slot watchers on wg (ble/esphome/esphometest/esphometest.go)",
+	"bridge/bridgetest.Commissioner":       "test double: stops the serve and waits for it (<-c.served, bridge/bridgetest/commissioner.go); every inner close is bounded by closeTimeout",
+	"client/discovery.Service":             "waits for its resolution (client/discovery/service.go) and its AddressChanges streams, which end on the close (s.streams.Wait, service.go); a Changes watcher (status.go) belongs to the caller's ctx and ends with the cache too",
+	"client/interaction.Interaction":       "waits for every exchange (c.inflight.Wait, client/interaction/interaction.go) but not for the sustained subscriptions' loops it closes (sustained.go), as matter.js, whose ClientInteraction.close awaits its interactions, not the sustained loops (ClientInteraction.ts:286-316, :297-299)",
+	"client/interaction.Subscription":      "Close signals and returns; a sustained subscription's end runs on a goroutine (client/interaction/subscriptions.go) that waits for its loop, then calls the request's Closed; Done (subscriptions.go) is the wait. As matter.js, whose ClientSubscription.close returns without awaiting the end (ClientSubscription.ts:65-97, :81-87); waiting would deadlock a close from the loop's own goroutine (ActiveChanged, sustained.go) or from a Closed callback (subscriptions.go)",
+	"cluster/core.Identify":                "waits for the countdown's goroutine (endRun, cluster/core/identify.go); the stop it reports to the host runs on a goroutine it does not wait for, by design (identify.go) — MatterClose(ctx) (identify.go) is the lifecycle form",
+	"controller/commissioner.Commissioner": "starts no goroutine Close owns: establishOverChannel waits for its channel watcher (<-watched, controller/commissioner/commissioner.go), and the session watcher it leaves ends with the session it returned (s.Closing) or its channel",
+	"controller/topology.Service":          "cancels the reads (life) and waits for every refresh, timer rebuild and read worker on work (controller/topology/service.go), the workers counted when they start",
+	"fabrictest.Site":                      "test harness: runs every host's close in turn (fabrictest/site.go), each bounded by closeTimeout; Run's goroutine is Run's, which cancels fn's context when it gives up",
+	"im/subscription.Manager":              "Close(id) ends one subscription, not the manager (im/subscription/manager.go); the lifecycle is Start/Stop, and Stop waits for the run and the ticks on wg",
+	"transport/tcp.Listener":               "Close only signals because it runs on Serve's cancel and from handlers (transport/tcp/listener.go); the bounded wait is WaitIdle(ctx)",
+	"transport/udp.Listener":               "Close only shuts the socket (transport/udp/listener.go) and runs on Serve's cancel; the bounded wait for the dispatch goroutines is WaitIdle(ctx)",
 }
 
 // facts is what the walk finds about one named type.

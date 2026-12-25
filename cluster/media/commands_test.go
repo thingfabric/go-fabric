@@ -70,8 +70,9 @@ func (s *sleeper) Sleep(context.Context) error {
 	return s.err
 }
 
-// TestLowPowerSleep: Sleep calls the port — matter.js LowPowerServer.ts:
-// 16-18 emits enterLowPowerMode — and answers its error as the status.
+// TestLowPowerSleep: Sleep calls the port — matter.js emits
+// enterLowPowerMode there (sleep, LowPowerServer.ts:16-18) — and answers
+// its error as the status.
 func TestLowPowerSleep(t *testing.T) {
 	t.Parallel()
 	port := &sleeper{}

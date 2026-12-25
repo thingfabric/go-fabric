@@ -377,7 +377,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); wifiStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatal("overlong network id")
 	}
-	// Reorder (NetworkCommissioningCluster.cpp:712-730): unknown, out of range, in place.
+	// Reorder (NetworkCommissioningCluster.cpp:712-729): unknown, out of range, in
+	// place.
 	for _, c := range []struct {
 		id   string
 		idx  uint8

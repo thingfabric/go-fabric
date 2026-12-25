@@ -28,8 +28,8 @@ import (
 // DefaultDeviceAttestationVerifier.cpp:650-653 at 043d5633, kDacExpired);
 // the row records why this module stays with matter.js.
 //
-// Every date below lies before the day this test was written
-// (2026-11-13), so "expired" holds on any clock the test runs under.
+// Every date below lies before 2026-11-13, so "expired" holds on any
+// clock the test runs under.
 func TestAttestationValidityAtDacNotBefore(t *testing.T) {
 	t.Parallel()
 	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }

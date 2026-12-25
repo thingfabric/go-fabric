@@ -3,15 +3,15 @@
 
 package mdns
 
-// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at 862ad75f,
-// its lines here at effbe2151: what the advertiser puts on the wire for the
-// operational, commissionable and commissioner services — the announcement, its
-// record set, the cache-flush bits, the TTL-0 expiry and the split of an
-// oversized announcement. The records come from this module's builders, so the
+// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at effbe2151:
+// what the advertiser puts on the wire for the operational, commissionable
+// and commissioner services — the announcement, its record set, the
+// cache-flush bits, the TTL-0 expiry and the split of an oversized
+// announcement. The records come from this module's builders, so the
 // TXT values are theirs (the operational SAT is always emitted,
 // notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted); everything else is
-// matter.js's expected message. Like matter.js's expectMessage (:1047-1070) the
-// comparison is by set, not by order.
+// matter.js's expected message. As there (expectMessage,
+// MdnsTest.ts:1047-1070) the comparison is by set, not by order.
 
 import (
 	"context"
@@ -24,7 +24,7 @@ import (
 	"github.com/miekg/dns"
 )
 
-// The MdnsTest fixtures (MdnsTest.ts:40-65).
+// The MdnsTest fixtures (SERVER_IPv4, PORT2, MdnsTest.ts:40-65 at effbe2151).
 const (
 	serverIPv4 = "192.168.200.1"
 	serverIPv6 = "fe80::e777:4f5e:c61e:7314"
@@ -66,7 +66,7 @@ func commissionerFixture(port uint16, masked bool) Service {
 	return BuildCommissionerService(cfg)
 }
 
-// testCommissionerConfig is MdnsTest.ts:557-562.
+// testCommissionerConfig is MdnsTest.ts:557-564.
 func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	return CommissionerServiceConfig{
 		InstanceID:    mockInstance,
@@ -79,7 +79,7 @@ func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	}
 }
 
-// ipRecords is IPDnsRecords (MdnsTest.ts:76-96): the AAAA, and the A when the server
+// ipRecords is IPDnsRecords (MdnsTest.ts:76-95): the AAAA, and the A when the server
 // has an IPv4 address, both cache-flush.
 func ipRecords(withIPv4 bool) []dns.RR {
 	out := []dns.RR{flushed(addrRR(serverHost+".local", serverIPv6))}
@@ -154,7 +154,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 				expectSent(t, got, 1)
 				expectAnnouncement(t, got[0], want)
 				// And expire: the same set with TTL 0, the cache-flush
-				// bits kept (MdnsTest.ts:362-418).
+				// bits kept (MdnsTest.ts:362-419).
 				if err := r.Withdraw(ctx, svc.InstanceName, svc.ServiceType); err != nil {
 					t.Fatal(err)
 				}
@@ -575,7 +575,7 @@ func TestMdnsAdvertisementOSHostNameVerdict(t *testing.T) {
 // TestMdnsAdvertisementInterfaceScope: an interface the advertise policy
 // excludes carries no records — nothing is announced or answered there —
 // and each interface announces its own addresses (matter.js builds the
-// record set per interface, MdnsServer.ts:69-94).
+// record set per interface: byService, InterfaceResponder.ts:812-818).
 func TestMdnsAdvertisementInterfaceScope(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv6}, 2: {"fd00::2"}, 3: nil})

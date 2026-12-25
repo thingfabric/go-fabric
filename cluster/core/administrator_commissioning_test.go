@@ -354,7 +354,7 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 // matter.js parity: AdministratorCommissioningServer.ts:203 at effbe2151 sets
 // `this.state.adminFabricIndex = adminFabric.fabricIndex` on every
 // OpenCommissioningWindow invoke. go-fabric mirrors that by reading the
-// IM dispatcher's FabricFilterFromContext.
+// fabric of the request's subject.
 func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
@@ -372,7 +372,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
 	}
 	if got := ctrl.capturedParams.AdminFabricIndex; got != 7 {
-		t.Errorf("AdminFabricIndex = %d, want 7 (from FabricFilterFromContext)", got)
+		t.Errorf("AdminFabricIndex = %d, want 7 (from the request's subject)", got)
 	}
 }
 
@@ -393,7 +393,7 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 	ac.SetVendorIDResolverForTest(func(_ context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
 		resolverCalls++
 		resolverFabric = uint8(fabricIndex)
-		return 0x1349 // matter.js test vendor
+		return 0x1349 // an arbitrary vendor id
 	})
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
@@ -417,7 +417,7 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 	}
 }
 
-// TestAdmComm_Invoke_OpenWindow_PASEReturnsErrBusy guards that
+// TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError guards that
 // OpenCommissioningWindow is rejected when called over a PASE session
 // (fabricIndex == 0). Multi-Admin commissioning windows may only be opened
 // over a CASE session: chip looks the accessing fabric up and answers
@@ -435,7 +435,7 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 		return 0xBEEF
 	})
 
-	// No WithFabricFilter wrapping → FabricFilterFromContext returns fabricIndex == 0 (PASE).
+	// The node's own subject carries no fabric (fabricIndex == 0), as a PASE session before AddNOC.
 	// The cluster must reject the command with ErrAdmCommPakeParameter
 	// (matter.js AdministratorCommissioningServer.ts:167-180 at effbe2151).
 	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
@@ -626,7 +626,7 @@ func TestAdmComm_TypedErrors_Interface(t *testing.T) {
 
 // TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE pins the check
 // order of matter.js AdministratorCommissioningServer.ts:70-97 at
-// effbe2151 (#4878): the Busy gates — an armed fail-safe, an
+// effbe2151 (matter.js #4878): the Busy gates — an armed fail-safe, an
 // administrator's open window — run before the PAKE parameters are
 // looked at, so a request that is both malformed (bad verifier length)
 // and busy surfaces Busy, not the PAKEParameterError; and a 13-bit
@@ -715,13 +715,20 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 
 // TestAdmComm_OpenWindow_PinDB021da0Cases ports the remaining cases of
 // matter.js AdministratorCommissioningServerTest.ts at effbe2151 that the
-// command gates decide: the PAKE parameter bounds by value (:306-340 —
+// command gates decide: the PAKE parameter bounds by value
+// (AdministratorCommissioningServerTest.ts:309-338, invalidPakeParameters
+// and validPakeParameters —
 // verifier 96 and 98 bytes, iterations 999 and 100001, salt 15 and 33
 // bytes refused, the valid boundary pairs accepted), a session without
-// fabric that armed the fail-safe (:412-418, PAKEParameterError before
-// Busy), no window opened on such a session and the next one accepted
-// (:420-430), and Busy for an enhanced open over an administrator's basic
-// window (:342-350).
+// fabric that armed the fail-safe ("answers PAKEParameterError on a
+// session without fabric that armed the fail-safe",
+// AdministratorCommissioningServerTest.ts:412-418, PAKEParameterError
+// before Busy), no window opened on such a session and the next one
+// accepted ("opens no window on a session without fabric and accepts the
+// next window", AdministratorCommissioningServerTest.ts:420-429), and
+// Busy for an enhanced open over an administrator's basic window
+// ("answers Busy while an administrator's basic window is open",
+// AdministratorCommissioningServerTest.ts:342-348).
 func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	t.Parallel()
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})

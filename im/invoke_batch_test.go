@@ -26,7 +26,7 @@ func concretePath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, 
 // (process/#processConcrete): a wildcard-endpoint path in a batch, a concrete
 // path missing its CommandRef in a batch, a duplicate CommandRef, and a
 // duplicate concrete path all abort the whole invoke with InvalidAction, while
-// a single command (wildcard or concrete) and a well-formed distinct-path batch
+// a single command without a CommandRef and a well-formed distinct-path batch
 // pass.
 func TestValidateInvokeBatch(t *testing.T) {
 	t.Parallel()

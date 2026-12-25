@@ -154,8 +154,8 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	}
 	t.Run("rotation works with multiple fabrics", func(t *testing.T) {
 		t.Parallel()
-		// FabricAuthorityTest.ts:382-421 by meaning: one authority, two stores (a Go controller
-		// keeps one fabric per store), each rotated once.
+		// FabricAuthorityTest.ts:382-420 by meaning: one authority, two stores (a Go
+		// controller keeps one fabric per store), each rotated once.
 		a := NewFabricAuthority(faCA(t), nil)
 		st1, st2 := &ca.MemoryStore{}, &ca.MemoryStore{}
 		cfg2 := cfgOf(st2, nil)
@@ -200,7 +200,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("sets the configured label on the default fabric", func(t *testing.T) {
 		t.Parallel()
-		// FabricAuthorityTest.ts:97-99.
+		// fabric.setLabel in defaultFabric, FabricAuthority.ts:96-98.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)
@@ -218,8 +218,8 @@ func TestFabricAuthorityRotation(t *testing.T) {
 }
 
 // TestFabricAuthorityFabricAdded: "emits fabricAdded event when creating
-// fabric" (FabricAuthorityTest.ts:437-451): CreateFabric reports the fabric after persisting it;
-// a loaded default fabric is not added.
+// fabric" (FabricAuthorityTest.ts:437-450): CreateFabric reports the fabric
+// after persisting it; a loaded default fabric is not added.
 func TestFabricAuthorityFabricAdded(t *testing.T) {
 	t.Parallel()
 	a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}

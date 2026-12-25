@@ -68,7 +68,7 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // (MessageExchange.ts:748) and refuses a unicast message that carries
 // the flag (hasPrivacyEnhancements, MessageCodec.ts:252-255), as the bridge's inbound
 // gate does, so a P-flagged request never reaches the reply path; the
-// test calls sendReply directly to pin that the echo is gone.
+// test calls sendReply directly to hold that the flag is not echoed.
 func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

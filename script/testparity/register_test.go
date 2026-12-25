@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The tests in this file are the guard on the COMMITTED register: the
+// The tests in this file are the guard on the COMMITTED register, beside a
+// few that run the tool's functions on inputs of their own. The guard: the
 // snapshot is the pin's, every snapshot path has exactly one entry, every Go
 // test an entry names exists, a ported or partial mapping was checked against
 // the blob now pinned (an exclusion too), the page is what rendering produces, and the number of
@@ -38,8 +39,8 @@ const testparityPlannedRatchet = 2
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
-// entries name as missing, summed. The planned ratchet alone let a file
-// leave planned for partial with one Go test, a ported entry drop to
+// entries name as missing, summed. With the planned ratchet alone a file
+// could leave planned for partial with one Go test, a ported entry drop to
 // partial and a missing list grow without a guard firing; these two close
 // that. Both are exact, in both directions, as the planned one is: a port
 // that removes a missing case or completes a file lowers the missing count
@@ -48,7 +49,7 @@ const testparityPlannedRatchet = 2
 // raises the missing count and says why.
 const (
 	testparityPortedRatchet  = 191
-	testparityMissingRatchet = 789
+	testparityMissingRatchet = 776
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the

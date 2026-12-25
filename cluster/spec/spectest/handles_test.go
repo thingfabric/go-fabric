@@ -20,9 +20,10 @@ func (unhandled) Handles(datatype.CommandID) bool { return false }
 // [specserver.CommandImplementationReporter]: no mandatory stub.
 func (unhandled) UnimplementedMandatoryCommands() []datatype.CommandID { return nil }
 
-// TestCheckServerReportsAnUnhandledCommand: an accepted command needs an
-// implementation (ValidatedElements.ts:341-343 at effbe2151); CheckServer
-// says so where the server reports it.
+// TestCheckServerReportsAnUnhandledCommand: a server lists only commands
+// it handles, as matter.js adds a command to the accepted ones only when it
+// is not Behavior.unimplemented (ValidatedElements.ts:341-343 at effbe2151);
+// CheckServer reports a listed command without a handler.
 func TestCheckServerReportsAnUnhandledCommand(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: 1})

@@ -11,21 +11,16 @@ import (
 )
 
 // TestUnmarshalInvokeRequest_NilFieldsReader verifies that decoding
-// an InvokeCommandRequest whose CommandDataIB carries a Fields
-// container does not panic when the caller passes a nil fieldsReader.
-//
-// Regression for the chip-tool full-pairing smoke (Update 24): the
-// Cleanup-stage ArmFailSafe(0) command sends a 35-byte InvokeRequest
-// with a non-empty Fields container; the bridge's IM dispatcher
-// invokes UnmarshalInvokeRequestTLV with fieldsReader=nil, and the
-// previous implementation hit a nil-call panic that killed the UDP
-// receive goroutine silently.
+// an InvokeRequestMessage whose CommandDataIB carries a Fields
+// container does not panic when the caller passes a nil fieldsReader:
+// a decoder that called it would panic on the first command with
+// fields, such as ArmFailSafe.
 func TestUnmarshalInvokeRequest_NilFieldsReader(t *testing.T) {
 	t.Parallel()
 
 	// Build a synthetic InvokeRequestMessage with a single Invoke that
 	// carries a Fields container. Path: endpoint=0, cluster=0x30,
-	// command=0 (ArmFailSafe). Fields contain ExpiryLengthSeconds=0.
+	// command=0 (ArmFailSafe). Fields contain ExpiryLengthSeconds=60.
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())   // top
 	enc.PutBool(tlv.ContextTag(0), false) // SuppressResponse

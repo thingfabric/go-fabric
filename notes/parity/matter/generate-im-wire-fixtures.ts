@@ -597,7 +597,7 @@ add(
 // tests only. The encode path (MarshalTLV) does not exist for InvokeRequest.
 add(
     "invoke_req_not_timed_not_suppressed",
-    "InvokeRequest: suppressResponse=false, timedRequest=false, one command — decode-only fixture",
+    "InvokeRequest: suppressResponse=false, timedRequest=false, one command",
     "InvokeRequest",
     {
         suppressResponse: false,
@@ -613,13 +613,13 @@ add(
     TlvInvokeRequest,
     {
         byDesign: true,
-        byDesignNote: "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test",
+        byDesignNote: "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity",
     },
 );
 
 add(
     "invoke_req_timed",
-    "InvokeRequest: timedRequest=true (door-lock timed invoke) — decode-only fixture",
+    "InvokeRequest: timedRequest=true (door-lock timed invoke)",
     "InvokeRequest",
     {
         suppressResponse: false,
@@ -635,13 +635,13 @@ add(
     TlvInvokeRequest,
     {
         byDesign: true,
-        byDesignNote: "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test",
+        byDesignNote: "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity",
     },
 );
 
 add(
     "invoke_req_suppress_response",
-    "InvokeRequest: suppressResponse=true, timedRequest=false — decode-only fixture",
+    "InvokeRequest: suppressResponse=true, timedRequest=false",
     "InvokeRequest",
     {
         suppressResponse: true,
@@ -657,13 +657,13 @@ add(
     TlvInvokeRequest,
     {
         byDesign: true,
-        byDesignNote: "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test",
+        byDesignNote: "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity",
     },
 );
 
 add(
     "invoke_req_empty_requests",
-    "InvokeRequest: no invoke requests — decode-only fixture",
+    "InvokeRequest: no invoke requests",
     "InvokeRequest",
     {
         suppressResponse: false,
@@ -674,7 +674,7 @@ add(
     TlvInvokeRequest,
     {
         byDesign: true,
-        byDesignNote: "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test",
+        byDesignNote: "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity",
     },
 );
 

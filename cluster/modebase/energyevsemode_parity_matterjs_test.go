@@ -32,7 +32,7 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
 	// EnergyEvsModeServerTest.ts:54-58. The node starts and closes with the
-	// local mode tags: the server builds with them and serves them.
+	// local mode tags: the server builds with them and is in mode 0.
 	t.Run("accepts local mode tags", func(t *testing.T) {
 		t.Parallel()
 		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: &changer{}, SupportedModes: evseTestModes, CurrentMode: 0})

@@ -53,7 +53,7 @@ import (
 const (
 	// chipHarnessEnv selects the harness: "image" (the default when Docker
 	// can run the image) or "host" (a chip-tool from
-	// $GOFABRIC_CHIPTOOL_BIN, ./bin/chip-tool or PATH, as before).
+	// $GOFABRIC_CHIPTOOL_BIN, ./bin/chip-tool or PATH).
 	chipHarnessEnv = "GOFABRIC_CHIP_HARNESS"
 	// chipImageEnv overrides the image the Makefile pins.
 	chipImageEnv = "GOFABRIC_CHIP_IMAGE"

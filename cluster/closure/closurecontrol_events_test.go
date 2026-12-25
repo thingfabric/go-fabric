@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -76,10 +76,10 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	if got := mo.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
 		t.Errorf("PS+MO accepted commands = %v", got)
 	}
-	// Calibration (Calibrate), MotionLatching (LatchControlModes) and
-	// Instantaneous (no Stop) name elements the server does not serve, so
-	// it derives a different FeatureMap and refuses them (ADR 0013: the
-	// server derives FeatureMap from what it serves).
+	// Calibration and MotionLatching need a Mover with the Calibrator and
+	// the Latcher interface; without one the server derives a FeatureMap
+	// that lacks them and refuses the selection (ADR 0013: the server
+	// derives FeatureMap from what it serves).
 	for _, fm := range []closuredef.Feature{
 		closuredef.FeaturePositioning | closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable,
 		closuredef.FeatureMotionLatching | closuredef.FeatureInstantaneous,
@@ -160,10 +160,11 @@ func TestClosureControlEngageState(t *testing.T) {
 	}
 }
 
-// MoveTo and Stop as the specification text matter.js carries describes
-// them (closure-control.resource.ts): no field at all is INVALID_COMMAND;
-// an absent Position falls back to OverallTargetState.Position; Stop
-// changes only a closure in motion and always answers SUCCESS.
+// MoveTo and Stop: no field at all is INVALID_COMMAND (HandleMoveTo,
+// ClosureControlCluster.cpp:559-563); as the specification text matter.js
+// carries describes them (closure-control.resource.ts), an absent Position
+// falls back to OverallTargetState.Position, and Stop changes only a closure
+// in motion and always answers SUCCESS.
 func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	t.Parallel()
 	srv, _, h := newEmittingServer(t, 0)
@@ -193,7 +194,8 @@ func TestClosureControlMoveToAndStopRules(t *testing.T) {
 
 // The server tells the bridge which attributes a state change moved, so an
 // arrival or an error the drive reports between commands reaches
-// subscribers (TC-CLCTRL-4.1 waits for MainState Stopped after a MoveTo).
+// subscribers (connectedhomeip's TC-CLCTRL-4.1 waits for MainState Stopped
+// after a MoveTo, step 7d, TC_CLCTRL_4_1.py:640-645).
 func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEmittingServer(t, 0)

@@ -4,8 +4,16 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceTest.ts at
-// 862ad75f: the DCL trust store's fetch, persistence, lookups, deletion,
-// updates, test-certificate policy, CD signers and revocation checks.
+// effbe2151: the DCL trust store's fetch, persistence, lookups, deletion,
+// updates, test-certificate policy, CD signers and revocation checks. The
+// other "initialization" cases and the default update interval are in
+// certstore_test.go, but "skips test certificates when option is disabled":
+// its two checks of the call log are made here, in "GitHub option has no
+// effect when fetchTestCertificates is false". The "DclCertificateService
+// seed" cases are in controller/dcl/snapshot. Not ported are "leaves no
+// update timer running when closed during the startup fetch" and "fetches
+// GitHub certs by default when test certs enabled": GitHub is opt-in here
+// (BD-Matter-DCL-OptIn).
 
 import (
 	"bytes"
@@ -36,7 +44,8 @@ import (
 
 // The test PAAs of connectedhomeip
 // (credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at 043d5633) and their
-// ledger records (DclCertificateServiceTest.ts:28-89).
+// ledger records (mockDclRootCertificateList to mockDclCertificateFFF1,
+// DclCertificateServiceTest.ts:39-99).
 const (
 	dclCertSvcNoVIDSKID      = "785CE705B86B8F4E6FC793AA60CB43EA696882D5"
 	dclCertSvcFFF1SKID       = "6AFD22771F511FECBF1641976710DCDC31A1717E"
@@ -375,7 +384,8 @@ func dclCertSvcIsProduction(s *CertificateStore, skid string, o GetCertificateOp
 	return m.IsProduction, ok
 }
 
-// TestDclCertificateServiceInitialization ports describe("initialization").
+// TestDclCertificateServiceInitialization ports the re-initialization case of
+// describe("initialization"); the others are in certstore_test.go.
 func TestDclCertificateServiceInitialization(t *testing.T) {
 	t.Parallel()
 	t.Run("doesn't duplicate certificates on re-initialization", func(t *testing.T) {
@@ -394,7 +404,9 @@ func TestDclCertificateServiceInitialization(t *testing.T) {
 	})
 }
 
-// TestDclCertificateServicePeriodicUpdates ports describe("periodic updates").
+// TestDclCertificateServicePeriodicUpdates ports four of the six cases of
+// describe("periodic updates"); the default interval is
+// TestCertificateStoreDailyRefresh's.
 func TestDclCertificateServicePeriodicUpdates(t *testing.T) {
 	t.Parallel()
 	t.Run("uses custom update interval when provided", func(t *testing.T) {
@@ -923,8 +935,9 @@ func TestDclCertificateServiceCustomDclConfig(t *testing.T) {
 	})
 }
 
-// TestDclCertificateServiceFetchGithubCertificatesOption ports
-// describe("fetchGithubCertificates option").
+// TestDclCertificateServiceFetchGithubCertificatesOption ports two of the
+// three cases of describe("fetchGithubCertificates option"); GitHub is not
+// asked by default here.
 func TestDclCertificateServiceFetchGithubCertificatesOption(t *testing.T) {
 	t.Parallel()
 	t.Run("skips GitHub when fetchGithubCertificates is false", func(t *testing.T) {
@@ -1068,14 +1081,18 @@ func TestDclCertificateServiceAddCertificate(t *testing.T) {
 	})
 }
 
-// TestDclCertificateServiceLookupCdSigner ports describe("lookupCdSigner"),
-// "addCertificate as CD signer" and "getOrFetchCdSigner"
-// (DclCertificateServiceTest.ts:1580-1903 at effbe2151) on CDSigner and
+// TestDclCertificateServiceLookupCdSigner ports describe("lookupCdSigner")
+// and "addCertificate as CD signer"
+// (DclCertificateServiceTest.ts:1580-1886 at effbe2151) on CDSigner and
 // AddCertificate. The Matter test CD signer, which lookupCdSigner returns
 // marked, is the validator's here (attestation.KnownCDSigner): CDSigner
 // has no isTestSigner to carry, so it leaves that key identifier alone. The
-// stored-DER-unreadable and seed cases have no counterpart: the Go store
-// keeps the DER in its index, and a seed is controller/dcl/snapshot.
+// stored-DER-unreadable and seed cases have no counterpart here: the Go store
+// keeps the DER in its index, and a seed is controller/dcl/snapshot's. The
+// case of describe("getOrFetchCdSigner"),
+// DclCertificateServiceTest.ts:1888-1903, has no subtest and no method of
+// its own: its lookups of a built-in key and of an unknown one are the
+// first and fourth subtests', on a store with a ledger.
 func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 	t.Parallel()
 	const unknownSKID = "DEADBEEFDEADBEEFDEADBEEFDEADBEEFDEADBEEF"
@@ -1308,8 +1325,9 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		for !s.isClosed() {
 			runtime.Gosched()
 		}
-		// DclCertificateServiceTest.ts:1737-1757: while the close waits for
-		// the running update, and after it.
+		// "isRevoked rejects instead of answering not revoked while and after the
+		// service closes", DclCertificateServiceTest.ts:1975-1995: while the close
+		// waits for the running update, and after it.
 		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, nil); !errors.Is(err, ErrStoreClosed) {
 			t.Fatalf("IsRevoked while closing: %v, want ErrStoreClosed", err)
 		}

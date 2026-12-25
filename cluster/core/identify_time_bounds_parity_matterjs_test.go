@@ -19,10 +19,11 @@ import (
 
 // TestParityMatterJS_IdentifyTimeBounds: an IdentifyTime write above
 // 65535 or below 0 is refused with CONSTRAINT_ERROR and leaves the
-// attribute as it was, where it used to be masked into another valid
-// value; a value of another type is INVALID_ACTION — matter.js
-// packages/types/src/tlv/TlvNumber.ts:145-156 and
-// packages/types/src/common/ValidationError.ts:35-38 at effbe2151.
+// attribute as it was; a value of another type is INVALID_ACTION —
+// matter.js validate and validateBoundaries
+// (packages/types/src/tlv/TlvNumber.ts:145-156) with the statuses of
+// ValidationError and ValidationDatatypeMismatchError
+// (packages/types/src/common/ValidationError.ts:16-39) at effbe2151.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -53,8 +54,8 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 
 // TestParityMatterJS_IdentifyCommandTimeBounds: the Identify command
 // refuses the IdentifyTime values the attribute write refuses, with the
-// same status, and leaves a running identify alone, where it used to
-// coerce them to 0 and answer success.
+// same status, and leaves a running identify alone; coercing them to 0
+// would stop it and answer success.
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

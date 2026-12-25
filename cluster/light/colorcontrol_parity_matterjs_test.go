@@ -29,7 +29,7 @@ func loadSchemaCC(t *testing.T) *matterSchemaCC {
 	t.Helper()
 	var s matterSchemaCC
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal parity/schema.json: %v", err)
 	}
 	return &s
 }
@@ -54,16 +54,15 @@ func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 		t.Fatalf("matter.js schema has no ColorControl cluster (0x%04X)", ccdef.ClusterID)
 	}
 	if ccdef.Revision != rev {
-		t.Errorf("ColorControlClusterRevision = %d, want %d (matter.js HEAD)",
+		t.Errorf("ColorControl Revision = %d, want %d (matter.js HEAD)",
 			ccdef.Revision, rev)
 	}
 }
 
 // TestParityMatterJS_ColorControlMandatoryAttributes verifies that the
-// CT-only ColorControlServer exposes all mandatory attribute IDs from
-// Matter §3.2 for a CT-capable device. Apple Home reads the full
-// attribute list during commissioning; missing entries cause silent
-// pair-abort.
+// CT-only ColorControlServer exposes the attributes with conformance M or CT
+// (color-control.element.ts); NumberOfPrimaries (M) and the globals are not
+// in the list.
 func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
@@ -82,8 +81,8 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 		{uint32(ccdef.AttrColorCapabilities), "ColorCapabilities (0x400A)"},
 		{uint32(ccdef.AttrColorTempPhysicalMinMireds), "ColorTempPhysicalMinMireds (0x400B)"},
 		{uint32(ccdef.AttrColorTempPhysicalMaxMireds), "ColorTempPhysicalMaxMireds (0x400C)"},
-		// Conformance "CT" (color-control.element.ts:183-189); found
-		// missing by the chip-tool data-model sweep.
+		// Conformance "CT" (CoupleColorTempToLevelMinMireds,
+		// color-control.element.ts:182-185).
 		{uint32(ccdef.AttrCoupleColorTempToLevelMinMireds), "CoupleColorTempToLevelMinMireds (0x400D)"},
 		{uint32(ccdef.AttrStartUpColorTemperatureMireds), "StartUpColorTemperatureMireds (0x4010)"},
 	}
@@ -101,8 +100,8 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 // TestParityMatterJS_ColorControlColorCapabilitiesBits verifies that the
 // CT-only server advertises exactly the CT capability bit (bit 4 = 0x0010)
 // in ColorCapabilities (0x400A) and no HS / XY / EnhancedHue / ColorLoop
-// bits. Advertising more bits than the physical device supports causes
-// Apple Home to expose controls (Hue / Saturation) that have no effect.
+// bits: ColorCapabilities states the served features, as matter.js sets it
+// from them in initialize (ColorControlServer.ts:409-410).
 func TestParityMatterJS_ColorControlColorCapabilitiesBits(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
@@ -184,9 +183,8 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 }
 
 // TestColorControl_FeatureMap_CTOnlyBit4 verifies that the CT-only server
-// returns FeatureMap with only bit 4 (CT feature) set. HS/XY bits must be
-// absent — advertising them without the corresponding attributes causes
-// chip-tool conformance failures.
+// returns FeatureMap with bit 4 (CT feature) set and the HS and XY bits
+// clear: the server lacks the attributes they make mandatory.
 func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
@@ -213,9 +211,9 @@ func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 
 // TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange verifies
 // that MoveToColorTemperature crops the target to [MinMireds, MaxMireds] and
-// updates the in-process current value. Mirrors matter.js
-// #cropColorTemperature (ColorControlServer.ts:1930-1936), called in the
-// setter mireds (ColorControlServer.ts:270-272).
+// updates the in-process current value. Mirrors matter.js #transitionTo
+// (ColorControlServer.ts:1817-1825), which crops the target to the range
+// of the property.
 func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testing.T) {
 	t.Parallel()
 
@@ -251,7 +249,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testi
 			}
 		})
 	}
-	_ = srv // used to check default remains unchanged
+	_ = srv // each case builds a server of its own
 }
 
 // TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload verifies

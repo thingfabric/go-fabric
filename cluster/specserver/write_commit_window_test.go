@@ -32,7 +32,7 @@ func (k *gateSink) MatterWriteAttribute(_ context.Context, _ datatype.AttributeI
 }
 
 // TestOverlappingWritesLeaveNoCommitOpen: two controller writes of one
-// server that start together, whichever is released first, each advance
+// server that start together, whichever enters its Sink first, each advance
 // the version once, and the server's commit window is closed after them:
 // three host Sets advance it three times.
 func TestOverlappingWritesLeaveNoCommitOpen(t *testing.T) {
@@ -49,7 +49,8 @@ func TestOverlappingWritesLeaveNoCommitOpen(t *testing.T) {
 				}
 			})
 		}
-		// The first write to enter its Sink is released first or last.
+		// One write is in the Sink at a time: the first to enter is
+		// released, then the other enters.
 		first := <-sk.entered
 		if first == order[0] {
 			close(sk.gate[order[0]])
@@ -280,9 +281,8 @@ func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 
 // TestWindowWaitRules: inside a synctest bubble, with a first write held
 // in its Sink — a write whose ctx was kept from an earlier, finished write
-// waits for the window instead of joining; a second write of the value the
-// first stores announces nothing once it enters; and a waiting write ends
-// with its ctx.
+// waits for the window instead of joining, and a waiting write ends with
+// its ctx.
 func TestWindowWaitRules(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -314,10 +314,10 @@ func TestWindowWaitRules(t *testing.T) {
 			first <- err
 		}()
 		synctest.Wait()
-		// S3: the kept ctx joins no later write.
+		// The kept ctx joins no later write.
 		keptDone := make(chan error, 1)
 		go func() { _, err := srv.MatterWrite(kept, hepa.AttrLastChangedTime, uint64(3)); keptDone <- err }()
-		// S5: a waiting write ends with its ctx.
+		// A waiting write ends with its ctx.
 		ctx, cancel := context.WithCancel(context.Background())
 		cancelled := make(chan error, 1)
 		go func() { _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(4)); cancelled <- err }()

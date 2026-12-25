@@ -182,7 +182,7 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 	}
 }
 
-// newLight is an OnOffLight on the site's clock.
+// newLight is an OnOffLight with the stable key key.
 func newLight(site *fabrictest.Site, key string) (*device.OnOffLight, error) {
 	return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 }

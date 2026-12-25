@@ -29,8 +29,9 @@ func image(t *testing.T, digest uint8) []byte {
 }
 
 // TestDigestTypes: every digest matter.js computes (Crypto.ts:69-74)
-// round-trips through ExtractPayload; another is refused
-// (OtaImageReader.ts:315-318).
+// round-trips through ExtractPayload; Create refuses another, as matter.js's
+// reader does ("Unsupported OTA image digest type",
+// OtaImageReader.ts:315-318).
 func TestDigestTypes(t *testing.T) {
 	t.Parallel()
 	for _, d := range []uint8{otaimage.DigestSHA256, otaimage.DigestSHA384, otaimage.DigestSHA512, otaimage.DigestSHA3256} {
@@ -63,7 +64,8 @@ func TestRefusals(t *testing.T) {
 	}
 	flipped := append([]byte(nil), good...)
 	flipped[len(flipped)-1] ^= 0xFF
-	// file() does not check the digest — only extractPayload does.
+	// ValidateFile with these options does not check the payload digest;
+	// ExtractPayload does.
 	if _, err := otaimage.ValidateFile(bytes.NewReader(flipped), otaimage.FileOptions{}); err != nil {
 		t.Fatalf("ValidateFile checked the digest: %v", err)
 	}
@@ -88,7 +90,9 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// TestHeaderBounds mirrors OtaImageHeader.ts's field bounds.
+// TestHeaderBounds mirrors two field bounds of OtaImageHeader.ts, the upper
+// ones of softwareVersionString (64 bytes) and imageDigest (64 bytes), and
+// refuses a header without its mandatory fields.
 func TestHeaderBounds(t *testing.T) {
 	t.Parallel()
 	long := string(bytes.Repeat([]byte("x"), 65))
@@ -124,7 +128,8 @@ func TestHeaderBounds(t *testing.T) {
 	if _, err := otaimage.DecodeHeader([]byte{0x15, 0x18}); !errors.Is(err, otaimage.ErrInvalid) {
 		t.Fatal("empty header accepted")
 	}
-	// The prefix is '<IQI' (ota_image_tool.py FIXED_HEADER_FORMAT).
+	// The prefix is '<IQI' (FIXED_HEADER_FORMAT,
+	// src/app/ota_image_tool.py:44 in connectedhomeip at 043d5633).
 	img := image(t, otaimage.DigestSHA256)
 	if binary.LittleEndian.Uint64(img[4:12]) != uint64(len(img)) {
 		t.Fatal("total size counts prefix, header and payload")

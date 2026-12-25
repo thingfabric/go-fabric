@@ -12,7 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 )
 
-// TestEnumToStringError is TestTrustVerification.cpp:55-69: each result's name.
+// TestEnumToStringError is TestTrustVerification.cpp:55-69: each result's
+// name, without kAsync ("ASYNC_OPERATION", TestTrustVerification.cpp:58),
+// which jcm.Result does not have.
 func TestEnumToStringError(t *testing.T) {
 	for r, want := range map[jcm.Result]string{
 		jcm.Success:                         "SUCCESS",

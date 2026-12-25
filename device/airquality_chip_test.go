@@ -11,7 +11,9 @@ package device_test
 // feature is off, accepts Unknown, Good and Poor always, and leaves the
 // value as it was on a refusal. The kit's server holds the same check in
 // its definition (the enum members' conformance, specserver.Elements
-// EnumSupported); a refused value is never served.
+// EnumSupported); a refused value is never served. Not ported: DefaultValue
+// (TestAirQualityCluster.cpp:101-104, kUnknown); the kit gives AirQuality no
+// default and refuses the device until the host states one.
 
 import (
 	"context"

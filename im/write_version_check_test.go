@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -96,7 +96,7 @@ func TestWriteRequestSuppressResponseType(t *testing.T) {
 }
 
 // TestWriteRequestDecodeRefusals: the WriteRequest decoder refuses what
-// TlvWriteRequest.ts:16-32 at effbe2151 does not describe — a top level that
+// TlvWriteRequest.ts:16-35 at effbe2151 does not describe — a top level that
 // is no struct, a WriteRequests that is no array, an AttributeDataIB that
 // is no struct, a message cut short — and skips a field it does not know.
 func TestWriteRequestDecodeRefusals(t *testing.T) {
@@ -170,8 +170,10 @@ func TestWriteRequestDecodeRefusals(t *testing.T) {
 
 // TestWriteRequestWithoutClusterOrAttribute: a write whose path names no
 // cluster or no attribute is answered INVALID_ACTION on that path and the
-// request goes on (chip WriteHandler.cpp, "Wildcard path write must specify
-// an attributeId"; see HandleWrite).
+// request goes on. matter.js answers the whole write with it ("Wildcard path
+// write must specify a clusterId and attributeId",
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292 at
+// effbe2151); the difference is in notes/parity/matter_behaviour_findings.md.
 func TestWriteRequestWithoutClusterOrAttribute(t *testing.T) {
 	t.Parallel()
 	d := &labelDispatcher{values: map[uint32]string{}}

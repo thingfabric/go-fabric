@@ -181,9 +181,9 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation(t *testing
 }
 
 // TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChange
-// is TestWiFiNetworkManagementCluster.cpp:191-211, with the real-time rule of WiFiNetworkManagementCluster.cpp:
-// 94-99: one past the last surrogate, or the real time in milliseconds when
-// that is later.
+// is TestWiFiNetworkManagementCluster.cpp:191-211, with the real-time rule of
+// mPassphraseSurrogate (WiFiNetworkManagementCluster.cpp:94-99): one past the
+// last surrogate, or the real time in milliseconds when that is later.
 func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChange(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)

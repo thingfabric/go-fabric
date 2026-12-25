@@ -4,10 +4,21 @@
 package message
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
-// 862ad75f: the fixed decode/encode vectors, the privacy-enhanced header and
+// effbe2151: the fixed decode/encode vectors, the privacy-enhanced header,
+// the header shapes the decoder refuses for their node and group ids and
 // the refusal to encode extensions. The privacy-enhanced packet is
 // connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:314-318
 // at 043d5633.
+//
+// Not here: decodePacket and decodePayload with a message or a secured
+// extension (MessageCodecTest.ts:99-148; message_test.go has this module's own cases),
+// the payload truncated below the MIC length (:171;
+// groups:TestMessageCodecPrivacyTruncated), the secured unicast payload
+// shorter than the MIC (:221), the other malformed headers (:177-219:
+// privacy on unicast, both destination flags, version, control message,
+// headers cut short, message extensions longer than the datagram), the
+// message extensions of a privacy message (:227), the pre-serialized header
+// bytes (:262) and Message.diagnosticsOf (:356).
 //
 // matter.js decodes in two steps (decodePacket → decodePayload); the Go
 // surface is UnmarshalHeader + UnmarshalProtocolHeader, and encodes through
@@ -31,7 +42,8 @@ func mcHex(t *testing.T, s string) []byte {
 	return b
 }
 
-// MessageCodecTest.ts:11-13, :25-50.
+// The vectors ENCODED, MessageCodecTest.ts:11-13, and ENCODED_2,
+// MessageCodecTest.ts:52-54, with their payloads.
 const (
 	mcEncoded  = "040000000a4ff2177ea0c8a7cb6a63520520d3640000153001204715a406c6b0496ad52039e347db8528cb69a1cb2fce6f2318552ae65e103aca250233dc240300280435052501881325022c011818"
 	mcPayload  = "153001204715a406c6b0496ad52039e347db8528cb69a1cb2fce6f2318552ae65e103aca250233dc240300280435052501881325022c011818"
@@ -39,7 +51,7 @@ const (
 	mcPayload2 = "153001204715a406c6b0496ad52039e347db8528cb69a1cb2fce6f2318552ae65e103aca3002201783302d95a4a9fb0decb8fdd6564b90a957681459aeee069961bea61d7b247125039d8935042501e80330022099f813dd41bd081a1c63e811828f0662594bca89cd9d4ed26f7427fdb2a027361835052501881325022c011818"
 )
 
-// mcDecoded is DECODED (MessageCodecTest.ts:25-50) in Go form.
+// mcDecoded is DECODED (MessageCodecTest.ts:23-50) in Go form.
 func mcDecoded() (Header, ProtocolHeader) {
 	return Header{
 		SessionID: 0, SessionType: SessionUnicast,
@@ -51,7 +63,7 @@ func mcDecoded() (Header, ProtocolHeader) {
 	}
 }
 
-// mcDecoded2 is DECODED_2 (MessageCodecTest.ts:56-81) in Go form.
+// mcDecoded2 is DECODED_2 (MessageCodecTest.ts:56-83) in Go form.
 func mcDecoded2() (Header, ProtocolHeader) {
 	return Header{
 		SessionID: 0, SessionType: SessionUnicast,
@@ -149,8 +161,9 @@ func TestMessageCodecDecode(t *testing.T) {
 
 	t.Run("decodes obfuscated header fields once deobfuscated", func(t *testing.T) {
 		t.Parallel()
-		// MessageCodecTest.ts:173-180: flags 0x06 (S + group), the region
-		// deobfuscated back into the header bytes.
+		// decodeObfuscatedHeaderFields, MessageCodecTest.ts:236-243: flags
+		// 0x06 (S + group), the region deobfuscated back into the header
+		// bytes.
 		wire := append([]byte{0x06, 0x7d, 0xdb, 0x81}, mcHex(t, "7956341201000000000000000200")...)
 		h, _, err := UnmarshalHeader(wire)
 		if err != nil {
@@ -253,16 +266,14 @@ func TestMessageCodecEncode(t *testing.T) {
 	})
 }
 
-// matter.js decodeFixedHeader refuses three header shapes before it reads
-// the counter (MessageCodec.ts:233-250 at effbe2151, UnexpectedDataError):
-// a unicast session with a destination group id (chip
-// MessageHeader.cpp:214-217 at 043d5633 agrees), an unsecured message
+// matter.js decodeFixedHeader refuses four combinations of session type and
+// node or group ids before it reads the counter (MessageCodec.ts:233-250 at
+// effbe2151, UnexpectedDataError): a unicast session with a destination group
+// id (chip MessageHeader.cpp:214-217 at 043d5633 agrees), an unsecured message
 // with both or neither of the source and the destination node id
 // (MessageCodec.ts:236-241), a group session without a
 // destination group id — none, or a destination node id, which is MCSP
-// (:243-246) — and a group session without a source node id (:247-249). Until
-// the db021da0 lift a group session with a destination node id was accepted
-// here.
+// (:243-246) — and a group session without a source node id (:247-249).
 func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -316,10 +327,12 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	})
 }
 
-// The reserved DSIZ 0b11 is never encoded: every decoder discards it
-// (matter.js MessageCodec.ts:220-223 at effbe2151, chip
-// MessageHeader.cpp:197-200 at 043d5633), and matter.js derives its flags
-// from the fields present, so it cannot build one.
+// The reserved DSIZ 0b11 is never encoded here: matter.js and chip discard
+// it on decode (MessageCodec.ts:220-223 at effbe2151, chip
+// MessageHeader.cpp:197-200 at 043d5633). matter.js's encodePacketHeader
+// derives its flags from the fields present and refuses a destination node
+// id only on a group session (MessageCodec.ts:492-505), so it writes a
+// unicast header that names both destinations with both flags.
 func TestMessageCodecEncodeRefusesTheReservedDestSize(t *testing.T) {
 	t.Parallel()
 	if _, err := (Header{MessageCounter: 1, DestSize: 3}).MarshalPacket(); !errors.Is(err, ErrReservedDestSize) {

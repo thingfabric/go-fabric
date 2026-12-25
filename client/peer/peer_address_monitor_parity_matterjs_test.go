@@ -5,7 +5,7 @@ package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerAddressMonitorTest.ts at
 // effbe2151: verifyReachability's address-change and session-suspect runs,
-// their coalescing, close, a joiner's abort, and the probe backoff.
+// their coalescing, close, a caller's abort, and the probe backoff.
 //
 // matter.js drives the monitor against a scripted fake peer; Go drives it
 // against a live session whose node side the test plays (monitoredWith):
@@ -113,7 +113,8 @@ func waitVerifyCallers(t *testing.T, n int) {
 // TestPeerAddressMonitorVerifyReachability is the describe
 // "PeerAddressMonitor.verifyReachability" (the other cases are
 // TestMonitorSessionSuspect, TestMonitorMigratesToAnAlternate,
-// TestMonitorStillDiscoveredAndCooldown and TestMonitorAllProbesFail).
+// TestMonitorStillDiscoveredAndCooldown, TestMonitorAllProbesFail,
+// TestPeerAddressMonitorCoalescing and TestPeerAddressMonitorSleepingLITICD).
 // Two cases are not ported, the ones that hold a suspect run to the
 // session's own address, alone and joined by an address change
 // (PeerAddressMonitorTest.ts:144 and :223): a suspect run walks the
@@ -149,7 +150,7 @@ func TestPeerAddressMonitorVerifyReachability(t *testing.T) {
 		}()
 		// close stops the debounce first, on its own goroutine: wait for
 		// that rather than read the timers after one Yield, which may come
-		// before close ran (the -race flake of make ci on 2026-11-19).
+		// before close ran.
 		eventually(t, "close stopping the debounce", func() bool { return !h.clock.hasTimer(99 * time.Hour) })
 		h.clock.Yield()
 		select {
@@ -212,7 +213,9 @@ func TestPeerAddressMonitorCoalescing(t *testing.T) {
 }
 
 // TestPeerAddressMonitorBackoff is the describe "PeerAddressMonitor
-// backoff": the discovered set never holds the current address.
+// backoff": the discovered set never holds the current address. The cases
+// of a stepped wall clock and "a timer-fired address check is tracked
+// exactly once" (PeerAddressMonitorTest.ts:395-446) are not ported.
 func TestPeerAddressMonitorBackoff(t *testing.T) {
 	t.Parallel()
 	backoff := func(t *testing.T) (*harness, *Peer, nodeSide) {

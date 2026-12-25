@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema_test
 
@@ -81,9 +81,9 @@ func snapshotRequestCommands(t *testing.T) []snapshotRequestAccess {
 // model it is generated from: true for exactly the request commands whose
 // effective access in parity/schema.json is fabric-scoped ("F"), across
 // every cluster of the snapshot, and false for every other command id of a
-// cluster. Before, the table was hand-written for ten clusters and missed
-// 28 "F" commands: TlsCertificateManagement's ProvisionRootCertificate ran
-// on a PASE session and stored its root under fabric 0.
+// cluster. An "F" command the table lacks would run on a PASE session:
+// TlsCertificateManagement's ProvisionRootCertificate could store its root
+// under fabric 0.
 func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	want := map[uint32]map[uint32]string{}
@@ -119,9 +119,8 @@ func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 // TestInvokePrivilegeMatchesSnapshot holds InvokePrivilege to the model:
 // each request command's effective writePriv in parity/schema.json — "A"
 // Administer, "M" Manage, "O" the Operate default — across every cluster of
-// the snapshot. Before, the table was hand-written for 21 clusters and held
-// only against a sibling matter.js checkout, so 83 Manage or Administer
-// commands answered Operate.
+// the snapshot. A Manage or Administer command the table lacks would answer
+// Operate.
 func TestInvokePrivilegeMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	levels := map[string]datatype.Privilege{"O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}

@@ -59,8 +59,8 @@ func TestEncodeShapeMatchesTlvSessionParameters(t *testing.T) {
 }
 
 // TestMaxTCPMessageSizeOnlyWithTCP: tag 9 is written only when the
-// bitmap names TCP (SessionParameters.ts:58-63), and an unstated field
-// other than the bitmap is omitted.
+// bitmap names TCP (the sessionParameters getter, SessionManager.ts:437-446),
+// and an unstated field other than the bitmap is omitted.
 func TestMaxTCPMessageSizeOnlyWithTCP(t *testing.T) {
 	t.Parallel()
 	encode := func(p sessionparams.Parameters) []byte {

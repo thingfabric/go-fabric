@@ -101,8 +101,9 @@ func TestOTABookRequestorCases(t *testing.T) {
 			}
 		})
 	}
-	// The download error keeps the bytes the session counted, not the
-	// zero a DownloadError event of matter.js carries.
+	// The download error keeps the bytes the session counted, as matter.js's
+	// does (bytesTransferred, OtaSoftwareUpdateRequestorServer.ts:1022-1025 at
+	// effbe2151).
 	b, _, _ := newTestBook(diagreport.OTASideRequestor)
 	b.Sink(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "download-error", Version: 2, Bytes: 4096})
 	rec, _, _ := b.Snapshot(OTAKey{}, nil, nil)

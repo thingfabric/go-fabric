@@ -30,8 +30,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// mockVendorName is MockServerNode's BasicInformation.vendorName, the value
-// AttributeReadResponseTest.ts:52 reads back.
+// mockVendorName is the VendorName of matter.js's mock node, the value
+// "Matter.js Test Vendor" AttributeReadResponseTest.ts:53 reads back.
 const mockVendorName = "Matter.js Test Vendor"
 
 // parityCtx bounds one port on the wall clock.
@@ -94,7 +94,7 @@ func quietSite(t *testing.T) *fabrictest.Site {
 
 // loggedSite is quietSite whose hosts log at debug into a buffer the test
 // prints only when it fails (keptDebugLog), for a test whose rare failure
-// left nothing to read at the level a quiet site keeps.
+// would leave nothing to read at the level a quiet site keeps.
 func loggedSite(t *testing.T) *fabrictest.Site {
 	t.Helper()
 	holdSite(t)
@@ -146,7 +146,7 @@ func steppedSite(t *testing.T) *fabrictest.Site {
 // mockOptions shapes a mock pair.
 type mockOptions struct {
 	// light adds an OnOffLight — MockServerNode.createOnline's default
-	// device (mock-server-node.ts:215-218); without it the node is the
+	// device (mock-server-node.ts:223-226); without it the node is the
 	// root and the Aggregator only, `{ device: undefined }`.
 	light bool
 	// configure edits the node's configuration after the mock defaults.
@@ -246,8 +246,9 @@ type rawAnswer[T any] struct {
 	status *contract.Status
 }
 
-// rawWrite sends req as it stands — matter.js writeAttrRaw /
-// writeAttrRawAsAdmin (AttributeWriteResponseTest.ts:392-409) — past the
+// rawWrite sends req as it stands — matter.js writeAttrRaw
+// (AttributeWriteResponseTest.ts:370-380) and writeAttrRawAsAdmin
+// (AttributeWriteResponseTest.ts:397-409) — past the
 // controller's own formulation, over fabrictest.Exchange.
 func rawWrite(t *testing.T, m *mockPair, req im.WriteRequest) rawAnswer[im.WriteResponse] {
 	t.Helper()
@@ -327,7 +328,7 @@ func encodeInvoke(t *testing.T, req im.InvokeRequest) []byte {
 }
 
 // rawInvoke sends req over p — matter.js invokeCmdRaw
-// (CommandInvokeResponseTest.ts:828-863), on the wire — and returns the
+// (CommandInvokeResponseTest.ts:834-863), on the wire — and returns the
 // InvokeResponse or the status of a StatusResponse in its place.
 func rawInvoke(t *testing.T, p *fabrictest.Pair, req im.InvokeRequest) rawAnswer[im.InvokeResponse] {
 	t.Helper()

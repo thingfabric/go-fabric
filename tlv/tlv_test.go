@@ -199,8 +199,8 @@ func TestUTF8WidthEscalates256B(t *testing.T) {
 		})
 }
 
-// TestOctetsRoundTrip — octet-string body retained as a copy so a
-// later Next() call cannot invalidate the caller's slice.
+// TestOctetsRoundTrip — an octet string comes back with its body and its
+// type. TestOctetsAreCopiedFromBuffer holds that the body is a copy.
 func TestOctetsRoundTrip(t *testing.T) {
 	body := []byte{0xDE, 0xAD, 0xBE, 0xEF}
 	roundTrip(t, "octets",
@@ -472,9 +472,9 @@ func TestSignedNegativeRoundTripIsExact(t *testing.T) {
 
 // TestPutInt8Bounded_SentinelRejected verifies that PutInt8Bounded
 // rejects −128, the Matter §7.19.1.4 nullable-int8 sentinel.
-// Callers must encode null via PutNull; sending −128 as a value would
-// cause commissioners to read the attribute as null.
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt8 sentinel.
+// Callers must encode null via PutNull.
+// Mirrors matter.js TlvNullable, which bounds the schema one above its
+// baseTypeMin, TlvNullable.ts:45-52.
 func TestPutInt8Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -507,7 +507,8 @@ func TestPutInt8Bounded_ValidValue(t *testing.T) {
 
 // TestPutInt16Bounded_SentinelRejected verifies that PutInt16Bounded
 // rejects −32768, the Matter §7.19.1.4 nullable-int16 sentinel.
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt16 sentinel.
+// Mirrors matter.js TlvNullable, which bounds the schema one above its
+// baseTypeMin, TlvNullable.ts:45-52.
 func TestPutInt16Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -539,7 +540,8 @@ func TestPutInt16Bounded_ValidValue(t *testing.T) {
 
 // TestPutInt32Bounded_SentinelRejected verifies that PutInt32Bounded
 // rejects −2147483648, the Matter §7.19.1.4 nullable-int32 sentinel.
-// Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt32 sentinel.
+// Mirrors matter.js TlvNullable, which bounds the schema one above its
+// baseTypeMin, TlvNullable.ts:45-52.
 func TestPutInt32Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -662,7 +664,7 @@ func TestPutUTF8Bounded_OverflowMultibyteTrimsAtRuneBoundary(t *testing.T) {
 // nullable unsigned types).
 
 // TestPutUint8Bounded_SentinelRejected verifies that 0xFF is rejected,
-// as it is the wire sentinel for nullable uint8 fields.
+// as a nullable uint8 reserves it for null.
 func TestPutUint8Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -697,7 +699,7 @@ func TestPutUint8Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint16Bounded_SentinelRejected verifies that 0xFFFF is rejected,
-// as it is the wire sentinel for nullable uint16 fields.
+// as a nullable uint16 reserves it for null.
 func TestPutUint16Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -708,7 +710,7 @@ func TestPutUint16Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint16Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly at the smallest fitting width.
+// correctly in at most two bytes.
 func TestPutUint16Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint16{0, 1, 1000, 0xFFFE} {
@@ -733,7 +735,7 @@ func TestPutUint16Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint32Bounded_SentinelRejected verifies that 0xFFFFFFFF is
-// rejected, as it is the wire sentinel for nullable uint32 fields.
+// rejected, as a nullable uint32 reserves it for null.
 func TestPutUint32Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -744,7 +746,7 @@ func TestPutUint32Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint32Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly and encode at the smallest fitting width.
+// correctly in at most four bytes.
 func TestPutUint32Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint32{0, 1, 1000000, 0xFFFFFFFE} {
@@ -769,7 +771,7 @@ func TestPutUint32Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint64Bounded_SentinelRejected verifies that 0xFFFFFFFFFFFFFFFF
-// is rejected, as it is the wire sentinel for nullable uint64 fields.
+// is rejected, as a nullable uint64 reserves it for null.
 func TestPutUint64Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -780,7 +782,7 @@ func TestPutUint64Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint64Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly and encode at the smallest fitting width.
+// correctly as an unsigned integer.
 func TestPutUint64Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint64{0, 1, 1_000_000_000_000, 0xFFFFFFFFFFFFFFFE} {
@@ -806,12 +808,11 @@ func TestPutUint64Bounded_ValidValues(t *testing.T) {
 
 // --- Decoder diagnostic tests ---
 
-// TestDecodeAppleSigma1Bytes decodes the first 32 bytes of an iPhone
-// Sigma1 capture. The prefix opens the anonymous structure (15) and then
+// TestDecodeAppleSigma1Bytes decodes 32 bytes said to begin an iPhone's
+// Sigma1 (unverified: no capture is kept). The prefix opens the anonymous structure (15) and then
 // declares initiatorRandom as a 32-byte octet string with tag 1 (30 01 20),
 // of which only 28 bytes are in the slice: the decoder must report the
-// overrun instead of handing back a short value (the full capture was not
-// kept).
+// overrun instead of handing back a short value.
 func TestDecodeAppleSigma1Bytes(t *testing.T) {
 	t.Parallel()
 	b, err := hex.DecodeString("15300120051c20660838df2ffc4996e8c28918a4f93a82e2a9e66fac50edf22a")

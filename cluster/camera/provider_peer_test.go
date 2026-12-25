@@ -100,7 +100,7 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 	return p, peers
 }
 
-// TestProviderSignalsNeedAConnector: without a PeerConnector every signal
+// TestProviderSignalsNeedAConnector: without a PeerConnector Answer
 // is ErrNoPeerConnector; End removes the session all the same
 // (TestProviderEndWithoutConnectorRemovesW2B6).
 func TestProviderSignalsNeedAConnector(t *testing.T) {
@@ -118,8 +118,9 @@ func TestProviderSignalsNeedAConnector(t *testing.T) {
 }
 
 // TestProviderSignalsUnknownSession: a session id CurrentSessions does not
-// hold is ErrUnknownSession, and nothing is sent (chip webrtc-provider-manager.cpp:1331-1335,
-// "WebTransport not found for sessionId").
+// hold is ErrUnknownSession, and nothing is sent; chip refuses a session
+// without a transport alike (SendAnswerCommand,
+// webrtc-provider-manager.cpp:1331-1336).
 func TestProviderSignalsUnknownSession(t *testing.T) {
 	p, peers := signalProvider(t)
 	for name, signal := range map[string]func() error{
@@ -141,8 +142,9 @@ func TestProviderSignalsUnknownSession(t *testing.T) {
 
 // TestProviderSignalsReachThePeer: Offer, Answer and IceCandidates go to
 // the session's peer node on its fabric, at its PeerEndpointId, as the
-// requestor's commands with the session's id (chip webrtc-provider-manager.cpp:1208-1431: the
-// ScopedNodeId of the request, requestArgs.originatingEndpointId).
+// requestor's commands with the session's id (chip
+// webrtc-provider-manager.cpp:1208-1432: the ScopedNodeId of the request,
+// requestArgs.originatingEndpointId).
 func TestProviderSignalsReachThePeer(t *testing.T) {
 	p, peers := signalProvider(t)
 	check := func(t *testing.T, c peerCall, command datatype.CommandID) {
@@ -175,7 +177,8 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
-			// A candidate without a mid: chip webrtc-provider-manager.cpp:1394-1401 sends SDPMid null.
+			// A candidate without a mid: chip sends SDPMid null (SetNull,
+			// webrtc-provider-manager.cpp:1394-1397).
 			{Candidate: "candidate:3"},
 		}
 		if err := p.IceCandidates(context.Background(), 5, in); err != nil {
@@ -261,7 +264,7 @@ func TestProviderEndRemovesTheSession(t *testing.T) {
 }
 
 // TestProviderSignalErrors: the connector's error and the peer's status
-// come back wrapped, naming the session.
+// come back wrapped.
 func TestProviderSignalErrors(t *testing.T) {
 	p, peers := signalProvider(t)
 	peers.connectErr = errors.New("no route")

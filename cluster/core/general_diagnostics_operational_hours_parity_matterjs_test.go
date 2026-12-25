@@ -11,11 +11,15 @@
 // with stateOf; the port runs a fabrictest device on the site's
 // clocktest.Fake and reads the root's GeneralDiagnostics server locally.
 // MockTime keeps a monotonic and a wall clock: atTime moves both, as a
-// clocktest.Fake's Set does, stepWallClock the wall clock alone, which a
-// Fake cannot. The one wall-only case ported here drives the server's
-// UpTime fold with the two elapsed times (UpTimeFrom); "keeps the
-// operational time counted across a backward wall-clock step" stays
-// missing. "counts elapsed online time normally", "folds a forward
+// clocktest.Fake's Set does, stepWallClock the wall clock alone, as a
+// Fake's StepWall does. The server reads the clock's Now alone, which on a
+// Fake has no monotonic part, so "keeps upTime counting across a backward
+// wall-clock step" drives the server's UpTime fold with the two elapsed
+// times (UpTimeFrom), and the restart case steps both clocks; "keeps the
+// operational time counted across a backward wall-clock step" is missing,
+// and "increments rebootCount once per reboot and keeps it across reboots"
+// (GeneralDiagnosticsOperationalHoursTest.ts:179) is not ported here.
+// "counts elapsed online time normally" (its UpTime), "folds a forward
 // wall-clock step (a suspend) into upTime" and "never lowers upTime when a
 // backward step follows a forward one" are
 // TestGeneralDiagnosticsUpTimeCountsSuspendNeverLowered and
@@ -126,8 +130,9 @@ func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T
 
 // TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart ports "resets
 // upTime's high-water mark across a restart"
-// (GeneralDiagnosticsOperationalHoursTest.ts:101-115): 5 min, a forward step
-// of 10 min, UpTime 900; after stop and start, 0. matter.js resets the mark
+// (GeneralDiagnosticsOperationalHoursTest.ts:101-114): 5 min, a forward step
+// of 10 min (of both clocks here, of the wall clock alone in matter.js),
+// UpTime 900; after stop and start, 0. matter.js resets the mark
 // in #online (GeneralDiagnosticsServer.ts:427); a Go restart builds a new server.
 func TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart(t *testing.T) {
 	t.Parallel()

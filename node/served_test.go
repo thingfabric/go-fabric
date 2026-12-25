@@ -296,7 +296,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 // TestAttributeValueJSONTakesTheStoredForm (go-fabric#674): a value of the
 // attribute's definition renders as the node serves it — a generated enum
 // as its number, as the same number in its stored width does, and a nil
-// value as null — where before the enum rendered as null.
+// value as null.
 func TestAttributeValueJSONTakesTheStoredForm(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

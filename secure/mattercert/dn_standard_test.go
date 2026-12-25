@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// TestBuildDNStandardAttributes checks the string type and the OID each
-// standard X.520 DN tag is written with: a UTF8String for 1-15, an
+// TestBuildDNStandardAttributes checks the string type and the OID a
+// standard X.520 DN tag is written with, on four of them (1, 7, 16 and
+// 132) beside one Matter attribute; the rule is a UTF8String for 1-15, an
 // IA5String for domainComponent (16), a PrintableString for 129-143, in
 // arrival order among the Matter attributes — matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 and

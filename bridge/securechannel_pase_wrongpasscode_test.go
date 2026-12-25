@@ -3,19 +3,20 @@
 
 package bridge
 
-// White-box reproducers for the wrong-passcode PASE brute-force gap: a
+// White-box tests of the wrong-passcode PASE failure: a
 // Pake3 key-confirmation mismatch (the on-wire symptom of a wrong
 // setup passcode) must count toward the PASE brute-force cap, exactly
 // as matter.js counts every PASE pairing failure that established no session
-// toward the cap of the window (packages/protocol/src/session/pase/
-// PaseServer.ts:102-103, :118-120, :185-188 at effbe2151). Previously the
-// PaseAdapter swallowed the confirmation error into its own StatusReport and
-// returned a nil Go error, so handlePase's recordFailedAttempt path never ran
-// — leaving an open commissioning window open to unlimited passcode guessing.
+// toward the cap of the window (asError, PaseServer.ts:102-103;
+// pairingFailed.emit, PaseServer.ts:118-120; Bytes.areEqual,
+// PaseServer.ts:185-188 at effbe2151). An adapter that swallowed the
+// confirmation error into its own StatusReport and returned a nil Go error
+// would keep paseFailed's recordFailedAttempt from running — leaving an
+// open commissioning window open to unlimited passcode guessing.
 //
 // Lives in package bridge (not bridge_test) so it can reach the
 // unexported PaseAdapter internals, dispatchSecureChannel, and the
-// failedAttempts counter directly. Reuses helpers from handlers_test.go
+// failed-attempt counter directly. Reuses helpers from handlers_test.go
 // (newVerifierFactory, buildTestPBKDFParamRequest, paseRoundTrip),
 // securechannel_bruteforce_test.go (openedWindow), securechannel_test.go
 // (scProto, scHdr), and receive_test.go (newStartedBridge, loopbackSrc).
@@ -79,10 +80,10 @@ func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 func wrongConfirmationTag() []byte { return bytes.Repeat([]byte{0xAB}, spake2.ConfirmTagSize) }
 
 // TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount is
-// the core reproducer: a wrong-passcode Pake3 confirmation mismatch must
+// the core case: a wrong-passcode Pake3 confirmation mismatch must
 // surface spake2.ErrConfirmationFailed (not be swallowed into a
 // self-emitted StatusReport) and must NOT fire the session callback, so
-// the SecureChannel router's handlePase path can emit the single
+// the SecureChannel router's paseFailed path can emit the single
 // StatusReport and count the attempt toward the brute-force cap.
 func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t *testing.T) {
 	t.Parallel()
@@ -110,12 +111,11 @@ func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t
 
 // TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap
 // drives paseMaxErrors full wrong-passcode PASE handshakes through the
-// production router (dispatchSecureChannel → handlePase → real
+// production router (dispatchSecureChannel → runPase → real
 // PaseAdapter) and asserts that every mismatch reaches recordFailedAttempt
-// and that the cap revokes the open commissioning window. This is the
-// end-to-end failing reproducer: with the pre-fix adapter swallowing the
-// confirmation error, failedAttempts never increments and the window stays
-// open to unlimited guessing.
+// and that the cap revokes the open commissioning window: with an adapter
+// that swallowed the confirmation error the counter would never move and
+// the window would stay open to unlimited guessing.
 func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -149,7 +149,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 				t.Fatalf("dispatch Pake1: %v", err)
 			}
 			// Wrong-passcode Pake3: dispatch returns the confirmation error
-			// (handlePase already emitted the StatusReport + counted it).
+			// (paseFailed already emitted the StatusReport + counted it).
 			_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, datatype.ExchangeID(exchangeID), false, 0)}, pake3Payload)
 		}
 

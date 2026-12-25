@@ -269,8 +269,7 @@ func portableNow(at, how string) gap { return notPorted(classNotPortedYet, at, "
 // has not run yet, in matter.js's own direction (the Go controller the DUT). The
 // golden file, which only a run writes, has no entry of them; the run that
 // records one removes its row here. They are rows of matterJSCasesNotRun, of
-// status "not ported yet". None waits now: DA/1.9, SC/3.5 and WEBRTCR/2.1 to
-// 2.7 were recorded by fixture run 51294538382.
+// status "not ported yet". Empty while none waits.
 var portsAwaitingRun = map[string]gap{}
 
 // awaitsRun is a row of portsAwaitingRun; how is what the Go controller runs

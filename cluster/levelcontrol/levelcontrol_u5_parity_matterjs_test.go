@@ -3,12 +3,12 @@
 
 // Ports of it cases of matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts at
-// effbe2151 that the register listed as missing. Each subtest carries the
-// it name; the matter.js light is a DimmableLightDevice (or a
-// SpeakerDevice, the LevelControl without features) with
-// managedTransitionTimeHandling, here a held server with ManageTransitions
-// on synctest's fake clock, or the device kit's dimmable light where the
-// case reads the On/Off cluster's own attributes.
+// effbe2151. Each subtest carries the it name. The matter.js light, a
+// DimmableLightDevice (or a SpeakerDevice, the LevelControl without
+// features), is here a held server, with ManageTransitions on synctest's fake
+// clock where the case runs a transition; the device kit's dimmable light
+// where the case reads the On/Off cluster's own attributes; and a server over
+// a host's port where the host's write is pending.
 package levelcontrol_test
 
 import (
@@ -43,8 +43,7 @@ type event struct {
 
 // timedEvents collects what a server reports on the wire with the time
 // of each report — the test's remainingTime$Changed and
-// currentLevel$Changed listeners of setup() (LevelControlServerTest.ts
-// :1008-1042).
+// currentLevel$Changed listeners (setup, LevelControlServerTest.ts:1008-1042).
 type timedEvents struct {
 	mu     sync.Mutex
 	start  time.Time
@@ -272,10 +271,12 @@ func equalU16(got []uint16, want ...uint16) bool {
 	return true
 }
 
-// TestParityMatterJS_LevelControlStopWhileOff ports describe
-// "LevelControl stop" (LevelControlServerTest.ts:544-600 at effbe2151) on
-// transitioningWhileOff (:978-1000): a device that is off at level 1 with
-// a MoveToLevel 254 over 30 s that an ExecuteIfOff override started.
+// TestParityMatterJS_LevelControlStopWhileOff ports "reports the end of a
+// transition that MoveToLevelWithOnOff replaces while the device is off" of
+// describe "LevelControl stop" (LevelControlServerTest.ts:544-600 at
+// effbe2151) on transitioningWhileOff (:978-1000): a device that is off at
+// level 1 with a MoveToLevel 254 over 30 s that an ExecuteIfOff override
+// started. The two Stop cases are in TestExecuteIfOff.
 func TestParityMatterJS_LevelControlStopWhileOff(t *testing.T) {
 	t.Run("reports the end of a transition that MoveToLevelWithOnOff replaces while the device is off", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -532,11 +533,12 @@ func TestParityMatterJS_LevelControlOffOnce(t *testing.T) {
 	})
 }
 
-// TestParityMatterJS_LevelControlNullCurrentLevel ports the null
-// CurrentLevel cases of describe "LevelControl step, move and startup"
+// TestParityMatterJS_LevelControlNullCurrentLevel ports null CurrentLevel
+// cases of describe "LevelControl step, move and startup"
 // (LevelControlServerTest.ts:1096-1484 at effbe2151) on dimmableLight()
-// (:1099-1116), options {}. Only the naming case compares the error's
-// text (the local error; an IM status response carries the status alone).
+// (:1099-1116), options {}; the others are in TestStepMoveAndStartup. Only
+// the naming case compares the error's text (the local error; an IM status
+// response carries the status alone).
 func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 	both := lvldef.FeatureOnOff | lvldef.FeatureLighting
 	null := func(managed bool, o levelcontrol.OnOff, onLevel *uint8) *levelcontrol.Server {

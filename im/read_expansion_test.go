@@ -194,8 +194,8 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 // :387-388). A listed attribute whose read fails (FAILURE) is left out of
 // every wildcard path too, a named endpoint's included — matter.js at
 // effbe2151 treats a path missing an endpoint, cluster or attribute as a
-// wildcard (AttributeReadResponse.ts:89-90, :192-198) and skips an attribute
-// without a value there (:420-425); B6 Nachlese N3.
+// wildcard (AttributeReadResponse.ts:89-90, addWildcard) and skips an
+// attribute without a value there (:420-425).
 func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 	t.Parallel()
 	at := func(attr datatype.AttributeID) ConcreteAttributePath {

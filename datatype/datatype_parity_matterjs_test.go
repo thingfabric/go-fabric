@@ -45,8 +45,8 @@ func TestDatatypeWidthParityMatterJS(t *testing.T) {
 	}
 }
 
-// TestDatatypeSpecialValuesParityMatterJS holds every constant of the package
-// to the value matter.js names at effbe2151.
+// TestDatatypeSpecialValuesParityMatterJS holds the constants of the
+// identifier types to the values matter.js names at effbe2151.
 func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -83,7 +83,7 @@ func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 		{"EndpointNumber(0).IsValid", EndpointNumber(0).IsValid(), true},
 		{"EndpointNumber(0xfffe).IsValid", EndpointNumber(0xfffe).IsValid(), true},
 		{"EndpointNumber(0xffff).IsValid", EndpointNumber(0xffff).IsValid(), false},
-		// packages/types/src/datatype/FabricIndex.ts:36-37: 1..254.
+		// packages/types/src/datatype/FabricIndex.ts:36-38: 1..254.
 		{"FabricIndex(0).IsValid", FabricIndex(0).IsValid(), false},
 		{"FabricIndex(1).IsValid", FabricIndex(1).IsValid(), true},
 		{"FabricIndex(254).IsValid", FabricIndex(254).IsValid(), true},
@@ -102,7 +102,7 @@ func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 		{"VendorID(1).IsOperational", VendorID(1).IsOperational(), true},
 		{"VendorID(0xFFF4).IsOperational", VendorID(0xFFF4).IsOperational(), true},
 		{"VendorID(0xFFF5).IsOperational", VendorID(0xFFF5).IsOperational(), false},
-		// packages/types/src/datatype/GroupId.ts:50-51: 0x0001–0xfeff.
+		// packages/types/src/datatype/GroupId.ts:50-52: 0x0001–0xfeff.
 		{"GroupID(0).IsApplication", GroupID(0).IsApplication(), false},
 		{"GroupID(1).IsApplication", GroupID(1).IsApplication(), true},
 		{"GroupID(0xfeff).IsApplication", GroupID(0xfeff).IsApplication(), true},

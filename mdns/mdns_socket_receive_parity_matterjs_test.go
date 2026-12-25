@@ -20,12 +20,14 @@ import (
 
 // Cases of matter.js packages/general/test/net/dns-sd/MdnsSocketTest.ts at
 // effbe2151 ("receiving messages", "receiving messages IPv6 only",
-// "sending messages", "close behavior", "reach of a send on a named
-// interface"). matter.js's MdnsSocket is, here, the responder's sockets
-// (socket.go: the receive loop serve, multicast, unicast) and its send
-// path (answer.go: splitResponse and sendLocked, which combines the reach
-// of each datagram). The receive cases drive serve with a scripted read
-// function, the send cases the fake wire.
+// "sending messages", "message splitting", "close behavior", "reach of a
+// send on a named interface"). matter.js's MdnsSocket is, here, the
+// responder's sockets (socket.go: the receive loop serve, multicast,
+// unicast) and its send path (answer.go: splitResponse and sendLocked,
+// which combines the reach of each datagram). The receive cases drive serve
+// with a scripted read function, except the one of an unparseable packet,
+// which goes to Responder.receive; the send cases use the fake wire, and
+// the oversized records only splitResponse.
 
 // timeoutErr is a read deadline that passed: serve reads again.
 type timeoutErr struct{}

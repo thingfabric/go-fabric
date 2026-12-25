@@ -81,8 +81,8 @@ func TestClassifyIMOpcode(t *testing.T) {
 // is dropped before decode, the request opcodes included. Parity: matter.js
 // packages/node/src/node/server/InteractionServer.ts:161
 // (`requiresSecureSession = true`) and
-// packages/protocol/src/protocol/ExchangeManager.ts:391-412 (a security
-// mismatch opens no exchange).
+// packages/protocol/src/protocol/ExchangeManager.ts:442-461 (a message with
+// a handlerSecurityMismatch opens no exchange for the handler).
 func TestClassifyIMOpcode_Unsecured(t *testing.T) {
 	t.Parallel()
 	opcodes := []uint8{

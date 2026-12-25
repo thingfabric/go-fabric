@@ -225,8 +225,8 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 }
 
 // TestCancelAllSettlesInTheOrderOfTheConfiguration: a cancel of everything
-// settles the configured properties in their order, whichever of them move,
-// and then what else runs (matter.js cancel without names,
+// settles the configured properties in their order, whichever of them move
+// (matter.js cancel without names walks #config.properties first,
 // Transitions.ts:550-551 at effbe2151).
 func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -248,7 +248,7 @@ func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
 // meaning: the step timer comes earlier where a transition reaches its
 // end before the next interval, so the transition ends at its transition
 // time, not on the next interval (#scheduleStep, #nextStepDelay
-// Transitions.ts:401-427 at effbe2151).
+// Transitions.ts:401-426 at effbe2151).
 func TestLastStepLandsAtTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
@@ -272,7 +272,7 @@ func TestLastStepLandsAtTheEnd(t *testing.T) {
 }
 
 // TestCyclicWithoutTargetStartsAtItsBound: a cyclic property without a
-// target moves from its bound in either direction and wraps — matter.js
+// target moves up from its maximum and wraps to its minimum — matter.js
 // applies the bound check to bounded properties only (`!cyclic &&`,
 // Transitions.ts:292-296 at effbe2151; #5074).
 func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {

@@ -17,7 +17,7 @@ import (
 // The peripheral's GATT server, Accept, follows matter.js
 // packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151. matter.js's own
 // test of that file (packages/nodejs-ble/test/BlenoBleServerTest.ts:69-96)
-// covers two refused handshakes only, so these cases are written from the
+// covers two failed handshakes only, so these cases are written from the
 // server's lines, each named where it asserts.
 
 // fakeGATT is a peripheral's GATT connection the test drives: it calls
@@ -183,9 +183,13 @@ func TestAcceptRefusesNil(t *testing.T) {
 }
 
 // TestAcceptHandshakeThenSubscribeParityMatterJS: the handshake request on
-// C1 is kept and not answered (BlenoBleServer.ts:269-276); the C2 subscription starts the
-// session at min(ATT_MTU-3, offered, 244) (:313-314) with the response as
-// the first indication, opens it, and later C1 writes feed it (:279-283).
+// C1 is kept and not answered (BlenoBleServer.ts:269-276); the C2 subscription
+// starts the session with the smaller of ATT_MTU-3 and the subscription's
+// value size (:313-314), of which the session takes the smallest with the
+// offered size and 244 where both are above 20 (attMtu in
+// createFromHandshakeRequest, BtpSessionHandler.ts:118-127), sends the
+// response as the first indication, opens the session, and later C1 writes
+// feed it (BlenoBleServer.ts:279-283).
 func TestAcceptHandshakeThenSubscribeParityMatterJS(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)

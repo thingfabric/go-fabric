@@ -143,8 +143,8 @@ func mint(t *testing.T, spec certSpec, parent *testCert) testCert {
 	return testCert{der: der, cert: c, key: key}
 }
 
-// fakeDCL is the ledger's REST API with DclRestApiTypes.ts's shapes, plus
-// the CRL distribution points and a GitHub tree.
+// fakeDCL is the ledger's REST API with DclRestApiTypes.ts's shapes: the
+// routes a test sets, and 404 for every other path.
 type fakeDCL struct {
 	t   *testing.T
 	srv *httptest.Server

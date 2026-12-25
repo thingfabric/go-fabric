@@ -84,9 +84,9 @@ func globalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 // writable, the global range excepted — and returns one line per
 // difference: a table cluster the snapshot does not have, a read-only
 // attribute the table lacks (a whole cluster's included), a table entry the
-// snapshot marks writable or does not list. The effective access is each attribute's own: an
-// attribute a derived cluster inherits states no access string, and a comparison by that string
-// skipped it, so a read-only inherited attribute could be missing from the table unnoticed.
+// snapshot marks writable or does not list. The effective access is each
+// attribute's own: an attribute a derived cluster inherits states no access
+// string, so a comparison by that string would skip it.
 func readOnlyDrift(clusters []snapshotCluster, table map[datatype.ClusterID]map[datatype.AttributeID]struct{}) []string {
 	byID := make(map[uint32]snapshotCluster, len(clusters))
 	for _, c := range clusters {
@@ -197,8 +197,7 @@ func TestReadOnlyDriftSeesAnInheritedAttribute(t *testing.T) {
 		t.Errorf("the exact table drifts: %q", d)
 	}
 	// A cluster the table leaves out altogether is as much a drift as a
-	// missing attribute: the hand-written table this replaced knew 41 of
-	// the snapshot's clusters and the comparison walked only those.
+	// missing attribute.
 	d := readOnlyDrift(clusters, map[datatype.ClusterID]map[datatype.AttributeID]struct{}{})
 	if len(d) != 2 || !strings.Contains(d[0], "attr 0x0000 is read-only in matter.js but missing") {
 		t.Errorf("a table without the cluster: %q, want its two read-only attributes missing", d)

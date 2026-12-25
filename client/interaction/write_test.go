@@ -64,9 +64,9 @@ func writeResponse(t *testing.T, statuses ...im.AttributeStatus) []byte {
 }
 
 // TestWrite: the WriteRequest's shape (TlvWriteRequest: not timed, the
-// DataVersion, MoreChunkedMessages false, the revision), the statuses of
-// the WriteResponse with their ListIndex and cluster status, and
-// WriteStatuses.Err (WriteResult.ts:40-60).
+// DataVersion, MoreChunkedMessages false), the statuses of the
+// WriteResponse with their cluster status, and WriteStatuses.Err
+// (WriteResult.ts:40-60).
 func TestWrite(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -202,8 +202,11 @@ func TestWriteSuppressed(t *testing.T) {
 	}
 }
 
-// TestWriteMalformed: the requests matter.js's Write() refuses
-// (Write.ts:73-78, :118-120, :127-134, :141-144).
+// TestWriteMalformed: the requests Write refuses before it sends. The empty
+// list, the version on a wildcard endpoint and the missing attribute are
+// matter.js's refusals (`MalformedRequestError`, Write.ts:73-78,
+// Write.ts:118-120, Write.ts:127-134 and Write.ts:141-144); no value, the
+// zero spec.Value and a value of no element are this module's.
 func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
 	var zeroValue spec.Value[uint16]
@@ -259,8 +262,8 @@ func TestRawRoundTrip(t *testing.T) {
 	}
 }
 
-// tcpChannel is a reliable channel with TCP's message size; it only
-// collects what is sent.
+// tcpChannel is a reliable channel with TCP's message size; it drops what
+// is sent.
 type tcpChannel struct{ closed chan struct{} }
 
 func (c *tcpChannel) Send([]byte) error           { return nil }

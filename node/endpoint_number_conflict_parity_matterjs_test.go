@@ -287,10 +287,11 @@ func TestEndpointNumberConflictParityMatterJS(t *testing.T) {
 		// ServerEndpointStores.ts:20-22 at effbe2151: a number belongs to
 		// the store of one endpoint; a closed endpoint keeps it
 		// (ServerEndpointInitializer.ts:67-69), and load keeps every
-		// stored number (ServerEndpointStores.ts:33-45). The assembler
+		// stored number (#holders, ServerEndpointStores.ts:47-60). The assembler
 		// keeps the record of a key absent from the snapshots, gives the
-		// number to no other key and hands it back on the key's return;
-		// only the erase (ServerEndpointInitializer.ts:59-65, here
+		// number to no other key and hands it back on the key's return (in
+		// matter.js an endpoint that presets the number takes it over; there
+		// is no preset here); only the erase (ServerEndpointInitializer.ts:59-65, here
 		// Store.RemoveEndpoint) frees it.
 		store := memstore.New()
 		topo := assembleWith(t, store, kitSpec(t, "closed"), kitSpec(t, "kept"))

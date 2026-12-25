@@ -172,8 +172,8 @@ func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 }
 
 // TestBasicInfo_RestoresUseTheDefinition (issue 414): the restores refuse
-// what a controller's write is refused, with its status — a Location that
-// is not two characters — and keep the served value. A NodeLabel over its
+// what a controller's write is refused, with its status: a Location that
+// is not two characters. A NodeLabel over its
 // 32 bytes is cut to them instead, as matter.js's datasource cuts a stored
 // string over its numeric maximum (Datasource.ts:149-165 at effbe2151,
 // #4995; TestBasicInfo_RestoreNodeLabelTooLong).
@@ -203,7 +203,7 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 // TestBasicInfo_StoreFailureFailsTheWrite (issue 414): when the store
 // refuses the value, the write fails and nothing served changes — no value,
 // no DataVersion advance, no report — as matter.js rolls the transaction
-// back when its store write fails (Datasource.ts:1424-1469, :1539-1550 at
+// back when its store write fails (Datasource.ts:1424-1470, :1539-1550 at
 // effbe2151). The host gets the store's error; a controller's write gets an
 // error with no IM status, which the dispatcher answers FAILURE.
 func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {

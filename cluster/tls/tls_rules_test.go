@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Copyright 2025 Matter Authors, Apache-2.0.
 
-// The rules of the TLS servers no chip case reaches, each against
-// connectedhomeip's TLSCertificateManagementCluster.cpp,
+// Rules of the TLS servers beside the ported cases of chip's unit tests,
+// each against connectedhomeip's TLSCertificateManagementCluster.cpp,
 // TLSClientManagementCluster.cpp or the example delegates.
 package tls_test
 
@@ -314,7 +314,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // Core §14.5.7.5
 	wantStatus(t, "in use", err, contract.StatusInvalidInState)
 	// An update keeps the id and the count, so the endpoint stays in use
-	// (tls-client-management-instance.cpp:310-326 at 043d5633).
+	// (tls-client-management-instance.cpp:310-325 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, contract.StatusSuccess)

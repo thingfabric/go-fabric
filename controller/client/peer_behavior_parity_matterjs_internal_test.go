@@ -8,7 +8,9 @@
 // client.Cluster (BD-Matter-ClientNode-NoGeneratedTypes), so the port feeds
 // the shape's values to a cluster (shaped) and asserts its revision, its
 // supported and extra attributes and its names where matter.js asserts the
-// behavior type's cluster, State and attribute keys.
+// behavior type's cluster, State and attribute keys. Eight cases are not
+// ported: those over a custom model, and those of the class itself (its
+// default revision, when two peers share it, a peer behavior passed in).
 package client
 
 import (
@@ -179,8 +181,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// PeerBehaviorTest.ts:353-362: no revision reported — the model's; 1 for
-	// a cluster the model does not know.
+	// PeerBehaviorTest.ts:353-362: a cluster the model does not know,
+	// reported without a revision, has revision 1.
 	t.Run("tolerates a peer that does not report a revision", func(t *testing.T) {
 		t.Parallel()
 		if r := discovered(unknownCluster, 0, 0, 2).Revision(); r != 1 {

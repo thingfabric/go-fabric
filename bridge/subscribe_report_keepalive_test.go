@@ -31,8 +31,6 @@ import (
 // anonymous struct and returns the boolean value of the
 // SuppressResponse field (context tag 4, matches im's
 // tagReportSuppressResponse) plus whether the tag was present at all.
-// Mirrors the depth-1 walk in tlvSubscribeResponseMaxInterval
-// (scenario_tlv_test.go) but reads a bool instead of a uint16.
 func decodeReportDataSuppressResponse(body []byte) (value, present bool, err error) {
 	if len(body) == 0 {
 		return false, false, errors.New("empty IM body")

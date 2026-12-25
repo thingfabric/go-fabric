@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
 
 // ThermostatSuggestions, the connectedhomeip cases matter.js's
-// ThermostatSuggestionsTest.ts (ported at db91886c in
+// ThermostatSuggestionsTest.ts (ported in
 // thermostat_suggestions_parity_matterjs_test.go) does not hold: chip's
 // unit test TestSuggestionsAttributesAndAddRemoveCommands
 // (src/app/clusters/thermostat-server/tests/TestThermostatSuggestionsAndHold.cpp:161-242
@@ -11,7 +11,7 @@
 // 17-byte handle — and the certification case
 // src/python_testing/TC_TSTAT_4_3.py at 043d5633, which the chip-tool
 // harness runs against the reference daemon; its steps here pin the
-// server's answers at the API. Kept because neither appears in the matter.js port.
+// server's answers at the API.
 package thermo_test
 
 import (

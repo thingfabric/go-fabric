@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DelayReportDataTest.ts at
-// 862ad75f: an InvokeRequest's DelayReportData holding off the next report
+// effbe2151: an InvokeRequest's DelayReportData holding off the next report
 // of the subscriptions that select an endpoint the invoke dispatches to.
 //
 // matter.js invokes and subscribes on a MockServerNode with the
@@ -17,8 +17,9 @@
 // matter.js's SEND_DELAY, 50 ms from a change to its report when nothing
 // holds the report off, is the subscription engine's tick in Go, 250 ms
 // (im/subscription Config.TickInterval; the shared ticker is
-// L10-D11 in notes/parity/by_design.md): every window that reads
-// "SEND_DELAY" in matter.js reads sendDelay here. The OnOffLight is a
+// L10-D11 in notes/parity/by_design.md): a window that ends with
+// "SEND_DELAY" in matter.js ends with sendDelay here, and one that starts at
+// SEND_DELAY starts at 0. The OnOffLight is a
 // bridged endpoint below the Aggregator. The random jitter is drawn from
 // math/rand in Go, where matter.js's MockCrypto is constant, so the jitter
 // case asserts the window the jitter may fall in.
@@ -314,7 +315,7 @@ func wildNodeLabel() im.ConcreteAttributePath {
 }
 
 // deferHost is a commissioned device with one OnOffLight, matter.js's
-// createNode (DelayReportDataTest.ts:48-53).
+// createNode (DelayReportDataTest.ts:45-50).
 type deferHost struct {
 	*invokeHost
 	lightEP datatype.EndpointNumber
@@ -335,10 +336,10 @@ func (d *deferHost) now() time.Time { return d.site.Clock().Now() }
 
 // start is the start of a case — matter.js's Time.nowMs before the
 // action: the site's time, and for every subscription of the host the
-// number of reports it has, from which expectReportAt counts. Counting
-// from the number after the action lost a report the action's own wait
-// let through: Site.Run moves the clock while the invoke or write waits on
-// its answer, and on a loaded machine the report's tick fell inside it.
+// number of reports it has, from which expectReportAt counts. The count is
+// taken before the action because Site.Run moves the clock while the
+// invoke or write waits on its answer: a report's tick may fall inside that
+// wait, and a later count would miss the report.
 func (d *deferHost) start() time.Time {
 	for _, r := range d.subs {
 		r.mu.Lock()
@@ -374,7 +375,7 @@ func (r *reports) times() []time.Time {
 	return append([]time.Time(nil), r.at...)
 }
 
-// subscribe is matter.js's subscribe (DelayReportDataTest.ts:55-64): one
+// subscribe is matter.js's subscribe (DelayReportDataTest.ts:52-61): one
 // path, MinIntervalFloor 0, the given MaxIntervalCeiling in seconds.
 func (d *deferHost) subscribe(t *testing.T, path im.ConcreteAttributePath, ceiling int) *reports {
 	t.Helper()
@@ -408,7 +409,7 @@ func (d *deferHost) subscribeOn(t *testing.T, p *fabrictest.Pair, paths []im.Con
 }
 
 // toggle invokes OnOff Toggle on ep with delay — matter.js toggle
-// (DelayReportDataTest.ts:69-89).
+// (DelayReportDataTest.ts:66-87).
 func (d *deferHost) toggle(t *testing.T, ep datatype.EndpointNumber, delay *im.DelayReportData) {
 	t.Helper()
 	d.invoke(t, cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdToggle), delay)
@@ -463,17 +464,15 @@ func (d *deferHost) advanceTo(t *testing.T, at time.Time) {
 	}
 }
 
-// expectReportAt is matter.js expectReportAt (DelayReportDataTest.ts:162-171):
+// expectReportAt is matter.js expectReportAt (DelayReportDataTest.ts:162-170):
 // no new report before earliest after start, one by latest, sent within
 // [earliest, latest]; new is counted from the last deferHost.start.
 //
 // A report that must not be deferred (earliest 0) is timed from the end of
 // the case's actions, not from start: matter.js's MockTime stands still
 // while a host operation is pending, but Site.Run moves the clock to its
-// next deadline whenever the site looks quiet, and on a loaded machine it
-// did so while an invoke or a write waited on its answer (measured: the
-// clock 200 ms past start when the actions returned, the report at 450 ms,
-// one send delay after the change). A deferral is timed from start, which
+// next deadline whenever the site looks quiet, which may be while an invoke
+// or a write waits on its answer. A deferral is timed from start, which
 // precedes the invoke that set it.
 func (d *deferHost) expectReportAt(t *testing.T, r *reports, start time.Time, earliest, latest time.Duration) {
 	t.Helper()

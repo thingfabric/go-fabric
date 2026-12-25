@@ -13,8 +13,10 @@ package bridge
 // emits cancelled (:861-864, :872), the record of a subscription whose
 // flush report was refused is dropped
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
-// :168-187). A flush report left unanswered for 500 ms does not terminate
-// (ServerSubscription.ts:980, :564-567). The matter.js case refuses a
+// :168-187). A flush report left unanswered for 500 ms, the wait
+// `Millis(500)` of a report sent without waitForAck
+// (packages/protocol/src/interaction/InteractionMessenger.ts:858), does not
+// terminate (ServerSubscription.ts:980, :564-567). The matter.js case refuses a
 // report in flight and asserts isTerminated; here the refused report is
 // the flush's own, and the observable is the persisted record.
 
@@ -88,7 +90,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 				t.Fatalf("the refused subscription's record %d stays persisted (%v)", r.sub.ID, st.ids())
 			}
 			// The shutdown closed the advertiser before the flush in matter.js
-			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-332,
+			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-335,
 			// :356-357 at effbe2151): a refused flush announces nothing.
 			if reannounced(r) {
 				t.Fatal("a refused flush report re-announced the fabric")

@@ -13,6 +13,16 @@ package interaction_test
 // their own exchange, unbatched; the batcher's cases are
 // invoke_batcher_parity_matterjs_test.go's. The context stands for both the
 // request's and the session's abort signal.
+//
+// Four cases are not ported.
+// "does not synthesize NO_COMMAND_RESPONSE for an unanswered wildcard
+// command (no concrete path)" is ClientInteractionInvokeTest.ts:151.
+// "passes a stray CommandStatusIB up to the caller (spec submits all status
+// entries)" is ClientInteractionInvokeTest.ts:186.
+// "sends DelayReportData in its own message" is
+// ClientInteractionInvokeTest.ts:823.
+// "refuses a request with DelayReportData before anything is sent" is
+// ClientInteractionInvokeTest.ts:835.
 
 import (
 	"context"
@@ -237,11 +247,13 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 }
 
 // TestClientInteractionInvokeLargeMessageInference ports the inference case
-// (ClientInteractionInvokeTest.ts:673-701 at effbe2151): an invoke of
+// ("does not mutate the caller's request when inferring largeMessage",
+// ClientInteractionInvokeTest.ts:673-704 at effbe2151): an invoke of
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
 // infers LargeMessage on a copy (ClientInteraction.ts:726-729) — the
 // caller's options keep their nil. The session-bound rig ignores the
-// required transport (ClientRequest.ts:96-99), so the request goes out.
+// required transport, as matter.js's DedicatedChannelExchangeProvider does
+// (ClientRequest.ts:95-97), so the request goes out.
 func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 	t.Parallel()
 	t.Run("does not mutate the caller's request when inferring largeMessage", func(t *testing.T) {
@@ -280,7 +292,7 @@ func TestClientInteractionInvokeDelayReportData(t *testing.T) {
 
 // TestClientInteractionRequestFlags ports the "ClientInteraction request
 // flags" group of ClientInteractionInvokeTest.ts:847-917 at effbe2151
-// (#5069): with OmitFalseFlags an Invoke goes without its false
+// (matter.js #5069): with OmitFalseFlags an Invoke goes without its false
 // SuppressResponse and TimedRequest and a Write without its false
 // TimedRequest (the Go write never carries a false SuppressResponse);
 // without the option both Invoke flags go as false — this module's own

@@ -359,8 +359,9 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		})
 	}
 
-	// UserLabelServerTest.ts:255-263 at effbe2151 (#4995): the bound counts UTF-8 bytes, so a
-	// label of nine "é" — nine characters, 18 bytes — is over it.
+	// UserLabelServerTest.ts:255-263 at effbe2151 (matter.js #4995): the bound
+	// counts UTF-8 bytes, so a label of nine "é" — nine characters, 18 bytes — is
+	// over it.
 	t.Run("rejects a label of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, keepMe)

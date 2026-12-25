@@ -3,7 +3,7 @@
 
 package node_test
 
-// The node wirings of the phase-18 system set: the GeneralDiagnostics feature
+// The node's wirings of the system clusters: the GeneralDiagnostics feature
 // selection and MaxPathsPerInvoke in node.Config with the DataModelTest check at
 // Start (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest :186-204 at
 // effbe2151), MaxPathsPerInvoke enforced as advertised (InteractionServer.ts:198,
@@ -115,8 +115,9 @@ func TestStartChecksDataModelTest(t *testing.T) {
 }
 
 // TestMaxPathsPerInvokeIsEnforced: a node advertising one path per invoke
-// refuses a batch of two with InvalidAction, as InteractionServer.ts:1017
-// does; the default node takes it.
+// refuses a batch of two with InvalidAction, as matter.js does for more
+// invokeRequests than its #maxPathsPerInvoke (InteractionServer.ts:1022-1027);
+// the default node takes it.
 func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 	holdSite(t)
 	// refused reports whether the device refused the batch as a whole with

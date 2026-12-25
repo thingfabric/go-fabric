@@ -4,10 +4,12 @@
 package exchange_test
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// 862ad75f: the local session parameters a manager is built with and their
+// effbe2151: the local session parameters a manager is built with and their
 // merge (describes "active threshold validation", "max paths per invoke
-// validation", "session parameter setter"). The session table cases live
-// in secure/operational, the group counter cases in groups.
+// validation", "session parameter setter"). The cases that reject a value
+// are not here: a uint16 field holds neither 65536 nor 2.5, and a zero is
+// an unstated field. The session table cases live in secure/operational,
+// the group counter cases in groups.
 
 import (
 	"context"
@@ -55,8 +57,8 @@ func TestSessionManagerMaxPathsPerInvokeValidation(t *testing.T) {
 }
 
 // The Go manager has no parameter setter; exchange.Overlay is the merge the
-// setter performs (SessionManager.ts:368-380), with a zero field the
-// "undefined" a Go Parameters cannot otherwise express.
+// setter performs (set sessionParameters, SessionManager.ts:454-469), with a
+// zero field the "undefined" a Go Parameters cannot otherwise express.
 func TestSessionManagerSessionParameterSetter(t *testing.T) {
 	t.Parallel()
 	t.Run("ignores undefined values and retains current values", func(t *testing.T) {

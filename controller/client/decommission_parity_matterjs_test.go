@@ -17,8 +17,12 @@
 // acknowledgement, a leave timed inside the call, client.EmitLeave).
 // matter.js's node delete is the registry's Decommission in Go (a deleted
 // node is closed: client.ErrClosed where matter.js throws
-// DestroyedDependencyError); a held commission or decommission is
-// client.HoldOperation, matter.js's peers.runCommissioning.
+// DestroyedDependencyError). A held commission (matter.js's
+// peers.runCommissioning) and a held decommission (its removeFabric patched
+// to wait) are client.HoldOperation. Not here are the probe of a destroyed
+// node (:309-328, TestDecommissionProbeParity) and, not ported, the cases
+// of a crashed node (:521-558), of a node whose deletion has begun
+// (:353-365, :560-631) and of an event during the deletion (:633-674).
 package client_test
 
 import (

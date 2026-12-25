@@ -17,8 +17,7 @@ import (
 // to matter.js GeneralCommissioningServer.ts:40-43, :45-48 at effbe2151
 // (initialize): FailSafeExpiryLengthSeconds is 60 and
 // MaxCumulativeFailsafeSeconds 900 where the configuration leaves them
-// unset, and every other value is served as set — no floor, no raise
-// (it was 900 for every value below 900).
+// unset, and every other value is served as set — no floor, no raise.
 func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -27,10 +27,10 @@ func (o octets) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.PutOctets(tag, o)
 
 // TestNetinfraOverTheWire runs both servers on a commissioned pair: the
 // bridge stamps the CASE session the passphrase and the dataset need
-// (bridge/receive_dispatch.go:504-508), the timed AddNetwork stores a
-// network, the controller's write of PreferredExtendedPanID passes chip's
-// rule, and an untimed AddNetwork is refused by the definition's timed
-// requirement.
+// (dispatchInvokeRequest, bridge/receive_dispatch.go), the timed AddNetwork
+// stores a network, the controller's write of PreferredExtendedPanID passes
+// chip's rule, and an untimed AddNetwork is refused by the definition's
+// timed requirement.
 func TestNetinfraOverTheWire(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

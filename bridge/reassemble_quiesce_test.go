@@ -178,8 +178,7 @@ func TestReassembleOverlappingStopLeavesNoTimerArmed(t *testing.T) {
 // it. R1 waits for R2's assembly (the assemblies run one at a time from
 // the snapshot to the swap) and takes its snapshot after it, so R1's
 // topology is installed last, and the server it no longer carries is
-// quiesced. Earlier R1 swapped in first and R2's older snapshot replaced
-// it; the server the live topology serves still had to run.
+// quiesced. Were R1 to swap in first, R2's older snapshot would replace it.
 func TestConcurrentReassemblesLeaveTheLiveServerRunning(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

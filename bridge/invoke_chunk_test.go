@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -22,7 +22,8 @@ import (
 // do not are split between whole responses, every chunk but the last
 // carrying MoreChunkedMessages (tag 2), each within the budget; a single
 // response no message can carry becomes ResourceExhausted for its path.
-// Found by the CHIP Python harness (TC-IDM-1.4 step 11).
+// connectedhomeip's TC-IDM-1.4 step 11 sends two commands whose responses
+// need more than one message (PayloadTestRequest, TC_IDM_1_4.py:336-340).
 func TestChunkInvokeResponseSplitsWhatDoesNotFit(t *testing.T) {
 	t.Parallel()
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {

@@ -167,7 +167,7 @@ func (r revokingStore) IsRevoked(_ context.Context, _, serial, issuer []byte) (b
 	return bytes.Equal(serial, r.serial), r.err
 }
 
-// TestHardFailures: every hard failure of DAV on a tampered input.
+// TestHardFailures: hard failures of DAV, each on a tampered input.
 func TestHardFailures(t *testing.T) {
 	t.Parallel()
 	otherKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -199,7 +199,7 @@ func TestHardFailures(t *testing.T) {
 		{"undecodable CD content", nil, func(c *cdSpec) { c.corruptTLV = true }, nil, attestation.CertificationDeclarationUnparseable},
 		{"CD signature invalid", nil, func(c *cdSpec) { c.signer = otherKey }, nil, attestation.CertificationDeclarationSignatureInvalid},
 		// Where BasicInformation is not what the CD says, the result has an
-		// error finding and no failure (#4939):
+		// error finding and no failure (matter.js #4939):
 		// TestDeviceAttestationValidatorCDFields.
 		{"only a dac origin vendor id", nil, func(c *cdSpec) { v := uint16(0xFFF1); c.originVID = &v }, nil, attestation.CertificationDeclarationFieldMismatch},
 		{"dac origin vendor mismatch", nil, func(c *cdSpec) {

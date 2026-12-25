@@ -3,7 +3,7 @@
 
 package bridge
 
-// White-box tests for Bridge.readAuthorizedResults (subscribe.go) — the
+// White-box tests for Bridge.readAuthorizedResults (subscribe_events.go) — the
 // subscription-path ACL gate that mirrors HandleReadRequest's per-result
 // authorization on top of dispatcher.Read. Lives in package bridge to call
 // the unexported method directly.
@@ -34,7 +34,7 @@ import (
 
 // aclStoreFake backs both the AccessControl cluster server's
 // ACLStoreFacade and the TopologyDispatcher's ACLLister with the same
-// in-memory entry set, mirroring how a single matter/store.Store
+// in-memory entry set, mirroring how a single store.Store
 // instance serves both roles in production.
 type aclStoreFake struct {
 	noACLExtensions
@@ -255,7 +255,7 @@ var _ im.ACLChecker = (*grantingDispatcher)(nil)
 // (endpoint.FabricIndexUnresolvable, 255) as no accessing fabric, as every
 // gate of im does ([im.HasAccessingFabric]) — before the access-control
 // source is asked, so the answer does not rest on that source refusing the
-// index. Before, the filter tested index 0 only and handed 255 to the
+// index. A filter that tested index 0 only would hand 255 to the
 // checker (the module's own checker refuses it, another may not).
 func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.T) {
 	t.Parallel()

@@ -35,10 +35,9 @@ const referenceBridgeBanner = `
 
 // TestParseBanner pins the suite's reading of the daemon's pairing block.
 //
-// It is the one part of this suite that can be verified without chip-tool,
-// and it guards the seam that breaks silently: if the daemon reformats its
-// banner, the suite would otherwise fail as an unexplained startup timeout
-// far from the change that caused it.
+// It needs no chip-tool, and it guards the seam that breaks silently: if the
+// daemon reformats its banner, the suite would otherwise fail as an
+// unexplained startup timeout far from the change that caused it.
 //
 // The last line of the banner also contains "20202021 3840" as part of an
 // example command, which is exactly the kind of near-match a looser regexp
@@ -87,9 +86,9 @@ func TestParseBannerIncomplete(t *testing.T) {
 	}
 }
 
-// referenceBridgeUsage is `./bin/reference-bridge --help`, captured
-// verbatim. Go's flag package writes it to stderr and exits non-zero, which
-// is why requireBridgeFlags ignores the exit status.
+// referenceBridgeUsage has the shape of `./bin/reference-bridge --help`, with
+// five of its flags. Go's flag package writes it to stderr; requireBridgeFlags
+// reads both outputs and does not look at the exit status.
 const referenceBridgeUsage = `Usage of ./bin/reference-bridge:
   -advertise
     	publish the commissionable mDNS record (false = no discovery, direct address only) (default true)
@@ -127,10 +126,8 @@ func TestHelpFlagDiscovery(t *testing.T) {
 // chipToolReadOutput reconstructs chip-tool's rendering of the reads this
 // suite performs.
 //
-// It is NOT a capture — there is no chip-tool on the machine this was
-// written on. Every character is derived from the pinned connectedhomeip
-// commit's own printf calls rather than from a remembered sample, which is
-// the only way a reconstruction is worth anything:
+// It is NOT a capture. Every character is derived from the pinned
+// connectedhomeip commit's own printf calls:
 //
 //   - the Linux logging backend writes, per line, a colour escape, then
 //     "[<secs>.<millis>] ", then "[<pid>:<tid>] ", then "[<module>] ", then

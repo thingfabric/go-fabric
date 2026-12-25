@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
-// Package cluster_test — consolidated negative-write / negative-invoke
-// parity suite.
+// Package cluster_test — negative-write and negative-invoke parity suite.
 //
 // # Purpose
 //
-// matter.js schema-parity tests (TestParity_*) lock cluster IDs and
-// revisions but NOT write-constraint enforcement.  This file closes that
-// gap: every row asserts "a write or invoke that matter.js REJECTS is
-// also rejected by Loom with the expected IM status code."
+// The schema parity tests (TestParity_*) hold cluster IDs and revisions;
+// this file holds write and invoke constraints: a row states a write or an
+// invoke matter.js refuses, and the IM status this module refuses it with.
+// Two FanControl rows (FanMode=Medium on OffLowHigh, RockSetting outside
+// RockSupport) state a rule matter.js carries in its model's text only and
+// does not enforce.
 //
 // # How to add a row
 //
@@ -283,13 +284,13 @@ type negativeWriteCase struct {
 	wantStatus contract.Status
 }
 
-// TestNegativeWriteParity is the consolidated suite that asserts every
-// attribute write that matter.js rejects is rejected by Loom with the
-// correct IM status code.
+// TestNegativeWriteParity asserts that each listed attribute write is
+// refused by this module with the row's IM status code.
 //
-// Each row cites the matter.js source path and line number where the
-// rejection is defined.  Positive-control rows live in
-// TestPositiveWriteControl.
+// Each row cites the matter.js source the rule comes from. matter.js
+// refuses the write too, except in the two FanControl rows that cite
+// fan-control.resource.ts, whose rule it carries as text only.
+// Positive-control rows live in TestPositiveWriteControl.
 func TestNegativeWriteParity(t *testing.T) {
 	t.Parallel()
 
@@ -298,8 +299,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
 			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
-			// by the generated checks, as chip's BooleanStateConfiguration .cpp:324
-			// refuses it.
+			// by the generated checks. connectedhomeip refuses it too
+			// (SetCurrentSensitivityLevel, BooleanStateConfigurationCluster.cpp:321-324).
 			name: "BooleanStateConfiguration/CurrentSensitivityLevel at SupportedSensitivityLevels → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -383,10 +384,10 @@ func TestNegativeWriteParity(t *testing.T) {
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
 			} {
-				// WindowCovering has no direct MatterWrite path for GoToLiftPercentage;
-				// the constraint is enforced inside MatterInvoke via extractPercent100ths.
-				// This row is intentionally omitted from TestNegativeWriteParity and
-				// covered in TestNegativeInvokeParity instead (see note there).
+				// GoToLiftPercentage is a command, not an attribute: the
+				// constraint is held by MatterInvoke and covered in
+				// TestNegativeInvokeParity. The row is a pointer to it and is
+				// skipped here.
 				return newWindowCoveringServer()
 			},
 			attrID:     0xFFFF, // sentinel — skip: constraint is on invoke, not write
@@ -394,7 +395,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:78-80
+			// Mirrors matter.js
+			// packages/model/src/standard/elements/window-covering-cluster.element.ts:78-81
 			// Mode attribute constraint "max 15".
 			name: "WindowCovering/Mode write > 15 → ConstraintError",
 			build: func() interface {
@@ -544,8 +546,9 @@ func TestNegativeWriteParity(t *testing.T) {
 		{
 			// matter.js smoke-co-alarm-cluster.element.ts:44 + :82-87 —
 			// SmokeSensitivityLevel is a SensitivityEnum (High 0, Standard
-			// 1, Low 2); an enum write outside its values fails matter.js
-			// TlvEnum validation with ConstraintError.
+			// 1, Low 2); any other value is refused with
+			// UnknownEnumValueError (createEnumValidator,
+			// state/validation/ValueValidator.ts:162-185), a CONSTRAINT_ERROR.
 			name: "SmokeCoAlarm/SmokeSensitivityLevel=3 → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -661,7 +664,7 @@ type negativeInvokeCase struct {
 }
 
 // TestNegativeInvokeParity asserts that Matter commands matter.js rejects
-// are also rejected by Loom with the correct IM status code.
+// are also rejected by this module with the correct IM status code.
 func TestNegativeInvokeParity(t *testing.T) {
 	t.Parallel()
 
@@ -710,8 +713,10 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusFailure,
 		},
 		{
-			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:90-96
-			// GoToLiftPercentage LiftPercent100thsValue: constraint "desc", its percent100ths type bounds it at 10000.
+			// Mirrors matter.js
+			// packages/model/src/standard/elements/window-covering-cluster.element.ts:90-97
+			// GoToLiftPercentage LiftPercent100thsValue: constraint "desc", its
+			// percent100ths type bounds it at 10000.
 			name: "WindowCovering/GoToLiftPercentage liftPercent100ths > 10000 → ConstraintError",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -740,7 +745,8 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusBusy,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
+			// Mirrors matter.js
+			// packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:448-453
 			// (effbe2151): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
@@ -815,7 +821,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 // ── positive control cases ────────────────────────────────────────────────────
 
 // TestPositiveWriteControl verifies that boundary values matter.js ACCEPTS are
-// not rejected by Loom.  These rows guard against over-rejection: if any of
+// not rejected by this module.  These rows guard against over-rejection: if any of
 // these fail, the negative-write suite is broken and rejecting valid writes.
 func TestPositiveWriteControl(t *testing.T) {
 	t.Parallel()
@@ -909,7 +915,7 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 }
 
 // TestPositiveInvokeControl verifies that boundary command arguments
-// matter.js accepts are not rejected by Loom.
+// matter.js accepts are not rejected by this module.
 func TestPositiveInvokeControl(t *testing.T) {
 	t.Parallel()
 

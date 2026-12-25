@@ -112,8 +112,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 // definition makes mandatory, it is FAILURE (matter.js validates every response
 // in completeResponse,
 // packages/node/src/node/integration/ProtocolService.ts:710-726 at effbe2151).
-// Without a writer — a host's own dispatcher — the hand form is not judged, as
-// before.
+// Without a writer — a host's own dispatcher — the hand form is not judged.
 func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range handResponses {

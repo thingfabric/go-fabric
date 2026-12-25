@@ -91,10 +91,12 @@ func TestConnectDiscoveredAddress(t *testing.T) {
 // TestFallbackOnlyAndNotFirst: the operational address is the fallback
 // when nothing is discovered; a fallback attempted as the first address
 // uses the normal backoff, one attempted after another address adds
-// MaxDelayBetweenInitialContactRetries to each backoff (PeerConnection.ts:370-389,
-// :555-556, :641-647). The second half runs without the retention
-// (withoutRetention): with it, the operational address no discovered
-// address carries is anchored and tried first (anchorLocked, issue 507).
+// MaxDelayBetweenInitialContactRetries to each backoff (`isDelayedFallback`,
+// PeerConnection.ts:515-517, and `delayedStart`,
+// InitialContactSchedule.ts:71-76). The second half runs without the
+// retention (withoutRetention): with it, the operational address no
+// discovered address carries is anchored and tried first (anchorLocked,
+// issue 507).
 func TestFallbackOnlyAndNotFirst(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -464,9 +466,8 @@ func TestDiscoverKick(t *testing.T) {
 }
 
 // TestEstablishmentUnresponsive: retransmitting Sigma1 past the MRP
-// budget fires the hook once (PeerConnection.ts:496,
-// InitialContactSchedule.ts:171-176: establishmentUnresponsiveDetector is
-// gone, the schedule's #retransmitted signals once) and marks the service
+// budget fires the hook once (PeerConnection.ts:496; `#retransmitted`,
+// InitialContactSchedule.ts:171-176, signals once) and marks the service
 // unreachable on the first retransmission (PeerConnection.ts:913-921).
 func TestEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()

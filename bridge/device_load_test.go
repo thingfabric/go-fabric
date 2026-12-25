@@ -24,8 +24,9 @@ import (
 // DeviceLoadStatus (0x000A, conformance "Rev >= v3"): attaching the cluster
 // to the root wires the bridge's counters, which count IM messages and
 // established subscriptions, and the current subscriptions per fabric.
-// Mirrors matter.js GeneralDiagnosticsServer.ts deviceLoadStatus. Found
-// missing by the CHIP conformance checker (TC-IDM-10.2).
+// Mirrors matter.js's deviceLoadStatus getter
+// (GeneralDiagnosticsServer.ts:625 at effbe2151); connectedhomeip's
+// TC-IDM-10.2 checks that the mandatory attribute is served.
 func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

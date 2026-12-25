@@ -195,7 +195,8 @@ func TestLedgerStates(t *testing.T) {
 	}
 	check()
 	// An exemption for the words makes the run a read one, a file of an unknown
-	// type has no class and no text.
+	// type has no class and no text, and a page that changed is to be compared
+	// with the specification again.
 	put(exemptFile, "a/text.go\tmatter.js\t"+x+"\th\ta quotation\n")
 	put("a/new.xyz", "?")
 	put("a/page.md", "Another text.\n")

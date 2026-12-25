@@ -122,8 +122,8 @@ func TestAddPartRefusesALivePart(t *testing.T) {
 }
 
 // TestFailedAttachLeavesForeignDevicesBound: an attach that is refused
-// binds nothing and unbinds nothing — the probe of the report, a part
-// another node holds, as an assertion.
+// binds nothing and unbinds nothing: a part another node holds stays bound
+// to that node.
 func TestFailedAttachLeavesForeignDevicesBound(t *testing.T) {
 	t.Parallel()
 	h1 := newTestHost(map[string]uint16{"test:d": 2, "test:p": 3})
@@ -216,8 +216,8 @@ func TestUpdateFnMayAskTheDevice(t *testing.T) {
 	}
 }
 
-// TestUpdateKeepsAConcurrentRename: fields fn leaves unchanged are not
-// written back, so a Rename that lands while fn runs is kept.
+// TestUpdateKeepsAConcurrentRename: a Rename may land while fn runs; the
+// name fn states wins over it.
 func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 	t.Parallel()
 	d := mustOnOff(t, "keep")

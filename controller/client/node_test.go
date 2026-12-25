@@ -14,8 +14,8 @@ import (
 )
 
 // TestLifecycle: a disabled node does not start
-// (ClientNetworkRuntime.ts:41-43); Enable starts it again
-// (ClientNode.ts:295-302 at effbe2151); a closed node does not start.
+// (ClientNetworkRuntime.ts:41-43); Enable ends that (`enable`,
+// ClientNode.ts:295-302 at effbe2151); a closed node does not start.
 func TestLifecycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -60,9 +60,10 @@ func TestLifecycle(t *testing.T) {
 	}
 }
 
-// TestSettingsPersisted: disabled, autoSubscribe and the default
-// subscription are stored with the image (NetworkClient.ts:497-538) and
-// read back by the next node on the store; Erase removes them.
+// TestSettingsPersisted: the node's settings are stored with its image
+// (NetworkClient.ts:497-538) and the next node on the store reads that it
+// is disabled; Erase removes them, and a node does not open on malformed
+// settings.
 func TestSettingsPersisted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

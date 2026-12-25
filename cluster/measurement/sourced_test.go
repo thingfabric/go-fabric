@@ -75,7 +75,7 @@ func (s *notifyingBool) set(value, observed bool) {
 	}
 }
 
-// eventLog records the events emitted, by event id.
+// eventLog records the payloads of the events emitted.
 type eventLog struct {
 	mu     sync.Mutex
 	events []any

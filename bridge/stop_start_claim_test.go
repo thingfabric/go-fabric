@@ -59,12 +59,10 @@ func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, e
 
 // TestStartDuringStopIsRefused: a Stop that is still waiting for the
 // handlers in flight has not stopped the bridge, and a Start in that
-// window is refused — with ErrStopped since a bridge is single-run, with
-// ErrAlreadyStarted before. Earlier Stop gave the start claim back first and
-// went on to tear down afterwards — the host's value and switch listeners, the
-// advertiser, the servers' transitions, the commissioning window's timer — so a
-// Start in between had the run it had just wired taken apart under it: it
-// served, but no value change reached a subscriber until the next Reassemble.
+// window is refused with ErrStopped: a bridge is single-run. A Start let
+// in here would have the run it wired taken apart under it by the teardown —
+// the host's value and switch listeners, the advertiser, the servers'
+// transitions, the commissioning window's timer.
 func TestStartDuringStopIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -186,8 +186,8 @@ func (d *devSite) startService() {
 		mu.Unlock()
 	}
 	// The recorder is installed by the constructor, before the session
-	// watch can read it: assigning svc.reported after New raced with the
-	// watch's goroutine.
+	// watch can read it: assigning svc.reported after New would race with
+	// the watch's goroutine.
 	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(_ context.Context, s controller.CameraSignal) {
 		mu.Lock()
 		signals = append(signals, s)
@@ -246,7 +246,9 @@ func (d *devSite) cameraSession(id uint16, peer uint64) wpdef.WebRTCSessionStruc
 
 // TestProviderDeviceParityMatterjsServer is describe("WebRTC provider
 // sessions against a simulated camera") (WebRtcProviderDeviceTest.ts:66-392,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 0bd06f2) but its describe "clock for an offer with a
+// turns: ICE server", which provider_sessions_parity_matterjsserver_test.go
+// ports.
 func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	t.Run("reports the camera's CurrentSessions change at the end of the report", func(t *testing.T) {
@@ -290,7 +292,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		// second run on them (WebRtcProviderDeviceTest.ts:215-249 at
 		// 0bd06f2): the sweep runs at the service's first report batch,
 		// once per endpoint and run, and a batch end ahead of the
-		// sessions' own report swept the endpoint empty.
+		// sessions' own report would sweep the endpoint empty.
 		d.eventually("the leftovers in the controller's image", func() bool {
 			e := d.n.Endpoint(d.ep)
 			if e == nil {
@@ -355,12 +357,12 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		d.startService()
 		d.eventually("the first report", func() bool { return len(d.reports()) > 0 })
 		// The camera comes with the session an earlier run left, as the
-		// matterjs-server test sets it in the add's own tick
+		// matterjs-server test sets it directly after the add
 		// (WebRtcProviderDeviceTest.ts:285-292 at 0bd06f2): the sweep runs
 		// once per endpoint and run, at the first report batch that carries
 		// the endpoint, so a session set after that batch is no leftover
-		// of this run's sweep. Set after the add's Run, the session raced
-		// the endpoint's first report, which can go out while the site
+		// of this run's sweep. Set after the add's Run, the session would
+		// race the endpoint's first report, which can go out while the site
 		// paces the add.
 		added := devCamera(t, d.port, "camera2")
 		p, ok := added.WebRtcTransportProvider().Underlying().(*clustercamera.Provider)
@@ -389,7 +391,11 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 // TestDeviceIOImageParityMatterjsServer is the image reads of
 // describe("MatterCameraDeviceIo.readCameraState"), ("…readWebRtcSessions")
 // and ("…missingCameraClusters") (MatterCameraDeviceIoTest.ts:734-909,
-// matterjs-server at 0bd06f2), on a camera and a snapshot camera.
+// matterjs-server at 0bd06f2), on a camera and a snapshot camera. Not here:
+// "reports only AV stream management missing when the endpoint carries just
+// the transport provider". The Provider holds no session without a stream,
+// so "reports a session that names no stream either way with empty lists"
+// asserts here only that no session read has a nil list.
 func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")

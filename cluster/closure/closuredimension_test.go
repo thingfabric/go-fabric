@@ -59,7 +59,7 @@ func latch(v bool) *spec.Nullable[bool] { return &spec.Nullable[bool]{Value: v} 
 // (examples/closure-app/closure-common/src/ClosureDimensionEndpoint.cpp
 // Init, linux/ClosureManager.cpp SetClosurePanelInitialState): PS, LT,
 // UT, LM, SP, RO; Resolution 1 %, StepValue 10 %; fully closed, latched,
-// speed Auto; the target fields null.
+// speed Auto; the target position and latch null, its speed Auto.
 func chipPanel(p *panel) closure.DimensionConfig {
 	auto := cd.ThreeLevelAutoAuto
 	return closure.DimensionConfig{
@@ -152,7 +152,7 @@ func speedOf(v uint8) *cd.ThreeLevelAutoEnum { s := cd.ThreeLevelAutoEnum(v); re
 
 func ptr[T any](v T) *T { return &v }
 
-// TestDimensionReads answers every attribute of chip's panel.
+// TestDimensionReads reads the attributes of chip's panel.
 func TestDimensionReads(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
@@ -504,8 +504,7 @@ func TestDimensionSetters(t *testing.T) {
 
 // TestHandlerStatusPassesThrough: a handler's contract.StatusError
 // answers its own status for SetTarget and Step, not FAILURE
-// (docs/guides/device.md, ports.md; as v0.15.6 did for the other kit
-// servers).
+// (docs/getting-started/device.md, docs/guides/ports.md).
 func TestHandlerStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	p := &panel{failWith: contract.StatusError{Status: contract.StatusBusy, Message: "motor busy"}}

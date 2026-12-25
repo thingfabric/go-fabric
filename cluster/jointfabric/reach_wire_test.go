@@ -43,9 +43,12 @@ func (selfAnchored) LookupTrustAnchor(ctx context.Context, vendorID datatype.Ven
 // reads the announcer back over its own client stack — the
 // AdministratorFabricIndex, Fabrics, TrustedRootCertificates and NOCs —
 // and has it sign the Vendor ID Verification, as connectedhomeip's
-// JCMCommissionee does over the invoking session (JCMCommissionee.cpp:
-// 46-69, :304-329 at 043d5633). Without the announcer's grant the reads
-// fail and the announcement answers FAILURE.
+// JCMCommissionee does over the invoking session
+// (ReadAdminFabricIndexAttribute to ReadAdminNOCsAttribute,
+// JCMCommissionee.cpp:46-69 at 043d5633;
+// PerformVendorIdVerification, JCMCommissionee.cpp:304-329 at 043d5633).
+// Without the announcer's grant the reads fail and the announcement
+// answers FAILURE.
 func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

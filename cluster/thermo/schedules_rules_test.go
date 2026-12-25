@@ -34,7 +34,8 @@ func TestScheduleWriteRules(t *testing.T) {
 	}
 
 	t.Run("NumberOfScheduleTransitions bounds each schedule, not the list", func(t *testing.T) {
-		// TS:2758-2762: schedule.transitions.length against the limit; two
+		// schedule.transitions.length against the limit
+		// (ResourceExhaustedError, ThermostatServer.ts:2731-2735); two
 		// schedules of six transitions each fit a limit of ten.
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
@@ -45,8 +46,9 @@ func TestScheduleWriteRules(t *testing.T) {
 	})
 
 	t.Run("a schedule type of no schedules exhausts its count", func(t *testing.T) {
-		// TS:2750-2755 finds the type; TS:2799-2806 refuses one schedule
-		// against its NumberOfSchedules 0 with RESOURCE_EXHAUSTED.
+		// The type is found (scheduleTypeMap, ThermostatServer.ts:2723-2728);
+		// one schedule exceeds its NumberOfSchedules 0 and is
+		// RESOURCE_EXHAUSTED (scheduleModeCounts, ThermostatServer.ts:2772-2779).
 		p := schedulesThermostatPair(t, withScheduleTypes(schedulesConfig(5, nil),
 			autoType(0, tdef.ScheduleTypeFeaturesSupportsPresets|tdef.ScheduleTypeFeaturesSupportsSetpoints)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
@@ -54,15 +56,17 @@ func TestScheduleWriteRules(t *testing.T) {
 	})
 
 	t.Run("the count limits come after every schedule's own rules", func(t *testing.T) {
-		// TS:2793-2806 after the loop: the third schedule's unknown preset
+		// newSchedules.length and scheduleModeCounts are checked after the loop
+		// (ThermostatServer.ts:2766-2779): the third schedule's unknown preset
 		// answers, not the second schedule's count.
 		srv := newSchedulesServer(t, schedulesConfig(1, nil))
 		wantStatusCode(t, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), contract.StatusConstraintError, "names no preset")
 	})
 
 	t.Run("the handle rules come before the schedule type", func(t *testing.T) {
-		// TS:2718-2748 before TS:2750-2755: an unknown handle on a schedule
-		// of a mode no type names is NOT_FOUND.
+		// scheduleHandle is checked before scheduleTypeMap
+		// (ThermostatServer.ts:2692-2721, ThermostatServer.ts:2723-2728): an
+		// unknown handle on a schedule of a mode no type names is NOT_FOUND.
 		p := schedulesThermostatPair(t, schedulesConfig(5, nil))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{0xee}), scMode(tdef.SystemModeOff))}),
@@ -70,8 +74,11 @@ func TestScheduleWriteRules(t *testing.T) {
 	})
 
 	t.Run("a peer's preset references resolve against its own pending Presets", func(t *testing.T) {
-		// TS:3196-3222, AtomicWriteHandler.ts:449-452: the Presets another
-		// peer staged and has not committed are not the writing peer's.
+		// matter.js's presets getter reads the peer's own
+		// pending value (pendingValueForAttributeAndPeer,
+		// ThermostatServer.ts:3174-3186, AtomicWriteHandler.ts:449-452): the
+		// Presets another peer staged and has not committed are not the
+		// writing peer's.
 		presetHandle := []byte{0xaa}
 		cfg := schedulesConfig(5, nil)
 		cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}
@@ -88,8 +95,9 @@ func TestScheduleWriteRules(t *testing.T) {
 	})
 
 	t.Run("a Presets commit reads the stored schedules, not another peer's staged ones", func(t *testing.T) {
-		// TS:2048-2065 reads persistedSchedules of the commit's own
-		// transaction; another peer's staged Schedules are not in it.
+		// #validatePresetCommit (ThermostatServer.ts:2034-2049) reads
+		// persistedSchedules of the commit's own transaction; another peer's
+		// staged Schedules are not in it.
 		presetHandle := []byte{0xaa}
 		cfg := schedulesConfig(5, []tdef.ScheduleStruct{newSchedule(scHandle([]byte{1}), scTransitions(newScheduleTransition(trPreset(presetHandle))))})
 		cfg.Presets = []tdef.PresetStruct{newPreset(withHandle(presetHandle))}

@@ -107,7 +107,7 @@ func wiFiGuardedRootModel() *dtLookups {
 }
 
 // onOffSingletonModel: Declarer declares OnOff a singleton; Needy requires
-// ColorControl (RuntimeValidationTest.ts:186-208).
+// ColorControl (RuntimeValidationTest.ts:186-205).
 func onOffSingletonModel() *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
@@ -119,7 +119,7 @@ func onOffSingletonModel() *dtLookups {
 }
 
 // wiFiGatedModel: OnOffLight requires ColorControl while the node supports
-// Wi-Fi (RuntimeValidationTest.ts:210-226).
+// Wi-Fi (RuntimeValidationTest.ts:210-223).
 func wiFiGatedModel() *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"WiFi"}},
@@ -137,7 +137,7 @@ func syntheticNode() (*fakeTree, *fakeEP) {
 }
 
 // guardedNode is a node judged in guardedRootModel with a Widget child
-// (RuntimeValidationTest.ts:228-235 createGuardedNode).
+// (RuntimeValidationTest.ts:228-232 createGuardedNode).
 func guardedNode(t *testing.T, mode DeviceTypeValidationMode) (s *service, f *fakeTree, root, widget *fakeEP) {
 	t.Helper()
 	f, root = syntheticNode()

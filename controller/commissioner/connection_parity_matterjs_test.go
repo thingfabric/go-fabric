@@ -11,7 +11,9 @@ package commissioner
 // ahead of both, and the four cases that pin them are inverted and say so.
 //
 // The cases already ported by TestConnection* in connection_test.go are not
-// repeated here. connectPASE is CommissioningConnection; an establish
+// repeated here; the two cases over a BLE address, "keeps trying the other
+// addresses when ${failure}" (CommissioningConnectionTest.ts:582-617), are
+// not ported. connectPASE is CommissioningConnection; an establish
 // script is establishSession, its ctx the attempt's signal, a session's
 // close cause is what the manager's PeerLost hook receives
 // (initiateForceClose's cause). matter.js's errors map to the classes

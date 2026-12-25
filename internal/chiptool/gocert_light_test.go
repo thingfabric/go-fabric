@@ -168,7 +168,8 @@ func (c *ccClient) reads(attrs ...ccAttr) func(th *goTH) error {
 	}
 }
 
-// stopMoveStep is the StopMoveStep step every ColorControl case ends with.
+// stopMoveStep is the StopMoveStep step of the ColorControl cases but
+// TC-CC-9.4, which has none.
 func (c *ccClient) stopMoveStep() func(th *goTH) error {
 	return c.send("StopMoveStep", colorcontrol.CmdStopMoveStep, fixed(colorcontrol.StopMoveStepRequest{}))
 }

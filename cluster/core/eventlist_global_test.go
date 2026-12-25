@@ -14,19 +14,15 @@ import (
 )
 
 // TestCoreServersDoNotServeEventList pins EventList (0xFFFA) out of the three
-// core servers that used to answer it themselves: OperationalCredentials,
-// GroupKeyManagement and Groups.
+// core servers OperationalCredentials, GroupKeyManagement and Groups.
 //
 // matter.js marks EventList deprecated (packages/model/src/standard/
 // elements/event-list.element.ts, conformance "D"), and the dispatcher omits
 // it from every synthesised AttributeList and every wildcard expansion
-// (endpoint/dispatcher.go, synthesizeGlobalRead / attributesFor). These three
-// servers answered it and named it in their AttributeList anyway — Groups
-// even named it in AttributeList while leaving it out of the description's Attributes,
-// so a wildcard read did not return an attribute AttributeList promised.
-// Found by the chip-tool data-model sweep (internal/chiptool,
-// testDataModelSweep), which holds every AttributeList against what a
-// wildcard read actually returns.
+// (endpoint/dispatcher.go, synthesizeGlobalRead / attributesFor). A server
+// that named it in its AttributeList would promise an attribute a wildcard
+// read does not return; the chip-tool data-model sweep (internal/chiptool,
+// testDataModelSweep) holds every AttributeList against such a read.
 func TestCoreServersDoNotServeEventList(t *testing.T) {
 	t.Parallel()
 	servers := map[string]contract.ClusterServer{

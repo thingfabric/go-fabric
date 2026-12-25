@@ -3,12 +3,13 @@
 
 // A port of matter.js packages/node/test/behaviors/rvc-operational-state/RvcOperationalStateServerTest.ts
 // at effbe2151. matter.js adds a RoboticVacuumCleanerDevice whose
-// RvcOperationalState lists only Error and is in Error (createNode
-// :17-50); the server implements none of the base commands, so pause()
-// throws NotImplementedError. The Go server implements the commands its
-// Config names: one built with none answers Pause with the IM status of a
-// command the device does not implement, UNSUPPORTED_COMMAND, and leaves
-// it out of the AcceptedCommandList. "knows methods are methods" is a
+// RvcOperationalState lists only Error and is in Error (createNode,
+// RvcOperationalStateServerTest.ts:17-51); the server implements none of
+// the base commands, so pause() throws NotImplementedError. The Go server
+// implements the commands its Config names: one built with none answers
+// Pause with the IM status of a command the device does not implement,
+// UNSUPPORTED_COMMAND, and leaves it out of the AcceptedCommandList.
+// "knows methods are methods" is a
 // TypeScript type assertion with no runtime (the register names it).
 package opstate_test
 

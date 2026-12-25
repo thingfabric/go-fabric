@@ -12,8 +12,9 @@ import (
 // TestMonitorSuspectMigratesToAnAlternate: a session-suspect run whose
 // current address does not answer probes the other discovered addresses
 // and migrates the session to the one that answers, instead of closing it
-// (BD-Matter-SuspectProbeWalksAlternates; matter.js closes it,
-// PeerAddressMonitor.ts:219-221).
+// (BD-Matter-SuspectProbeWalksAlternates; matter.js walks them only for an
+// address-change, PeerAddressMonitor.ts:219-220, and closes the session
+// otherwise, handlePeerLoss, PeerAddressMonitor.ts:258-260).
 func TestMonitorSuspectMigratesToAnAlternate(t *testing.T) {
 	t.Parallel()
 	h, p, n := verifyFixture(t, "fd00::1", "fd00::2")

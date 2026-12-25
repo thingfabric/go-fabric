@@ -115,7 +115,7 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 // TestHeldServerRunsTheCommands runs MoveToLevel (generated request, value
 // and pointer) and MoveToLevelWithOnOff on the held server: the level moves
 // at once (matter.js's default, no managed transitions) and the "with
-// On/Off" form switches the endpoint on, which applies OnLevel first.
+// On/Off" form switches the endpoint on, a change OnLevel does not follow.
 func TestHeldServerRunsTheCommands(t *testing.T) {
 	t.Parallel()
 	onOff := &typedOnOff{on: true}
@@ -131,8 +131,8 @@ func TestHeldServerRunsTheCommands(t *testing.T) {
 		t.Fatalf("MoveToLevel by pointer: %v, level %d", err, levelOf(s.Get(context.Background())))
 	}
 
-	// Off, OnLevel 80: MoveToLevelWithOnOff to 150 switches on (OnLevel
-	// applied by the coupling) and ends at 150.
+	// Off, OnLevel 80: MoveToLevelWithOnOff to 150 switches on, a change
+	// that does not apply OnLevel, and ends at 150.
 	_ = onOff.SetOnOff(ctx, false)
 	if err := s.Set(context.Background(), lvldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(80)))}); err != nil {
 		t.Fatal(err)

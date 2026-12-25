@@ -154,8 +154,8 @@ func TestDnssdNamesExpiresParityMatterJS(t *testing.T) {
 	}
 }
 
-// The filter cases (DnssdNamesTest.ts "filters"): a filter added at run
-// time admits, a deleted one no longer does, any filter admits (OR), one
+// The filter cases (DnssdNamesTest.ts "dynamic filter"): a filter added at
+// run time admits, a deleted one no longer does, any filter admits (OR), one
 // deleted leaves the other, a deleted filter keeps what it admitted, and
 // no filter at all admits everything.
 func TestDnssdNamesFiltersParityMatterJS(t *testing.T) {
@@ -254,7 +254,7 @@ func TestDnssdNamesFilteredSRVExpiresParityMatterJS(t *testing.T) {
 
 // "exposes no address and no target host for a service that is
 // unavailable": an SRV of port 0 is not installed, so the service has no
-// address and the AAAA of its host enters neither the cache nor the stage.
+// address and the AAAA of its host does not enter the cache.
 func TestDnssdNamesUnavailableServiceHasNoAddressParityMatterJS(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)

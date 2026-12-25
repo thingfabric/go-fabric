@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -23,9 +23,11 @@ import (
 // generated definition's decoder refuses with INVALID_COMMAND — on an
 // endpoint that does not serve Thermostat and on one that does not exist.
 // The path owes UNSUPPORTED_CLUSTER / UNSUPPORTED_ENDPOINT, not the decode
-// status: matter.js CommandInvokeResponse.ts #processConcrete checks
-// existence before it validates the request (TC-IDM-1.2 sends the first
-// command of an unsupported cluster and asserts UnsupportedCluster).
+// status: matter.js answers UnsupportedEndpoint, UnsupportedCluster and
+// UnsupportedCommand (CommandInvokeResponse.ts:263-271) before it decodes
+// the request (#decodeWithSchema, CommandInvokeResponse.ts:484).
+// connectedhomeip's TC-IDM-1.2 sends the first command of an unsupported
+// cluster and asserts UnsupportedCluster.
 func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

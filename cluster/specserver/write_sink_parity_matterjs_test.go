@@ -71,11 +71,10 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 	}
 }
 
-// TestWriteCommitNamesTheChangedAttribute: Server's change naming
-// (contract.ClusterServer.MatterWrite) names the written attribute when its
-// stored value moved and nothing for a write of the held value, the same
-// verdict MatterWrite gives; a refused write names nothing and
-// carries its error. matter.js notes a name in a commit's change list only
+// TestWriteCommitNamesTheChangedAttribute: MatterWrite
+// (contract.ClusterServer) names the written attribute when its stored
+// value moved and nothing for a write of the held value; a refused write
+// names nothing and carries its error. matter.js notes a name in a commit's change list only
 // when its value differs (Datasource.ts:1692-1700 at effbe2151).
 func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	t.Parallel()

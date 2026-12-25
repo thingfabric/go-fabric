@@ -96,8 +96,7 @@ func TestResolveOperational_OnAClosedCache(t *testing.T) {
 
 // TestResolveOperational_ZonesLinkLocalByInterface: a link-local address
 // reaches the port bound to the interface its AAAA arrived on, as a
-// socket address a send can use (the deleted mdns resolver's
-// TestResolution_ZonesLinkLocalByInterface, held at the port).
+// socket address a send can use.
 func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)

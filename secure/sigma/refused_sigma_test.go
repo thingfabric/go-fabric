@@ -36,8 +36,8 @@ func TestSigma1OnAResponderWithoutIdentity(t *testing.T) {
 
 // TestEncryptedMembersMustBeOctetStrings: the encrypted member of a Sigma2
 // and of a Sigma3 (TlvByteString in matter.js CaseMessages.ts at effbe2151)
-// refuses an element of another type. A structure used to read as an empty
-// value and its members as members of the message.
+// refuses an element of another type. Read leniently, a structure there
+// would be an empty value and its members would be members of the message.
 func TestEncryptedMembersMustBeOctetStrings(t *testing.T) {
 	t.Parallel()
 	message := func(t *testing.T, build func(e *tlv.Encoder)) []byte {

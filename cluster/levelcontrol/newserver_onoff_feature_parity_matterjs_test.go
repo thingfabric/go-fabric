@@ -18,7 +18,7 @@ import (
 // matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:833-835
 // (#couplesOnOff: `withOnOff && this.agent.has(OnOffServer)`) and :861-863
-// (#optionsAllowExecution) at effbe2151 (#5123).
+// (#optionsAllowExecution) at effbe2151 (matter.js #5123).
 func TestNewServerCouplesToOnOffWithoutTheFeature(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, false)

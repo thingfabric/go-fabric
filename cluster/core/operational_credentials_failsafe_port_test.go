@@ -20,11 +20,7 @@ import (
 // control means: the constructor refuses it — nil or a zero control alike — so no
 // server runs whose NOC commands could not see the fail-safe or re-stamp it. A
 // control over a disarmed fail-safe gives the four commands that need an armed
-// one FailsafeRequired. Earlier a nil [core.OpcredsConfig.FailSafe] skipped the
-// guard, so a host that forgot the port ran CSRRequest,
-// AddTrustedRootCertificate, AddNOC and UpdateNOC outside any fail-safe;
-// until #64 it answered FailsafeRequired, and AddNOC's re-stamp was a
-// second port a host could leave out. chip's guard is unconditional —
+// one FailsafeRequired. chip's guard is unconditional —
 // OperationalCredentialsCluster.cpp:341 (CSRRequest), :472 (AddNOC), :640
 // (UpdateNOC), :760 (AddTrustedRootCertificate) at 043d5633,
 // `VerifyOrExit(failSafeContext.IsFailSafeArmed(…), … Status::FailsafeRequired)`.

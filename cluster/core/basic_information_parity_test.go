@@ -2,26 +2,19 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — BasicInformation cluster-server parity tests against
-// matter.js HEAD.
-//
-// matter.js does not ship a dedicated unit-test file for
-// BasicInformationServer in packages/node/test/behaviors/ as of HEAD
-// (verified against matter.js HEAD). The parity invariants below are derived
-// directly from:
+// matter.js. The invariants below are read from:
 //   - packages/model/src/standard/elements/basic-information.element.ts
 //   - packages/node/src/behaviors/basic-information/BasicInformationServer.ts
-//   - packages/model/src/common/Specification.ts (DataModelRevision,
-//     SpecificationVersion constants)
+//   - packages/model/src/common/Specification.ts (DATA_MODEL_REVISION,
+//     SPECIFICATION_VERSION)
 //
-// They complement the already-extensive basic_information_test.go by
-// explicitly citing the matter.js line numbers and framing each
-// assertion as a cross-stack parity invariant.
-//
-// Conversion pattern:
-//   - Each test header cites the matter.js source file + line.
-//   - Invariants already fully exercised in basic_information_test.go
-//     are marked t.Skip to avoid duplication and stay within the 1200
-//     LOC budget.
+// The ports of matter.js's own tests in
+// packages/node/test/behaviors/basic-information/ are in
+// basic_information_validators_parity_matterjs_test.go,
+// capability_minima_parity_matterjs_test.go,
+// configuration_version_parity_matterjs_test.go and, for
+// StoredNodeLabelTest.ts, node/stored_node_label_parity_matterjs_test.go;
+// basic_information_test.go has the remaining cases.
 
 package core_test
 
@@ -72,13 +65,11 @@ func TestParityMatterJS_BasicInfoServer_ClusterRevision6(t *testing.T) {
 }
 
 // TestParityMatterJS_BasicInfoServer_DataModelRevision21 pins the
-// DATA_MODEL_REVISION constant from matter.js HEAD.
+// DATA_MODEL_REVISION constant from matter.js.
 //
-// Mirrors matter.js packages/model/src/common/Specification.ts
-// (`DATA_MODEL_REVISION = 21`, Matter 1.6.x). Apple Home checks that
-// DataModelRevision is consistent with SpecificationVersion's implied
-// data-model revision. Drift between the two caused a silent pair-abort
-// in a pre-publication Apple Home build.
+// Mirrors matter.js packages/model/src/common/Specification.ts:118
+// (`DATA_MODEL_REVISION = 21`), which belongs to the SPECIFICATION_VERSION
+// of :113.
 func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -102,7 +93,7 @@ func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 // Mirrors matter.js packages/model/src/common/Specification.ts
 // SPECIFICATION_VERSION constant (0x01060100 = Matter 1.6.1.0).
 // cluster.SpecificationVersion holds the go-fabric constant; the
-// test asserts it reaches the wire.
+// test asserts that MatterRead answers it.
 func TestParityMatterJS_BasicInfoServer_SpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -168,8 +159,6 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 //
 // Mirrors matter.js packages/types/src/protocol/definitions/
 // interaction.ts:13 (`DEFAULT_MAX_PATHS_PER_INVOKE = 10`).
-// The previous default of 1 had no live symptom because Apple never
-// batches invokes, but matter.js parity requires 10.
 func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -192,7 +181,7 @@ func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 // minimum of 3 — the same value matter.js HEAD ships as the default.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:165-169:
+// basic-information.element.ts:165-170:
 //   - CaseSessionsPerFabric: default 3, constraint "3 to 10000"
 //   - SubscriptionsPerFabric: default 3, constraint "3 to 10000"
 //
@@ -219,32 +208,30 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 }
 
 // TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue pins the Reachable
-// attribute on the Root endpoint. The root BasicInformation must emit
-// Reachable=true so Apple Home's HMAccessory.Reachable signal stays true
-// after the bridge is added. matter.js bridge sample emits it as a
-// constant true.
+// attribute on the Root endpoint: this module serves it as the constant
+// true, because a node that answers is reachable.
 //
-// Mirrors matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts — Reachable attribute (0x0011) set true on
-// the Root endpoint.
+// matter.js differs: the attribute "Reachable" (0x0011,
+// basic-information.element.ts:82) is optional, and the server's
+// initialize (BasicInformationServer.ts:41-119) sets no value for it; it only
+// reports the changes of a value the application states
+// (reachable$Changed, BasicInformationServer.ts:97-116).
 func TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	if !ok {
-		t.Fatal("Reachable: ok=false — must be present on Root endpoint (Apple HMAccessory.Reachable depends on it)")
+		t.Fatal("Reachable: ok=false — must be served on the root endpoint")
 	}
 	if got, ok := v.(bool); !ok || !got {
-		t.Errorf("Reachable = %v, want true (matter.js Root BasicInformation always emits true)", v)
+		t.Errorf("Reachable = %v, want true (constant on the root endpoint)", v)
 	}
 }
 
 // TestBasicInformationRootReachableTrue verifies that the Root-endpoint
-// BasicInformation cluster reports Reachable (0x0011) as true, matching
-// the matter.js bridge sample behaviour.
-//
-// Mirrors matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts (Reachable always-true on Root).
+// BasicInformation cluster reports Reachable (0x0011) as true, this
+// module's constant (matter.js's BasicInformationServer.ts:41-119 sets no
+// value for the optional attribute).
 func TestBasicInformationRootReachableTrue(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -261,15 +248,16 @@ func TestBasicInformationRootReachableTrue(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX pins the
-// Location default. matter.js's model gives Location the default "XX" —
-// the spec's placeholder for "unspecified country".
+// TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX pins that
+// Location is served without a configured one. matter.js's model gives
+// Location the default "XX",
+// which stands for no particular region (§11.1.5.7).
 //
 // Mirrors matter.js packages/model/src/standard/elements/
 // basic-information.element.ts:40-41 at effbe2151 (constraint "2",
 // default "XX").
-// Full constraint check covered by TestBasicInfo_DefaultLocation in
-// basic_information_test.go (imports tlv package).
+// The value "XX" is pinned by TestBasicInfo_DefaultLocation in
+// basic_information_test.go.
 func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -288,18 +276,14 @@ func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
 	// The concrete type is tlv.BoundedString (from basic_information_test.go
 	// TestBasicInfo_DefaultLocation). Here we assert the attribute is readable
 	// and non-nil; the "XX" string value is pinned by the companion test.
-	// Parity note: matter.js default "XX" survives the full config round-trip.
 }
 
 // TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback asserts
-// that an empty HardwareVersionStr config field defaults to a non-empty
-// string. matter.js basic-information.element.ts:47-48 has constraint
-// "1 to 64" on HardwareVersionString — an empty string violates the lower
-// bound and causes Apple Home's HAP service mapper to abort pairing.
+// that an empty HardwareVersionStr config field still yields a value.
 //
-// Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:47-48 HardwareVersionString constraint
-// "1 to 64". Apple Home enforces min=1 silently during Subscribe-Initial.
+// matter.js fills the string from the decimal HardwareVersion
+// (BasicInformationServer.ts:70); the constraint is "1 to 64"
+// (basic-information.element.ts:46-49).
 func TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -312,12 +296,10 @@ func TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback(t *testing
 	if !ok {
 		t.Fatal("HardwareVersionString: ok=false")
 	}
-	// BoundedString.Value must be non-empty — verified indirectly via the
-	// fact that MatterRead returns (value, true) and the value carries at
-	// least one byte. The full constraint check lives in
-	// TestBasicInfo_ReadAllAttributes in basic_information_test.go.
+	// Only the presence of a value is asserted here; the value is pinned by
+	// TestParityMatterJS_BasicInfoServer_InitializeDefaults.
 	if v == nil {
-		t.Error("HardwareVersionString is nil — constraint min=1 violated (Apple HAP abort)")
+		t.Error("HardwareVersionString is nil — constraint min=1 violated")
 	}
 }
 
@@ -363,7 +345,7 @@ func TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback(t *testing
 				t.Fatalf("SoftwareVersionString = %T, want tlv.BoundedString", v)
 			}
 			if bs.Value == "" {
-				t.Error("SoftwareVersionString is empty — constraint min=1 violated (Apple HAP abort)")
+				t.Error("SoftwareVersionString is empty — constraint min=1 violated")
 			}
 			if bs.Value != tc.wantStr {
 				t.Errorf("SoftwareVersionString = %q, want %q (matter.js BasicInformationServer.ts:71 toString derivation)", bs.Value, tc.wantStr)
@@ -414,15 +396,13 @@ func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T)
 }
 
 // TestParityMatterJS_BasicInfoServer_LocalConfigDisabledAbsent asserts
-// that LocalConfigDisabled (0x0010) is not emitted by the root
-// BasicInformation cluster when the config value is zero/unset.
-// matter.js's bridge sample does NOT emit LocalConfigDisabled on Root;
-// emitting it would make Apple Home's byte-diff diverge from the
-// matter.js reference frame.
+// that the root BasicInformation cluster does not serve
+// LocalConfigDisabled (0x0010).
 //
-// Mirrors matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts — bridge sample omits LocalConfigDisabled on Root.
-// Empirically verified (empirically verified).
+// The attribute LocalConfigDisabled (basic-information.element.ts:78-81)
+// is optional. matter.js's initialize (BasicInformationServer.ts:41-119)
+// sets no value for it, and the root of its bridge sample states none
+// (basicInformation, examples/device-bridge-onoff/src/BridgedDevicesNode.ts:55-64).
 func TestParityMatterJS_BasicInfoServer_LocalConfigDisabledAbsent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -473,7 +453,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 	}
 	// The version never decreases — matter.js
 	// packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts
-	// ("rejects decrease of configurationVersion").
+	// ("rejects a decrease of configurationVersion").
 	restored.RestoreConfigurationVersion(3)
 	if v, _ := restored.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(7) {
 		t.Errorf("ConfigurationVersion after restoring a lower value = %v, want 7", v)
@@ -481,16 +461,13 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 }
 
 // TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported records
-// that matter.js's TypeScript observer ($Changed event API) has no
-// unit-test equivalent in go-fabric's static cluster layer. The
-// subscription / notification pipeline is exercised at the integration
-// level (tests/integration/).
-//
-// Mirrors matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts — reachable$Changed, nodeLabel$Changed
-// subscription semantics.
+// that matter.js's $Changed observers (BasicInformationServer.ts:97-115
+// reacts to reachable$Changed) have no counterpart to port. This server
+// reports a change through its attribute-change callback, tested by
+// TestBasicInfo_HostSetNodeLabel and TestBasicInfo_MatterWriteReportsOrigin
+// (basic_information_write_node_label_test.go).
 func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *testing.T) {
-	t.Skip("FixMe: go-fabric gap — TypeScript $Changed observer API maps to the event-bus layer, not the cluster layer; covered by integration tests (drift L0x-D_FUTURE_OBSERVER)")
+	t.Skip("matter.js $Changed observers have no counterpart to port; attribute-change reports are tested in basic_information_write_node_label_test.go")
 }
 
 // TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated: the root
@@ -528,16 +505,13 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 
 // TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction
 // pins the UniqueID stability contract: two BasicInformation instances
-// built from the same Config must return the same UniqueID. The spec
-// requires UniqueID to be stable "across reboots or re-configurations"
-// (Matter §11.1.5.19); a changing UniqueID on restart forces Apple Home
-// to re-provision the device.
+// built from the same Config must return the same UniqueID.
 //
-// Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/basic-information.element.ts:84 (UniqueID, conformance "O",
-// quality "FX" — fixed + non-nullable) and
-// packages/node/src/behaviors/basic-information/BasicInformationServer.ts
-// where uniqueId is always derived from NodeId and not mutated.
+// UniqueID is fixed (quality "F", conformance "Rev >= v4, O",
+// basic-information.element.ts:83-86). The means differ: matter.js creates
+// a random id when none is set (createUniqueId, BasicInformationServer.ts:161-169)
+// and persists it (enableUniqueIdPersistence, BasicInformationServer.ts:157-159); this module derives it from the
+// configuration (BD-Matter-UniqueID-Stable).
 func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()

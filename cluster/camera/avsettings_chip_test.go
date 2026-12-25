@@ -14,11 +14,17 @@
 // Shutdown and Startup over the same storage a new server built from the state
 // the host persisted (cluster/camera doc, Persistence).
 //
-// Not ported: the four TestMigrateCameraAvSettingsUserLevelManagementMigration
-// cases (TestCameraAvSettingsUserLevelManagementCluster.cpp:1251-1448, MigratesMPTZPositionTlv, MigratesMPTZPresetsTlv,
-// MigratesDPTZStreamsTlv, OldDataDeletedAfterMigration) — they test chip's
-// move from its SafeAttributePersistenceProvider to the attribute storage,
-// a storage layout this module never had.
+// Not ported: the five cases of
+// TestMigrateCameraAvSettingsUserLevelManagementMigration
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:1302-1448) — they
+// test chip's move from its SafeAttributePersistenceProvider to the
+// attribute storage, a storage layout this module never had; the seven
+// cases on preset names at and past the maximum length
+// (MPTZPresetHelperRejectsOverlengthNames to
+// MPTZPresetsSkipOverlengthStoredNames,
+// TestCameraAvSettingsUserLevelManagementCluster.cpp:385-733); and
+// TestReadClusterRevision
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:165-170).
 package camera_test
 
 import (
@@ -181,7 +187,8 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			}
 		}
 	})
-	t.Run("TestCommands", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:151-170
+	t.Run("TestCommands", func(t *testing.T) {
+		// TestCommands, TestCameraAvSettingsUserLevelManagementCluster.cpp:151-163.
 		want := []datatype.CommandID{
 			avdef.CmdMptzSetPosition, avdef.CmdMptzRelativeMove, avdef.CmdMptzMoveToPreset, avdef.CmdMptzSavePreset,
 			avdef.CmdMptzRemovePreset, avdef.CmdDptzSetViewport, avdef.CmdDptzRelativeMove,

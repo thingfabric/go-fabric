@@ -78,8 +78,9 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	}
 }
 
-// The four diagnostics features are the kit's server
-// (threadbr.DiagnosticsFeatures, chip's camera-app root FeatureMap 0x000F).
+// Declaring the four diagnostics features (threadbr.DiagnosticsFeatures,
+// chip's camera-app root FeatureMap 0x000F) mounts the kit's server; what
+// that server serves is not read here.
 func TestThreadBorderRouterServesTheFourCounts(t *testing.T) {
 	t.Parallel()
 	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",

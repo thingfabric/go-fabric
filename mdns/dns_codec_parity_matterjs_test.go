@@ -127,7 +127,7 @@ func TestDnsCodecDecodeParityMatterJS(t *testing.T) {
 func TestDnsCodecEncodeParityMatterJS(t *testing.T) {
 	t.Parallel()
 	// The round trip of a decoded message through the query writer: the
-	// records it carries come back as they went in.
+	// questions come back as they went in, the records under the same names.
 	roundTrip := func(t *testing.T, m mdns.DNSMessage, records []mdns.DNSRecord) {
 		t.Helper()
 		wire, err := mdns.PackDNSQuery(m.Questions, records)

@@ -38,7 +38,8 @@ func TestHandleReadRequest_SuppressResponseTrue(t *testing.T) {
 
 // TestHandleReadRequest_SuppressResponseTrue_EmptyRead covers the empty-read
 // corner: matter.js returns `dataReport: { suppressResponse: true }` even when
-// the request names no attribute or event paths (InteractionServer.ts:344-350).
+// the request names no attribute or event paths
+// (InteractionServer.ts:357-364, `suppressResponse: true`).
 func TestHandleReadRequest_SuppressResponseTrue_EmptyRead(t *testing.T) {
 	d := &fakeDispatcher{}
 	rd := HandleReadRequest(context.Background(), d, contract.InternalSubject(), ReadRequest{})

@@ -3,10 +3,13 @@
 
 // The network-profile cases of matter.js
 // packages/node/test/node/ClientTuningTest.ts at effbe2151: a commissioned
-// peer's profile follows its medium, its sessions carry the medium's MRP
-// margin, configured profiles reach the controller's NetworkProfiles and
-// the own profile sets the sender-side margin. The site's devices are
-// Ethernet-attached (node's NetworkCommissioning default).
+// Ethernet peer uses the fast profile without an MRP margin, configured
+// profiles reach the controller's NetworkProfiles and the own profile sets
+// the sender-side margin. The site's devices are Ethernet-attached (node's
+// NetworkCommissioning default), so the Wi-Fi and Thread cases are not
+// ported; nor are "adopts sessions that predate its construction" and
+// "connection timeout limits retransmission packets" (the register has the
+// reasons).
 package client_test
 
 import (

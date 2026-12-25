@@ -8,9 +8,10 @@ package jcm_test
 // at effbe2151 (matter.js #4880), by meaning: verification fails for
 // certificates the peer sent that do not decode — a repeated or missing
 // subject attribute of the NOC, a repeated one of the RCAC or the VVSC —
-// and for a VVSC that fails its profile (VendorIdVerification.ts:217-256,
-// Vvsc.ts). matter.js's verifyData returns false; jcm.Verify returns an
-// error. matter.js's statement there is "content the VVSC check never
+// and for a VVSC that fails its profile (Noc.fromTlv, Rcac.fromTlv and
+// Vvsc.fromTlv, VendorIdVerification.ts:199-250; Vvsc.ts). matter.js's
+// verifyData returns false; jcm.Verify returns an error. matter.js's
+// statement there is "content the VVSC check never
 // reaches"; here the statement path is complete, so the cases beyond
 // matter.js's six check it end to end (verifyStatement).
 

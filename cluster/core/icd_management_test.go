@@ -44,7 +44,7 @@ func icdStore(t *testing.T) *memstore.Store {
 	return st
 }
 
-// invokeCtx is a command's context on fabric, with privilege granted.
+// icdInvokeCtx is a command's context on fabric, with privilege granted.
 func icdInvokeCtx(fabric datatype.FabricIndex, privilege datatype.Privilege) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
@@ -156,7 +156,7 @@ func TestICDManagementDefaults(t *testing.T) {
 	}
 }
 
-// recorder is a Check-In send that records what it sent.
+// icdRecorder is a Check-In send that records what it sent.
 type icdRecorder struct {
 	mu   sync.Mutex
 	sent []icd.CheckInRequest
@@ -431,9 +431,8 @@ func TestICDManagementRefusals(t *testing.T) {
 // "16" constraint on RegisterClient and UnregisterClient and leaves such a key
 // to #assertMayModify, which finds it unequal
 // (IcdManagementServer.ts:59-74 at effbe2151): an Administrator's key is
-// ignored, a Manage caller's mismatch is FAILURE (:756-763). The generated
-// decoder used to answer CONSTRAINT_ERROR for both; the stored Key keeps its
-// bound.
+// ignored, a Manage caller's mismatch is FAILURE (:756-763). The stored Key
+// keeps its bound.
 func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 	short := []byte{1, 2, 3, 4, 5}
 	var reg icddef.RegisterClientRequest
@@ -501,7 +500,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 // holds an enum to its type only, packages/types/src/tlv/TlvOfModel.ts:221-223
 // at effbe2151); the refusal comes when the entry enters the
 // RegisteredClients state (IcdManagementServer.ts:572-583,
-// ListManager.ts:367-374 and :416-428, the enum validator
+// ListManager.ts:367-375 and :416-428, the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-183 —
 // UnknownEnumValueError, Status.ConstraintError
 // (packages/protocol/src/action/errors.ts:99-103)).

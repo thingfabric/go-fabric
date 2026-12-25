@@ -134,8 +134,9 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_FanControlConstraints holds the numeric constraints
-// of the snapshot against what the server accepts and reports.
+// TestParityMatterJS_FanControlConstraints pins the constraint texts of the
+// snapshot and holds PercentSetting, SpeedSetting and SpeedMax against what
+// the server and its constructor accept.
 func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 	t.Parallel()
 	js := fanSnapshot(t)
@@ -178,8 +179,8 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 
 // TestParityMatterJS_FanControlDeviceTypes pins the three device types
 // that mandate the cluster, and ExtractorHood's exclusion of RCK, WND and
-// DIR (extractor-hood.element.ts: Requirement FanControl with RCK / WND /
-// DIR conformance "X" — the snapshot does not carry feature requirements).
+// DIR (ExtractorHoodDt, requirement FanControl with the features RCK, WND
+// and DIR of conformance "X", extractor-hood.element.ts:22-27).
 func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 	t.Parallel()
 	for id, name := range map[uint16]string{
@@ -204,8 +205,9 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 }
 
 // TestParityMatterJS_FanControlEnumValues pins the enum and bitmap values
-// against fan-control.element.ts:76-118 (the snapshot carries no
-// datatypes); the Step field tags (:71-73) are the definition's.
+// against matter.js (RockBitmap to FanModeSequenceEnum,
+// fan-control.element.ts:76-118); the Step field tags (Direction, Wrap,
+// LowestOff, fan-control.element.ts:71-73) are the definition's.
 func TestParityMatterJS_FanControlEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint8{

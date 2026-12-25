@@ -58,8 +58,7 @@ func controllerOnClientSession(t *testing.T, edits ...func(*node.Config)) (site 
 	// controller learns it from their CloseSession. Wait until the
 	// controller's peer holds no open session but those the device's
 	// client stack opened, so no command below can pick a session the
-	// device already closed (a hardening, the stale window was not seen in
-	// 120 probe runs).
+	// device already closed.
 	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
 		opened := map[datatype.SessionID]bool{}
 		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {

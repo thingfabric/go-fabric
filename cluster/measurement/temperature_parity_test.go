@@ -2,21 +2,16 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // Package measurement — TemperatureMeasurement cluster-server parity
-// tests against matter.js HEAD.
+// tests against matter.js at effbe2151.
 //
-// The closest matter.js reference for temperature measurement is
-// packages/model/src/standard/elements/temperature-measurement.element.ts
-// and packages/node/src/behaviors/temperature-measurement/ (no dedicated
-// unit test file exists for TemperatureMeasurementServer in matter.js node
-// test/behaviors as of HEAD — verified via find ../matter.js).
-// The cases below are adapted from connectedhomeip
-// src/app/clusters/temperature-measurement-server/ and from the element
-// definition above.
-//
-// Conversion pattern:
-//   - Header cites the matter.js or chip source + line where the
-//     invariant originates.
-//   - Untranslatable TS constructs → t.Skip("FixMe: ...").
+// matter.js states the cluster in
+// packages/model/src/standard/elements/temperature-measurement.element.ts;
+// its TemperatureMeasurementServer
+// (packages/node/src/behaviors/temperature-measurement/TemperatureMeasurementServer.ts)
+// adds no behaviour and has no test of its own. The cases below follow the
+// element definition and connectedhomeip
+// src/app/clusters/temperature-measurement-server/; each names the source
+// of what it holds.
 
 package measurement_test
 
@@ -100,12 +95,12 @@ func TestParityMatterJS_TempServer_MeasuredValueEncoding(t *testing.T) {
 }
 
 // TestParityMatterJS_TempServer_NullOnUnavailable verifies that (nil, true)
-// is returned when the source has no observed value. matter.js's
-// TemperatureMeasurementServer maps an absent value to the nullable
-// attribute's null encoding (TLV null-typed).
+// is returned when the source has no observed value: MeasuredValue is
+// nullable, and null is also what matter.js serves for a nullable member
+// without a value (SelectDefaultValue.ts:163-166).
 //
-// Mirrors matter.js packages/node/src/behaviors/temperature-measurement/
-// TemperatureMeasurementServer.ts — nullable MeasuredValue.
+// Mirrors matter.js MeasuredValue (quality "X"),
+// packages/model/src/standard/elements/temperature-measurement.element.ts:15-18.
 func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: false}})) // obs=false → unavailable
@@ -119,11 +114,10 @@ func TestParityMatterJS_TempServer_NullOnUnavailable(t *testing.T) {
 }
 
 // TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling verifies that
-// extreme temperatures clamp at 32766 (chip kMaxMeasuredValueRange).
-// 32767 is the Matter NULL sentinel and must never be emitted as a real value.
+// extreme temperatures clamp at 32766, the served MaxMeasuredValue.
 //
-// Mirrors chip src/app/clusters/temperature-measurement-server/
-// TemperatureMeasurementCluster.cpp:27-28 kMaxMeasuredValueRange=32766.
+// connectedhomeip bounds MinMeasuredValue by the same number:
+// kMaxMeasuredValueRange, src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp:27-28.
 func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 5000.0, obs: true}}))
@@ -133,7 +127,7 @@ func TestParityMatterJS_TempServer_SaturationHighAtSpecCeiling(t *testing.T) {
 	}
 	const wantMax int16 = 32766
 	if got := v.(int16); got != wantMax {
-		t.Errorf("saturation high = %d, want %d (32767 is TLV-null sentinel)", got, wantMax)
+		t.Errorf("saturation high = %d, want %d", got, wantMax)
 	}
 }
 
@@ -159,7 +153,7 @@ func TestParityMatterJS_TempServer_SaturationLowAtAbsoluteZero(t *testing.T) {
 // MinMeasuredValue attribute (-27315 = -273.15 °C).
 //
 // Mirrors matter.js temperature-measurement.element.ts MinMeasuredValue
-// constraint "-27315 to max 32766".
+// constraint "-27315 to 32766" (temperature-measurement.element.ts:19-22).
 func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
@@ -173,10 +167,10 @@ func TestParityMatterJS_TempServer_MinMeasuredValue(t *testing.T) {
 }
 
 // TestParityMatterJS_TempServer_MaxMeasuredValue verifies the static
-// MaxMeasuredValue attribute (32766 per chip ceiling).
+// MaxMeasuredValue attribute, 32766.
 //
-// Mirrors matter.js temperature-measurement.element.ts MaxMeasuredValue
-// constraint "min -27314 to 32766".
+// matter.js bounds it from below only: MaxMeasuredValue, constraint
+// "min minMeasuredValue + 1" (temperature-measurement.element.ts:23-26).
 func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 20.0, obs: true}}))
@@ -234,29 +228,20 @@ func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 }
 
 // TestParityMatterJS_TempServer_NullableInt16_WireContract pins the wire
-// contract for the Nullable<int16> MeasuredValue attribute. When the source
-// reports no value (obs=false), MatterRead returns (nil, true). The
-// dispatcher must encode this as a TLV null element (anonymous-tag null,
-// control byte 0x14), NOT as a missing attribute (ok=false) and NOT as a
-// valid int16 payload. Encoding it as ok=false would cause the dispatcher
-// to respond with Status::UnsupportedAttribute, which is incorrect for a
-// nullable attribute — the spec allows (and requires) null for transiently
-// unavailable sensors. chip encodes the null sentinel as a dedicated
-// TypeNull element (control 0x14) per §6.6.4; matter.js uses
-// encodeTlvInternal of its nullable schema (TlvNullable.ts:74-80), a Null
-// tag, the same single byte 0x14.
+// contract for the nullable int16 MeasuredValue attribute. When the source
+// reports no value (obs=false), MatterRead returns (nil, true), which the
+// dispatcher encodes as a TLV null (anonymous tag, control byte 0x14), NOT
+// as a missing attribute (ok=false, answered UnsupportedAttribute) and NOT
+// as an int16 payload. matter.js writes the same null
+// (encodeTlvInternal, TlvNullable.ts:74-80).
 //
-// This test locks the (nil, true) semantic contract at the cluster layer.
-// Wire-level encoding (0x14 control byte) is enforced by
-// TestCodecParity_NullableString_Null in tlv/codec_parity_test.go
-// and TestCodecParity_AnyNull there; together they form the full null-wire
-// regression guard for nullable int16 wire shape.
+// This test holds (nil, true) at the cluster layer; the byte is held by
+// TestCodecParity_NullableString_Null and TestCodecParity_AnyNull in
+// tlv/codec_parity_test.go.
 //
-// Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/temperature-measurement.element.ts:15-18 at effbe2151 (MeasuredValue
-// type temperature, quality "X" — nullable) and
-// packages/node/src/behaviors/temperature-measurement/
-// TemperatureMeasurementServer.ts — absent sensor value maps to null.
+// Source: MeasuredValue, type temperature, quality "X",
+// packages/model/src/standard/elements/temperature-measurement.element.ts:15-18
+// at effbe2151.
 func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: false}}))
@@ -271,9 +256,7 @@ func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {
 	}
 
 	// Contract part 2: the value must NOT be type-assertable to int16 — it
-	// is nil, not a zero int16. A zero int16 would wire as 0x21 0x00 0x00
-	// (TypeSignedInt2 payload = 0.00 °C), which is a valid temperature and
-	// would silently hide sensor-unavailability from Apple Home.
+	// is nil, not a zero int16, which would be a valid temperature (0.00 °C).
 	if _, isInt16 := v.(int16); isInt16 {
 		t.Error("MeasuredValue unavailable returns int16(0) instead of nil — would hide sensor unavailability as 0 °C on the wire")
 	}

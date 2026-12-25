@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -55,12 +55,12 @@ func probeInvoke(ctx context.Context, d Dispatcher) contract.Status {
 	return resp.Responses[0].Status.Status
 }
 
-// TestFabricScopedInvokeNeedsAFabric pins matter.js
-// CommandInvokeResponse.ts:287: a fabric-scoped command (GroupKeyManagement
-// KeySetRead, "F A") on a session without an accessing fabric answers
-// UnsupportedAccess and never reaches the server; the same command with a
-// fabric, and a non-fabric-scoped command without one, are dispatched.
-// Found by the CHIP Python harness (TC-IDM-1.2 step 5).
+// TestFabricScopedInvokeNeedsAFabric pins matter.js's check of
+// limits.fabricScoped (CommandInvokeResponse.ts:287-290 at effbe2151): a
+// fabric-scoped command (GroupKeyManagement KeySetRead, "F A") on a session
+// without an accessing fabric answers UnsupportedAccess and never reaches
+// the server; the same command with a fabric, and a non-fabric-scoped
+// command without one, are dispatched.
 func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 	t.Parallel()
 	invoke := func(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID) contract.Status {

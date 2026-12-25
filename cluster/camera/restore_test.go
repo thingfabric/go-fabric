@@ -16,9 +16,10 @@ import (
 
 // TestAvStreamRestoresTheAllocatedStreams: the allocated streams a store
 // kept come back as AvStreamConfig takes them — the server's own, with
-// their reference counts at 0 (CameraAVStreamManagementCluster.cpp:
-// 1834-1838) — where the host's SetAttributes refuses them; a list the
-// definition refuses restores nothing.
+// their reference counts at 0 (LoadAllocatedStreams,
+// CameraAVStreamManagementCluster.cpp:1946-1950) — where the host's
+// SetAttributes refuses them; a list the definition refuses restores
+// nothing.
 func TestAvStreamRestoresTheAllocatedStreams(t *testing.T) {
 	t.Parallel()
 	a, _ := newChipAvStream(t)

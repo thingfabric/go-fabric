@@ -31,7 +31,7 @@ import (
 //   - an unfiltered read of Acl / Extension carries the entries redacted to
 //     their FabricIndex (protocol/src/action/server/AccessControl.ts mayRead
 //     refuses a fabric-sensitive field to a session without a fabric),
-//     where it used to answer with the last written fabric's entries whole;
+//     not another fabric's entries whole;
 //   - CurrentFabricIndex reads 0 (OperationalCredentialsServer.ts
 //     `session.fabric ?? FabricIndex.NO_FABRIC`).
 //
@@ -64,8 +64,8 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		if err := h.store.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: h.fabric, GroupID: 0x0101, GroupKeySetID: 0x0042}); err != nil {
 			t.Fatal(err)
 		}
-		// The existing controller writes its Extension over its CASE session;
-		// that write is also what the old fall-back read answered with.
+		// The existing controller writes its Extension over its CASE session:
+		// the entry a fabric-less read must not carry whole.
 		if _, err := acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: h.fabric, FabricFiltered: true}), 0x0001,
 			[]acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatal(err)

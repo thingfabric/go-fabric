@@ -13,7 +13,7 @@ package device
 // from the endpoint's Descriptor server. An explicit .with(<Client>) is
 // WithClientClusters. "includes auto-merged mandatory client clusters
 // (Doorbell -> Chime)" is TestClientListCarriesTheMandatoryClientClusters
-// (device_test.go) and cluster/core:TestDescriptor_ReadClientList.
+// (device_test.go).
 
 import (
 	"context"

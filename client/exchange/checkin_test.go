@@ -15,10 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestCheckInReachesTheReceiver holds SecureChannelProtocol.ts:135-166: an
-// unsecured ICD Check-In goes to the receiver, nothing is sent back, the
-// exchange and the inbound session close; without a receiver it is
-// dropped.
+// TestCheckInReachesTheReceiver holds #handleIcdCheckIn,
+// SecureChannelProtocol.ts:135-166: an unsecured ICD Check-In goes to the
+// receiver, nothing is sent back, and the exchange closes; the inbound
+// session closes after it (session.initiateClose,
+// ExchangeManager.ts:250-255); without a receiver the Check-In is dropped.
 func TestCheckInReachesTheReceiver(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

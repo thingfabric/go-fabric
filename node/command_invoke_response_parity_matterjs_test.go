@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/CommandInvokeResponseTest.ts at
-// 862ad75f: command invokes against a server node — concrete and wildcard,
+// effbe2151: command invokes against a server node — concrete and wildcard,
 // absent elements, client clusters, the access passes, handler errors, the
 // batch, unimplemented and malformed commands, fabric-scoped commands over
 // PASE, and the endpoints an invoke dispatches to.
@@ -532,11 +532,14 @@ func (r rawElement) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // TestCommandInvokeResponseDispatchEndpointsParity ports the describe group
 // "reports the endpoints it dispatches to before any command runs"
-// (CommandInvokeResponseTest.ts:669-825). matter.js reads the set its
+// (CommandInvokeResponseTest.ts:667-823). matter.js reads the set its
 // beforeDispatch hook receives; on the wire the set is what an
 // InvokeRequest's DelayReportData defers, so each case invokes with a
 // 1 s deferral and asserts which subscription's next report is held
-// (deferHost, DelayReportDataTest's port).
+// (deferHost, DelayReportDataTest's port). Not ported: "names only the
+// group's endpoints for a group invoke" (CommandInvokeResponseTest.ts:793-816);
+// that a group invoke runs on member endpoints alone is im's
+// TestGroupInvokeParityMatterJS.
 func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 	t.Parallel()
 

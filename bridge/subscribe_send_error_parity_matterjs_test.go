@@ -4,9 +4,10 @@
 package bridge
 
 // A failed ongoing report owes the subscriber the same data again: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:566-581 puts the
-// attribute filter back and restores #outstandingEventsMinNumber while
-// #sendUpdateErrorCounter <= 2. A report that carried both owes both again.
+// puts the attribute filter back and restores #outstandingEventsMinNumber
+// (#requeueUpdate, ServerSubscription.ts:629-644 at effbe2151) while
+// #sendUpdateErrorCounter <= 2 (ServerSubscription.ts:579-585). A report
+// that carried both owes both again.
 
 import (
 	"context"
@@ -128,8 +129,8 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's What the failed retry owes
-			// again, read through a flush.
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's
+			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
 			spyFlush(r.m, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
@@ -269,8 +270,7 @@ func (r *undeliveredReportRig) answerChecked(t *testing.T, status contract.Statu
 // the bubble settled: the report is tracked before its reporter records
 // it as the subscription's ([Bridge.recordOngoingReport]), and a message
 // given up in between is settled on the reporter's goroutine rather than
-// the caller's — the cause of "subscription still open after 3 failed
-// updates" while this rig polled on the wall clock (#654). After a failed
+// the caller's. After a failed
 // update it is the device's subscription engine that sends it, with what
 // the failed report owed: nothing else is due (no change, the keep-alive
 // half an hour away).
@@ -320,8 +320,8 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // packages/node/test/node/ServerSubscriptionTest.ts "abandons the
 // subscription after repeated MRP exhaustion, leaving the session alone"
 // at effbe2151: a report whose message runs out of retransmissions is one
-// failed update — its data is owed again, and the subscription ends after
-// the third (ServerSubscription.ts:569-604). It is no peer loss: report
+// failed update, and the subscription ends after the third
+// (ServerSubscription.ts:569-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
 // :799-804), so every session of the subscriber stays and no CloseSession
 // is sent.

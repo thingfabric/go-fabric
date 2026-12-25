@@ -29,7 +29,7 @@ func (s *reentrantSoil) MatterFloatValue(_ context.Context) (float64, bool) {
 	return s.value, s.observed
 }
 
-// TestSoilSourceReadWithoutTheLock (ADR 0026 P6): the source is host
+// TestSoilSourceReadWithoutTheLock (ADR 0026 principle 6): the source is host
 // code and is read with the server's lock released.
 func TestSoilSourceReadWithoutTheLock(t *testing.T) {
 	t.Parallel()

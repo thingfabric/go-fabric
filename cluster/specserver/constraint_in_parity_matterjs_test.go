@@ -31,9 +31,10 @@ func (s *countingSink) MatterWriteAttribute(context.Context, datatype.AttributeI
 // value is an entry of the peer attribute's current list — before the sink
 // sees it — and an unresolved peer admits nothing. Mirrors matter.js
 // packages/node/src/behavior/state/validation/constraint.ts:157-168 and
-// packages/model/src/aspects/Constraint.ts:164-170 at effbe2151. The cases are found
-// from the definitions, not listed: every attribute carrying an "in"
-// constraint in the two generated definitions that state one.
+// packages/model/src/aspects/Constraint.ts:164-170 at effbe2151. The attributes
+// are found from the definitions of LocalizationConfiguration and
+// TimeFormatLocalization, not listed; UnitLocalization's TemperatureUnit,
+// "in supportedTemperatureUnits", has no case here.
 func TestConstraintInParityMatterJS(t *testing.T) {
 	t.Parallel()
 	type fixture struct {
@@ -104,11 +105,10 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 // TestConstraintInStartUpAndSetParityMatterJS: an "in" constraint holds
 // the initial state — judged after every initial value is applied, so the
 // id order of the two attributes does not matter — and a host Set, judged
-// against the state with the change applied. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:60-63 (the
-// whole state validated after the initializer) and
-// packages/node/src/behavior/state/managed/values/StructManager.ts:273-287
-// (an assigned property validated against its siblings).
+// against the state with the change applied. Mirrors matter.js, which
+// validates the whole state after the initializer (finalizeState,
+// ServerBehaviorBacking.ts:50-68 at effbe2151) and an assigned property
+// against its siblings (acceptInvalid, StructManager.ts:278-298).
 func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 	t.Parallel()
 	type startUp struct {

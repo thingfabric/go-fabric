@@ -29,8 +29,10 @@ func certificatesDER(t *testing.T, s string) []byte {
 
 func certificatesParse(t *testing.T, der []byte, authorityKeyID bool) *attCert {
 	t.Helper()
-	// A DAC or PAI read without its profile, as the certificate tests
-	// read them (acceptProfileViolation); a PAA without an AKID.
+	// A DAC or PAI is read here without its profile (parseAttCert's
+	// acceptViolation); matter.js's cases keep the profile on
+	// (Dac.fromAsn1(NUKI_DAC_ASN1), certificate/CertificatesTest.ts:326).
+	// A PAA is read without an AKID.
 	kind := kindPAA
 	if authorityKeyID {
 		kind = kindPAI
@@ -52,7 +54,12 @@ func certificatesID[T ~uint16](t *testing.T, what string, got *T, want T) {
 // TestCertificatesFallbackVendorIDProductID is the describe "parses
 // VendorID/ProductID encoded via the fallback method (spec 6.2.2.2)"
 // (CertificatesTest.ts:315). Dac.fromAsn1 and Pai.fromAsn1 are
-// parseAttCert with the authorityKeyIdentifier required.
+// parseAttCert with the authorityKeyIdentifier required. Not ported:
+// "returns the RDN list of a DAC subject and issuer"
+// (certificate/CertificatesTest.ts:332-337) and the two cases
+// "re-encodes a fallback DAC without injecting Matter VID/PID OIDs" and
+// "re-encodes a fallback PAI without injecting Matter VID/PID OIDs"
+// (certificate/CertificatesTest.ts:356-375).
 func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 	t.Run("parses fallback VendorID and ProductID from a DAC commonName", func(t *testing.T) {
 		dac := certificatesParse(t, certificatesDER(t, certificatesNukiDAC), true)

@@ -109,10 +109,11 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 
 // TestReapIdle_ReclaimsAbandonedPlaceholderIDs pins that the id a CASE
 // handshake staked via AllocateStake comes back when the handshake never
-// reaches Sigma3. The per-exchange CASE adapter is dropped 60 s after
-// its last datagram, so past that point nothing can ever claim the
-// placeholder — without reclamation every aborted Sigma1 burns one of
-// the 65534 session-id slots for the lifetime of the daemon.
+// reaches Sigma3. The per-exchange CASE adapter is dropped by node's
+// reaper at the latest (caseAdapterTTL, node/security.go: at least 60 s),
+// and once it is gone nothing can claim the placeholder — without
+// reclamation every aborted Sigma1 burns one of the 65534 session-id
+// slots for the lifetime of the daemon.
 func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

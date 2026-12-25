@@ -9,9 +9,9 @@ import (
 	"thingfabric.dev/go-fabric/thread"
 )
 
-// Attached is the completion an activation waits for: an attached role,
-// neither disabled nor detached (GenericThreadBorderRouterDelegate.cpp:
-// 145-157 at connectedhomeip 6170af84).
+// TestDeviceRoleAttached: Attached is the completion an activation waits for,
+// an attached role, neither disabled nor detached (`kConnectivity_Established`,
+// connectedhomeip GenericThreadBorderRouterDelegate.cpp:151-163 at 043d5633).
 func TestDeviceRoleAttached(t *testing.T) {
 	t.Parallel()
 	for role, want := range map[thread.DeviceRole]bool{

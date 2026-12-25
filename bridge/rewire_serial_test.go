@@ -59,9 +59,8 @@ func (g *gatedMeter) registrations() int {
 // registers waits for it, so the change a quieter path's throttle holds
 // back survives both — the later wiring takes up the path the earlier one
 // parks — and the host's notifier holds the listeners of one wiring, not
-// of both. Before, the later wiring made a fresh throttle, the earlier
-// one parked the held change where nothing took it up, and both wirings'
-// listeners were registered meanwhile.
+// of both. Overlapping, the later wiring would make a fresh throttle and
+// the earlier one park the held change where nothing takes it up.
 func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

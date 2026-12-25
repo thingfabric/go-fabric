@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2024 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package node_test
 
@@ -150,8 +150,10 @@ func paseInvoke(t *testing.T, site *fabrictest.Site, c *fabrictest.Controller, d
 }
 
 // TestNodeDiagnosticReportStoppedAfterAttestation: a controller that
-// disarms the fail-safe after the attestation — a deliberate stop, or
-// after an extension chip's commissioner pattern of asking the user — is
+// disarms the fail-safe after the attestation — at once, or after it
+// extended the fail-safe, as chip's commissioner does while its delegate
+// decides on a failed attestation (ExtendArmFailSafeForDeviceAttestation,
+// CHIPDeviceController.cpp:1808-1839 at 043d5633) — is
 // stopped after attestation, and the allow-uncertified step is offered on
 // the controller's side.
 func TestNodeDiagnosticReportStoppedAfterAttestation(t *testing.T) {

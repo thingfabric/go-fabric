@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
 
 package endpoint
 
@@ -73,7 +73,7 @@ var _ contract.ClusterServer = (*fakeServerFull)(nil)
 
 // --- fullSource ---
 
-// fullSource is a MatterEndpointSource backed by a slice of *fakeServerFull.
+// fullSource is a contract.EndpointSource backed by a slice of *fakeServerFull.
 type fullSource struct{ servers []*fakeServerFull }
 
 func (f fullSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
@@ -123,7 +123,7 @@ func (s *globalAttrServer) MatterDescribe() contract.ClusterDescription {
 // Compile-time assertion: globalAttrServer satisfies contract.ClusterServer.
 var _ contract.ClusterServer = (*globalAttrServer)(nil)
 
-// singleServerSource is a MatterEndpointSource backed by one globalAttrServer.
+// singleServerSource is a contract.EndpointSource backed by one globalAttrServer.
 type singleServerSource struct{ srv *globalAttrServer }
 
 func (f singleServerSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
@@ -248,7 +248,8 @@ func TestRead_UnknownCluster(t *testing.T) {
 	}
 }
 
-// TestRead_AttributeNotImplemented verifies that readOK=false maps to StatusUnsupportedAttribute.
+// TestRead_AttributeNotImplemented verifies that a read of an attribute the
+// server does not list answers StatusUnsupportedAttribute.
 func TestRead_AttributeNotImplemented(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
@@ -287,7 +288,8 @@ func TestRead_NullValueSurfaces(t *testing.T) {
 // Read wildcards
 // =============================================================================
 
-// TestRead_WildcardEndpointFansOut verifies that HasEndpoint=false returns one result per endpoint.
+// TestRead_WildcardEndpointFansOut verifies that HasEndpoint=false returns
+// one result per endpoint that has the cluster.
 func TestRead_WildcardEndpointFansOut(t *testing.T) {
 	t.Parallel()
 	srv1 := &fakeServerFull{id: 0x0006, readVal: uint8(0), readOK: true}
@@ -307,11 +309,12 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 	// actually exists. Endpoints without the cluster — root (no
 	// 0x0006), aggregator (no 0x0006 on the bare fake) — are
 	// SILENTLY SKIPPED, not surfaced as UnsupportedCluster. chip-tool
-	// treats a single UnsupportedCluster status in a wildcard read
-	// as failure of the whole exchange (IM Error 0xC3), so emitting
-	// one for endpoints that simply don't match the path is a wire
-	// bug. Concrete endpoint addressing keeps the explicit
-	// UnsupportedCluster surface — separate test path.
+	// ends a read with the error of any status it is reported
+	// (OnAttributeData, `mError = error`,
+	// examples/chip-tool/commands/clusters/ReportCommand.h:35-46 at
+	// 043d5633), so one for an endpoint that simply does not match the
+	// path would fail the command. Concrete endpoint addressing keeps the
+	// explicit UnsupportedCluster surface — separate test path.
 	if len(results) != 2 {
 		t.Fatalf("want 2 results (only bridged eps with cluster), got %d", len(results))
 	}
@@ -372,12 +375,9 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Five global attributes the wildcard expansion advertises:
 	// GeneratedCommandList, AcceptedCommandList, AttributeList,
-	// FeatureMap, ClusterRevision. The Matter 1.4 EventList (0xFFFA)
-	// is intentionally omitted — Apple's iOS 26 Matter SDK rejects
-	// it with `MTRErrorDomain Code=12 "No known schema"`, which
-	// drops the whole ReportData stream and aborts the pair via
-	// HAPErrorDomain Code=14. Re-enable when Apple advances to
-	// Matter 1.4 SDK.
+	// FeatureMap, ClusterRevision. EventList (0xFFFA) is left out: it is
+	// deprecated (matter.js event-list.element.ts:12 at effbe2151,
+	// `EventList = Attribute(…)` with conformance "D").
 	if len(results) != 5 {
 		t.Fatalf("want 5 results (Matter 1.3 global-attribute set, EventList suppressed), got %d", len(results))
 	}
@@ -406,10 +406,10 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 			t.Errorf("global 0x%04X status = %v, want Success", id, r.Status)
 		}
 	}
-	// EventList (0xFFFA) must not appear in the wildcard expansion —
-	// it triggers Apple's iOS Matter SDK schema-mismatch reject.
+	// EventList (0xFFFA) must not appear in the wildcard expansion: it is
+	// deprecated, and the dispatcher synthesises none.
 	if _, present := byAttr[uint32(spec.AttrEventList)]; present {
-		t.Error("EventList (0xFFFA) should be omitted from wildcard expansion to keep Apple Home pair viable")
+		t.Error("EventList (0xFFFA) should be omitted from wildcard expansion: it is deprecated")
 	}
 }
 
@@ -450,11 +450,10 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	}
 }
 
-// listingAttrServer is a globalAttrServer extended with a
-// The description's Attributes() lister that advertises two cluster-specific
-// attributes (0x0000 OnOff, 0x4001 OnTime). Used to verify that a
-// wildcard-attribute Read fans out to the lister output plus the
-// universal globals — sorted, no duplicates.
+// listingAttrServer is a globalAttrServer whose description lists two
+// cluster-specific attributes (0x0000 OnOff, 0x4001 OnTime). Used to
+// verify that a wildcard-attribute Read fans out to the listed attributes
+// plus the global ones — in im.CompareAttributeIDs order, no duplicates.
 type listingAttrServer struct {
 	globalAttrServer
 	attrs []datatype.AttributeID
@@ -477,7 +476,7 @@ func (s *listingAttrServer) MatterRead(ctx context.Context, attr datatype.Attrib
 	return s.globalAttrServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 }
 
-// listingSource is a MatterEndpointSource backed by one listingAttrServer.
+// listingSource is a contract.EndpointSource backed by one listingAttrServer.
 type listingSource struct{ srv *listingAttrServer }
 
 func (f listingSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
@@ -487,10 +486,10 @@ func (f listingSource) MatterClusterServers() []contract.ClusterServer {
 
 // TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem locks the
 // dispatcher's responsibility for synthesising the Matter §7.13 global
-// attributes on every cluster, even when the per-cluster the description's Attributes
-// lister enumerates only its cluster-specific surface. Per-cluster servers
-// do NOT need to list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD)
-// in their own the description's Attributes() — the dispatcher does it for them.
+// attributes on every cluster, even when the server's description lists
+// only its cluster-specific surface. Per-cluster servers do NOT need to
+// list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD) among their own
+// Attributes — the dispatcher adds them.
 // A new cluster server that omits the globals is therefore not a parity
 // bug; this test fails if a future refactor accidentally drops the
 // universal seed.
@@ -548,19 +547,19 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		HasAttribute: false,
 	}
 	results := d.Read(context.Background(), contract.InternalSubject(), path)
-	// Two cluster attributes (OnOff 0x0000, OnTime 0x4001) plus the six
-	// universal globals per Matter §7.13.2 (FeatureMap supplied by the
+	// Two cluster attributes (OnOff 0x0000, OnTime 0x4001) plus the five
+	// global ones of Matter §7.13 (FeatureMap supplied by the
 	// lister is deduped against the dispatcher-injected one). FeatureMap
 	// in `attrs` exercises the de-dup contract; the dispatcher must not
-	// produce two FeatureMap rows. EventList (0xFFFA, Matter 1.4) is
-	// intentionally absent — Apple's iOS Matter SDK rejects it.
+	// produce two FeatureMap rows. EventList (0xFFFA) is absent: it is
+	// deprecated.
 	if len(results) != 7 {
 		t.Fatalf("want 7 results (2 cluster attrs + 5 Matter-1.3 globals, deduped, no EventList), got %d", len(results))
 	}
 	// In matter.js's order of OnOff's members (im.CompareAttributeIDs):
 	// ClusterRevision, FeatureMap, the cluster's own attributes, then the
-	// global lists — the order a matter.js node at db021da0 serves a
-	// wildcard read of OnOff in.
+	// global lists. matter.js builds a cluster's attribute list in the order
+	// of `supervisor.membersOf` (ProtocolService.ts:450-524 at effbe2151).
 	want := []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
@@ -582,9 +581,9 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 // UnsupportedCluster. The root (ID=0) and aggregator (ID=1) in the
 // fixture topology carry no cluster servers — wildcard-endpoint reads
 // for a cluster only the bridged endpoints carry must NOT emit a
-// stray UnsupportedCluster entry. chip-tool treats any
-// UnsupportedCluster status inside a wildcard exchange as IM Error
-// 0xC3 and fails the whole read, so the silent skip is wire-critical.
+// stray UnsupportedCluster entry: chip-tool ends a read with the error of
+// any status it is reported (OnAttributeData, `mError = error`,
+// examples/chip-tool/commands/clusters/ReportCommand.h:35-46 at 043d5633).
 func TestRead_WildcardEndpointSkipsEndpointsWithoutCluster(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: uint8(0), readOK: true}
@@ -667,8 +666,8 @@ func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 	}
 }
 
-// TestWrite_UnknownAttributeMaps verifies that a typed
-// UNSUPPORTED_ATTRIBUTE error answers StatusUnsupportedAttribute.
+// TestWrite_UnknownAttributeMaps verifies that a write to an attribute the
+// server does not list answers StatusUnsupportedAttribute.
 func TestWrite_UnknownAttributeMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(contract.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
@@ -715,8 +714,10 @@ func TestWrite_GenericErrorMapsToFailure(t *testing.T) {
 // Invoke status mapping
 // =============================================================================
 
-// TestInvoke_SuccessAndUnknownCommand is table-driven across success, UnsupportedCommand (two variants),
-// ConstraintError, and generic Failure; also locks endpoint/cluster resolution rules in sub-tests.
+// TestInvoke_SuccessAndUnknownCommand is table-driven across success, the
+// typed UnsupportedCommand and ConstraintError, and Failure for an error that
+// carries no status, whatever its wording; it also locks the endpoint and
+// cluster resolution rules.
 func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	t.Parallel()
 
@@ -826,11 +827,11 @@ var _ im.StatusCodeError = typedStatusError{}
 
 // TestWrite_TypedStatusCodeError_TakesPriority verifies that when a
 // cluster-server Write error implements im.StatusCodeError, the typed status
-// code is used directly and the string-heuristic fallback is bypassed.
+// code is the answer, whatever the error's text says.
 func TestWrite_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	t.Parallel()
 
-	// Any string that would map to a different status via string heuristic.
+	// The text names no status; the code alone decides.
 	typedErr := typedStatusError{
 		code: contract.StatusDataVersionMismatch,
 		msg:  "nothing matches the old heuristic strings",
@@ -923,15 +924,15 @@ func TestWrite_UnsupportedCluster(t *testing.T) {
 	}
 }
 
-// TestWrite_IsNull verifies that an AttributeValue with IsNull=true passes nil
-// to MatterWrite (the writeOne nil-coerce branch).
+// TestWrite_IsNull verifies that a write of an AttributeValue with IsNull=true
+// answers SUCCESS (the writeOne nil-coerce branch); what MatterWrite is handed
+// is not asserted.
 func TestWrite_IsNull(t *testing.T) {
 	t.Parallel()
 	var gotVal any = "not nil"
 	srv := &fakeServerFull{id: 0x0006}
-	// Override writeErr to capture the value passed (we can't intercept it
-	// directly; we just verify the result is StatusSuccess when MatterWrite
-	// returns nil, confirming the IsNull path ran without panic).
+	// The fake keeps no value it is handed: only the status is judged, with
+	// a MatterWrite that returns no error.
 	srv.writeErr = nil
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
@@ -946,7 +947,7 @@ func TestWrite_IsNull(t *testing.T) {
 // TestWriteErrorStatus_WordingIsNoStatus verifies that the dispatcher reads
 // no status out of an error's text: a plain error whose message names a
 // status answers FAILURE, the same error typed answers its status (ADR
-// 0026 principle 8; the text fallback is gone).
+// 0026 principle 8).
 func TestWriteErrorStatus_WordingIsNoStatus(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -976,7 +977,8 @@ func TestWriteErrorStatus_WordingIsNoStatus(t *testing.T) {
 // Invoke: additional status paths
 // =============================================================================
 
-// TestInvokeErrorStatus_Nil verifies invokeErrorStatus(nil) == StatusSuccess.
+// TestInvokeErrorStatus_Nil verifies that an Invoke whose server returns no
+// error answers StatusSuccess.
 func TestInvokeErrorStatus_Nil(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, invokeErr: nil, invokeResp: struct{}{}}
@@ -1006,9 +1008,9 @@ func TestInvokeErrorStatus_InvalidCommandArgument(t *testing.T) {
 // synthesizeGlobalRead: commandLister branches
 // =============================================================================
 
-// commandListerServer extends fakeServerFull with MatterClusterCommandLister
-// so synthesizeGlobalRead's AcceptedCommandList / GeneratedCommandList
-// "lister ok" branches are exercised.
+// commandListerServer is a fakeServerFull whose description lists commands
+// (AcceptedCommands, GeneratedCommands), which synthesizeGlobalRead answers
+// AcceptedCommandList / GeneratedCommandList from.
 type commandListerServer struct {
 	fakeServerFull
 	accepted  []datatype.CommandID
@@ -1024,8 +1026,8 @@ func (s *commandListerServer) MatterDescribe() contract.ClusterDescription {
 }
 
 // TestSynthesizeGlobalRead_AcceptedCommandList_WithLister verifies that a
-// server implementing MatterClusterCommandLister returns its accepted-commands
-// list (non-empty) for spec.AttrAcceptedCommandList.
+// server whose description lists accepted commands returns them (non-empty)
+// for spec.AttrAcceptedCommandList.
 func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 	t.Parallel()
 	srv := &commandListerServer{
@@ -1069,7 +1071,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 }
 
 // TestSynthesizeGlobalRead_EventList_ReturnsUnsupported verifies that
-// spec.AttrEventList returns StatusUnsupportedAttribute (Apple interop fix).
+// spec.AttrEventList, which is deprecated, returns StatusUnsupportedAttribute.
 func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
@@ -1082,7 +1084,7 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 // TestReadOneListedWithoutValueFails: a listed attribute that is not a
 // global and whose server answers (nil, false) is a failed read — FAILURE
 // — on a request and without one; an attribute the description leaves out
-// stays UNSUPPORTED_ATTRIBUTE, unread.
+// stays UNSUPPORTED_ATTRIBUTE.
 func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
@@ -1111,7 +1113,7 @@ func TestReadOne_SynthesizeGlobal(t *testing.T) {
 // clusterDataVersion
 // =============================================================================
 
-// dvServer implements both MatterClusterServer and MatterClusterDataVersion.
+// dvServer implements both contract.ClusterServer and contract.ClusterDataVersion.
 type dvServer struct {
 	id  uint32
 	ver uint32
@@ -1144,7 +1146,7 @@ var (
 	_ contract.ClusterDataVersion = (*dvServer)(nil)
 )
 
-// dvSource is a MatterEndpointSource that exposes a single dvServer.
+// dvSource is a contract.EndpointSource that exposes a single dvServer.
 type dvSource struct {
 	srv *dvServer
 }
@@ -1157,7 +1159,7 @@ func (s dvSource) MatterClusterServers() []contract.ClusterServer {
 var _ contract.EndpointSource = dvSource{}
 
 // TestClusterDataVersion_WithVersion verifies that a server implementing
-// MatterClusterDataVersion returns its version.
+// contract.ClusterDataVersion returns its version.
 func TestClusterDataVersion_WithVersion(t *testing.T) {
 	t.Parallel()
 	srv := &dvServer{id: 0x0006, ver: 42}
@@ -1176,7 +1178,7 @@ func TestClusterDataVersion_WithoutVersion(t *testing.T) {
 }
 
 // =============================================================================
-// readOne (FabricScopedReader paths + null-value paths)
+// readOne (scoped-read paths + null-value paths)
 // =============================================================================
 
 // fabricScopedServer reads fVal by its reader (readScoped) and readVal
@@ -1226,8 +1228,8 @@ func (s *fabricScopedServer) MatterRead(ctx context.Context, attrID datatype.Att
 
 var _ contract.ClusterServer = (*fabricScopedServer)(nil)
 
-// TestReadOne_FabricScoped_NonNilValue exercises MatterReadFiltered with a
-// non-nil value (StatusSuccess + populated value).
+// TestReadOne_FabricScoped_NonNilValue exercises a scoped read (readScoped)
+// that answers a non-nil value (StatusSuccess + populated value).
 func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: uint8(1), fOK: true}
@@ -1240,8 +1242,8 @@ func TestReadOne_FabricScoped_NonNilValue(t *testing.T) {
 	}
 }
 
-// TestReadOne_FabricScoped_NilValue exercises MatterReadFiltered returning
-// (nil, true) — the null attribute path.
+// TestReadOne_FabricScoped_NilValue exercises a scoped read (readScoped) that
+// returns (nil, true) — the null attribute path.
 func TestReadOne_FabricScoped_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{id: 0x0006, fVal: nil, fOK: true}
@@ -1254,8 +1256,8 @@ func TestReadOne_FabricScoped_NilValue(t *testing.T) {
 	}
 }
 
-// TestReadOne_FabricScoped_FallThrough exercises (nil, false) from
-// MatterReadFiltered — should fall through to MatterRead.
+// TestReadOne_FabricScoped_FallThrough exercises (nil, false) from the
+// scoped read (readScoped): the server's plain read answers.
 func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 	t.Parallel()
 	srv := &fabricScopedServer{
@@ -1275,7 +1277,7 @@ func TestReadOne_FabricScoped_FallThrough(t *testing.T) {
 }
 
 // TestReadOne_MatterRead_NilValue exercises MatterRead returning (nil, true)
-// on a server without FabricScopedReader.
+// on a server without a scoped read.
 func TestReadOne_MatterRead_NilValue(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
@@ -1306,12 +1308,12 @@ func TestCurrentDataVersion_ClusterNotFound(t *testing.T) {
 // bridged endpoint's DataVersion comes from the endpoint-hosted
 // tracker: non-zero, ok=true, and IDENTICAL across calls — regardless
 // of what the (per-dispatch throwaway) server instance reports.
-// Mirrors matter.js Datasource.ts:763 at effbe2151 (version set once per
-// lifetime).
+// Mirrors matter.js Datasource.ts:763 at effbe2151
+// (`options.entropy.randomUint32`, drawn when the datasource is built).
 func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	t.Parallel()
-	// Server WITHOUT the version interface — previously (0, false);
-	// the endpoint-hosted tracker now answers regardless.
+	// Server WITHOUT the version interface: the endpoint-hosted tracker
+	// answers regardless.
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	v1, ok := d.CurrentDataVersion(context.Background(), 2, 0x0006)
@@ -1324,10 +1326,10 @@ func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	}
 }
 
-// TestCurrentDataVersion_BridgedIgnoresInstanceTracker verifies the
-// instance-embedded version of a bridged server is NOT consulted —
-// bridged servers are rebuilt per dispatch, so their embedded tracker
-// carries a fresh random per materialisation and must be bypassed.
+// TestCurrentDataVersion_BridgedIgnoresInstanceTracker verifies that a
+// cluster of a bridged endpoint has a version other than 0 that stays the
+// same across calls. The version is the endpoint's: a bridged server may be
+// rebuilt per dispatch, and a tracker of its own would start anew each time.
 func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 	t.Parallel()
 	srv := &dvServer{id: 0x0006, ver: 7}
@@ -1412,7 +1414,7 @@ func TestRenderSourceKey_EndpointKeyPointer(t *testing.T) {
 	}
 }
 
-// TestRenderSourceKey_NilPointer verifies nil pointer returns empty.
+// TestRenderSourceKey_NilPointer verifies that a nil SourceKey renders empty.
 func TestRenderSourceKey_NilPointer(t *testing.T) {
 	t.Parallel()
 	var k SourceKey
@@ -1565,11 +1567,7 @@ var _ Store = (*internalFakeStore)(nil)
 
 // TestInvokeUnsupportedCommandMapsTo0x81 pins that a cluster server
 // rejecting a command it does not implement reaches the wire as
-// UnsupportedCommand (0x81), not FAILURE (0x01). A controller probing an
-// optional command (Identify.IdentifyQuery,
-// AdministratorCommissioning.OpenBasicCommissioningWindow, any
-// AccessControl command) branches on 0x81; 0x01 reads as a device fault
-// and conformance tooling treats the bridge as broken.
+// UnsupportedCommand (0x81), not FAILURE (0x01).
 func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 	t.Parallel()
 	for name, err := range map[string]error{

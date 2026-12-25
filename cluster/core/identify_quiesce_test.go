@@ -59,7 +59,7 @@ func identifyTimeOf(t *testing.T, id *core.Identify) uint16 {
 // TestIdentify_MatterCloseEndsTheCountdown: a quiesce mid-countdown ends
 // its goroutine (the bubble exits), leaves IdentifyTime at 0 without a
 // report — a stale non-zero value would claim an identify no timer drives
-// (#654) — tells the host to stop once, as Close does, and leaves the
+// — tells the host to stop once, as Close does, and leaves the
 // server usable: a later Identify counts down again and reports its zero.
 // A second quiesce, and one with no countdown running, call nothing.
 func TestIdentify_MatterCloseEndsTheCountdown(t *testing.T) {
@@ -257,10 +257,10 @@ func (g gatedTicker) Stop() {
 // TestIdentify_RequestDuringTheQuiesceStands: a request that lands while
 // MatterClose waits for the ended countdown's goroutine stands — its
 // IdentifyTime is not overwritten by the quiesce's 0, its countdown runs,
-// and the host is not told to stop after it (#654). The ended countdown's
+// and the host is not told to stop after it. The ended countdown's
 // goroutine is held in its ticker's Stop, so the request lands in that
-// window every run: before the fix MatterClose zeroed IdentifyTime once
-// the goroutine returned, after the request.
+// window every run; a MatterClose that zeroed IdentifyTime once the
+// goroutine returned would do so after the request.
 func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

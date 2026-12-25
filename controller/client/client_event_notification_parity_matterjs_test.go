@@ -41,8 +41,8 @@ type seenEvent struct {
 	value  any
 }
 
-// switchPair is ClientEventNotificationTest.ts:334-357 switchPair: a
-// commissioned pair whose device has a momentary switch (with release and
+// switchPair is ClientEventNotificationTest.ts:334-356 switchPair: a
+// commissioned pair whose device has a momentary switch with release (and
 // multi-press when multi), the client node subscribed, the hook recording
 // the switch's events.
 type switchPair struct {
@@ -279,8 +279,9 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 
 	// ClientEventNotificationTest.ts:1004-1032 at effbe2151: the
 	// device drops the subscription, its sessions stay, and the two events
-	// are not delivered again. That the replacement asks above the stored
-	// event number is the Go client's mechanism; matter.js's is not read.
+	// are not delivered again: the replacement asks above the highest event
+	// number seen, as matter.js's does (#requestNewEvents,
+	// SustainedSubscription.ts:379-384).
 	t.Run("does not deliver events again when the device drops the subscription and the session stays", func(t *testing.T) {
 		t.Parallel()
 		sp := newSwitchPair(t, false)

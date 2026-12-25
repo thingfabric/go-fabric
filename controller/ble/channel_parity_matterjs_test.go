@@ -5,8 +5,9 @@ package ble_test
 
 // A port of matter.js packages/nodejs-ble/test/NobleBleChannelTest.ts at
 // effbe2151: the cases of the ATT_MTU settle wait (:650-686, :1132-1169)
-// and of the BTP renegotiation after a stall (:688-1060). MockTime is a
-// clocktest.Fake inside a synctest bubble, whose Wait stands for
+// and of the BTP renegotiation after a stall (:688-1060, the abort of a
+// first handshake among them). MockTime is a clocktest.Fake inside a
+// synctest bubble: its Advance and the bubble's Wait stand for
 // MockTime.resolve; FakePeripheral and handshakeOnlyMatterService
 // (:211-349) are a bletest.Peripheral with Stall and Faults; a send
 // parked on the renegotiation is a goroutine. Each case names its
@@ -304,9 +305,10 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 	})
 }
 
-// TestNobleBleChannelRenegotiationLoss covers NobleBleChannelTest.ts:763-1011:
-// a renegotiation that fails, is abandoned or loses the connection, and
-// what a send parked on it learns.
+// TestNobleBleChannelRenegotiationLoss covers NobleBleChannelTest.ts:763-1034:
+// a renegotiation that fails, is abandoned or loses the connection, what
+// a send parked on it learns, and an opening aborted while its handshake
+// write is pending.
 func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 	message := []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}
 	small := []byte{0xaa, 0xbb}

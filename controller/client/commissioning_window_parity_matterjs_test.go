@@ -201,8 +201,7 @@ func TestCommissioningWindowParityMatterJS(t *testing.T) {
 	})
 
 	// CommissioningWindowTest.ts:187-197. matter.js replaces the admin
-	// fabric's Fabric object first (FabricManager.replaceFabric), the
-	// regression being a removal callback on the replaced object; the Go
+	// fabric's Fabric object first (fabrics.replaceFabric, :191); the Go
 	// window keys AdminFabricIndex on the index
 	// (CommissioningWindow.FabricRemoved), so the removal of the admin fabric
 	// — the administrator decommissioning itself — is the observable.

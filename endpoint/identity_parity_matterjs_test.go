@@ -67,9 +67,9 @@ func TestEndpointNumberWrapParityMatterJS(t *testing.T) {
 	}
 }
 
-// TestEndpointNumberAfterPresetParityMatterJS ports ServerNodeTest.ts:
-// 1144-1151 at effbe2151 ("continues new endpoint numbers after the highest
-// preset number"): a number placed by hand (matter.js's preset, a Go
+// TestEndpointNumberAfterPresetParityMatterJS ports
+// ServerNodeTest.ts:1144-1151 at effbe2151 ("continues new endpoint numbers
+// after the highest preset number"): a number placed by hand (matter.js's preset, a Go
 // record with its EndpointID set) lifts the counter, and the next automatic
 // number follows it (ServerEndpointStores.ts:156-158).
 func TestEndpointNumberAfterPresetParityMatterJS(t *testing.T) {

@@ -16,15 +16,14 @@ import (
 )
 
 // These tests lock in the fail-safe ownership + CASE-while-window-open
-// guard added to ArmFailSafe. Mirrors matter.js
+// guard of ArmFailSafe. Mirrors matter.js
 // GeneralCommissioningServer.ts:82-86 at effbe2151 (CASE-steal rejection) and
 // FailsafeTimer.reArm (packages/protocol/src/common/FailsafeTimer.ts:53-57)
 // (fabric-mismatch re-arm/disarm rejection).
 
-// TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy verifies rule (a):
-// a session that is not PASE may not arm an unarmed fail-safe
-// while a commissioning window is open — the window is reserved for the
-// PASE commissioner that opened it.
+// TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy: a session that is not
+// PASE may not arm an unarmed fail-safe while a commissioning window is open —
+// the window is reserved for a commissioner that comes over PASE.
 func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
@@ -46,7 +45,7 @@ func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 }
 
 // TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK is the control for
-// rule (a): a PASE session is exempt from the
+// that guard: a PASE session is exempt from the
 // CASE-steal guard even while a commissioning window is open.
 func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 	t.Parallel()
@@ -91,9 +90,9 @@ func TestGencomm_ArmFailSafe_CASEArmWindowClosed_OK(t *testing.T) {
 	}
 }
 
-// TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy verifies rule (b):
+// TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy:
 // once armed by fabric F, a re-arm (ExpiryLengthSeconds != 0) requested
-// by a different fabric is rejected — regardless of window state.
+// by a different fabric is rejected.
 func TestGencomm_ArmFailSafe_ReArmDifferentFabric_Busy(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)

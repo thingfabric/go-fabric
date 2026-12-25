@@ -9,7 +9,7 @@ package groups
 // .groupSessionFromPacket and GroupSession.decode). The subject here is
 // [Manager.Decode] and the report [DecodeError.Event] the bridge hands to
 // Groupcast testing (bridge/group_messaging.go dispatchGroupMessage). The
-// fixture is groupReceiver (ExchangeManagerTest.ts:224-293): fabric 1,
+// fixture is groupReceiver (ExchangeManagerTest.ts:224-292): fabric 1,
 // key set 1 with epoch key 000102…0f, group 2 mapped to key set 1 — the
 // same as secureSessionGroupFabric.
 
@@ -130,7 +130,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 	t.Run("drops a message without a mapped key set and logs nothing above debug", func(t *testing.T) {
 		t.Parallel()
 		// Decode level: the log line is the bridge's Debug
-		// matter.rx.group.drop (bridge/group_messaging.go:174).
+		// matter.rx.group.drop (bridge/group_messaging.go).
 		m, st, _ := secureSessionGroupFabric(t)
 		secureSessionUnmap(t, m, st)
 		datagram := emCheckIn(t, st, 1, 0x2000, checkIn)
@@ -301,7 +301,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 
 	t.Run("sends as the current node ID through an exchange opened before the fabric's node ID changed", func(t *testing.T) {
 		t.Parallel()
-		// ExchangeManagerTest.ts:812-838 at effbe2151: a sender made
+		// ExchangeManagerTest.ts:812-836 at effbe2151: a sender made
 		// before an UpdateNOC with a new node id (store row rewritten,
 		// the node reloading the fabric) sends as the new one, and a
 		// received message names it as the local node.

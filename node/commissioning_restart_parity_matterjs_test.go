@@ -11,7 +11,8 @@
 // (Device.Stop, Device.Start: a new node on the same store and address).
 // commission(controller, device) is Controller.Commission, the on-network
 // flow; peer.openEnhancedCommissioningWindow is its revoke-then-open
-// (ClientNode.openEnhancedCommissioningWindow's pre-emptive revoke, which
+// (ClientNode.openEnhancedCommissioningWindow goes to CommissioningClient,
+// whose #revokeStaleCommissioningWindow, CommissioningClient.ts:662-674,
 // tolerates WindowNotOpen) over the pair's peer, which reconnects over CASE.
 package node_test
 
@@ -41,7 +42,7 @@ func stopStart(t *testing.T, d *fabrictest.Device) {
 }
 
 // TestCommissioningRestart ports the describe "A node taken offline and
-// started again" (CommissioningRestartTest.ts:12-42).
+// started again" (CommissioningRestartTest.ts:12-43).
 func TestCommissioningRestart(t *testing.T) {
 	holdSite(t)
 

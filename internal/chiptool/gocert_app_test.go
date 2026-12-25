@@ -137,7 +137,7 @@ func caseCADMIN117() goCertCase {
 	return goCertCase{
 		tc: "TC-CADMIN-1.17", line: 9, pics: []string{"CADMIN.C", "CADMIN.C.C00.Tx"},
 		steps: []goStep{
-			{n: "1", line: 724, file: cadminSupport, title: "DUT_CR1 commissions TH_CE", pics: "CADMIN.C", run: func(th *goTH) error {
+			{n: "1", line: 776, file: cadminSupport, title: "DUT_CR1 commissions TH_CE", pics: "CADMIN.C", run: func(th *goTH) error {
 				var err error
 				if cr[0].ctrl, cr[0].node, err = th.commission("dut_cr1"); err != nil {
 					return err
@@ -147,11 +147,11 @@ func caseCADMIN117() goCertCase {
 				th.note("commissioned by DUT_CR1 as %s", cr[0].inst)
 				return nil
 			}},
-			{n: "2", line: 741, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
-			{n: "3", line: 745, file: cadminSupport, title: "TH_CR2 commissions TH_CE", pics: "CADMIN.C", run: join(1)},
-			{n: "4", line: 749, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
-			{n: "5", line: 753, file: cadminSupport, title: "TH_CR3 commissions TH_CE", pics: "CADMIN.C", run: join(2)},
-			{n: "6", line: 757, file: cadminSupport, title: "DUT_CR1 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
+			{n: "2", line: 793, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
+			{n: "3", line: 797, file: cadminSupport, title: "TH_CR2 commissions TH_CE", pics: "CADMIN.C", run: join(1)},
+			{n: "4", line: 801, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
+			{n: "5", line: 805, file: cadminSupport, title: "TH_CR3 commissions TH_CE", pics: "CADMIN.C", run: join(2)},
+			{n: "6", line: 809, file: cadminSupport, title: "DUT_CR1 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
 				fabrics, err := th.readFabrics(cr[0].node)
 				if err != nil {
 					return err
@@ -167,7 +167,7 @@ func caseCADMIN117() goCertCase {
 				th.note("Fabrics lists %v; TH_CR2 holds index %d", fabrics, cr2Index)
 				return nil
 			}},
-			{n: "7", line: 785, file: cadminSupport, title: "DUT_CR1 sends RemoveFabric for TH_CR2's fabric", pics: "OPCREDS.C.C0a.Tx", run: func(th *goTH) error {
+			{n: "7", line: 837, file: cadminSupport, title: "DUT_CR1 sends RemoveFabric for TH_CR2's fabric", pics: "OPCREDS.C.C0a.Tx", run: func(th *goTH) error {
 				if cr2Index != 2 { // EXPECTED_CR2_FABRIC_INDEX (tc-cadmin-support.ts:692)
 					return fmt.Errorf("TH_CR2's fabric index is %d, the plan assumes 2 for a dut→th_cr2→th_cr3 order", cr2Index)
 				}
@@ -189,7 +189,7 @@ func caseCADMIN117() goCertCase {
 				th.note("RemoveFabric %d: NOCResponse StatusCode OK", cr2Index)
 				return nil
 			}},
-			{n: "8", line: 861, file: cadminSupport, title: "TH_CR2 writes and reads NodeLabel", pics: "BINFO.C.A0005", run: func(th *goTH) error {
+			{n: "8", line: 920, file: cadminSupport, title: "TH_CR2 writes and reads NodeLabel", pics: "BINFO.C.A0005", run: func(th *goTH) error {
 				p := attrPath(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 				ctx, cancel := context.WithTimeout(th.ctx, 60*time.Second) // POST_REMOVAL_TIMEOUT (tc-cadmin-support.ts:701)
 				defer cancel()
@@ -204,7 +204,7 @@ func caseCADMIN117() goCertCase {
 				th.note("TH_CR2's write (%v) and read (%v) both refused", firstLine(werr, st.Err()), firstLine(rerr, nil))
 				return nil
 			}},
-			{n: "9", line: 901, file: cadminSupport, title: "DUT_CR1 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
+			{n: "9", line: 960, file: cadminSupport, title: "DUT_CR1 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
 				fabrics, err := th.readFabrics(cr[0].node)
 				if err != nil {
 					return err
@@ -215,7 +215,7 @@ func caseCADMIN117() goCertCase {
 				th.note("Fabrics lists %v", fabrics)
 				return nil
 			}},
-			{n: "10", line: 931, file: cadminSupport, title: "TH_CE discoverable with 2 operational records", run: func(th *goTH) error {
+			{n: "10", line: 990, file: cadminSupport, title: "TH_CE discoverable with 2 operational records", run: func(th *goTH) error {
 				for _, i := range []int{0, 2} {
 					if _, err := th.operationalPresent(cr[i].inst, 30*time.Second); err != nil {
 						return err
@@ -227,9 +227,9 @@ func caseCADMIN117() goCertCase {
 				th.note("%s and %s advertised, %s withdrawn", cr[0].inst, cr[2].inst, cr[1].inst)
 				return nil
 			}},
-			{n: "11", line: 974, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
-			{n: "12", line: 975, file: cadminSupport, title: "TH_CR2 commissions TH_CE", pics: "CADMIN.C", run: join(1)},
-			{n: "13", line: 979, file: cadminSupport, title: "TH_CR2 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
+			{n: "11", line: 1039, file: cadminSupport, title: "DUT_CR1 opens a commissioning window on TH_CE", pics: "CADMIN.C.C00.Tx", run: open},
+			{n: "12", line: 1040, file: cadminSupport, title: "TH_CR2 commissions TH_CE", pics: "CADMIN.C", run: join(1)},
+			{n: "13", line: 1044, file: cadminSupport, title: "TH_CR2 reads the list of Fabrics", pics: "OPCREDS.C.A0001", run: func(th *goTH) error {
 				fabrics, err := th.readFabrics(cr[1].node)
 				if err != nil {
 					return err
@@ -290,7 +290,7 @@ func caseACT32() goCertCase {
 		return func(th *goTH) error {
 			ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 			defer cancel()
-			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd).Endpoint, spec.CustomRequest{Cluster: cmdPath(th.ep, actions.ClusterID, cmd).Cluster, Command: cmdPath(th.ep, actions.ClusterID, cmd).Command, Fields: actionFields(actionID, uint32(700_000+step), third, thirdIs16)}, client.InvokeOptions{}) //nolint:gosec // invokeIdFor (TC-ACT-3.2.test.ts:28-29)
+			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd).Endpoint, spec.CustomRequest{Cluster: cmdPath(th.ep, actions.ClusterID, cmd).Cluster, Command: cmdPath(th.ep, actions.ClusterID, cmd).Command, Fields: actionFields(actionID, uint32(700_000+step), third, thirdIs16)}, client.InvokeOptions{}) //nolint:gosec // invokeIdFor (TC-ACT-3.2.test.ts:28-30)
 			var se *interaction.StatusError
 			switch {
 			case err == nil:
@@ -446,8 +446,8 @@ func caseG32() goCertCase {
 // ResetWatermarks to the TH's root SoftwareDiagnostics (ENDPOINT 0,
 // TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
 // succeed. Read mirrored, the Go TH sends it to the daemon's root, whose
-// SoftwareDiagnostics serves the Watermarks feature since the certification
-// wave (node.Config.HeapWatermarks; DGSW.S.F00, DGSW.S.C00.Rsp). The TS's
+// SoftwareDiagnostics serves the Watermarks feature
+// (node.Config.HeapWatermarks; DGSW.S.F00, DGSW.S.C00.Rsp). The TS's
 // TH-log payload check has nothing beyond the command itself: ResetWatermarks
 // carries no field (:38).
 func caseDGSW32() goCertCase {
@@ -484,7 +484,8 @@ func caseDGSW32() goCertCase {
 }
 
 // caseLVL81 mirrors TC-LVL-8.1: the TH reads the level bounds and sends
-// LevelControl commands within them; the DUT moves where it is told.
+// LevelControl commands; the DUT reaches the level MoveToLevelWithOnOff
+// names, within the bounds, and answers Move, Stop and Step with Success.
 func caseLVL81() goCertCase {
 	var (
 		n        *client.Node
@@ -676,7 +677,9 @@ func (s *switchEvents) count() int {
 	return len(s.events)
 }
 
-// The Switch case's timing (TC-SWTCH-3.2.test.ts:53-82).
+// The Switch case's constants (`POSITIONS`, TC-SWTCH-3.2.test.ts:54, to
+// `OPERATIONS`, TC-SWTCH-3.2.test.ts:94) and the feature bits before them,
+// of which `MOMENTARY_FEATURE_MAPS` is made (TC-SWTCH-3.2.test.ts:42-51).
 const (
 	swPressed       = 1
 	swPresses       = 2
@@ -726,8 +729,10 @@ func caseSWTCH32() goCertCase {
 		th.dut.pipe(th.t, map[string]any{"Name": "SimulateSwitchIdle", "EndpointId": th.ep})
 		time.Sleep(swSwitchIdle)
 	}
-	// quietBoundary is quietEventBoundary (TC-SWTCH-3.2.test.ts:348-368): the count once no event
-	// arrived for EVENT_QUIET_MS.
+	// quietBoundary is after quietEventBoundary (TC-SWTCH-3.2.test.ts:348-368):
+	// the count once no event arrived for EVENT_QUIET_MS. Theirs returns the
+	// highest event number and fails when events still arrive after EVENT_WAIT_MS;
+	// ours has no such bound.
 	quietBoundary := func() int {
 		last := ev.count()
 		for {

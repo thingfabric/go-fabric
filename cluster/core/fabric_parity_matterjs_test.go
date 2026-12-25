@@ -10,7 +10,7 @@ package core_test
 // matter.js calls Fabric.setLabel; the Go label is set by the
 // UpdateFabricLabel command of the Operational Credentials server on the
 // invoking session's fabric. A rejection is IM ConstraintError there, the
-// status of matter.js's request validation (ValidationError.ts:16-22).
+// status of matter.js's request validation (ValidationError.ts:16-26).
 
 import (
 	"context"
@@ -81,9 +81,9 @@ func TestFabricSetLabel(t *testing.T) {
 		}
 	})
 
-	// FabricTest.ts:140-144 at effbe2151 (#4995): 11 × "日" is 11 characters
-	// and three times as many bytes in UTF-8. This module counted the label's bytes
-	// already (BD-chip-FabricLabelBytes).
+	// FabricTest.ts:140-144 at effbe2151 (matter.js #4995): 11 × "日" is 11 characters
+	// and three times as many bytes in UTF-8. This module counts the label's bytes
+	// (BD-chip-FabricLabelBytes).
 	t.Run("rejects a label of fewer than 32 characters that exceeds 32 bytes", func(t *testing.T) {
 		t.Parallel()
 		got, err := fabricTestSetLabel(t, strings.Repeat("日", 11))

@@ -71,7 +71,8 @@ func (channelPort) SkipChannel(context.Context, *channeldef.State, channeldef.Sk
 }
 
 // channelPair is the OnOffLight with the Channel server
-// (ClientChunkedListTest.ts:44-52) on a commissioned client pair.
+// (ChannelWithList, ClientChunkedListTest.ts:46-55) on a commissioned client
+// pair.
 func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *client.Node, datatype.EndpointNumber) {
 	t.Helper()
 	site := quietSite(t)

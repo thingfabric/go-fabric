@@ -9,9 +9,11 @@ package commissioner
 // matter.js's FabricAuthority.createFabric / defaultFabric over a
 // FabricManager is FabricAuthority over a ca.FabricStore here, NewFabric
 // the load without rotation (rotateNoc=false). The rotation and
-// fabricAdded cases are fabricauthority_rotation_parity_matterjs_test.go's;
-// the group and ICD state of a rotated fabric and FabricBuilder stay in the
-// register's missing list.
+// fabricAdded cases are fabricauthority_rotation_parity_matterjs_test.go's.
+// "refuses the Matter Standard vendor ID as admin vendor ID",
+// FabricAuthorityTest.ts:58-62, has no port: the zero vendor id means unset
+// here. The group and ICD state of a rotated fabric and FabricBuilder stay
+// in the register's missing list too.
 
 import (
 	"bytes"

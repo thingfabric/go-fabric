@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0; from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — AccessControl cluster-server parity tests against
-// matter.js HEAD.
+// matter.js.
 //
-// matter.js does not ship a dedicated unit-test file for
-// AccessControlServer in packages/node/test/behaviors/ as of HEAD
-// (verified against matter.js HEAD). The parity invariants below are derived from:
+// The parity invariants below are derived from:
 //   - packages/model/src/standard/elements/access-control.element.ts
 //   - packages/node/src/behaviors/access-control/AccessControlServer.ts
-//   - packages/protocol/test/groups/FabricGroupsManagerTest.ts (for
-//     fabric-scoped semantics)
 //
-// Conversion pattern:
-//   - Each test cites the matter.js source file + line.
-//   - Cases already exercised in access_control_test.go are marked
-//     t.Skip to avoid duplication.
+// Each test cites the matter.js source file.
 
 package core_test
 
@@ -50,9 +43,7 @@ func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 // TestParityMatterJS_AccessControl_ClusterRevision3 pins revision 3.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:21 (ClusterRevision default: 3). Revision
-// drift causes chip-tool's "validate cluster revision" step to fail and
-// Apple's HAP mapper to bucket the cluster as "unknown".
+// access-control.element.ts:21 (ClusterRevision default: 3).
 func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -66,9 +57,7 @@ func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_ACLAttributePresent asserts that the
-// ACL attribute (0x0000) is readable. matter.js AccessControlServer.ts
-// makes the ACL attribute the centerpiece of the cluster; it must be
-// present on every fabric-scope read.
+// ACL attribute (0x0000) is readable.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
 // access-control.element.ts:31 (Acl id=0x0000, type list[AccessControlEntryStruct],
@@ -96,15 +85,13 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix pins the
-// Bug M fix: ACL reads must be filtered by the FabricFilter from the
-// IM context, not the locally-stamped currentFabric. An unscoped read
-// returns entries for all fabrics, causing Apple's commissioner to
-// reject the subscription with "no Administer privilege for this
-// fabric".
+// TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix pins that an
+// ACL read under the fabric filter of the IM context is not empty for
+// the reading fabric. Whose entries the list holds is not asserted here.
 //
-// Mirrors matter.js packages/node/src/behaviors/access-control/
-// AccessControlServer.ts — acl attribute read uses FabricFilter.
+// The attribute is fabric-scoped in the model (matter.js
+// packages/model/src/standard/elements/access-control.element.ts:31,
+// access "RW F A").
 func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	t.Parallel()
 	storeFake := &seededACLStore{
@@ -117,7 +104,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	// Fabric 2 CASE context — must only see fabric-2 entries.
+	// Fabric 2 CASE context, fabric-filtered.
 	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx2, 0x0000)
 	if !ok {
@@ -129,13 +116,13 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	}
 	// Guard: list must be non-empty for the requesting fabric.
 	if len(list) == 0 {
-		t.Fatal("regression: fabric-scoped ACL read returned empty list — Apple rejects fabric after CASE")
+		t.Fatal("regression: fabric-scoped ACL read returned empty list")
 	}
 }
 
 // TestParityMatterJS_AccessControl_ExtensionAttributePresent asserts that
-// the Extension attribute (0x0001) is readable — required per matter.js
-// access-control.element.ts.
+// the Extension attribute (0x0001) is readable — the server advertises
+// EXTS, the attribute's conformance.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
 // access-control.element.ts:35 (Extension id=0x0001).
@@ -188,17 +175,12 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 
 // TestParityMatterJS_AccessControl_FeatureMapExtsSet pins the FeatureMap
 // at 0x0001 (EXTS — Extension feature). The bridge advertises the EXTS
-// feature because it serves the Extension attribute (0x0001). Without
-// the feature bit, chip's MTRBaseClusters.h and Apple's HAP-mapper
-// classify the cluster as "Extension list present but not feature-flagged"
-// and drop the AccessControl schema validation.
+// feature because it serves the Extension attribute (0x0001).
 //
-// Mirrors matter.js packages/node/src/behaviors/access-control/
-// AccessControlServer.ts — Extension feature advertised when Extension
-// attribute is served. This is a documented by-design divergence from
-// the matter.js element definition default (FeatureMap=0): go-fabric
-// opts in to the EXTS feature for Apple Home compatibility — see
-// notes/parity/by_design.md.
+// The feature is the conformance of the attribute Extension in matter.js
+// (packages/model/src/standard/elements/access-control.element.ts:35);
+// notes/parity/by_design.md BD-Matter-P2-D23 records that EXTS
+// advertises what is served.
 func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -242,7 +224,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Administer */), Subjects: spec.ValueOf([]uint64{1} /* Group — forbidden with Administer */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
+	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5 /* Administer */, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Group — forbidden with Administer */), Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != contract.StatusConstraintError {
@@ -251,12 +233,13 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 }
 
 // TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent pins the
-// event semantics from matter.js: every successful ACL write fires the
-// AccessControlEntryChanged event (0x0000) at priority Info.
+// event of an ACL write that adds an entry: one AccessControlEntryChanged
+// event (0x0000) at priority Info.
 //
-// Mirrors matter.js packages/node/src/behaviors/access-control/
-// AccessControlServer.ts (acl write → emit entryChanged at priority Info).
-// The event is
+// matter.js emits one event per entry of the writing fabric's list
+// (packages/node/src/behaviors/access-control/AccessControlServer.ts:286-341,
+// #handleAccessControlListChange) when a remote actor wrote; the
+// event is
 // packages/model/src/standard/elements/access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
@@ -291,10 +274,11 @@ func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) 
 }
 
 // TestParityMatterJS_AccessControl_InvokeAlwaysErrors verifies that
-// AccessControl has no commands — all invocations must fail.
+// AccessControl serves no commands — all invocations must fail.
 //
-// Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts — no commands listed.
+// The element's one request command, ReviewFabricRestrictions, has the
+// conformance MNGD (matter.js packages/model/src/standard/elements/
+// access-control.element.ts:119-128), a feature the server does not have.
 func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -308,9 +292,9 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxSubjectsFloor4 asserts the
 // SubjectsPerAccessControlEntry limit is at least the spec floor of 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.6.5 — the Matter
-// Core Spec requires at least 4 subjects per entry; matter.js uses
-// `MAX_ACL_SUBJECTS_PER_ENTRY = 4`.
+// Mirrors matter.js access-control.element.ts:38-41 (constraint
+// "4 to 65534"; Core §9.10.6.5) and the default of 4 for
+// subjectsPerAccessControlEntry (AccessControlServer.ts:58-60).
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -324,9 +308,11 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_MaxTargetsFloor4 asserts the
-// TargetsPerAccessControlEntry limit is at least 4.
+// TargetsPerAccessControlEntry limit is at least 4, matter.js's default.
 //
-// Mirrors matter.js access-control.element.ts §9.10.6.6.
+// matter.js access-control.element.ts:42-45 gives the constraint
+// "3 to 65534" (Core §9.10.6.6); targetsPerAccessControlEntry
+// (AccessControlServer.ts:61-63) defaults to 4.
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -335,15 +321,16 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 		t.Fatal("TargetsPerAccessControlEntry: ok=false")
 	}
 	if got := v.(uint16); got < 4 {
-		t.Errorf("TargetsPerAccessControlEntry = %d, want ≥ 4 (Matter spec floor)", got)
+		t.Errorf("TargetsPerAccessControlEntry = %d, want ≥ 4 (matter.js default 4)", got)
 	}
 }
 
 // TestParityMatterJS_AccessControl_MaxEntriesFloor4 asserts the
 // AccessControlEntriesPerFabric limit is at least 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.6.7 — spec minimum
-// is 3, but matter.js defaults to 4.
+// Mirrors matter.js access-control.element.ts:46-49 (constraint
+// "4 to 65534"; Core §9.10.6.7) and the default of 4 for
+// accessControlEntriesPerFabric (AccessControlServer.ts:64-66).
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -360,10 +347,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 // The description's Events() returning both the AccessControlEntryChanged (0x0000)
 // and AccessControlExtensionChanged (0x0001) event IDs. The
 // ExtensionChanged event is required for clusters that advertise the EXTS
-// feature; go-fabric must list both in the description's Events() so that the
-// dispatcher's EventList attribute synthesis (0xFFFA) is accurate.
-// Apple Home and chip-tool both enforce that EventList is a superset of
-// the events the cluster may emit.
+// feature, which this server does.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
 // elements/access-control.element.ts:72-88 — events section lists

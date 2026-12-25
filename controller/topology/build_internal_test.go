@@ -311,8 +311,7 @@ func TestBuildNodeFlags(t *testing.T) {
 	}
 }
 
-// TestBuildLikeTheServerPort holds the build to go-fabric-server's
-// TestBuildTopology (controllerapi/topology_internal_test.go:26-87): two
+// TestBuildLikeTheServerPort compares one mixed graph as a whole: two
 // Thread nodes seeing each other by extended address and by RLOC16, an
 // unknown router neighbour, a dead neighbour dropped, a Wi-Fi station
 // with its SSID and addresses, an Ethernet node without links.
@@ -396,7 +395,10 @@ func TestNetworkTypeAndThresholds(t *testing.T) {
 // self-edges" (TopologyUtilsTest.ts:179-227, matterjs-server at
 // 0bd06f22), and the extended address getThreadExtendedAddress reads
 // (topology-utils.ts:197-222): the Thread interface before the first, the
-// last eight bytes of a longer hardware address, 0 for none.
+// last eight bytes of a longer hardware address, 0 for none. Not ported:
+// "prefers the neighbor-table entry over the route-table entry per
+// direction" (TopologyUtilsTest.ts:204-219, matterjs-server at 0bd06f22);
+// the build reads no route table.
 func TestThreadMatching(t *testing.T) {
 	one := mkThread(1, threadOpts{rloc16: ptr[uint16](1024), ext: 0xAABBCCDDEEFF0011})
 	m := newThreadMaps([]*Image{&one})
@@ -446,8 +448,8 @@ func TestThreadMatching(t *testing.T) {
 // TestWiFiFields ports getWiFiDiagnostics' BSSID and getWiFiSsid
 // (TopologyUtilsTest.ts:578-656, matterjs-server at 0bd06f22): the
 // connected network's id when it is 1 to 32 bytes of UTF-8 without
-// control characters. The two binary cases are checked connected too:
-// there the list's entry is not connected, which alone makes them null.
+// control characters. The two binary cases are connected here: there the
+// list's entry is not marked connected, which alone makes the result null.
 func TestWiFiFields(t *testing.T) {
 	if got := formatBSSID(ptr(bssidBytes)); got != bssidStr {
 		t.Errorf("BSSID %q", got)
@@ -555,9 +557,8 @@ func TestBuildEscapesControlCharacters(t *testing.T) {
 // TestBuildCollidingClaimsResolveToNeither: an extended address two nodes
 // claim, and an RLOC16 two nodes claim, resolve to neither node. A
 // neighbour entry naming the claimed extended address shows as
-// unknown_<ext>; the claimed RLOC16 names no node. Before, the later
-// node's claim won, so a node could redirect another node's edges to
-// itself.
+// unknown_<ext>; the claimed RLOC16 names no node. If the later claim won,
+// a node could redirect another node's edges to itself.
 func TestBuildCollidingClaimsResolveToNeither(t *testing.T) {
 	t.Parallel()
 	const shared = 0x0A0B0C0D0E0F1011

@@ -23,16 +23,16 @@ import (
 // The terms-and-conditions acceptance of issue 449: the module's
 // controller as DUT commissions the reference daemon with --tc-required
 // (GeneralCommissioning's TermsAndConditions feature, version 1 with
-// acknowledgement bit 1 required, examples/reference-bridge/surface.go
+// acknowledgement bit 0 required, examples/reference-bridge/surface.go
 // termsAndConditions — the daemon of the CGENTC family). Without an
 // acknowledgement the commissioning ends right after the information step
 // with a *commissioner.TermsRequiredError of version 1, before
 // ArmFailSafe, so the same commissioning window still takes the second
 // commissioning, which acknowledges the terms and succeeds (register row
 // BD-Matter-Commissioner-TermsRequirementRead). Neither matter.js nor
-// connectedhomeip has a case for it: neither reads the requirement. The
-// family key CGENTC-GO names this module's own acceptance, no chip case
-// prefix.
+// connectedhomeip has a case for it: neither commissioner reads the
+// requirement. The family key CGENTC-GO names this module's own acceptance,
+// no chip case prefix.
 
 func init() { registerGoCert(caseTermsGo) }
 

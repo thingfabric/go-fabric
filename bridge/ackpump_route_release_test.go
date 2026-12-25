@@ -22,9 +22,9 @@ import (
 
 // The reply route of an exchange (routing.exchangeSrcs) exists for the
 // ack pump: it is where the standalone ack of an owed obligation goes.
-// dischargeOwedAck and the pump release it with the obligation. The
-// paths that piggyback the owed ack through Discharge did not: a route
-// they left behind stayed until its session was evicted — one per
+// dischargeOwedAck and the pump release it with the obligation, and so
+// must the paths that piggyback the owed ack through Discharge: a route
+// they left behind would stay until its session is evicted — one per
 // Subscribe exchange, whose SubscribeResponse is the last reliable
 // message and is answered by a standalone ack that stores nothing.
 
@@ -138,8 +138,8 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 			t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
 		}
 		// The peer's StatusResponse acknowledges the report, as every peer's
-		// message on the exchange does (hs 4b: an unacknowledged report holds
-		// the exchange's next message back).
+		// message on the exchange does: an unacknowledged report holds the
+		// exchange's next message back.
 		reportCounter, held := pendingCounterOfExchange(b, sessionID, exchangeID)
 		if !held {
 			t.Fatal("the priming report waits for no acknowledgement; the test needs it tracked")

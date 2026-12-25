@@ -6,9 +6,8 @@
 // cannot be added without a decision about it.
 //
 // A job that is not a required check can be red on a pull request that
-// merges anyway. That happened twice with a job written to be a guard:
-// ble/bluez on 2026-11-01 and wifi/wpasupplicant on 2026-11-12. Each time
-// the job was added to a workflow and nothing asked whether the branch
+// merges anyway. Without this test a job written to be a guard can be
+// added to a workflow and nobody asks whether the branch
 // protection should name it.
 //
 // # The two lists
@@ -21,9 +20,7 @@
 //	gh api repos/thingfabric/go-fabric/branches/main/protection \
 //	    --jq '.required_status_checks.contexts[]' > script/requiredchecks/required.txt
 //
-// Last refreshed 2026-11-13: 20 contexts (wifi/wpasupplicant added that
-// day), strict, and no ruleset (`gh api repos/thingfabric/go-fabric/rulesets`
-// answers []). Refresh it in the commit that follows a change of the
+// Refresh it in the commit that follows a change of the
 // protection; a context is never added to the file by hand ahead of the
 // protection.
 //
@@ -49,15 +46,14 @@
 //   - a workflow listed as started by no pull request has gained a
 //     pull-request event.
 //
-// A job is known by its `name:`, which is what the branch protection's
-// contexts were read to equal on 2026-11-13 (all 19 are `name:` values of
-// jobs in ci.yml, codeql.yml and chiptool.yml); a job without one is keyed
-// by its id.
+// A job is known by its `name:`, which is what the contexts of
+// required.txt are (jobs of ci.yml, codeql.yml and chiptool.yml); a job
+// without one is keyed by its id.
 //
 // # Changing the lists
 //
 // Changing the branch protection is the owner's. A row's reason is quoted
-// from where it is recorded — a workflow comment, the CHANGELOG, a review —
+// from where it is recorded — a workflow comment, the CHANGELOG —
 // and a job whose reason is recorded nowhere says exactly that
 // ([unrecorded]) rather than carrying one written for the table.
 package requiredchecks

@@ -29,7 +29,7 @@ import (
 // ─── recording fakes ──────────────────────────────────────────────────────────
 
 // recordingPaseHandler implements PaseHandler and records every call.
-// The zero value returns (0, nil, nil) — no reply, no error — for all methods.
+// The zero value returns an empty reply and no error for all methods.
 type recordingPaseHandler struct {
 	pbkdfCalls    atomic.Int32
 	pake1Calls    atomic.Int32
@@ -55,7 +55,7 @@ func (h *recordingPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error
 }
 
 // recordingCaseHandler implements CaseHandler and records every call.
-// The zero value returns (0, nil, nil) for all methods.
+// The zero value returns an empty reply and no error for all methods.
 type recordingCaseHandler struct {
 	sigma1Calls          atomic.Int32
 	sigma3Calls          atomic.Int32
@@ -180,10 +180,11 @@ func TestDispatchSC_StatusReportDropsSilently(t *testing.T) {
 	})
 }
 
-// ─── Handler invocation (5) ───────────────────────────────────────────────────
+// ─── Handler invocation ───────────────────────────────────────────────────────
 
 // TestDispatchSC_Pake1InvokesHandler verifies that Pake1 dispatched with a
-// wired handler invokes ProcessPake1 exactly once and sends a Pake2 reply.
+// wired handler invokes ProcessPake1 exactly once and returns no error.
+// Nobody listens at the source address: the Pake2 reply is not observed.
 func TestDispatchSC_Pake1InvokesHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -206,12 +207,12 @@ func TestDispatchSC_Pake1InvokesHandler(t *testing.T) {
 }
 
 // TestDispatchSC_Pake3NoReplyOnNilPayload verifies that Pake3 with a handler
-// returning (0, nil, nil) returns nil and records exactly one pake3 call.
+// returning an empty reply returns nil and records exactly one pake3 call.
 func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		h := &recordingPaseHandler{} // zero value: (0, nil, nil) for all methods
+		h := &recordingPaseHandler{} // zero value: an empty reply, no error, for all methods
 		b.attachSharedPaseHandler(h)
 		beginPaseAt(t, b, scKey(7), paseAwaitPake3)
 		proto := scProto(mrp.SCOpcodePake3, 7, false, 0)
@@ -226,7 +227,8 @@ func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 }
 
 // TestDispatchSC_Sigma1InvokesHandler verifies that Sigma1 dispatched with a
-// wired case handler invokes ProcessSigma1 exactly once and sends a Sigma2 reply.
+// wired case handler invokes ProcessSigma1 exactly once and returns no error.
+// Nobody listens at the source address: the Sigma2 reply is not observed.
 func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -247,15 +249,12 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 	})
 }
 
-// TestDispatchSC_Sigma1MulticastReplayDropped reproduces the Apple iOS
-// multicast burst: the commissioner shoots the same Sigma1 onto IPv4 +
-// IPv6-LL + IPv6-Global so the bridge sees 5 identical inbound Sigma1
-// datagrams on the same exchange within ms. Bug E (commit forthcoming)
-// gates `handleCase` so only the first invocation runs; replays log +
-// drop. Without this gate Apple receives 5 Sigma2 replies, advances to
-// Sigma3 after the first, and aborts with `CHIP Error 0x0000002A: Invalid
-// message type` from CASESession.cpp when the late copies arrive in state
-// AwaitingStatusReport.
+// TestDispatchSC_Sigma1MulticastReplayDropped: of identical Sigma1
+// datagrams that arrive on one exchange, the router hands the first to the
+// handler and drops the copies. A Sigma2 for each copy would reach an
+// initiator that has sent its Sigma3, and connectedhomeip's CASESession fails
+// on a message its state does not expect (CHIP_ERROR_INVALID_MESSAGE_TYPE,
+// src/protocols/secure_channel/CASESession.cpp:2650-2652 at 043d5633).
 func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -268,8 +267,7 @@ func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 		proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
 		payload := []byte{0x01, 0x02, 0x03, 0x04}
 
-		// Five identical Sigma1 arrivals on the same exchange — Apple's
-		// multicast burst.
+		// Five identical Sigma1 arrivals on the same exchange.
 		for i := range 5 {
 			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, payload); err != nil {
 				t.Fatalf("dispatch[%d]: %v", i, err)
@@ -299,8 +297,8 @@ func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// ProcessSigma3 in recordingCaseHandler returns (0, nil, nil); the
-		// router treats nil-payload as success-no-reply, runs the dedupe-
+		// ProcessSigma3 in recordingCaseHandler returns an empty reply; the
+		// router treats it as success without a reply, runs the dedupe-
 		// forget hook, and we then verify a fresh Sigma1 is no longer
 		// deduped.
 		h := &recordingCaseHandler{
@@ -388,8 +386,7 @@ func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 
 // TestDispatchSC_StandaloneAckIsAbsorbed verifies that a StandaloneAck
 // datagram reaches no handler and returns nil: the peer's acknowledgement
-// is the outbound reliability tracker's (receive.go), not a port's
-// (the AckHandler port had no caller and is removed).
+// is the outbound reliability tracker's (receive.go), not a port's.
 func TestDispatchSC_StandaloneAckIsAbsorbed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -401,7 +398,7 @@ func TestDispatchSC_StandaloneAckIsAbsorbed(t *testing.T) {
 	})
 }
 
-// ─── Attach nil-revert (3) ───────────────────────────────────────────────────
+// ─── Attach nil-revert ───────────────────────────────────────────────────────
 
 // TestAttachPaseHandlerProvider_NilReverts verifies that attaching a
 // provider then reverting to nil via AttachPaseHandlerProvider(nil) causes
@@ -603,7 +600,7 @@ func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 
 // ─── sigma1Replied TTL-reap via OnEvict ───────────────────────────────────────
 
-// TestSigma1Replied_PrunedOnSigma3 verifies the existing path: a successful
+// TestSigma1Replied_PrunedOnSigma3 verifies that a successful
 // Sigma3 receive on an exchange calls forgetSigma1Replied so the dedupe entry
 // is removed. This is the primary (synchronous) prune path.
 func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
@@ -683,15 +680,10 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 
 // ─── StatusReport on Sigma-reject paths ──────────────────────────────────────
 
-// captureUDPHandler is a CaseHandler that returns an injected error and
-// additionally tracks whether the bridge attempted to send anything back
-// by counting ProcessSigma1 calls. The actual StatusReport transmission
-// goes through the bridge's real UDP listener (to loopbackSrc port that
-// nobody listens on) and will fail silently at the OS level, which is
-// fine — we only need to verify that handleCase attempted the send
-// (i.e., did not suppress it) by checking the control flow via error
-// return semantics and a non-ErrSessionState, non-ErrCaseHandlerMissing
-// error path.
+// errorCaseHandler is a CaseHandler that returns an injected error and
+// counts its ProcessSigma1 calls. A StatusReport the bridge sends for the
+// error goes to loopbackSrc's address, where nobody listens on the
+// in-memory network, so these tests do not see it.
 type errorCaseHandler struct {
 	err      error
 	calls    atomic.Int32
@@ -708,15 +700,13 @@ func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 
-// TestHandleCase_SigmaRejectSendsStatusReport verifies that a genuine
-// Sigma1-rejection error (not ErrSessionState, not ErrCaseHandlerMissing)
-// causes handleCase to attempt a StatusReport transmission in addition to
-// returning the original error. The actual UDP send will fail because
-// loopbackSrc() points at an unreachable port; we verify that:
-//  1. dispatchSecureChannel returns the original error.
-//  2. The handler was called exactly once.
-//  3. ErrSessionState and ErrCaseHandlerMissing do NOT trigger a
-//     StatusReport attempt (they are replay / pre-wire conditions).
+// TestHandleCase_SigmaRejectSendsStatusReport verifies what handleCase
+// returns for a Sigma1 its handler refuses. Nobody listens at
+// loopbackSrc()'s address, so the StatusReport of a rejection is not
+// observed; the subtests hold that:
+//  1. dispatchSecureChannel returns the original error, the quiet ones
+//     (ErrSessionState, ErrCaseHandlerMissing) included.
+//  2. A handler that rejected the Sigma1 was called exactly once.
 func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 	t.Parallel()
 
@@ -740,8 +730,8 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 
 	t.Run("session_state_error_no_status_report", func(t *testing.T) {
 		// ErrSessionState (replay) — dispatchSecureChannel returns the
-		// error but the StatusReport send path must be skipped. We
-		// verify by confirming the error returned is the sentinel.
+		// error. That the StatusReport send path is skipped is not
+		// observed here.
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
@@ -756,7 +746,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 	})
 
 	t.Run("missing_handler_no_status_report", func(t *testing.T) {
-		// ErrCaseHandlerMissing — default noop path, no StatusReport.
+		// ErrCaseHandlerMissing — default noop path.
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t) // no handler wired
@@ -769,9 +759,9 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 	})
 
 	t.Run("invalid_point_uses_invalid_parameter_code", func(t *testing.T) {
-		// ErrInvalidPoint maps to SecureChannelStatusInvalidParam.
-		// The UDP send will fail silently; we only verify the error
-		// is propagated and the handler was invoked.
+		// ErrInvalidPoint maps to SecureChannelStatusInvalidParam. Nobody
+		// receives the report; we only verify the error is propagated and
+		// the handler was invoked.
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
@@ -814,9 +804,8 @@ func (h *errorPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error) {
 
 // TestHandlePase_ErrorPath_InvokesStatusReport verifies that a genuine PASE
 // handler error (not ErrPaseHandlerMissing, not spake2.ErrSessionState)
-// results in a StatusReport being sent. Because the bridge is not connected
-// to a real peer, the send itself will fail silently — we verify that the
-// handler was called and the error is propagated.
+// is propagated and the handler was called once. Nobody listens at the
+// source address, so the StatusReport of the refusal is not observed.
 func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -836,9 +825,9 @@ func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 	})
 }
 
-// TestHandlePase_MissingHandler_NoStatusReport verifies that
-// ErrPaseHandlerMissing (the acceptor made no handler) does NOT trigger a
-// StatusReport attempt.
+// TestHandlePase_MissingHandler_NoStatusReport verifies that dispatch
+// returns ErrPaseHandlerMissing when the acceptor made no handler. That no
+// StatusReport is sent for it is not observed here.
 func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

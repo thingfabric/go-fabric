@@ -14,7 +14,7 @@ import (
 )
 
 // TestWithInvokeSessionLogsADroppedKey: a key that is not a pointer
-// stamps nothing, as before, and is logged. Not parallel: it swaps the
+// stamps nothing and is logged. Not parallel: it swaps the
 // default logger, and the package's parallel tests start only after the
 // serial ones ended.
 func TestWithInvokeSessionLogsADroppedKey(t *testing.T) { //nolint:paralleltest // swaps slog's default logger

@@ -12,7 +12,7 @@
 // (validation-test-utils.ts:73-113 validate); the Go subject is a struct
 // value the definition types — the test's fields are the struct "Test" of
 // the cluster's attribute "Record", judged by specserver.Elements.CheckConformance.
-// The generated cases, testValidation over AllTests (conformanceTest.ts:49-1140), run as a
+// The generated cases, testValidation over AllTests (conformanceTest.ts:49-1139), run as a
 // table over testdata/conformance_matterjs.json: the tree flattened by a
 // node script at the pin, one entry per `it` with its describe path, the
 // fields, features, selection, record and the error the case expects.

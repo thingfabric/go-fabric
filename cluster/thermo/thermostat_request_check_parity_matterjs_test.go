@@ -9,7 +9,8 @@
 // effbe2151): a member its conformance disallows only gets a warning and the
 // handler refuses it, a value that is none of the enum's does not reach the
 // handler. matter.js invokes over the wire of a MockServerNode; the port
-// invokes the server, whose request gate is the same.
+// calls the endpoint dispatcher's gate (specserver.CheckRequest) and, when
+// it passes, the server's MatterInvoke.
 
 package thermo_test
 

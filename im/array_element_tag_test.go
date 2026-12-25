@@ -29,7 +29,9 @@ func tagFirstElement(t *testing.T, wire []byte, arrayTag uint8) []byte {
 // TestArrayElementWithATagIsMalformed is a standing guard: every array a
 // message reader walks treats an element that carries a tag as it treats
 // an element of the wrong type, since array elements are anonymous
-// (matter.js TlvArray.ts:77-78, connectedhomeip TLVReader.cpp:873-875).
+// (UnexpectedDataError, TlvArray.ts:77-78 of matter.js at effbe2151;
+// kTLVType_Array, src/lib/core/TLVReader.cpp:865-868 of connectedhomeip at
+// 043d5633).
 // Each case decodes untagged first, so the refusal is the tag's alone.
 func TestArrayElementWithATagIsMalformed(t *testing.T) {
 	t.Parallel()

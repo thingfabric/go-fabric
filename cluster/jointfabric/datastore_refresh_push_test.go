@@ -125,7 +125,7 @@ func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 
 // TestBindingPushAfterARefreshThatDeliveredIt: a binding added while its
 // node is refreshed is written by the refresh with the node's whole list;
-// its own sync, queued behind the refresh, does not write it a second time.
+// its own sync, queued behind the refresh, leaves it there once.
 func TestBindingPushAfterARefreshThatDeliveredIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()

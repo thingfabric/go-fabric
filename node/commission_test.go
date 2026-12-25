@@ -298,11 +298,12 @@ func TestRemoveFabricDropsSession(t *testing.T) {
 // other session of the fabric with a CloseSession before the NOCResponse,
 // and closes the session that carried it after the response without one —
 // matter.js Fabric.leave (Fabric.ts:456-466): the other sessions close at
-// once and their close sends CloseSession (NodeSession.ts:383-395,
-// ExchangeManager.ts:767, :790-800); the invoking session's close waits for
+// once and their close emits gracefulClose (NodeSession.ts:485-496), on
+// which #sendCloseSession sends CloseSession (ExchangeManager.ts:767,
+// ExchangeManager.ts:790-800); the invoking session's close waits for
 // its exchange and is then a force close, which sends nothing
 // (NodeSession.ts:438-453, Fabric.ts:493-497). The fabric and its ACL are
-// gone afterwards, as before.
+// gone afterwards.
 func TestRemoveFabricClosesSessionsWithCloseSession(t *testing.T) {
 	t.Parallel()
 	n, c, s := commissioned(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))

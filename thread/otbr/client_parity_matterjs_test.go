@@ -23,13 +23,13 @@ import (
 
 // The cases of matter.js packages/thread-br-client/test/OtbrRestClientTest.ts
 // at effbe2151, ported by meaning. matter.js stubs fetch (installFetch,
-// OtbrRestClientTest.ts:28-41) and routes it (MockOtbrServer, OtbrRestClientTest.ts:51-94); here an http.Client
-// whose transport is the stub does the same, so the host "br.example" is
-// never resolved. Left out: the cases of the mutations the client does not
-// wrap (deletePendingDataset, factoryReset ×2, setCommissionerState,
-// addJoiner ×2, removeJoiner) and of the collection API's actions
-// (postAction ×2, getAction ×2, clearDiagnostics) — package doc, ADR 0027
-// decision 4.
+// OtbrRestClientTest.ts:32-42) and routes it (MockOtbrServer,
+// OtbrRestClientTest.ts:51-94); here an http.Client whose transport is the
+// stub does the same, so the host "br.example" is never resolved. Left out:
+// the cases of the mutations the client does not wrap (deletePendingDataset,
+// factoryReset ×2, setCommissionerState, addJoiner ×2, removeJoiner) and of
+// the collection API's actions (postAction ×2, getAction ×2, clearDiagnostics)
+// — package doc, ADR 0027 decision 4.
 
 // stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:44-49).
 type stubRequest struct {
@@ -133,7 +133,7 @@ func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	}
 }
 
-// OtbrRestClientTest.ts:140-160.
+// OtbrRestClientTest.ts:140-159.
 func TestOtbrRestClientGetNodeCamel(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodeCamel)
@@ -247,7 +247,7 @@ func TestOtbrRestClientTimeout(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// OtbrRestClientTest.ts:310-324.
+// OtbrRestClientTest.ts:310-323.
 func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	t.Parallel()
 	var seen string
@@ -381,8 +381,8 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	if s.last(t).body != `"disable"` {
 		t.Errorf("setState(false) %+v", s.last(t))
 	}
-	// OtbrRestClientTest.ts:479-497: the dataset as text/plain hex, the encoded TLVs of a
-	// decoded dataset equal to the source.
+	// OtbrRestClientTest.ts:479-496: the dataset as text/plain hex, the encoded
+	// TLVs of a decoded dataset equal to the source.
 	s.on("PUT", "/node/dataset/active", 200, "")
 	if err := c.setDataset(ctx, false, []byte{0xaa, 0xbb, 0xcc}); err != nil {
 		t.Fatal(err)
@@ -438,7 +438,7 @@ func TestOtbrRestClientCollectionReads(t *testing.T) {
 	expectCode(t, err, CodeProtocol)
 }
 
-// OtbrRestClientTest.ts:701-729.
+// OtbrRestClientTest.ts:701-730.
 func TestOtbrRestClientDetectDiagnosticsAPI(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

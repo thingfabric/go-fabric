@@ -40,7 +40,7 @@ func peerOf(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true})
 }
 
-// TestDatastoreCommandsAreTheAnchorFabrics (R2-P6-sec-1103): every
+// TestDatastoreCommandsAreTheAnchorFabrics: every
 // command of a request of a fabric other than the anchor fabric, or of
 // any fabric while none is recorded, answers UNSUPPORTED_ACCESS before
 // it runs; the anchor fabric's and the host's calls run. The loop over
@@ -150,9 +150,9 @@ func TestRefreshAfterTheWipe(t *testing.T) {
 	}
 }
 
-// TestDatastoreIsFabricScopedState: the datastore holds the anchor
-// fabric's state and drops it through the node's one removal path, the
-// reconcile's included.
+// TestDatastoreIsFabricScopedState: the datastore is the state of the
+// anchor fabric alone — it names that fabric as held, and only the removal of
+// that fabric wipes it.
 func TestDatastoreIsFabricScopedState(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
@@ -475,10 +475,10 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 	}
 }
 
-// TestDatastoreReadsAreTheAnchorFabrics (R2-P6-sec-1103 reads, option
-// (b)): a request of another fabric, or of any fabric while no anchor is
-// recorded, reads no epoch key — every list empty, every other attribute
-// zero; the anchor fabric and the host read the tables.
+// TestDatastoreReadsAreTheAnchorFabrics: a request of another fabric, or of
+// any fabric while no anchor is recorded, reads no epoch key — GroupKeySetList
+// and AnchorRootCA empty, no attribute null; the anchor fabric and the host
+// read the tables.
 func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, nil)
@@ -619,7 +619,7 @@ func TestFailedWipeStaysWiped(t *testing.T) {
 	}
 }
 
-// wipingSync wipes the datastore in its first SyncGroupKeySet and counts
+// wipingSync wipes the datastore in its first SyncEndpointGroupID and counts
 // the calls.
 type wipingSync struct {
 	*trackingSync
@@ -855,7 +855,7 @@ func (sliceTable) GetIdentity(context.Context, datatype.FabricIndex) (store.Iden
 }
 
 // TestAnUncomparableTableIsAdmitted: the admission cache does not
-// compare the table (an uncomparable host type panicked there).
+// compare the table (comparing an uncomparable host type panics).
 func TestAnUncomparableTableIsAdmitted(t *testing.T) {
 	d := newStore(t, nil)
 	d.AttachNode(sliceTable(tableOf(4, 0xA).fabrics), nil)
@@ -867,7 +867,7 @@ func TestAnUncomparableTableIsAdmitted(t *testing.T) {
 	}
 }
 
-// flakyTable answers its first GetFabric with an error.
+// flakyTable answers its next fails GetFabric calls with an error.
 type flakyTable struct {
 	*fakeFabrics
 	mu    sync.Mutex

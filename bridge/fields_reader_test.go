@@ -3,8 +3,8 @@
 
 package bridge
 
-// White-box tests for commandFieldsReader, the individual decode* functions,
-// and the response commands of the core servers (wire.ResponseCommandOf).
+// White-box tests for commandFieldsReader, decodeByDefinition, and the
+// response commands of the core servers (wire.ResponseCommandOf).
 // Lives in package bridge to access unexported functions.
 
 import (
@@ -270,17 +270,16 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 }
 
 // TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime
-// verifies that both LevelControl command IDs that dispatch to the
-// generated definition — MoveToLevel (0x00) and MoveToLevelWithOnOff
-// (0x04) — decode a payload whose TransitionTime context tag 1 is
+// verifies that the LevelControl commands MoveToLevel (0x00) and
+// MoveToLevelWithOnOff (0x04) decode, through the generated definition,
+// a payload whose TransitionTime context tag 1 is
 // entirely ABSENT (no TLV Null placeholder) into the generated request
 // with TransitionTime null, its fallback (bridge/fields_definition.go
 // requestFallbacks) — a deliberate divergence recorded as
 // BD-Matter-LevelControl-LenientDecoders: matter.js refuses the absent
 // mandatory field (requestTlv.validate, CommandInvokeResponse.ts:486,
 // answered INVALID_COMMAND at :529-535 at effbe2151), connectedhomeip reads
-// it as null (LevelControlCluster.cpp:371 at 043d5633). Whether the
-// dispatch path stays lenient is the owner's.
+// it as null (LevelControlCluster.cpp:371 at 043d5633).
 func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -330,13 +329,9 @@ func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing
 
 func TestCommandFieldsReader_UnknownCommand_GenericTagMap(t *testing.T) {
 	t.Parallel()
-	// An unknown cluster/command must NOT silently drop its fields —
-	// that was the production bug behind HmIP-BDT-style dimmers
-	// rejecting Apple's MoveToLevel because commandFieldsReader
-	// returned nil for every non-commissioning cluster, including
-	// LevelControl. The generic fallback now surfaces fields as a
-	// tag-keyed map so the dispatching cluster server has the
-	// payload available even before a typed decoder lands.
+	// An unknown cluster/command must NOT silently drop its fields: the
+	// generic fallback surfaces them as a tag-keyed map, so a cluster
+	// server without a definition has the payload.
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(0), 123)
@@ -502,11 +497,6 @@ func TestCommandFieldsReader_SetRegulatoryConfig(t *testing.T) {
 	}
 }
 
-// ─── non-context-tag continue paths ──────────────────────────────────────────
-// Each decode* function has an `if el.Tag.Kind != TagKindContext { continue }`
-// guard. The tests below pass an anonymous-tag element first so that guard is
-// exercised, then the end-container so the function returns cleanly.
-
 // ─── MoveToLevel through the generated definition ─────────────────────────────
 
 // decodeMoveToLevel decodes MoveToLevel fields after the struct opener as
@@ -556,7 +546,7 @@ func TestDecodeMoveToLevelRequest_OverflowReturnsError(t *testing.T) {
 // TestDecodeMoveToLevelRequest_AllFields verifies that every
 // MoveToLevelRequest field (Level, TransitionTime, OptionsMask,
 // OptionsOverride) is decoded from its context tag. The Options bitmaps
-// must reach lightLevelServer.MatterInvoke intact for the ExecuteIfOff
+// must reach the LevelControl server intact for the ExecuteIfOff
 // gate (matter.js LevelControlServer.ts:852, :861-863 at effbe2151), so the
 // decoder needs to carry the full struct, not just the bare Level byte.
 func TestDecodeMoveToLevelRequest_AllFields(t *testing.T) {
@@ -586,8 +576,8 @@ func TestDecodeMoveToLevelRequest_AllFields(t *testing.T) {
 }
 
 // TestDecodeMoveToLevelRequest_NullTransitionTime verifies that a TLV-null
-// TransitionTime (the nullable §1.6.7.1 encoding for "use the default
-// transition time") decodes to a nil pointer rather than a spurious zero
+// TransitionTime (Matter Application Clusters §1.6.7.1: the server's own
+// transition time) decodes to a null Nullable rather than a spurious zero
 // value.
 func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 	t.Parallel()
@@ -610,7 +600,7 @@ func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 // TestDecodeMoveToLevelRequest_AbsentTransitionTime verifies that a
 // payload with the TransitionTime context tag 1 entirely ABSENT (not
 // TLV Null) decodes successfully on the dispatch path and leaves
-// TransitionTime nil — BD-Matter-LevelControl-LenientDecoders, a
+// TransitionTime null — BD-Matter-LevelControl-LenientDecoders, a
 // divergence from matter.js, which refuses the absent mandatory field
 // (CommandInvokeResponse.ts:486, :529-535 at effbe2151); connectedhomeip
 // reads it as null (LevelControlCluster.cpp:371 at 043d5633).
@@ -640,14 +630,14 @@ func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
 	}
 }
 
-// ─── decode* error paths (dec.Next returns error on truncated TLV) ────────────
+// ─── decode error path (dec.Next returns an error on truncated TLV) ───────────
 
 // truncatedContextTagDec returns a Decoder positioned at a context-tag
 // uint1 element whose value byte is absent, causing dec.Next() to return
-// an error. Used to exercise the error branches in every decode* function.
+// an error.
 //
 // Byte layout: 0x24 (context-tag kind, TypeUnsignedInt1) | 0x00 (tag number)
-// — no following value byte, so readValue returns io.EOF.
+// — no following value byte, so readValue returns ErrTruncated.
 func truncatedContextTagDec() *tlv.Decoder {
 	return tlv.NewDecoder([]byte{0x24, 0x00})
 }
@@ -662,9 +652,8 @@ func TestDecodeMoveToLevelRequest_DecNextError(t *testing.T) {
 
 // TestCommandFieldsReader_OpenCommissioningWindow pins the typed decode of
 // AdministratorCommissioning.OpenCommissioningWindow (matter.js
-// administrator-commissioning.element.ts tags 0-4). Before it the command
-// reached the server as a tag map and answered INVALID_COMMAND; the CHIP
-// Python harness found it (TC-IDM-1.2 step 5).
+// administrator-commissioning.element.ts tags 0-4): the server takes the
+// generated request, not a tag map.
 func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 	t.Parallel()
 	verifier := bytes.Repeat([]byte{0xA5}, 97)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package chiptool
 
@@ -34,11 +34,6 @@ var updateChipPrefixes = flag.Bool("update-chip-prefixes", false,
 // bringing a family nobody has looked at — is raised in the commit that
 // says so; a drop is locked in by lowering it, so a family that once ran or
 // was classified cannot slide back to unseen.
-//
-// Phase 34 (2026-11-04) took it from 31 (the roadmap's count, which
-// excluded only chipFamilies rows) — 26 with the not-run table counted —
-// to 0: the camera, TLS, Joint Fabric, Thread and Messages families got
-// rows, and the rest a not-run row with its class.
 const unfamiliedRatchet = 0
 
 // minPrefixCases is the case count from which a prefix counts as a family.
@@ -47,10 +42,11 @@ const minPrefixCases = 3
 // prefixNotFamilies are case prefixes that name no device-side family, with
 // the reason.
 var prefixNotFamilies = map[string]string{
-	// Test_TC_BR_1..5: chip's bridge cases are manual or controller-side
-	// (BR_1..BR_4 are "manual" in the harness image's descriptor; TC-BR-4 runs
-	// in the Go-TH leg, gocert_br_test.go).
-	"BR": "the bridge cases are manual in the harness image, and TC-BR-4 runs in the Go-TH leg (gocert_br_test.go)",
+	// Test_TC_BR_1..5: connectedhomeip lists TC_BR_1 to TC_BR_4 as manual
+	// (src/app/tests/suites/manualTests.json), and its chiptest leaves
+	// Test_TC_BR_5.yaml out as in development; TC-BR-4 runs in the Go-TH leg
+	// (gocert_br_test.go).
+	"BR": "TC_BR_1 to TC_BR_4 are manual in the harness image and Test_TC_BR_5.yaml is left out there as in development; TC-BR-4 runs in the Go-TH leg (gocert_br_test.go)",
 	// TC_MCORE_FS_1_*.py are the only files of the prefix, and the image's
 	// descriptor files them under MCORE_FS, a family of its own here.
 	"MCORE": "the file prefix of the MCORE_FS family (chipFamilies)",

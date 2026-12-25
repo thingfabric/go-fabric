@@ -14,9 +14,10 @@ import (
 // Parity with matter.js's own device type validation tests,
 // packages/model/test/logic/device-types/DeviceTypeConformanceTest.ts at the
 // schema pin: the same synthetic models (fixtureModel,
-// checkCountFixtureModel, perInstanceFixtureModel, baseServersModel), the
-// same trees, the same verdicts — kind, requirement path and detail text —
-// from this module's port of DeviceTypeConformance.check.
+// checkCountFixtureModel, perInstanceFixtureModel, baseServersModel) and
+// trees after its cases, with the same verdicts in kind and requirement path
+// from this module's port of DeviceTypeConformance.check. The detail text is
+// checked in this module's own wording.
 
 const (
 	rootID      = 0x16
@@ -393,8 +394,12 @@ func baseMissing(f *fakeTree, l *dtLookups, ep *fakeEP) []string {
 	return out
 }
 
-// The Base requirement cases of "DeviceTypeConformance.missingBaseServersOf"
-// as check reports them.
+// Base requirement cases of "DeviceTypeConformance.missingBaseServersOf" as
+// check reports them. Not ported: "names Binding for a simple endpoint whose
+// application client is an extension", "judges an endpoint outside its node
+// scope under no condition", "reads no sibling for a requirement whose
+// conditions the endpoint decides" and "treats every qualified condition name
+// as undecided".
 func TestParityMatterJSBaseRequirements(t *testing.T) {
 	t.Parallel()
 	l := baseServersModel()

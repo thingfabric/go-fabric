@@ -12,8 +12,8 @@ import (
 )
 
 // TestStructureList: every declaration is a row with its source, its reason,
-// the file's lines of code and the commits of the source; a filter keeps one
-// reason.
+// the file's lines of code and the recent commits that changed the source
+// file; a filter keeps one reason; a source file that is not there is an error.
 func TestStructureList(t *testing.T) {
 	t.Parallel()
 	root, dirs, put, _ := fixture(t)

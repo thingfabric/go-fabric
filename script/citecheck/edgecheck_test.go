@@ -17,8 +17,6 @@ import (
 // first line is a closing bracket, the end of a block comment or empty
 // (edges.json). Exact in both directions, as citecheckDriftRatchet: a new
 // one starts at the construct it means, a drop lowers it in the same commit.
-//
-// 746 at the first measurement, 0 after they were read.
 const citecheckEdgeRatchet = 0
 
 func TestCitecheckEdgesOnRatchet(t *testing.T) {

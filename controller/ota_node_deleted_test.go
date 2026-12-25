@@ -40,8 +40,7 @@ func TestOTAForgetsANodeTheRegistryDeleted(t *testing.T) {
 		}
 		hooksOf(o).OnUpdateFailed = func(p exchange.PeerAddress) {
 			// ForDevice takes the registry's fabric-operation lock: inside
-			// the operation this call would wait for itself (the synchronous
-			// wiring hung here to the test's timeout).
+			// the operation this call would wait for itself and hang the test.
 			_, _ = reg.ForDevice(context.Background(), client.Device{InstanceID: "probe-2B4E"}, "")
 			failed <- p
 		}

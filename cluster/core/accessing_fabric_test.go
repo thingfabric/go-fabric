@@ -68,7 +68,7 @@ func TestFailSafeArmedForCountsFabricZeroOnlyForPASE(t *testing.T) {
 
 // TestArmFailSafeRefusesASubjectThatIsNoPeer: general_commissioning.go
 // handleArmFailSafe. A subject that is not a peer neither arms nor
-// disarms; a PASE subject arms as before.
+// disarms; a PASE subject arms.
 func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
@@ -95,7 +95,7 @@ func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 // TestOpcredsFailSafeCommandsOfASubjectThatIsNoPeer: operational_credentials.go
 // failSafeRequired and CSRRequest. On a fail-safe armed over PASE, a
 // subject that is not a peer is FAILSAFE_REQUIRED — its CSRRequest for an
-// UpdateNOC too, which no longer reads as one over PASE — while the PASE
+// UpdateNOC too, which does not read as one over PASE — while the PASE
 // subject's CSRRequest is served and its UpdateNOC CSR is INVALID_COMMAND.
 func TestOpcredsFailSafeCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 	t.Parallel()

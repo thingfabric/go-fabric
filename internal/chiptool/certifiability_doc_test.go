@@ -47,8 +47,8 @@ type docGolden struct {
 	Failed map[string]caseCounts `json:"failed"`
 }
 
-// docGoCert is a case of the Go-TH leg (gocert_test.go): its counts and the
-// matter.js case file it mirrors.
+// docGoCert is a case of the Go-TH leg (gocert_test.go): its counts and its
+// source, the matter.js case file it mirrors or goCertCase.origin.
 type docGoCert struct {
 	Steps        int      `json:"steps"`
 	StepsSkipped int      `json:"stepsSkipped"`
@@ -104,12 +104,12 @@ func TestCertifiabilityDocument(t *testing.T) {
 		// `APPLAUNCHER/3.7`). Such a case counts in no family: a DUT case is
 		// listed under the controller role, a TH case in the page's table of
 		// Go-TH cases no family lists (goCertOutsideFamilies), and no
-		// correspondence to a family case is asserted. What the family
-		// membership check held is held elsewhere: a case a family lists
+		// correspondence to a family case is asserted. Two other checks
+		// bound it: a case a family lists
 		// passed or is a classified gap (the loop below, which a Go-TH case
 		// passes only under the family's own id), and every golden entry is
-		// a registered port of a matter.js case at the pin
-		// (checkMatterJSCertCases).
+		// a registered port with its source (checkMatterJSCertCases, in a
+		// build with the chiptool tag).
 		if _, hs := g.HostSkipped[id]; hs {
 			t.Errorf("Go-TH case %s also has a host-skipped row: a case the leg runs is not one nobody automates", id)
 		}
@@ -561,8 +561,6 @@ func renderMatterJSNotRun(b *strings.Builder, g docGolden, ts matterJSCertCases)
 	}
 }
 
-// inFamilies reports whether a case id is in the case list of a family
-// of the last run.
 // goCertOutsideFamilies are the Go-TH cases with the Go controller as TH
 // whose id no declared family's case list holds, sorted.
 func goCertOutsideFamilies(g docGolden) []string {
@@ -586,6 +584,8 @@ func inDeclaredFamilies(g docGolden, id string) bool {
 	return false
 }
 
+// inFamilies reports whether a case id is in the case list of a family
+// of the last run.
 func inFamilies(g docGolden, id string) bool {
 	fam, name, _ := strings.Cut(id, "/")
 	return slices.Contains(g.Families[fam], name)
@@ -606,8 +606,8 @@ func mdCell(s string) string { return strings.ReplaceAll(s, "|", "\\|") }
 
 // longRunningBudget is the case budget from which a family belongs in the
 // workflow's `long` group: a case that waits for hours by design
-// (TC-DGGEN-2.1, 3 h 10 min of literal waits) runs nightly and on
-// dispatch, never on a pull request.
+// (TC-DGGEN-2.1, 3 h 10 min of literal waits) runs nightly, on dispatch and
+// on a release pull request that changes code, on no other pull request.
 const longRunningBudget = time.Hour
 
 // TestWorkflowRunsEveryFamily holds the family groups of
@@ -671,8 +671,8 @@ func TestWorkflowRunsEveryFamily(t *testing.T) {
 const threadGroupFamilies = "TBRM,DGTHREAD,THNETDIR"
 
 // checkThreadGroup holds the dispatch-only rule: chiptool.yml's groups name
-// the thread group and its `groups` step skips it, and otbr-virtual.yml runs
-// exactly its families.
+// the thread group and its `groups` step skips it, and otbr-virtual.yml
+// names its families.
 func checkThreadGroup(t *testing.T, chiptool string) {
 	t.Helper()
 	if !strings.Contains(chiptool, `"thread=`+threadGroupFamilies+`"`) {
@@ -698,8 +698,9 @@ func checkThreadGroup(t *testing.T, chiptool string) {
 // TestFamilyDeviceTypesResolve holds every endpoint the family table names
 // — a row's deviceType and each per-case endpoints entry — to the device
 // types the harness resolves (endpointDeviceTypes, pseudoEndpoints): an
-// unresolved one fails every case it names with "no endpoint advertises
-// device type", and only in the Linux CI run. A per-case entry must also
+// unresolved one fails every case it names with "no endpoint of the
+// reference daemon advertises device type", and only in the harness run. A
+// per-case entry must also
 // name a case the family has in the last run's descriptor (the golden
 // file), when the family has run.
 func TestFamilyDeviceTypesResolve(t *testing.T) {

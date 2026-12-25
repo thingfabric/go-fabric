@@ -6,15 +6,18 @@
 // (:1619-1973): an attribute a chunked write holds is answered BUSY
 // to another exchange's concrete write and skipped by its wildcard write;
 // the hold moves with the chunk and lasts until the chunk's writes are done;
-// a write that fits one message holds nothing.
+// a write that fits one message holds nothing. The case of a write request
+// without AttributeDataIBs in that range is in
+// bridge/interaction_protocol_parity_matterjs_test.go.
 //
 // matter.js drives InteractionServer.handleWriteRequest with mocked
 // messengers whose sendWriteResponse / readNextWriteRequest callbacks run
 // the competing exchange; the port drives HandleWrite once per
 // message, one WriteTransaction per exchange over one WriteHolds (what the
 // bridge keeps per exchange, bridge/exchange_routing.go), and runs the
-// competing write from the dispatcher's write hook where matter.js runs it
-// from a $Changing event or between the chunks.
+// competing write between two HandleWrite calls, or from the dispatcher's
+// write hook where matter.js runs it from a $Changing event, beside the
+// first chunk or while a write that fits one message is answered.
 package im
 
 import (

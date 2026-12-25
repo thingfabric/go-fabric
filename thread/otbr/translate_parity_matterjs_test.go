@@ -231,7 +231,8 @@ func TestTranslateSkipsMalformedFields(t *testing.T) {
 }
 
 // TestTranslateReadsBothKeyCasings: a build before 2024 spells its keys in
-// Pascal case, its acronyms irregularly; every record reads alike in both
+// Pascal case, its acronyms irregularly; the addresses, mode, route, leader
+// data, MAC counters and child table below read alike in both
 // (CaseNormalizerTest.ts:10-82).
 func TestTranslateReadsBothKeyCasings(t *testing.T) {
 	t.Parallel()

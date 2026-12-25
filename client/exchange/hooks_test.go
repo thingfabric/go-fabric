@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// recorder collects the hook calls of one exchange.
+// hookRecorder collects the hook calls of one exchange.
 type hookRecorder struct {
 	mu       sync.Mutex
 	sends    []int
@@ -59,10 +59,11 @@ func (r *hookRecorder) snapshot() (sends []int, receipts int) {
 	return slices.Clone(r.sends), r.receipts
 }
 
-// TestOnSendAndOnReceive: OnSend sees 0 for a first transmission and the
-// retransmission number after (MessageExchange.ts:825, :1017); OnReceive
-// sees every message the exchange takes, the ack included
-// (MessageExchange.ts:512 at effbe2151).
+// TestOnSendAndOnReceive: OnSend sees 0 for a first transmission
+// (#onSend, MessageExchange.ts:825) and the retransmission number after
+// (#onSend, MessageExchange.ts:1017); OnReceive sees the report that
+// carries the acknowledgement (#onReceive, MessageExchange.ts:512 at
+// effbe2151).
 func TestOnSendAndOnReceive(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})

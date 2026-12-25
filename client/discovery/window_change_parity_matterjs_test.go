@@ -27,7 +27,8 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// The constants of CommissionableMdnsScannerWindowChangeTest.ts:37-50.
+// The constants of CommissionableMdnsScannerWindowChangeTest.ts:36-48
+// (DEVICE_IPv4 … NEXT_WINDOW).
 const (
 	wcDeviceIPv4     = "10.10.10.1"
 	wcDeviceIPv6     = "abcd::1"

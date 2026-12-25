@@ -6,12 +6,13 @@
 // (:1099-1298), on setUpScheduledLock (doorlockserver_harness_test.go).
 //
 // MockTime keeps two readings: timers run on the monotonic one, and
-// stepWallClock moves the wall clock alone. clocktest.Fake has one reading
-// — a step (Fake.Set) moves the timers' "now" with it, so a timer whose
-// deadline the step passed fires on the next Advance. The two wall-clock
-// cases below therefore reach their outcome through that late fire where
-// matter.js reaches it through the deadline check of the next access or
-// of a timer that fired early; their asserted outcomes are matter.js's.
+// stepWallClock moves the wall clock alone. The fixture's stepWallClock is
+// Fake.Set, which moves both: a timer whose deadline the step passed fires
+// on the next Advance, and after a step back it fires that much later. The
+// cases below that step the clock can therefore reach their outcome through
+// that timer where matter.js reaches it through the deadline check of the
+// next access or of a timer that fired early; their asserted outcomes are
+// matter.js's.
 // Each site is the test's own, so the cases leave the stepped clock as it
 // is (matter.js steps back in a finally).
 

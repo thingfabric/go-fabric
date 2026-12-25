@@ -55,7 +55,7 @@ func (p *plug) MatterClusterServers() []contract.ClusterServer {
 
 // live is a node with one bridged plug commissioned by the module's own
 // commissioner, whose context carries the subscription registry and the
-// CASE responder (§4) — a fabrictest pair on the in-memory network and
+// CASE responder — a fabrictest pair on the in-memory network and
 // the site's fake clock.
 type live struct {
 	site   *fabrictest.Site
@@ -75,9 +75,8 @@ func newLive(t *testing.T) *live {
 // controller/client's and node's do: a fake site clock moves only while
 // the whole test process is quiet (fabrictest Site.Run, Site.Eventually),
 // so busy sites in parallel starve each other's clocks — under the race
-// detector past the wall-clock budgets of the waits below
-// (TestLiveSustainedSurvivesRestart, a named flake). One at a time, every
-// site reaches its quiet points at once.
+// detector past the wall-clock budgets of the waits below. One at a time,
+// every site reaches its quiet points at once.
 var siteSlots = make(chan struct{}, 1)
 
 // holdSite takes the package's site slot until the test ends.
@@ -182,7 +181,7 @@ func (lv *live) wait(t *testing.T, what string, timeout time.Duration, cond func
 }
 
 // TestLiveWrite: Write NodeLabel over the peer's CASE session — plain and
-// timed — and read it back (ClientInteraction.ts:365-429).
+// timed — and read it back (write, ClientInteraction.ts:435-501).
 func TestLiveWrite(t *testing.T) {
 	t.Parallel()
 	lv := newLive(t)
@@ -226,7 +225,7 @@ func TestLiveWrite(t *testing.T) {
 }
 
 // TestLiveSubscribe: a subscription to OnOff on the bridged plug — the
-// priming report, a Toggle and the pushed report through Updated (§3d), a
+// priming report, a Toggle and the pushed report through Updated, a
 // keepalive, ReplaceSubscriptions closing the earlier subscription, and a
 // subscription we closed answered InvalidSubscription so the node drops it.
 func TestLiveSubscribe(t *testing.T) {
@@ -334,9 +333,9 @@ func TestLiveLivenessTimeout(t *testing.T) {
 // TestLiveSustainedSurvivesRestart: a sustained subscription to OnOff;
 // the node stops and starts again on its database; the restarted node
 // re-establishes its persisted subscription by opening CASE to the
-// controller (the CASE responder, §1), the session joins the peer, and the
-// reports arrive through the report handler (§3d) — the re-established
-// priming report, then a Toggle's.
+// controller (its CASE responder), the session joins the peer, and the
+// reports arrive through the report handler — the re-established priming
+// report, then a Toggle's.
 func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	lv := newLiveOn(t, discardLog(), fabrictest.Options{StoreOnDisk: true}) // the subscriptions survive the SQLite round trip

@@ -21,13 +21,14 @@ import (
 // Parity with matter.js
 // packages/node/test/behavior/cluster/ValidatedElementsTest.ts at
 // effbe2151. matter.js builds a behavior class from a schema and reads
-// which elements it implements (makeCluster, makeBehaviorType :30-160);
+// which elements it implements (makeCluster, makeBehaviorType,
+// ValidatedElementsTest.ts:20-172);
 // the Go counterpart is a synthetic spec.Cluster, the optional elements a
 // server declares (specserver.Selection) and the command handlers it registers
 // (specserver.Config). An element whose conformance names another
 // element is present when the server declares it.
 
-// veCluster is makeCluster (ValidatedElementsTest.ts:30-104): commands, attributes and events of
+// veCluster is makeCluster (ValidatedElementsTest.ts:20-87): commands and attributes of
 // the given conformance, features FT (bit 0) and OT (bit 1).
 func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cluster {
 	t.Helper()
@@ -185,7 +186,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "unimplemented mandatory commands" (ValidatedElementsTest.ts:497-592): CmdA M, CmdB FT
+	// "unimplemented mandatory commands" (ValidatedElementsTest.ts:502-593): CmdA M, CmdB FT
 	// (supported), CmdC OT, CmdD "CmdA".
 	mandatory := func(t *testing.T) *spec.Cluster {
 		t.Helper()
@@ -217,7 +218,8 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// ValidatedElementsTest.ts:557-566: CmdB, required by the supported feature FT.
+	// ValidatedElementsTest.ts:557-566: matter.js takes away CmdD, required by
+	// the implemented CmdA; here CmdB, required by the supported feature FT.
 	t.Run("is fatal for a conditionally required command without implementation", func(t *testing.T) {
 		t.Parallel()
 		_, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop}})
@@ -249,7 +251,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "element IDs" (ValidatedElementsTest.ts:595-668).
+	// "element IDs" (ValidatedElementsTest.ts:595-669).
 	t.Run("refuses illegal attribute, command and event IDs together", func(t *testing.T) { // ValidatedElementsTest.ts:596-611
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"IllegalCommand": {id: 0xFFF1_0100, conformance: "O"}},

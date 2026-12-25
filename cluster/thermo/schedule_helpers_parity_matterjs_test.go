@@ -3,9 +3,10 @@
 
 // The port of matter.js packages/node/test/behaviors/thermostat/schedule-helpers.ts
 // at effbe2151 and the fabrictest scaffolding the three Schedules ports
-// share. matter.js serves MatterScheduleConfiguration without a forward
-// gate since #5044, and the device layer without an extension since the
-// lift to db91886c; thermo.NewThermostat never had a gate.
+// share. matter.js serves MatterScheduleConfiguration without a forward gate:
+// ThermostatBaseServer.initialize gates the Events feature alone
+// ("thermostat-events", ThermostatServer.ts:262 at effbe2151).
+// thermo.NewThermostat has no gate either.
 package thermo_test
 
 import (

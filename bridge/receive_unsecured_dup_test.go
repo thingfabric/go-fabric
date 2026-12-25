@@ -22,11 +22,12 @@ func unsecuredHeader(sourceNodeID datatype.NodeID, counter datatype.MessageCount
 	}
 }
 
-// TestDecryptIfNeeded_UnsecuredDuplicateDetection verifies the C4 Part 2
-// session-0 duplicate detector: a retransmitted unsecured message (same
-// source node id + counter) is flagged duplicate so the caller acks it
-// without re-invoking the PASE handshake handler. Mirrors matter.js
-// UnsecuredSession's MessageReceptionState.
+// TestDecryptIfNeeded_UnsecuredDuplicateDetection verifies the duplicate
+// detection of the unsecured session: a retransmitted message (same source
+// node id + counter) is flagged duplicate so the caller acks it without
+// re-invoking the PASE handshake handler. Mirrors matter.js UnsecuredSession,
+// which counts with a MessageReceptionStateUnencryptedWithRollover
+// (UnsecuredSession.ts:37 at effbe2151).
 func TestDecryptIfNeeded_UnsecuredDuplicateDetection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -58,8 +59,7 @@ func TestDecryptIfNeeded_UnsecuredDuplicateDetection(t *testing.T) {
 
 // TestDecryptIfNeeded_UnsecuredNoSourceNodeID confirms that an unsecured
 // message without a source node id is never flagged duplicate — there is no
-// stable key to dedup on, and the handshake handler's own replay guard
-// covers it.
+// stable key to dedup on.
 func TestDecryptIfNeeded_UnsecuredNoSourceNodeID(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

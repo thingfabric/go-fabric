@@ -87,7 +87,7 @@ func gkmEntry(group datatype.GroupID, keySet uint16) gkmdef.GroupKeyMapStruct {
 // FabricGroups sync cases of matter.js
 // packages/node/test/behaviors/group-key-management/GroupKeyManagementServerTest.ts
 // that have a Go form. matter.js's local state write of groupKeyMap is
-// MatterWrite here — the server's one write path — and fabric.groups'
+// MatterWrite here, in the fabric's context, and fabric.groups'
 // groupKeyIdMap is the group state's HasKeyMapping (HasUsableKey when the
 // mapped key set must be installed). A sequence matter.js runs in one
 // transaction is a sequence of commands.

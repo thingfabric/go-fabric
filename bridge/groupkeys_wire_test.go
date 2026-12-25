@@ -6,8 +6,8 @@ package bridge
 // GroupKeyManagement (0x003F) over the wire: every command is sealed by a
 // CASE controller, decoded by commandFieldsReader, served by the real
 // cluster on a real store and its response encoded by
-// defaultCommandFieldsWriter. Before the codec existed, each of these
-// requests reached the server as the generic tag map and answered Failure.
+// defaultCommandFieldsWriter. A request without a decoder of its own would
+// reach the server as the generic tag map and answer Failure.
 
 import (
 	"bytes"

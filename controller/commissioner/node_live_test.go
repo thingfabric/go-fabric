@@ -39,7 +39,7 @@ func TestCommissionLiveThroughMulticast(t *testing.T) {
 	n, _ := startNodeWith(t, z, "[::]:0", nodePasscode, ownD)
 	instance := commissionableInstance(t, z)
 	// The node to pass over: another discriminator, another passcode, so
-	// commissioning it instead fails PASE as issue 427's run did.
+	// commissioning it instead fails PASE.
 	other := mdns.NewResponder()
 	defer func() { _ = other.Close() }()
 	startNodeWith(t, other, "[::]:0", nodePasscode+1, ownD^0x800)

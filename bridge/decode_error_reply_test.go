@@ -19,8 +19,7 @@ import (
 // request the bridge cannot decode is answered — a StatusResponse — rather
 // than left for the controller to time out, as matter.js
 // InteractionMessenger.handleRequest answers any error with
-// StatusResponseError.of(error)?.code ?? FAILURE. TC-ACL-2.3 waited ten
-// seconds for the answer to a write it had sent.
+// StatusResponseError.of(error)?.code ?? FAILURE.
 func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -84,8 +83,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 // StatusResponse(InvalidAction) — matter.js declares both mandatory
 // (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
 // at effbe2151) and connectedhomeip answers InvalidAction
-// (src/app/CommandHandlerImpl.cpp:282, :343-344 at 043d5633). It was
-// FAILURE before.
+// (src/app/CommandHandlerImpl.cpp:282, :343-344 at 043d5633).
 func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

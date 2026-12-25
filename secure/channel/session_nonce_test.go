@@ -43,8 +43,9 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	}
 
 	// The same frame, re-labelled on the way: a Source Node ID that is
-	// not alice's. The AAD is the in-memory header (Raw nil), so only
-	// the nonce derivation can tell the two apart.
+	// not alice's. The AAD is the in-memory header (Raw nil) as it
+	// encodes, so the label changes the AAD and the tag fails whichever
+	// id the nonce takes.
 	relabelled := hdr
 	relabelled.HasSourceNodeID = true
 	relabelled.SourceNodeID = 0xDEAD_BEEF_0000_0001
@@ -69,8 +70,8 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	// And the discriminating case: a frame sealed WITH a Source Node ID
 	// on the wire that is not the peer's. Alice's nonce is still built
 	// from her own id, so the header field is a label only; bob must
-	// decrypt it with the session's peer id and succeed. Deriving the
-	// nonce from the header made this fail.
+	// decrypt it with the session's peer id and succeed. A nonce derived
+	// from the header would make this fail.
 	labelled := message.Header{SessionID: 7, HasSourceNodeID: true, SourceNodeID: 0xDEAD_BEEF_0000_0001}
 	out2, err := alice.Encrypt(&labelled, []byte("again"))
 	if err != nil {

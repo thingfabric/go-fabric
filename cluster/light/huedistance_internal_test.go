@@ -10,7 +10,7 @@ import (
 )
 
 // TestHueDistanceByDirection pins matter.js ColorControlServer
-// #getHueDistanceByDirection (ColorControlServer.ts:1720-1746 at
+// #getHueDistanceByDirection (ColorControlServer.ts:1720-1744 at
 // effbe2151) for the four directions, on a wheel of 255 hues.
 func TestHueDistanceByDirection(t *testing.T) {
 	const maxHue = 254

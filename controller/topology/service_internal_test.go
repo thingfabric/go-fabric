@@ -148,8 +148,8 @@ func TestServiceDebounce(t *testing.T) {
 // TestServiceDebounceBoundsABurst: changes that keep coming faster than
 // the debounce do not hold the rebuild off: it runs at the latest
 // maxDebounceBursts debounces after the burst's first change, and the
-// next change starts a new burst. Before, every change restarted the
-// debounce, and only the periodic rebuild ran.
+// next change starts a new burst. If every change restarted the debounce
+// without that bound, only the periodic rebuild would run.
 func TestServiceDebounceBoundsABurst(t *testing.T) {
 	h := newHarness(t, Config{Debounce: 10 * time.Millisecond}, router(1, 1024))
 	for range 7 { // 0, 8, … 48 ms: every change within the debounce of the one before
@@ -759,10 +759,8 @@ func TestServiceBorderRouters(t *testing.T) {
 
 // TestServiceSnapshotMovesTheGate (go-fabric#676): a node handed out
 // through Snapshot and removed before the debounced rebuild of its
-// addition ran is told as removed at the removal's debounce. Through
-// Topology the node never entered the gate, and the rebuild found the
-// graph equal to the last one told (measured in go-fabric-server: no
-// network_topology_updated within 40 s at a 10 s debounce).
+// addition ran is told as removed at the removal's debounce. Topology, which
+// does not move the gate, is not read here.
 func TestServiceSnapshotMovesTheGate(t *testing.T) {
 	h := newHarness(t, Config{Debounce: 10 * time.Second}, router(1, 1024))
 	h.fake.Advance(10 * time.Second) // nothing pending: the harness emits nothing yet
@@ -808,9 +806,9 @@ func (*gateMember) read(context.Context, []client.AttributePath) error { return 
 // rebuild whose build began before a change cannot announce its older
 // graph after a newer rebuild: every build runs under the emit lock, so
 // the newer rebuild builds after the older one emitted, and the graph
-// told last is the newer one. Before, the build ran outside the lock,
-// and the older rebuild, released after the newer one emitted, set the
-// gate back to the older graph.
+// told last is the newer one. With the build outside the lock, the older
+// rebuild, released after the newer one emitted, would set the gate back
+// to the older graph.
 func TestServiceOverlappingRebuildsKeepTheNewerGraph(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
 	old := &gateMember{img: router(1, 1024), reached: make(chan struct{}), hold: make(chan struct{})}
@@ -830,9 +828,9 @@ func TestServiceOverlappingRebuildsKeepTheNewerGraph(t *testing.T) {
 		h.svc.rebuild()
 	}()
 	// Give the newer rebuild the chance to finish where it can, by
-	// yielding rather than by a wall-clock wait: before, it built and
-	// emitted while the older one held its build open; now it waits on the
-	// emit lock.
+	// yielding rather than by a wall-clock wait: with the build outside the
+	// emit lock it would build and emit while the older one holds its build
+	// open; under the lock it waits.
 	for range 10000 {
 		select {
 		case <-second:

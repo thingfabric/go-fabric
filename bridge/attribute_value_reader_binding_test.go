@@ -25,9 +25,9 @@ import (
 // to (endpoint appendListValue), and the server takes the merged list — as
 // matter.js applies a ListIndex-null write to the current value. A
 // controller that writes a Binding list as a replace and appends (the Go
-// controller does, TC-BIND-2.1 in the Go-TH leg) was answered
-// CONSTRAINT_ERROR for every entry while the item decoded to the generated
-// list type.
+// controller does) sends each entry so; an entry decoded to the generated
+// list type is not the server's type, and appendListValue answers it
+// CONSTRAINT_ERROR.
 func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	t.Parallel()
 	item := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding, ListAppend: true}

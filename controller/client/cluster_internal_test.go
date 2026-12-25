@@ -40,8 +40,8 @@ func TestClusterNames(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[uint32]string{0x0006: "OnOff", 0x0035: "ThreadNetworkDiagnostics", 0xFFF1FC01: "Cluster$fff1fc01"} {
 		c := shaped(id, nil)
-		// Every snapshot cluster has a generated definition (ADR 0013,
-		// amendment of 2026-10-25); only the unknown one has none.
+		// Every snapshot cluster has a generated definition (ADR 0013);
+		// only the unknown one has none.
 		if c.Name() != want || c.ID() != datatype.ClusterID(id) || (c.Definition() != nil) != (id != 0xFFF1FC01) {
 			t.Errorf("0x%X: %q definition %v", id, c.Name(), c.Definition() != nil)
 		}
@@ -51,8 +51,9 @@ func TestClusterNames(t *testing.T) {
 	}
 }
 
-// TestClusterShape: the inputs of ClientStructure.ts:762-808 and the
-// analysis of PeerBehavior.ts:422-467 and :478-507.
+// TestClusterShape: the inputs `attributeListReported` and its neighbours
+// (ClientStructure.ts:901-944) and the analysis of PeerBehavior.ts:422-467
+// and :478-507.
 func TestClusterShape(t *testing.T) {
 	t.Parallel()
 	c := shaped(uint32(onoff.ClusterID), map[datatype.AttributeID]spec.Node{
@@ -85,8 +86,8 @@ func TestClusterShape(t *testing.T) {
 	}
 
 	// An empty AttributeList falls back to the ids received
-	// (ClientStructure.ts:922-932); a revision below 1 is none, so the
-	// model's stands (PeerBehavior.ts:429-434).
+	// (ClientStructure.ts:922-930, `received`); a revision below 1 is none, so
+	// the model's stands (PeerBehavior.ts:429-434).
 	e := shaped(uint32(onoff.ClusterID), map[datatype.AttributeID]spec.Node{onoff.AttrOnOff: boolNode(false), spec.AttrAttributeList: listNode(), spec.AttrClusterRevision: uintNode(0)})
 	if rev, _ := schema.ClusterRevision(onoff.ClusterID); e.AttributeListReported() || !reflect.DeepEqual(e.AttributeList(), []datatype.AttributeID{0, 0xFFFB, 0xFFFD}) || e.Revision() != rev {
 		t.Fatalf("fallback %v revision %d", e.AttributeList(), e.Revision())
@@ -102,7 +103,7 @@ func TestClusterShape(t *testing.T) {
 
 	// A cluster served by a hand-written core server: its definition-only
 	// definition names its features, and its defined attribute is no
-	// extra (ADR 0013, amendment of 2026-10-25).
+	// extra (ADR 0013).
 	a := shaped(0x001F, map[datatype.AttributeID]spec.Node{spec.AttrFeatureMap: uintNode(0b101), spec.AttrAttributeList: listNode(0, 0x7001, 0xFFFC)})
 	attrs, cmds = a.Extra()
 	if !reflect.DeepEqual(a.Features(), []string{"EXTS", "AUX"}) || !reflect.DeepEqual(attrs, []datatype.AttributeID{0x7001}) || cmds != nil {

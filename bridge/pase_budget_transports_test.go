@@ -70,7 +70,7 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // — UDP, TCP or BLE all enter Bridge.receive — and the lockout a failure on
 // one transport engages refuses PASE on the others (matter.js counts every
 // failed pairing of its one PaseServer against the open window,
-// PaseServer.ts:102-120 and DeviceCommissioner.ts:181-198, :251 at
+// PaseServer.ts:102-120 and DeviceCommissioner.ts:181-199, :251 at
 // effbe2151, whatever channel the exchange came over; docs/security.md
 // states the shared budget).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
@@ -101,7 +101,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 		t.Fatalf("UDP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x101", proto.Opcode, proto.ExchangeID)
 	}
 	// The StatusReport goes out before the failure is counted and the
-	// single-active-PASE claim released (handlePase), so both are
+	// single-active-PASE claim released, so both are
 	// awaited: a PBKDFParamRequest that arrives while the failed
 	// handshake still holds the claim is dropped pase_busy, and a BLE or
 	// TCP central does not retransmit it (#654).
@@ -174,8 +174,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 
 // paseFailureSettled waits until the bridge counted n failed PASE
 // attempts and the failed handshake released the single-active-PASE
-// claim — the two steps handlePase takes after the StatusReport the test
-// saw, in that order.
+// claim — both follow the StatusReport the test saw.
 func paseFailureSettled(t *testing.T, b *Bridge, n int32, after string) {
 	t.Helper()
 	pollWall(t, fmt.Sprintf("failure %d counted and its claim released %s", n, after), func() bool {

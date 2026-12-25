@@ -23,7 +23,7 @@ import (
 // the Life's context to end — inside the close — and then asks whether
 // t.mu is held. Life.Close waits for that work before it returns, so the
 // probe runs while MatterClose is inside the close, whatever the Life
-// waits with; before the fix it found t.mu free.
+// waits with.
 func TestTimeSyncCloseEndsItsContextUnderTheLock(t *testing.T) {
 	t.Parallel()
 	srv, err := NewTimeSynchronization(TimeSynchronizationConfig{Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})

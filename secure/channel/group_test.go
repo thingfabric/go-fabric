@@ -44,7 +44,8 @@ func TestEncryptGroupOpensWithTheReceiveNonce(t *testing.T) {
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatalf("open: %q, %v", got, err)
 	}
-	// The nonce is the sender's node id, not a value of the header.
+	// The nonce carries the header's source node id: another id does not
+	// open the message.
 	if _, err := ccm.Open(nil, buildNonce(raw[3], hdr.MessageCounter, 0x1B66A), ct, raw); err == nil {
 		t.Error("opened under another source node id")
 	}
@@ -123,12 +124,11 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 }
 
 // TestObfuscateGroupHeaderFixture pins the wire bytes of the send path's
-// header obfuscation. The expected region was computed by the former
-// separate AES-CTR loop of Obfuscate (MessagePrivacy.obfuscate's nonce
-// built by PrivacyNonce) and equalled the receive keystream
-// (PrivacyKeystream) byte for byte before the two were merged into one
-// keystream function; it holds the merged path to those bytes, over two
-// counter blocks (a 20-byte region).
+// header obfuscation over two counter blocks (a 20-byte region): the
+// keystream of PrivacyKeystream under the nonce of PrivacyNonce, as
+// MessagePrivacy.obfuscate and MessagePrivacy.buildNonce of matter.js
+// have it. The expected region is a recording of this module's output,
+// not a vector of a source.
 func TestObfuscateGroupHeaderFixture(t *testing.T) {
 	t.Parallel()
 	pk := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}

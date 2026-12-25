@@ -3,8 +3,8 @@
 
 package bridge
 
-// White-box reproducers for two PASE brute-force-counting gaps that
-// matter.js closes but the adapter previously swallowed:
+// White-box tests of two PASE failures that count toward the brute-force
+// cap, as they do in matter.js:
 //
 //   - A PBKDFParamRequest carrying a non-default PasscodeId must be
 //     rejected. matter.js throws UnexpectedDataError when
@@ -15,14 +15,14 @@ package bridge
 //     effbe2151).
 //   - A malformed / invalid-point Pake1 must surface its error (not be
 //     swallowed into a self-emitted StatusReport with a nil Go error) so
-//     the SecureChannel router's handlePase path counts the attempt
+//     the SecureChannel router (paseFailed) counts the attempt
 //     toward the cap, as matter.js counts every pairing that fails before its
 //     session is established (PaseServer.ts:179-181 → :102-103, :118-120 at
 //     effbe2151).
 //
 // Lives in package bridge (not bridge_test) so it can reach the
 // unexported PaseAdapter internals, dispatchSecureChannel, and the
-// failedAttempts counter. Reuses helpers from handlers_test.go
+// failed-attempt counter. Reuses helpers from handlers_test.go
 // (newVerifierFactory, buildTestPBKDFParamRequest), securechannel_test.go
 // (scProto, scHdr) and receive_test.go (newStartedBridge, loopbackSrc).
 
@@ -112,8 +112,8 @@ func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 
 // TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure drives
 // a non-default-passcode PBKDFParamRequest through the production router
-// and asserts the rejection reaches recordFailedAttempt — the pre-fix
-// adapter answered with a response and never counted the attempt.
+// and asserts the rejection reaches recordFailedAttempt — an adapter that
+// answered with a response would never count the attempt.
 func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -134,7 +134,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 
 // TestPaseAdapter_Pake1Failure_SurfacesErrorForBruteForceCount asserts a
 // malformed or invalid-point Pake1 surfaces its error (opcode 0, nil
-// body) and clears the freshly-allocated verifier, so handlePase counts
+// body) and clears the freshly-allocated verifier, so paseFailed counts
 // the attempt toward the brute-force cap. Mirrors matter.js
 // PaseServer.ts:179-181 → :102-103, :118-120 at effbe2151 (a pairing that
 // fails before its session counts as a failed attempt).
@@ -180,7 +180,7 @@ func TestPaseAdapter_Pake1Failure_SurfacesErrorForBruteForceCount(t *testing.T) 
 // TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure drives a valid
 // PBKDFParamRequest followed by a malformed Pake1 through the production
 // router and asserts the valid request does NOT count while the malformed
-// Pake1 DOES — the pre-fix adapter swallowed the decode error and left
+// Pake1 DOES — an adapter that swallowed the decode error would leave
 // the counter at 0.
 func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 	t.Parallel()

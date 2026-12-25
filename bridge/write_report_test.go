@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -33,8 +33,8 @@ import (
 // reported like any other state change: the written path is marked dirty
 // for the subscription that covers it, while a failed write path is not. Mirrors matter.js,
 // whose Datasource advances the version and broadcasts every committed
-// change, written or not (Datasource.ts). Found by the CHIP Python harness
-// (TC-IDM-2.3 step 4: subscribe, write NodeLabel, expect the report).
+// change, written or not (advanceVersion, Datasource.ts:1672-1673, and
+// onChange, Datasource.ts:1527, at effbe2151).
 func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -197,9 +197,9 @@ func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subj
 
 // TestCommandChangedAttributeReachesASubscriber pins that an attribute a
 // command changed is reported — and only that one. Mirrors matter.js, whose
-// Datasource reports every property a command handler assigned. Found by
-// the CHIP Python harness (TC-IDM-1.5: ArmFailSafe moves Breadcrumb, the
-// subscriber waits for it).
+// Datasource reports every property a commit changed (#noteIfChanged,
+// Datasource.ts:1692-1700, handed to onChange, Datasource.ts:1527, at
+// effbe2151).
 func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

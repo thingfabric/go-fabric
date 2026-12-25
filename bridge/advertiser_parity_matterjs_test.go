@@ -3,9 +3,10 @@
 
 package bridge
 
-// A port of matter.js packages/protocol/test/protocol/DeviceAdvertiserTest.ts
-// at 862ad75f: the TCP T key and the ICD fields of the operational
-// advertisement, and its refresh.
+// A port of cases of matter.js
+// packages/protocol/test/protocol/DeviceAdvertiserTest.ts at 862ad75f: the
+// three of the TCP T key, and of the ICD provider the one without a
+// provider and the refresh in operational mode.
 //
 // The Go surface differs: DeviceAdvertiser's operational advertisement
 // is Bridge.AnnounceFabric, supportedTransports is Config.TCP

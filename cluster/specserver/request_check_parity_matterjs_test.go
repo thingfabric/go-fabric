@@ -71,8 +71,8 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	}
 	// DoorLock, a command without configuration: the schema holds it, a
 	// SigningKey of 31 bytes against "32" is CONSTRAINT_ERROR (matter.js
-	// exempts single commands and fields only, DoorLockServer.ts:1498-1528
-	// at effbe2151).
+	// exempts single commands and fields only, by onValidationError and
+	// constraint = false, DoorLockServer.ts:1498-1526 at effbe2151).
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetAliroReaderConfig, lockdef.SetAliroReaderConfigRequest{
 		SigningKey: make([]byte, 31), VerificationKey: make([]byte, 65), GroupIdentifier: make([]byte, 16),
 	}); status(err) != contract.StatusConstraintError {
@@ -162,8 +162,9 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 	return r
 }
 
-// TestDoorLockRefusalKindsParityMatterJS: DoorLock's refusal commands
-// answer INVALID_COMMAND for a value over its bound and a missing
+// TestDoorLockRefusalKindsParityMatterJS: SetWeekDaySchedule, one of
+// DoorLock's fifteen refusal commands, answers INVALID_COMMAND for a value
+// over its bound and a missing
 // mandatory field, as matter.js answers the fifteen's validation errors
 // with StatusResponseError("Invalid field value", Status.InvalidCommand)
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
@@ -177,9 +178,9 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 		{"SetWeekDaySchedule StartHour 24", lockdef.CmdSetWeekDaySchedule, weekDayRequest(func(r *lockdef.SetWeekDayScheduleRequest) {
 			r.StartHour = 24
 		})},
-		// A mandatory field missing (conformance;
-		// packages/node/src/behavior/state/validation/ValueValidator.ts:146,
-		// read by 6a's reference read, not re-read).
+		// A mandatory field missing: a ConformanceError of the model
+		// validator (requireValue, conformance-compiler.ts:716-720 at
+		// effbe2151).
 		{"SetWeekDaySchedule without EndMinute", lockdef.CmdSetWeekDaySchedule, rawRequest(func(enc *tlv.Encoder, tag tlv.Tag) {
 			enc.StartStruct(tag)
 			spec.PutUint[uint8](enc, tlv.ContextTag(0), 1)
@@ -205,8 +206,8 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The decoder
 // passes them (the split: types and constraints at the decoder, conformance and enums at
 // the gate); the server's request gate (Elements.CheckRequest, answered with the
-// command's stated Refusal) refuses them before any handler. A valid request of each
-// command passes.
+// command's stated Refusal) refuses them before any handler. Two of the fifteen are
+// run, SetUser and SetWeekDaySchedule; a valid request of each passes.
 func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(lockdef.Definition, specserver.Selection{

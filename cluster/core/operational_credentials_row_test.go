@@ -7,8 +7,8 @@ package core_test
 // writes its fabric row as pending, the commit of CommissioningComplete
 // and the rollback of the fail-safe's end or of a start move it, and the
 // fail-safe context in memory names no more than which row it wrote. Each
-// test is the scenario of the finding it names, over the node's wiring of
-// the two clusters (node/root.go).
+// test is one scenario, over the node's wiring of the two clusters
+// (node/root.go).
 
 import (
 	"bytes"
@@ -507,7 +507,7 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 // SetVIDVerificationStatement that carries a VendorID and a statement
 // changes both in one store write, so a store that fails after its first
 // write changes neither and the command fails; a store that takes the
-// write changes both. Before the fix the vendor id landed alone.
+// write changes both.
 func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 	t.Parallel()
 	for name, open := range rowBackings {
@@ -787,7 +787,7 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 // session, which belongs to the other fabric (the node's fabric-updated
 // hook closes the session the context names after its response,
 // bridge.CloseFabricSessionsAfterUpdate); an arm from fabric 1's own
-// session reports it with that session, as before.
+// session reports it with that session.
 func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *testing.T) {
 	t.Parallel()
 	const armingSession = 0x77

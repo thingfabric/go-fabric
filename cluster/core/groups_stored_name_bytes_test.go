@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -21,7 +21,7 @@ import (
 // TestStoredGroupNameOverSixteenBytesIsServed measures what a device does
 // with a group name stored while AddGroup's "max 16" counted UTF-16 code
 // units (9 × "é": 9 units, 18 bytes) — now over the bound in UTF-8 bytes
-// (#4995). Over the wire of a commissioned pair, ViewGroup answers SUCCESS
+// (matter.js #4995). Over the wire of a commissioned pair, ViewGroup answers SUCCESS
 // with the name as stored and GroupKeyManagement's GroupTable reads it:
 // neither the response check nor the read encoder refuses it, so the
 // module keeps serving it as stored.

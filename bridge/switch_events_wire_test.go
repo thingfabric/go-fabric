@@ -48,8 +48,7 @@ var _ switchserver.GenericSwitchSource = (*pressSource)(nil)
 // events through the production path — the bridge's switch hook, the
 // event log, an event Read and the value writer — and compares each
 // EventDataIB Data element with the bytes matter.js encodes for the
-// event (application-wire-fixtures.json, switch_*). Before the payload
-// types were exported the Data slot carried TLV null.
+// event (application-wire-fixtures.json, switch_*).
 func TestSwitchPressEventsMatchMatterJSOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

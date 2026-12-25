@@ -11,10 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// retransmissionsWithin is MessageExchangeTest.ts:429-482 at effbe2151 on the
-// bridge's reliable tracker: one message of an exchange of this node's,
-// tracked with margin on the base interval base, its retransmissions
-// counted over window in 500 ms ticks of the schedule's clock.
+// retransmissionsWithin is the function of that name in
+// MessageExchangeTest.ts:430-485 at effbe2151 on the bridge's reliable
+// tracker: one message of an exchange of this node's, tracked with margin
+// on the base interval base, its retransmissions counted over window in
+// 500 ms ticks of the schedule's clock.
 func retransmissionsWithin(t *testing.T, bdxExchange bool, base, margin, window time.Duration) int {
 	t.Helper()
 	tr := newTestTracker(func(datatype.SessionID) time.Duration { return base }, nil)

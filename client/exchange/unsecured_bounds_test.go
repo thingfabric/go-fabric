@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package exchange
 
@@ -137,8 +137,7 @@ func TestInboundUnsecuredSessionsAreBounded(t *testing.T) {
 // one source cannot hold handlers beyond the session bound — it is answered
 // Busy ([Manager.answerBusy]). Once the handshake ended and its session
 // closed, the source's next Sigma1 opens a session and reaches the handler
-// again. Before, every Sigma1 with a fresh exchange id started a handler on
-// the one session.
+// again.
 func TestInboundUnsecuredSessionHoldsOneHandshake(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -364,10 +363,10 @@ func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 // an unsecured session this node opened — as destination or as source —
 // opens no exchange and starts no handler on it: it is acknowledged and
 // dropped, and the session and its own handshake stay. Only a session a
-// peer's initiating message opened takes such a message. Before, the
-// Sigma1 reached the CASE responder, whose return closed the initiator's
-// session, and every PBKDFParamRequest with a new exchange id started a
-// refusal on a goroutine outside every bound of the inbound sessions.
+// peer's initiating message opened takes such a message. A Sigma1 let
+// through would reach the CASE responder, whose return closes the
+// initiator's session; a PBKDFParamRequest let through would start a
+// refusal outside every bound of the inbound sessions.
 func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -430,8 +429,7 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 
 // TestHandshakePlaceIsGivenUpOnce: the place a held handshake takes is
 // given up once — a second release of the same exchange reports false and
-// changes nothing — and the session then holds no handshake, so the next
-// Sigma1 is served.
+// changes nothing — and the session then holds no handshake.
 func TestHandshakePlaceIsGivenUpOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

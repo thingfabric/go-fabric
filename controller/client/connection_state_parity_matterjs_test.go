@@ -9,16 +9,20 @@
 // and connectionStateChanged. The Go peer is the registry's client.Node of
 // the commissioned device (clientPair): Node.ConnectionState and the
 // ConnectionStateChanged hook, which every node of the registry gets
-// (RegistryConfig.Node.Hooks). loseSubscription (:20-27) is Device.Stop
-// and the default subscription found inactive on the site's clock.
+// (RegistryConfig.Node.Hooks). loseSubscription
+// (ConnectionStateTest.ts:20-27) is Device.Stop and the default
+// subscription found inactive on the site's clock.
 //
 // matter.js emits the protocol peer's establishmentUnresponsive by hand;
 // the Go peer's signal is not emitted from outside (client/peer
 // unresponsiveDetector), so the port lets it fire as it does in the field:
 // the stopped device leaves the sustained subscription's CASE
 // re-establishment unanswered until the detector reports it. A repeated
-// signal is the detector of the next attempt. The ICD case needs the
-// controller-side IcdClient (the register names why).
+// signal is the detector of the next attempt. The two cases of a peer
+// without an address are in connection_state_address_parity_matterjs_test.go.
+// "transitions to WaitingForDeviceDiscovery when a registered ICD misses its
+// check-in" is not ported: a missed Check-In does not change the Go node's
+// connection state.
 package client_test
 
 import (
@@ -84,8 +88,8 @@ func (cp *clientPair) loseSubscription(t *testing.T) {
 
 func (cp *clientPair) state() client.ConnectionState { return cp.node.ConnectionState() }
 
-// TestConnectionStateParityMatterJS ports the describe "ConnectionState"
-// (ConnectionStateTest.ts:56-281).
+// TestConnectionStateParityMatterJS ports ten of the thirteen cases of the
+// describe "ConnectionState" (ConnectionStateTest.ts:56-281).
 func TestConnectionStateParityMatterJS(t *testing.T) {
 	// ConnectionStateTest.ts:61-68.
 	t.Run("reports Connected with an active subscription", func(t *testing.T) {

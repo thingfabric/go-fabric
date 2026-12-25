@@ -99,8 +99,9 @@ func caseIDM11() goCertCase {
 }
 
 // caseIDM13 mirrors TC-IDM-1.3: a batched Invoke Request with two unique
-// paths, answered in one InvokeResponse; the steps that need the TH to
-// answer wrongly on purpose need chip's FaultInjection cluster. The case
+// paths, each answered with Success (in how many messages is not checked);
+// the steps in which the TH
+// answers with injected faults need chip's FaultInjection cluster. The case
 // declares the controller capability batch-invoke (TC-IDM-1.3.test.ts:130) beside its PICS:
 // matter.js skips it for a controller that cannot batch. The Go controller
 // can (client.Node.InvokeBatch), and step 1 is that batch.
@@ -202,8 +203,8 @@ var (
 )
 
 // caseIDM21 mirrors TC-IDM-2.1: the TH reads concrete and wildcard paths
-// and one attribute of every data type; the DUT reports exactly the paths
-// asked for, with values of the type the attribute declares.
+// and one attribute of every data type; the DUT reports no path outside the
+// one asked for, with values of the type the attribute declares.
 func caseIDM21() goCertCase {
 	var n *client.Node
 	readAll := func(th *goTH, p im.ConcreteAttributePath) ([]interaction.AttributeData, error) {
@@ -303,8 +304,7 @@ func caseIDM21() goCertCase {
 			},
 			{
 				// The TS reads PressureMeasurement.MeasuredValue (TC-IDM-2.1.test.ts:500-502);
-				// the reference composition has no pressure sensor, and its
-				// temperature sensor's MeasuredValue is the int16 it has.
+				// here the temperature sensor's MeasuredValue, an int16 as well.
 				n: "12", line: 495, title: "read an attribute of data type signed integer", pics: "MCORE.IDM.C.ReadRequest.Attribute.DataType_SignedInteger",
 				at: "TMP.S", need: "TMP.S.A0000", run: typed(temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue, isSigned, "signed integer"),
 			},
@@ -352,8 +352,8 @@ func caseIDM21() goCertCase {
 				return nil
 			}},
 			{n: "20", line: 731, title: "read something larger than 1 MTU, chunked", run: func(th *goTH) error {
-				// The TS's proxy for a report over one MTU (TC-IDM-2.1.test.ts:744-759): more than
-				// 100 attributes, which the client reassembles from its chunks.
+				// The TS's proxy for a report over one MTU (TC-IDM-2.1.test.ts:744-758): more
+				// than 100 attributes, which the client reassembles from its chunks.
 				return paths(wildcard(nil, nil, nil), 101, nEP)(th)
 			}},
 			{n: "21", line: 774, title: "read with manufacturer-specific clusters and attributes", run: func(th *goTH) error {
@@ -455,9 +455,8 @@ func caseIDM31() goCertCase {
 				need: "BINFO.S.A0005", run: writeBack(basicinfo.ClusterID, basicinfo.AttrNodeLabel, spec.String("node"), `"node"`),
 			},
 			{
-				// The TS writes LevelControl.OnOffTransitionTime (TC-IDM-3.1.test.ts:327-329),
-				// which no light of the reference composition serves; its
-				// StartUpCurrentLevel is the writable unsigned integer it has.
+				// The TS writes LevelControl.OnOffTransitionTime (TC-IDM-3.1.test.ts:327-329);
+				// here StartUpCurrentLevel, another writable unsigned integer of the cluster.
 				n: "5", line: 322, title: "write an attribute of data type unsigned integer", pics: "MCORE.IDM.C.WriteRequest.Attribute.DataType_UnsignedInteger",
 				at: "LVL.S.A4000", need: "LVL.S.A4000", run: writeBack(levelcontrol.ClusterID, levelcontrol.AttrStartUpCurrentLevel, spec.Uint8(1), "1"),
 			},
@@ -536,8 +535,8 @@ func caseIDM31() goCertCase {
 				if err := st.Err(); err != nil || len(st) != 2 {
 					return fmt.Errorf("the version-conditional write answered %+v: %w", st, err)
 				}
-				// Beyond the plan, as the TS (TC-IDM-3.1.test.ts:585-605): the stale version must
-				// now be refused.
+				// Beyond the plan, as the TS (`rejected`, TC-IDM-3.1.test.ts:585-599): the
+				// stale version must now be refused.
 				st, err = n.Write(th.ctx, []client.WriteRequest{{Path: label, Value: spec.String("tc-idm-3-1-stale"), DataVersion: &lv}}, client.WriteOptions{})
 				if err != nil {
 					return err
@@ -629,7 +628,9 @@ func (th *goTH) subscribeOne(n *client.Node, minFloor, maxCeiling time.Duration,
 }
 
 // subscribeAndModify is tc-idm-4.1-support.ts:102 subscribeAndModify:
-// subscribe, write each value, and hold the DUT to a report of each.
+// subscribe, write each value, and hold the DUT to a report of each value. A
+// value reported before meets the wait at once, so a value written twice is
+// not shown to be reported twice.
 func (th *goTH) subscribeAndModify(n *client.Node, p im.ConcreteAttributePath, values []spec.Encodable, want []string) error {
 	sub, reports, err := th.subscribeOne(n, idm41MinFloor, idm41MaxCeiling, p)
 	if err != nil {
@@ -652,7 +653,7 @@ func (th *goTH) subscribeAndModify(n *client.Node, p im.ConcreteAttributePath, v
 
 // caseIDM41 mirrors TC-IDM-4.1: the TH subscribes; the DUT answers with a
 // priming report and a SubscribeResponse within the bounds, and reports
-// every change of the subscribed attribute.
+// each value written to the subscribed attribute.
 func caseIDM41() goCertCase {
 	var n *client.Node
 	modify := func(cluster datatype.ClusterID, attr datatype.AttributeID, values []spec.Encodable, want []string) func(th *goTH) error {
@@ -788,7 +789,7 @@ func caseIDM51() goCertCase {
 }
 
 // startUpEvent is the event TC-IDM-6.3 and 6.4 read: BasicInformation
-// StartUp on the root (TC-IDM-6.3.test.ts:40-42).
+// StartUp on the root (EVENT_PATH, TC-IDM-6.3.test.ts:35).
 var startUpEvent = im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: basicinfo.EventStartUp, HasEndpoint: true, HasCluster: true, HasEvent: true}
 
 // caseIDM63 mirrors TC-IDM-6.3: the TH reads a supported event.
@@ -811,8 +812,9 @@ func caseIDM63() goCertCase {
 						return fmt.Errorf("the read returned event %+v outside the requested path", e.Path)
 					}
 				}
-				// Beyond the TS, which accepts an empty answer (TC-IDM-6.3.test.ts:73-75): the
-				// daemon emitted StartUp when it started, so the record is there.
+				// Beyond the TS, which accepts an empty answer (`readEvents`,
+				// TC-IDM-6.3.test.ts:65-69): the daemon emitted the event when it
+				// started, so the record is there.
 				if len(r.Events) == 0 {
 					return errors.New("the read of BasicInformation.StartUp returned no event; the daemon emits one at start")
 				}
@@ -857,7 +859,8 @@ func caseIDM64() goCertCase {
 			th.note("priming report for subscription %d", id)
 		default:
 			// Without an event in the log it is empty
-			// (TC-IDM-6.4.test.ts:161-162); Subscribe returned, so it arrived.
+			// (`carriesData: false`, TC-IDM-6.4.test.ts:164-167); Subscribe
+			// returned, so it arrived.
 		}
 		return nil
 	}
@@ -870,10 +873,10 @@ func caseIDM64() goCertCase {
 				if _, n, err = th.commission("dut"); err != nil {
 					return err
 				}
-				return subscribe(th, 10*time.Second, 100*time.Second) // STEP_1 (TC-IDM-6.4.test.ts:38-39)
+				return subscribe(th, 10*time.Second, 100*time.Second) // STEP_1_MIN_INTERVAL, STEP_1_MAX_INTERVAL (TC-IDM-6.4.test.ts:39-40)
 			}},
 			{n: "2", line: 128, title: "TH sends Report Data, DUT answers Status Response", run: func(th *goTH) error {
-				return subscribe(th, 20*time.Second, 400*time.Second) // STEP_2 (TC-IDM-6.4.test.ts:40-41)
+				return subscribe(th, 20*time.Second, 400*time.Second) // STEP_2_MIN_INTERVAL, STEP_2_MAX_INTERVAL (TC-IDM-6.4.test.ts:41-42)
 			}},
 			{n: "3", line: 172, title: "TH does not respond with Report Data", na: notTestable + " (TC-IDM-6.4.test.ts:176)"},
 			{n: "4", line: 178, title: "TH does not send a Subscribe Response", na: notTestable + " (TC-IDM-6.4.test.ts:183)"},
@@ -985,8 +988,7 @@ var reClientWriteChunks = regexp.MustCompile(`msg=matter\.controller\.interactio
 // proves the chunking on its TH's log (expectChunkedWrite,
 // tc-idm-3.1-support.ts:119, :158-162); mirrored, the TH is the Go controller
 // and the step's evidence is its own count of WriteRequest messages, at
-// least two (the leg's rule for log-proved steps, gocert_test.go). The TS's
-// n/a over a TCP session (chunkedWriteNotApplicable,
+// least two. The TS's n/a over a TCP session (chunkedWriteNotApplicable,
 // tc-idm-3.1-support.ts:77-92) is not mirrored: the Go TH's sessions are UDP,
 // and a write that went as one message fails the step.
 func idm31WriteLongList(th *goTH, n *client.Node) error {

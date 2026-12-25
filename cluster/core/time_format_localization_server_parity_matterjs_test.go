@@ -11,7 +11,7 @@
 // supportedCalendarTypes" constraint; the Go assertion is the IM status
 // CONSTRAINT_ERROR the runtime answers.
 //
-// The start-up, write and restart cases (#4901) run DetectingServer,
+// The start-up, write and restart cases (matter.js #4901) run DetectingServer,
 // whose detected hour format is 24Hr and detected calendar Gregorian
 // (TimeFormatLocalizationServerTest.ts:20-29), with its state set on the root (rootWith TimeFormatLocalizationServerTest.ts:31-33), and write as
 // a controller (writeAttribute TimeFormatLocalizationServerTest.ts:46-55). The Go server has no detection of
@@ -38,7 +38,8 @@ import (
 
 // TestTimeFormatLocalizationServerParityMatterJS ports the describe
 // "TimeFormatLocalizationServer" (TimeFormatLocalizationServerTest.ts:73-97
-// at effbe2151), the createEndpoint cases.
+// at effbe2151): the start without CalendarFormat and the two
+// createEndpoint cases.
 func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	create := func(t *testing.T) interface {
@@ -316,7 +317,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 
 	// Go's own: an empty, non-nil list is no configuration, as matter.js's
 	// `!supportedCalendarTypes?.length` (TimeFormatLocalizationServer.ts:24
-	// at effbe2151). Refused with ErrLocalizationConfig before.
+	// at effbe2151).
 	t.Run("seeds an empty SupportedCalendarTypes with the ActiveCalendarType", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting()
@@ -351,7 +352,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	})
 
 	// Go's own: without the feature matter.js does not look at calendar state
-	// (TimeFormatLocalizationServerTest.ts:21-23); a calendar configured beside NoFeatures is refused, and
+	// (TimeFormatLocalizationServer.ts:21-23); a calendar configured beside NoFeatures is refused, and
 	// HourFormat stays required.
 	t.Run("refuses a calendar configured beside NoFeatures", func(t *testing.T) {
 		t.Parallel()

@@ -157,7 +157,7 @@ bridge/health_probe.go	34b497d242a3	own	-	-	whole	-
 bridge/host_without_facade_test.go	f860cd16ba08	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	whole	-
 bridge/icd.go	58391be0d418	mirrors behaviour	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
 bridge/icd_newest_session_test.go	e1be687d5331	own	-	-	whole	-
-bridge/icd_test.go	6adb5e571c17	own	-	-	whole	-
+bridge/icd_test.go	6adb5e571c17	own	-	-	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 bridge/im_gate.go	fd052ea3f3c8	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
 bridge/imwrite_parity_matterjs_test.go	ac9fcd06d62d	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 bridge/invoke_chunk_test.go	f6bce2f5b186	own	-	-	whole	-
@@ -353,7 +353,7 @@ client/exchange/retransmission_test.go	2d509681e339	mirrors behaviour	matter.js	
 client/exchange/rollover_close_test.go	c59bce0c33f0	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	passages	-
 client/exchange/seam.go	32856c9b9498	own	-	-	whole	-
 client/exchange/session.go	fb0cf5526305	own	matter.js	packages/protocol/src/session/NodeSession.ts	whole	one type for what two classes of the source hold; only accessors and the activity rule agree; UnsecuredSession.ts: three accessors of one session type for what two classes hold
-client/exchange/unsecured_bounds_test.go	7064ba44d08c	mirrors behaviour	connectedhomeip	src/protocols/secure_channel/CASEServer.cpp	whole	-
+client/exchange/unsecured_bounds_test.go	7064ba44d08c	mirrors behaviour	connectedhomeip	src/protocols/secure_channel/CASEServer.cpp	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 client/handshake/case.go	1bd800e37b1f	parallel structure	matter.js	packages/protocol/src/session/case/CaseClient.ts	whole	-
 client/handshake/case_early_test.go	073c11255231	own	-	-	whole	-
 client/handshake/case_test.go	4cb147ae6842	ported test	matter.js	packages/node/test/node/CaseSessionCatsTest.ts	passages	-
@@ -1775,7 +1775,7 @@ im/subscription/subscription.go	d6f7ea024e75	mirrors behaviour	matter.js	package
 im/suppress_response.go	3e433ca94ca6	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
 im/suppress_response_parity_matterjs_test.go	9030896e672e	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	passages	-
 im/timed.go	3fb4a5c8532f	mirrors behaviour	matter.js	packages/types/src/protocol/messages/TlvTimedRequest.ts	whole	-
-im/timed_status_test.go	dae33c1dd5e0	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+im/timed_status_test.go	dae33c1dd5e0	own	-	-	passages	-
 im/undecodable.go	fd940e478358	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	whole	-
 im/wildcard_path_flags.go	3c87c456fc5c	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	whole	-
 im/write.go	2eb97599a65e	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	whole	-

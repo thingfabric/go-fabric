@@ -40,8 +40,8 @@ func TestQRCode_RefusesWhatMatterJSRefuses(t *testing.T) {
 
 // TestManualCode_RefusesTrivialPasscode: ManualPairingCodeSchema.validate
 // runs assertValidPasscode (PairingCodeSchema.ts:429-430 at effbe2151). The
-// layout itself is unchanged: the unchecked encoder still writes the
-// vector the code had before.
+// check leaves the layout alone: the unchecked encoder writes the digits
+// of such a passcode.
 func TestManualCode_RefusesTrivialPasscode(t *testing.T) {
 	t.Parallel()
 	if _, err := ManualCode(0x123, 12345678); err == nil {

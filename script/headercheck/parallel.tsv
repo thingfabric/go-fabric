@@ -68,6 +68,7 @@ cluster/camera/pushtransport.go	connectedhomeip	src/app/clusters/push-av-stream-
 cluster/camera/pushtransport_chip_test.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestPushAVStreamTransportCluster.cpp	order
 cluster/camera/pushtransport_chip_test.go	connectedhomeip	src/app/clusters/push-av-stream-transport-server/tests/TestURLParsing.cpp	order
 cluster/camera/requestor.go	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	order
+cluster/camera/requestor_hold_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServerTest.ts	order
 cluster/camera/streams.go	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp	order
 cluster/camera/zone.go	matter.js	packages/node/src/behaviors/zone-management/ZoneManagementServer.ts	names, order
 cluster/camera/zone_chip_test.go	connectedhomeip	src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp	order
@@ -174,7 +175,7 @@ controller/attestation/attestationcertificateprofile_parity_matterjs_test.go	mat
 controller/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	order
 controller/attestation/cdsigners.go	matter.js	packages/protocol/src/certificate/CdSigners.ts	order
 controller/attestation/cdsigners_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CdSignersTest.ts	order
-controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies
+controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	bodies, order
 controller/attestation/chipvectors_test.go	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	order
 controller/attestation/deviceattestationvalidatorchipcd_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorChipCdTest.ts	order
 controller/attestation/nocsrvalidator_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/NocsrValidatorTest.ts	order

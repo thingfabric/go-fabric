@@ -4,9 +4,11 @@
 package channel_test
 
 // A port of matter.js packages/protocol/test/session/SecureSessionTest.ts at
-// effbe2151: the NodeSession cases — the peer's paths per invoke, decrypt and
-// encrypt against the pinned vectors. The GroupSession cases live beside
-// their subject in groups/session_parity_matterjs_test.go.
+// effbe2151: of the NodeSession cases, the peer's paths per invoke, decrypt
+// and encrypt against the pinned vectors. Not in this file: its
+// "MAX_TCP_MESSAGE_SIZE", "peer loss" and "AES-CCM limits of a received
+// payload" cases. The GroupSession cases live beside their subject in
+// groups/session_parity_matterjs_test.go.
 
 import (
 	"encoding/hex"
@@ -48,9 +50,10 @@ func secureSession(t *testing.T, initialCounter datatype.MessageCounter) *channe
 
 func TestSecureSessionParameters(t *testing.T) {
 	t.Parallel()
-	// The Go session takes its peer parameters already resolved: every
-	// constructor feeds them through exchange.PeerParameters, the matter.js
-	// SessionParameters factory NodeSession applies (NodeSession.ts).
+	// The Go session takes its peer parameters already resolved, by
+	// exchange.PeerParameters, the Go form of the SessionParameters factory
+	// of matter.js (SessionParameters.ts:48-91), which Session's constructor
+	// calls (SessionParameters(sessionParameters), Session.ts:103).
 	t.Run("assumes one path per invoke for a peer that reports zero", func(t *testing.T) {
 		t.Parallel()
 		p := exchange.PeerParameters(&sessionparams.Parameters{MaxPathsPerInvoke: 0})
@@ -92,7 +95,8 @@ func TestSecureSessionEncrypt(t *testing.T) {
 		// counter the session hands out first.
 		s := secureSession(t, 12519906)
 		// NodeSession.encode stamps the peer session id over 0x351d
-		// (NodeSession.ts:219); the Go caller does the same.
+		// (packetHeader.sessionId, NodeSession.ts:309); the Go caller does
+		// the same.
 		hdr := message.Header{SessionID: s.PeerSessionID(), SessionType: message.SessionUnicast} // type 0: unicast
 		ph := message.ProtocolHeader{
 			NeedsAck: true, HasAck: true, AckCounter: 0x00531422,

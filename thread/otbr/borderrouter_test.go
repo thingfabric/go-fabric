@@ -24,7 +24,7 @@ import (
 )
 
 // The adapter against the fake border router, in both key formats:
-// GenericThreadBorderRouterDelegate.cpp at connectedhomeip 6170af84 over
+// GenericThreadBorderRouterDelegate.cpp at connectedhomeip 043d5633 over
 // REST (ADR 0027 decision 4).
 
 func fakeDataset(t *testing.T) []byte {
@@ -192,10 +192,10 @@ func TestBorderRouterReplaceAndClear(t *testing.T) {
 
 // An activation that does not attach ends with its context; the REST
 // failures surface. The context ends on the first attach poll, not on a
-// wall-clock deadline: a 50 ms deadline ran out before the poll on a
-// loaded machine, failing the activation in its PUT instead — the same
-// DeadlineExceeded, with the poll's exit and the later disable failure
-// (which needs the dataset the activation wrote) not reached.
+// wall-clock deadline: one that ran out before the poll would fail the
+// activation in its PUT, with the same DeadlineExceeded, and leave the
+// poll's exit and the later disable failure (which needs the dataset the
+// activation wrote) unreached.
 func TestBorderRouterFailures(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())

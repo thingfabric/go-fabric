@@ -99,7 +99,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 			}
 		}
 	}
-	// The attributes the finding named are among those walked.
+	// Attributes the data model reads above View are among those walked.
 	for _, key := range []string{"0x0046/0x0003", "0x0046/0x0004", "0x0030/0x0005", "0x0030/0x0009", "0x001F/0x0000"} {
 		if !elevated[key] {
 			t.Errorf("attribute %s above View was not walked", key)

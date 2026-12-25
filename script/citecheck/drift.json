@@ -38,7 +38,7 @@
   },
   {
     "file": "bridge/attribute_value_reader_listappend_test.go",
-    "line": 101,
+    "line": 100,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "effbe2151",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 310,
+    "line": 309,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "effbe2151",
@@ -148,7 +148,7 @@
   },
   {
     "file": "bridge/interaction_protocol_parity_matterjs_test.go",
-    "line": 198,
+    "line": 199,
     "citation": "InteractionProtocolTest.ts:2242-2254",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
     "at": "effbe2151",
@@ -158,7 +158,7 @@
   },
   {
     "file": "bridge/outbound_reliable_test.go",
-    "line": 184,
+    "line": 183,
     "citation": "MRP.ts:181",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "effbe2151",
@@ -188,7 +188,7 @@
   },
   {
     "file": "bridge/timed_conformance_test.go",
-    "line": 82,
+    "line": 81,
     "citation": "CommandInvokeResponse.ts:292",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -256,7 +256,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 328,
+    "line": 327,
     "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -266,7 +266,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 500,
+    "line": 497,
     "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "effbe2151",
@@ -315,9 +315,9 @@
     "line": 308,
     "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "TlvReadRequest",
-    "nearest": 1195,
-    "occurrences": 4
+    "identifier": "StatusResponse",
+    "nearest": 1018,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/server.go",
@@ -330,7 +330,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 480,
+    "line": 479,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -434,7 +434,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 954,
+    "line": 957,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "effbe2151",
@@ -504,7 +504,7 @@
   },
   {
     "file": "cluster/core/ota_provider_test.go",
-    "line": 361,
+    "line": 360,
     "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "at": "effbe2151",
@@ -534,7 +534,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 199,
+    "line": 198,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "CurrentPositionLiftPercentage",
@@ -619,7 +619,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 353,
+    "line": 354,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -629,7 +629,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 367,
+    "line": 368,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -852,7 +852,7 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 160,
+    "line": 159,
     "citation": "OtaTest.ts:2039-2074",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "queuedUpdates",
@@ -861,7 +861,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 253,
+    "line": 252,
     "citation": "SoftwareUpdateManager.ts:1510-1523",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "forceUpdate",
@@ -920,7 +920,7 @@
   },
   {
     "file": "groups/groupcast_test.go",
-    "line": 428,
+    "line": 429,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -960,7 +960,7 @@
   },
   {
     "file": "groups/reception_replay_test.go",
-    "line": 237,
+    "line": 236,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -987,16 +987,6 @@
     "identifier": "#invokeCommand",
     "nearest": 350,
     "occurrences": 3
-  },
-  {
-    "file": "im/client_mandatory_test.go",
-    "line": 18,
-    "citation": "TlvObject.ts:131",
-    "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "effbe2151",
-    "identifier": "TlvField",
-    "nearest": 403,
-    "occurrences": 1
   },
   {
     "file": "im/event_authorization_test.go",
@@ -1029,15 +1019,6 @@
     "occurrences": 2
   },
   {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 116,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:317-347",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#determineSendingIntervals",
-    "nearest": 273,
-    "occurrences": 2
-  },
-  {
     "file": "im/timed.go",
     "line": 39,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
@@ -1049,7 +1030,7 @@
   },
   {
     "file": "internal/chiptool/gocert_light_test.go",
-    "line": 395,
+    "line": 396,
     "citation": "TC-I-3.2.test.ts:20",
     "resolved": "support/chip-testing/test/cert/TC-I-3.2.test.ts",
     "identifier": "identifyTime",
@@ -1108,7 +1089,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 835,
+    "line": 838,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

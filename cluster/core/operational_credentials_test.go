@@ -68,31 +68,31 @@ func TestOpcreds_MinReadPrivilege_NOCsRequiresAdminister(t *testing.T) {
 	}
 }
 
-// TestOpcreds_MinReadPrivilege_OtherAttributesAreView asserts that every
-// OperationalCredentials attribute other than NOCs stays at the default
-// View (1) privilege.
+// TestOpcreds_MinReadPrivilege_OtherAttributesAreView asserts that
+// Fabrics (0x0001), SupportedFabrics (0x0002) and TrustedRootCertificates
+// (0x0004) stay at the default View (1) privilege.
 func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
 		if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
-			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
+			t.Errorf("read privilege of attribute 0x%04X = %d, want 1 (View)", attrID, got)
 		}
 	}
 }
 
-// TestOpcreds_MinReadPrivilege_NilReceiver asserts that MinReadPrivilege is
-// a pure attrID switch that never dereferences its receiver, so it also
-// works on a nil *OperationalCredentials — no server construction required
-// to determine the read-privilege table.
+// TestOpcreds_MinReadPrivilege_NilReceiver asserts that MatterDescribe
+// never dereferences its receiver, so the read-privilege table is also
+// there on a nil *OperationalCredentials — no server construction
+// required to determine it.
 func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 	t.Parallel()
 	var oc *core.OperationalCredentials
 	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
-		t.Fatalf("MinReadPrivilege(NOCs) on nil receiver = %d, want 5", got)
+		t.Fatalf("read privilege of NOCs on nil receiver = %d, want 5", got)
 	}
 	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
-		t.Fatalf("MinReadPrivilege(Fabrics) on nil receiver = %d, want 1", got)
+		t.Fatalf("read privilege of Fabrics on nil receiver = %d, want 1", got)
 	}
 }
 
@@ -124,8 +124,9 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 
 func TestOpcreds_SupportedFabricsRespectsConfig(t *testing.T) {
 	t.Parallel()
-	// Configured value 1 must pass through (no floor); the specification
-	// names no floor.
+	// Configured value 1 must pass through: the server enforces no floor,
+	// though the model bounds the attribute "5 to 254"
+	// (operational-credentials.element.ts:39-40 at effbe2151).
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 1})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -144,8 +145,8 @@ func TestOpcreds_ReadSupportedFabrics(t *testing.T) {
 	if !ok {
 		t.Fatal("SupportedFabrics: ok=false")
 	}
-	// SupportedFabrics returns the configured value (5),
-	// not the old hardcoded 16. Callers can set a higher limit by
+	// SupportedFabrics returns the configured value (5), not a
+	// constant. Callers can set a higher limit by
 	// passing a larger OpcredsConfig.SupportedFabrics.
 	if v.(uint8) != 5 {
 		t.Fatalf("SupportedFabrics = %d, want 5", v.(uint8))
@@ -184,11 +185,10 @@ func TestOpcreds_AttestationRequest_BadNonce(t *testing.T) {
 
 	})
 	// matter.js OperationalCredentialsServer.ts:99-100 (effbe2151):
-	// InvalidCommand — the handler's status, which this test calls. Over
-	// the wire matter.js answers CONSTRAINT_ERROR before the handler: the
-	// request schema bounds the nonce to 32 bytes
-	// (operational-credentials.element.ts:62) and is validated before the
-	// invoker (CommandInvokeResponse.ts:486).
+	// InvalidCommand, over the wire too: the model bounds the field
+	// AttestationNonce to 32 bytes (operational-credentials.element.ts:62), and the
+	// server lifts that constraint so that the handler answers
+	// (OperationalCredentialsSchema, OperationalCredentialsServer.ts:54-67).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad nonce length: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
@@ -245,11 +245,10 @@ func TestOpcreds_CSRRequest_BadNonce(t *testing.T) {
 
 	})
 	// matter.js OperationalCredentialsServer.ts:122-123 (effbe2151):
-	// InvalidCommand — the handler's status, which this test calls. Over
-	// the wire matter.js answers CONSTRAINT_ERROR before the handler: the
-	// request schema bounds the nonce to 32 bytes
-	// (operational-credentials.element.ts:85) and is validated before the
-	// invoker (CommandInvokeResponse.ts:486).
+	// InvalidCommand, over the wire too: the model bounds the nonce to 32
+	// bytes (operational-credentials.element.ts:85), and the server lifts
+	// that constraint so that the handler answers
+	// (OperationalCredentialsSchema, OperationalCredentialsServer.ts:54-67).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("bad CSRNonce: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
@@ -338,7 +337,6 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 	// matter.js's schema ("octstr, M, 16", operational-credentials.element.ts:98
 	// at effbe2151) refuses it before addNoc runs; chip answers
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 043d5633).
-	// The server used to answer in-band InvalidNOC.
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 8), // not 16
 		AdminVendorId: 0xFFF1,
@@ -385,12 +383,11 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 // carries an identity ([core.WithInvokeSession] — a node's client-stack
 // session, which names no bridge id) is consumed by that session alone: not
 // from another identity, not from a bridge session (an id, with or without
-// its own identity), not from a request that names none — the binding used
-// to fall back to fabric-wide for a CSR without an id (matter.js binds the
+// its own identity), not from a request that names none (matter.js binds the
 // CSR to the requesting session whoever opened it,
 // OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
-// compared at :241-246). A bridge session that carries both
-// stamps binds to its identity.
+// and compares csrSessionId, OperationalCredentialsServer.ts:241-246). A
+// bridge session that carries both stamps binds to its identity.
 func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }
@@ -626,23 +623,6 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	}
 }
 
-// TestOpcreds_TrustedRootCertificates_ServesFullRCAC pins the Matter
-// Certificate TLV envelope as the attribute's wire shape. A prior
-// implementation served each fabric's 65-byte uncompressed EC-P256
-// public key (starting `04 …`), which Apple Home's MTR SDK validates
-// as a Matter Certificate TLV — it isn't one, so Apple silently
-// discarded the entire Subscribe-Initial ReportData stream.
-//
-// matter.js reference at effbe2151: OperationalCredentialsServer.ts:472-474
-// (`fabrics.map(fabric => fabric.rootCert)`) — each entry is the full
-// Matter Certificate TLV envelope received via AddTrustedRootCertificate
-// (Fabric.ts:70 `readonly rootCert: Bytes`).
-//
-// The test pokes a fabric with a known `RootCert` into the store and
-// asserts MatterRead(0x0004) returns exactly those bytes, NOT
-// `RootPublicKey`. A second fabric with `RootCert == nil` (legacy row
-// pre-migration 012) is explicitly skipped — serving it as the EC
-// pubkey would re-trigger Bug I.
 // TestAddNOC_InstallsIPKInGroupKeyManagement verifies that after a
 // successful AddNOC the IPK is written to GroupKeyManagement KeySetID=0
 // per Matter §11.18.6.8 and chip OperationalCredentialsCluster.cpp:517-529 at
@@ -660,7 +640,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 
 	// Real commissioning flow: mint the root, install it, issue a CSR,
 	// and mint the NOC over the CSR's actual pending key — a NOC signed
-	// over an unrelated key (the old fixture behaviour) is rejected with
+	// over an unrelated key is rejected with
 	// NodeOperationalCertStatusInvalidPublicKey before AddNOC ever reaches the
 	// GroupKeyManagement write this test asserts on.
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -717,8 +697,8 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 
 // TestAddNOC_RejectsMismatchedCSRSession verifies that AddNOC from a
 // different session than the one that issued CSRRequest is rejected with
-// MissingCsr per Matter §11.18.6.8 and matter.js
-// OperationalCredentialsServer.ts:241-246 at effbe2151.
+// MissingCsr, as matter.js does
+// (OperationalCredentialsServer.ts:241-246 at effbe2151).
 func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -783,8 +763,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 
 // TestRemoveFabric_FiresCleanupCallbacks verifies that after
 // RemoveFabric (a) the onFabricRemoved hook fires with the correct
-// fabricIndex and (b) in-memory pending commissioning state that belongs
-// to the removed fabric is cleared.
+// fabricIndex and (b) CommissionedFabrics reads 0.
 func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -806,7 +785,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	})
 
 	// Drive a full commissioning sequence to install a fabric — a NOC
-	// signed over an unrelated key (the old fixture behaviour) is
+	// signed over an unrelated key is
 	// rejected with NodeOperationalCertStatusInvalidPublicKey before AddNOC ever installs
 	// a fabric to remove.
 	_, _, installedFabric := commissionTestFabric(ctx, t, oc)
@@ -942,10 +921,12 @@ func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 
 // TestOpcreds_GlobalAttributes_Served verifies that OperationalCredentials
 // serves GeneratedCommandList (0xFFF8), AcceptedCommandList (0xFFF9) and
-// AttributeList (0xFFFB). These were missing and caused Apple cache-drops on
-// cluster 0x3E. EventList (0xFFFA) is deliberately not served — see
+// AttributeList (0xFFFB). EventList (0xFFFA) is deliberately not served — see
 // TestCoreServersDoNotServeEventList.
-// Mirrors matter.js ClusterServer auto-populated globalAttributes.
+// matter.js fills the three lists for every server (attributeList,
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:112;
+// acceptedCommandList and generatedCommandList,
+// ServerBehaviorBacking.ts:139-140, at effbe2151).
 func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -975,8 +956,8 @@ func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 }
 
 // TestOpcreds_MatterAttributes_IncludesGlobals verifies that the description's Attributes()
-// includes all four global attributes so they are included in wildcard subscribe
-// enumerations.
+// includes the three global lists the server serves (0xFFF8, 0xFFF9, 0xFFFB),
+// so they are included in wildcard subscribe enumerations.
 func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -992,9 +973,6 @@ func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 		}
 	}
 }
-
-// --- GroupTable empty (by-design) ---
-// No code test needed — the by-design entry is in notes/parity/by_design.md.
 
 // --- UpdateNOC fires onFabricUpdated hook ---
 
@@ -1055,6 +1033,19 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 }
 
 // TestOpcreds_TrustedRootCertificates_ServesFullRCAC pins the Matter
+// Certificate TLV envelope as the attribute's wire shape, not each
+// fabric's 65-byte uncompressed EC-P256 public key.
+//
+// matter.js reference at effbe2151: OperationalCredentialsServer.ts:472-474
+// (`fabrics.map(fabric => fabric.rootCert)`) — each entry is the full
+// Matter Certificate TLV envelope received via AddTrustedRootCertificate
+// (Fabric.ts:70 `readonly rootCert: Bytes`).
+//
+// The test pokes a fabric with a known `RootCert` into the store and
+// asserts MatterRead(0x0004) returns exactly those bytes, NOT
+// `RootPublicKey`. A second fabric with `RootCert == nil` (a row from
+// before the store kept the certificate) is left out rather than served
+// as the EC public key.
 func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
@@ -1111,12 +1102,12 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	// Guard: list[0] must not be the EC pubkey, even when RootCert and
 	// RootPublicKey are both populated.
 	if bytes.Equal(list[0], pubKey) {
-		t.Errorf("TrustedRootCertificates[0] = RootPublicKey — regression: Apple silently drops the Subscribe stream when entries aren't Matter Certificate TLV")
+		t.Errorf("TrustedRootCertificates[0] = RootPublicKey, want the Matter Certificate TLV (RootCert)")
 	}
 }
 
-// TestOpcreds_MatterDataVersion verifies MatterDataVersion returns the
-// current counter value (seeded at construction and bumped on mutations).
+// TestOpcreds_MatterDataVersion calls MatterDataVersion; it asserts
+// nothing about the value.
 func TestOpcreds_MatterDataVersion(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1279,8 +1270,8 @@ func TestOpcreds_OnFabricUpdatedNoOp(t *testing.T) {
 	oc.OnFabricUpdated(nil)
 }
 
-// TestOpcreds_SetFailSafeNoOp verifies SetFailSafe accepts
-// a non-nil function and nil without panicking.
+// TestOpcreds_SetFailSafeNoOp verifies that the fail-safe control can be
+// replaced twice (ReplaceFailSafeForTest) without panicking.
 func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1307,7 +1298,7 @@ func TestOpcreds_UpdateFabricLabelInvalidArgType(t *testing.T) {
 // operational-credentials.element.ts:124) is refused by the request
 // validation before the handler runs (packages/protocol/src/action/server/
 // CommandInvokeResponse.ts:484-486; ValidationError's status,
-// packages/types/src/common/ValidationError.ts:16-22).
+// packages/types/src/common/ValidationError.ts:16-26).
 func TestOpcreds_UpdateFabricLabelLabelTooLong(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1335,13 +1326,14 @@ type opcredsStatusCoder interface{ MatterStatusCode() contract.Status }
 // TestOpcreds_MalformedArgsReturnInvalidCommand pins that a malformed command
 // argument — a wrong-length attestation/CSR nonce or an unknown
 // CertificateChainType — surfaces as IM Status::InvalidCommand (0x85), not a
-// generic Failure. Mirrors matter.js
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101,121-128
-// (StatusResponseError(..., Status.InvalidCommand)). That is the handler's
-// status, which this test calls; over the wire matter.js refuses a nonce
-// of another length before the handler, CONSTRAINT_ERROR from the request
-// schema (operational-credentials.element.ts:62, :85;
-// CommandInvokeResponse.ts:486 at effbe2151).
+// generic Failure. Mirrors matter.js's attestationNonce check
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101),
+// its csrNonce check (OperationalCredentialsServer.ts:122-124) and
+// certificateChainRequest (OperationalCredentialsServer.ts:161-165), each
+// Status.InvalidCommand, over the wire too: the server lifts the nonces'
+// length constraint (OperationalCredentialsSchema,
+// OperationalCredentialsServer.ts:54-67 at effbe2151) so that the handler
+// answers.
 func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 	t.Parallel()
 
@@ -1466,7 +1458,7 @@ func TestOpcreds_CSRRequestAfterNOCRejected(t *testing.T) {
 // Administer entry AddNOC installs reaches AccessControl, which emits
 // AccessControlEntryChanged (Added, AdminPasscodeID 0, the entry as
 // LatestValue) — matter.js AccessControlServer.ts emits it for the entry it
-// adds on fabric creation. TC-ACL-2.5/2.6/2.9 read it back.
+// adds on fabric creation. TC-ACL-2.6 reads it back.
 func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -1510,8 +1502,8 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 		len(ev.LatestValue.Value.Subjects.Value) != 1 || ev.LatestValue.Value.Subjects.Value[0] != 112233 {
 		t.Fatalf("event %+v, want Added by passcode 0 with the admin entry", emitter.events[0].data)
 	}
-	// The entry crosses the admin-entry link as a contract.ACLEntry
-	// (#713): the wire struct still carries the AccessControlEntryAuthModeEnum
+	// The entry crosses the admin-entry link as a contract.ACLEntry:
+	// the wire struct still carries the AccessControlEntryAuthModeEnum
 	// value CASE 2 and Administer 5, and no targets.
 	if lv := ev.LatestValue.Value; lv.AuthMode != 2 || lv.Privilege != 5 || !lv.Targets.Null || lv.FabricIndex == 0 {
 		t.Fatalf("LatestValue %+v, want CASE (2), Administer (5), no targets, the new fabric", lv)

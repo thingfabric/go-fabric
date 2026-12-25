@@ -99,9 +99,8 @@ func encodeRequest(t *testing.T, fields []requestField, asList bool, subst uint8
 // structure for an array, an integer for a boolean, a boolean or a
 // 17-bit value for a 16-bit integer — is refused with the decoder's
 // sentinel, never read as a zero value; a profile-tagged member numbered
-// like a field is not that field. The fields the decoders deliberately
-// tolerate (EventFilters of the wrong type is skipped) are not in the
-// table.
+// like a field is not that field. EventFilters is not in the table;
+// TestEventFiltersOfAnotherTypeRefuseTheRequest holds the same for it.
 func TestRequestDecodersRefuseWrongTypes(t *testing.T) {
 	t.Parallel()
 	msgs := []struct {

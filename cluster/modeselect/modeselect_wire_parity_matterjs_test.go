@@ -29,8 +29,7 @@ var modeSelectWireFixturesJSON []byte
 // TestSupportedModesMatchMatterJS: the value the server reads for
 // SupportedModes encodes, through the generated codec, to the bytes
 // matter.js writes for the same in-bounds list — smallest-width integers
-// included (a 0 MfgCode is one byte, 0xFFF1 two), where the retired
-// hand-written encoder wrote every SemanticTag field as a fixed uint16.
+// included (a 0 MfgCode is one byte, 0xFFF1 two).
 func TestSupportedModesMatchMatterJS(t *testing.T) {
 	t.Parallel()
 	var fixtures []struct {

@@ -202,7 +202,7 @@ func TestFlowRearmsBelowHalf(t *testing.T) {
 }
 
 // TestFlowRefusesAnInfoWithoutTheMaximum: a BasicCommissioningInfo without
-// MaxCumulativeFailsafeSeconds ends the step. Read as 0 it capped the length to
+// MaxCumulativeFailsafeSeconds ends the step. Read as 0 it would cap the length to
 // 0, and an ArmFailSafe of 0 seconds ends the fail-safe instead of arming it.
 func TestFlowRefusesAnInfoWithoutTheMaximum(t *testing.T) {
 	t.Parallel()
@@ -309,11 +309,11 @@ func TestFlowErrorClasses(t *testing.T) {
 // caller's context ended still expires the fail-safe on the device —
 // matter.js's expiry is sent with a signal of its own, not the caller's
 // (expiryWait, ControllerCommissioningFlow.ts:1164, :1188 at effbe2151).
-// Found on a BLE-to-Thread pairing whose deadline passed in step 18: the
-// reset failed with "context canceled" and the device kept its fail-safe.
-// Since #5049 (pin lift db91886c) such a step is the caller's cancel: the
-// expiry is still sent, and the cancel is what returns
-// (ControllerCommissioningFlow.ts:477-487 at effbe2151).
+// Sent on the caller's context the reset would fail with "context
+// canceled" and the device would keep its fail-safe. Such a step is the
+// caller's cancel: the expiry is still sent, and the cancel is what returns
+// (`throw asError(cancel.reason)`, ControllerCommissioningFlow.ts:477-487
+// at effbe2151).
 func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 	t.Parallel()
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
@@ -506,8 +506,9 @@ func armRequest(req imRequest) (uint16, bool) {
 // know. connectedhomeip's cancel branch sends its ArmFailSafe(0) whatever
 // stage was cancelled (src/controller/CHIPDeviceController.cpp:2302-2330
 // at 043d5633; a failed stage goes to kCleanup whatever it was,
-// src/controller/AutoCommissioner.cpp:477-480); here nothing is sent
-// before the first ArmFailSafe is started. A device without a fail-safe
+// src/controller/AutoCommissioner.cpp:477-480); here it is owed from the
+// PASE session on, as in matter.js (#failSafeMayBeArmed,
+// ControllerCommissioningFlow.ts:354-355). A device without a fail-safe
 // answers ArmFailSafe(0) with success and no effect (matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:97-99
 // at effbe2151).
@@ -648,7 +649,7 @@ func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 	})
 }
 
-// TestFlowReconnectAbort (reshaped by #5049, pin lift db91886c): the
+// TestFlowReconnectAbort: the
 // caller's context ending in the Reconnect step — the flow's longest wait —
 // is the cancel it is in any other step, although the step wraps the
 // transition's error in ErrOperativeConnectionFailed: the expiry is bounded
@@ -711,8 +712,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 		t.Parallel()
 		dev := &failsafeDevice{info: info}
 		// The deadline passes as the reconnect's wait begins, not after a
-		// wall-clock budget the arming before it may use up on a slow host
-		// (20 ms did, on emulated linux/386).
+		// wall-clock budget the arming before it may use up on a slow host.
 		ctx := newStepDeadline()
 		f, logged := rig(t, dev.handle, func(c context.Context, f *flow) error {
 			ctx.expire()

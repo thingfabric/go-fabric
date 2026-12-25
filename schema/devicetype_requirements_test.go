@@ -245,8 +245,8 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 	if d := schema.DeviceTypeElementRequirements(0x0100, 0x001D); len(d) != 1 || d[0].Name != "DeviceTypeList" {
 		t.Errorf("OnOffLight Descriptor element requirements = %+v", d)
 	}
-	// A component requirement nested under RoboticVacuumCleaner is no
-	// element requirement of the cluster.
+	// OccupancySensing is a client cluster of OnOffLight, so it has no
+	// server element requirements.
 	if schema.DeviceTypeElementRequirements(0x0100, 0x0406) != nil {
 		t.Error("a client-only cluster has server element requirements")
 	}
@@ -259,7 +259,7 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 	if _, ok := schema.DeviceTypeClusterRequirement(0x0100, 0x0101, schema.RequirementServerCluster); ok {
 		t.Error("OnOffLight requires DoorLock")
 	}
-	// Components carry no element requirements of the cluster they name.
+	// RootNode's AccessControl: two features and the attribute Extension.
 	kinds := make([]schema.RequirementElement, 0, 3)
 	for _, r := range schema.DeviceTypeElementRequirements(0x0016, 0x001F) { // RootNode, AccessControl
 		kinds = append(kinds, r.Element)
@@ -267,7 +267,9 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 	if !slices.Equal(kinds, []schema.RequirementElement{schema.RequirementFeature, schema.RequirementFeature, schema.RequirementAttribute}) {
 		t.Errorf("RootNode AccessControl element requirements = %v", kinds)
 	}
-	// A command-field requirement is not an element requirement.
+	// No command field is listed as an element requirement. RootNode's
+	// TimeSynchronization states none in the snapshot either, so this fails
+	// only once it does and the lookup returns it.
 	for id, dt := range map[uint32]string{0x0016: "RootNode"} {
 		for _, r := range schema.DeviceTypeElementRequirements(datatype.DeviceTypeID(id), 0x0038) {
 			if r.Element == schema.RequirementCommandField {

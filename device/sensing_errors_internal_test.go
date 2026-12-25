@@ -31,7 +31,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 
 	// 200 fits the config field and the server refuses it (chip's limit is
 	// 10). A value the field cannot hold is left to the declaration's
-	// Initial instead (TestConfigFromLeavesAValueItsFieldCannotHold).
+	// Initial instead (TestConfigFillLeavesAValueItsFieldCannotHold).
 	sdl := uint8(200)
 	b := defaultBuild{
 		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
@@ -48,8 +48,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 
 // TestConfigFillLeavesAValueItsFieldCannotHold: a host Initial out of
 // range for its configuration field is left alone, as take's doc says —
-// not stored wrapped and consumed. Before, SimultaneousDetectionLimit
-// 0xFFFF became 255 in a uint8 field and was deleted from Initial.
+// not stored wrapped (0xFFFF as 255 in a uint8 field) and not consumed.
 func TestConfigFillLeavesAValueItsFieldCannotHold(t *testing.T) {
 	t.Parallel()
 	var cfg struct{ SimultaneousDetectionLimit uint8 }

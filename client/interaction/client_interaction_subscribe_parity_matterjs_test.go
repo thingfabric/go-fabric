@@ -21,7 +21,9 @@ import (
 // ClientInteractionSubscribeTest (packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts
 // at effbe2151) on the scripted peer: Close (ClientInteraction.ts:286-316),
 // the in-flight set it drains, and the abandoned establishment
-// (ClientInteraction.ts:1103-1114, InteractionMessenger.ts:1171-1192).
+// (ClientInteraction.ts:1103-1114, InteractionMessenger.ts:1171-1192). Not
+// ported: the attempt that reuses an abandoned subscribe's request, the
+// exchange whose close fails, and the three cases on a BDX exchange.
 
 // protoOn is a reliable message of the peer on to's exchange.
 func protoOn(to msg, opcode uint8) message.ProtocolHeader {
@@ -29,9 +31,10 @@ func protoOn(to msg, opcode uint8) message.ProtocolHeader {
 }
 
 // TestClientInteractionSubscribeAbortedParity: an aborted subscribe
-// returns at once; its exchange stays open for the peer's report until
-// the interaction closes, and Close ends that wait
-// (ClientInteractionSubscribeTest.ts:222-236).
+// returns at once, and Close ends the wait for the peer's report
+// (ClientInteractionSubscribeTest.ts:222-236). That the exchange stays
+// open until then is
+// TestClientInteractionSubscribeAbandonedReportParity's.
 func TestClientInteractionSubscribeAbortedParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -98,8 +101,9 @@ func TestClientInteractionSubscribeAbandonedReportParity(t *testing.T) {
 
 // TestClientInteractionSubscribeClosedWhileProcessingParity: a report
 // being processed when the interaction closes is answered
-// INVALID_SUBSCRIPTION once, without retransmission, and Close returns
-// (ClientInteractionSubscribeTest.ts:291-327).
+// INVALID_SUBSCRIPTION once, and Close returns although the peer never
+// acknowledges that answer ("answers a report it still owes once",
+// ClientInteractionSubscribeTest.ts:291-327).
 func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -158,7 +162,7 @@ func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 // closesOnUnacknowledgedFinalStatus subscribes with req on the scripted
 // peer and reports whether an unacknowledged final report status ends the
 // subscription — closesOnUnacknowledgedFinalStatus of
-// ClientInteractionSubscribeTest.ts:199-218 at effbe2151.
+// ClientInteractionSubscribeTest.ts:199-217 at effbe2151.
 func closesOnUnacknowledgedFinalStatus(t *testing.T, req interaction.SubscribeRequest) bool {
 	t.Helper()
 	s := newScripted(t)
@@ -180,7 +184,7 @@ func closesOnUnacknowledgedFinalStatus(t *testing.T, req interaction.SubscribeRe
 var onOffCluster = im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, HasEndpoint: true, HasCluster: true}
 
 // TestClientInteractionSubscribeCompactPrimingParity ports the "compact
-// priming" group (ClientInteractionSubscribeTest.ts:387-422 at effbe2151,
+// priming" group (ClientInteractionSubscribeTest.ts:387-423 at effbe2151,
 // #4943): the estimate primesCompactly (ClientInteraction.ts:82-99) makes
 // of the subscribe request, seen through whether an unacknowledged final
 // report status closes the subscription.

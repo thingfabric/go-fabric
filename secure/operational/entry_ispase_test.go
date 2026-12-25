@@ -12,11 +12,11 @@ import (
 
 // TestEntryIsPASE_SurvivesAdoptFabricIndex pins the accessor the bridge
 // reads to stamp the commissioning channel's auth mode. AddNOC adopts the
-// PASE session onto the new fabric (matter.js
-// packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:280-284), so FabricIndex stops being 0
+// PASE session onto the new fabric (matter.js `session.fabric = fabric`,
+// OperationalCredentialsServer.ts:281-284), so FabricIndex stops being 0
 // while the session stays PASE — and matter.js keys the implicit
-// Administer grant on exactly that (FabricAccessControl.ts:189-191).
+// Administer grant on exactly that (isCommissioning,
+// FabricAccessControl.ts:190-192).
 func TestEntryIsPASE_SurvivesAdoptFabricIndex(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()

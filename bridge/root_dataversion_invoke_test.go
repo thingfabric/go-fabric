@@ -46,9 +46,7 @@ func (s *counterServer) MatterDescribe() contract.ClusterDescription {
 // TestRootInvokeChangeAdvancesTheEndpointHeldVersion: a command that moves
 // an attribute of a root server without a tracker of its own —
 // TimeSynchronization's SetUTCTime is one — advances the root's
-// endpoint-held DataVersion, so the version moves with the data. Before, a
-// root server's version came from its own tracker alone, and such a server
-// reported the constant 1.
+// endpoint-held DataVersion, so the version moves with the data.
 func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

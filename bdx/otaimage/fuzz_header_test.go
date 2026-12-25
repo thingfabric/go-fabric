@@ -84,8 +84,7 @@ func hugeHeaderPrefix() []byte {
 // header and ends there is "OTA file ended unexpectedly". The reader
 // collects only the bytes that arrive, as matter.js OtaImageReader
 // #processHeader does (packages/protocol/src/ota/OtaImageReader.ts:157-189
-// at effbe2151). It never allocates the claimed size up front. FuzzReadHeader
-// found the up-front allocation.
+// at effbe2151). It never allocates the claimed size up front.
 func TestReadHeaderClaimedSizeIsNotAllocated(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)

@@ -82,7 +82,7 @@ func TestOpenTransportsRetriesATakenPair(t *testing.T) {
 }
 
 // TestOpenTransportsGivesUpOnATakenPair: the retries are bounded by
-// maxPortAssignmentRetries, a configured port is not retried, and an
+// maxPortAssignmentRetries, and an
 // error that is not "taken" is returned at once — each wrapped, so the
 // cause stays visible.
 func TestOpenTransportsGivesUpOnATakenPair(t *testing.T) {

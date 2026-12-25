@@ -46,8 +46,9 @@ func wantStoreFailure(t *testing.T, what string, err error) {
 }
 
 // Every AccessControl write whose store fails answers FAILURE, whatever
-// the store's error carries (chip access-control-cluster.cpp:376-401 at
-// 043d5633).
+// the store's error carries. chip maps INVALID_ARGUMENT, NOT_FOUND and
+// NO_MEMORY on this write and returns every other error unchanged
+// (access-control-cluster.cpp:376-401 at 043d5633).
 func TestACLStoreHostStatusIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})

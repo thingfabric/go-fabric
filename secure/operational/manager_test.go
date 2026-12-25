@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2025 Project CHIP Authors, Apache-2.0.
 
 package operational_test
 
@@ -576,29 +576,16 @@ func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 	}
 }
 
-// TestManager_AllocateID_WrapAround verifies that allocateIDLocked wraps
-// nextID back to 1 after it exceeds 0xFFFE, and that the wrapped-around
-// slot is still allocatable when it is free.
+// TestManager_AllocateID_WrapAround: ten AllocateStake / ReleaseStake
+// cycles on a fresh manager each hand out an id other than 0. The wrap of
+// nextID past 0xFFFE is not reached here; TestAllocateIDLocked_WrapAround
+// (internal_test.go) holds it.
 func TestManager_AllocateID_WrapAround(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
 
-	// Force nextID to 0xFFFE so the next allocation returns that value
-	// and then wraps nextID back to 1 on the following call.
-	// We do this by allocating 0xFFFD IDs to push the internal cursor
-	// close to the top. However, that would take a long time. Instead
-	// we fill the map with entries 1..0xFFFD, leaving 0xFFFE free.
-	// AllocateStake must find 0xFFFE, increment to 0xFFFF, detect > maxID,
-	// and wrap back to 1.
-	//
-	// We use a direct approach: open enough sessions to span the wrap
-	// by calling AllocateStake until we observe the counter wraparound.
-	// Each AllocateStake bumps nextID; releasing them keeps Active() low.
-	// We just need to do two consecutive allocations where the second
-	// wraps. But filling 0xFFFD sessions is too slow.
-	//
-	// Simpler: just verify that two AllocateStake + ReleaseStake cycles work
-	// across a fresh manager. The wrap logic is tested implicitly.
+	// Reaching the wrap from outside the package would take 0xFFFD
+	// allocations, so this test only runs a few cycles.
 	for range 10 {
 		stake, err := m.AllocateStake()
 		if err != nil {
@@ -611,11 +598,10 @@ func TestManager_AllocateID_WrapAround(t *testing.T) {
 	}
 }
 
-// TestManager_OpenFromPase_ChannelNewError verifies the
-// "operational: build PASE session" error path is reachable.
-// Because hkdf.Key always produces the right length output,
-// channel.New cannot fail from OpenFromPase either. We verify
-// the happy path still works after calling OpenFromPase multiple times.
+// TestManager_OpenFromPase_MultipleSessionsActive: five PASE sessions
+// opened one after another each get a 16-byte attestation challenge and
+// all stay active. OpenFromPase's "build PASE session" error is not
+// reached: the derived keys always have the length channel.New asks for.
 func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -686,10 +672,10 @@ func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 	_ = stake.ID
 }
 
-// TestManager_OpenFromSigmaWithID_HonoursPeerCap verifies that
-// openStaked applies the same per-peer cap as OpenFromSigma:
-// previous sessions of the peer survive, and the one beyond
-// MaxSessionsPerPeer evicts the least recently active.
+// TestManager_OpenFromSigmaWithID_HonoursPeerCap verifies that a session
+// established under a staked id (OpenEstablishing, CompleteEstablishment)
+// meets the per-peer cap: previous sessions of the peer survive, and the
+// one beyond MaxSessionsPerPeer evicts the least recently active.
 func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -738,8 +724,8 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 
 // TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath verifies that the
 // observer registered via OnSessionClose fires exactly once per evicted session
-// for all five eviction paths: Close, ClosePeerLostBefore, CloseFabric,
-// OpenFromSigma (per-peer cap), and openStaked (per-peer cap).
+// for all five eviction paths: Close, ClosePeerLostBefore, CloseFabric, and
+// the per-peer cap twice (through openSigmaFresh and through openStaked).
 // The hook is dispatched outside the manager lock, so the collector uses a
 // mutex to stay race-clean under go test -race.
 func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
@@ -851,7 +837,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 	})
 
-	// --- Path 4: OpenFromSigma stale-eviction ---
+	// --- Path 4: per-peer cap through openSigmaFresh ---
 	t.Run("OpenFromSigma_PeerCap", func(t *testing.T) {
 		t.Parallel()
 		m := operational.NewManager()
@@ -957,8 +943,9 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 // the one whose local session ID equals exceptSessionID, while leaving
 // sessions on other fabrics untouched. This is the UpdateNOC correctness
 // invariant: the invoking session must survive so its NOCResponse reaches
-// the wire before the commissioner re-CASEs. Mirrors chip
-// FabricTable::AbortAllOtherCommunicationOnFabric.
+// the wire before the commissioner re-CASEs. Mirrors connectedhomeip's
+// ExchangeContext::AbortAllOtherCommunicationOnFabric
+// (src/messaging/ExchangeContext.cpp:654-671), which UpdateNOC calls.
 func TestManager_CloseFabricExcept_PreservesExceptSession(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -1091,8 +1078,8 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 }
 
 // TestEntry_FabricIndex_RaceAgainstAdopt exercises a fabric-resolver
-// closure (the shape used to wire [interfaces.OperationalSessionLookup]
-// in the daemon) reading Entry.FabricIndex concurrently with
+// closure (the shape [bridge.OperationalSessionLookup] reads a session's
+// fabric in) reading Entry.FabricIndex concurrently with
 // AdoptFabricIndex rewriting it on the same entry — the sequence a
 // live commissioning flow hits when CommissioningComplete arrives on
 // the PASE session right as another goroutine resolves the fabric for
@@ -1126,8 +1113,8 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 	wg.Wait()
 }
 
-// TestOpenFromSigmaWithID_StampsAttestationChallenge verifies that
-// openStaked populates Entry.AttestationChallenge from
+// TestOpenFromSigmaWithID_StampsAttestationChallenge verifies that a
+// CASE session's Entry.AttestationChallenge comes from
 // keys.AttestationChallenge, matching the pattern in OpenFromPase.
 //
 // Mirrors matter.js packages/protocol/src/session/NodeSession.ts:98 at
@@ -1180,8 +1167,8 @@ func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 // the caller (pre-allocated via AllocateStake), and that the inbound
 // session lookup resolves it correctly.
 //
-// This is the key invariant behind the second-fabric commissioning
-// window fix: the bridge embeds the pre-allocated id in
+// This is the invariant a commissioning on a node that already holds
+// sessions rests on: the bridge embeds the pre-allocated id in
 // PBKDFParamResponse as ResponderSessionID, and the commissioner
 // echoes it back as Header.SessionID on every post-PASE IM datagram.
 // If OpenFromPase stored the session under a different id the
@@ -1256,16 +1243,16 @@ func TestOpenFromPaseWithID_EmptySecretRejects(t *testing.T) {
 	}
 }
 
-// TestOpenFromPaseWithID_SessionID_MatchesPBKDFResponderID is the
-// integration-level regression test: it simulates the full flow where
-// a PASE adapter pre-allocates an id, embeds it in PBKDFParamResponse
-// as ResponderSessionID, completes Pake3, and the session is stored
-// under that same id so a lookup with the id from the response succeeds.
+// TestOpenFromPaseWithID_SecondSessionNotColliding runs the flow in
+// which a PASE adapter pre-allocates an id, embeds it in
+// PBKDFParamResponse as ResponderSessionID, completes Pake3, and the
+// session is stored under that same id, twice: both sessions are
+// reachable under their own ids.
 //
-// Prior to the fix buildPaseAdapterFromCreds used a hard-coded id=1;
-// once session 1 was occupied by a previous commissioning, subsequent
-// PASE sessions would be stored under a different id and the lookup
-// would find the wrong (or missing) session.
+// The test would catch an adapter that answers with a fixed id: once that
+// id is occupied by a previous commissioning, the next PASE session would
+// be stored under another id and the lookup would find the wrong (or no)
+// session.
 func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -1313,14 +1300,14 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 // AllocateStake has merely reserved reads as a miss.
 //
 // The reservation is a placeholder Entry with no Session under it, kept only
-// so two concurrent allocators cannot hand the same id out twice. Get used to
-// return it with a nil error, and every caller reaches straight through the
+// so two concurrent allocators cannot hand the same id out twice. Every
+// caller of Get reaches straight through the
 // entry for the Session: the receive path decrypts on it, the privacy path
-// locks its mutex, the subscription path reads its peer id. A commissioner
+// locks its mutex, the subscription path reads its peer id. Were Get to
+// return the placeholder, a commissioner
 // that echoes the responderSessionID it read out of Sigma2 back in an ordinary
-// secure datagram — instead of Sigma3 — therefore hit a nil-receiver
-// dereference, which the listener's per-datagram recover swallowed without a
-// log line.
+// secure datagram — instead of Sigma3 — would cause a nil-receiver
+// dereference.
 func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()

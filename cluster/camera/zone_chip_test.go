@@ -3,15 +3,20 @@
 
 // ZoneManagement: a port of connectedhomeip
 // src/app/clusters/zone-management-server/tests/TestZoneManagementCluster.cpp,
-// by meaning — kept for the cases matter.js's ZoneManagementServerTest.ts at
-// effbe2151 has no counterpart for (zone_parity_matterjs_test.go ports that
-// file; its polygon table contains TestZonePolygon.cpp's and replaces it).
+// by meaning, beside zone_parity_matterjs_test.go, the port of matter.js's
+// ZoneManagementServerTest.ts, whose polygon table contains the polygons of
+// TestZonePolygon.cpp's TestValidZones and TestSelfIntersectingZones.
 // chip's ClusterTester reads, writes and invokes the cluster directly; here
 // the server's MatterRead, MatterWrite and MatterInvoke do, the MockDelegate
 // is mockZones, chip's attribute storage is the host's (the change
-// notification and ZonesConfig).
-// TestZoneManagementClusterBackwardsCompatibility.cpp tests chip's own
-// storage migration and is left out.
+// notification and ZonesConfig). Not in this file: the RemoteZones cases —
+// matter.js's model has no such feature —, the Privacy zone's trigger and
+// the Focus zone without FOCUSZONES, which zone_rules_test.go holds, and
+// UpdateTriggeredMotionZoneToPrivacyRejectedWithInvalidInState
+// (TestZoneManagementCluster.cpp:658-713), a check matter.js's
+// updateTwoDCartesianZone (ZoneManagementServer.ts:109-121) does not make.
+// TestZoneManagementClusterBackwardsCompatibility.cpp tests the setters of
+// chip's older ZoneMgmtServer class and is left out.
 package camera_test
 
 import (
@@ -36,10 +41,9 @@ const (
 
 var zoneTwoDMax = zmdef.TwoDCartesianVertexStruct{X: 640, Y: 480}
 
-// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-169):
+// mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-168):
 // the calls counted, the zone IDs the server assigned kept (chip's delegate
-// assigned them, from 1; the server does since pin lift b25ed960), the
-// triggers kept.
+// assigns them, from 1; here the server does), the triggers kept.
 type mockZones struct {
 	mu                         sync.Mutex
 	ids                        []uint16
@@ -250,7 +254,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		z, m := newChipZones(t, twoDUser)
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
 		wantCode(t, "create", st, contract.StatusSuccess)
-		// chip's delegate answered 1; the server assigns 0 to the first
+		// chip's delegate answers 1; the server assigns 0 to the first
 		// zone (ZoneManagementServer.ts:243-250 at effbe2151).
 		if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); r.ZoneId != 0 || m.created != 1 || !slices.Equal(m.ids, []uint16{0}) {
 			t.Fatalf("response %+v, created %d", resp, m.created)

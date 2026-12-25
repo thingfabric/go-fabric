@@ -8,7 +8,7 @@
 // host methods of the Datastore. trackingSync, for TrackingDelegate
 // (TestJointFabricDatastore.cpp:229-482), answers each sync at once and
 // records the last one of each kind; a NodeList change subscription stands for
-// DummyListener (TestJointFabricDatastore.cpp:151-159). Where chip checks who
+// DummyListener (TestJointFabricDatastore.cpp:151-158). Where chip checks who
 // owns a span (TestJointFabricDatastore.cpp:541, :683, :725), the check here
 // is that the datastore keeps its own copy of what it was given. The cases of
 // a completion that arrives late (TestJointFabricDatastore.cpp:1123-1324) run
@@ -194,7 +194,8 @@ func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
 	return d
 }
 
-// nodeListChanges counts NodeList change reports — DummyListener (TestJointFabricDatastore.cpp:151-159).
+// nodeListChanges counts NodeList change reports — DummyListener
+// (TestJointFabricDatastore.cpp:151-158).
 func nodeListChanges(d *Datastore) (count func() int, unsubscribe func()) {
 	var mu sync.Mutex
 	n := 0

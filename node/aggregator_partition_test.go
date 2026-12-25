@@ -46,9 +46,10 @@ func seedPartitions(t *testing.T, path string) (idA, idB datatype.EndpointNumber
 // TestPartitionsKeepTheirStoredNumbers: of two partitions after a
 // restart, each hands its stored numbers back to the keys that return,
 // whenever they return — nothing is collected because a key was absent
-// from an assembly (matter.js keeps every stored number,
-// packages/node/src/storage/server/ServerEndpointStores.ts:33-45 at
-// effbe2151). It replaces #229's completeness test with v0.13.0.
+// from an assembly (matter.js keeps every stored number: load enters each
+// into #holders,
+// packages/node/src/storage/server/ServerEndpointStores.ts:47-60 at
+// effbe2151).
 func TestPartitionsKeepTheirStoredNumbers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -191,8 +192,8 @@ func startedAggNode(t *testing.T) *node.Node {
 	return n
 }
 
-// TestBatchReassemblesOnce is #231: 300 adds in one batch are one
-// reassembly.
+// TestBatchReassemblesOnce: 300 adds in one batch are one reassembly
+// (#231).
 func TestBatchReassemblesOnce(t *testing.T) {
 	t.Parallel()
 	n := startedAggNode(t)

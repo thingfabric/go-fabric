@@ -28,10 +28,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
-// ExchangeProvider.ts:123-165) names no peer address for a session without
-// a fabric, reports reachable, and the maximum response time of the session; an
-// exchange on a closed session fails.
+// TestSessionProvider: the session-bound provider
+// (DedicatedChannelExchangeProvider, ExchangeProvider.ts:123-165) reports
+// reachable and the maximum response time of the session; an exchange on a
+// closed session fails. A session without a fabric has no peer address here;
+// matter.js gives it one with FabricIndex.NO_FABRIC (peerAddress,
+// NodeSession.ts:509-514).
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -162,7 +164,7 @@ func TestPeerProvider(t *testing.T) {
 // configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
-// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).
+// (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-620).
 func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	t.Parallel()
 	m, err := exchange.NewManager(&fakeConn{ch: make(chan []byte, 16)}, exchange.Config{

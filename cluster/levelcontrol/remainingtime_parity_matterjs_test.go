@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/RemainingTimeTest.ts
-// at effbe2151: the cases the register listed as missing — RemainingTime
-// part-way through a managed transition and after it completed, and with an
-// application-supplied initial RemainingTime of 0. The two stop cases are
-// ported in cluster/transition (TestCancelReportsZero).
+// at effbe2151: RemainingTime part-way through a managed transition and
+// after it completed, and with an application-supplied initial
+// RemainingTime of 0. The two cases of a stop without an application-stated
+// time are ported in cluster/transition (TestCancelReportsZero).
 //
 // The cases run on a MockServerNode in matter.js; the port runs them on a
 // fabrictest device (parity_matterjs_helpers_test.go). The Go LevelControl
@@ -14,8 +14,9 @@
 // reads 0 (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
 // The application-supplied 0 of "reports the time left in a transition" is
 // therefore the engine's own starting value; the two cases whose
-// precondition is a remaining time the application states are the
-// register's missing cases.
+// precondition is a remaining time the application states ("reads zero
+// after a stop, although the application stated a remaining time" and "…a
+// later end time", level-control/RemainingTimeTest.ts:140-195) are not ported.
 package levelcontrol_test
 
 import (

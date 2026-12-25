@@ -76,8 +76,7 @@ func lmConcreteInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) Comman
 
 // TestInvokeLargeMessageGate is the gate table: a Large Message command over
 // UDP, BLE (both stated as no large messages) and TCP, on a concrete and on
-// a wildcard path; a command without the quality is never refused; a
-// session that stated nothing is not gated (the caller's check).
+// a wildcard path; a command without the quality is never refused.
 func TestInvokeLargeMessageGate(t *testing.T) {
 	t.Parallel()
 	if !schema.CommandLargeMessage(lmProviderCluster, datatype.CommandID(lmProvideOffer)) {
@@ -90,7 +89,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 	sessions := []struct {
 		name  string
 		ctx   context.Context
-		large bool // the session carries large messages (or stated nothing)
+		large bool // the session carries large messages
 	}{
 		{"udp", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.LargeMessage = false; return s }()), false},
 		{"ble", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.LargeMessage = false; return s }()), false},
@@ -147,8 +146,8 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 // and the command's privilege (UnsupportedAccess), before the timed quality
 // (NeedsTimedInteraction) — CommandInvokeResponse.ts:263-295 at effbe2151.
 // The fabric-scope check sits between the gate and the timed one there
-// (:287-290); no command of the snapshot is both Large Message and
-// fabric-scoped, so that pair is not observable and not tested.
+// (:287-290); its place is not tested here: every session of this test has a
+// fabric.
 func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	t.Parallel()
 	udp := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})

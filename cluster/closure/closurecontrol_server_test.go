@@ -335,9 +335,8 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 // Whether the drive is MOVING is a separate attribute with a separate source:
 // the model's own motion signal, delivered through SetMainState.
 //
-// This used to assert that a null position implied Moving, which made a stuck
-// or unreferenced door report as perpetually in motion to Apple and Google
-// Home, with nothing able to correct it.
+// A server that derived Moving from a null position would report a stuck
+// or unreferenced door as perpetually in motion.
 func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	t.Parallel()
 	s := mustServer(closure.NewControl(closure.ControlConfig{}))
@@ -425,8 +424,10 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 			t.Errorf("attribute 0x%04X accepted a write; every ClosureControl attribute is R V", id)
 			continue
 		}
-		// UNSUPPORTED_WRITE, not FAILURE: TC-ACE-2.2's write-access
-		// checker accepts nothing else for a read-only attribute.
+		// UNSUPPORTED_WRITE, not FAILURE: connectedhomeip's TC-ACE-2.2
+		// takes only UnsupportedWrite or UnsupportedAccess for a write to
+		// a read-only attribute (`Status.UnsupportedWrite`,
+		// TC_AccessChecker.py:460).
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedWrite {
 			t.Errorf("attribute 0x%04X write refused with %v, want UNSUPPORTED_WRITE", id, err)
 		}
@@ -436,9 +437,8 @@ func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 // TestClosureControlMoveToAcceptsTheBridgeTagMap pins the path a real
 // controller's MoveTo takes: the bridge decodes the payload through the
 // generated definition and hands the server the generated request
-// ([invokeWire]); a server refusing it would answer every MoveTo from
-// chip-tool or Apple Home with Failure while its own struct-driven tests
-// stay green.
+// ([invokeWire]); a server refusing it would answer every controller's
+// MoveTo with Failure while its own struct-driven tests stay green.
 func TestClosureControlMoveToAcceptsTheBridgeTagMap(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

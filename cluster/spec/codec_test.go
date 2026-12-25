@@ -279,7 +279,7 @@ func TestReadContainerRefusesATaggedArrayElement(t *testing.T) {
 		}
 	}
 	// An array of anonymous elements, and a structure's tagged members,
-	// are read as before.
+	// are read.
 	dec := tlv.NewDecoder([]byte{0x15, 0x36, 0x01, 0x04, 0x05, 0x18, 0x24, 0x03, 0x07, 0x18})
 	open, _ := dec.Next()
 	if _, err := spec.ReadContainer(dec, open); err != nil {

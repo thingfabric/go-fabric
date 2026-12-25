@@ -40,11 +40,11 @@ import (
 //
 // The node's own lists: LocalizationConfiguration's is Config.Locales,
 // the first of them its start value (node/root.go buildRootOptional);
-// UnitLocalization and TimeFormatLocalization take no list from the
-// node's configuration — [Celsius, Fahrenheit] and [Gregorian]. A stored
-// value outside those two lists cannot come from a controller's write on
-// this node, so the cases put it into the store directly, as a run with
-// another list would have left it.
+// UnitLocalization takes no list from the node's configuration
+// ([Celsius, Fahrenheit]), and the TimeFormatLocalization case runs without
+// Config.TimeFormat ([Gregorian]). A stored value outside those two lists
+// cannot come from a controller's write on this node, so the cases put it
+// into the store directly, as a run with another list would have left it.
 
 // settingsRecorder is a settings port that records every key set.
 type settingsRecorder struct {
@@ -155,7 +155,8 @@ func localizationRun(t *testing.T, st store.Port, eps *epmem.Store, locales []st
 // "LocalizationConfigurationServer"
 // (packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts
 // :152-169, :171-186 at effbe2151). matter.js's detected locale is en-US
-// (EnglishServer :16-21); the node has no detection, its start value is
+// (EnglishServer, LocalizationConfigurationServerTest.ts:16-21); the node
+// has no detection, its start value is
 // the first of Config.Locales, which is en-US in the first case and the
 // list's first in the second, where matter.js takes the first because the
 // detected one is not listed (LocalizationConfigurationServer.ts:27-28,
@@ -247,8 +248,9 @@ func TestUnitLocalizationStoredParityMatterJS(t *testing.T) {
 // Buddhist is put into the store under the calendar's key: the slot of
 // the first run's HourFormat write with the attribute id
 // ActiveCalendarType, in nonVolatileKey's form ("%s.%04x",
-// node/nonvolatile.go). :262-279, the list's first when neither the
-// stored nor the detected calendar is listed, is
+// node/nonvolatile.go). The next case, "falls back to the first supported
+// calendar when the stored and the detected calendar are not listed"
+// (TimeFormatLocalizationServerTest.ts:262-279), is
 // TestTimeFormatConfigStoredParityMatterJS (node/time_format_config_test.go).
 func TestTimeFormatLocalizationStoredParityMatterJS(t *testing.T) {
 	t.Parallel()

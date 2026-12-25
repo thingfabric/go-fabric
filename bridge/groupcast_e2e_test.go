@@ -266,7 +266,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 // twice at once, as a controller that sends on two interfaces does (chip
 // SessionManager under CHIP_SYSTEM_CONFIG_MULTICAST_HOMING). The second copy
 // is a replay — MessageReplay, as matter.js and chip report it — and it is
-// reported after the first copy's Success, never before: TC-ACE-1.6 reads the
+// reported after the first copy's Success, never before: connectedhomeip's TC-ACE-1.6 reads the
 // events in that order (steps 20a, 20g).
 func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 	t.Parallel()

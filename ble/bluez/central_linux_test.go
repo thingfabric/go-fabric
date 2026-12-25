@@ -126,8 +126,8 @@ func TestScanFilterAndDiscovery(t *testing.T) {
 	}
 	filter, _ := b.lastArgs(ifaceAdapter + ".SetDiscoveryFilter")[0].(map[string]dbus.Variant)
 	// No UUIDs: the kernel's service discovery would drop a Matter
-	// advertisement, which has no UUID field (src/platform/Linux/bluez/
-	// ChipDeviceScanner.cpp:227-236).
+	// advertisement, which has no UUID field
+	// (src/platform/Linux/bluez/ChipDeviceScanner.cpp:227-236).
 	if _, has := filter["UUIDs"]; has ||
 		filter["Transport"].Value() != "le" || filter["DuplicateData"].Value() != true || len(filter) != 2 {
 		t.Fatalf("discovery filter %v", filter)
@@ -614,7 +614,7 @@ func TestDevicePathAndAddress(t *testing.T) {
 }
 
 // TestCloseWaitsForTheSignalLoop pins the central as the owner of its
-// signal loop (ADR 0026 P5): Close returns after the loop did, a second
+// signal loop (ADR 0026 principle 5): Close returns after the loop did, a second
 // Close too.
 func TestCloseWaitsForTheSignalLoop(t *testing.T) {
 	c, err := newCentral(t.Context(), newFakeBus(), testAdapter)

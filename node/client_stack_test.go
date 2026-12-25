@@ -98,9 +98,9 @@ func (cp *clientPair) awaitResponderRecord(t *testing.T) {
 }
 
 // TestClientStackStatesTheNodesSessionParameters: a CASE the node opens
-// from its client stack states the node's own MRP intervals,
-// MaxPathsPerInvoke and TCP roles — the ones its responder states — as
-// the peer reads them from Sigma1.
+// from its client stack states the node's own MRP intervals and its TCP
+// client role, as the peer reads them from Sigma1; the peer's resumption
+// record keeps the intervals.
 func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 	site := tcpSite(t)
 	cp := newClientPair(t, site, func(cfg *node.Config) {
@@ -152,8 +152,7 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 
 // TestClientStackLargeMessageOverTCP: with the TCP client role a
 // connection that requires TCP — every Large Message invoke — is
-// established over TCP; without it the attempt fails at once
-// (ClientNodeTcpTest.ts by meaning; peer.ErrNoTCP).
+// established over TCP; without it the attempt fails.
 func TestClientStackLargeMessageOverTCP(t *testing.T) {
 	tcp := route.TransportTCP
 	t.Run("client role", func(t *testing.T) {

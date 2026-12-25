@@ -11,9 +11,15 @@ package discovery_test
 // scans until the discovery stops (FixedScanner), one that fails on demand
 // (FailingScanner) and a race whose attempts the test supplies
 // (TestDiscovery). The attempts block on channels instead of MockTime; the
-// discovery's timeout and stagger run on a fake clock. DiscoveryCancelTest.ts
-// re-read at effbe2151 (#5049): the cases "after the result" (:276-416) —
-// two renamed, two added — are its cases there.
+// discovery's timeout and stagger run on a fake clock. The cases "with a
+// real device" are in cancel_device_parity_matterjs_test.go. Not ported:
+// "rejects with the cancel reason when the node fails to start after the
+// cancel" and "reports settled when first read after the discovery …" of
+// DiscoveryCancelTest.ts, "reports the error of a known node that could not
+// be refreshed" and "reports the error a subclass throws for the found
+// node" of DiscoveryErrorTest.ts, "names every identifier the caller
+// states" and the describe "discovery transport reporting" of
+// DiscoveryTransportsTest.ts.
 
 import (
 	"context"
@@ -31,7 +37,7 @@ import (
 )
 
 // fixedTransport is FixedScanner wrapped in FailingScanner
-// (discovery-helpers.ts:28-96).
+// (discovery-helpers.ts:32-101).
 type fixedTransport struct {
 	kind        discovery.TransportKind
 	devices     []discovery.Device
@@ -115,8 +121,8 @@ func race(ctx context.Context, clk *clocktest.Fake, opts discovery.SessionOption
 
 func newClock() *clocktest.Fake { return clocktest.New(time.Unix(1_000_000, 0)) }
 
-// outcome waits for the session's outcome, advancing the fake clock by
-// step meanwhile so timeouts and staggers pass.
+// outcome waits for the session's outcome, advancing the fake clock
+// meanwhile so timeouts and staggers pass.
 func outcome[T any](t *testing.T, s *discovery.Session[T], clk *clocktest.Fake) (T, error) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -134,8 +140,8 @@ func outcome[T any](t *testing.T, s *discovery.Session[T], clk *clocktest.Fake) 
 	}
 }
 
-// winner is DiscoveryCancelTest.ts:62-69: wins at once, runs afterWin, then commissions until
-// commissioned is closed (nil: at once).
+// winner is DiscoveryCancelTest.ts:62-69 without its two waits: it wins, runs
+// afterWin, then commissions until commissioned is closed (nil: at once).
 func winner(afterWin func(), commissioned <-chan struct{}) func(context.Context, func() bool, int) error {
 	return func(_ context.Context, win func() bool, _ int) error {
 		if !win() {
@@ -847,8 +853,7 @@ func TestParallelPaseRaceParity(t *testing.T) {
 			clk := newClock()
 			r := race(context.Background(), clk, discovery.SessionOptions{Timeout: 30 * time.Second}, untilAborted, newFixed(deviceA, deviceB, deviceC))
 			// waitStarted settles the bubble: the race has started what it
-			// starts before the fake clock moves (a 10 ms wall-clock window judged
-			// "not yet the second").
+			// starts before the fake clock moves.
 			waitStarted := func(n int32) {
 				t.Helper()
 				synctest.Wait()
@@ -909,8 +914,10 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	t.Run("reports each device found and lists them when a timeout bounds the search", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// By meaning of ContinuousDiscoveryTest.ts:65-85: two concurrent
-			// discoveries each report the device once.
+			// By meaning of "creates one node for a device that concurrent
+			// discoveries report while it is constructed"
+			// (ContinuousDiscoveryTest.ts:70-90): two concurrent discoveries
+			// each list the device once.
 			clk := newClock()
 			var seen atomic.Int32
 			opts := discovery.SessionOptions{Timeout: 5 * time.Second, Clock: clk}
@@ -943,8 +950,8 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 
 // TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at effbe2151)
 // — the race's winner is the attempt's result, and a race without a
-// device reports one of the discovery outcomes, ErrDiscovery's kinds
-// (DiscoveryError.ts:13-29).
+// device reports ErrDeviceNotDiscovered, a kind of ErrDiscovery
+// (DeviceNotDiscoveredError, DiscoveryError.ts:13-18).
 func TestPASERaceParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -1029,10 +1036,7 @@ func (l *syncLog) count() int {
 
 // TestSessionReleasesTheCallerBeforeTheOutcome pins that a discovery
 // stops listening to its caller's context before its outcome is visible:
-// a cancel after Wait returned reaches nothing of the session and logs
-// nothing (the hook was released only after done closed, and a cancel in
-// between logged "interruption_ignored" into a caller that had moved on,
-// a DATA RACE in the reference controller's test).
+// a cancel after Wait returned makes the session log nothing.
 func TestSessionReleasesTheCallerBeforeTheOutcome(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

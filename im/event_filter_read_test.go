@@ -51,7 +51,10 @@ func buildReadRequestWithEventFilters(t *testing.T, filters []EventMinimumNumber
 // UnmarshalReadRequestTLV's EventFilters path with a single filter that
 // carries a NodeID.
 //
-// Mirrors chip src/app/ReadHandler.cpp ProcessEventFilters.
+// The two fields are nodeId and eventMin of matter.js
+// packages/types/src/protocol/types/TlvEventFilter.ts:16-17 at effbe2151;
+// connectedhomeip's ReadHandler::ProcessEventFilters
+// (src/app/ReadHandler.cpp:591-610 at 043d5633) reads EventMin alone.
 func TestReadEventFilterArray_SingleFilter(t *testing.T) {
 	t.Parallel()
 	want := EventMinimumNumber{
@@ -139,9 +142,9 @@ func TestReadEventFilterArray_MultipleFilters(t *testing.T) {
 var eventFilterWireFixture = []byte{0x15, 0x36, 0x02, 0x15, 0x24, 0x01, 0x28, 0x18, 0x18, 0x28, 0x03, 0x18}
 
 // TestReadEventFilterArray_DecodesPeerWireLayout decodes the literal
-// fixture above. Before the tag numbers were corrected, EventMin (real
-// context tag 1) landed in NodeID and EventMin stayed 0, so every
-// filtered read replayed the whole event buffer.
+// fixture above. With the two tag numbers swapped, EventMin (context tag 1)
+// would land in NodeID and stay 0, and a filtered read would answer the
+// whole event buffer.
 func TestReadEventFilterArray_DecodesPeerWireLayout(t *testing.T) {
 	t.Parallel()
 	req, err := UnmarshalReadRequestTLV(tlv.NewDecoder(eventFilterWireFixture))
@@ -271,22 +274,21 @@ func TestEventFiltersOfAnotherTypeRefuseTheRequest(t *testing.T) {
 // TestReadEventFilterArray_WrongTypeElementRefusesTheRequest: an
 // EventFilters element that is not a structure — here a nested Array
 // ahead of a well-formed EventFilterIB, and a scalar — refuses the
-// request, as matter.js and connectedhomeip do ([errFilterElement]). It
-// used to be skipped.
+// request, as matter.js and connectedhomeip do ([errFilterElement]).
 func TestReadEventFilterArray_WrongTypeElementRefusesTheRequest(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartArray(tlv.ContextTag(tagReadReqEventFilters))
-	// Unknown/forward-compat container element: a nested Array with
-	// content the receiver has no schema for.
+	// An element of another type: a nested Array where an EventFilterIB
+	// structure belongs.
 	enc.StartArray(tlv.AnonymousTag())
 	enc.PutUint(tlv.AnonymousTag(), 1)
 	enc.PutUint(tlv.AnonymousTag(), 2)
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer nested array: %v", err)
 	}
-	// A well-formed EventFilterIB right after the unknown element.
+	// A well-formed EventFilterIB right after it.
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(1), 40) // EventMin
 	if err := enc.EndContainer(); err != nil {

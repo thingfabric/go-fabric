@@ -59,8 +59,9 @@ func TestParityMatterJS_ApplianceServers(t *testing.T) {
 }
 
 // TestParityMatterJS_ApplianceSnapshot pins the snapshot facts the servers
-// rest on: the constraints chip's rules sit beside, the command fields and
-// their defaults, and the device types that carry each cluster.
+// rest on: the constraints chip's rules sit beside, the conformance and
+// response of the two microwave commands, the default of the CookTime
+// field, and the device types that carry each cluster.
 func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, mwo.ClusterID)

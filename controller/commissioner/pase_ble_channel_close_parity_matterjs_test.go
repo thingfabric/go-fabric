@@ -37,7 +37,7 @@ import (
 var errBLEGone = fmt.Errorf("test: BLE channel closed: %w", btp.ErrDisconnected)
 
 // losingChannel is a BLE link that is gone with the first message sent on it
-// (SilentBleChannel, PaseBleChannelCloseTest.ts:31-61).
+// (SilentBleChannel, PaseBleChannelCloseTest.ts:35-62).
 type losingChannel struct {
 	mgr       *exchange.Manager
 	closed    chan struct{}

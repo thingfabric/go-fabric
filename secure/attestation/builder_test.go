@@ -141,8 +141,8 @@ func extractVIDPID(t *testing.T, names []pkix.AttributeTypeAndValue) (vid, pid s
 // the PAI carries the operator's VID, and its issuer is the VID-less CSA
 // test PAA (matter.js AttestationCertificateManager.ts:37-44, :113-146), so
 // the PAA-VID-vs-PAI-VID comparison (DeviceAttestationValidator.ts:468-475,
-// both at effbe2151) has nothing to mismatch. Rooted at the FFF1 PAA, every
-// vendor_id other than 0xFFF1 failed attestation.
+// both at effbe2151) has nothing to mismatch. Rooted at the FFF1 PAA, a
+// chain for any vendor_id other than 0xFFF1 would fail that comparison.
 func TestBuildTestChain_VendorIDOtherThanFFF1IsRootedAtTheVIDLessPAA(t *testing.T) {
 	t.Parallel()
 	chain, err := BuildTestChain(0x1234, 0x8001)

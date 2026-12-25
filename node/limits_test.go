@@ -22,9 +22,9 @@ import (
 
 const clusterGroupKeyManagement datatype.ClusterID = 0x003F
 
-// TestLimitsAttributes: every capacity field of node.Limits is the root
-// attribute of its name — the configured value when set, the default (the
-// constant the node had before the field) when zero, one table over the
+// TestLimitsAttributes: each access control and group capacity of
+// node.Limits is the root attribute of its name — the configured value when
+// set, cluster/core's default constant when zero, one table over the
 // fields.
 func TestLimitsAttributes(t *testing.T) {
 	t.Parallel()

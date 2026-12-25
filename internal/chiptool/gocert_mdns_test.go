@@ -45,7 +45,7 @@ const (
 	// and the answers to them. matter.js spaces probes PROBE_INTERVAL 2 s
 	// apart and waits ANSWER_GRACE 1 s for each (mdns-probe.ts:33, :40);
 	// a Go probe also resolves SRV and AAAA before it reports an instance,
-	// so it takes the 3 s browse the Go TH used before.
+	// so it gets 3 s.
 	mdnsProbeWindow = 3 * time.Second
 	// mdnsSilentProbes is SILENT_PROBES (mdns-probe.ts:43): so many probes in
 	// a row without an answer mean gone.
@@ -158,7 +158,7 @@ func (th *goTH) commissionablePresent(discriminator uint16, port int, instances 
 }
 
 // commissionableAbsent waits up to d for the daemon on port to stop answering
-// for the discriminator within d: mdnsSilentProbes probes in a row without its
+// for the discriminator: mdnsSilentProbes probes in a row without its
 // record, after the presence check whose control it takes. The record's name
 // does not matter (matter.js at effbe2151, mdns-check.ts:128-133): any record
 // of the daemon for the discriminator is an answer.

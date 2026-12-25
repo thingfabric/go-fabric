@@ -23,14 +23,17 @@ import (
 // one (a controller's write, [specserver.Elements.ValidateWrite]) and a client
 // peer one, which the Go client path does not validate at all. A refusal
 // matter.js raises as ConformanceError, ConstraintError, DatatypeError or
-// IntegerRangeError is CONSTRAINT_ERROR here, as on the wire; an
-// attribute the conformance does not allow is not served and answers
+// IntegerRangeError is CONSTRAINT_ERROR here. It is matter.js's status too,
+// except where the type is wrong: DatatypeError answers
+// InvalidDataType unless the thrower names another status (ValidateError,
+// packages/protocol/src/action/errors.ts:55-72). An attribute the
+// conformance does not allow is not served and answers
 // UNSUPPORTED_ATTRIBUTE.
 
 // bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254
-// at effbe2151, bitmapCluster: a map16 Modes whose bits are gated on the
-// feature LT (Latching, bit 0) by every conformance form the bitmap
-// validator meets.
+// at effbe2151, bitmapCluster: a map16 Modes whose bits state one
+// conformance form each, those with a gate on the feature LT (Latching,
+// bit 0).
 func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	t.Helper()
 	member := func(name string, bit, width uint, conformance string) spec.BitmapMember {
@@ -295,7 +298,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 			t.Errorf("err = %v, want UNSUPPORTED_ATTRIBUTE", err)
 		}
 	})
-	t.Run("still validates datatype when a forwarded conformance failure would otherwise skip it", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:680-682
+	t.Run("still validates datatype when a forwarded conformance failure would otherwise skip it", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:680-684
 		t.Parallel()
 		if _, err := ints.ValidateWrite(2, "nope", nil); err == nil {
 			t.Error("wrong datatype on a feature-disallowed attribute accepted")

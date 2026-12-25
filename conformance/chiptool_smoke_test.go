@@ -13,20 +13,19 @@ import (
 	"time"
 )
 
-// TestChipToolPairingOnNetworkLong is the ship-blocker: chip-tool
-// must be able to commission the bridge end-to-end via PASE +
-// CASE. The test runs `chip-tool pairing onnetwork-long` with a
-// pre-known passcode against a locally-booted bridge instance.
+// TestChipToolPairingOnNetworkLong: chip-tool commissions a bridge
+// end-to-end via PASE + CASE. The test runs `chip-tool pairing
+// onnetwork-long` with a pre-known passcode and discriminator.
 //
 // Build-tag-gated (`-tags chiptool`) because:
 //
-//   - chip-tool is not a Go dependency; CI installs it out-of-band.
-//   - The bridge must be already running on the target host's
-//     loopback / link-local mDNS zone — the test orchestrator is
-//     responsible for that.
-//   - The test consumes 5–10 s and emits multicast traffic.
+//   - chip-tool is not a Go dependency.
+//   - The bridge must be already running where chip-tool finds it over
+//     mDNS; the test does not start it.
+//   - The test emits multicast traffic.
 //
-// Skipped automatically if chip-tool is not in $PATH.
+// No Makefile target and no workflow runs it: they run the suite of
+// internal/chiptool. Skipped if chip-tool is not in $PATH.
 func TestChipToolPairingOnNetworkLong(t *testing.T) {
 	if _, err := exec.LookPath("chip-tool"); err != nil {
 		t.Skip("chip-tool not found in PATH")

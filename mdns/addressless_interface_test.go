@@ -16,8 +16,8 @@ import (
 // without an A or AAAA from a carrier-less container bridge whose multicast
 // loops back (connectedhomeip AddressResolve_DefaultImpl.cpp:115-125 at
 // 043d5633 times the lookup out; BD-Matter-MdnsFollowsAdvertisedAddresses).
-// Regression of the review fix of #437, which answered PTR, SRV and TXT
-// there and failed every chip-harness commissioning after AddNOC.
+// A responder that answered PTR, SRV and TXT there would fail a
+// commissioning at the lookup after AddNOC (#437).
 func TestRecordsForAddresslessInterfaceAreEmpty(t *testing.T) {
 	t.Parallel()
 	const withAddrs, addressless = 1, 2

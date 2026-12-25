@@ -178,7 +178,7 @@ func (f *fabricBeforeStart) commissioned(t *testing.T) bool {
 }
 
 // TestFabricBeforeStart ports the describe "A fabric created before the
-// node starts" (FabricBeforeStartTest.ts:59-171) but the transaction lock
+// node starts" (FabricBeforeStartTest.ts:59-172) but the transaction lock
 // case.
 func TestFabricBeforeStart(t *testing.T) {
 	t.Run("counts the node as commissioned and advertises it operationally once online", func(t *testing.T) {

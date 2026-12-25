@@ -151,8 +151,9 @@ func ptrTo[T any](v T) *T { return &v }
 // TestLabelOfFollowsTheConformance pins the manufacturer-specific range
 // the OperationalStateLabel / ErrorStateLabel conformance names,
 // "OperationalStateID >= 128 & OperationalStateID <= 191"
-// (operational-state.element.ts:94-96, :112-115): the label is sent there
-// and nowhere else (moved from cluster/wire's TestHasOperationalStateLabel).
+// (OperationalStateLabel, operational-state.element.ts:94-97;
+// ErrorStateLabel, operational-state.element.ts:112-115): the label is
+// sent there and nowhere else.
 func TestLabelOfFollowsTheConformance(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[uint8]bool{0x00: false, 0x03: false, 0x46: false, 0x7F: false, 0x80: true, 0xBF: true, 0xC0: false, 0xFF: false} {

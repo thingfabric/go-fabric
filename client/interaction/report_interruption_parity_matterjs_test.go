@@ -14,15 +14,16 @@ import (
 // TestInteractionClientMessengerReportInterruption ports the
 // "reportInterruption" group of matter.js
 // packages/protocol/test/interaction/InteractionClientMessengerTest.ts:960-999
-// at effbe2151 (#5046) on the rule readDataReports applies to a failed wait
+// at effbe2151 (matter.js #5046) on the rule readDataReports applies to a failed wait
 // for a chunk: a chunk-missing interruption is recorded when the wait for
 // the next chunk of a report ends without a message, none when no report
 // arrived at all. matter.js stalls a fake exchange after N chunks; the Go
 // half of that over a scripted peer is
 // TestClientSubscriptionHandlerParity's chunk-missing cases. Beyond the
-// port: another failure of the wait — a PeerUnresponsiveError, which
-// PeerMessageMissingError.Is matches, or a cancelled context — records
-// nothing (ClientSubscriptionHandlerTest.ts:177-184).
+// port: another failure of the wait records nothing — a
+// PeerUnresponsiveError, which PeerMessageMissingError.Is matches and which
+// keeps the subscription in matter.js (PeerUnresponsiveError,
+// ClientSubscriptionHandlerTest.ts:177-184), or a cancelled context.
 func TestInteractionClientMessengerReportInterruption(t *testing.T) {
 	t.Parallel()
 	missing := fmt.Errorf("wait: %w", &exchange.PeerMessageMissingError{})

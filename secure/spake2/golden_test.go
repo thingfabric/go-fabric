@@ -10,27 +10,26 @@ import (
 )
 
 // Golden-vector tests for the SPAKE2+ implementation. The values are
-// recorded snapshots of our own implementation under fixed inputs,
-// which were cross-validated end-to-end against chip-tool v1.5.0.1
-// during the Update 18 SPAKE2+ defect fix. They lock
-// down:
+// recorded snapshots of our own implementation under fixed inputs. They
+// lock down:
 //
 //   - PBKDF2(passcode, salt, iter) → (w0, w1)
 //   - L = w1 · G
-//   - The full Pake1 → Pake2 chain when (w0, w1, x, y) are pinned —
-//     in particular X, Y, Z, V, kcA, kcB, ke, cA, cB.
+//   - The Pake1 → Pake2 chain when (w0, w1, x, y) are pinned: X, Y, cB
+//     and ke are compared; Z, V, kcA, kcB and cA enter them and are not
+//     compared themselves.
 //
-// A drift in any constant or formula breaks one of these snapshots.
-// Regeneration (after a deliberate spec bump) is by editing the
-// expected hex strings inline; the inputs themselves are stable per
-// the Matter §3.10 reference values.
+// A drift in a constant or formula these values depend on breaks one of
+// the snapshots. Regeneration (after a deliberate spec bump) is by
+// editing the expected hex strings inline; the inputs are this test's
+// own choice, not values of the specification.
 //
 // Test inputs (all bytes-stable; do not change without bumping the
 // recorded outputs in lockstep):
 //
 //   passcode   = 20202021 (the passcode test devices use)
 //   salt       = "SPAKE2P Key Salt" (16 bytes)
-//   iterations = 1000 (Matter §3.10 minimum)
+//   iterations = 1000 (Matter §3.9 minimum)
 //   context    = MatterContext = "CHIP PAKE V1 Commissioning"
 //   idA / idB  = empty (Matter §3.10.3)
 //   x          = 0x11111111... (32 bytes)  — prover scalar override
@@ -75,10 +74,10 @@ func TestGolden_VerifierContextDerivesL(t *testing.T) {
 		t.Fatalf("NewVerifierContext: %v", err)
 	}
 	// PublicKey.Bytes is the uncompressed encoding this golden value is
-	// recorded in. The predecessor concatenated X.Bytes() and Y.Bytes(),
-	// which drops leading zero bytes: a coordinate starting with 0x00
-	// would have produced a short encoding and compared against the
-	// golden value as if the derivation had changed.
+	// recorded in. Concatenating X.Bytes() and Y.Bytes() instead would
+	// drop leading zero bytes: a coordinate starting with 0x00 would give
+	// a short encoding and compare against the golden value as if the
+	// derivation had changed.
 	lBytes, err := vc.L.Bytes()
 	if err != nil {
 		t.Fatalf("encode L: %v", err)
@@ -91,14 +90,14 @@ func TestGolden_VerifierContextDerivesL(t *testing.T) {
 
 // TestGolden_DeterministicPake1Pake2 — with x and y pinned to fixed
 // 32-byte scalars, the prover/verifier handshake produces the
-// recorded (X, Y, Z, V, ke, cA, cB) bytes. End-to-end snapshot that
+// recorded (X, Y, cB, ke) bytes. End-to-end snapshot that
 // catches drift in M/N constants, the transcript hash construction,
 // the HKDF key schedule, or the HMAC tag formula.
 func TestGolden_DeterministicPake1Pake2(t *testing.T) {
 	// Override the package-level random source with a script that
 	// returns the prover's x first, then the verifier's y. The
-	// PASE flow consumes randomScalar exactly twice per side — once
-	// per Pake* — so this two-shot script is sufficient.
+	// PASE flow consumes randomScalar exactly once per side — the
+	// prover for X, the verifier for Y — so this two-shot script is sufficient.
 	const xHex = "1111111111111111111111111111111111111111111111111111111111111111"
 	const yHex = "2222222222222222222222222222222222222222222222222222222222222222"
 	scripted := []*big.Int{mustHexInt(t, xHex), mustHexInt(t, yHex)}
@@ -134,9 +133,8 @@ func TestGolden_DeterministicPake1Pake2(t *testing.T) {
 		t.Fatalf("verifier.ProcessPake1: %v", err)
 	}
 
-	// Frozen golden bytes — cross-validated with chip-tool during the
-	// Spake2+ defect fix (Update 18). Any drift here means the wire
-	// values will diverge from chip-tool's expectations.
+	// Frozen golden bytes of this implementation: a drift here changes
+	// the values on the wire.
 	const (
 		wantX  = "044d0a606fb22bdb5f40f23a95bcd9b29346df87e0c4e18861366436d25d1c4e94963e021b443db17551776ad40f187ffcf89628f0bd52aafed2b271bad5d36398"
 		wantY  = "040beae881fcc4f61d79db4e17948af82e83c5e72b829081e18783ad61877a53b082de3b1eee9bfd121aa865f38d9eeb590cd54762131b3361a53cc2e7da2e9bf4"

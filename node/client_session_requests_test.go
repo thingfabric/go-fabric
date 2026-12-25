@@ -34,7 +34,7 @@ import (
 // The requests a controller sends on the session the device opened are
 // served by the bridge's own server, as matter.js serves every session of a
 // node with one (packages/node/src/node/server/InteractionServer.ts:240-268
-// at effbe2151). Each case shows what the client stack's server did not do.
+// at effbe2151).
 
 // TestReadOnAClientSessionReportsEvents: an event read is answered from the
 // node's event log.

@@ -36,8 +36,8 @@ import (
 // built at 043d5633, the TH_SERVER, as matter.js's TC-WEBRTCR cases place
 // them (support/chip-testing/test/cert/tc-webrtcr-support.ts:139-145 at
 // effbe2151). It is no matter.js case file: matter.js's WEBRTCR files drive
-// chip's prompt-driven Python scripts, which stay the harness's follow-up
-// (families_table_test.go requestorServed). The family key CAMERA-GO names
+// chip's prompt-driven Python scripts, which gocert_webrtcr_test.go
+// runs. The family key CAMERA-GO names
 // this module's own acceptance; it is no chip case prefix, so
 // TestUnfamiliedPrefixes does not count it, and the status page lists it
 // under the cases run with the Go controller as DUT, in no family.

@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// testCommissioner is MdnsTest.ts:557-562: ServiceDescription.Commissioner
+// testCommissioner is MdnsTest.ts:557-564: ServiceDescription.Commissioner
 // with name "Test Commissioner", device type 1, vendor 1, product 0x8000,
 // on the instance 8080808080808080 the test's mock crypto yields.
 func testCommissioner(masked bool) mdns.CommissionerServiceConfig {

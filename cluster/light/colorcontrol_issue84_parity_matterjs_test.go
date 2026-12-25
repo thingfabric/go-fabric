@@ -19,8 +19,8 @@ import (
 // committed state sees both at once (moveToColorLogic,
 // ColorControlServer.ts:857-861; Transitions.start and
 // transitionImmediately, Transitions.ts:150-173, :274, :377-380, at
-// effbe2151). Without a transition engine (the hand-off path) the writer saw
-// the target x with the old y first (#84).
+// effbe2151). A writer called once per attribute would see the target x
+// with the old y first (#84).
 func TestIssue84_OneWritePerCommand(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

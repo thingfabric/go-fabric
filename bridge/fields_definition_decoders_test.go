@@ -21,12 +21,10 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The cases below are the ones cluster/wire's raw decoders were held to
-// (DecodeMoveToLevel, DecodeMove, DecodeStep, DecodeStop,
-// DecodeOnWithTimedOff, DecodeOffWithEffect, DecodeDoorLockRequest),
-// moved onto the path that replaced them: the bridge's command-fields
-// reader, which decodes through the generated definition with the
-// LevelControl fallbacks ([requestFallbacks]).
+// The cases below hold the bridge's command-fields reader to the generated
+// definitions of the LevelControl, OnOff and DoorLock commands: it decodes
+// through the definition, with the LevelControl fallbacks
+// ([requestFallbacks]).
 
 // structPayload is a TLV structure holding whatever build writes.
 func structPayload(t *testing.T, build func(*tlv.Encoder)) []byte {
@@ -75,8 +73,8 @@ func statusOfErr(err error) contract.Status {
 	return 0
 }
 
-// definitionDecoded are the commands the raw decoders served, with their
-// context tags.
+// definitionDecoded are the LevelControl and OnOff commands with fields,
+// with their context tags.
 var definitionDecoded = []struct {
 	name    string
 	def     *spec.Cluster
@@ -95,8 +93,7 @@ var definitionDecoded = []struct {
 	{"OnWithTimedOff", onoffdef.Definition, onoffdef.CmdOnWithTimedOff, []uint8{0, 1, 2}},
 }
 
-// TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses replaces
-// TestRawDecodersRefuseWhatTheGeneratedOnesRefuse: the bridge's reader
+// TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses: the bridge's reader
 // refuses a payload that lacks a field exactly when the generated decoder
 // of its command does — a mandatory field — with the generated decoder's
 // INVALID_COMMAND, except a field [requestFallbacks] fills
@@ -134,22 +131,16 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 	}
 }
 
-// TestCommandFieldsReaderFieldCases replaces the raw decoders' own cases
-// (cluster/wire levelcontrol_test.go, onoff_test.go, doorlock_test.go,
-// field_bounds_parity_matterjs_test.go, raw_decoders_test.go
-// TestWalkContextDrainsAnIgnoredContainer): each payload through the
-// reader, with the request or the status the definition answers.
+// TestCommandFieldsReaderFieldCases runs each payload through the reader,
+// with the request or the status the definition answers.
 //
-// A field above its width is CONSTRAINT_ERROR, as before: matter.js
-// packages/types/src/tlv/TlvNumber.ts:151-156 (validateBoundaries throws
-// ValidationOutOfBoundsError) and
-// packages/types/src/common/ValidationError.ts:16-29 at effbe2151 (a
-// ValidationError is ConstraintError unless its subclass says otherwise), the
-// provenance field_bounds_parity_matterjs_test.go
-// (TestParityMatterJS_DecoderFieldBounds) carried for these cases.
-// A field of the wrong TLV type is the definition's INVALID_COMMAND; the
-// raw decoders answered INVALID_ACTION. A payload that is not a whole
-// structure is refused.
+// A field above its width is CONSTRAINT_ERROR, as in matter.js:
+// validateBoundaries throws ValidationOutOfBoundsError
+// (packages/types/src/tlv/TlvNumber.ts:151-156), and a ValidationError is
+// ConstraintError unless its subclass says otherwise (errorCode =
+// Status.ConstraintError, ValidationError.ts:16-29 at effbe2151).
+// A field of the wrong TLV type is the definition's INVALID_COMMAND. A
+// payload that is not a whole structure is refused.
 func TestCommandFieldsReaderFieldCases(t *testing.T) {
 	t.Parallel()
 	pin := func(b []byte) *[]byte { return &b }

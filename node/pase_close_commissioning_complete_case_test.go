@@ -41,8 +41,8 @@ func (b *lockedBuffer) String() string {
 // step 14 found): the successful CommissioningComplete's
 // matter.gencomm.cmd_ok, then matter.session.pase_close with
 // reason=commissioning_complete naming the PASE session the device
-// cleared. Chip-tool run 47657946577 on 39c399502 found no such line after
-// step 14's: the close ran inside the handler and logged before cmd_ok.
+// cleared. A close that runs inside the handler would log before cmd_ok, and
+// step 15 would find no such line.
 func TestCommissioningCompleteOverCASEClosesThePASESession(t *testing.T) {
 	t.Parallel()
 	holdSite(t)

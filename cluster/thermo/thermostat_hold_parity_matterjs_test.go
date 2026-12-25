@@ -7,13 +7,15 @@
 // state: #setupThermostatLogic initialises temperatureSetpointHoldDuration to
 // null when temperatureSetpointHold is present
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855), leaves
-// setpointHoldExpiryTimestamp unset (:858-865) and does not react to a hold
-// change (:867, the reactor commented out). connectedhomeip hands a write of
+// setpointHoldExpiryTimestamp unset (:858-866) and runs no hold timer (:867,
+// #handleTemperatureSetpointHoldChange commented out); with
+// ThermostatSuggestions a hold change re-evaluates the suggestions
+// (#reevaluateSuggestions, ThermostatServer.ts:2275). connectedhomeip hands a write of
 // the hold or its duration to a hold delegate
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
 // 043d5633) and takes ThermostatRunningState from its delegate
-// (ThermostatClusterBase.cpp:276-288). The hold write reaching the host
-// through the Sink follows that delegate.
+// (GetRunningState, ThermostatClusterBase.cpp:254-262). The hold write
+// reaching the host through the Sink follows that delegate.
 package thermo_test
 
 import (
@@ -149,8 +151,9 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 // TestTemperatureSetpointHoldWriteGoesThroughTheSink: a controller's hold
 // write reaches the Sink before it is stored and is reported as the
 // controller's write; the same value again is no change and does not call
-// the Sink (Datasource.ts:1692-1697 at effbe2151). matter.js stores the hold
-// only (ThermostatServer.ts:381) — the Sink call is this module's port.
+// the Sink (#noteIfChanged, Datasource.ts:1692-1697 at effbe2151). matter.js
+// tells no device of the hold: its #handleTemperatureSetpointHoldChange is
+// not wired (ThermostatServer.ts:867) — the Sink call is this module's.
 func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
@@ -237,8 +240,8 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 
 // TestTemperatureSetpointHoldDurationIsPlainState: the duration is stored
 // as written, null included, within "max 1440", without the Sink and
-// without a hold timer (matter.js #handleTemperatureSetpointHoldChange is
-// commented out, ThermostatServer.ts:867-872).
+// without a hold timer (matter.js's #handleTemperatureSetpointHoldChange is
+// commented out, ThermostatServer.ts:872-888).
 func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
@@ -272,8 +275,8 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 
 // TestInboundHoldAndRunningState: the device's own hold and relay state
 // are stored and reported as the host's change, without the Sink; a value
-// outside its type, or an attribute the server does not serve, is logged
-// and changes nothing.
+// outside its type, or an attribute the server does not serve, changes
+// nothing. The error the setters return for it is not checked here.
 func TestInboundHoldAndRunningState(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("must not be called")}

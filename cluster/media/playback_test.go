@@ -19,9 +19,11 @@ import (
 )
 
 // transport is a Playback port with every optional command: it records
-// the calls and the decoded requests, and moves the state and answers as
-// connectedhomeip's example player does
-// (examples/chef/common/clusters/media-playback/MediaPlaybackManager.cpp:137-320).
+// the calls and the decoded requests, and moves the state after
+// connectedhomeip's example player
+// (examples/chef/common/clusters/media-playback/MediaPlaybackManager.cpp:137-320),
+// simplified: Rewind and FastForward set one fixed speed, and StartOver,
+// Previous, Next and SkipBackward leave the position.
 type transport struct {
 	calls []string
 	reqs  []any

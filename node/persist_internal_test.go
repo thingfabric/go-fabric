@@ -39,9 +39,9 @@ func testStore(t *testing.T) *store.Store {
 }
 
 // TestCountBootAndOperationalTime: RebootCount counts boots from 0, the
-// operational time round-trips in milliseconds and the legacy hour count
-// is read when the millisecond key is absent (the daemon's rules,
-// wiring.go:951-1036).
+// operational time round-trips in milliseconds and the whole-hour count
+// under the legacy key is read when the millisecond key is absent
+// (node/persist.go).
 func TestCountBootAndOperationalTime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -103,7 +103,8 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 }
 
 // TestPersistedKeys: labels, versions and scene tables live under the
-// daemon's keys, for StringKey stable keys only.
+// settings keys of node/persist.go by the stable key's string, a host's own
+// key type included; a nil key persists nothing.
 func TestPersistedKeys(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -175,7 +176,7 @@ func TestRingLogs(t *testing.T) {
 // TestRingLogsCarryNoPeerDetail: the log a controller retrieves with
 // RetrieveLogsRequest — Operate on any fabric — carries no peer address
 // and no session id. The ring records every fabric's and every PASE
-// peer's sessions and pairing attempts and its events name no fabric, so
+// peer's sessions and pairing attempts, and the events here name no fabric, so
 // those details would show one fabric's subject another fabric's
 // controllers and commissioners on no fabric. The event's time, kind and
 // message stay, and so do the node-scoped details (the PASE lockout's).
@@ -255,7 +256,7 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 // TestUniqueIDRotationOnOffOn (issue #122): over one store, a boot with
 // rotation on serves a salted per-boot value and writes nothing, and the
 // next boot with rotation off serves the value pinned before it, never a
-// salted one; a value flagged by the deprecated marker is migrated once — matter.js creates uniqueId once and persists it
+// salted one. matter.js creates uniqueId once and persists it
 // (BasicInformationServer.ts:89-91 at effbe2151); rotation is this
 // module's dev knob (Config.RotateUniqueIDs) beside that rule.
 func TestUniqueIDRotationOnOffOn(t *testing.T) {

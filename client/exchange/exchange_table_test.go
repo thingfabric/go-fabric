@@ -51,7 +51,7 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 
 // TestInitiateSkipsAnIDInUseOnTheSession: while an exchange the manager
 // opened on a session is open, the next one there gets another id; one on
-// another session may have the same. Mirrors matter.js ExchangeManager.ts:188-198
+// another session may have the same. Mirrors matter.js ExchangeManager.ts:188-197
 // (#freeExchangeIdFor) at effbe2151.
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()

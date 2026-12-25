@@ -6,8 +6,8 @@ package endpoint
 // The Aggregator is a role of an endpoint, not endpoint number 1: matter.js
 // assigns it a number like any endpoint
 // (packages/node/src/storage/server/ServerEndpointStores.ts:109-130) and
-// keys behaviour on its type
-// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254).
+// keys what its PartsList holds on its device types (#composesFullFamily,
+// packages/node/src/behaviors/descriptor/DescriptorServer.ts:262-270).
 
 import (
 	"context"

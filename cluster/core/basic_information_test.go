@@ -149,13 +149,11 @@ func TestBasicInfo_ReadSpecificationVersion(t *testing.T) {
 func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	// Mandatory attributes per Matter §11.1.6 that we always advertise
-	// on the Root endpoint. LocalConfigDisabled (0x10) and
-	// ConfigurationVersion (0x18) are intentionally OMITTED — matter.js's
-	// bridge sample does not emit them on Root, and go-fabric mirrors
-	// that for Apple-pair compatibility (empirically verified). Reachable
-	// (0x11) IS emitted on Root because Apple's HMAccessory.Reachable
-	// flag depends on it (Run 15 vs Run 16 verification).
+	// Attributes of Matter §11.1.5 the root endpoint always serves: the
+	// mandatory ones, and the optional Reachable (0x11), which this module
+	// serves as the constant true. The mandatory ConfigurationVersion (0x18)
+	// is TestBasicInfo_ReadConfigurationVersion's. The optional
+	// LocalConfigDisabled (0x10) is not served.
 	mandatoryIDs := []uint32{
 		0x0000, // DataModelRevision
 		0x0001, // VendorName
@@ -168,7 +166,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0008, // HardwareVersionStr
 		0x0009, // SoftwareVersion
 		0x000A, // SoftwareVersionStr
-		0x0011, // Reachable — Apple needs this on Root
+		0x0011, // Reachable (optional, always served)
 		0x0012, // UniqueID
 		0x0013, // CapabilityMinima
 		0x0015, // SpecificationVersion
@@ -183,8 +181,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		}
 		_ = v
 	}
-	// LocalConfigDisabled must NOT be advertised when unset (matter.js
-	// parity); ConfigurationVersion is mandatory from revision 6.
+	// The optional LocalConfigDisabled is not served.
 	for _, id := range []uint32{0x0010} {
 		if _, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); ok {
 			t.Errorf("MatterRead(0x%04X) returned true; should be unimplemented", id)
@@ -195,8 +192,9 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	t.Parallel()
 	// Contract: optional attributes return (nil, false) when the
-	// Config field is empty/zero — SerialNumber included (no value is
-	// derived) — except ProductLabel, which defaults to the ProductName as matter.js's
+	// Config field is empty/zero — SerialNumber is
+	// TestBasicInfo_SerialNumberFallback's — except ProductLabel, which
+	// defaults to the ProductName as matter.js's
 	// (TestParityMatterJS_BasicInfoServer_InitializeDefaults).
 	optionalIDs := []uint32{
 		0x000B, // ManufacturingDate
@@ -378,8 +376,8 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
 		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
-	// errBasicInfoUnknown is unexported; verify the error chain contains a non-nil wrapped err.
-	// We can only check that errors.Is doesn't panic and that err is non-nil (already checked).
+	// The wrapped sentinel is TestBasicInfo_WriteReadOnlyAttrSentinelViaIs's;
+	// here the error only has to format.
 	_ = fmt.Sprintf("%v", err) // ensure Stringer doesn't panic
 }
 
@@ -410,8 +408,7 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 
 // TestBasicInfo_RestoreNodeLabelTooLong: a stored NodeLabel over its 32
 // bytes in UTF-8 restores cut to them between two runes (Datasource.ts:149-165
-// at effbe2151, #4995) — it used to be refused, and the default served
-// instead.
+// at effbe2151, #4995).
 func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	for stored, want := range map[string]string{
@@ -510,7 +507,7 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 
 // TestBasicInfo_MatterEventsContainsAllThree asserts that the description's Events()
 // returns all three event ids (StartUp=0x0000, ShutDown=0x0001,
-// Leave=0x0002), satisfying the MatterClusterEventLister contract.
+// Leave=0x0002).
 func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -534,7 +531,7 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 // TestBasicInfo_EmitStartUp_FiresEvent asserts that EmitStartUp fires
 // the Matter §11.1.6.1 StartUp event (cluster=0x0028, event=0x0000,
 // priority=Critical) with SoftwareVersion matching the cluster config.
-// Mirrors matter.js basic-information.element.ts:84-90.
+// Mirrors matter.js's event "StartUp" (basic-information.element.ts:107-110).
 func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -580,8 +577,8 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 
 // TestBasicInfo_EmitShutDown_FiresEvent asserts that EmitShutDown fires
 // the Matter §11.1.6.2 ShutDown event (cluster=0x0028, event=0x0001,
-// priority=Critical) with an empty payload. Mirrors matter.js
-// basic-information.element.ts:91-95.
+// priority=Critical) with an empty payload. Mirrors matter.js's event
+// "ShutDown" (basic-information.element.ts:111).
 func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -615,8 +612,8 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 
 // TestBasicInfo_EmitLeave_FiresEvent asserts that EmitLeave fires the
 // Matter §11.1.6.3 Leave event (cluster=0x0028, event=0x0002, priority=Info)
-// with the supplied FabricIndex. Mirrors matter.js
-// basic-information.element.ts:96-105.
+// with the supplied FabricIndex. Mirrors matter.js's event "Leave"
+// (basic-information.element.ts:112-115).
 func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -677,10 +674,9 @@ func TestBasicInfo_EmitLeave_NoOpWhenEmitterNil(t *testing.T) {
 }
 
 // TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum pins the
-// Matter §11.1.5.20 constraint "3 to 10000" with default 3 on both
-// fields. The zero value {0, 0} on the wire makes strict controllers
-// (Apple Home) read SubscriptionsPerFabric=0 and refuse the
-// subscription pipeline against the bridge.
+// minimum and default 3 of the constraint "3 to 10000" on the fields
+// CaseSessionsPerFabric and SubscriptionsPerFabric of
+// CapabilityMinimaStruct (Matter §11.1.4.4).
 //
 // Mirrors matter.js HEAD packages/model/src/standard/elements/
 // basic-information.element.ts:164-171 (CaseSessionsPerFabric and
@@ -724,14 +720,13 @@ func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 			if got.SubscriptionsPerFabric != tc.wantSubscriptions {
 				t.Errorf("SubscriptionsPerFabric = %d, want %d (floor 3)", got.SubscriptionsPerFabric, tc.wantSubscriptions)
 			}
-			// Guard: never let zero reach the wire — strict controllers interpret 0
-			// as "no subscriptions allowed" and silently refuse the subscription
-			// path.
+			// Guard: zero, the value of an unset config field, must never
+			// reach the wire; the constraint's minimum is 3.
 			if got.CaseSessionsPerFabric == 0 {
-				t.Error("CaseSessionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("CaseSessionsPerFabric = 0 — below the minimum of 3")
 			}
 			if got.SubscriptionsPerFabric == 0 {
-				t.Error("SubscriptionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("SubscriptionsPerFabric = 0 — below the minimum of 3")
 			}
 		})
 	}
@@ -942,8 +937,9 @@ func (f *fakeEventEmitter) MatterEmitEvent(_ context.Context, ep datatype.Endpoi
 }
 
 // TestBasicInfo_MatterEventsIncludesReachableChanged verifies that
-// The description's Events() includes the ReachableChanged event (0x0003) so the IM
-// dispatcher synthesises the correct EventList attribute for the cluster.
+// the description's Events() includes the ReachableChanged event (0x0003),
+// which belongs to the served Reachable attribute (conformance "Reachable",
+// basic-information.element.ts:117).
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
@@ -1007,11 +1003,10 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 }
 
 // TestBasicInfo_ValidationVendorIDAboveFFF4 verifies that NewBasicInformation
-// rejects VendorID values in the range 0xFFF5–0xFFFF. These are reserved and
-// not valid device identity values; using them would cause commissioners to
-// reject the device or assign it incorrect ecosystem privileges.
+// rejects VendorID values in the range 0xFFF5–0xFFFF, which are no valid
+// device identity.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978):
+// basic-information-validators.ts:32 (matter.js #3978):
 // vendorId === 0 || vendorId > 0xfff4 → ImplementationError.
 func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 	t.Parallel()
@@ -1031,7 +1026,7 @@ func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 // TestBasicInfo_ValidationVendorIDFFF4Accepted verifies that VendorID=0xFFF4
 // (the inclusive upper boundary of the valid 0x0001–0xFFF4 range) is accepted.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978).
+// basic-information-validators.ts:32 (matter.js #3978).
 func TestBasicInfo_ValidationVendorIDFFF4Accepted(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1045,7 +1040,7 @@ func TestBasicInfo_ValidationVendorIDFFF4Accepted(t *testing.T) {
 // TestBasicInfo_ValidationVendorID0001Accepted verifies that VendorID=0x0001
 // (the inclusive lower boundary of the valid range) is accepted.
 // Mirrors matter.js packages/node/src/behaviors/basic-information/
-// basic-information-validators.ts:32 (#3978):
+// basic-information-validators.ts:32 (matter.js #3978):
 // 0x0000 is reserved; 0x0001 is the first valid device identity VendorID.
 func TestBasicInfo_ValidationVendorID0001Accepted(t *testing.T) {
 	t.Parallel()
@@ -1172,7 +1167,7 @@ func TestSoftwareVersionFromString(t *testing.T) {
 		{"1.1000.0", 1_999_000}, // component clamp at 999
 		{"dev", 1},
 		{"", 1},
-		{"0.0.0", 1}, // floor: never advertise matter.js's dev default 0
+		{"0.0.0", 1}, // floor: no version string derives 0
 		{" 0.32.1 ", 32_001},
 	}
 	for _, tc := range cases {
@@ -1311,11 +1306,10 @@ func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 }
 
 // TestBasicInfo_PinnedUniqueIDIsAuthoritative pins that a caller which
-// persists the UniqueID keeps it across a change of every derivation
-// input. Without the pin the attribute is only as stable as the config
-// that feeds it: renaming the bridge in the config file (or migrating the
-// derivation) hands controllers a node whose UniqueID moved, which
-// invalidates their cached accessory identity.
+// persists the UniqueID keeps it when the NodeLabel, one of the derivation
+// inputs, changes. Without the pin the attribute is only as stable as the
+// config that feeds it: renaming the bridge in the config file (or
+// migrating the derivation) hands controllers a node whose UniqueID moved.
 func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1338,7 +1332,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 		t.Errorf("UniqueID = %v, want the persisted %q — the attribute is quality F and must not follow the label", got, persisted)
 	}
 	if got, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
-		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID", got)
+		t.Errorf("SerialNumber = %v, want none: it is not derived from UniqueID", got)
 	}
 }
 
@@ -1373,7 +1367,8 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) 
 // TestCapabilityMinimaRev6Defaults pins the four CapabilityMinima fields
 // conformance "Rev >= v6" makes mandatory at the revision this server
 // advertises, defaulted to matter.js's 20 (BasicInformationServer.ts:27-30)
-// unless the host sets them. Found by the CHIP Python harness (TC-IDM-2.3).
+// unless the host sets them. connectedhomeip's TC-IDM-2.3 uses
+// two of them, ReadPathsSupported and SubscribePathsSupported.
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(core.BasicInformationConfig{
@@ -1402,8 +1397,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 // BasicInformation does not serve the optional LocalConfigDisabled (matter.js's
 // bridge sample leaves it off the root, basic-information.element.ts:79 at
 // effbe2151, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
-// dispatcher answers it for an unlisted attribute. The arm that accepted
-// and discarded the value was unreachable.
+// dispatcher answers it for an unlisted attribute.
 func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(validBasicInfoConfig())

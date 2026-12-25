@@ -20,8 +20,9 @@ import (
 )
 
 // TestDEMRefusals walks the remaining refusals of chip's DEM cluster and
-// delegate (DeviceEnergyManagementCluster.cpp, DelegateImpl.cpp), each
-// with the status chip answers.
+// delegate (DeviceEnergyManagementCluster.cpp,
+// DeviceEnergyManagementDelegateImpl.cpp), each with the status chip
+// answers.
 func TestDEMRefusals(t *testing.T) {
 	t.Parallel()
 	host := &demHost{}

@@ -15,8 +15,8 @@ import (
 )
 
 // The file keeps its name — the closed-findings register cites it — though
-// the test in it no longer reaches into the package: the close it pins
-// moved from the facade's hook into the bridge.
+// the test in it does not reach into the package: the close it pins is
+// the bridge's, not a hook of the facade.
 
 // TestPASEClosedOnFailSafeExpiryParity pins the fail-safe rollback's step
 // 1, matter.js packages/protocol/src/common/FailsafeContext.ts:281-283 at

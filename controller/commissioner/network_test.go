@@ -239,9 +239,9 @@ func TestNetworkWiFiConfiguresAndConnects(t *testing.T) {
 	if fmt.Sprint(ops) != "[scan addWiFi connect]" || fmt.Sprint(crumbs) != "[1 2 3]" {
 		t.Fatalf("calls %v breadcrumbs %v", ops, crumbs)
 	}
-	// The connect and CASE reconnect window was armed: 90 s + 5 min on a
-	// concurrent IP device is only the connect time (ControllerCommissioningFlow.ts:1013-1025), so the
-	// default failsafe sufficed.
+	// On a concurrent IP device the connect failsafe is the connect time
+	// alone, 90 s, without the 5 min of the CASE reconnect
+	// (#connectNetworkFailsafeTime, ControllerCommissioningFlow.ts:1013-1024).
 	if f.connectNetworkFailsafeTime(90*time.Second) != 90*time.Second {
 		t.Fatal("IP connect failsafe")
 	}
@@ -504,7 +504,7 @@ func TestResolveThreadNetworkName(t *testing.T) {
 		// A dataset that walks but does not decode — a one-byte PAN ID
 		// TLV (OperationalDataset.ts:123-124) — keeps the given name rather
 		// than verify it against the Network Name TLV it carries
-		// (ControllerCommissioningFlow.ts:269-276).
+		// (resolveThreadNetworkName's catch, ControllerCommissioningFlow.ts:286-291).
 		{"Other", append([]byte{0x01, 0x01, 0x0b}, threadDataset("MyHome")...), "Other", nil},
 	} {
 		got, err := resolveThreadNetworkName(&ThreadNetwork{NetworkName: c.given, OperationalDataset: c.dataset}, log)
@@ -600,7 +600,9 @@ func TestChannelDropFallback(t *testing.T) {
 }
 
 // TestFlowRearmsBeforeNetworkStep: a step with reArmFailsafe re-arms
-// first unless the previous step's bookkeeping just did (ControllerCommissioningFlow.ts:412-421).
+// first (ControllerCommissioningFlow.ts:412-421, step.reArmFailsafe; the
+// re-arm is left out there when the previous step's bookkeeping just made
+// one, which this test does not reach).
 func TestFlowRearmsBeforeNetworkStep(t *testing.T) {
 	t.Parallel()
 	d := &netDevice{}

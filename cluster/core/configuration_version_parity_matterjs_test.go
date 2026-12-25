@@ -173,7 +173,7 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 
 // TestConfigurationVersionStandaloneRaisesTheBridge pins
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
-// standalone: the device first, one increment, and the bridge's version
+// standalone: one increment of the device, and the bridge's version
 // with it (BridgedDeviceBasicInformationServer.ts:72-76, :79-88 at
 // effbe2151).
 func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {

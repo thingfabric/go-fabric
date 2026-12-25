@@ -24,7 +24,10 @@
 // "drops the policy from key sets stored by earlier versions" —
 // js-runtime-only: matter.js's persisted behavior state of earlier
 // matter.js versions carried the policy; the Go key-set table
-// (store.GroupKeySet) has no policy column and never had one.
+// (store.GroupKeySet) has no policy column. Those GroupKeyMap and
+// FabricGroups sync cases that have a Go form are in
+// group_key_management_sync_parity_matterjs_test.go and
+// group_key_management_parity_matterjs_test.go.
 package core_test
 
 import (
@@ -45,7 +48,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The test's key material (GroupKeyManagementServerTest.ts:53-60).
+// The test's key material, epochKey0 to epochStartTime2
+// (GroupKeyManagementServerTest.ts:57-62).
 var (
 	gkmEpochKey0 = []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 	gkmEpochKey1 = []byte{0xd1, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
@@ -173,7 +177,7 @@ func gkmPair(t *testing.T) *fabrictest.Pair {
 // comment): KeySetWrite accepts a key set whose policy is AllNodes and
 // stores it without the policy, and KeySetRead reports PerGroupID for it
 // and for the IPK key set 0 (GroupKeyManagementServer.ts
-// withoutMulticastPolicy :201-209, keySetRead).
+// withoutMulticastPolicy :201-206, keySetRead :524-551).
 func TestGroupKeyManagementMulticastPolicy(t *testing.T) {
 	t.Parallel()
 	t.Run("accepts a key set whose multicast policy is not PerGroupID and does not store the policy", func(t *testing.T) {

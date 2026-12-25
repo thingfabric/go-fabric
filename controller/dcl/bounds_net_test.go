@@ -42,8 +42,8 @@ import (
 // connection when it returns (net/http persistConn.roundTrip closes it
 // in cancelRequest before it returns), but the host's handler learns of
 // the close only when its connection's background read does, after the
-// next download may have arrived — a count at the host's handlers saw
-// five.
+// next download may have arrived, so a count at the host's handlers could
+// exceed the bound.
 func TestRevocationLookupBoundsItsConcurrentDownloads(t *testing.T) {
 	t.Parallel()
 	const points = 64
@@ -432,8 +432,7 @@ func TestGitHubNamedURLsConnectToPublicDestinationsOnly(t *testing.T) {
 // address in a legacy spelling a resolver or proxy reads (decimal, hex,
 // octal, short forms, a trailing dot) are refused before the proxy is
 // asked — as the first URL and as a redirect hop; a URL whose host stays a
-// name reaches the proxy as one. No proxy is handed a host outside ASCII
-// (5b-dcl R8).
+// name reaches the proxy as one. No proxy is handed a host outside ASCII.
 func TestGuardJudgesTheHostAsSent(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

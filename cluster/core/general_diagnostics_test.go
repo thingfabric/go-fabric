@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -105,27 +105,25 @@ func TestGenDiag_ReadUpTimeNonNegative(t *testing.T) {
 
 func TestGenDiag_BootReasonAttributeUnimplemented(t *testing.T) {
 	t.Parallel()
-	// BootReason (0x0004) is intentionally NOT exposed as an attribute —
-	// matter.js's bridge sample emits it only via the §11.12.8.4
-	// BootReason *event* on Subscribe-Initial, and Apple Home parses
-	// that event into the `estimated start time forward` log line.
-	// The attribute on the wire causes Apple's MTRDevice-cache filter
-	// to refuse the GeneralDiagnostics cluster (verified empirically
-	// via byte-diff). EmitBootReason() remains the supported path.
+	// BootReason (0x0004) is optional (matter.js
+	// general-diagnostics.element.ts:33 at effbe2151) and not served; the
+	// value goes out with the BootReason event of §11.12.8.4, which
+	// EmitBootReason fires (by_design L1-D06).
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); ok {
-		t.Fatal("BootReason: attribute should be unimplemented (matter.js parity)")
+		t.Fatal("BootReason: attribute should be unimplemented")
 	}
 }
 
 func TestGenDiag_FaultListsAttributesUnimplemented(t *testing.T) {
 	t.Parallel()
 	// ActiveHardwareFaults / ActiveRadioFaults / ActiveNetworkFaults
-	// are OPTIONAL per §11.12.6 and matter.js Sample does not emit them.
+	// are optional (§11.12.6) and served only with a host's fault port
+	// (GeneralDiagnosticsConfig.Faults).
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	for _, attrID := range []uint32{0x0005, 0x0006, 0x0007} {
 		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID)); ok {
-			t.Fatalf("attr 0x%04X: should be unimplemented (matter.js parity)", attrID)
+			t.Fatalf("attr 0x%04X: should be unimplemented without a fault port", attrID)
 		}
 	}
 }
@@ -177,8 +175,8 @@ func TestGenDiag_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	// 0x00 TestEventTrigger and 0xFF (unknown) must reject; 0x01
-	// TimeSnapshot is implemented (Matter 1.5) — see
+	// 0x00 TestEventTrigger (no key configured) and 0xFF (unknown) must
+	// reject; 0x01 TimeSnapshot is implemented — see
 	// TestGenDiag_TimeSnapshot.
 	for _, cmdID := range []uint32{0x00, 0xFF} {
 		_, err := g.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
@@ -198,10 +196,10 @@ type genDiagStatusCoder interface {
 
 // TestGenDiag_TestEventTrigger_ReturnsConstraintError asserts that invoking
 // TestEventTrigger (0x00, conformance M) fails with a typed
-// [im.StatusCodeError] carrying [contract.StatusConstraintError] — the bridge
-// configures no test-event enable key, so every invocation is rejected the
-// same way matter.js's #validateTestEnabledKey rejects an all-zero /
-// non-matching key (GeneralDiagnosticsServer.ts:99,104).
+// [im.StatusCodeError] carrying [contract.StatusConstraintError] — the server
+// has no test-event enable key configured, so every invocation is rejected as
+// matter.js's #assertEnableKey rejects one while the triggers are disabled
+// (GeneralDiagnosticsServer.ts:213-216 at effbe2151).
 func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
@@ -222,7 +220,7 @@ func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 // TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger asserts that
 // TestEventTrigger (0x00, conformance M) is enumerated in
 // The description's AcceptedCommands alongside TimeSnapshot (0x01) — the mandatory
-// command must be advertised even though the handler always rejects it.
+// command is advertised also by a server without an enable key.
 func TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
@@ -262,8 +260,9 @@ func TestGenDiag_TimeSnapshot(t *testing.T) {
 // PayloadTestRequest / PayloadTestResponse pair in the command lists, and
 // the request's checks — disabled triggers or a wrong key ConstraintError,
 // Count above 2048 ConstraintError, an oversized payload ResourceExhausted,
-// otherwise Count copies of Value. Found by the CHIP Python harness
-// (TC-IDM-1.4).
+// otherwise Count copies of Value. connectedhomeip's TC-IDM-1.4 sends the
+// request (PayloadTestRequest, src/python_testing/TC_IDM_1_4.py:336-340 at
+// 043d5633).
 func TestGenDiag_DataModelTest(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
@@ -315,8 +314,7 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 }
 
 // TestGenDiag_MatterEventsContainsBootReason asserts that
-// The description's Events() returns event-id 0x0003 (BootReason), satisfying the
-// MatterClusterEventLister contract for the EventList attribute.
+// The description's Events() returns event-id 0x0003 (BootReason).
 func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))

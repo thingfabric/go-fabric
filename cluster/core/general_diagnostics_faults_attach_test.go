@@ -28,8 +28,8 @@ func (h *lateFaultHost) OnMatterValueChanged(cb func(context.Context)) func() {
 }
 
 // TestGeneralDiagnosticsFaultsChangedWhileAttaching: a fault the host registers
-// while the server attaches its Faults port — after the old order's read, before its
-// subscription — is served, not lost until the host's next notification.
+// while the server attaches its Faults port — between a read of the lists and
+// the subscription — is served, not lost until the host's next notification.
 func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)

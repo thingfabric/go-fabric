@@ -29,9 +29,9 @@ import (
 // delayed events) before it emits subscriptionAlive (NetworkClient.ts:179-190,
 // ClientStructure.ts:496-511 at effbe2151). A consumer's batch end — the
 // camera service's sweep — relies on it. The report's Changed hook holds the
-// queue; inline, the alive hook ran before the report's StatusResponse while
-// the report's hooks still waited. In a synctest bubble: a hook that never
-// runs deadlocks the bubble.
+// queue; it fails when the alive hook runs inline, while the report's hooks
+// still wait. In a synctest bubble: a hook that never runs deadlocks the
+// bubble.
 func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -120,7 +120,7 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 // TestSubscriptionAliveNotAfterStop: an alive hook queued behind a report
 // does not run once the node stopped meanwhile — matter.js asks isCurrent
 // after the drain (NetworkClient.ts:184-189 at effbe2151). Run after the
-// stop, it latched the fabric-label reconciliation of a stopped node.
+// stop, it would start the fabric-label reconciliation of a stopped node.
 func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -185,11 +185,10 @@ func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 // waitGoneLive waits until the subscription went live and its one alive —
 // the going-live one, queued right after the status hook (network.go
 // announceSubscriptionStatus) — has run: SubscriptionActive may read true
-// before it is queued. Armed before it ran, a test took it for the report's
-// alive (TestSubscriptionAliveNotAfterStop twice under `make race`). It
-// must run in the bubble. The alive starts the registry's label
-// reconciliation (Registry.hooksFor), so a client.WaitRegistry comes after
-// it, never before.
+// before it is queued. A test armed before it ran would take it for the
+// report's alive. It must run in the bubble. The alive starts the registry's
+// label reconciliation (Node.queueAlive), so a client.WaitRegistry comes
+// after it, never before.
 func waitGoneLive(t *testing.T, live *atomic.Bool) {
 	t.Helper()
 	waitUntil(t, "the subscription's going-live announcement", live.Load)
@@ -305,10 +304,10 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 // only after the priming report's updated returned (ClientInteraction.ts:1099
 // before :1102, SustainedSubscription.ts:224 before :226 at effbe2151), so
 // the priming report emits none and the going-live emission
-// (NetworkClient.ts:226-236) is the one. Deciding the priming report's alive
-// when its job ran, after the SubscribeResponse had set the id, emitted two
-// in 98.8 % of runs; the loop makes one run that lets the priming alive
-// through enough.
+// (NetworkClient.ts:226-236) is the one. Were the priming report's alive
+// decided when its job runs, the SubscribeResponse could have set the id by
+// then and two would be emitted; that depends on the schedule, so the test
+// loops.
 func TestOneAlivePerSubscriptionGoingLive(t *testing.T) {
 	t.Parallel()
 	const runs = 40

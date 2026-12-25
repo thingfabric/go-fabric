@@ -22,9 +22,8 @@ import (
 // TestSetAttributesJudgesBoundsAgainstItsOwnPatch holds a host's
 // SetAttributes to the state its own patch makes: a value whose bound names
 // a sibling ("minMeasuredValue to maxMeasuredValue") is judged against the
-// sibling set in the same call, not the stored one. Before, a coherent new
-// range was refused because MeasuredValue was judged against the old range,
-// while New judged the same values with every sibling in place.
+// sibling set in the same call, not the stored one. Judged against the
+// stored range, a coherent new range would be refused that New accepts.
 func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	t.Parallel()
 	newSrv := func(t *testing.T) *specserver.Server {
@@ -72,8 +71,8 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 
 // TestIntegerBoundsCompareExactly holds a 64-bit value to a bound beyond
 // 2^53 exactly: "0 to 2^62" on ElectricalEnergyMeasurement's served
-// CumulativeEnergyImported admits 2^62 and refuses 2^62 + 1. Before, the
-// bound was compared as float64 and every value up to 2^62 + 512 passed.
+// CumulativeEnergyImported admits 2^62 and refuses 2^62 + 1. Compared as
+// float64, every value up to 2^62 + 512 would pass.
 func TestIntegerBoundsCompareExactly(t *testing.T) {
 	t.Parallel()
 	s, err := specserver.New(eem.Definition, specserver.Selection{Features: uint32(eem.FeatureImportedEnergy | eem.FeatureCumulativeEnergy)}, specserver.Config{})
@@ -125,11 +124,11 @@ func conformanceProbeDefinition() *spec.Cluster {
 // TestHostValuesAreHeldToFieldConformance holds a host's Set and a
 // server's Initial values to their struct fields' conformance, as a
 // controller's write is: a field the feature selection disallows is
-// refused on every path into the state. Before, the controller's write was
-// refused and the host's Set and Initial stored, served and reported the
-// field. matter.js runs every field's validator on each validate of a struct
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:406-441) and
-// the assignment calls it unless acceptInvalid (StructManager.ts:278-291).
+// refused on every path into the state. matter.js runs every field's
+// validator on each validate of a struct (validateStruct,
+// packages/node/src/behavior/state/validation/ValueValidator.ts:389-427 at
+// effbe2151) and the assignment calls it unless acceptInvalid is set
+// (StructManager.ts:278-293).
 func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	t.Parallel()
 	two := uint8(2)

@@ -21,7 +21,10 @@ import (
 // skips validation, the flowType a manual-code encode takes, and the TLV
 // data encoder — the Go decoders always validate, ManualCode is the
 // standard-flow code and ManualCodeLong the one that carries VID/PID, and
-// a QR code's TLV data is written as the bytes a caller gives.
+// a QR code's TLV data is written as the bytes a caller gives. Nor
+// "rejects non-integers": a Go passcode is a uint32. The manual codec's
+// "encodes the data" and "decode the data" are
+// TestDecodeManualCode_MatterJSVectors.
 
 // wantErr fails unless err is set and its text holds want.
 func wantErr(t *testing.T, err error, want string) {

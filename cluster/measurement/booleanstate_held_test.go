@@ -136,7 +136,7 @@ var stateNotStoring = []string{
 // *HeldBooleanState and of the *specserver.Tx its Begin opens is
 // classified — a new one fails here until it is — and every one that
 // stores StateValue emits StateChange with the value it stored, once per
-// change. Before A78 the promoted Begin's Tx stored without the event.
+// change.
 func TestHeldBooleanStateEveryStorePathEmits(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeFor[*measurement.HeldBooleanState](), reflect.TypeFor[*specserver.Tx]()} {

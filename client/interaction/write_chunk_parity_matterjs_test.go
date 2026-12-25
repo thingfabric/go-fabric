@@ -114,7 +114,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 
 	t.Run("leaves false flags out of every chunk when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:612-624 at effbe2151 (#5069): the
+		// InteractionClientMessengerTest.ts:612-624 at effbe2151 (matter.js #5069): the
 		// flags are decided before the write is chunked, so no chunk carries
 		// them, and every chunk still fits the payload it was sized for.
 		s := newScripted(t)

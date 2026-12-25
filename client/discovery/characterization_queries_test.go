@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery_test
 
@@ -72,8 +72,7 @@ func TestCharacterization_OneResponseCausesOneQuery(t *testing.T) {
 // TestCharacterization_ViewChangeAsksInTheSamePacket pins that a response
 // causes one packet also where a view's change leads to a further question:
 // what the records themselves leave open is asked for first, the host a
-// resolution now needs behind it. It pinned two packets until matter.js was
-// measured (TestParityDiscovery_OneQueryPerResponse).
+// resolution now needs behind it (TestParityDiscovery_OneQueryPerResponse).
 func TestCharacterization_ViewChangeAsksInTheSamePacket(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
@@ -139,8 +138,7 @@ func TestCharacterization_RetryTimes(t *testing.T) {
 
 // TestCharacterization_SearchPackets pins a commissionable search's
 // packets: the two names share the first one and, as their timers stay due
-// together, every retry, at most half a minute apart. It pinned a packet
-// for each name until matter.js was measured
+// together, every retry, at most half a minute apart
 // (TestParityDiscovery_RetriesDueTogether).
 func TestCharacterization_SearchPackets(t *testing.T) {
 	t.Parallel()

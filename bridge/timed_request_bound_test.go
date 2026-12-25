@@ -21,9 +21,9 @@ import (
 // TestTimedRequestsOfOneSessionAreBounded pins the bound on the timed
 // interactions a session may leave waiting for their Write or Invoke:
 // the one past [maxPendingTimedRequests] is answered Busy and registers
-// no deadline. Before, every TimedRequest stored an entry, bounded only
-// by the 16-bit exchange id space per session until the deadlines ran
-// out. connectedhomeip bounds its timed handlers — a pool of
+// no deadline. Without the bound, only the 16-bit exchange id space would
+// limit the entries of a session until the deadlines ran out.
+// connectedhomeip bounds its timed handlers — a pool of
 // CHIP_IM_MAX_NUM_TIMED_HANDLER = 8
 // (src/lib/core/CHIPConfig.h:1010-1011 at 043d5633), node-wide — and
 // answers Busy when it is exhausted

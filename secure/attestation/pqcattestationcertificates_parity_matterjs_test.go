@@ -26,10 +26,11 @@ import (
 	"time"
 )
 
-// pqcChain is buildChain({ paa: "ML-DSA-65", pai: "ML-DSA-44" })
+// pqcChain follows buildChain({ paa: "ML-DSA-65", pai: "ML-DSA-44" })
 // (PqcAttestationCertificatesTest.ts:898-960): an ML-DSA-65 PAA, an
 // ML-DSA-44 PAI it signs and a P-256 DAC the PAI signs, valid from a year
-// before now for ten years.
+// before a fixed date to ten years after it. The subjects here carry the
+// common names only, not the source's vendor and product ids.
 func pqcChain(t *testing.T) (dac, pai []byte, dacKey *ecdsa.PrivateKey) {
 	t.Helper()
 	now := time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)
@@ -119,8 +120,9 @@ func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 // first (#assertServable, DeviceCertification.ts:75-78) and the product
 // after, so an oversized ML-DSA chain is refused for its size whatever
 // the product says — here LoadChainFiles, then [ValidateProduct]. The
-// second case is #validateCertification (:107-140) on a chain that fits:
-// a DAC whose product id is not the product's is refused.
+// second case is #validateCertification (DeviceCertification.ts:107-145)
+// on a chain that fits: a DAC whose product or vendor id is not the
+// product's is refused.
 func TestPqcAttestationCertificatesDeviceCertificationProduct(t *testing.T) {
 	t.Run("refuses a chain it cannot serve without segmented responses", func(t *testing.T) {
 		dac, pai, dacKey := pqcChain(t)

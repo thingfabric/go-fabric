@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
-// JointFabricDatastore rules connectedhomeip's unit tests leave open: the
-// commands' statuses (joint-fabric-datastore-server.cpp at 043d5633 and
-// JointFabricDatastore.cpp's status codes, which the Python cases
-// TC_JFDS_2_2…2_5 check), the refresh's merges, the change reports and
-// the persistence.
+// JointFabricDatastore rules beside the cases ported from connectedhomeip's
+// unit tests: the commands' statuses (joint-fabric-datastore-server.cpp at
+// 043d5633 and JointFabricDatastore.cpp's status codes, which the Python
+// cases TC_JFDS_2_2…2_5 check), the refresh's merges, the change reports
+// and the persistence.
 package jointfabric
 
 import (
@@ -51,7 +51,8 @@ func keySet(id uint16) dsdef.DatastoreGroupKeySetStruct {
 
 // TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet and
 // RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid security
-// policy. The checks are JointFabricDatastore.cpp:1742-1795 and
+// policy. The checks are in AddGroupKeySetEntry, RemoveGroupKeySetEntry and
+// UpdateGroupKeySetEntry (JointFabricDatastore.cpp:1738-1819) and
 // joint-fabric-datastore-server.cpp:325, :350.
 func TestKeySetCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
@@ -288,7 +289,7 @@ func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []d
 // TestRefreshMerges: the refresh takes the node's endpoints over, merges
 // each endpoint's groups and bindings (the root endpoint's too), keeps a
 // binding of another endpoint, merges and pushes the ACL entries, and
-// commits the node (JointFabricDatastore.cpp:546-1711).
+// commits the node (JointFabricDatastore.cpp:546-1713).
 func TestRefreshMerges(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: newTrackingSync()}

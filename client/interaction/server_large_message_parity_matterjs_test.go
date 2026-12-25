@@ -3,12 +3,13 @@
 
 package interaction_test
 
-// The server half of matter.js packages/protocol/test/action/InvokeLargeMessageTest.ts
-// by meaning: the client stack's server states whether the session an invoke
+// The receiving side of the Large Message quality, which matter.js
+// packages/protocol/test/action/InvokeLargeMessageTest.ts tests for the
+// client: the client stack's server states whether the session an invoke
 // arrived on carries Large Messages, and the invoke path refuses a Large
-// Message command on one that does not with InvalidTransportType —
-// matter.js CommandInvokeResponse.ts:281-285 at effbe2151 (no matter.js unit
-// test of the server gate exists at the pin).
+// Message command on one that does not with InvalidTransportType, as
+// matter.js does (Status.InvalidTransportType, CommandInvokeResponse.ts:281-285
+// at effbe2151; no matter.js unit test covers that check at the pin).
 
 import (
 	"bytes"

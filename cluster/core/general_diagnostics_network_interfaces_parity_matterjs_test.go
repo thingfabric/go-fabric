@@ -21,9 +21,11 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsNetworkInterfacesTest.ts at effbe2151 (#4842), ported by
-// meaning: matter.js's node is online while its Network is observed; the Go
-// server compares the interfaces while its attribute changes are observed
+// GeneralDiagnosticsNetworkInterfacesTest.ts at effbe2151 (matter.js #4842), ported by
+// meaning: matter.js's server follows the Network's interface changes while
+// the network runtime exists, between the node's start and stop
+// (GeneralDiagnosticsServer.ts:168-171, :447-451); the Go server compares
+// the interfaces while its attribute changes are observed
 // (the bridge's listener on the root endpoint), on the fake clock.
 
 type fakeInterfaces struct {
@@ -80,9 +82,9 @@ func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 }
 
 // TestGeneralDiagnosticsNetworkInterfaces: an address change reaches a
-// subscriber of NetworkInterfaces within one interface check, with the
-// DataVersion advanced first (GeneralDiagnosticsServer.ts
-// #interfacesChanged :447-457 at effbe2151); while nobody observes, no
+// subscriber of NetworkInterfaces within one interface check
+// (GeneralDiagnosticsServer.ts #interfacesChanged :447-457 at effbe2151),
+// and the DataVersion advances; while nobody observes, no
 // check runs, and the attribute reads the current interfaces when read.
 func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 	t.Parallel()

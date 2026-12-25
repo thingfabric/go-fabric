@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 )
 
-// TestAddKnownPeerCallsFabricsWithoutTheLock (ADR 0026 P6): the host's
+// TestAddKnownPeerCallsFabricsWithoutTheLock (ADR 0026 principle 6): the host's
 // fabric lookup (Context.Fabrics) runs without the set's lock, so a
 // lookup that reads the set itself does not deadlock.
 func TestAddKnownPeerCallsFabricsWithoutTheLock(t *testing.T) {

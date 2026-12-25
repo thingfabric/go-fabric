@@ -14,7 +14,7 @@ import (
 // chipDataset is the dataset of connectedhomeip's
 // TestThreadBorderRouterManagementCluster.cpp:313-318 at 043d5633: network
 // "OpenThread" on channel 11 (mask 0x07fff800), PAN ID 0xc115, Extended PAN ID
-// dead00beef00cafe, Mesh-Local Prefix fd00:0db8:a00:0::/64, Active Timestamp
+// deaa00beef00caef, Mesh-Local Prefix fdde:ad00:beef::/64, Active Timestamp
 // 0, with PSKc and Security Policy.
 var chipDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,
@@ -25,8 +25,9 @@ var chipDataset = []byte{
 	0xb3, 0x5c, 0xd1, 0x42, 0xda, 0x5e, 0x6d, 0xf1, 0x8b, 0x88, 0x0c, 0x04, 0x02, 0xa0, 0xf7, 0xf8,
 }
 
-// TestDatasetViewReadsChipsDataset reads every getter of chip's view off
-// chip's own test dataset (ThreadOperationalDataset.cpp:209-335).
+// TestDatasetViewReadsChipsDataset reads the getters of chip's view, all but
+// the Pending Timestamp's, off chip's own test dataset
+// (ThreadOperationalDataset.cpp:209-335).
 func TestDatasetViewReadsChipsDataset(t *testing.T) {
 	t.Parallel()
 	v, err := thread.NewDatasetView(chipDataset)

@@ -43,7 +43,10 @@
 // #delayAclUpdateFor, #applyDelayedAclUpdateFor). "applies an overridden
 // extension access check to a fabric commissioned after startup" — the Go
 // server has no overridable extensionEntryAccessCheck
-// (AccessControlServer.ts:439-447 at effbe2151).
+// (AccessControlServer.ts:439-447 at effbe2151). At effbe2151 the file
+// has one case more, "lets a subclass of a derived type override the
+// extension methods and call super" (AccessControlAuxiliaryTest.ts:381-399):
+// a compile-time check of the TypeScript types, not ported.
 package core_test
 
 import (
@@ -73,7 +76,7 @@ import (
 const (
 	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:36).
 	auxGroup datatype.GroupID = 0x0101
-	// auxViewSubject is the CASE subject of the cases' View entry (AccessControlAuxiliaryTest.ts:150).
+	// auxViewSubject is the CASE subject of the cases' View entry (AccessControlAuxiliaryTest.ts:156).
 	auxViewSubject datatype.NodeID = 0x1234
 	// auxOnOff is the cluster an access check of a group asks for.
 	auxOnOff datatype.ClusterID = 0x0006
@@ -140,7 +143,7 @@ func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, 
 // AuxiliaryAccessUpdated only for fabrics whose entries changed"
 // (AccessControlAuxiliaryTest.ts:125-142): entries for two fabrics report
 // both, a change of the second fabric's entries reports it alone
-// (AccessControlServer.ts #syncAuxAcl :503-541).
+// (AccessControlServer.ts #syncAuxAcl :503-537).
 func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -174,6 +177,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // The Go access check evaluates the provider's entry unsplit, which grants
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
+
 // wireAuthModeGroup is AccessControlEntryAuthModeEnum Group (3) on the
 // wire; datatype.AuthModeGroup is another constant, so the expectation
 // names the wire value rather than converting the port value (#713).
@@ -350,7 +354,7 @@ func isAuxEntry(e acldef.AccessControlEntryStruct, fabric datatype.FabricIndex) 
 		e.Targets.Value[0].Cluster.Null && e.Targets.Value[0].DeviceType.Null
 }
 
-// viewEntry is the cases' View entry for the CASE subject 0x1234 (AccessControlAuxiliaryTest.ts:146-152).
+// viewEntry is the cases' View entry for the CASE subject 0x1234 (AccessControlAuxiliaryTest.ts:153-159).
 func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
 	return acldef.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(auxViewSubject)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: fabric}
 }

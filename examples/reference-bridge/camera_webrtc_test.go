@@ -26,7 +26,7 @@ import (
 
 // simTHOffer offers what the harness's requestor offers in
 // TC-AVSM-2.16/2.17 (connectedhomeip WebRTCClient::CreateOffer,
-// src/controller/webrtc/WebRTCClient.cpp:252-263 at 043d5633): a recvonly
+// src/controller/webrtc/WebRTCClient.cpp:252-262 at 043d5633): a recvonly
 // H264 video track, mid "video", payload type 96, and a recvonly opus
 // audio track, mid "audio", payload type 111
 // (WebRTCClient.cpp:184-250, WebRTCClient.h:28-38), bundled. Written by hand by the rules for an
@@ -361,7 +361,7 @@ func TestCameraSimAnswersOfferAndEndsOnPrivacy(t *testing.T) {
 // TestCameraSimEndSessionReleasesStreams: TC-AVSM-2.16 steps 5-13 — the
 // session's streams are counted and cannot be deallocated (INVALID_IN_STATE)
 // until EndSession releases them (chip HandleEndSession → CleanupSession →
-// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:725-736, :1142).
+// ReleaseAudioVideoStreams, webrtc-provider-manager.cpp:725-735, :1142).
 func TestCameraSimEndSessionReleasesStreams(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

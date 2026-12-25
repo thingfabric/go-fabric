@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Kill tests for the C4 survivors in the acknowledgement and route
+// Cases the other tests leave unchecked in the acknowledgement and route
 // bookkeeping: ackpump.go, receive.go's inboundAckRoute, securechannel.go's
 // sendHandshakeFailureReport, pase_deferred_close.go's peerExchangeHeld and
 // exchange_routing.go's sweep throttle (#602).
@@ -33,8 +33,7 @@ func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker, *memnet.Network
 
 // TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b: a reply on the
 // unsecured session discharges the exchange's obligation only when the
-// exchange's route is the replying handshake's initiator's. Kills
-// ackpump.go:390 (guard off).
+// exchange's route is the replying handshake's initiator's.
 func TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -55,7 +54,7 @@ func TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b(t *testing.T) {
 
 // TestDuplicateAckRouteIsTheExchangesW2B2b: a secure session's duplicate
 // is acknowledged at the route its exchange already has, ahead of the
-// session's route. Kills receive.go:620 (drop !) and :621 (guard off).
+// session's route.
 func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
@@ -72,9 +71,8 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 
 // TestHandshakeFailureReportAckAndHoldW2B2b: a failure report that went
 // out discharges the request's acknowledgement, one with no route returns
-// the error, and while a handshake reply waits for its acknowledgement
-// no report is sent at all. Kills securechannel.go:1953 (guard off) and
-// :1957 (!= → ==).
+// the error, and while a handshake reply waits for its acknowledgement no
+// report is sent at all.
 func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -120,8 +118,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 }
 
 // TestPeerExchangeHeldByAStatusResponseWaitW2B2b: an exchange whose
-// StatusResponse is awaited holds state. Kills pase_deferred_close.go:387
-// (guard off).
+// StatusResponse is awaited holds state.
 func TestPeerExchangeHeldByAStatusResponseWaitW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -135,8 +132,7 @@ func TestPeerExchangeHeldByAStatusResponseWaitW2B2b(t *testing.T) {
 
 // TestTimedSweepRunsOncePerIntervalW2B2b: the sweep runs on the first
 // call, not again before timedSweepInterval has passed, and again once it
-// has, to the nanosecond. Kills exchange_routing.go:190 (guard off,
-// < → <=).
+// has, to the nanosecond.
 func TestTimedSweepRunsOncePerIntervalW2B2b(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting

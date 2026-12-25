@@ -39,8 +39,7 @@ var (
 	// of each loaded MatterBaseTest subclass (matter.js
 	// support/chip/support/generate-test-descriptor:341 at effbe2151, the
 	// base image's matter.js commit; that the image's
-	// /bin/generate-test-descriptor is effbe2151's is not measured —
-	// 862ad75f's, lines 344-345, was byte-identical to the 6170af84 image's);
+	// /bin/generate-test-descriptor is effbe2151's is not measured);
 	// read statically, that is each indented `def test_…` of the file. The static
 	// read can only list more than mobly does — a nested function, a method
 	// of a class that is no MatterBaseTest, a method no CI run names — never

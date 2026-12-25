@@ -11,7 +11,7 @@ import (
 )
 
 // The global attributes resolve by name for any cluster, generated
-// definition or not, and a report names them (matter.js Global.ts:17-23).
+// definition or not, and a report names them (matter.js Global.ts:17-24).
 func TestGlobalAttributeNames(t *testing.T) {
 	for _, tc := range []struct {
 		path string

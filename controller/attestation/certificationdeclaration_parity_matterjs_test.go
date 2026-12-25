@@ -46,7 +46,9 @@ func certificationDeclarationParsed(t *testing.T, vid datatype.VendorID, pid uin
 }
 
 // TestCertificationDeclarationParse is the describe "parse"
-// (CertificationDeclarationTest.ts:19).
+// (CertificationDeclarationTest.ts:33). "round-trips a provisional CD
+// correctly" (CertificationDeclarationTest.ts:99-114) is not ported:
+// BuildTestCertificationDeclaration builds no provisional CD.
 func TestCertificationDeclarationParse(t *testing.T) {
 	t.Run("round-trips: generate then parse recovers all fields", func(t *testing.T) {
 		c := certificationDeclarationParsed(t, 0xfff1, 0x8000).content
@@ -164,7 +166,7 @@ func cdFormatRefused(t *testing.T, cd []byte, want string) {
 }
 
 // TestCertificationDeclarationEnvelope: the CMS envelope rules of
-// CertificationDeclarationTest.ts:116-231 at effbe2151.
+// CertificationDeclarationTest.ts:116-230 at effbe2151.
 func TestCertificationDeclarationEnvelope(t *testing.T) {
 	t.Parallel()
 	generated, err := secattestation.BuildTestCertificationDeclaration(0xFFF1, 0x8000)

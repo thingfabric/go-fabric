@@ -27,8 +27,8 @@ import (
 // ("masks another fabric's sensitive field in the entries a sort
 // comparator receives") by meaning onto the servers whose fabric-scoped
 // list holds fabric-sensitive fields: on a read that is not
-// fabric-filtered, the list holds the entries of fabrics 2 and 1, the
-// accessing fabric 1's entry is whole and fabric 2's carries no
+// fabric-filtered, the list holds the entries of fabrics 1 and 2, the
+// accessing fabric's entry is whole and the other's carries no
 // fabric-sensitive field — and for a session without a fabric no entry
 // does (AccessControl.ts:347-349 at effbe2151). The assertions are on the
 // wire bytes of the dispatcher's read: each server returns every entry
@@ -60,7 +60,7 @@ func wantWire(t *testing.T, what string, got []byte, want ...spec.Encodable) {
 
 // TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields:
 // every field of MessageStruct but FabricIndex is "S"
-// (messages.element.ts:121-133), so another fabric's message reads as its
+// (messages.element.ts:121-134), so another fabric's message reads as its
 // FabricIndex alone.
 func TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields(t *testing.T) {
 	t.Parallel()
@@ -104,7 +104,7 @@ func (s sceneInfoWire) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields:
 // fabric 1 adds and recalls a scene; another fabric's entry reads with
 // SceneCount, RemainingCapacity and FabricIndex only, and a read without a
-// request sees both entries whole.
+// request sees both entries, fabric 1's whole.
 func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)

@@ -112,7 +112,8 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 // fabric table holds a fabric that cannot load its CASE identity is a
 // broken commissioned node, not a new one — Start advertises no
 // commissionable record (matter.js asks whether the fabric table is
-// empty, CommissioningServer enterCommissionableMode). Start says so: it
+// empty, `fabrics.length` at CommissioningServer.ts:276-278, before it
+// calls enterCommissionableMode). Start says so: it
 // returns ErrStartIncomplete with the fabric's failed load, and the node
 // runs.
 func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {

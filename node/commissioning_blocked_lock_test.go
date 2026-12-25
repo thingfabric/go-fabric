@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestSetCommissioningBlockedDuringStart pins ADR 0026 P6: a host's call
+// TestSetCommissioningBlockedDuringStart pins ADR 0026 principle 6: a host's call
 // path never waits on a lock the node holds across host code. The host's
 // Snapshotter runs inside Start, which holds the lifecycle lock; a
 // SetCommissioningBlocked from it returns, and Start completes.

@@ -137,9 +137,10 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 }
 
 // wantDisallowedEnum asserts err is the store's refusal of a defined
-// member whose conformance the lock's features do not meet: the message
-// of matter.js's EnumValueConformanceError (conformance-compiler.ts:734-746
-// at effbe2151), CONSTRAINT_ERROR wrapping ErrEnumValueConformance.
+// member whose conformance the lock's features do not meet:
+// CONSTRAINT_ERROR wrapping ErrEnumValueConformance, the counterpart of
+// matter.js's EnumValueConformanceError (disallowEnumValue,
+// conformance-compiler.ts:734-746 at effbe2151).
 func wantDisallowedEnum(t *testing.T, err error, member string) {
 	t.Helper()
 	want := "rules out " + member + ":"

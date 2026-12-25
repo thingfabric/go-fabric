@@ -6,8 +6,11 @@
 // a commissioned controller reads it whole in bounded time.
 //
 // matter.js builds an AggregatorEndpoint with NODE_COUNT BridgedLightDevice
-// parts (LargeBridgeTest.ts:17-39; its TODO asks for 1000+) and reads every attribute over
-// interaction.read (:47-54); the port adds NODE_COUNT device-kit on/off
+// parts (LargeBridgeTest.ts:17-39; its TODO asks for 1000+) and asks for
+// every attribute with `interaction.read` (LargeBridgeTest.ts:47-54), which
+// returns the first item of the answer (`result.payload?.next()`,
+// packages/node/src/testing/node-helpers.ts:422); the port adds NODE_COUNT
+// device-kit on/off
 // lights to the node's Aggregator on a fabrictest site and reads the whole
 // node with a wildcard read over the wire. The time bound is the test's
 // deadline: matter.js's "reasonable amount of time" is its test timeout.
@@ -62,8 +65,8 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		start := time.Now()
-		// The whole node: every attribute of every endpoint, as
-		// interaction.read with no path reads it (LargeBridgeTest.ts:51).
+		// The whole node: every attribute of every endpoint, asked for with
+		// an empty path, as interaction.read is (LargeBridgeTest.ts:51).
 		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadRequest{Attributes: []client.AttributePath{{}}})
 		if err != nil {
 			t.Fatal(err)

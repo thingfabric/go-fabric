@@ -111,8 +111,8 @@ func want(codec csdef.VideoCodecEnum, maxPixels, maxPixelsPerSecond, maxFrameRat
 }
 
 // TestParseSdpVideoConstraintsLimitsParityMatterjsServer is the limit cases
-// of describe("parseSdpVideoConstraints") (SdpConstraintsTest.ts:315-511,
-// :666-682, matterjs-server at 0bd06f2).
+// of describe("parseSdpVideoConstraints") (SdpConstraintsTest.ts:314-683,
+// matterjs-server at 0bd06f2).
 func TestParseSdpVideoConstraintsLimitsParityMatterjsServer(t *testing.T) {
 	cases := []struct {
 		name string
@@ -131,7 +131,8 @@ func TestParseSdpVideoConstraintsLimitsParityMatterjsServer(t *testing.T) {
 		{"takes the tighter of two payload types of the same codec", limitsOf(offerSameCodecTwo, sdpH264), want(sdpH264, 3600*256, 108000*256, -1, 14000*1000)},
 		{"reads an H.264 level as a frame size, pixel rate and bit rate ceiling", limitsOf(offerWithFmtp("H264", "profile-level-id=42e01f"), sdpH264), want(sdpH264, 3600*256, 108000*256, -1, 14000*1000)},
 		{"lets an explicit max-fs raise the level's frame size", limitsOf(offerWithFmtp("H264", "profile-level-id=42e01f;max-fs=8160"), sdpH264), want(sdpH264, 8160*256, 108000*256, -1, 14000*1000)},
-		// 0x4d = Main, 0x50 sets constraint_set3.
+		// profile_idc 0x4d is the Main profile; the flags byte 0x50 has
+		// constraint_set3_flag set, 0x40 not.
 		{"reads constraint_set3_flag on a Baseline level_idc 11 as level 1b", limitsOf(offerWithFmtp("H264", "profile-level-id=4d500b"), sdpH264), want(sdpH264, 99*256, 1485*256, -1, 128*1000)},
 		{"reads the same level_idc without that flag as level 1.1", limitsOf(offerWithFmtp("H264", "profile-level-id=4d400b"), sdpH264), want(sdpH264, 396*256, 3000*256, -1, 192*1000)},
 		{"reads constraint_set3_flag outside those three profiles as level 1.1", limitsOf(offerWithFmtp("H264", "profile-level-id=64100b"), sdpH264), want(sdpH264, 396*256, 3000*256, -1, 192*1000)},

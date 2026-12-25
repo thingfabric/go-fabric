@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/node/test/node/ClientRequireExistingSessionTest.ts
-// at effbe2151 (#4928): ClientRequest.requireExistingSession on the
+// at effbe2151 (matter.js #4928): ClientRequest.requireExistingSession on the
 // controller's interaction with a commissioned peer — a read over the
 // session that exists, a read that fails instead of connecting when the
 // peer has none, and the refusal for a sustained subscription.

@@ -3,24 +3,30 @@
 
 // MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
-// at 043d5633. matter.js's three Schedules suites at effbe2151 have no
-// counterpart for them (schedules_*_parity_matterjs_test.go hold the rules
-// since matter.js implements the feature, released since #5044). They are the attributes
+// at 043d5633: those the ports of matter.js's three Schedules suites
+// (schedules_*_parity_matterjs_test.go) do not hold, or hold without a
+// SchedulePort. They are the attributes
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
 // sizes, and a second peer's write. chip's fixture (:38-98) is a HEAT+MSCH
 // thermostat with NumberOfSchedules 2, NumberOfScheduleTransitions 4,
 // NumberOfScheduleTransitionPerDay 2 and one schedule type, Heat, of two
 // schedules supporting names and setpoints; its delegate is the SchedulePort,
-// its SeedBuiltInSchedule a configured schedule — with one transition, which
-// the Schedules attribute's "1 to numberOfScheduleTransitions" requires of a
-// schedule the device supplies.
+// its SeedBuiltInSchedule a configured schedule — with one transition, as the
+// constraint of ScheduleStruct's Transitions ("1 to
+// numberOfScheduleTransitions") asks of a schedule the device supplies.
 //
 // Not ported: SetActiveScheduleRequestPropagatesDelegateGetError
 // (TestThermostatClusterSchedules.cpp:796) — the active handle is the
 // server's state, not read through the port — and
 // AppendPendingScheduleRejectsTooManyTransitionsHardCap (:646), chip's
-// owned-storage capacity rather than a rule.
+// owned-storage capacity rather than a rule. Nor are the cases of a delegate
+// whose lookup fails, as schedules, schedule types and presets are the
+// server's own state here: PrecommitFailsWhenGetScheduleAtIndexErrors,
+// PrecommitFailsWhenMatchingPendingScheduleLookupErrors,
+// AppendPendingScheduleFailsWhenScheduleTypeLookupErrors,
+// PrecommitPresetsFailsWhenScheduleInUseLookupErrors and the two
+// AppendPendingSchedule cases of a failing name or preset lookup.
 package thermo_test
 
 import (
@@ -344,8 +350,8 @@ func wantCommit(t *testing.T, got tdef.AtomicResponse, command, attr contract.St
 	}
 }
 
-// TestChipThermostatSchedulesWrite holds the write cases of chip's suite
-// that matter.js's suites do not name.
+// TestChipThermostatSchedulesWrite holds the write cases of chip's suite,
+// with the SchedulePort where the case is about the delegate.
 func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("BeginWriteSeedsPendingSchedulesFromExistingList (:214)", func(t *testing.T) {
 		// The peer holding the write reads the stored list until it writes

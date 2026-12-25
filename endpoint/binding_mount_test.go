@@ -18,8 +18,9 @@ import (
 // application client (OnOff) reports it in its Descriptor's ClientList,
 // satisfies Base's Client condition and gets the Binding server Base then
 // mandates ("Simple & Client") without its source supplying one — matter.js
-// BindingServer.ts:54-56, ResolvedEndpoint.ts:120-139,
-// ConditionAssertions.ts:600-602. One that declares only an unbindable
+// BindingServer.ts:54-56, ResolvedEndpoint.ts:120-139
+// (hasBindableApplicationClient), ConditionAssertions.ts:623-625
+// (StructuralCondition.Client). One that declares only an unbindable
 // client (WebRtcTransportProvider, effectiveBindable false) does not; nor
 // does one that declares none. The mounted server is the endpoint's own:
 // the same instance on every dispatch.

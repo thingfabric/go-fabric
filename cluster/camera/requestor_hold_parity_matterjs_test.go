@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// WebRtcTransportRequestor's hold of early signals (#5045): a port of the
+// WebRtcTransportRequestor's hold of early signals (matter.js #5045): a port of the
 // groups "holdUnknownSignals" (WebRtcTransportRequestorServerTest.ts:712-1038) and "signals invoked through the
 // interaction server" (WebRtcTransportRequestorServerTest.ts:1040-1446) of matter.js
 // packages/node/test/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServerTest.ts at effbe2151, by meaning. The hold
+// WebRtcTransportRequestorServerTest.ts at effbe2151, by meaning. Left out,
+// with the reasons in notes/parity/matterjs_tests.md: "throws
+// ImplementationError for an endpoint without the requestor"
+// (WebRtcTransportRequestorServerTest.ts:1035), "delivers the signals of one
+// session in the order they arrived while they wait for the lock"
+// (WebRtcTransportRequestorServerTest.ts:1339) and "registers a session inside
+// a transaction that already locked the requestor"
+// (WebRtcTransportRequestorServerTest.ts:1388). The hold
 // group's signals run through MatterInvoke under the context the bridge
 // stamps for a CASE invoke, on a driven clock; the cases that need the
-// session order run over the wire on fabrictest.
+// interaction server run over the wire on a commissioned pair (fabrictest).
 package camera_test
 
 import (
@@ -31,8 +38,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// holdFixture is the "holdUnknownSignals" fixture (WebRtcTransportRequestorServerTest.ts:712-822): a requestor
-// on a driven clock, its port the recorder.
+// holdFixture is the "holdUnknownSignals" fixture
+// (WebRtcTransportRequestorServerTest.ts:712-821): a requestor on a driven
+// clock, its port the recorder.
 type holdFixture struct {
 	r   *camera.Requestor
 	rec *recorder
@@ -51,7 +59,7 @@ func newHoldFixture(t *testing.T) holdFixture {
 }
 
 // signal invokes c as fabricIndex's node peerNodeID on its own goroutine
-// (signal, WebRtcTransportRequestorServerTest.ts:768-781); the channel carries the outcome.
+// (signal, WebRtcTransportRequestorServerTest.ts:754-766); the channel carries the outcome.
 func (f holdFixture) signal(c commandCase, id uint16, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) <-chan error {
 	out := make(chan error, 1)
 	go func() { out <- c.invoke(peer(fabricIndex, peerNodeID), f.r, id) }()
@@ -72,7 +80,7 @@ func (f holdFixture) held(t *testing.T, id uint16) <-chan error {
 	return out
 }
 
-// waitArmed waits until n hold timers are armed (holdTimers, WebRtcTransportRequestorServerTest.ts:798-801).
+// waitArmed waits until n hold timers are armed (holdTimers, WebRtcTransportRequestorServerTest.ts:798-800).
 func (f holdFixture) waitArmed(t *testing.T, n int) {
 	t.Helper()
 	for range patience {
@@ -371,9 +379,9 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 // until the returned release, so the change holds the requestor's table
 // (its publication lock) meanwhile — the Go form of a transaction that
 // holds matter.js's lock (holdRequestor WebRtcTransportRequestorServerTest.ts:1184-1199, endHoldingTheLock
-// WebRtcTransportRequestorServerTest.ts:1301-1336). A change listener no longer stands for it: the change is
-// told after the lock is released, as matter.js runs its post-commit
-// handlers after the transaction released its locks
+// WebRtcTransportRequestorServerTest.ts:1314-1335). A change listener does
+// not stand for it: matter.js
+// calls its change handlers after the transaction released its locks
 // (packages/general/src/transaction/Tx.ts at effbe2151: #executeCommit
 // finalizes (#finalize, Tx.ts:768), #reset releases the locks Tx.ts:592-597, then succeeded runs
 // the post-commit executor Tx.ts:738-743). entered is closed when the change
@@ -474,7 +482,8 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
 		// One change registers 8 and removes 7, as the other transaction
-		// of WebRtcTransportRequestorServerTest.ts:1189-1193 does.
+		// does (upsertSession, WebRtcTransportRequestorServerTest.ts:1191;
+		// removeSession, WebRtcTransportRequestorServerTest.ts:1263-1265).
 		go func() {
 			_ = r.SetAttributes(context.Background(), specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()

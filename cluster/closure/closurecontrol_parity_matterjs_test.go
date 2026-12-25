@@ -49,7 +49,7 @@ func closureSchema(t *testing.T) matterClusterEntry {
 	t.Helper()
 	var s matterSchemaEnvelope
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal parity/schema.json: %v", err)
 	}
 	for i := range s.Clusters {
 		if datatype.ClusterID(s.Clusters[i].ID) == closuredef.ClusterID {
@@ -152,11 +152,11 @@ func TestParityMatterJS_ClosureControlEventIDs(t *testing.T) {
 // TestParityMatterJS_ClosureControlFeatureBits pins each feature bit
 // against its position in matter.js's feature list.
 //
-// The snapshot carries features in declaration order and the Matter
-// FeatureMap assigns bit N to the Nth declared feature, so the index is
-// the bit. A feature inserted upstream shifts every later bit, which is
-// exactly the drift this catches — and the kind that produces a
-// FeatureMap a controller reads as a different device.
+// A feature's bit is the constraint of its FeatureMap field. ClosureControl
+// declares its nine features with the constraints "0" to "8" in order
+// (FeatureMap, closure-control.element.ts:23-34), so the index is the bit
+// for this cluster. A feature inserted upstream shifts the index of every
+// later one and fails here.
 func TestParityMatterJS_ClosureControlFeatureBits(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
@@ -197,9 +197,9 @@ func TestParityMatterJS_ClosureControlFeatureBits(t *testing.T) {
 // conformance rule behind the advertised feature map.
 //
 // Ventilation is "[PS]" in matter.js, so a server advertising VT without
-// PS describes a device the spec does not allow. Nothing at runtime
-// rejects that combination — a controller simply reads a feature map that
-// does not add up.
+// PS describes a device the spec does not allow. closure.NewControl refuses
+// such a FeatureMap with ErrFeatures; this test holds the exported feature
+// set.
 func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
@@ -225,11 +225,9 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 }
 
 // TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute pins that
-// the server answers every attribute matter.js marks mandatory under the
-// advertised feature set.
-//
-// A mandatory attribute the server does not resolve reads as "unsupported
-// attribute", which a strict controller treats as a malformed cluster.
+// the server lists and answers every attribute matter.js marks mandatory
+// ("M"). A read of one it does not resolve would answer
+// UNSUPPORTED_ATTRIBUTE.
 func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
@@ -258,8 +256,9 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 
 // TestParityMatterJS_ControlServerListsOnlyServableAttributes is the
 // reverse direction: an attribute the server advertises must actually
-// resolve. The pair matters — either half alone passes with a list that
-// has nothing to do with what MatterRead answers.
+// resolve. The pair matters: the other half alone passes with a further
+// listed attribute nobody answers, this one with a list that lacks a
+// mandatory attribute.
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(closure.NewControl(closure.ControlConfig{}))

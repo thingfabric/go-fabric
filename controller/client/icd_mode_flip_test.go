@@ -20,10 +20,10 @@ import (
 // as matter.js's IcdClient sets requiresAwait and notes the peer active
 // with no await between
 // (packages/node/src/behavior/system/icd/IcdClient.ts:166-178 at effbe2151).
-// The same holds on the two-step form this replaced: the report's own
-// arrival notes the peer active before the mode hook runs, so on this path
-// the window is armed either way. The one-step state at the mode edge is
-// held by icd's TestPeerWakefulnessSetOperatingModeIsOneStep. The case on the
+// The report's own arrival notes the peer active before the mode hook runs,
+// so on this path the window is armed either way. The one-step state at the
+// mode edge is held by icd's TestPeerWakefulnessSetOperatingModeIsOneStep.
+// The case on the
 // subscription alone is matter.js's, "keeps active live across a report-driven
 // SIT→LIT flip when the recreate lands in-window"
 // (packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts:905).

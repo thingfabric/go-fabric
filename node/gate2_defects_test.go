@@ -25,12 +25,15 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// Three defects a consumer met, over fabrictest: a change of CurrentLevel reaches the host's OnChanged whoever made
-// it and a subscriber's report, and a controller's write of a thermostat setpoint reaches OnChanged from the write.
-// The matter.js Datasource queues a change notification on the commit of each state write
-// (packages/node/src/behavior/state/managed/Datasource.ts:1473-1476); the quieter ("Q") throttle stands in front of
-// the wire only (packages/node/src/behavior/Events.ts:269-297,
-// internal/ServerBehaviorBacking.ts:251-259).
+// What a host sees of its kit devices, over fabrictest: a change of
+// CurrentLevel reaches the host's OnChanged whoever made it and a
+// subscriber's report, and a controller's write of a thermostat setpoint
+// reaches OnChanged from the write. matter.js's Datasource emits the change
+// events after the commit of each state write (postCommit,
+// packages/node/src/behavior/state/managed/Datasource.ts:1494-1527); the
+// quieter ("Q") throttle stands in front of the wire only (QuietEvent,
+// packages/node/src/behavior/Events.ts:269-296; #quietObservers,
+// ServerBehaviorBacking.ts:261-264).
 
 // levelSeen is one change of the light's level as the host saw it.
 type levelSeen struct {
@@ -254,8 +257,8 @@ func waitFor(t *testing.T, site *fabrictest.Site, what string, cond func() bool)
 	}
 }
 
-// TestLevelControlChangesReachHostAndSubscriber is defects 1 and 2: for
-// the kit's held DimmableLight and for one over a declared LevelSource,
+// TestLevelControlChangesReachHostAndSubscriber: for the kit's held
+// DimmableLight and for one over a declared LevelSource,
 // (a) the host's change reaches the typed OnChanged, Device.OnChanged and
 // OnChangedAsync from OriginHostSet and a subscriber's report; (b) a
 // controller's MoveToLevel reaches them from OriginCommand and the
@@ -311,8 +314,8 @@ func TestLevelControlChangesReachHostAndSubscriber(t *testing.T) {
 	}
 }
 
-// TestLevelControlTransitionReachesHostAndSubscriber is defect 1 for a
-// managed transition (Declare.Transitions): every step reaches the host
+// TestLevelControlTransitionReachesHostAndSubscriber: in a managed
+// transition (Declare.Transitions) every step reaches the host
 // from OriginCommand, rising, the target once; the subscriber is reported
 // the target at the end.
 func TestLevelControlTransitionReachesHostAndSubscriber(t *testing.T) {
@@ -386,7 +389,7 @@ type int16Value int16
 
 func (v int16Value) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.PutInt(tag, int64(v)) }
 
-// TestThermostatControllerWriteReachesOnChanged is defect 3: a
+// TestThermostatControllerWriteReachesOnChanged: a
 // controller's write of OccupiedHeatingSetpoint reaches the Sink, Get
 // serves it, OnChanged sees it from OriginControllerWrite, and a
 // subscriber is reported it once.

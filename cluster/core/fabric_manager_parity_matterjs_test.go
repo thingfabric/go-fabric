@@ -13,8 +13,9 @@ package core_test
 // store row; UpdateNOC rewrites its identity and node id, the group and ACL
 // rows stay keyed by the fabric index, and the fail-safe expiry restores the
 // previous identity. The replacement is reported through OnFabricUpdated.
-// This module registers no ICD clients (ICDManagement has no CIP feature),
-// so the ICD part of the matter.js case has nothing to carry over.
+// The module's ICD registrations are store rows keyed by the fabric index as
+// well (icd_management.go); this file sets none up, so the ICD part of the
+// matter.js case (REGISTRATION, FabricManagerTest.ts:195-196) is not ported here.
 
 import (
 	"bytes"

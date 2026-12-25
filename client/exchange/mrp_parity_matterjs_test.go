@@ -7,9 +7,11 @@ package exchange
 // the retransmission interval, its maximum and the peer response time per
 // channel. The Go surface is RetransmissionInterval (rand01 = 1 is
 // maxRetransmissionIntervalOf), MaxPeerResponseTime (the "udp" case) and
-// ReliableMaxPeerResponseTime (the "tcp" and "ble" cases). Go has no
-// network-profile margins (marginFor, additionalDelay, fixedBackoff), so
-// those cases are not ported.
+// ReliableMaxPeerResponseTime (the "tcp" and "ble" cases). The marginFor
+// cases, those with additionalDelay or fixedBackoff and the choice of the
+// interval in retransmissionIntervalOf are in
+// margins_parity_matterjs_test.go. Not ported: the two first-transmission
+// cases of maxRetransmissionIntervalOf (MRPTest.ts:156-174).
 
 import (
 	"math"

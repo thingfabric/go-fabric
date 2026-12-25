@@ -167,7 +167,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 	// subjectFor decodes a message to group gid authenticated under the
 	// shared key: nil when GroupKeyMap does not allow the key for gid,
 	// which Decode refuses as matter.js does (GroupSession.ts:432-434 at
-	// effbe2151; since db021da0).
+	// effbe2151).
 	subjectFor := func(t *testing.T, gid uint16) *Message {
 		t.Helper()
 		opKey, err := OperationalKey(shared, compressed)
@@ -243,7 +243,7 @@ func TestGroupsCurrentKeyForID(t *testing.T) {
 	t.Run("refuses a group mapped to a key set the fabric does not hold", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := withKeySets(t, map[uint16]uint16{5: 0x1a1}).currentKey(5, nowMs)
-		wantMissing(t, err, "GroupKeyMap maps group 5 to key set 417") // GroupsTest.ts:131-138
+		wantMissing(t, err, "GroupKeyMap maps group 5 to key set 417") // GroupsTest.ts:131-139
 	})
 
 	t.Run("returns the key of the key set the group is mapped to", func(t *testing.T) {

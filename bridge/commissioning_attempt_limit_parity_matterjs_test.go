@@ -191,7 +191,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 	// session's own 60 s arm (GeneralCommissioningServer.ts:57-67) is made
 	// directly and runs out, and one attempt is counted. That the pairing
 	// itself counts no PASE failure is not driven through a pairing (the
-	// claim slot is released at Pake3 success, securechannel.go handlePase,
+	// claim slot is released at Pake3 success, securechannel.go dispatchPase,
 	// so a late failure of that handshake is not counted); the metric
 	// assertion below only holds that the fail-safe's end does not move
 	// MetricPASEFailures.

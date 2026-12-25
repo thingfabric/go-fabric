@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestServerMatchesTheGeneratedDefinition holds both selections the server
-// serves, OO and OO | LT, against matter.js level-control.element.ts
+// TestServerMatchesTheGeneratedDefinition holds two of the selections the
+// server serves, OO and OO | LT, against matter.js level-control.element.ts
 // (spectest.CheckServer).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
@@ -30,9 +30,10 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 
 // TestCommandsTakeTheGeneratedRequests pins that an in-process caller may
 // hand over the generated request structs of all eight commands, and the
-// host receives the cluster/wire struct with a null carried over as nil.
-// (The bridge keeps its lenient decoding of all eight, for Google Home's
-// absent TransitionTime.)
+// host's port method receives them with a null carried over; the fake host
+// records each as the plain request (levelcontrol.PlainOf). (The bridge fills
+// in the fields a payload omits before the server sees them,
+// notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders.)
 func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	t.Parallel()
 	tt := spec.ValueOf[uint16](20)

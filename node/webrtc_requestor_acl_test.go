@@ -124,8 +124,7 @@ func TestWebRTCRequestorACLOnGrantedFabrics(t *testing.T) {
 
 // TestWebRTCRequestorACLWithdrawnGrantKeepsTheEntry: a grant withdrawn
 // between two starts — GrantFabric that granted every fabric, then none —
-// removes no ACL entry, as the entry a version before GrantFabric wrote
-// into the first fabric stays. The node never deletes an entry from a
+// removes no ACL entry. The node never deletes an entry from a
 // fabric's ACL: one it wrote cannot be told from one the fabric's
 // administrator wrote, and removing it would again write into that ACL
 // unasked. The administrator removes it.

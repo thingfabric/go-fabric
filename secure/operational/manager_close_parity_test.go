@@ -15,7 +15,7 @@ package operational
 //   - packages/protocol/src/session/NodeSession.ts:406 handlePeerClose
 //     marks the peer lost, so a peer-initiated close never echoes a
 //     CloseSession back.
-//   - packages/protocol/src/protocol/DeviceAdvertiser.ts:132-149 —
+//   - packages/protocol/src/protocol/DeviceAdvertiser.ts:132-150 —
 //     a deleted session resumes mDNS broadcast only when the peer has
 //     no remaining session (`fabric.hasSessionForPeer` guard).
 //
@@ -148,10 +148,13 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	}
 }
 
-// TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession verifies
-// the matter.js `hasSessionForPeer` guard (DeviceAdvertiser.ts:138):
-// reaping one of two sessions to the same peer must not resume mDNS
-// broadcast.
+// TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession:
+// reaping one of two sessions to the same peer must not resume the
+// operational broadcast, the `hasSessionForPeer` guard of
+// DeviceAdvertiser.ts:138. The sessions here are PASE sessions without a
+// fabric, which matter.js keeps from the guard (DeviceAdvertiser.ts:133-150,
+// `if (fabric)`); the announcement after a closed PASE session is the
+// bridge's.
 func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	t.Parallel()
 	m := NewManager()
@@ -190,7 +193,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 }
 
 // TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce
-// verifies the per-peer cap in openStaked: the evicted
+// verifies the per-peer cap (evictExcessPeerSessionsLocked): the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
 // (SessionManager.ts:806-807: the target is typically the peer it can

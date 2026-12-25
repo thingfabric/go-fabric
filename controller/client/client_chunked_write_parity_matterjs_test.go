@@ -147,7 +147,8 @@ func TestClientChunkedWriteParity(t *testing.T) {
 		}
 	})
 
-	// matter.js 7d45b4db6 (ClientChunkedWriteTest.ts at effbe2151): the
+	// "ends a chunked list write whose REPLACE failed, so the next write of the
+	// list is not busy" (ClientChunkedWriteTest.ts:134-148 at effbe2151): the
 	// ADDs of a chunked list write whose REPLACE failed are not sent, the
 	// write ends with an empty last message, and the next write of the list
 	// is not answered BUSY.

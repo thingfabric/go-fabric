@@ -4,10 +4,11 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// effbe2151, describe "session supersession" (:435-660): which established
+// effbe2151, describe "session supersession" (:435-765): which established
 // sessions a newly established one supersedes, and that supersession comes
 // before the per-peer eviction. The establishing rows without supersession
-// are in establishing_parity_matterjs_test.go.
+// are in establishing_parity_matterjs_test.go. Not ported: "notifies every
+// observer of supersession when one throws" (SessionManagerTest.ts:740-750).
 
 import (
 	"slices"
@@ -23,8 +24,8 @@ const (
 )
 
 // supersessionLog records the hook's calls: for each older session id the
-// newer session ids that superseded it, in order, and every event (as
-// "superseded <id>" / "closing <id>") in the order it fired.
+// newer session ids that superseded it, in order, and one event per call
+// ("superseded"; a test adds "closing" for a close) in the order it fired.
 type supersessionLog struct {
 	mu     sync.Mutex
 	newer  map[uint16][]uint16

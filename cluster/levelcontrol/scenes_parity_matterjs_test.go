@@ -236,7 +236,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	if n := port.take(); n != 0 {
 		t.Errorf("an ignored recall invalidated the scene %d times", n)
 	}
-	// The current level is recalled, not ignored (#5149).
+	// The current level is recalled, not ignored (matter.js #5149).
 	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 100}, 0)
 	if l, n := level(t, srv), port.take(); l != 100 || n != 1 {
 		t.Errorf("recalling the current level: level %d, invalidated %d times, want 100 and 1", l, n)

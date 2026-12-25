@@ -4,9 +4,10 @@
 package groups
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
-// effbe2151 (:171-175): the privacy-enhanced packet truncated below the MIC length. The
-// Go subject is the group decode (tryDecrypt), where the privacy region is
-// unmasked; the rest of the file is ported in transport/message. The packet
+// effbe2151 (:171-175): the privacy-enhanced packet truncated below the MIC length.
+// matter.js's codec leaves such a payload to the session; the Go subject is
+// the group decode (tryDecrypt), which unmasks the privacy region and refuses
+// the packet. The rest of the file is ported in transport/message. The packet
 // is connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:317-318
 // at 043d5633, cut to 26 bytes.
 
@@ -19,7 +20,7 @@ func TestMessageCodecPrivacyTruncated(t *testing.T) {
 	t.Parallel()
 	t.Run("rejects a privacy-enhanced packet truncated below the MIC length", func(t *testing.T) {
 		t.Parallel()
-		// MessageCodecTest.ts:167: an 18-byte header + 8 payload bytes.
+		// `wire`, MessageCodecTest.ts:173: an 18-byte header + 8 payload bytes.
 		wire, err := hex.DecodeString("067ddb81d926afce24c8a0981bdd44f4e7302b2f915a66c95962")
 		if err != nil {
 			t.Fatal(err)

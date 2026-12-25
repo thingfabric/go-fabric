@@ -103,9 +103,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 		cluster datatype.ClusterID
 		attr    datatype.AttributeID
 	}{
-		// In the hand-written table this gate had before.
 		{"OnOff.OnOff", 0x0006, 0x0000},
-		// Outside it.
 		{"AirQuality.AirQuality", 0x005B, 0x0000},
 		{"HepaFilterMonitoring.Condition", 0x0071, 0x0000},
 		{"Chime.InstalledChimeSounds", 0x0556, 0x0000},
@@ -113,7 +111,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 		// base's (BasicInformation, ModeBase) is the effective one.
 		{"BridgedDeviceBasicInformation.VendorName", 0x0039, 0x0001},
 		{"RvcRunMode.SupportedModes", 0x0054, 0x0000},
-		// Global, on a cluster that was outside the table.
+		// Global.
 		{"AirQuality.ClusterRevision", 0x005B, 0xFFFD},
 		{"AirQuality.AttributeList", 0x005B, 0xFFFB},
 	}
@@ -165,7 +163,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 }
 
 // TestWriteToWritableAttributeKeepsItsGates is the other side: a writable
-// attribute of a cluster the hand-written table did not know still answers
+// attribute still answers
 // the write privilege and the DataVersion, and an administrator's write is
 // stored. HepaFilterMonitoring.LastChangedTime (0x0071:0x0004) is "RW VO".
 func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {

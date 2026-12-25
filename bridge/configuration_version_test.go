@@ -15,11 +15,13 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
-// TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode pins matter.js
-// BridgedDeviceBasicInformationServer.increaseConfigurationVersion: every
-// bridged endpoint of the device gets the next version, and so — once — does
-// the node's BasicInformation, because a bridged node's configuration change
-// is the bridge's. TC-BRBINFO-3.2 drives it through the CHIP app pipe
+// TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode: every bridged
+// endpoint of the device gets the next version, and so — once — does the
+// node's BasicInformation, because a bridged node's configuration change
+// is the bridge's. matter.js's increaseConfigurationVersion raises the one
+// bridged endpoint and then the node's
+// (BridgedDeviceBasicInformationServer.ts:61-91 at effbe2151).
+// connectedhomeip's TC-BRBINFO-3.2 drives it through the app pipe
 // (SimulateConfigurationVersionChange).
 func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 	t.Parallel()

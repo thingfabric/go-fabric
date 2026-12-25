@@ -146,8 +146,7 @@ func TestSessionMissBurst_StaleEntriesAreReclaimed(t *testing.T) {
 	now := time.Now()
 
 	// One-shot misses on 1000 distinct session-ids — never revisited,
-	// exactly the shape that never touches the window-reset branch and
-	// so previously sat in the map forever.
+	// exactly the shape that never touches the window-reset branch.
 	for id := range uint16(1000) {
 		b.record(datatype.SessionID(id), now)
 	}

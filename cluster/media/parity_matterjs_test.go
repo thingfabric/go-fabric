@@ -86,7 +86,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		{"media-input", 0x0507, 1, inputdef.Definition, must(media.NewInputs(media.InputsConfig{
 			Port: &inputs{}, Features: 1, Initial: inputdef.State{InputList: []inputdef.InputInfoStruct{}},
 		})), 1},
-		// low-power.element.ts:16-19
+		// low-power.element.ts:16-20
 		{"low-power", 0x0508, 1, lowpowerdef.Definition, must(media.NewLowPower(media.LowPowerConfig{Port: &sleeper{}})), 0},
 		// wake-on-lan.element.ts:12-14
 		{"wake-on-lan", 0x0503, 1, woldef.Definition, must(media.NewWakeOnLan(media.WakeOnLanConfig{})), 0},

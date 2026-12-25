@@ -24,7 +24,7 @@ import (
 
 // storeLegacyNOC replaces the NOC of the fabric mem holds by the same NOC
 // with the TLV serial 80, signed by the root over the TBS with serial
-// 00 80 — what go-fabric's CA issued for id 128 before the fix — and
+// 00 80 — what go-fabric's CA issued for id 128 before v0.34.0 — and
 // returns it.
 func storeLegacyNOC(t *testing.T, mem *ca.MemoryStore) []byte {
 	t.Helper()

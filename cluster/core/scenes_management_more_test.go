@@ -135,14 +135,18 @@ func scenesStatus(t *testing.T, err error) contract.Status {
 	return sc.MatterStatusCode()
 }
 
-// TestScenesCaptureAndRecallLevelAndColor pins the per-cluster recall of
-// matter.js LevelControlServer and ColorControlServer #applySceneValues:
-// a stored scene carries CurrentLevel / CurrentFrequency and the color
-// attributes, and RecallScene hands the LevelControl server its non-null
-// values and the transition in milliseconds (its own #applySceneValues),
-// and drives a ColorControl server without one through
+// TestScenesCaptureAndRecallLevelAndColor pins the capture and recall per
+// cluster. A stored scene carries CurrentLevel / CurrentFrequency and the
+// color attributes. RecallScene hands a LevelControl server with an apply
+// function its non-null values and the transition in milliseconds, as
+// matter.js LevelControlServer's #applySceneValues gets them. A
+// ColorControl server without one is driven through its commands:
 // MoveToColorTemperature for a CT scene, MoveToHueAndSaturation for a
-// hue/saturation one.
+// hue/saturation one. That is this module's own
+// (BD-Matter-Scenes-RecallByCommand): matter.js leaves such a cluster out
+// (ScenesManagementServer.ts:912-915), and its own ColorControlServer moves
+// only the saturation of a scene in hue/saturation mode
+// (moveToSaturationLogic, ColorControlServer.ts:2024-2032).
 func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	t.Parallel()
 	lvl := uint8(77)

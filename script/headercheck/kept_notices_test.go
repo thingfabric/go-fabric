@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
-// TestHeldNotices: a file that loses its notice, one renamed or split off
-// without it included, is a finding until a row says what was read; a row for
-// a file that has the notice decides nothing.
+// TestHeldNotices: a file that loses its notice, one renamed without it
+// included, is a finding until a row says what was read, or a row of kept.tsv
+// gives the notice back.
 func TestHeldNotices(t *testing.T) {
 	t.Parallel()
 	root, _, put, commit := fixture(t)

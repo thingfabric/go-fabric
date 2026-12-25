@@ -21,7 +21,7 @@ import (
 // The CHIP YAML "accessory" protocol.
 //
 // The YAML runner's SystemCommands pseudo-cluster (Reboot, FactoryReset,
-// Start, Stop) does not touch the device itself: its
+// Start and Stop among its commands) does not touch the device itself: its
 // accessory_server_bridge.py calls an XML-RPC server the CHIP CI scripts run
 // next to the sample app (scripts/tests/chiptest/accessories.py), at an
 // address hard-coded to 10.10.10.5:9000 on Linux. These steps are gated on

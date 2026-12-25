@@ -17,8 +17,7 @@ import (
 
 // notifyingCounterServer is counterServer that also reports its own
 // change, as a server keeping its own attribute state does: through
-// OnAttributeChange (origin OriginCommand inside its command) or, with
-// valueChanged, through OnMatterValueChanged.
+// OnAttributeChange (origin OriginCommand inside its command).
 type notifyingCounterServer struct {
 	counterServer
 	mu  sync.Mutex
@@ -156,8 +155,8 @@ func (s *brokenAfterCommandServer) MatterInvoke(context.Context, datatype.Comman
 // the read after it that the comparison makes. The commit the command
 // opened still ends — what the server reported while it ran is reported
 // with one DataVersion advance — and the server's later reports advance
-// the version again, one each; before, the commit stayed open and held
-// every later report of the cluster.
+// the version again, one each. A commit left open would hold every later
+// report of the cluster.
 func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

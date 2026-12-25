@@ -4,10 +4,13 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts
-// at 862ad75f: the ledger lookup of an applicable update, its compliance
+// at effbe2151: the ledger lookup of an applicable update, its compliance
 // record's specification version, the download and the image's
-// verification. The service's image storage (find, delete, migration,
-// offline) is the host's in Go and is not ported.
+// verification. The service's image storage is
+// controller/softwareupdate.Images in Go, and the cases about stored images
+// are ported there; the boolean form of store()
+// (DclOtaUpdateServiceTest.ts:1632) and the "migration" cases
+// (DclOtaUpdateServiceTest.ts:1677) are not ported.
 //
 // The Go surface: checkForUpdate's isProduction is which ledger client
 // OTAVersions carries (true: Client only, false: TestClient only), and
@@ -39,9 +42,10 @@ type dclOtaMock struct {
 	body   []byte
 }
 
-// dclOtaMockFetch mirrors matter.js MockFetch (packages/general/src/util/
-// MockFetch.ts:149-205): the most recently added response whose URL the
-// request URL includes answers; none is a failed request.
+// dclOtaMockFetch mirrors matter.js MockFetch (`mockFetch`,
+// packages/general/src/util/MockFetch.ts:149-205): the most recently added
+// response whose URL the request URL includes answers; without one the
+// request fails.
 type dclOtaMockFetch struct {
 	mu    sync.Mutex
 	mocks []dclOtaMock
@@ -121,7 +125,7 @@ func dclOtaDownloadUpdate(ctx context.Context, o *OTAVersions, u SoftwareVersion
 	return VerifyImage(bytes.NewReader(buf.Bytes()), u, nil)
 }
 
-// dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:16-32).
+// dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:16-33).
 func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	lo := version - 1
@@ -135,13 +139,13 @@ func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32
 	return img
 }
 
-// dclOtaVersionsList is mockVersionsList (dcl-ota-test-helpers.ts:38-44).
+// dclOtaVersionsList is mockVersionsList (dcl-ota-test-helpers.ts:38-45).
 var dclOtaVersionsList = map[string]any{"modelVersions": map[string]any{
 	"vid": 0xfff1, "pid": 0x8000, "softwareVersions": []int{1, 2, 3}, "schemaVersion": 0,
 }}
 
 // dclOtaVersionMetadata is createVersionMetadata
-// (dcl-ota-test-helpers.ts:50-77).
+// (dcl-ota-test-helpers.ts:50-78).
 func dclOtaVersionMetadata(version int, valid, hasOTA bool, overrides map[string]any) map[string]any {
 	url := ""
 	if hasOTA {
@@ -402,8 +406,9 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 		}
 	}
 
-	// The stored file name (ota/fff1.8000.prod.3) is the host's image
-	// store in Go; the case holds the download and the validation.
+	// The stored file name (ota/fff1.8000.prod.3) is
+	// controller/softwareupdate's image store in Go; the case holds the
+	// download and the validation.
 	t.Run("downloads and validates OTA image successfully", func(t *testing.T) {
 		t.Parallel()
 		img := dclOtaImage(t, 0xfff1, 0x8000, 3)
@@ -509,7 +514,7 @@ func TestDclOtaUpdateServiceIntegration(t *testing.T) {
 		if !ok || u.OTAFileSize != uint64(len(res.Image)) {
 			t.Fatalf("%+v %v", u, ok)
 		}
-		// The stored file name is the host's image store in Go.
+		// The stored file name is controller/softwareupdate's image store.
 		if h, err := dclOtaDownloadUpdate(ctx, o, u.SoftwareVersion); err != nil || h.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", h, err)
 		}

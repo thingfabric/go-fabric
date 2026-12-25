@@ -26,7 +26,7 @@ import (
 )
 
 // The image-store cases of matter.js's DclOtaUpdateServiceTest
-// (packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts at 862ad75f) that
+// (packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts at effbe2151) that
 // need the store's own download, delete patterns, recorded specification
 // versions and offline refusals. matter.js's fetchMock is an httptest
 // server here: its request log is the fetch call log, and a ledger record

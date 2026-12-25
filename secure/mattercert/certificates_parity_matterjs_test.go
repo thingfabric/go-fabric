@@ -98,10 +98,14 @@ func certificatesASN1Cases(t *testing.T, sets []certificatesSet) {
 // NOC chain is Verifier.Verify. Go verifies an ICAC only as
 // a NOC's issuer, so "verify intermediate certificate via ROOT" checks the
 // ICAC's signature against the root key, the step Icac.verify ends with.
-// The fabricId cases mutate the decoded ICAC in memory as matter.js mutates
-// icac.cert and run the ICAC predicate (checkICACShape) plus the NOC's
+// The two "fabricId in ica" cases edit the decoded ICAC's subject in memory,
+// where matter.js builds a new Icac from icac.cert with the subject changed
+// (new Icac, CertificatesTest.ts:455-458), and run the ICAC predicate
+// (checkICACShape) plus the NOC's
 // signature check against its issuer, the two steps Noc.verify takes with
-// the ICAC's fabric id.
+// the ICAC's fabric id. The three cases of the describe that put a fabric
+// id into the root are not here: TestCertificatesRootFabricIDParityMatterJS
+// ports them.
 func TestCertificatesVerifiesCertificates(t *testing.T) {
 	certificatesVerifyCases(t, certificatesSets)
 }
@@ -182,7 +186,9 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 }
 
 // TestCertificatesSpecialNocEncodingCases is the describe "special Noc
-// encoding cases" (CertificatesTest.ts:513-619). matter.js refuses more than
+// encoding cases" (CertificatesTest.ts:513-619) but for its first case,
+// "validates TLV order preserve", which
+// TestCertificatesTLVOrderParityMatterJS ports. matter.js refuses more than
 // three or duplicate CATs when encoding (CaseAuthenticatedTag
 // validateNocTagList); Go never encodes a NOC it receives and refuses the
 // same lists in Certificate.CheckCASEAuthTags, which AddNOC and UpdateNOC
@@ -308,9 +314,11 @@ func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
 	})
 }
 
-// TestCertificatesOperationalCertDecodeSizeLimits is the describe
-// "operational cert decode size limits (§6.1.3)" (CertificatesTest.ts:722-744).
-// Noc/Rcac/Icac/Vvsc.fromTlv are the one Decode in Go.
+// TestCertificatesOperationalCertDecodeSizeLimits is "rejects a Matter-TLV
+// operational cert larger than 400 bytes" of the describe "operational cert
+// decode size limits (§6.1.3)" (CertificatesTest.ts:723-729).
+// Noc/Rcac/Icac/Vvsc.fromTlv are the one Decode in Go. The describe's DER
+// case of 600 bytes is in TestCertificatesExtensionEdgesParityMatterJS.
 func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 	t.Run("rejects a Matter-TLV operational cert larger than 400 bytes", func(t *testing.T) {
 		_, err := Decode(make([]byte, 401))
@@ -448,7 +456,7 @@ func certificatesRecodeCases(t *testing.T, sets []certificatesSet) {
 // so only the root's subject is edited here — the ICAC's own fabric id,
 // where a set's ICAC carries one, already equals the NOC's ("in all
 // matching") and the "in ica matching" case is checkICACShape's
-// (TestVerifier_MatterJSCommissionerChains).
+// (TestCertificatesVerifiesCertificates).
 func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 	t.Parallel()
 	certificatesRootFabricIDCases(t, certificatesSets)

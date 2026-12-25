@@ -10,7 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os" //nolint:gosec // key identifiers are SHA-1 of the key
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,7 +61,7 @@ func mapFS(t *testing.T, src Source, files map[string][]byte) fstest.MapFS {
 func section(entries ...Entry) Section { return Section{ExpectedCount: len(entries), Entries: entries} }
 
 // TestEmbedded: the committed snapshot loads without a malformed entry,
-// names the production ledger and holds CD signers (the official set is
+// names its ledger and holds CD signers (the official set is
 // internal/dclfetch's TestEmbeddedHoldsCDSignerKeyIDs).
 func TestEmbedded(t *testing.T) {
 	s, err := Embedded()

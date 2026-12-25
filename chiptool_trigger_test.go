@@ -11,25 +11,16 @@ import (
 	"testing"
 )
 
-// The chip-tool workflow runs the only check in this repository that drives a
-// real controller against a real daemon. It found the reference bridge
-// shipping un-pairable when nine other green checks did not, and until
-// recently it started only on a label — which is a thing a human has to
-// remember, on a module where nearly every change can move commissioning.
+// The chip-tool workflow drives a real controller against a real daemon. Its
+// `changes` job decides from the diff whether the suites start: they do
+// unless every changed path is documentation (`docs_only`).
 //
-// Its `changes` job now decides from the diff. That decision is a pattern
-// inside a YAML shell step, where nothing type-checks it and a pattern that
-// matches wrongly produces no error: the job simply reports "documentation
-// only" forever and the commissioner stops running. The failure mode is
-// silence, which is why it is worth a test.
+// That decision is a pattern inside a YAML shell step, where nothing
+// type-checks it and a pattern that matches wrongly produces no error: the
+// job reports "documentation only" and the commissioner does not run.
 //
-// The rule is inverted: the suites start unless every changed path is
-// documentation (`docs_only`). A list of what starts them had missed the
-// Makefile and every file the daemon embeds.
-//
-// This reads the pattern out of the workflow rather than restating it. A
-// copy here would pass while the workflow said something else, which is the
-// specific way a guard like this goes quietly wrong.
+// The tests read the pattern out of the workflow rather than restating it:
+// a copy here would pass while the workflow said something else.
 const chiptoolWorkflowPath = ".github/workflows/chiptool.yml"
 
 // chiptoolTrigger reports whether a pull request changing only path starts
@@ -55,10 +46,9 @@ func chiptoolTrigger(t *testing.T) func(path string) bool {
 	return func(path string) bool { return !docsOnly.MatchString(path) }
 }
 
-// TestChiptoolTriggerClassifiesChangedFiles pins both directions. The quiet
-// cases matter as much as the loud ones: a filter that fires on everything
-// runs a slow arm64 suite with a 2.5 GiB image pull on a changelog typo, which
-// gets it disabled — the same end state as not having it.
+// TestChiptoolTriggerClassifiesChangedFiles pins both directions: code and
+// the files the daemon embeds start the suites, documentation does not. A
+// filter that fires on everything would run them for a changelog typo.
 func TestChiptoolTriggerClassifiesChangedFiles(t *testing.T) {
 	t.Parallel()
 	matches := chiptoolTrigger(t)
@@ -99,11 +89,10 @@ func TestChiptoolTriggerClassifiesChangedFiles(t *testing.T) {
 	}
 }
 
-// TestChiptoolTriggerCoversEveryBuiltDirectory is the rot half, and it is
-// stronger than checking the patterns against a fixed list: it walks the
-// module's own top-level directories and asserts that a Go file in each one
-// would start the suite. A directory added later is covered without anyone
-// remembering to extend a list here.
+// TestChiptoolTriggerCoversEveryBuiltDirectory walks the module's own
+// top-level directories, except the hidden ones, notes and docs, and asserts
+// that a Go file in each one would start the suite. A new directory is
+// covered without a list to extend here.
 func TestChiptoolTriggerCoversEveryBuiltDirectory(t *testing.T) {
 	t.Parallel()
 	matches := chiptoolTrigger(t)
@@ -135,26 +124,18 @@ func TestChiptoolTriggerCoversEveryBuiltDirectory(t *testing.T) {
 // A pull request fires `opened` and nothing else when it is created. Without
 // that type the workflow does not start at all on the one event every pull
 // request begins with — so the changes job never runs, the suite never starts,
-// and no pattern inside it matters. That is not hypothetical: the change that
-// introduced the automatic trigger shipped without `opened` and failed to
-// trigger itself, which is how it was found.
+// and no pattern inside it matters.
 //
-// `synchronize` alone would cover it eventually — the next push to the branch
-// fires one — but "eventually" means the first review happens with no
-// commissioner run behind it, and a pull request merged as opened gets no run
-// at all.
+// `synchronize` alone covers it only from the next push to the branch: a
+// pull request merged as opened would get no run at all.
 //
-// `reopened` is here for the same reason and is the one this guard used to
-// miss while the workflow already declared it: reopening a closed pull request
+// `reopened` is here for the same reason: reopening a closed pull request
 // fires `reopened` alone, so without it a branch that was closed and reopened
-// — routine when a rebase goes sideways — runs unguarded until someone pushes
-// again. An event the workflow declares but no test names can be dropped in a
-// tidy-up with nothing going red, which is how the whole list came to be
-// missing `opened` in the first place.
+// runs unguarded until the next push. `labeled` starts the run a label asks
+// for.
 //
-// Read textually rather than through a YAML parser: this module has no YAML
-// dependency and adding one to read four words would cost more than it
-// explains.
+// The list is read textually rather than through a YAML parser: this module
+// has no YAML dependency.
 func TestChiptoolTriggerFiresOnAFreshPullRequest(t *testing.T) {
 	t.Parallel()
 

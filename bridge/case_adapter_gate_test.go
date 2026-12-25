@@ -196,7 +196,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 		t.Errorf("the finished handshake's Sigma3 after the fresh Sigma2 answered opcode %#x general %d, want a failure StatusReport", op3, r.General)
 	}
 	if calls != 1 {
-		t.Errorf("onEstablished calls = %d after a Sigma1 + Sigma3 retransmit, want 1 (a replayed Sigma1 restarts no handshake)", calls)
+		t.Errorf("onEstablished calls = %d after a Sigma1 + Sigma3 retransmit, want 1 (the finished handshake's Sigma3 completes no fresh one)", calls)
 	}
 }
 

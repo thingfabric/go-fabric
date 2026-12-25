@@ -72,8 +72,7 @@ func surfacePaths() []im.ConcreteAttributePath {
 // materialisation of the endpoint's cluster servers per pass, so the
 // subject check, the access verdicts and the data of one report come
 // from the same instances — and the next pass materialises afresh, so no
-// surface outlives its report. Before the fix every dispatcher call of a
-// pass materialised again.
+// surface outlives its report.
 func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

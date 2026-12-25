@@ -256,8 +256,8 @@ func applicationDeviceCases() []applicationDeviceCase {
 			dt: opstate.DeviceTypeDishwasher, servers: []contract.ClusterServer{applianceServer(uint16(opstate.DeviceTypeDishwasher))},
 		}},
 		// RoboticVacuumCleaner mandates Identify (the assembler's),
-		// RvcRunMode and RvcOperationalState; RvcCleanMode is optional and
-		// ServiceArea is not built.
+		// RvcRunMode and RvcOperationalState; RvcCleanMode and ServiceArea
+		// are optional, and ServiceArea is not supplied here.
 		{name: "RoboticVacuumCleaner", deviceType: opstate.DeviceTypeRoboticVacuumCleaner, source: deviceTypeSource{
 			dt: opstate.DeviceTypeRoboticVacuumCleaner, servers: rvcServers(),
 		}},

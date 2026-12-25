@@ -19,10 +19,9 @@ import (
 // BridgedDeviceBasicInformation value, or its VendorName, beyond the
 // generated definition's constraint refuses the assembly, naming the
 // attribute; a value within it — counted in UTF-8 bytes, as matter.js's
-// string constraint counts it since #4995
-// (packages/node/src/behavior/state/validation/constraint.ts:203-206 at
-// effbe2151) — is served as stated. 32 × "ü" (64 bytes, 32 UTF-16 code
-// units) was within it while the bound counted code units.
+// string constraint counts it (Bytes.utf8Length,
+// packages/node/src/behavior/state/validation/constraint.ts:203-206 at
+// effbe2151) — is served as stated. 32 × "ü" is 64 bytes and refused.
 func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 33)

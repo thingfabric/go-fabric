@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -21,8 +21,8 @@ import (
 // when the host set nothing: matter.js SessionParameters.defaults, with
 // MaxPathsPerInvoke, the revisions and SpecificationVersion equal to what
 // BasicInformation reports. A responder the host configured keeps its own.
-// Found by the CHIP Python harness (TC-IDM-1.4), whose controller reads
-// MaxPathsPerInvoke from the CASE session parameters.
+// connectedhomeip's TC-IDM-1.4 reads MaxPathsPerInvoke from these CASE session
+// parameters (maxPathsPerInvoke, TC_IDM_1_4.py:106 at 043d5633).
 func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 	t.Parallel()
 	p := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 1}}).responder.SessionParameters()

@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestRateFromReadsTheValueTheEngineReads holds the fix for the race a
-// caller had when it read the current value itself and then called Start:
-// a step of the running transition could land between the two reads, so
-// the rate came from the old value and RemainingTime from the new one.
-// RateFrom is evaluated inside Start, under the engine's lock, with the
-// value Read returns at that moment, as matter.js computes the rate and
-// starts in one synchronous handler.
+// TestRateFromReadsTheValueTheEngineReads: RateFrom is evaluated inside
+// Start, under the engine's lock, with the value Read returns at that
+// moment, as matter.js computes the rate and starts in one synchronous
+// handler. A caller that read the value itself and then called Start could
+// have a step land between the two reads: the rate would come from the old
+// value and RemainingTime from the new one.
 func TestRateFromReadsTheValueTheEngineReads(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var mu sync.Mutex

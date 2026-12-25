@@ -26,9 +26,9 @@ import (
 )
 
 const (
-	// chipToolBinEnv pins a non-PATH chip-tool location. CI extracts the
-	// binary from the pinned chip-cert-bins image into a cache directory
-	// that is not on PATH, so this is the normal way the suite finds it.
+	// chipToolBinEnv pins a non-PATH chip-tool location and selects the
+	// host fallback; `make chiptool-container` sets it to the binary of the
+	// pinned chip-cert-bins image.
 	chipToolBinEnv = "GOFABRIC_CHIPTOOL_BIN"
 
 	// kvsBaseEnv overrides the directory the per-controller chip-tool
@@ -56,7 +56,7 @@ const controllerNodeID datatype.NodeID = 0x1234
 
 // chipToolTimeout bounds a single chip-tool invocation. A full
 // commissioning — PASE, AddNOC, CASE Sigma1-3, operational discovery — can
-// legitimately take tens of seconds on a loaded arm64 runner amid MRP
+// legitimately take tens of seconds on a loaded runner amid MRP
 // retransmits, and a tighter ceiling kills chip-tool before it can either
 // finish or print the protocol error that explains itself, converting a
 // slow-but-correct run into an uninterpretable timeout.
@@ -99,15 +99,16 @@ var (
 )
 
 // requireChipTool resolves the chip-tool binary, skipping the test when it
-// is absent. A skip is the right outcome on a developer machine: chip-tool
-// does not run on macOS hosts at all, and the guard that matters runs in CI.
+// is absent. A skip is the right outcome on a developer machine without one:
+// the guard that matters runs in CI.
 //
 // Resolution order, first hit wins:
 //
 //  0. the CHIP harness container (harness_test.go), unless
 //     $GOFABRIC_CHIPTOOL_BIN is set or $GOFABRIC_CHIP_HARNESS=host — the
 //     default whenever Docker can run the pinned image;
-//  1. $GOFABRIC_CHIPTOOL_BIN — how CI points at the binary it extracted;
+//  1. $GOFABRIC_CHIPTOOL_BIN — any chip-tool build named by hand, and the one
+//     of `make chiptool-container`;
 //  2. ./bin/chip-tool under the module root — what `make chiptool-extract`
 //     writes, so an extraction is used without exporting anything;
 //  3. chip-tool on PATH — the snap (`sudo snap install chip-tool`) puts
@@ -237,8 +238,8 @@ func snapVersion() string {
 
 // snapKVSBase is the one directory tree a snap-confined chip-tool can write:
 // the snap's $SNAP_USER_COMMON. Its private /tmp makes a t.TempDir()
-// invisible to it, and anything outside its home area is refused with
-// ExamplePersistentStorage.cpp:89 Error 0x000000AD.
+// invisible to it, and it can write nothing outside its home area, where
+// its storage fails to initialise (see newController).
 func snapKVSBase() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -251,7 +252,9 @@ func snapKVSBase() (string, error) {
 //
 // The directory must exist before the first chip-tool call:
 // ExamplePersistentStorage fails Init with 0x000000AF against a missing
-// directory, and chip-tool does not create its own storage root.
+// directory (CommitConfig, CHIP_ERROR_WRITE_FAILED,
+// ExamplePersistentStorage.cpp:203-220 at 043d5633), and chip-tool does not
+// create its own storage root.
 //
 // Where it lives: $GOFABRIC_CHIPTOOL_KVS_BASE when set; under the snap's
 // common directory for a snap chip-tool (created here, removed when the test

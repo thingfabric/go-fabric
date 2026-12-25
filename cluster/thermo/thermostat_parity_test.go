@@ -16,14 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 )
 
-// TestParity_Thermostat_SystemMode_ControlSequenceConsistency verifies
-// that the SystemMode initial value is compatible with the server's
-// feature-set: a HEAT-only server must start in Heat mode (4), a
-// COOL-only server in Cool mode (3), and a HEAT+COOL+AUTO server in
-// Auto mode (1). This mirrors the conformance rules in matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts for
-// SystemMode defaults and the corresponding ControlSequenceOfOperation
-// values expected per Matter §4.3.11.21.
+// TestParity_Thermostat_SystemMode_ControlSequenceConsistency verifies the
+// SystemMode a server starts in: Heat (4) with HEAT alone, Cool (3) with COOL
+// alone, Auto (1) with HEAT, COOL and AUTO. The default is this server's
+// (defaultSystemMode); matter.js's model names none, and each value is one
+// SystemModeEnum allows with these features
+// (thermostat-cluster.element.ts:564-574 at effbe2151).
 func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 	t.Parallel()
 
@@ -138,7 +136,7 @@ func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 
 // TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted verifies that
 // valid setpoints are accepted. Mirrors matter.js
-// ThermostatServer.ts:1326-1339 at effbe2151.
+// #assertSetpointWithinLimits, ThermostatServer.ts:1326-1339 at effbe2151.
 func TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -276,8 +274,10 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T
 // TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum pins the mode
 // dispatch against SetpointRaiseLowerModeEnum
 // (thermostat-cluster.element.ts:517-522: Heat 0x0, Cool 0x1, Both 0x2)
-// and matter.js ThermostatServer.ts:420-489, both at effbe2151 (Both moves
-// both setpoints, Heat only the heating one, Cool only the cooling one). A
+// and matter.js ThermostatServer.ts:420-489, both at effbe2151 (with HEAT and
+// COOL, Both moves both setpoints, Heat the heating one and Cool the cooling
+// one; with AUTO, Heat and Cool move the other one too when the deadband
+// would be violated, which no case here does). A
 // handler that reads 0 as Both and 1 as Heat answers Success while moving
 // the wrong setpoint, which no status code reveals.
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
@@ -312,8 +312,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 }
 
 // TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape
-// pins that the typed request (a host decoding the command itself) and
-// the bridge tag map land on the same setpoint.
+// pins that the typed request and a pointer to it land on the same setpoint.
 func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -355,9 +354,8 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *tes
 
 // TestParityMatterJS_ThermostatAcceptedCommands pins AcceptedCommandList to
 // SetpointRaiseLower, the cluster's one conformance-M command
-// (thermostat-cluster.element.ts) and the only one the server handles.
-// Found empty by the chip-tool data-model sweep — the server implemented no
-// command lister.
+// (thermostat-cluster.element.ts) and the only one the default configuration
+// serves.
 func TestParityMatterJS_ThermostatAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))

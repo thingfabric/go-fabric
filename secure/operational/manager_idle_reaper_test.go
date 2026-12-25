@@ -4,10 +4,12 @@
 package operational
 
 // White-box tests for the StartReaper background sweep — the production
-// activation path (daemon wiring calls StartReaper with
-// [SessionIdleTimeout] / a 60 s poll; the bridge's receive and seal
-// chokepoints refresh MarkActiveRx / MarkActiveTx). Mirrors matter.js
-// packages/protocol/src/session/Session.ts activity timestamps; the
+// activation path (node/security.go calls StartReaper with
+// [SessionIdleTimeout] and a one-minute poll; the bridge's receive and
+// seal chokepoints refresh MarkActiveRx / MarkActiveTx). The reaper is
+// this module's own: matter.js has none (BD-Matter-IdleSessionReaper).
+// The two activity stamps it reads follow matter.js's notifyActivity
+// (Session.ts:142-148 at effbe2151); the
 // graceful farewell semantics of the sweep itself are pinned in
 // manager_close_parity_test.go.
 //
@@ -144,8 +146,8 @@ func TestStartReaper_ActiveSessionSurvivesSweeps(t *testing.T) {
 // of a session that never carried a message: it starts at the session's
 // creation, so the session survives every sweep inside one idle timeout —
 // commissioning may still be in flight — and is reaped by the first sweep
-// past it, with the close cascade of any other idle session. Before, a
-// zero last-activity time exempted the session for good.
+// past it, with the close cascade of any other idle session. A zero
+// last-activity time that exempted the session for good would fail here.
 func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))

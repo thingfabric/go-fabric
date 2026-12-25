@@ -77,7 +77,7 @@ func (k keptZones) LastZoneID() (uint16, bool) { return k.last, true }
 // through the device facade, restarted with its zones 0 and 1 and a port
 // that reports 2 as the last ID it was handed (zone 2 was removed), gives
 // the next zone 3 — ZoneManagementServerTest.ts:272-292 at effbe2151, on ids
-// after a restart; earlier the facade passed no last ID and the zone got 2.
+// after a restart. Without the port's last ID the zone would get 2.
 func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	square := func(offset uint16) zmdef.TwoDCartesianZoneStruct {
 		return zmdef.TwoDCartesianZoneStruct{Name: "zone", Use: zmdef.ZoneUsePrivacy, Vertices: []zmdef.TwoDCartesianVertexStruct{
@@ -109,10 +109,7 @@ func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	}
 }
 
-// cameraCases are the camera servers of TestSelfHeldDefaults
-// (defaults_camera.go): the requestor without a port, Chime and
-// CameraAvSettingsUserLevelManagement on theirs; CameraAvStreamManagement
-// and ZoneManagement on theirs.
+// fakeProvider is a ProviderPort that accepts every call.
 type fakeProvider struct{}
 
 func (fakeProvider) SolicitOffer(context.Context, wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, bool, error) {
@@ -152,6 +149,9 @@ func (fakePush) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *
 }
 func (fakePush) CMAFSessionNumber(context.Context, uint16) (uint64, bool) { return 0, false }
 
+// cameraCases are the camera servers of TestSelfHeldDefaults
+// (defaults_camera.go): the requestor without a port, the others each on
+// its declared port.
 func cameraCases() []struct {
 	cluster datatype.ClusterID
 	build   func() (*Device, error)
@@ -222,8 +222,7 @@ func (boundProvider) ProvideOffer(_ context.Context, a wpdef.OfferArgs) (wpdef.W
 // MaxSessions and MaxSessionsPerFabric reach the kit's
 // WebRtcTransportProvider — a device declared with a bound of one refuses
 // the second ProvideOffer with RESOURCE_EXHAUSTED — and a negative bound
-// is refused when the device is built. Before the fields, the facade
-// built every provider unbounded.
+// is refused when the device is built.
 func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 	t.Parallel()
 	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView}

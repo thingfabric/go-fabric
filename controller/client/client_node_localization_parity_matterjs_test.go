@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of the cases of matter.js packages/node/test/node/ClientNodeTest.ts
-// at effbe2151 that came with be36b7d1d (#4901): a client write the local
-// model would refuse, or could not judge, still goes to the device, and
-// the device's answer decides. The Go node has one write surface,
+// A port of three cases of matter.js packages/node/test/node/ClientNodeTest.ts
+// at effbe2151: a client write the local model would refuse, or could not
+// judge, still goes to the device, and the device's answer decides. The Go
+// node has one write surface,
 // client.Node.Write, with no model validation on the way out and no
 // write-through cache (controller/client/doc.go "Not here";
 // BD-Matter-ClientNode-WriteNotThroughCache): each case is ported on its
@@ -57,10 +57,12 @@ func TestClientNodeTemperatureUnitWithoutSupportedListParity(t *testing.T) {
 // TestClientNodeSendsConstraintBreakingWriteParity ports the cases of the
 // describe "sends a write that breaks a model constraint to the device"
 // (ClientNodeTest.ts:1465-1558 at effbe2151) whose subject is the device's
-// answer. matter.js's device carries a ContactSensor whose
+// answer; the direct assignment is a write surface the Go node does not
+// have. matter.js's device carries a ContactSensor whose
 // BooleanStateConfiguration has SensitivityLevel with three levels, at
-// level 0 (:1466-1480), the Go device the same ContactSensor, bridged as
-// the pair's light is (newClientPair). The image keeps its value by
+// level 0 (BscWithLevels, ClientNodeTest.ts:1466-1471), the Go device the
+// same ContactSensor, bridged as the pair's light is (newClientPair). The
+// image keeps its value by
 // construction (no write-through); it is checked as matter.js checks the
 // cache.
 func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {

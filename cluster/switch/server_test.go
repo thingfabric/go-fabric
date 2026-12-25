@@ -71,7 +71,8 @@ func TestDefaultsAreMatterJSs(t *testing.T) {
 }
 
 // TestServerMatchesTheGeneratedDefinition holds the server's lists to the
-// definition for each feature selection the daemon and the bridge build.
+// definition for five feature selections: a latching switch, and momentary
+// ones up to long press, multi-press and the action switch.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, f := range []swdef.Feature{
@@ -91,7 +92,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 
 // TestWireWriteIsRefused: every Switch attribute is "R V"; a controller's
 // write of CurrentPosition answers UNSUPPORTED_WRITE and changes nothing
-// (matter.js refuses a write to a read-only attribute before the state).
+// (matter.js answers it by limits.writable, before it reaches the state,
+// AttributeWriteResponse.ts:238-241 at effbe2151).
 func TestWireWriteIsRefused(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: swdef.FeatureMomentarySwitch})
@@ -190,8 +192,7 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	}
 }
 
-// TestTimersRunOnTheSystemClock: with no Clock the timers are the system's,
-// and a stopped timer that already began does nothing.
+// TestTimersRunOnTheSystemClock: with no Clock the timers are the system's.
 func TestTimersRunOnTheSystemClock(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, LongPressDelay: 5 * time.Millisecond})

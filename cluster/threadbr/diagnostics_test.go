@@ -25,8 +25,8 @@ import (
 // DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633; the
 // border router's records are the shapes of matter.js thread-br-client's
 // OTBR fixtures (test/fixtures/otbr-rest/diagnostics.json.ts at effbe2151):
-// a router 0x4800 whose Route64 lists routers 5, 18 (itself), 29, 55 and
-// 61, and a child.
+// the router 0x4800 with the first three routes of its Route64, 5, 18
+// (itself) and 29, and the child entry another router's record carries.
 
 func u16(v uint16) *uint16 { return &v }
 
@@ -149,7 +149,11 @@ func TestDiagnosticsTables(t *testing.T) {
 	}
 }
 
-// DirectThreadNetworkDiagnosticsProvider.cpp:104-145: the role as chip maps otDeviceRole.
+// DirectThreadNetworkDiagnosticsProvider.cpp:104-145 maps otDeviceRole to the
+// role. The cases of a child differ in what they read: connectedhomeip takes
+// the link mode of its own stack and Reed from otThreadIsRouterEligible; here
+// the mode comes from the node's diagnostic response, an FTD child is Reed,
+// and so is a child without a mode.
 func TestDiagnosticsRoutingRole(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -178,8 +182,9 @@ func TestDiagnosticsRoutingRole(t *testing.T) {
 }
 
 // DirectThreadNetworkDiagnosticsProvider.cpp:65-92: without a configured dataset the nullable attributes are
-// null; a border router that does not answer reads so too, and Refresh
-// returns its error.
+// null (eleven of the eighteen are read here); with a border router that
+// does not answer RoutingRole and RouteTable are read, and Refresh returns
+// its error.
 func TestDiagnosticsUnconfigured(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -241,7 +246,10 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
-	// A record without counters reads 0, as chip's fallback (DirectThreadNetworkDiagnosticsProvider.cpp:735-736).
+	// A record without counters reads 0, as the default branch of chip's
+	// fallback encodes it
+	// (`encoder.Encode<uint32_t>(0u)`,
+	// DirectThreadNetworkDiagnosticsProvider.cpp:725-728).
 	br.set(func(f *fakeBorderRouter) { f.diag.Self = nil })
 	mustT(t, s.Refresh(context.Background()))
 	if got := read(t, s, uint32(tnd.AttrRxUnicastCount)); got != uint32(0) {

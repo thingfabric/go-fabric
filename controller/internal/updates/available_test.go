@@ -181,7 +181,7 @@ func (l *kindLog) of(kind softwareupdate.UpdateEventKind) []softwareupdate.Updat
 	return out
 }
 
-// await returns the events of kind, failing unless there are n: the
+// await returns the events of kind, failing when there are fewer than n: the
 // emitted seam records them on the emitting goroutine, so an operation's
 // events are recorded when it returns.
 func (l *kindLog) await(t *testing.T, kind softwareupdate.UpdateEventKind, n int) []softwareupdate.UpdateEvent {
@@ -691,8 +691,9 @@ func TestAvailableUpdatesOlderSnapshotNeverOverwritesANewer(t *testing.T) {
 // TestAvailableUpdatesNodeChangedWithdraws (go-fabric#733): NodeChanged,
 // the registry's observer of every applied read or report, withdraws a
 // kept update the node's Basic Information no longer leaves applicable —
-// the node runs the update's version or a higher one, or its vendorId or
-// productId changed, whatever its version — and keeps one still below.
+// the node runs the update's version or a higher one, or its productId
+// changed although its version is below — and keeps one still below. A
+// changed vendorId has no row.
 func TestAvailableUpdatesNodeChangedWithdraws(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

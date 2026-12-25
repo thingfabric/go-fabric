@@ -48,7 +48,7 @@ import (
 //   - the client sends one text frame holding a command line, tokenised like
 //     a shell with single quotes only (examples/chip-tool/commands/common/Commands.cpp:673,
 //     DecodeArgumentsFromStringStream: std::quoted(arg, '\''));
-//   - the server runs it to completion on its own thread and answers with
+//   - the server runs it to completion and answers with
 //     one text frame: {"results": [...], "logs": [...]}. Each result is one
 //     RemoteDataModelLogger JSON object — an attribute, a command response,
 //     an event, or {"error": ...}; a failed command appends

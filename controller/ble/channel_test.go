@@ -183,7 +183,7 @@ func TestChannelClosesWhenPeripheralDrops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The peripheral's side ends the session: the central sees C2 go.
+	// The central's own BTP session ends, and the channel with it.
 	_ = ch.Conn().Session().Close()
 	select {
 	case <-ch.Closed():
@@ -408,9 +408,9 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 // TestInboundMessageAboveTheDatagramBoundEndsTheChannel: a reassembled
 // BTP message above the module's datagram bound is not delivered — the
 // BTP session closes and the channel ends, as connectedhomeip refuses a
-// message larger than its reassembly buffer
-// (src/ble/BtpEngine.cpp:312-314, BtpEngine.cpp:329-331 at 043d5633); one at the bound
-// is delivered (TM R5 5a.5).
+// message larger than its reassembly buffer with
+// CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG (src/ble/BtpEngine.cpp:312-314,
+// BtpEngine.cpp:329-331 at 043d5633); one at the bound is delivered.
 func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 	for _, tc := range []struct {
 		total     int
@@ -460,7 +460,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 	}
 }
 
-// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 principle 5): a Close
 // whose ctx is already done releases the channel all the same — its life
 // ended, the manager, the BTP session and the GATT connection closed, as
 // the peripheral's C2 unsubscribe and the central's disconnect show —
@@ -530,7 +530,7 @@ func (r *disconnectRecorder) Disconnect() error {
 	return r.Connection.Disconnect()
 }
 
-// TestCloseReleasesBeforeItWaitsForAHandler (#739, ADR 0026 P5): Close
+// TestCloseReleasesBeforeItWaitsForAHandler (#739, ADR 0026 principle 5): Close
 // with a live ctx releases the channel — the BTP session closed, which
 // unsubscribes C2, the GATT connection dropped, Closed fired — before it
 // waits for a handler of the exchange manager that blocks in host code;

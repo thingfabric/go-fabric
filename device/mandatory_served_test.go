@@ -75,10 +75,10 @@ func TestEveryListedAttributeHasAValue(t *testing.T) {
 	}
 }
 
-// TestMandatoryDefaultsOnTheWire: the attributes H1 found unserved answer
-// a controller's wildcard read — MeasuredValue null, FanMode Off,
-// OccupancySensorType PIR from the PIR feature, SmokeCoAlarm's BatteryAlert
-// Normal.
+// TestMandatoryDefaultsOnTheWire: mandatory attributes the host states no
+// value for answer a controller's wildcard read with their default —
+// MeasuredValue null, FanMode Off, OccupancySensorType PIR from the PIR
+// feature, SmokeCoAlarm's BatteryAlert Normal.
 func TestMandatoryDefaultsOnTheWire(t *testing.T) {
 	t.Parallel()
 	temp, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: device.StringKey("t"), Name: "t"})

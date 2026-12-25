@@ -277,11 +277,10 @@ func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attribute 
 }
 
 // waitLive polls cond on the wall clock for up to ninety seconds (the OTA
-// transfer of ota_live_test.go is the longest wait). It is the
-// package's one poll: the node tests run real nodes and bridgetest
-// commissioners on UDP loopback sockets (node.Network{Listen:
-// "127.0.0.1:0"}), whose reads no synctest bubble holds and no site
-// paces.
+// transfer of ota_live_test.go is the longest wait). It polls because the
+// tests that call it run real nodes and commissioners on UDP loopback
+// sockets (node.Network{Listen: "127.0.0.1:0"}), whose reads no synctest
+// bubble holds, or wait on work beside a site's clock.
 func waitLive(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(90 * time.Second)
@@ -454,11 +453,8 @@ func TestLiveBinding(t *testing.T) {
 		if err == nil && st.Err() == nil {
 			return
 		}
-		// The bridge decodes no Binding write today
-		// (bridge/attribute_value_reader.go has no case for 0x001E, so
-		// the server receives no list): until it does, the entries are
-		// written on the DUT as the bridge would hand them over — on the
-		// session's fabric (report AO, open question 1).
+		// A write the wire refuses is logged, and the entries are written
+		// on the DUT itself, on the session's fabric.
 		t.Logf("Binding write over the wire: %v %v; writing it locally", st, err)
 		if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, local); err != nil {
 			t.Fatal(err)
@@ -515,10 +511,8 @@ func TestLiveBinding(t *testing.T) {
 		t.Fatalf("TH2 on %v, TH3 on %v", onOff(targets[bindTH2].plug.srv), onOff(targets[bindTH3].plug.srv))
 	}
 
-	// A group entry (TC-BIND-2.2/2.3) up to the group sender, without which
-	// it waits for the key, and once TH1 has written a key set and mapped
-	// the group, the manager asks for the group's sender and, finding none,
-	// drops the entry.
+	// A group entry (TC-BIND-2.2/2.3) waits for the key of its group; once
+	// TH1 has written a key set and mapped the group, it resolves.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
 	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []bindingdef.TargetStruct{
 		{Node: new(bindTH2), Endpoint: new(targets[bindTH2].ep), Cluster: new(onoffdef.ClusterID)}, {Group: new(group)},
@@ -551,8 +545,8 @@ func TestLiveBinding(t *testing.T) {
 	}
 
 	// The restart: a new node.New on the DUT's database restores the
-	// switch's Binding list (nonvolatile, binding.element.ts:21-25) before
-	// the binding manager registers it (BindingServer.ts:120-126), so the
+	// switch's Binding list (nonvolatile, binding.element.ts:21-27) before
+	// the binding manager registers it (BindingServer.ts:120-125), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
 	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})

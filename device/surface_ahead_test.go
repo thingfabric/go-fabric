@@ -24,8 +24,8 @@ import (
 
 // thermostatAheadRows are the Thermostat rows of the "Ahead of matter.js"
 // register and the feature each declares (thermo.Ahead).
-// MatterScheduleConfiguration is no row since the lift to db91886c
-// (TestAheadThermostatSchedulesNeedNoExtension).
+// MatterScheduleConfiguration is no row: matter.js released it (#5044;
+// TestAheadThermostatSchedulesNeedNoExtension).
 var thermostatAheadRows = []struct {
 	row     string
 	feature thermostatdef.Feature
@@ -88,10 +88,9 @@ func TestAheadThermostatDisabled(t *testing.T) {
 }
 
 // TestAheadThermostatSchedulesNeedNoExtension: matter.js released
-// MatterScheduleConfiguration (#5044), so the feature composes under the
-// zero-value policies, untagged; the closed row's ID
-// BD-chip-Thermostat-Schedules is no declared row any more and enables
-// nothing — it does not change the surface.
+// MatterScheduleConfiguration (matter.js #5044), so the feature composes under the
+// zero-value policies, untagged. The ID BD-chip-Thermostat-Schedules names
+// no declared row: enabling it does not change the surface.
 func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 	const closed = "BD-chip-Thermostat-Schedules"
 	if slices.Contains(aheadRows(), closed) || thermo.Ahead.Row(surface.KindFeature, uint32(thermostatdef.FeatureMatterScheduleConfiguration)) != "" {

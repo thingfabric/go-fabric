@@ -15,11 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// TestSendInitiatedReport_FreshExchange locks the F4 fix: ongoing attribute
-// reports must travel on a fresh bridge-initiated exchange, not the
-// commissioner's Subscribe exchange. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:764 and
-// packages/protocol/src/protocol/ExchangeManager.ts:130-139.
+// TestSendInitiatedReport_FreshExchange: an ongoing attribute report
+// travels on a fresh bridge-initiated exchange, not on the commissioner's
+// Subscribe exchange. Mirrors matter.js at effbe2151: every update opens
+// an exchange (initiateExchange, ServerSubscription.ts:938), whose id is
+// the next one of the node's counter (initiateExchangeForSession,
+// ExchangeManager.ts:169-180).
 //
 // Invariants verified:
 //   - proto.ExchangeID != target.exchangeID (fresh, not the Subscribe exchange)
@@ -151,9 +152,10 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 }
 
 // TestSendInitiatedReport_MonotonicallyIncreasing verifies that successive
-// calls produce strictly increasing exchange IDs, matching
-// matter.js packages/protocol/src/protocol/ExchangeManager.ts:130-139
-// which atomically increments and masks to 15 bits.
+// calls take successive exchange ids, as matter.js's counter does
+// (getIncrementedCounter, ExchangeManager.ts:810-816 at effbe2151). The
+// counter runs through all 16 bits; this bridge's starts at 0, unseeded, so
+// the first two ids are small.
 func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -92,7 +92,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 
 	t.Run("an integer of the other signedness is taken and bounds-checked", func(t *testing.T) {
 		t.Parallel()
-		// matter.js under relaxNumberTypeChecks (TlvNumber.ts:124-141 at
+		// matter.js under relaxNumberTypeChecks (TlvNumber.ts:124-143 at
 		// effbe2151): a signed element for an unsigned field.
 		if v, isNull, ok := reportedUint[uint8](log, "LocationCapability", 8, nodeOf(t, func(e *tlv.Encoder) { e.PutInt(anon, 2) })); !ok || isNull || v != 2 {
 			t.Fatalf("signed 2 for a uint8: %d, null %v, ok %v", v, isNull, ok)
@@ -126,7 +126,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 		tr, f := newTrust(t, &delegate{})
 		r := f.report(t)
 		// The administrator fabric's Label past 32 and its NOC past 400
-		// bytes: the generated decoders refused both.
+		// bytes: the generated decoders refuse both.
 		noc := append(append([]byte(nil), f.noc...), make([]byte, 401)...)
 		for i := range r.Attributes {
 			a := &r.Attributes[i]

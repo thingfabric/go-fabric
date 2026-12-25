@@ -12,10 +12,12 @@ import (
 )
 
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
-// when a subscription is added on it and again when it is closed on it,
-// whichever close path, until it is stopped (matter.js SessionManager
-// subscriptionsChanged, SessionManager.ts:315-325 at effbe2151; observed in
-// SessionsBehavior.ts:55, :76-95).
+// when a subscription is added on it and again when CloseSession closes it,
+// until it is stopped (matter.js SessionManager subscriptionsChanged,
+// SessionManager.ts:315-325 at effbe2151; observed in
+// SessionsBehavior.ts:55, :76-95). matter.js stays silent for a session that
+// is closing (session.isClosing, SessionManager.ts:317-319); here the hook
+// fires for that too.
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{})

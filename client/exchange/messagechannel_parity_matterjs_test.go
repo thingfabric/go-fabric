@@ -3,12 +3,14 @@
 
 package exchange
 
-// A port of matter.js packages/protocol/test/protocol/MessageChannelTest.ts at
-// 862ad75f: the socket swap. The Go MessageChannel is folded into the
-// Session: Session.SetRoute is the swap, and there is no networkAddressChanged
-// observable — client/peer reads Session.Addr after a migration
-// (peer.go followAddress). So "emits" is held as the session reporting the
-// new address and sending there, and "does not emit" as nothing changing.
+// A port of "MessageChannel socket swap", matter.js
+// packages/protocol/test/protocol/MessageChannelTest.ts:23-61 at effbe2151.
+// The Go MessageChannel is folded into the Session: Session.SetRoute is the
+// swap and Session.OnRouteChanged the networkAddressChanged observable. The
+// cases here hold the route the session reports and sends to, not the
+// observer, which address_test.go holds. The two cases of "MessageChannel
+// release" (MessageChannelTest.ts:63-94) are not ported; the TCP cases are
+// in messagechannel_tcp_parity_matterjs_test.go.
 
 import (
 	"context"

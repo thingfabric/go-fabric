@@ -50,8 +50,8 @@ func (r *changeRecorder) take() []bindingChange {
 	return out
 }
 
-// fabricCtx is the context the bridge gives a write on a session of
-// fabric (bridge/receive_dispatch.go writeFabricIndex).
+// fabricCtx is the context of a write on a session of fabric, as the
+// bridge stamps it (bridge/receive_dispatch.go, writeSubject).
 func fabricCtx(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 }
@@ -141,7 +141,7 @@ func eqChange(a, b bindingChange) bool {
 
 // TestBindingFabricScopedWrite: a write on a session replaces that
 // fabric's entries only, each stamped with the accessing fabric whatever it
-// carried (AttributeWriteResponse.ts:473-478); a session without a fabric
+// carried (AttributeWriteResponse.ts:477-484); a session without a fabric
 // is UNSUPPORTED_ACCESS (:255-258); a fabric-filtered read lists the
 // accessing fabric's entries, an unfiltered one every fabric's.
 func TestBindingFabricScopedWrite(t *testing.T) {
@@ -221,7 +221,8 @@ func TestBindingGeneratedValue(t *testing.T) {
 }
 
 // TestBindingRemoveFabric: a removed fabric's entries go and the observers
-// hear it (FabricScopedDataHandler.ts:109-122); another fabric's stay.
+// hear it (computeFabricScopedUpdate, FabricScopedDataHandler.ts:58-72;
+// sanitizeAttributeData, FabricScopedDataHandler.ts:82-97); another fabric's stay.
 func TestBindingRemoveFabric(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()

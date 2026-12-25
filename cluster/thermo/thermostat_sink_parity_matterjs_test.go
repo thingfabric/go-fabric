@@ -82,7 +82,7 @@ func sinkStatus(t *testing.T, err error) contract.Status {
 // TestSinkRefusalKeepsTheStoredSetpoint: a refused occupied-setpoint write
 // answers FAILURE and stores nothing — matter.js refuses in
 // occupied*Setpoint$Changing, before the state changes
-// (ThermostatServer.ts:1068-1075 at effbe2151).
+// (ThermostatServer.ts:1068-1073 at effbe2151).
 func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
@@ -305,8 +305,9 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	}
 }
 
-// TestInboundSystemModeTheSelectionCannotServe is logged and ignored: Cool
-// on a heating-only thermostat (SystemModeEnum Cool is "[COOL]").
+// TestInboundSystemModeTheSelectionCannotServe is refused and changes
+// nothing: Cool on a heating-only thermostat (SystemModeEnum Cool is
+// "[COOL]").
 func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
@@ -323,8 +324,9 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 // TestSetpointRaiseLowerKeepsTheDeadband: Heat or Cool on an AUTO
 // thermostat moves the other setpoint along when the deadband would be
 // violated — one Sink call, cooling primary, heating companion — and
-// leaves it alone otherwise. Mirrors matter.js ThermostatServer.ts:447-487
-// (effbe2151).
+// leaves it alone otherwise. The setpoints move as in the
+// branches of matter.js for SetpointRaiseLowerMode.Cool and .Heat
+// (ThermostatServer.ts:447-489 at effbe2151); the Sink call is this module's.
 func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

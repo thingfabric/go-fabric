@@ -16,8 +16,9 @@ import (
 // results on endpoints 1, 2 and 3 for the requested cluster, and grants ACL on
 // exactly one endpoint. It reproduces the partial-wildcard-read scenario where
 // an endpoint-scoped ACL entry must be re-checked per RESOLVED endpoint rather
-// than once against endpoint 0. Mirrors the resolve-then-authorize order in
-// matter.js AttributeReadResponse.ts:238-274.
+// than once against endpoint 0. Mirrors matter.js readAttributeForWildcard,
+// which asks session.authorityAt at the resolved cluster's location and
+// leaves an attribute it does not grant out (AttributeReadResponse.ts:408-415).
 type endpointScopedACLDispatcher struct {
 	testCapabilities
 
@@ -75,9 +76,9 @@ var (
 // SILENTLY OMITTED (Matter §8.4.3.2 — a wildcard read discloses only
 // authorized paths), never surfaced as an UnsupportedAccess status.
 //
-// Reproduces the pre-fix bug where the ACL pre-check ran once against
-// endpoint 0 (the wildcard placeholder) and then expanded to every endpoint
-// with no per-endpoint recheck — leaking or wrongly denying whole clusters.
+// An ACL pre-check that ran once against endpoint 0 (the wildcard
+// placeholder) and then expanded to every endpoint with no per-endpoint
+// recheck would leak or wrongly deny whole clusters.
 func TestHandleReadRequest_WildcardEndpoint_PerEndpointACL(t *testing.T) {
 	t.Parallel()
 	d := &endpointScopedACLDispatcher{allowedEndpoint: 2}
@@ -105,9 +106,11 @@ func TestHandleReadRequest_WildcardEndpoint_PerEndpointACL(t *testing.T) {
 
 // TestHandleReadRequest_ConcreteDenied_StillReturnsStatus verifies that a
 // FULLY-CONCRETE denied read (explicit endpoint + cluster + attribute) still
-// returns an AttributeStatusIB(UnsupportedAccess) — the wildcard-omit change
-// must not hide a legitimately-denied concrete read. Mirrors matter.js
-// AttributeReadResponse.ts addConcrete (error status on denial).
+// returns an AttributeStatusIB(UnsupportedAccess) — the wildcard's silent
+// omission must not hide a legitimately-denied concrete read. Mirrors matter.js
+// addConcrete, whose #authorize adds the status on denial (AccessLevel.View,
+// AttributeReadResponse.ts:250-252; limits.readLevel,
+// AttributeReadResponse.ts:272-274).
 func TestHandleReadRequest_ConcreteDenied_StillReturnsStatus(t *testing.T) {
 	t.Parallel()
 	d := &endpointScopedACLDispatcher{allowedEndpoint: 2}

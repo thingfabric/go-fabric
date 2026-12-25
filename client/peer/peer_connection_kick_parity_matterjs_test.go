@@ -5,13 +5,13 @@ package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionKickTest.ts at
 // effbe2151: the kick timing parameters, the kick throttle, the per-origin
-// restart cooldown, the retransmission gate and the restart of one try.
+// restart cooldown and the restart of one try.
 //
 // matter.js models the closures in isolation; Go tests the closures of
 // client/peer: the throttle is connection.kick (matter.js's
-// QuietObservable), the cooldown restartAllowedLocked, the gate kickGate,
-// and the localAbort pattern is the per-try context of attemptOnce,
-// driven through a running connection process.
+// QuietObservable), the cooldown restartAllowedLocked, and the localAbort
+// pattern is the per-try context of attemptOnce, driven through a running
+// connection process.
 
 import (
 	"testing"
@@ -358,8 +358,9 @@ func TestPeerConnectionKickLocalAbort(t *testing.T) {
 	})
 }
 
-// TestPeerConnectionKickObserver is the describe "Observable<[KickOrigin]>
-// type contract": a try's kick handler is registered for the try only.
+// TestPeerConnectionKickObserver is of the describe "Observable<[KickOrigin]>
+// type contract" the case a runtime can hold: a try's kick handler is
+// registered for the try only. The other checks an assignment of types.
 func TestPeerConnectionKickObserver(t *testing.T) {
 	t.Parallel()
 	t.Run("use() returns disposable that unregisters observer", func(t *testing.T) {

@@ -25,7 +25,7 @@ func (f *fakeLockSource) LockInvoke(_ context.Context, _ datatype.CommandID) err
 
 // TestParity_DoorLock_LockType_SupportedOperatingModes verifies that
 // LockType is DeadBolt (0) and SupportedOperatingModes is 0xFFF6.
-// 0xFFF6 = alwaysSet (bits 0-10, 0x07FF) | vacation | privacy | passage
+// 0xFFF6 = alwaysSet (2047 in bits 5-15, 0xFFE0) | vacation | privacy | passage
 // with Normal (bit 0) and NoRemoteLockUnlock (bit 3) clear = supported.
 // Mirrors matter.js DoorLockServer.ts:119
 // ({vacation:true,privacy:true,passage:true,alwaysSet:2047}).

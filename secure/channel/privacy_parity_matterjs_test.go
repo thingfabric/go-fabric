@@ -48,7 +48,7 @@ func TestDerivePrivacyKey_ChipGroupVector(t *testing.T) {
 // TestPrivacyMask_ChipObfuscateVector is the behavioural parity check
 // for header privacy: masking must be AES-CTR over a 13-byte nonce of
 // SessionID(BE) || MIC[5:16], not an AES-ECB block over a 16-byte
-// SessionID||MIC[len-14:] IV. The keystream and cleartext/obfuscated
+// SessionID||MIC[len-14:] IV. The key and the cleartext/obfuscated
 // pair are the CHIP vector reproduced in matter.js
 // packages/protocol/test/codec/MessagePrivacyTest.ts (obfuscate).
 func TestPrivacyMask_ChipObfuscateVector(t *testing.T) {

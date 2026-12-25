@@ -21,7 +21,7 @@ func TestFabricGroupsManagerGroupIPv6AddressCalculation(t *testing.T) {
 	t.Run("should calculate group IPv6 address", func(t *testing.T) {
 		t.Parallel()
 		st := newMemStore()
-		st.addFabric(1, 0x456789ABCDEF1234, [8]byte{}) // FabricGroupsManagerTest.ts:23
+		st.addFabric(1, 0x456789ABCDEF1234, [8]byte{}) // fabricId, FabricGroupsManagerTest.ts:24
 		m, err := NewManager(st, nil)
 		if err != nil {
 			t.Fatal(err)

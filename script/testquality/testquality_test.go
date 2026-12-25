@@ -217,9 +217,9 @@ const minTests = 5000
 // envVar matches an environment variable: a lookup, a variable this
 // repository names (GOFABRIC_…, MATTERJS_…, CHIP…), or a Go name for one
 // (envX, xEnv); the two are kept apart because only envSkip ignores case.
-// livePath matches the path of a live test file (*_live_test.go,
-// live_*_test.go), whose skips are the host's by construction; it reads
-// the path only.
+// livePath matches the path of a live test file, by _live or live_ anywhere in
+// it (*_live_test.go, live_*_test.go), whose skips are the host's by
+// construction; it reads the path only.
 //
 // Every site the three match is in [environmentSkips]: the class is exact,
 // like the other two, so a skip that only looks like the environment is

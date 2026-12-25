@@ -20,11 +20,12 @@ import (
 // is incomplete or inconsistent — a field lost, a certificate counter that
 // would repeat a serial, a stored key that is not its certificate's — is
 // ErrConfig, and the record stays as it was: the constructor never writes
-// a new root over a record that still holds a key. Before, an incomplete
-// root was treated as nothing stored and replaced, and the other cases
-// loaded and issued certificates that verified nowhere or repeated a
-// serial (ahead of matter.js, whose constructor replaces an invalid stored
-// root).
+// a new root over a record that still holds a key. Without the check an
+// incomplete root would be taken as nothing stored and replaced, and the
+// other cases would load and issue certificates that verify nowhere or
+// repeat a serial. matter.js's constructor creates and stores a new root
+// where #isValidStoredRootCertificate fails
+// (CertificateAuthority.ts:161-183 at effbe2151).
 func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 	t.Parallel()
 	otherKey := func(t *testing.T) []byte {

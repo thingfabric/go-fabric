@@ -5,14 +5,14 @@
 // at effbe2151, "retains defaults for intervals left unset".
 //
 // matter.js configures the node's session intervals (`sessions.intervals`)
-// and reads the SessionManager's sessionParameters; node.Config carries no
-// interval, so every interval is left unset, and the observable of the
+// and reads the SessionManager's sessionParameters; the port leaves every
+// interval unset (node.Config.Sessions nil), and the observable of the
 // node's session parameters is what its CASE responder states in Sigma2:
 // the controller's peer of the commissioned device reports them
-// (Peer.SessionParameters, Peer.ts:287-323). "applies configured intervals
-// …" needs the node option, "reports session activity on the wall clock"
-// MockTime.stepWallClock, which clocktest.Fake has not (the register names
-// both).
+// (Peer.sessionParameters, Peer.ts:287-323). Configured intervals ("applies
+// configured intervals to the SessionManager") are
+// TestNodeReportsConfiguredSessionIntervals; "reports session activity on
+// the wall clock" is not ported.
 package node_test
 
 import (

@@ -15,7 +15,7 @@ import (
 
 // TestParityMatterJS_DishwasherModeServer ports matter.js
 // packages/node/test/behaviors/dishwasher-mode/DishwasherModeServerTest.ts
-// at effbe2151 (84d3dffd4), "starts with the first supported mode when the
+// at effbe2151, "starts with the first supported mode when the
 // stored CurrentMode is no longer supported". matter.js restarts the node on
 // the same storage with other SupportedModes; the module stores no mode,
 // so the stored value is the CurrentMode the host read from the first

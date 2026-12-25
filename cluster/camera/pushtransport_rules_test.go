@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
-// PushAvStreamTransport rules no chip case reaches, each against
-// connectedhomeip's PushAVStreamTransportLogic.cpp; the stream and zone
-// answers are the camera app's, push-av-stream-manager.cpp.
+// PushAvStreamTransport rules beside the ported cases of
+// pushtransport_chip_test.go, each against connectedhomeip's
+// PushAVStreamTransportLogic.cpp; the stream and zone answers are the
+// camera app's, push-av-stream-manager.cpp.
 package camera_test
 
 import (

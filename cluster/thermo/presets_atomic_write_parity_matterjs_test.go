@@ -18,7 +18,10 @@
 // Not ported: "refuses a commit whose settled presets an observer stripped
 // the handle from" — an application observer on persistedPresets$Changing
 // that rewrites the value in flight; the Go server has no such observer
-// seam (the host's refusal is its PresetStore's error).
+// seam (the host's refusal is its PresetStore's error). Nor is "keeps a
+// built-in preset that a write sends with a null builtIn"
+// (PresetsAtomicWriteTest.ts:128-160); the local form of that rule is in
+// presets_local_write_parity_matterjs_test.go.
 package thermo_test
 
 import (

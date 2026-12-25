@@ -6,7 +6,7 @@ package attestation
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
 // effbe2151: the describe "getPublicKeyFromCsr" — Certificate.getPublicKeyFromCsr
 // is publicKeyFromCSR here, which attestation.ValidateNOCSR runs on the
-// CSR of a CSRResponse (moved from controller/commissioner). The other cases are
+// CSR of a CSRResponse. The other cases are
 // in secure/mattercert/certificates_parity_matterjs_test.go and
 // certificates_parity_matterjs_test.go of this package.
 
@@ -93,9 +93,10 @@ func certificatesRequest(t *testing.T, key *ecdsa.PrivateKey, subject []byte) []
 }
 
 // TestCertificatesGetPublicKeyFromCsr is the describe "getPublicKeyFromCsr"
-// (CertificatesTest.ts:746). Go's device-side CSR builder differs from
-// createCertificateSigningRequest (its subject), so the first case signs
-// matter.js's own TEST_CSR_REQUEST_ASN1 instead of building one.
+// (CertificatesTest.ts:746). The first case signs matter.js's
+// TEST_CSR_REQUEST_ASN1 here instead of calling the device-side builder,
+// mattercert.CreateCSR, which secure/mattercert's
+// TestCertificatesCSRParityMatterJS holds to the same bytes.
 func TestCertificatesGetPublicKeyFromCsr(t *testing.T) {
 	key := certificatesTestKey(t)
 	want := certificatesMustHex(t, certificatesTestPublicKey)

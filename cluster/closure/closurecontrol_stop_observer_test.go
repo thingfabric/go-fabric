@@ -103,8 +103,8 @@ func TestClosureControlMovingStopSkipsTheObserver(t *testing.T) {
 	}
 }
 
-// TestClosureControlIdleStopWithoutObserver keeps the v0.10.1 behaviour:
-// SUCCESS, no call, nothing reported.
+// TestClosureControlIdleStopWithoutObserver: a Stop of a closure at rest
+// answers SUCCESS, calls nothing and reports nothing.
 func TestClosureControlIdleStopWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}

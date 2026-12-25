@@ -27,7 +27,7 @@ func (acReadings) MatterElectricalCurrent() contract.WiredCurrent { return contr
 // (contract.ElectricalCurrentSource) is served with the DIRC feature and
 // PowerMode DC, without the "[ALTC]" Frequency and its Accuracy entry; a
 // source that states none, or alternating current, keeps ALTC and PowerMode
-// AC, as before.
+// AC.
 func TestElectricalPowerCurrentKind(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

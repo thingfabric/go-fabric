@@ -17,7 +17,8 @@ import (
 )
 
 // endpointSync is a DatastoreSync that holds the member node's Binding
-// list per endpoint, as jf-admin-app's delegate reads it (examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1721-1723
+// list per endpoint, as jf-admin-app's delegate reads it
+// (FetchEndpointBindingList, JFADatastoreSync.cpp:1719-1724
 // at 043d5633), and records each whole-list write.
 type endpointSync struct {
 	*trackingSync
@@ -113,9 +114,12 @@ func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 
 // TestEndpointBindingSyncRemovesByTarget: the remove of a binding writes
 // the endpoint's list without the entries whose target matches — the
-// node's entries carry no list id, so the match is by node, group,
-// endpoint and cluster (JFADatastoreSync.cpp:1735-1736 at 043d5633); the
-// last binding's removal writes the empty list (JFADatastoreSync.cpp:685 at 043d5633).
+// node's entries carry no list id, so the match is by value
+// (ApplyBindingEdit, JFADatastoreSync.cpp:1735-1736 at 043d5633): node,
+// group, endpoint and cluster (BindingTargetValueEquals,
+// src/app/server/JointFabricDatastore.cpp:2529-2581 at 043d5633); the
+// last binding's removal writes the empty list
+// (TargetStruct, JFADatastoreSync.cpp:684-685 at 043d5633).
 func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)

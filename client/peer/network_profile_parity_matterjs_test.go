@@ -203,7 +203,7 @@ func TestNetworkProfilesForMedium(t *testing.T) {
 }
 
 // TestSemaphoreParity: the cooldown between grants and the slot timeout
-// of matter.js's Semaphore (Semaphore.ts:85-95, :149-188), and Close
+// of matter.js's Semaphore (Semaphore.ts:85-94, :149-188), and Close
 // failing the waiters (:250-255).
 func TestSemaphoreParity(t *testing.T) {
 	t.Parallel()

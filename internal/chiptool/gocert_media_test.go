@@ -45,10 +45,12 @@ import (
 // the Go TH sends the same command and holds the same response checks,
 // and the TH-log payload check becomes the daemon's — for a command whose
 // payload lands in an attribute, the attribute read back carries the
-// payload's value as chip's tv-app — the TS's TH — stores it
+// payload's value as chip's tv-app — one of the TS's two THs — stores it
 // (connectedhomeip 043d5633 examples/tv-app/tv-common/clusters/…, cited
 // per step) or as the TS file names its effect (AudioOutput, Channel); for
-// Sleep, the daemon's log line; for a command without fields there is no
+// Sleep, the daemon's log line; for the other commands with fields
+// (AccountLogin, ApplicationLauncher, ContentLauncher, SendKey) nothing
+// beyond the response; for a command without fields there is no
 // payload beyond the command itself, which the Go controller sends alone
 // in its request. The read-back goes beyond the TS, which reads no
 // attribute: it holds the daemon's media model to chip's tv-app, and the
@@ -84,7 +86,7 @@ type mediaCommand struct {
 }
 
 // mediaStep is one step of a media client case. Its run is send followed
-// by check (the payload's mirror; nil where the TS names none), or run
+// by check (the payload's mirror; nil where no attribute is read), or run
 // where the step does more than that.
 type mediaStep struct {
 	n     string
@@ -242,19 +244,22 @@ func mediaLauncherCase(tc string, cmd datatype.CommandID, name string, fields sp
 	)
 }
 
-// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp (TC-APPLAUNCHER-3.7.1.test.ts:24-25).
+// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp
+// (TC-APPLAUNCHER-3.7.1.test.ts:24-26).
 func caseAPPLAUNCHER371() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.7.1", launcherdef.CmdLaunchApp, "LaunchApp",
 		launcherdef.LaunchAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C00.Tx")
 }
 
-// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp (TC-APPLAUNCHER-3.8.1.test.ts:24-25).
+// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp
+// (TC-APPLAUNCHER-3.8.1.test.ts:24-26).
 func caseAPPLAUNCHER381() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.8.1", launcherdef.CmdStopApp, "StopApp",
 		launcherdef.StopAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C01.Tx")
 }
 
-// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp (TC-APPLAUNCHER-3.9.1.test.ts:24-25).
+// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp
+// (TC-APPLAUNCHER-3.9.1.test.ts:24-26).
 func caseAPPLAUNCHER391() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.9.1", launcherdef.CmdHideApp, "HideApp",
 		launcherdef.HideAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C02.Tx")
@@ -458,9 +463,10 @@ func caseKEYPADINPUT31() goCertCase {
 	const keyCodeUp = 1 // KEY_CODE_UP (TC-KEYPADINPUT-3.1.test.ts:16)
 	return mediaCase("TC-KEYPADINPUT-3.1", 20, "KEYPADINPUT.C", "KEYPADINPUT.S", dtCastingVideoPlayer,
 		// The key has no attribute to land in; chip's tv-app answers
-		// UnsupportedKey for a key it does not handle (
-		// examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp:26-98, the daemon's tvKeys), so the response status 0 is the
-		// daemon's evidence that a navigation key arrived.
+		// UnsupportedKey for a key it does not handle
+		// (examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp:26-98),
+		// as the daemon's tvKeys does, so the response status 0 is the daemon's
+		// evidence that one of the keys it handles arrived.
 		mediaStep{n: "1", line: 24, pics: "KEYPADINPUT.C.C00.Tx", title: "DUT sends SendKey command to TH", send: mediaCommand{
 			cluster: keypadinput.ClusterID, cmd: keypadinput.CmdSendKey, name: "SendKey Up",
 			fields: keypadinput.SendKeyRequest{KeyCode: keyCodeUp}, statusField: true,

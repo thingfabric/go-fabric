@@ -47,11 +47,9 @@ import (
 // classified (controllerRoleCases, matterJSCasesNotRun). The ports are
 // ports of the cases as they stand at [goCertReadAt], which is that pin,
 // and their line citations — of the case files, their support files and
-// the cert engine — were read there. A case that states a commit of its
-// own (goCertCase.readAt) is the exception: it is still the port of the
-// case as it stood at that commit, and says what the pin's version needs.
-// When the pin moves, every case file and cited support file that differs
-// between the two commits is re-read, and goCertReadAt moves with it.
+// the cert engine — were read there. When the pin moves, every case file and
+// cited support file that differs between the two commits is re-read, and
+// goCertReadAt moves with it.
 //
 // In matter.js's cert suite the DUT is, in most cases, a controller — its
 // own CommissioningController — and the TH a device app
@@ -66,9 +64,10 @@ import (
 // evaluated against the daemon's own generated slices, and a step whose
 // PICS is false is recorded skipped with the expression, never passed.
 //
-// The leg needs the daemon binary and the host's multicast, nothing of the
-// CHIP harness image; it skips, naming why, where multicast is
-// unavailable. What a passing case executed is pinned in
+// The leg needs the daemon binary and the host's multicast, and the CHIP
+// harness image only for the cases marked goCertCase.image; it skips,
+// naming why, where multicast is unavailable. What a passing case executed
+// is pinned in
 // testdata/chip-cases.golden.json under goCert (steps run and skipped),
 // regenerated with -update-chip-cases like the families' counts.
 //
@@ -104,9 +103,8 @@ func goCertLong() bool {
 	return v != "" && v != "0" && v != "false"
 }
 
-// goRole is who the Go controller is in a case: the TH (29a, the TS file
-// read mirrored) or the DUT (29b, the TS file in matter.js's own
-// direction).
+// goRole is who the Go controller is in a case: the TH (the TS file read
+// mirrored) or the DUT (the TS file in matter.js's own direction).
 type goRole uint8
 
 const (
@@ -176,7 +174,7 @@ type goCertCase struct {
 	// (TestWorkflowGoCertGroups).
 	image bool
 	// observe runs the daemon with --th-observe: the case reads the fields
-	// of the commands it received ([goTH.receivedOpCreds]).
+	// of the commands it received ([goTH.receivedCommand]).
 	observe bool
 	// companion starts what the daemon talks to besides the controllers, on
 	// the test's own cleanup, and returns the daemon's flags for it.
@@ -223,7 +221,7 @@ const (
 	goSkipped goVerdict = "skipped"
 )
 
-// goStepRecord is one recorded step, as tc-support.ts:105 record keeps it.
+// goStepRecord is one recorded step: its verdict and its evidence or reason.
 type goStepRecord struct {
 	step    goStep
 	verdict goVerdict
@@ -231,7 +229,7 @@ type goStepRecord struct {
 }
 
 // errGoSkip is a step that skips itself at run time (matter.js
-// notApplicableAtRun, cert-dsl.ts:169-219), with its reason.
+// notApplicableAtRun, cert-dsl.ts:169-218), with its reason.
 type errGoSkip struct{ reason string }
 
 func (e errGoSkip) Error() string { return "skipped: " + e.reason }
@@ -239,7 +237,7 @@ func (e errGoSkip) Error() string { return "skipped: " + e.reason }
 func goSkip(format string, args ...any) error { return errGoSkip{reason: fmt.Sprintf(format, args...)} }
 
 // goCertCases is the leg's case registry, keyed by the family runner's
-// case id ("IDM/1.1", familyrun_test.go:411). Each entry builds a fresh
+// case id ("IDM/1.1", chipCase.ID, familyrun_test.go). Each entry builds a fresh
 // case, so a case's closure state starts empty on every run.
 var goCertCases = map[string]func() goCertCase{}
 
@@ -279,8 +277,10 @@ func (c goCertCase) source() string {
 	return c.tc + ".test.ts"
 }
 
-// TestGoCertificationCases runs the Go-TH leg: every registered case,
-// against a fresh reference daemon each, with a fresh Go controller as TH.
+// TestGoCertificationCases runs the Go-TH leg: every registered case, or
+// those GOFABRIC_GOCERT names, each with a fresh Go controller, as the TH or
+// in a roleDUT case as the DUT, and a fresh reference daemon, which a
+// noDaemon case goes without.
 func TestGoCertificationCases(t *testing.T) {
 	ids := make([]string, 0, len(goCertCases))
 	for id := range goCertCases {
@@ -488,9 +488,9 @@ func (b *syncBuffer) tail(n int) string {
 	return strings.Join(lines, "\n")
 }
 
-// runStep runs one step through the gates matter.js's engine applies in
-// order (cert-test.ts): notApplicable, then the step's PICS (:271), then
-// the step itself.
+// runStep runs one step through gates of matter.js's engine in its order
+// (cert-test.ts): notApplicable, then the step's PICS (:271), then
+// longRunning (:317-321), then the step itself.
 func (th *goTH) runStep(s goStep) goStepRecord {
 	th.t.Helper()
 	rec := goStepRecord{step: s}
@@ -534,7 +534,7 @@ func (th *goTH) runStep(s goStep) goStepRecord {
 			return rec
 		}
 	}
-	// matter.js's next gate: a longRunning step is skipped unless the run
+	// matter.js's longRunning gate: such a step is skipped unless the run
 	// asked for them (cert-test.ts:317-321).
 	if s.long != "" && !goCertLong() {
 		rec.verdict, rec.detail = goSkipped, fmt.Sprintf("long-running: %s; set %s=1 to run it", s.long, goCertLongEnv)
@@ -580,8 +580,6 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 	if listen == "" {
 		listen = fmt.Sprintf(":%d", matterPort)
 	}
-	// The DUT serves UnitTesting, as matter.js's all-clusters app does
-	// (bridgeOptions.unitTesting); the TS cases address it on endpoint 1.
 	if c.companion != nil {
 		c.daemonArgs = append(slices.Clone(c.daemonArgs), c.companion(t)...)
 	}
@@ -590,6 +588,8 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 		observed = filepath.Join(t.TempDir(), "observed.jsonl")
 		extra = append(slices.Clone(extra), "--th-observe", observed)
 	}
+	// The DUT serves UnitTesting, as matter.js's all-clusters app does
+	// (bridgeOptions.unitTesting); the TS cases address it on endpoint 1.
 	dut := startBridgeWith(t, bin, flags, bridgeOptions{appPipe: pipe, listen: listen, extraArgs: extra, unitTesting: true})
 	th := &goTH{t: t, ctx: ctx, c: c, bin: bin, flags: flags, pics: pics, dut: dut, observed: observed}
 	// The controllers' log, kept for a failing case's dump.
@@ -716,8 +716,8 @@ func (th *goTH) picsHolds(expr string, ep datatype.EndpointNumber) (bool, error)
 	}
 	// The Go TH's own declarations and the flagged composition's win over
 	// the daemon's files, as a controller's PICS overlay the device file in
-	// matter.js's runs (packages/testing/src/chip/cert/cert-app-pics.ts:
-	// 70-80, picsWithOverrides).
+	// matter.js's runs (picsWithOverrides, packages/testing/src/chip/cert/
+	// cert-app-pics.ts:69-80).
 	for _, src := range []map[string]string{goTHPICS, th.c.declare} {
 		maps.Copy(values, src)
 	}
@@ -763,7 +763,7 @@ func (th *goTH) undeclared(expr string) []string {
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:185-484 at
 // effbe2151, MATTERJS_CONTROLLER_PICS), each with the line matter.js
 // declares it at there. A code matter.js leaves to the CHIP PICS file its runs
-// load (ci-pics-values at connectedhomeip 6170af84,
+// load (ci-pics-values at connectedhomeip 043d5633,
 // packages/testing/src/chip/config.ts:22) is marked "own" with that file's
 // line and the reason the value holds for this controller.
 // The reference daemon is none of these in any case of the leg, so the
@@ -776,24 +776,24 @@ var goTHPICS = map[string]string{
 	"MCORE.DD.MANUAL_PC_COMMISSIONING": "1", // InProcessControllerAdapter.ts:189
 	"MCORE.DD.SCAN_QR_CODE":            "1", // InProcessControllerAdapter.ts:192
 	// Own: ParsePairingCode reads both manual code lengths
-	// (secure/setup.DecodeManualCode); ci-pics-values:1117-1118.
+	// (secure/setup.DecodeManualCode); ci-pics-values:1121-1122.
 	"MCORE.DD.11_MANUAL_PC": "1",
 	"MCORE.DD.21_MANUAL_PC": "1",
 	// Own: Pair commissions a commissionable device whatever flow its QR
 	// code names — the flow is parsed (PairingCode.Flow), and the device's
-	// commissioning mode is the TH's to enter; ci-pics-values:1114-1116.
+	// commissioning mode is the TH's to enter; ci-pics-values:1118-1120.
 	"MCORE.DD.STANDARD_COMM_FLOW":    "1",
 	"MCORE.DD.USER_INTENT_COMM_FLOW": "1",
 	"MCORE.DD.CUSTOM_COMM_FLOW":      "1",
 	// Own: the controller discovers over BLE (PairOptions.BLE, ADR 0024)
-	// and has no Wi-Fi PAF; ci-pics-values:1128 and ci-pics-values:1095 state the same.
+	// and has no Wi-Fi PAF; ci-pics-values:1132 and ci-pics-values:1099 state the same.
 	"MCORE.DD.DISCOVERY_BLE": "1",
 	"MCORE.DD.DISCOVERY_PAF": "0",
-	// Own: client.Node.ICD() is the IcdManagement client; ci-pics-values:2761.
+	// Own: client.Node.ICD() is the IcdManagement client; ci-pics-values:2751.
 	"ICDM.C":                       "1",
-	"ICDM.C.C00.Tx":                "1", // InProcessControllerAdapter.ts:216
-	"ICDM.C.C02.Tx":                "1", // InProcessControllerAdapter.ts:217
-	"ICDM.C.C03.Tx":                "1", // InProcessControllerAdapter.ts:218
+	"ICDM.C.C00.Tx":                "1", // `ICDM.C.C00.Tx`, InProcessControllerAdapter.ts:222
+	"ICDM.C.C02.Tx":                "1", // `ICDM.C.C02.Tx`, InProcessControllerAdapter.ts:223
+	"ICDM.C.C03.Tx":                "1", // `ICDM.C.C03.Tx`, InProcessControllerAdapter.ts:224
 	"ICDB.C":                       "1", // InProcessControllerAdapter.ts:403
 	"MCORE.BDX.Sender":             "1", // InProcessControllerAdapter.ts:424
 	"MCORE.BDX.Responder":          "1", // InProcessControllerAdapter.ts:425
@@ -1095,7 +1095,7 @@ func loadCommittedPICS(t *testing.T) *committedPICS {
 	return p
 }
 
-// picsMirror maps the client-side codes a TS case states onto the server
+// mirrorPICS maps the client-side codes a TS case states onto the server
 // codes that describe the same capability of the device:
 //
 //   - X.C → X.S, X.C.Fnn → X.S.Fnn, X.C.Annnn → X.S.Annnn, X.C.Enn → X.S.Enn;

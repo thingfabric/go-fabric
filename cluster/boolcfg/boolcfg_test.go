@@ -418,7 +418,11 @@ func TestDeviceSideAlarms(t *testing.T) {
 	}
 }
 
-// TestSensorFault follows chip GenerateSensorFault (BooleanStateConfigurationCluster.cpp:302-319).
+// TestSensorFault: the event on every call and the attribute with it, as in
+// chip (GenerateSensorFault, BooleanStateConfigurationCluster.cpp:302-319).
+// chip emits whatever the selection is and stores the fault only when the
+// attribute is served; here the event needs its place in the selection and
+// the state records the fault in any case.
 func TestSensorFault(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))

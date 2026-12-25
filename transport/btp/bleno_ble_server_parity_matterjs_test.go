@@ -8,9 +8,13 @@ import (
 	"testing"
 )
 
-// The cases of matter.js packages/nodejs-ble/test/BlenoBleServerTest.ts at
-// effbe2151, run against Accept (the peripheral's GATT server; the fakes
-// of accept_parity_matterjs_test.go stand in for Bleno).
+// The first case of matter.js
+// packages/nodejs-ble/test/BlenoBleServerTest.ts at effbe2151, run against
+// Accept (the peripheral's GATT server; the fakes of
+// accept_parity_matterjs_test.go stand in for Bleno). Its second case,
+// "stays open and reports the error when writing the handshake response
+// fails", is not ported: Accept drops such a connection
+// (BD-Matter-BTP-HandshakeTimerFromAccept).
 
 // btpEvents records the events Accept reports.
 type btpEvents struct {
@@ -38,7 +42,7 @@ func (r *btpEvents) closed() []CloseReason {
 
 // TestBlenoBleServerClosesOnHandshakeWithoutSharedVersionParityMatterJS:
 // "closes and reports the error when a handshake request shares no BTP
-// version" (BlenoBleServerTest.ts:69-80). A handshake request naming only
+// version" (BlenoBleServerTest.ts:69-81). A handshake request naming only
 // version 5 (656c05000000b90006) and the C2 subscription after it answer
 // nothing, open no session and drop the connection once; the end is
 // reported as the incompatible version.

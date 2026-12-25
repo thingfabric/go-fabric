@@ -210,8 +210,10 @@ func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 // TestScopeDisabledDuringTheEOFWaitIsCancelled: a scope disabled while the
 // flow waits for the final acknowledgement — still in the BlockEof's send,
 // or reading the BlockAckEof — ends the transfer cancelled, never
-// finished: matter.js's processTransfer reports a closed flow with
-// progressCancelled (flow/Flow.ts:138-139 at effbe2151).
+// finished. matter.js's processTransfer emits progressCancelled for a flow
+// it finds closed after the last chunk (`this.isClosed`,
+// flow/Flow.ts:138-139 at effbe2151) and for one whose final read fails
+// (`catch`, flow/Flow.ts:144-147).
 func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 	t.Parallel()
 	t.Run("in the send", func(t *testing.T) {
@@ -275,8 +277,9 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 
 // TestWrongBlockAckEOFCounterIsRefused: a BlockAckEof for another counter
 // does not finish the transfer at its arrival; the read refuses it with
-// BadBlockCounter as it always has (flow/OutboundFlow.ts:115-118,
-// flow/Flow.ts:104-112 at effbe2151), and the transfer is cancelled.
+// BadBlockCounter, as matter.js's `finalizeTransfer` does through
+// `validateCounter` (flow/OutboundFlow.ts:115-119, flow/Flow.ts:104-112 at
+// effbe2151), and the transfer is cancelled.
 func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -307,9 +310,10 @@ func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 // session as running, though its goroutine has not yet taken the queued
 // ack: SessionFor finds none and a non-forced DisablePeerForScope — an OTA
 // provider's ApplyUpdateRequest for a transfer it knows as completed —
-// succeeds. matter.js closes the session in processTransfer's finally and
-// removes it from the active sessions before anything else is dispatched
-// (BdxSession.ts:204-205, BdxProtocol.ts:288-290 at effbe2151). The session
+// succeeds. matter.js closes the session in processTransfer's finally
+// (`this.close`, BdxSession.ts:204-205 at effbe2151), and its closed
+// observer removes it from the active sessions
+// (`#activeBdxSessions.delete`, BdxProtocol.ts:288-290). The session
 // is ended before the finished observers run, so one served meanwhile —
 // an ApplyUpdateRequest on another goroutine — finds it ended too.
 func TestTransferFinishedAtArrivalIsNoLongerActive(t *testing.T) {

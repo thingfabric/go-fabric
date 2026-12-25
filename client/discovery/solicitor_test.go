@@ -157,8 +157,10 @@ func waitFor(t *testing.T, cond func() bool) {
 
 // TestSolicitor_SplitQuerySendsEveryDatagram: when the first message of a
 // split query cannot be sent, the others still are, as in matter.js's
-// MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:125 at
-// effbe2151; MdnsSocketTest.ts:872-889).
+// MdnsSocket.send, which sends each queryChunk
+// (packages/general/src/net/dns-sd/MdnsSocket.ts:152-173 at effbe2151; "is
+// some when the first datagram of a split query left nowhere",
+// MdnsSocketTest.ts:872-889).
 func TestSolicitor_SplitQuerySendsEveryDatagram(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)

@@ -14,7 +14,7 @@ import (
 )
 
 // TestGeneralDiagnosticsUpTimeCountsSuspendNeverLowered mirrors matter.js
-// GeneralDiagnosticsServer.ts upTime after c0a7978d (#4614): the larger of
+// GeneralDiagnosticsServer.ts upTime after c0a7978d (matter.js #4614): the larger of
 // the monotonic and the wall-clock elapsed time, so a host suspend (which
 // stops the monotonic clock) still counts; never below a value already
 // reported, so a backward wall-clock step cannot lower it; never negative.

@@ -90,7 +90,7 @@ func (d *dutRun) setup(th *goTH) error {
 // subscription, as matter.js's adapter commissions with autoSubscribe
 // (InProcessControllerAdapter.ts:3116-3153), and test devices' attestation
 // accepted, as its judgeAttestation does without an attestation option
-// (:3186-3188).
+// (InProcessControllerAdapter.ts:3170-3172).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
 	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 }
@@ -166,10 +166,10 @@ func (d *dutRun) advertising(th *goTH) error {
 
 // giveUp is requireGiveUp (tc-dd-support.ts:837-874): the TH advertises, code
 // is in order and for another device, and Pair has to return
-// gocontroller.ErrNoDevice once ABSENT_DEVICE_GIVE_UP passes; a payload
-// and failed (DiscoveryAggregateError, tc-dd-support.ts:1486-1496) is not
-// accepted, and the TH must log no PASE attempt, which the TS does not
-// check.
+// gocontroller.ErrNoDevice once ABSENT_DEVICE_GIVE_UP passes. This is
+// stricter than the TS in two points: a device found and tried in vain is no
+// give-up here, where isCommissioningGiveUp accepts a DiscoveryAggregateError
+// (tc-dd-support.ts:1486-1495), and the TH must log no PASE attempt.
 func (d *dutRun) giveUp(th *goTH, code, what string) error {
 	if err := d.setup(th); err != nil {
 		return err
@@ -220,7 +220,7 @@ func (d *dutRun) honored(th *goTH) error {
 // restore is restoreCommissioningMode (tc-dd-support.ts:1751-1769): a TH an earlier step
 // commissioned is decommissioned and seen back in commissioning mode —
 // its log opens its own window again, and its commissionable record is
-// back (recordBackInCommissioningMode :1679-1733).
+// back (recordBackInCommissioningMode, tc-dd-support.ts:1691-1742).
 func (d *dutRun) restore(th *goTH) (bool, error) {
 	if d.node == nil {
 		return false, nil
@@ -239,7 +239,7 @@ func (d *dutRun) restore(th *goTH) (bool, error) {
 }
 
 // offering is a per-transport leg's claim on a parse (PayloadOffering
-// tc-dd-support.ts:295-299): the capability bit and the flow.
+// tc-dd-support.ts:295-300): the capability bit and the flow.
 type offering struct {
 	bit  int
 	name string
@@ -386,7 +386,7 @@ func (d *dutRun) finalize(th *goTH) {
 }
 
 // generated records a harness-built QR payload (recordGeneratedPayload
-// tc-dd-support.ts:722-729).
+// tc-dd-support.ts:722-730).
 func generated(th *goTH, payload string, stated map[string]string, from string) error {
 	detail, err := checkGeneratedPayload(payload, stated, from)
 	if err != nil {

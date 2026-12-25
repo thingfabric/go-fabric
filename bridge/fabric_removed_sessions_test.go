@@ -47,10 +47,11 @@ func (r *fabricClosingRegistry) closedFabrics() []uint8 {
 	return append([]uint8(nil), r.closed...)
 }
 
-// TestEmitFabricRemovedClosesTheFabricsSessions pins matter.js
-// Fabric.remove: a removed fabric's sessions end — inside the RemoveFabric
-// command only once its response is out, outside a command at once
-// (TC-CADMIN-1.15 step 12).
+// TestEmitFabricRemovedClosesTheFabricsSessions: a removed fabric's
+// sessions end, as in matter.js, whose Fabric.delete closes them
+// (#closeSessions, Fabric.ts:487-497 at effbe2151) — inside the
+// RemoveFabric command only once its response is out, outside a command at
+// once (TC-CADMIN-1.15 step 12).
 func TestEmitFabricRemovedClosesTheFabricsSessions(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

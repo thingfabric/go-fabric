@@ -464,9 +464,9 @@ func TestManagerFabricsListsEveryStoredFabric(t *testing.T) {
 }
 
 // TestStoredFabricsSeesAFabricAddedSince pins StoredFabrics against the
-// store: a fabric committed after the manager loaded is listed, ascending,
-// where Fabrics still lists only the loaded ones — what ScenesManagement's
-// FabricSceneInfo needs for a fabric commissioned since (TC-S-2.6).
+// store: fabrics committed after the manager was made are listed,
+// ascending, and a store error surfaces. ScenesManagement's FabricSceneInfo
+// needs it for a fabric commissioned since (connectedhomeip's TC-S-2.6).
 func TestStoredFabricsSeesAFabricAddedSince(t *testing.T) {
 	t.Parallel()
 	m, st := newTestManager(t)

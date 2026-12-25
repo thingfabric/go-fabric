@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
-// White-box test for wire.ResponseCommandOf — ADR-0013 Decision #4.
-// Lives in package bridge (not bridge_test) to access the unexported
-// wire.ResponseCommandOf helper.
+// White-box test for wire.ResponseCommandOf: an invoke response that
+// carries data names the response command in its path.
 
 import (
 	"testing"
@@ -18,23 +17,21 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ─── ADR-0013 Decision #4: ArmFailSafe response command-ID rewrite ──────────
+// ─── ArmFailSafe response command-ID rewrite ────────────────────────────────
 
-// TestArmFailSafe_ResponseRoundtrip is an ADR-0013 "earlier-catch" test.
+// TestArmFailSafe_ResponseRoundtrip: a handler returns the response value
+// while the entry's path still carries the request's command id
+// (ArmFailSafe = 0x00). connectedhomeip's TypedCommandCallback compares the
+// path's cluster and command id with those of the response type it expects
+// and reports CHIP_ERROR_SCHEMA_MISMATCH otherwise, also for a payload that
+// decodes (src/controller/TypedCommandCallback.h:125-127), so the path must
+// name the response command (ArmFailSafeResponse = 0x01).
 //
-// Bug-pattern: HandleInvokeRequest echoed inv.Path verbatim into the
-// InvokeResponseEntry, so Path.Command remained the request command ID
-// (ArmFailSafe = 0x00) instead of the response command ID
-// (ArmFailSafeResponse = 0x01). chip-tool's TypedCommandCallback resolved
-// the response schema by looking up Path.Command in its response-type table
-// and surfaced CHIP_ERROR_SCHEMA_MISMATCH (0x8E) even when the payload was
-// structurally valid.
-//
-// The fix lives in wire.ResponseCommandOf (cluster/wire/appcodec.go),
-// which is called for every InvokeResponseEntry before the response is
-// serialised. This test drives that function directly with all three
-// GeneralCommissioning response types and verifies that Path.Command is
-// rewritten to the correct response command ID.
+// wire.ResponseCommandOf (cluster/wire/appcodec.go) sets it for every
+// InvokeResponseEntry before the response is serialised. This test drives
+// that function directly with all three GeneralCommissioning response
+// types and verifies that Path.Command is rewritten to the response
+// command ID.
 func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 	t.Parallel()
 
@@ -68,12 +65,12 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			// Simulate what HandleInvokeRequest produces: Path.Command echoes
-			// the request command ID verbatim (the unfixed behaviour).
+			// What a handler's entry looks like before the rewrite:
+			// Path.Command is the request command ID.
 			ent := im.InvokeResponseEntry{
 				Path: im.ConcreteCommandPath{
 					Cluster:  0x0030,
-					Command:  datatype.CommandID(tc.requestCmd), // ← bug: request ID
+					Command:  datatype.CommandID(tc.requestCmd), // the request ID
 					Endpoint: 0,
 				},
 				Response:    tc.response,
@@ -81,13 +78,13 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 				IsStatus:    false,
 			}
 
-			// Apply the rewrite — this is the ADR-0013 D#4 fix.
+			// Apply the rewrite.
 			wire.ResponseCommandOf(&ent)
 
-			// ADR-0013 D#4 invariant: Path.Command must be the response
-			// command ID, not the request command ID.
+			// Path.Command must be the response command ID, not the
+			// request command ID.
 			if ent.Path.Command != tc.wantCmdID {
-				t.Errorf("ADR-0013 D#4: Path.Command = 0x%02X, want 0x%02X (response ID, not request ID 0x%02X)",
+				t.Errorf("Path.Command = 0x%02X, want 0x%02X (response ID, not request ID 0x%02X)",
 					ent.Path.Command, tc.wantCmdID, tc.requestCmd)
 			}
 		})
@@ -95,9 +92,8 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 }
 
 // TestRewriteInvokeResponseCommand_StatusEntryUnchanged verifies that
-// wire.ResponseCommandOf is a no-op for IsStatus==true entries.
-// Status entries already carry the correct command ID per spec; mutating
-// them would break chip-tool's error-path parsing.
+// wire.ResponseCommandOf is a no-op for IsStatus==true entries: a status
+// entry answers the request, so its path keeps the request's command ID.
 func TestRewriteInvokeResponseCommand_StatusEntryUnchanged(t *testing.T) {
 	t.Parallel()
 

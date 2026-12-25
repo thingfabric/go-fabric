@@ -17,10 +17,12 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 )
 
-// The requestor's two departures from matter.js the certification wave of
-// 2026-12 decided: the BDX idle window (BD-Spec-OTARequestor-BDXIdleTimeOut,
-// TC-SU-2.2) and no apply without Proceed
-// (BD-Matter-OTARequestor-NoApplyWithoutProceed, TC-SU-2.5).
+// The requestor's departures from matter.js that a certification case
+// checks: the BDX idle window (BD-Spec-OTARequestor-BDXIdleTimeOut,
+// TC-SU-2.2), Failure after a failed query
+// (BD-Spec-OTARequestor-QueryFailureReason, TC-SU-2.2) and no apply
+// without Proceed (BD-Matter-OTARequestor-NoApplyWithoutProceed,
+// TC-SU-2.5).
 
 // errNoAck stands in for a transport that no longer reaches the provider:
 // neither a BDX status nor a local storage failure.

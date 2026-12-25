@@ -22,13 +22,14 @@ import (
 // without matter.js's transaction model: a forget begun by a Check-In
 // listener (:1285-1304), unregister() over a key refresh waiting for its
 // response (:1404-1429), the registration operations joined, refused and
-// abandoned (:1433-1492), forget() over an unregister() past its local
-// clear (:1803-1818), the last Check-In time cleared with the
+// abandoned ("joins a registration in flight with the same options and
+// refuses other options" and the two after it, IcdClientTest.ts:1433-1492),
+// the last Check-In time cleared with the
 // registration (:1838-1854) and a registration after a forget() ended a
 // refresh (:1895-1917). The operations' takeover rules are
-// controller/client icd.go's takesOver (IcdClient.ts:944-960).
+// controller/client icd.go's takesOver (`TAKES_OVER`, IcdClient.ts:947-952).
 
-// icdLog records the controller's log of an ICD pair.
+// icdLogPair is an ICD pair and the log of its controller.
 func icdLogPair(t *testing.T) (*icdPair, *levelLog) {
 	t.Helper()
 	log := &levelLog{}
@@ -48,8 +49,8 @@ func (h *levelLog) icdWarnings() []string {
 	return out
 }
 
-// started runs fn on its own goroutine; done reports its end and err its
-// error.
+// started is a call running on its own goroutine; done reports its end and
+// err its error.
 type started struct {
 	done atomic.Bool
 	err  atomic.Value

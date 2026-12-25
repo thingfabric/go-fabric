@@ -19,8 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// closureMoveToPayload encodes a MoveTo command payload the way the
-// firmware sends it: an anonymous struct carrying context-tagged fields,
+// closureMoveToPayload encodes a MoveTo command payload the way a
+// controller sends it: an anonymous struct carrying context-tagged fields,
 // Position on tag 0 (matter.js
 // packages/model/src/standard/elements/closure-control.element.ts:79).
 func closureMoveToPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
@@ -40,9 +40,9 @@ func closureMoveToPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
 
 // TestClosureControlAdvertisesItsClusterIDAndFeatureMap pins the two
 // values a controller uses to find the cluster at all: the ID 0x0104 and
-// the advertised feature set. Positioning (bit 0) and Ventilation (bit 1)
+// the advertised feature set. Positioning (bit 0) and Ventilation (bit 4)
 // are the profile this server exists for — Ventilation carries
-// conformance "[PS]" (closure-control.element.ts:31), so it is never
+// conformance "[PS]" (`Ventilation`, closure-control.element.ts:29), so it is never
 // advertised without Positioning.
 func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	t.Parallel()
@@ -126,7 +126,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		"all fields null": map[uint8]any{0: nil, 1: nil, 2: nil},
 		// A shape the server has no case for.
 		"unknown Go type": "MoveToFullyOpen",
-		// The tag map handed over as it is: no longer read.
+		// The tag map handed over as it is: the server does not read it.
 		"tag map handed over": closureTagMap{0: uint64(closuredef.TargetPositionMoveToFullyOpen)},
 	}
 	for name, fields := range cases {
@@ -152,10 +152,9 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 // carries (closure-control.resource.ts, MoveTo) says a field of an
 // unsupported feature is ignored, not refused, and with Positioning an
 // absent Position falls back to OverallTargetState.Position — null here,
-// so nothing moves. Expectation changed from ConstraintError to that
-// silent success when the server was aligned with the text. The tag map
-// must still decode both fields: a decoder that dropped them would make
-// the request look empty, which is INVALID_COMMAND.
+// so nothing moves and the command succeeds. The tag map must still decode
+// both fields: a decoder that dropped them would make the request look
+// empty, which is INVALID_COMMAND.
 func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}

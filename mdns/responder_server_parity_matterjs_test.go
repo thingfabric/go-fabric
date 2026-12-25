@@ -448,9 +448,11 @@ func TestMdnsServerUnknownNameQueryRejection(t *testing.T) {
 		expectSent(t, got, 1)
 		expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
 	})
-	// The two cases matter.js 6bb37615c added (MdnsServerTest.ts at
-	// effbe2151): a truncated query waits 400–500 ms after each of its parts,
-	// and no longer than 2 s in all (MdnsServer.ts:36-37, :548-557).
+	// The two cases of the wait for a truncated query with further parts
+	// (MdnsServerTest.ts:1506-1556 at effbe2151): it waits 400–500 ms after
+	// each of its parts, and no longer than 2 s in all
+	// (TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37; delay,
+	// MdnsServer.ts:548-557).
 	t.Run("extends the wait for a truncated query with each further part and merges its known answers", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newServerFixture()
@@ -534,8 +536,10 @@ func (h levelRecorder) Handle(_ context.Context, r slog.Record) error {
 func (h levelRecorder) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h levelRecorder) WithGroup(string) slog.Handler      { return h }
 
-// The "Close" group (MdnsServerTest.ts:3165-3236): after Close a broadcast sends nothing,
-// and the goodbyes Close sends log nothing above debug.
+// The first case of the "Close" group (MdnsServerTest.ts:3165-3236): after
+// Close a broadcast sends nothing and logs nothing above debug. The second
+// subtest, the goodbyes Close itself sends, is no case of the group; its other
+// two cases are in mdns_server_deferred_parity_matterjs_test.go.
 func TestMdnsServerClose(t *testing.T) {
 	t.Parallel()
 	expectQuiet := func(t *testing.T, levels []slog.Level) {
@@ -582,8 +586,10 @@ func TestMdnsServerClose(t *testing.T) {
 
 // The "Host name" group (MdnsServerTest.ts:3238-3942) runs against the
 // host-name choice of [defaultHostName]: one name, the SRV target of every
-// service on every interface. Every matter.js MockNetwork interface is up
-// and multicast-capable; "lo" is excluded by its zero MAC, as there.
+// service on every interface. Four of its cases are here. The test's
+// interfaces are up and multicast-capable, which matter.js does not ask for;
+// "lo" is excluded by its zero MAC, as there (#chooseHostname,
+// MdnsServer.ts:461-489).
 func TestMdnsServerHostName(t *testing.T) {
 	t.Parallel()
 	up := net.FlagUp | net.FlagMulticast

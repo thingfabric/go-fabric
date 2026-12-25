@@ -49,13 +49,17 @@ func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID da
 	return h
 }
 
-// TestSplitCommissioningParity ports matter.js's SplitCommissioningTest
+// TestSplitCommissioningParity ports three of the six cases of matter.js's
+// SplitCommissioningTest
 // (packages/node/test/node/SplitCommissioningTest.ts at 862ad75f) onto
 // Registry.CompleteCommissioning (Peers.ts:242-365 at effbe2151). matter.js
 // runs the two halves on two controllers that share a fabric; fabrictest
 // gives each controller its own CA and fabric, so the port runs both
 // halves on one controller — the commissioner's FinalizeCommissioning
 // hands off, the registry completes — which exercises the same completion.
+// Not ported are the completion the device answers with an error code or a
+// failure status and the fabric that cannot be persisted; the unreachable
+// node is one under a context that has already expired.
 func TestSplitCommissioningParity(t *testing.T) {
 	t.Parallel()
 
@@ -92,9 +96,9 @@ func TestSplitCommissioningParity(t *testing.T) {
 		}
 		// A second call that passed that check before the first's
 		// ForAddress, and reaches the fabric operation after the first
-		// succeeded, is refused there and leaves the node. Before, it sent
-		// CommissioningComplete again and, with the fail-safe gone, deleted the
-		// node the first commissioned.
+		// succeeded, is refused there and leaves the node. Were it let
+		// through, it would send CommissioningComplete again and, with the
+		// fail-safe gone, delete the node the first commissioned.
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
 			return client.CompleteOperation(ctx, reg, n, client.CompleteOptions{})
 		})

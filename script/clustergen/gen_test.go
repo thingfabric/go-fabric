@@ -99,7 +99,7 @@ func TestCommittedPackagesAreCurrent(t *testing.T) {
 
 // TestEverySnapshotClusterIsCommitted fails when a snapshot cluster is in
 // neither committed nor definitionOnly, or in both: every cluster has a
-// committed definition (ADR 0013, amendment of 2026-10-25), and a
+// committed definition (ADR 0013), and a
 // definition-only cluster has no generated server.
 func TestEverySnapshotClusterIsCommitted(t *testing.T) {
 	t.Parallel()

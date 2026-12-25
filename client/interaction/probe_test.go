@@ -84,7 +84,7 @@ func TestProbe(t *testing.T) {
 				t.Fatal("probe true without an answer")
 			}
 			if n := len(s.conn.destinations()); n != 2 {
-				t.Fatalf("%d transmissions, want maxRetransmissions 2 (:386)", n)
+				t.Fatalf("%d transmissions, want maxRetransmissions 2 (ClientInteraction.ts:404)", n)
 			}
 			for _, d := range s.conn.destinations() {
 				if !d.IP.Equal(alternate.IP) {
@@ -92,7 +92,7 @@ func TestProbe(t *testing.T) {
 				}
 			}
 			if s.session.IsClosed() || s.session.IsPeerLost() {
-				t.Fatal("a failed probe with suppressPeerLoss closed the session or reported the peer lost (:385)")
+				t.Fatal("a failed probe with suppressPeerLoss closed the session or reported the peer lost (ClientInteraction.ts:403)")
 			}
 		})
 	})
@@ -108,7 +108,7 @@ func TestProbe(t *testing.T) {
 			}
 			c.Close(errors.New("closed"))
 			if c.Probe(context.Background(), interaction.ProbeOptions{}) {
-				t.Fatal("probe true on a closed interaction (:361-363)")
+				t.Fatal("probe true on a closed interaction (this.#abort.aborted, ClientInteraction.ts:379-381)")
 			}
 			synctest.Wait()
 			if n := len(s.conn.destinations()); n != 0 {

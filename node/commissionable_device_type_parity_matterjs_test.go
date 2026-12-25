@@ -60,7 +60,7 @@ func (d *typedDevice) MatterClusterServers() []contract.ClusterServer {
 }
 
 // advertisedDeviceType returns the DT value of the published commissionable
-// record and whether its subtypes carry the matching _T<id>.
+// record and reports an error when its subtypes lack the matching _T<id>.
 func advertisedDeviceType(t *testing.T, adv *mdns.Noop) uint64 {
 	t.Helper()
 	services := adv.Active()

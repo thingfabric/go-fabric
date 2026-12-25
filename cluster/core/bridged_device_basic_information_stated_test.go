@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated
-// (F-db021da0-28): SerialNumber and NodeLabel are optional and served only
+// TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated:
+// SerialNumber and NodeLabel are optional and served only
 // when the host stated them — no SerialNumber is derived from UniqueID; a
 // NodeLabel the host did not state is not listed, not read and not
 // writable; an empty label the host stated is served.

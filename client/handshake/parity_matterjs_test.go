@@ -49,7 +49,9 @@ func TestParityCASEServerStatusCodes(t *testing.T) {
 // ChannelStatusResponseError (the peer's StatusReport) or a
 // PeerUnresponsiveError (PeerMessageMissingError extends it) → none;
 // anything else (UnexpectedDataError of a malformed Sigma1, a fabric id
-// mismatch, a bad signature) → InvalidParam.
+// mismatch, a bad signature) → InvalidParam. The switch below repeats the
+// responder's; the test holds how the errors are told apart, not what is
+// sent.
 func TestParityCASEServerErrorReport(t *testing.T) {
 	t.Parallel()
 	report := func(err error) string {

@@ -326,12 +326,11 @@ func TestThermostatServer_Write_OccupiedHeatingSetpoint(t *testing.T) {
 	}
 }
 
-// TestMatterWriteAcceptsDecoderWidths locks the fix for the live
-// "matter.tx.im.write_status … cluster=513 attribute=28 status=Failure"
-// bug: the bridge's TLV attribute decoder surfaces a written enum8/int16
-// as uint64/int64, so MatterWrite must accept those widths and narrow —
-// a strict value.(uint8)/value.(int16) rejected the decoded value and
-// failed the whole Write.
+// TestMatterWriteAcceptsDecoderWidths holds MatterWrite to the widths the
+// bridge's TLV attribute decoder hands it (bridge/attribute_value_reader.go):
+// a written enum8 arrives as uint64, a written int16 as int64, and
+// MatterWrite narrows both. A strict value.(uint8) or value.(int16) would
+// refuse the decoded value and fail the Write.
 func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

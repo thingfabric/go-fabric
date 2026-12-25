@@ -363,8 +363,8 @@ func TestDecode_IsNOC(t *testing.T) {
 
 // TestDecode_SerialNumber21OctetsAccepted: a serial number may have one byte
 // more than the specification allows, since devices with such certificates are
-// sold; it is logged. Mirrors matter.js OperationalBase.ts:59-84
-// (generalVerify).
+// sold. Mirrors matter.js OperationalBase.ts:61-107 (generalVerify), which
+// also logs a warning; Decode logs nothing.
 func TestDecode_SerialNumber21OctetsAccepted(t *testing.T) {
 	t.Parallel()
 	opts := makeRootCertOpts()

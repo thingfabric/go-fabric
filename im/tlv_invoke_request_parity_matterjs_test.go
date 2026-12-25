@@ -11,7 +11,7 @@ import (
 )
 
 // TestTlvInvokeRequestParityMatterJS mirrors
-// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-95 at effbe2151 on
+// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-96 at effbe2151 on
 // the decode side. A group invoke in chip's encoding has neither
 // SuppressResponse nor TimedRequest (TlvInvokeRequestTest.ts:44-53): both read
 // as false. DelayReportData, context tag 3, decodes with its two uint16

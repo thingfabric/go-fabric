@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera_test
 
@@ -121,9 +121,11 @@ func TestServiceOnTheFabric(t *testing.T) {
 	eventually("the sweep's EndSession", func() bool { return endedWith(port, leftover, 12) })
 
 	// A start with an offer allocates or reuses, as RootNodeID. The camera
-	// answers as soon as its response is out, on the same session, as
-	// chip's camera app does: the requestor holds the session by then
-	// (issue 464).
+	// answers as soon as its response is out, on the same session: the
+	// requestor holds the session by then (issue 464).
+	// connectedhomeip's camera app schedules its Answer too
+	// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:966-985,
+	// ScheduleAnswerSend, at 043d5633).
 	port.AnswerAfterResponse("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendrecv\r\n")
 	var first *camera.Session
 	run(func(ctx context.Context) (err error) {

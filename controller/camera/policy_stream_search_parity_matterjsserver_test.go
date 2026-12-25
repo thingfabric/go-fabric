@@ -11,7 +11,8 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/VideoWindowSearchTest.ts:81-645 at 0bd06f2,
-// ported by meaning with its fixtures and its walk driver (:13-77).
+// ported by meaning with its fixtures WINDOW and PLAN and its functions
+// summary() and walk() (VideoWindowSearchTest.ts:15-73).
 
 var searchWindow = videoEnvelope{
 	codec:         spH265,
@@ -141,7 +142,7 @@ func TestVideoWindowSearchUnservableParityMatterjsServer(t *testing.T) {
 }
 
 // TestVideoWindowSearchCapacityParityMatterjsServer is describe("a window
-// refused for capacity") (VideoWindowSearchTest.ts:144-330, matterjs-server
+// refused for capacity") (VideoWindowSearchTest.ts:144-333, matterjs-server
 // at 0bd06f2).
 //
 //nolint:funlen // one subtest per ported case
@@ -283,7 +284,7 @@ func TestVideoWindowSearchCapacityParityMatterjsServer(t *testing.T) {
 }
 
 // TestVideoWindowSearchBitRateFloorParityMatterjsServer is describe("the bit
-// rate floor") (VideoWindowSearchTest.ts:335-418, matterjs-server at 0bd06f2).
+// rate floor") (VideoWindowSearchTest.ts:335-419, matterjs-server at 0bd06f2).
 func TestVideoWindowSearchBitRateFloorParityMatterjsServer(t *testing.T) {
 	offChain := spLargePoint
 	offChain.minBitRate = 3000000
@@ -350,7 +351,7 @@ func TestVideoWindowSearchBitRateFloorParityMatterjsServer(t *testing.T) {
 }
 
 // TestVideoWindowSearchBudgetParityMatterjsServer is describe("the encoder
-// budget") (VideoWindowSearchTest.ts:421-497, matterjs-server at 0bd06f2).
+// budget") (VideoWindowSearchTest.ts:421-503, matterjs-server at 0bd06f2).
 func TestVideoWindowSearchBudgetParityMatterjsServer(t *testing.T) {
 	upTo720p30 := func(w videoEnvelope) bool { return encodedPixelRate(w) <= 1280*720*30 }
 	acceptAll := func(videoEnvelope) cameraAnswer { return accepted }
@@ -437,7 +438,7 @@ func TestVideoWindowSearchBudgetParityMatterjsServer(t *testing.T) {
 }
 
 // TestVideoWindowSearchCertificationParityMatterjsServer is describe("the
-// certification window") (VideoWindowSearchTest.ts:499-574, matterjs-server
+// certification window") (VideoWindowSearchTest.ts:505-575, matterjs-server
 // at 0bd06f2).
 func TestVideoWindowSearchCertificationParityMatterjsServer(t *testing.T) {
 	certified := func() videoPlan {
@@ -520,7 +521,7 @@ func TestVideoWindowSearchCertificationParityMatterjsServer(t *testing.T) {
 }
 
 // TestVideoWindowSearchParityMatterjsServer is the top-level cases of
-// describe("VideoWindowSearch") (VideoWindowSearchTest.ts:577-627,
+// describe("VideoWindowSearch") (VideoWindowSearchTest.ts:577-630,
 // matterjs-server at 0bd06f2).
 func TestVideoWindowSearchParityMatterjsServer(t *testing.T) {
 	t.Run("reports capacity as the reason once the camera refused any window for capacity", func(t *testing.T) {
@@ -575,7 +576,7 @@ func TestVideoWindowSearchParityMatterjsServer(t *testing.T) {
 }
 
 // TestFirstVideoWindowParityMatterjsServer is describe("firstVideoWindow")
-// (VideoWindowSearchTest.ts:632-644, matterjs-server at 0bd06f2).
+// (VideoWindowSearchTest.ts:632-645, matterjs-server at 0bd06f2).
 func TestFirstVideoWindowParityMatterjsServer(t *testing.T) {
 	plan := searchPlan()
 	t.Run("is the plan's window when the budget carries it", func(t *testing.T) {

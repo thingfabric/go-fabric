@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -52,11 +52,11 @@ func TestPrimingReport_EmptyRequest_EmptyReport(t *testing.T) {
 	})
 }
 
-// TestPrimingReport_SortOrder verifies that multiple attribute reports
-// are returned sorted by (endpoint, cluster, attribute) ascending — the order
-// matter.js's generateAttributeListReport enforces so Apple's HAP-Service-
-// Mapper can resolve Descriptor.PartsList before cluster surfaces it
-// references.
+// TestPrimingReport_SortOrder checks the order of a wildcard's attribute
+// reports: ascending by (endpoint, cluster, attribute), this module's own
+// order ([primingSource]) — matter.js sorts nothing in a read. The context
+// here names no subject, which may read nothing, so the report it compares
+// is empty.
 func TestPrimingReport_SortOrder(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -92,25 +92,22 @@ func TestPrimingReport_SortOrder(t *testing.T) {
 	})
 }
 
-// TestPrimingReport_EventOnlyEmptyLog_Establishes is the regression
-// guard for the "matched counts REQUESTED event paths, not priming-log
-// records" fix of the priming report: an event-only Subscribe (no
-// AttributeRequests) naming an event path the topology has — here
-// BridgedDeviceBasicInformation's ReachableChanged (0x03), mandatory and
-// listed on every bridged endpoint, standing in for a Switch (0x003B)
+// TestPrimingReport_EventOnlyEmptyLog_Establishes: the matched count is of
+// the requested event paths, not of the records in the log. An event-only
+// Subscribe (no AttributeRequests) naming an event path the topology has —
+// here BridgedDeviceBasicInformation's ReachableChanged (0x03), mandatory
+// and listed on every bridged endpoint, standing in for a Switch (0x003B)
 // InitialPress (0x01) — must report matched > 0 even when the event log
 // has no matching entries yet. An event no server lists is no existent
 // path.
 //
-// This reproduces a GenericSwitch momentary button: the commissioner
-// places the Subscribe BEFORE the physical press, so the event log is
-// necessarily empty at establish time. Before the fix, matched was
-// computed from the priming log's event reports — zero on an empty log —
-// which made handleSubscribeRequest reject the Subscribe with
-// StatusResponse(InvalidAction) and the button could never deliver its
-// future press. matter.js establishes an event subscription regardless
-// of the priming log (ServerSubscription.ts emits 0+ EventReports on
-// Subscribe-Initial); see [Bridge.primingEventPaths].
+// A subscriber of a momentary button places its Subscribe BEFORE the first
+// press, when the log holds none. A count of the priming log's event
+// reports would be zero then, handleSubscribeRequest would answer
+// StatusResponse(InvalidAction), and the press would never be reported.
+// matter.js counts the existent event paths too (validEvents =
+// eventReader.counts.existent, ServerSubscription.ts:724 at effbe2151); see
+// [Bridge.primingEventPaths].
 func TestPrimingReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -176,19 +173,17 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 	})
 }
 
-// TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive is the
-// regression guard for the ReplaceSessionDuplicate wiring bug: two
+// TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive: two
 // SubscribeRequests arriving on the same CASE session, both with
-// KeepSubscriptions=true — what chip and any client built on
-// matter.js's InteractionClient (default keepSubscriptions=true)
-// produce when a wildcard subscription and a narrow one are opened
-// over one session — must both remain active. matter.js only tears
-// down a peer's existing subscriptions when KeepSubscriptions=false
+// KeepSubscriptions=true — the default of matter.js's InteractionClient
+// (keepSubscriptions = true, InteractionClient.ts:842 at effbe2151) — must
+// both remain active, a wildcard subscription beside a narrow one, say.
+// matter.js only tears down a peer's existing subscriptions when
+// KeepSubscriptions=false
 // (packages/node/src/node/server/InteractionServer.ts:657 `if (fabric
-// !== undefined && !keepSubscriptions)`). Before the fix,
-// registerSubscription's ReplaceSessionDuplicate ignored
-// req.KeepSubscriptions entirely, so the second SubscribeRequest
-// silently closed the first regardless of the flag.
+// !== undefined && !keepSubscriptions)`). A ReplaceSessionDuplicate that
+// ignored req.KeepSubscriptions would silently close the first at the
+// second SubscribeRequest.
 func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

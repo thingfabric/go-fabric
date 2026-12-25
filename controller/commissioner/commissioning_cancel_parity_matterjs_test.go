@@ -4,7 +4,7 @@
 package commissioner
 
 // Ports of matter.js at effbe2151, by meaning, of the cancel after PASE
-// (#5049): packages/node/test/node/CommissioningCancelTest.ts (the
+// (matter.js #5049): packages/node/test/node/CommissioningCancelTest.ts (the
 // describe at :298-402), SplitCommissioningTest.ts "completes when the
 // hand-off outlasts the commissioning time limit" and ClientAttestationTest.ts
 // cancel › "stops waiting for a DCL lookup when the commissioning is
@@ -321,8 +321,9 @@ func TestCommissioningCancelParity(t *testing.T) {
 
 // TestSplitCommissioningHandOffOutlastsTimeLimit is SplitCommissioningTest.ts
 // "completes when the hand-off outlasts the commissioning time limit":
-// Stop ends the loop before the time-limit check (ControllerCommissioningFlow.ts:425-440
-// at effbe2151), so a hand-off past MaxCumulativeFailsafeSeconds completes.
+// Stop ends the loop before the time-limit check
+// (ControllerCommissioningFlow.ts:425-439 at effbe2151), so a hand-off past
+// MaxCumulativeFailsafeSeconds completes.
 func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 	t.Parallel()
 	dev := newCancelDevice()

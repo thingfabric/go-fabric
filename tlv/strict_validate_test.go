@@ -43,9 +43,8 @@ func TestValidate_AnonymousTagInStructure(t *testing.T) {
 func TestValidate_NonAnonymousTagInArray(t *testing.T) {
 	t.Parallel()
 	// The writer panics on context-tag-in-array (see encode.go), so we
-	// hand-craft the wire bytes. Control byte 0x21 = (TagKind=1<<5) |
-	// TypeBoolTrue=0x09 — wait, 0x09 is BoolTrue; for context we want
-	// 0x25 = (1<<5) | 0x05 (UnsignedInt2). Frame:
+	// hand-craft the wire bytes. Control byte 0x25 = (1<<5) | 0x05: a
+	// context tag and UnsignedInt2. Frame:
 	//   16            // StartArray, anonymous tag (TagKind=0, Type=0x16)
 	//   25 07 00 00   // context tag 7, UnsignedInt2 value 0 — ILLEGAL inside Array
 	//   18            // EndOfContainer

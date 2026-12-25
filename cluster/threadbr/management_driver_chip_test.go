@@ -14,12 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The cases of connectedhomeip's tests/
+// Cases of connectedhomeip's
 // TestThreadBorderRouterManagementClusterNew.cpp at 043d5633 that cover the
 // commands' answers, the uncommitted dataset and the timestamps, ported by
 // meaning and named after their TEST_F. chip's driver is fakeBorderRouter, its
 // marker what the fail-safe's expiry then reverts, a held completion a
-// call the fake keeps waiting. Not ported: the marker's persistence
+// call the fake keeps waiting. Among those not ported: the marker's persistence
 // (StartupRevertsAMarkerFromBefore, ShutdownDuringRevertKeepsTheMarker,
 // PermanentRemove…, …IfTheMarkerCannotBeWritten), which this server does not
 // have, and the driver's pushes, which are the host's Refresh here.

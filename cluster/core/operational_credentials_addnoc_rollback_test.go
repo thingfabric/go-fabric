@@ -36,7 +36,7 @@ func (s *replaceACLFailStore) ReplaceACL(_ context.Context, _ datatype.FabricInd
 
 // upsertIdentityFailStore wraps fakeStore and injects a failure on UpsertIdentity.
 // Simulates the AddNOC failure path where AddFabric has committed but UpsertIdentity
-// fails, verifying that the canonical revertAddNOC helper cleans up the fabric row.
+// fails, verifying that the canonical rollbackFailedNOC helper cleans up the fabric row.
 type upsertIdentityFailStore struct {
 	*fakeStore
 	upsertIdentityErr error
@@ -142,10 +142,11 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 }
 
 // TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper verifies that
-// when AddNOC fails during UpsertIdentity the canonical revertAddNOC helper
-// removes the fabric row that AddFabric already committed. The rollback path
-// for every failure after AddFabric must use the same helper so new store
-// tables added in a future iteration are also cleaned up in one place.
+// when AddNOC fails during UpsertIdentity the canonical rollbackFailedNOC
+// helper removes the fabric row that AddFabric already committed. The
+// rollback path for every failure after AddFabric must use the same helper
+// so new store tables added in a future iteration are also cleaned up in
+// one place.
 func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	t.Parallel()
 
@@ -203,7 +204,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	}
 
 	// The fabric row added by AddFabric must have been rolled back via
-	// revertAddNOC.
+	// rollbackFailedNOC.
 	fabrics, err := inner.ListFabrics(ctx)
 	if err != nil {
 		t.Fatalf("ListFabrics: %v", err)
@@ -217,7 +218,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 // CaseAdminSubject range check runs before the fabric, the identity
 // (including its private key) and the IPK key set are written. A subject
 // the bridge refuses must not leave a half-installed fabric behind: a
-// retry inside the same fail-safe window would hit fabricAlreadyInstalled
+// retry inside the same fail-safe window would hit fabricInstalled
 // and answer FabricConflict instead of re-running cleanly.
 //
 // The Group node ID case additionally pins the operational-node upper

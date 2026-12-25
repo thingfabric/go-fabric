@@ -9,10 +9,8 @@
 // subscription. Mirrors matter.js InteractionServer.ts:677-682 (no
 // attributes/events requested) and ServerSubscription.ts:727-731 at effbe2151 (zero
 // matched paths). This file lives in package bridge so it can call
-// [Bridge.handleSubscribeRequest] directly — the method's own doc
-// comment notes it is exposed precisely so tests can drive it with
-// pre-built Go structs, skipping SubscribeRequest TLV encoding
-// entirely.
+// [Bridge.handleSubscribeRequest] directly with pre-built Go structs,
+// without encoding a SubscribeRequest.
 
 package bridge
 
@@ -170,8 +168,8 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 //
 // Status mapping mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:711-728 at effbe2151 (cadence
-// constraints → InvalidAction); a quota rejection is ResourceExhausted
-// per Matter §8.10.
+// constraints → InvalidAction). A refusal for the fabric's quota, answered
+// ResourceExhausted, is not among the cases here.
 func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.T) {
 	t.Parallel()
 

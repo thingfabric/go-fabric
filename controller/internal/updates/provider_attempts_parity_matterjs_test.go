@@ -128,8 +128,8 @@ func (r *attemptRig) startTransfer(t *testing.T, sessionID datatype.SessionID, u
 		t.Fatal("the transfer serves blocks without a recorded negotiation")
 	}
 	// The flow records the block's progress — and with it the transfer's
-	// last activity — after it sent the block (bdx/outbound.go process,
-	// emit after followingNext): a caller that moves the clock before
+	// last activity — after it sent the block (bdx/flow.go run, emit after
+	// the step): a caller that moves the clock before
 	// then stamps the activity at the later time, and a query at that time
 	// finds the transfer no older than its own session (Busy, not the
 	// restart).
@@ -218,12 +218,13 @@ func TestManagerConsentRemovalEndsTheApplyRightParity(t *testing.T) {
 	})
 }
 
-// TestManagerAdmissionFailsAnAppliedUpdateParity is admission row 2: a query
-// without a transfer from a requestor whose answered attempt, linked to its
-// queued update, is Applying, reporting a version below the update's target,
-// fails the update (SoftwareUpdateManager.ts:1848-1862 at effbe2151); a stale
-// Applying attempt — past its apply delay and the progress timeout — only
-// ends and resets it (row 0, SoftwareUpdateManager.ts:1831-1838). Either way
+// TestManagerAdmissionFailsAnAppliedUpdateParity: a query without a
+// transfer from a requestor whose answered attempt, linked to its queued
+// update, is Applying, reporting a version below the update's target, fails
+// the update (#failUpdate, SoftwareUpdateManager.ts:1848-1862 at
+// effbe2151); a stale Applying attempt — past its apply delay and the
+// progress timeout — only ends and resets it (isStale,
+// SoftwareUpdateManager.ts:1831-1838). Either way
 // the admitted query's offer of the target is answered and links the update
 // again: the failure took neither the consent nor the entry, and the list
 // shows the update as long as the node goes on by itself
@@ -407,11 +408,9 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 
 // TestManagerQueueRunWithAnUpdateInProgress: the queue run reads the
 // transfer of an entry in progress with m.mu held, so it reads the BDX
-// responder without taking m.mu again. Before, it called bdxResponder,
-// which locks m.mu whether or not SetBDX ran (5aaabb82
-// manager.go:543-547), and the run deadlocked on the first entry in
-// progress whenever the bdxSession test seam was unset — every production
-// run.
+// responder without taking m.mu again: a read that locked it would
+// deadlock on the first entry in progress. The bdxSession test seam stays
+// unset here, as it would hide that.
 func TestManagerQueueRunWithAnUpdateInProgress(t *testing.T) {
 	t.Parallel()
 	for name, responder := range map[string]*bdx.Responder{"without a responder": nil, "with a responder": bdx.NewResponder(nil)} {

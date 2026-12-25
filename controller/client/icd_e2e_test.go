@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestICDEndToEnd is the bundle's end-to-end proof: a LIT device of this
+// TestICDEndToEnd runs the ICD path end to end: a LIT device of this
 // module (node.Config.ICD, idle 30 s, a DSLS device put into LIT before
 // commissioning as IcdClientTest's litOperatingPair) and this module's
 // controller on a fabrictest site on the fake clock. The controller
@@ -65,8 +65,8 @@ func TestICDEndToEnd(t *testing.T) {
 	}
 	// The auto-registration moves the sustained subscription onto a new
 	// underlying one; between the two its id is NoSubscription
-	// (ClientSubscription.ts:34, :104), so the id to hold through the
-	// cycles is read once the peer granted it (#306, coverage job). The
+	// (NO_SUBSCRIPTION, ClientSubscription.ts:109), so the id to hold
+	// through the cycles is read once the peer granted it. The
 	// move runs on the subscription's goroutine after the registration fed
 	// the peer, so until it tore the old one down the old id reads as
 	// granted too: the id is read once the new one holds the peer's

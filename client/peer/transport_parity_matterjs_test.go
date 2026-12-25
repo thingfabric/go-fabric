@@ -5,9 +5,9 @@ package peer
 
 // The session-parameter TCP gate cases of matter.js
 // packages/node/test/node/ClientNodeTcpTest.ts:321-394 at effbe2151, which
-// set a peer's reported parameters by hand: Peer.resolveTransports
-// (packages/protocol/src/peer/Peer.ts:365-416) on a harness peer whose
-// descriptor and TXT record the test controls.
+// but for the first set a peer's reported parameters by hand:
+// Peer.resolveTransports (packages/protocol/src/peer/Peer.ts:365-416) on a
+// harness peer whose descriptor and TXT record the test controls.
 
 import (
 	"context"
@@ -24,7 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// spec15 is a Matter 1.5 peer (TCP is defined from 1.5 on).
+// spec15 is a Matter 1.5 peer, the oldest whose stated TCP support counts
+// (MIN_TCP_SPEC_VERSION, SessionParameters.ts:23).
 const spec15 = sessionparams.MinTCPSpecificationVersion
 
 func reportOf(p *Peer, transports uint16) {
@@ -241,6 +242,8 @@ func tcpOwnershipPeer(t *testing.T) (*harness, *Peer, chan *harnessTCP) {
 // at effbe2151: a TCP attempt's channel is closed when the pairing fails or
 // is aborted (PeerConnection.ts:574-576, :710-718); the success case — the
 // session adopts the channel — is controller:TestLargeMessageReadOverTCP.
+// Not ported: "does not close the channel when a later step throws after
+// ownership transferred" (PeerConnectionSocketOwnershipTest.ts:109-126).
 func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 	t.Parallel()
 	t.Run("TCP", func(t *testing.T) {

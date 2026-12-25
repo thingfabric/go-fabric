@@ -12,12 +12,15 @@
 // commissioner has no flow-class seam, so the port commissions a Wi-Fi
 // device on fabrictest to the end (the driver accepts the network) and
 // checks that commissioning succeeded — the regulatory step is mandatory
-// for the radio device, so it passed. What the device keeps of the code is
-// not asserted: the Go device drops SetRegulatoryConfig's CountryCode on
-// decode (bridge/fields_reader.go decodeSetRegulatoryConfigRequest, a
-// deliberate revert after an Apple Home regression), where matter.js writes
-// it to BasicInformation.Location (GeneralCommissioningServer.ts:147-171,
-// 206-208) — a register candidate.
+// for the radio device, so it passed. Neither the code sent nor what the
+// device keeps of it is asserted: the Go device checks SetRegulatoryConfig's
+// CountryCode for its length and does not store it (cluster/core
+// handleSetRegulatoryConfig; for Apple Home see
+// docs/matter-ecosystem-observations.md), where matter.js writes it to
+// BasicInformation.Location (locationToApply,
+// GeneralCommissioningServer.ts:147-171, assigned to
+// basicInformation.state.location, GeneralCommissioningServer.ts:208-210); the
+// difference is an open row of notes/parity/matter_behaviour_findings.md.
 package node_test
 
 import (

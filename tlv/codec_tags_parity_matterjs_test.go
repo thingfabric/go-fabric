@@ -15,8 +15,8 @@ import (
 // written, a structure member under a 4-octet fully qualified tag, and an
 // implicit-profile tag — 2 or 4 octets, alone or inside a structure —
 // refused as unexpected data (TlvCodec.ts:169-171 readTag). connectedhomeip
-// publishes the encodings in
-// src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt:953-1000 at 043d5633.
+// holds the encodings in encodeCommonProfileTag2 to encodeFullyQualifiedTag8,
+// src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt:949-1008 at 043d5633.
 func TestTlvCodecTagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

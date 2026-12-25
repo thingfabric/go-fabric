@@ -258,7 +258,7 @@ func queryMsg(qs []dns.Question, known ...dns.RR) *dns.Msg {
 }
 
 // Record builders after matter.js's (packages/general/src/codec/
-// DnsCodec.ts:28-95): default TTL 120 s, no cache-flush bit.
+// DnsCodec.ts:28-94): default TTL 120 s, no cache-flush bit.
 
 func ptrRR(name, target string) dns.RR {
 	return &dns.PTR{Hdr: dns.RR_Header{Name: dns.Fqdn(name), Rrtype: dns.TypePTR, Class: dns.ClassINET, Ttl: recordTTL}, Ptr: dns.Fqdn(target)}

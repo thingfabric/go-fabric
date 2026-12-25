@@ -42,11 +42,12 @@ func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p
 // read is answered in the priming report with the access check's status, ahead of the
 // values, and counts for no existent attribute; a wildcard path leaves the denied
 // endpoint out. A re-established subscription reports no status. Mirrors matter.js at
-// effbe2151: AttributeReadResponse #addConcrete answers a denied concrete
-// path with a status at its View pass and at its read-level pass
-// (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
-// :272-274, #authorize :463-485) and does not count it as existent
-// (:125-131); the priming report passes the statuses through, held back
+// effbe2151: the method addConcrete
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:202-310)
+// answers a denied concrete path with a status at its View pass and at its
+// read-level pass (#authorize, AttributeReadResponse.ts:463-485) and does not
+// count it as existent (the getter counts, AttributeReadResponse.ts:125-131);
+// the priming report passes the statuses through, held back
 // until the first value (packages/node/src/node/server/ServerSubscription.ts:663-691),
 // as a Read answers it (im.ReadReports).
 func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {

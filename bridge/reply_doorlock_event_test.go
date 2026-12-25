@@ -3,10 +3,10 @@
 
 package bridge
 
-// White-box wire-shape test for the DoorLock LockOperation event TLV
-// encoding added to defaultAttributeValueWriter. Lives in package
-// bridge (not bridge_test) to access the unexported writer, matching
-// the pattern in reply_test.go / reply_value_writer_test.go.
+// White-box wire-shape tests for the DoorLock LockOperation and
+// LockOperationError event payloads, encoded through
+// defaultAttributeValueWriter. Lives in package bridge (not bridge_test)
+// because the writer is unexported.
 
 import (
 	"testing"
@@ -49,8 +49,8 @@ func decodeStructFields(t *testing.T, b []byte) map[uint32]tlv.Element {
 
 // TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet
 // verifies the DoorLock §5.2.11.3 LockOperation TLV shape when
-// FabricIndex and SourceNode are populated (UserIndex stays nil — no
-// USR/PIN-credential support in this projection). Field tags mirror
+// FabricIndex and SourceNode are populated and UserIndex is null, as for
+// an operation without a user. Field tags mirror
 // matter.js door-lock-cluster.element.ts:181-195:
 //
 //	[0] LockOperationType enum8, [1] OperationSource enum8,

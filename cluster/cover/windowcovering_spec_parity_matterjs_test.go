@@ -20,8 +20,8 @@ import (
 
 // TestServerMatchesTheGeneratedDefinition holds the server against matter.js
 // window-covering-cluster.element.ts (spectest.CheckServer) for each
-// FeatureMap it serves — LF | PA_LF (also when the host leaves it zero),
-// TL | PA_TL and both.
+// position-aware FeatureMap it serves — LF | PA_LF (also when the host
+// leaves it zero), TL | PA_TL and both.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ cfg, want wcdef.Feature }{
@@ -41,7 +41,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // TestFeatureMapIsDerivedFromWhatTheServerServes pins the FeatureMaps the
 // server serves — every combination of Lift and Tilt, each with or
 // without its position-aware feature, as matter.js's WindowCoveringServer
-// branches per feature (WindowCoveringServer.ts:123-141 at effbe2151) —
+// branches per feature (configStatus, WindowCoveringServer.ts:123-143 at effbe2151) —
 // and the refusal of the rest with ErrFeatures: AbsolutePosition, a position-aware
 // feature without its axis, no axis.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
@@ -74,7 +74,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 }
 
 // TestLiftWithoutPositionAwareness: a Lift-only covering (FeatureMap 0x1)
-// serves no position attribute and no GoToLiftPercentage, leaves
+// serves no position attribute, accepts GoToLiftPercentage, leaves
 // LiftPositionAware out of ConfigStatus, and moves by direction —
 // UpOrOpen Opening, DownOrClose Closing, StopMotion Stopped — as matter.js's
 // WindowCoveringServer does without position awareness
@@ -93,7 +93,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	}
 	// GoToLiftPercentage is served without position awareness, as
 	// matter.js's server implements it for every axis
-	// (WindowCoveringServer.ts:576-596).
+	// (goToLiftPercentage, WindowCoveringServer.ts:576-592).
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, wcdef.CmdGoToLiftPercentage) {
 		t.Error("GoToLiftPercentage not accepted")
 	}
@@ -140,7 +140,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 }
 
 // TestGoToLiftPercentageTakesTheGeneratedRequest pins the shape the bridge
-// now hands over, and that a read-only attribute's write is
+// hands over, and that a read-only attribute's write is
 // UNSUPPORTED_WRITE (matter.js AttributeWriteResponse), an unserved one's
 // UNSUPPORTED_ATTRIBUTE.
 func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {

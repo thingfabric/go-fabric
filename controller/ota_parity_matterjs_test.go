@@ -29,7 +29,7 @@ import (
 // (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that run a
 // device: the transfer options of a consent, the queued path and the
 // cancel by removing the consent. The cases that set the queue's state
-// directly are the manager's (controller/softwareupdate).
+// directly are the manager's (controller/internal/updates).
 
 func u16(v uint16) *uint16 { return &v }
 
@@ -40,7 +40,8 @@ func eqU16(a, b *uint16) bool { return (a == nil) == (b == nil) && (a == nil || 
 func eqDur(a, b *time.Duration) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // optionsRig is otaSiteWithImage (OtaTest.ts:1311-1338): a commissioned
-// pair whose device is isolated, so a consent's update stays queued.
+// pair and a stored image. Here the device is isolated besides, so a
+// consent's update does not run.
 func optionsRig(t *testing.T, edit func(*controller.OTAConfig)) (r *otaRig, consentTo func(softwareupdate.Target) error, expect func(maxBlock *uint16, delay *time.Duration)) {
 	t.Helper()
 	r = newOTARig(t, edit)
@@ -218,18 +219,16 @@ func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 // force and the removal: the announcement reaches the device — the site's
 // network delivers without the clock — and the device's query waits for its
 // announced delay, which Eventually lets pass as MockTime.resolve does
-// (OtaTest.ts:1291). The device was isolated here before, and the
-// announcement's retransmissions could all be spent while it was; the
-// query then never came (#306). The jitter was then stepped over in
-// 15-minute slices: one Advance fires every timer of the slice in order
-// while the device's query runs beside it uncounted, and under the
-// coverage job's load its 90 s connect deadline fired before the site's
-// resolver had answered — the query failed, the next one was 24 h away
-// (#361, #363: `resolve_failed took=5m0.1s`, `query_scheduled in=24h`).
+// (queryImagePromise, OtaTest.ts:1291). The device is not isolated
+// meanwhile: the announcement's retransmissions could all be spent, and the
+// query would never come (#306). Nor is the delay stepped over in one
+// Advance: that fires every timer of the step while the device's query runs
+// beside it, so the query's connect deadline can pass before the site's
+// resolver answers, and the next query is 24 h away (#361, #363).
 func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	t.Parallel()
-	// A requestor that cannot consent, as matter.js's requestUserConsent:
-	// false (outside harness mode, node/ota.go).
+	// A requestor that cannot consent (newOTARigWith). matter.js's case
+	// expects no consent request (requestUserConsent: false, OtaTest.ts:1236).
 	// The query one second after the announcement instead of the random
 	// 1-600 s (matter.js's announcedUpdateQueryDelay, the cert requestor's
 	// setting): the clock below walks timer by timer, and the bridge's ack
@@ -255,11 +254,12 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The device answered the announcement — the entry is in progress —
-	// before the consent goes, as matter.js's forceUpdate has sent it when
-	// removeConsent follows; its query is scheduled, the clock still.
+	// before the consent goes; its query is scheduled, the clock still.
+	// matter.js's node was reached too: it queries after removeConsent
+	// (queryImagePromise, OtaTest.ts:1291).
 	// Settle, not under Run: Run advances the clock to its next deadline
-	// whenever the site is quiet before fn returns (50-250 ms in the
-	// coverage job), and no clock moves here. Once the site is quiet the
+	// whenever the site is quiet before fn returns, and no clock moves
+	// here. Once the site is quiet the
 	// network has delivered the announcement and its answer.
 	settleCtx, settleCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	if err := r.site.Settle(settleCtx); err != nil {
@@ -276,7 +276,8 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 		t.Errorf("queue %+v, want empty", q)
 	}
 	// The requestor queries after its announced delay
-	// (OtaSoftwareUpdateRequestorServer.ts:410): the clock walks timer by
+	// (announcedUpdateQueryDelay,
+	// OtaSoftwareUpdateRequestorServer.ts:419): the clock walks timer by
 	// timer, each move once the site is quiet, so the device's resolution
 	// and CASE run between the moves rather than against the deadlines
 	// one long step fires — MockTime.resolve(queryImagePromise)

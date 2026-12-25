@@ -127,8 +127,7 @@ func (*failingAdvertiser) Withdraw(context.Context, string, string) error { retu
 // TestAnnounceAndWithdrawFabricReturnThePublisherError: a publish or
 // withdraw the advertiser refuses reaches the caller of
 // [bridge.Bridge.AnnounceFabric] and [bridge.Bridge.WithdrawFabric], as
-// [bridge.Bridge.AnnounceCommissioning]'s does; it is no longer a debug
-// line inside the bridge.
+// [bridge.Bridge.AnnounceCommissioning]'s does.
 func TestAnnounceAndWithdrawFabricReturnThePublisherError(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

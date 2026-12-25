@@ -73,9 +73,9 @@ func opcredsWithFakeStore(t *testing.T) (*core.OperationalCredentials, *fakeStor
 // ─── adding fabrics ───────────────────────────────────────────────────────────
 
 // TestParityFabricManager_AddFabricNotPersistedDirectly verifies that a
-// freshly added fabric is visible via the ListFabrics attribute read but
-// the cluster never calls store.Persist on its own (persistence is the
-// store's responsibility, not the cluster's).
+// fabric added to the store is listed by it (ListFabrics). The store has
+// no separate persist step, so the half of the matter.js case that finds
+// nothing in storage before persistFabrics has no counterpart here.
 //
 // Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:86
 // (case "add a new fabric (but not persist directly)").
@@ -105,8 +105,8 @@ func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 // ─── persistence ──────────────────────────────────────────────────────────────
 
 // TestParityFabricManager_PersistAndRestore verifies that a fabric written
-// by AddFabric is visible from a second reference to the same store (simulating
-// persistence round-trip at the in-memory fakeStore level).
+// by AddFabric is read back from the same store (GetFabric), the store
+// interaction at the in-memory fakeStore level.
 //
 // Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:111
 // (case "add a new fabric and persist") and :121 (case "restore a fabric from
@@ -280,11 +280,11 @@ func TestParityFabricManager_AllocateIndexSkipsAfterMultiRemove(t *testing.T) {
 // ─── OperationalCredentials cluster surface ───────────────────────────────────
 
 // TestParityFabricManager_OpcredsRemoveFabricHookFires verifies that the
-// OnFabricRemoved hook fires after a successful RemoveFabric command, and
-// does NOT fire when the fabric index does not exist.
+// OnFabricRemoved hook fires after a successful RemoveFabric command.
 //
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts
-// #handleFabricDeleted (fans out to SessionManager + InteractionServer).
+// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:291-302
+// #handleFabricDeleted (drops the fabric and emits the manager's deleted
+// event).
 func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -450,9 +450,7 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 // AddTrustedRootCertificate (0x0B), the pending RCAC TLV blob is visible
 // in TrustedRootCertificates (attr 0x0004) before AddNOC commits it to
 // the store. The full Matter RCAC TLV blob must be served, NOT a bare
-// EC pubkey: Apple validates each entry as a Matter Certificate TLV
-// envelope and drops the entire Subscribe stream on schema mismatch
-// (Bug I).
+// EC pubkey: matter.js lists the certificates themselves (below).
 //
 // The pending root is the last entry, after the installed fabrics' roots.
 //
@@ -512,9 +510,9 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 
 // TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand verifies
 // that AddNOC refuses a reserved AdminVendorId with the IM status
-// InvalidCommand — not a NOCResponse — before every other guard, the
-// fail-safe included, and that the test vendor IDs 0xFFF1..0xFFF4 pass
-// the guard.
+// InvalidCommand — not a NOCResponse — before every other guard of the
+// handler, the fail-safe included, and that the test vendor IDs
+// 0xFFF1..0xFFF4 pass the guard.
 //
 // Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:218-223 (`if
@@ -834,13 +832,16 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 	}
 }
 
-// TestParityOpcreds_AddNOCChecksInMatterJSOrder pins the order of AddNOC's
-// refusals, so a request that fails more than one check gets the status of
-// the first: no trusted root (InvalidNOC), the CSR of another session or
-// none (MissingCsr), a CSR for UpdateNOC (ConstraintError), a full table
-// (TableFull), then building the fabric — CaseAdminSubject
-// (InvalidAdminSubject), the NOC's CASE Authenticated Tags (InvalidNOC),
-// the NOC's public key (InvalidPublicKey), the chain (InvalidNOC).
+// TestParityOpcreds_AddNOCChecksInMatterJSOrder pins steps of the order of
+// AddNOC's refusals, so a request that fails more than one check gets the
+// status of the first. matter.js's order: no trusted root (InvalidNOC), the
+// CSR of another session or none (MissingCsr), a CSR for UpdateNOC
+// (ConstraintError), a full table (TableFull), then building the fabric —
+// CaseAdminSubject (InvalidAdminSubject), the NOC's CASE Authenticated Tags
+// (InvalidNOC), the NOC's public key (InvalidPublicKey), the chain
+// (InvalidNOC). The subtests hold five pairs of it: the root before the
+// missing CSR and before the CSR for UpdateNOC, the full table before the
+// CaseAdminSubject, the tags before the key, the key before the chain.
 //
 // Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),
@@ -962,10 +963,10 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 // badNOCCATs are the CASE Authenticated Tag lists a NOC may not carry:
 // matter.js refuses a fourth tag and a tag of version 0 at the decode
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:168,
-// `maxLength: 3`; packages/types/src/datatype/CaseAuthenticatedTag.ts:118-124;
-// both enforced by packages/types/src/tlv/TlvObject.ts:253-292, the
+// `maxLength: 3`; packages/types/src/datatype/CaseAuthenticatedTag.ts:118-125;
+// both enforced by packages/types/src/tlv/TlvObject.ts:253-297, the
 // validate Schema.decode runs) and an identifier twice in
-// CaseAuthenticatedTag.validateNocTagList (:96-105), each a
+// CaseAuthenticatedTag.validateNocTagList (CaseAuthenticatedTag.ts:96-105), each a
 // ValidationError, which #mapNocErrors answers InvalidNOC
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:169-193).
 var badNOCCATs = map[string][]uint32{

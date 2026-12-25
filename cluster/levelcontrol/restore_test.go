@@ -15,8 +15,8 @@ import (
 
 // TestRestoreAppliesStartUpCurrentLevelWhereNewDid: a restored
 // StartUpCurrentLevel is applied to CurrentLevel as New applies it
-// (LevelControlServer.ts:205-245), not under the Aggregator, and a value
-// the server refuses fails the restore.
+// (initializeLighting, LevelControlServer.ts:209-246), not under the
+// Aggregator, and a value the server refuses fails the restore.
 func TestRestoreAppliesStartUpCurrentLevelWhereNewDid(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

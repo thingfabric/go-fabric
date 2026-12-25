@@ -29,8 +29,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// Every test names the OtaSoftwareUpdateRequestorServer.ts lines (matter.js
-// HEAD) of the rule it holds the Go requestor to.
+// A test that holds the Go requestor to a rule of matter.js names the
+// OtaSoftwareUpdateRequestorServer.ts lines of it, at effbe2151.
 
 // --- fakes -----------------------------------------------------------------
 
@@ -739,8 +739,9 @@ func TestOTARequestor_ChooseProvider(t *testing.T) {
 
 // TestOTARequestor_FullUpdate: the whole query (OtaSoftwareUpdateRequestorServer.ts:593-966) — QueryImage with
 // the node's identity and BDX only, Querying → Downloading (target) →
-// Applying (target), the BDX download in 1024-byte receiver-driven blocks,
-// ApplyUpdateRequest, the apply after the query (applyPreparedUpdate, OtaSoftwareUpdateRequestorServer.ts:1302-1329) and Idle.
+// Applying (target), the BDX download, ApplyUpdateRequest, the apply
+// after the query (applyPreparedUpdate,
+// OtaSoftwareUpdateRequestorServer.ts:1302-1329) and Idle.
 func TestOTARequestor_FullUpdate(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -776,7 +777,8 @@ func TestOTARequestor_FullUpdate(t *testing.T) {
 
 // TestOTARequestor_NotAvailableAndBusy: Busy is asked again after
 // max(delay, minimumQueryInterval) in DelayedOnQuery, three times at most;
-// NotAvailable marks the provider (OtaSoftwareUpdateRequestorServer.ts:678-699).
+// the fourth Busy marks the provider and returns to Idle, and NotAvailable
+// returns to Idle (OtaSoftwareUpdateRequestorServer.ts:678-699).
 func TestOTARequestor_NotAvailableAndBusy(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -837,8 +839,11 @@ func TestOTARequestor_DownloadProtocolNotSupported(t *testing.T) {
 
 // TestOTARequestor_InvalidAnswers: missing mandatory fields and a BDX URI
 // naming another node are Failure (OtaSoftwareUpdateRequestorServer.ts:710-735); a version not newer is
-// ignored (OtaSoftwareUpdateRequestorServer.ts:737-745); a provider that cannot be reached counts as no update
-// (OtaSoftwareUpdateRequestorServer.ts:641-646).
+// ignored (OtaSoftwareUpdateRequestorServer.ts:737-745); a provider that
+// cannot be reached is marked as without an update
+// (OtaSoftwareUpdateRequestorServer.ts:641-646), and the return to Idle
+// has the reason Failure, where matter.js reports Success
+// (BD-Spec-OTARequestor-QueryFailureReason).
 func TestOTARequestor_InvalidAnswers(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
@@ -1107,9 +1112,9 @@ func TestOTARequestor_FileAlreadyDownloaded(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_QueryTimerFires: the scheduled timer runs the query, and
-// a timer that fired stays set (OtaSoftwareUpdateRequestorServer.ts:374, the absence test of
-// #handleUpdatedDefaultOtaProviders); no query while Applying (OtaSoftwareUpdateRequestorServer.ts:595-598).
+// TestOTARequestor_QueryTimerFires: the scheduled timer runs the query;
+// no query runs while Applying
+// (OtaSoftwareUpdateRequestorServer.ts:595-598).
 func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1148,9 +1153,10 @@ func TestOTARequestor_QueryTimerFires(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_UpdateStateRules: #updateState (OtaSoftwareUpdateRequestorServer.ts:1208-1248) carries the
-// target only into Downloading, Applying and RollingBack, emits nothing
-// without a change, and resets the progress.
+// TestOTARequestor_UpdateStateRules: #updateState
+// (OtaSoftwareUpdateRequestorServer.ts:1208-1248) carries no target into
+// Querying, emits nothing without a change, resets a set progress to 0 on
+// the way to Downloading, and refuses Applying without a target.
 func TestOTARequestor_UpdateStateRules(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1191,7 +1197,9 @@ func TestOTARequestor_UpdateProgress(t *testing.T) {
 }
 
 // TestOTARequestor_Persistence: the active providers and the update in
-// progress are kept (OtaSoftwareUpdateRequestorServer.ts:1398, OtaSoftwareUpdateRequestorServer.ts:1406) and restored by Start.
+// progress are kept (activeOtaProviders,
+// OtaSoftwareUpdateRequestorServer.ts:1398, and updateInProgressDetails,
+// OtaSoftwareUpdateRequestorServer.ts:1406) and restored by load.
 func TestOTARequestor_Persistence(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1240,8 +1248,9 @@ func TestOTARequestor_ReadsAndGlobals(t *testing.T) {
 // Querying → DelayedOnQuery (DelayByProvider) and names UpdateState to the
 // change listeners at each move, with the data version bumped first; the
 // retry is floored at minimumQueryInterval, 120 s
-// (OtaSoftwareUpdateRequestorServer.ts :674-684), which is the case's "no
-// QueryImage before 120 s". The bridge half — a root listener reaching the
+// (OtaSoftwareUpdateRequestorServer.ts:678-696), the interval the case
+// waits out without a second QueryImage. The bridge half — a root
+// listener reaching the
 // subscription — is bridge/attribute_notifier_test.go
 // TestAttributeChangeNotifierOnRootIsReported.
 func TestOTARequestor_BusyReportsDelayedOnQuery(t *testing.T) {

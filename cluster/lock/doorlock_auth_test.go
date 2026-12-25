@@ -136,8 +136,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 
 // TestEmptySelectionIsNone: a configuration that names no feature serves
 // none — matter.js's DoorLockServer without features — and accepts
-// UnlockWithTimeout, as every selection does (before v0.10.0 it served
-// Unbolting without UnlockWithTimeout).
+// UnlockWithTimeout, as every selection does.
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(lock.New(context.Background(), lock.Config{Source: &stubSourceFull{}}))

@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// TestIsTimedInvoke covers the timed-required (cluster, command) pairs
-// currently pinned in timed.go plus representative non-timed pairs on
+// TestIsTimedInvoke covers timed-required (cluster, command) pairs of
+// timed_gen.go plus representative non-timed pairs on
 // both a timed-bearing cluster (unknown command) and non-timed clusters.
 func TestIsTimedInvoke(t *testing.T) {
 	t.Parallel()
@@ -56,9 +56,9 @@ func TestIsTimedInvoke(t *testing.T) {
 }
 
 // commandAccessRe matches one CommandElement header object, capturing its
-// `id:` and `access:` fields. matter.js command headers are single-line
-// object literals with no nested braces (see administrator-commissioning
-// .element.ts), so a non-greedy match up to the first `}` is safe.
+// `id:` and `access:` fields. matter.js command headers are object literals
+// of one or several lines without nested braces (door-lock-cluster.element.ts
+// has both), so a non-greedy match up to the first `}` is safe.
 var commandAccessRe = regexp.MustCompile(`(?s)Command\(\s*\{(.*?)\}`)
 
 var commandIDRe = regexp.MustCompile(`\bid:\s*(0x[0-9a-fA-F]+)`)
@@ -67,10 +67,10 @@ var commandAccessFieldRe = regexp.MustCompile(`\baccess:\s*"([^"]*)"`)
 
 // timedCommandIDsFromElementFile parses a matter.js *.element.ts cluster
 // file and returns the set of command IDs whose access string carries the
-// standalone "T" token (Access.Timed.Required — matter.js
-// packages/model/src/aspects/Access.ts:38). The regex is deliberately
-// narrow: it only needs to survive the AdministratorCommissioning element
-// shape, not a general TypeScript parser.
+// standalone "T" token (`Required = "T"`, matter.js
+// packages/model/src/aspects/Access.ts:394-399). The regex is deliberately
+// narrow: it only needs to survive the command headers of the clusters
+// TestTimedInvokeParity reads, not a general TypeScript parser.
 func timedCommandIDsFromElementFile(t *testing.T, path string) map[uint32]struct{} {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -106,10 +106,10 @@ func timedCommandIDsFromElementFile(t *testing.T, path string) map[uint32]struct
 }
 
 // TestTimedInvokeParity pins schema.timedInvokePaths (via IsTimedInvoke)
-// against the matter.js cluster element files for every cluster currently
-// listed in timed.go. If matter.js adds, removes, or changes the timed
-// qualifier on a command here, this test fails and timed.go must be
-// extended alongside it.
+// against the matter.js element files of three clusters:
+// AdministratorCommissioning, DoorLock and ClosureControl. When matter.js
+// adds, removes or changes the timed qualifier on a command there, this
+// test fails until the snapshot is refreshed and timed_gen.go regenerated.
 //
 // Skips (not fails) when no local matter.js checkout is present, matching
 // the CI posture: the checkout is a developer-machine sibling, not a

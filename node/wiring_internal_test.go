@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// The reference daemon's guards over the wiring the node took over from
-// it: moved here with the code they test, assertions unchanged.
+// The wiring the node composes, on its parts: the CASE identities, the
+// operational time and the diagnostics' readers.
 package node
 
 import (

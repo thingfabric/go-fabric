@@ -14,8 +14,7 @@ import (
 
 // TestStartAfterStopIsRefused: a bridge is single-run, as a node is —
 // Start after Stop returns ErrStopped, whether the bridge ran or not, and
-// a second Stop stays a no-op. Before, a second Start brought the bridge
-// up again over the advertiser its Stop had closed.
+// a second Stop stays a no-op. The advertiser is closed by then.
 func TestStartAfterStopIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

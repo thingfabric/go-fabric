@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -146,8 +146,9 @@ func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 	}
 }
 
-// The deprecated SetCurrentFabric scopes no command: a command without an
-// accessing fabric answers UnsupportedAccess whatever the setter holds.
+// TestGKM_NoAccessingFabricScopesNoCommand: KeySetReadAllIndices without an
+// accessing fabric answers UnsupportedAccess; the server has no setter that
+// scopes one.
 func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -162,10 +163,10 @@ func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 func TestGKM_InvokeWithoutFabric_Fails(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	// fabric == 0 (initial) → error.
+	// No accessing fabric → error.
 	_, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x04, nil)
 	if specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
-		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
+		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAccess)
 	}
 }
 
@@ -368,15 +369,16 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 //
 // matter.js injects the accessing fabric into every fabric-scoped struct
 // before the behaviour sees it
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483,
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484,
 // unconditionally on a write, overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
 // GroupKeyManagementServer.ts:344-399 at effbe2151 #validateGroupKeyMap never
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
-// (access_control.go MatterWrite). A chip-derived controller omits the
-// field (decoded as 0) or echoes whatever it last read; rejecting either
-// fails the whole write with InvalidCommand.
+// (access_control.go MatterWrite). connectedhomeip's generated structs
+// leave the field out of a write (EncodeForWrite,
+// src/app/zap-templates/partials/cluster-objects-struct.zapt:70-73 at
+// 043d5633), so it decodes as 0; refusing that would fail the whole write.
 func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -462,12 +464,10 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule2_starttime0_equals_ipk_default",
-			// ipkDefaultEpochStartTime == 0, and rule1 already catches 0.
-			// The only way to trigger rule2 independently is if
-			// EpochStartTime0 is exactly ipkDefaultEpochStartTime (0).
-			// Because rule1 fires first on EpochKey0==nil, supply key0.
-			// EpochStartTime0 == 0 triggers both rule1 and rule2; rule1
-			// fires first but either way the sentinel substring matches.
+			// ipkDefaultEpochStartTime is 0. The server refuses a missing
+			// EpochKey0 and a start time at or below it in one check, so
+			// this is rule1_starttime0_zero's request again; matter.js
+			// keeps the two apart (GroupKeyManagementServer.ts:461-467).
 			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
@@ -742,7 +742,7 @@ func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {
 	}
 }
 
-// containsStr is a small helper to avoid importing strings in the test file.
+// containsStr reports whether sub is within s.
 func containsStr(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || sub == "" ||
 		func() bool {
@@ -757,14 +757,16 @@ func containsStr(s, sub string) bool {
 
 // ─── GroupKeyMap fabric-filter ────────────────────────────────────────────────
 
-// TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped verifies that
-// MatterReadFiltered(ctx, GroupKeyMap) returns only the mappings for the
-// fabric carried in the IM context, not those belonging to a different
-// fabric. The old MatterRead path used g.currentFabric (always 0 in
-// production) and returned an empty list for every CASE session.
+// TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped verifies that a
+// fabric-filtered MatterRead of GroupKeyMap returns only the mappings for
+// the fabric carried in the IM context, not those belonging to a different
+// fabric.
 //
-// Mirrors matter.js GroupKeyManagementServer.ts:103-115 — GroupKeyMap
-// read uses context.session.associatedFabric as the per-fabric filter.
+// Mirrors matter.js's fabric-filtered read of a fabric-scoped list
+// (createProxy,
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-627; the
+// entries of the session's fabric, #isVisible, ListManager.ts:491-497, at
+// effbe2151).
 func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	t.Parallel()
 
@@ -809,23 +811,23 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 		t.Fatalf("MatterWrite GroupKeyMap fabric 3: %v", err)
 	}
 
-	// MatterReadFiltered for fabric 2 must return only fabric-2 entries.
+	// The fabric-filtered read for fabric 2 must return only fabric-2 entries.
 	v2, ok := gkm.MatterRead(ctx2, 0x0000)
 	if !ok {
-		t.Fatal("MatterReadFiltered fabric 2 GroupKeyMap: ok=false")
+		t.Fatal("fabric-filtered MatterRead fabric 2 GroupKeyMap: ok=false")
 	}
 	list2, isSlice := v2.([]gkmdef.GroupKeyMapStruct)
 	if !isSlice {
-		t.Fatalf("MatterReadFiltered returned %T, want []GroupKeyMapStruct", v2)
+		t.Fatalf("fabric-filtered MatterRead returned %T, want []GroupKeyMapStruct", v2)
 	}
 	if len(list2) != 1 || list2[0].GroupId != 10 {
 		t.Errorf("fabric 2: got %v, want [{GroupID:10 ...}]", list2)
 	}
 
-	// MatterReadFiltered for fabric 3 must return only fabric-3 entries.
+	// The fabric-filtered read for fabric 3 must return only fabric-3 entries.
 	v3, ok := gkm.MatterRead(ctx3, 0x0000)
 	if !ok {
-		t.Fatal("MatterReadFiltered fabric 3 GroupKeyMap: ok=false")
+		t.Fatal("fabric-filtered MatterRead fabric 3 GroupKeyMap: ok=false")
 	}
 	list3 := v3.([]gkmdef.GroupKeyMapStruct)
 	if len(list3) != 1 || list3[0].GroupId != 20 {
@@ -834,8 +836,8 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 }
 
 // TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback verifies that
-// MatterRead (no request behind it) covers every fabric the store holds
-// and, with none, returns an empty list.
+// MatterRead (no request behind it) returns an empty list when the store
+// holds no mapping.
 func TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -865,8 +867,9 @@ func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	if !slices.Contains(list, datatype.AttributeID(0x0001)) {
 		t.Errorf("description Reportable = %v, missing GroupTable (0x0001)", list)
 	}
-	// GroupKeyMap carries quality "N C" since cluster revision 4 (Matter
-	// 1.6.1): changesOmitted, so matter.js never reports its changes.
+	// GroupKeyMap carries quality "N C" (group-key-management.element.ts:30
+	// at effbe2151): changesOmitted, so matter.js does not report its
+	// changes (#configureEventSuppression, ServerBehaviorBacking.ts:228-245).
 	if slices.Contains(list, datatype.AttributeID(0x0000)) {
 		t.Errorf("description Reportable = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}

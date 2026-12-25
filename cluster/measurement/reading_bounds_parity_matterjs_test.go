@@ -22,9 +22,10 @@ func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 }
 
 // TestReadingBoundsParity: a NaN reading is no reading — MeasuredValue
-// reads null — in every server over a float source, and a reading outside the
-// advertised range reads as its bound, so MeasuredValue meets its "minMeasuredValue
-// to maxMeasuredValue" constraint (pressure-measurement.element.ts:24-25,
+// reads null — in the six servers listed, and a Pressure or CO2 reading
+// outside the advertised range reads as its bound, so MeasuredValue meets
+// its "minMeasuredValue to maxMeasuredValue" constraint
+// (pressure-measurement.element.ts:24-25,
 // concentration-measurement.element.ts:32-33 at effbe2151).
 func TestReadingBoundsParity(t *testing.T) {
 	t.Parallel()

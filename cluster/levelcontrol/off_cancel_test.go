@@ -45,11 +45,8 @@ func (d *blockOnceDevice) MoveToLevel(ctx context.Context, req lvldef.MoveToLeve
 // command that the host sends right after the Off ("off, then fade up")
 // and that reaches the engine first keeps its transition — the delayed
 // cancel ends only what ran when the Off arrived. The interleaving is the
-// scheduler's, so the case runs it 50 times; before the fix the later
-// command's transition was cancelled in 77 of 200 runs of the review's
-// reproduction and in 1 of these 50, after it in none.
-// TestCancelAllAt in cluster/transition holds the mechanism
-// deterministically.
+// scheduler's, so the case runs it 50 times; TestCancelAllAt in
+// cluster/transition holds the mechanism deterministically.
 func TestOffDuringAStepThenACommandKeepsTheCommandsTransition(t *testing.T) {
 	const runs = 50
 	lost := 0
@@ -142,10 +139,10 @@ type offKey struct{}
 
 // TestOffUnderTheOnOffQueueDoesNotWaitForTheEngine: an Off the On/Off
 // cluster tells while it holds its queue, while a step holds the engine
-// and waits for that queue, does not wait for the engine — the old
-// synchronous cancel deadlocked here, the two locks taken in opposite
-// orders. The cancel runs after the step and reports RemainingTime 0
-// under the Off's own context.
+// and waits for that queue, does not wait for the engine — a synchronous
+// cancel would deadlock, the two locks taken in opposite orders. The
+// cancel runs after the step and reports RemainingTime 0 under the Off's
+// own context.
 func TestOffUnderTheOnOffQueueDoesNotWaitForTheEngine(t *testing.T) {
 	o := &queuedOnOff{}
 	o.on.Store(true)
@@ -224,8 +221,8 @@ func (o *switchBackOnOff) SetOnOff(ctx context.Context, on bool) error {
 
 // TestOnlyTheCommandsOwnSwitchIsSkipped: while a "with On/Off" command
 // switches the device off at the minimum, a change back on that it did
-// not make is followed — a held server applies OnLevel — where the skip
-// used to cover every change while any switch ran.
+// not make is followed — a held server applies OnLevel. A skip of every
+// change while a switch runs would lose it.
 func TestOnlyTheCommandsOwnSwitchIsSkipped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		o := &switchBackOnOff{notifyingOnOff: &notifyingOnOff{on: true}}

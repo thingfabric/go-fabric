@@ -30,7 +30,7 @@ import (
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
-// itself (Descriptor does, for Apple Home's cache) from the conformance
+// itself (Descriptor does, for wildcard reads) from the conformance
 // check, which judges the cluster's own attributes.
 type listedGlobals struct {
 	contract.ClusterServer
@@ -60,7 +60,7 @@ func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 
 // TestIdentifyMatchesTheGeneratedDefinition holds Identify against
 // matter.js identify.element.ts (cluster/spec/identify, ADR 0013), and
-// pins that the generated IdentifyRequest the bridge now decodes sets
+// pins that the generated IdentifyRequest the bridge decodes sets
 // IdentifyTime.
 func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
@@ -85,9 +85,10 @@ func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 }
 
 // TestBasicInformationMatchesTheGeneratedDefinition holds BasicInformation
-// against matter.js basic-information.element.ts, bare and with every
-// optional string and ProductAppearance set, and round-trips the
-// structures and event payloads it reports through the generated codecs.
+// against matter.js basic-information.element.ts, bare and with
+// ManufacturingDate, PartNumber, ProductURL, ProductLabel and
+// ProductAppearance set, and round-trips the structures and the payloads
+// of StartUp, ShutDown and Leave through the generated codecs.
 func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	cfg := BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
@@ -121,7 +122,8 @@ func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 
 // TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition holds
 // the bridged server against bridged-device-basic-information.element.ts,
-// bare and with every optional attribute set.
+// bare and with the optional attributes of Stated set;
+// ConfigurationVersion is not among them.
 func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	bare, err := NewBridgedDeviceBasicInformation(BridgedConfig{NodeLabel: "Lamp", UniqueID: "u1"})
@@ -147,7 +149,7 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 // TestGeneralDiagnosticsMatchesTheGeneratedDefinition holds
 // GeneralDiagnostics against general-diagnostics.element.ts (DMTEST), and
 // drives PayloadTestRequest and TimeSnapshot with the generated request
-// and response payloads the bridge now decodes and encodes.
+// and response payloads the bridge decodes and encodes.
 func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef")
@@ -197,7 +199,7 @@ func TestGeneralCommissioningMatchesTheGeneratedDefinition(t *testing.T) {
 // TestSmallSystemServersMatchTheGeneratedDefinitions holds TimeSynchronization,
 // Binding, ICDManagement, NetworkCommissioning (Ethernet) and
 // DiagnosticLogs against their matter.js elements, and round-trips the
-// RetrieveLogsResponse the bridge now encodes through the generated codec.
+// RetrieveLogsResponse the bridge encodes through the generated codec.
 func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 	t.Parallel()
 	spectest.CheckServer(t, mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})), timesyncdef.Definition, 0)

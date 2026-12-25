@@ -3,7 +3,7 @@
 
 package mdns
 
-// The remaining cases of the describe "Goodbye" of matter.js
+// Cases of the describe "Goodbye" of matter.js
 // packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151 (:1715-3164),
 // ported by meaning on the goodbye fixture (newGoodbyeFixture: "foo" with
 // operational.b.c.d, "window", both announced, a second passed).
@@ -13,10 +13,11 @@ package mdns
 // flight (holdSend) is ported in its sequential form: the query comes after
 // the send, and the assertion is on what goes out afterwards.
 //
-// matter.js MdnsServer.close() sends no goodbye (MdnsServer.ts:442-452);
-// the responder's Close says goodbye to every service
-// (responder.go:509-510). The cases that close therefore assert that no
-// record with a positive TTL leaves after Close, not a packet count.
+// matter.js's MdnsServer sends no goodbye of its own at its end (#close,
+// MdnsServer.ts:442-452); the responder's Close says goodbye to every
+// service (Responder.Close, publishEverywhereLocked). The cases that close
+// therefore assert that no record with a positive TTL leaves after Close,
+// not a packet count.
 
 import (
 	"log/slog"

@@ -108,8 +108,9 @@ const (
 	// (AppServerSubprocess, matter/testing/apps.py), which may fall between
 	// a prompt's lines.
 	appLogPrefix = "[SERVER]"
-	// maxPromptLines bounds a prompt's text; the longest at 043d5633 has
-	// eight lines.
+	// maxPromptLines bounds a prompt's text; the longest of a CCTRL
+	// or MCORE_FS case has eight lines (wait_for_user_input,
+	// TC_MCORE_FS_1_4.py:347-355 at 043d5633).
 	maxPromptLines = 40
 )
 
@@ -336,7 +337,7 @@ func TestDrivePromptsKeepsWhatTheScriptPrintedDuringTheWait(t *testing.T) {
 
 // TestDrivePromptsReadsOnWhileAnswering: a script that prints on during a
 // prompt is not held up by the handler, which here answers only once the
-// script has printed (chip's camera app stopped in its commissioning that way).
+// script has printed.
 func TestDrivePromptsReadsOnWhileAnswering(t *testing.T) {
 	t.Parallel()
 	out, script := io.Pipe()

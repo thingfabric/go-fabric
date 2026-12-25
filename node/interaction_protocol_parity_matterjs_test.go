@@ -10,9 +10,11 @@
 // endpoint 1 is the Aggregator (the mock has none), so the mock's
 // "unsupported endpoint" paths address a number no endpoint has here,
 // and data versions are seeded at random (the mock's are 0x80808081), so
-// the version cases read the version first. The cases that need a mocked
-// command server, a group or more than one message on one exchange are in
-// bridge:TestInteractionProtocolBridgeParityMatterJS.
+// the version cases read the version first. Invoke cases that need a
+// mocked command server or a group message are in
+// bridge:TestInteractionProtocolBridgeParityMatterJS; the register
+// (script/testparity/register.json) names the tests of the others and the
+// cases not ported.
 package node_test
 
 import (
@@ -223,7 +225,9 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	// the client chunks — the REPLACE-ALL of an empty list, then one append
 	// per entry — succeeds, and the entries carry the session's fabric
 	// index whatever the request said. The controller's own Administer
-	// entry is one of them, so it keeps its access.
+	// entry is one of them, so it keeps its access. matter.js's request has
+	// one more entry, with FabricIndex.NO_FABRIC, which is refused with
+	// CONSTRAINT_ERROR; it is not ported.
 	t.Run("write chunked array values with Fabric Index handling", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{})
@@ -255,7 +259,8 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	})
 
 	// InteractionProtocolTest.ts:2065-2083 and :2165-2182: a write inside a timed interaction
-	// succeeds.
+	// succeeds. The second case sends all of WRITE_REQUEST and checks its
+	// refused paths too; here both write NodeLabel alone.
 	for _, name := range []string{
 		"write values and return errors on invalid values timed interaction required by attribute success",
 		"write values and return errors on invalid values in timed interaction",
@@ -340,8 +345,9 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 
 	// InteractionProtocolTest.ts:2870-2887 with INVOKE_COMMAND_REQUEST_TIMED_REQUIRED (:829-845): a
 	// command with the timed access flag succeeds inside a timed interaction.
-	// matter.js's root serves the Basic feature and opens a basic window;
-	// the Go root does not (AdministratorCommissioning without BC), so the
+	// The test's root is built with the Basic feature and opens a basic
+	// window (InteractionProtocolTest.ts:1162); this node's root has the
+	// feature only with Commissioning.BasicCommissioning, unset here, so the
 	// port revokes a window the node opened — RevokeCommissioning requires
 	// a timed interaction as well.
 	t.Run("invoke command with timed interaction required by command success", func(t *testing.T) {

@@ -143,9 +143,8 @@ func TestParityDiscovery_UnavailableSRVIgnored(t *testing.T) {
 // TestParityDiscovery_TXTParameters pins the parameter rules: newest TXT
 // record first, an empty entry or an empty key skipped, the split at the
 // first "=", the first occurrence of a key winning, a bare key with an
-// empty value. DnssdName.ts:76-108, DnssdParameters.ts:27-34 (first-wins
-// moved into the DnssdParameters constructor, which also folds the key's
-// case).
+// empty value. DnssdName.ts:76-108, DnssdParameters.ts:27-34 (the
+// DnssdParameters constructor keeps the first and folds the key's case).
 func TestParityDiscovery_TXTParameters(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -649,8 +648,7 @@ func TestParityDiscovery_OperationalQName(t *testing.T) {
 // TestParityDiscovery_ResolutionQueries pins what a resolution asks: SRV
 // and TXT of the service name together (TXT explicitly,
 // IpServiceResolution.ts:119-130), and A and AAAA of an SRV target that has
-// no address (:39-64), with the target's records as known answers of the
-// service query (:126-128).
+// no address (:39-64), with the SRV held as a known answer.
 func TestParityDiscovery_ResolutionQueries(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)

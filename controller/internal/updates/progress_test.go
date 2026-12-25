@@ -219,9 +219,9 @@ func TestTransferProgressRetry(t *testing.T) {
 	})
 }
 
-// TestTransferProgressAfterTheEnd: nothing is reported after the update
-// failed, was cancelled with RemoveConsent, or failed while applying and
-// is retried by the node on its own.
+// TestTransferProgressAfterTheEnd: nothing is reported after the update was
+// cancelled with RemoveConsent, nor after it failed, also when the node then
+// retries it on its own.
 func TestTransferProgressAfterTheEnd(t *testing.T) {
 	t.Parallel()
 	t.Run("RemoveConsent", func(t *testing.T) {

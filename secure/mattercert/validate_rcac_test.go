@@ -16,12 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// buildRCACWith constructs a self-signed RCAC TLV with configurable
-// extension fields. All parameters that are not overridden assume
-// chip-valid defaults (keyCertSign set, PathLen=1, SKI==AKI).
+// rcacBuildOpts are the configurable extension fields of a self-signed
+// RCAC TLV; validRCACOpts fills in the values connectedhomeip accepts
+// (keyCertSign set, PathLen=1, SKI==AKI).
 //
-// Mirrors chip CHIPCert.cpp:1118-1146 ValidateChipRCAC — used to pin
-// each of the four new checks introduced in chip NEW-1.
+// The tests below hold the checks of connectedhomeip's ValidateChipRCAC
+// (CHIPCert.cpp:1118-1146).
 type rcacBuildOpts struct {
 	rcacID uint64
 
@@ -63,9 +63,7 @@ func buildRCACTLV(t *testing.T, selfPriv *ecdsa.PrivateKey, o rcacBuildOpts) []b
 // buildRCACTLVAt returns a fully-signed RCAC TLV byte slice using the
 // caller-supplied timestamp for both the signed probe and the returned
 // cert. Exposed (rather than folded into buildRCACTLV) so tests can pin
-// a deterministic NotBefore, or deliberately drive the probe and the
-// final cert with different timestamps to reproduce the historical
-// clock-tick fixture bug.
+// a deterministic NotBefore.
 func buildRCACTLVAt(t *testing.T, selfPriv *ecdsa.PrivateKey, o rcacBuildOpts, now uint64) []byte {
 	t.Helper()
 	pub := marshalPub(selfPriv)
@@ -266,12 +264,12 @@ func TestValidateRCAC_SKIMismatch(t *testing.T) {
 }
 
 // TestValidateRCAC_PathLenAbsent verifies that an RCAC without a
-// BasicConstraints PathLenConstraint is accepted. chip-tool and the
-// default openssl-generated commissioner RCACs omit the constraint
-// (an absent constraint means "no caller-imposed depth limit") and
-// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence. Refusing
-// one without it would refuse every chip-tool commissioning at
-// SendTrustedRootCert.
+// BasicConstraints PathLenConstraint is accepted. The CA certificates
+// connectedhomeip generates carry none (EncodeIsCAExtension,
+// src/credentials/GenerateChipX509Cert.cpp:175-204, writes the cA
+// boolean alone), and CHIPCert.cpp:1138 (kPathLenConstraintPresent)
+// gates the upper-bound check on its presence. Refusing one without it
+// would refuse such a root at AddTrustedRootCertificate.
 func TestValidateRCAC_PathLenAbsent(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -289,7 +287,8 @@ func TestValidateRCAC_PathLenAbsent(t *testing.T) {
 }
 
 // TestValidateRCAC_PathLenZero verifies that PathLenConstraint=0 is
-// accepted. chip CHIPCert.cpp:1138 only checks `<= 1`, so PathLen=0
+// accepted. chip CHIPCert.cpp:1138-1141 (mPathLenConstraint under
+// kPathLenConstraintPresent) only checks `<= 1`, so PathLen=0
 // is in range. Rare but legal — represents a root that has explicitly
 // disallowed intermediate signing.
 func TestValidateRCAC_PathLenZero(t *testing.T) {
@@ -346,14 +345,11 @@ func TestValidateRCAC_SelfSigFail(t *testing.T) {
 	}
 }
 
-// TestValidateRCAC_RejectsWhenSignedNotBeforeDiffersFromCert pins the
-// invariant that made TestValidateRCAC_PathLenAbsent flake ~0.04% of
-// runs before the fixture was fixed: a cert must be verified against
-// the exact bytes that were signed. It reproduces the failure
-// deterministically by signing the TBS at one timestamp and then
-// emitting the returned cert at a later one — the same skew that used
-// to occur when a 1-second wall-clock boundary fell between the two
-// separate nowEpoch() reads inside the old buildRCACFull.
+// TestValidateRCAC_RejectsWhenSignedNotBeforeDiffersFromCert holds that
+// a cert is verified against the exact bytes that were signed: it signs
+// the TBS at one timestamp and emits the returned cert at a later one,
+// the skew a fixture gets when it reads the wall clock once for the
+// signed bytes and once for the returned cert.
 //
 // ValidateRCAC recomputes the TBS-DER from the certificate it was
 // actually handed (mattercert.TBSToDER, called from VerifySignature),
@@ -403,11 +399,12 @@ func TestValidateRCAC_RejectsWhenSignedNotBeforeDiffersFromCert(t *testing.T) {
 	}
 }
 
-// fixedP256RCACKey returns a deterministic (non-random) P-256 key derived
-// from a fixed seed reader, so the whole fixture — key, timestamp, and
-// signature inputs — is reproducible across runs without crypto/rand. It
-// uses ecdsa.GenerateKey rather than assigning the raw PublicKey
-// coordinates, which is deprecated since Go 1.26.
+// fixedP256RCACKey returns a P-256 key from ecdsa.GenerateKey, which it
+// hands a fixed seed reader. Since Go 1.26 GenerateKey ignores the reader
+// (unless GODEBUG=cryptocustomrand=1 is set) and draws from the secure
+// source, so the key differs from run to run; of the fixture only the
+// timestamp is fixed. It uses ecdsa.GenerateKey rather than assigning the
+// raw PublicKey coordinates, which is deprecated since Go 1.26.
 func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 	t.Helper()
 	seed := bytes.Repeat([]byte{
@@ -422,8 +419,8 @@ func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 }
 
 // TestValidateRCAC_FixedVectorSelfSignatureVerifies locks the "sign
-// and verify the identical DER" invariant with a fully deterministic
-// key and timestamp (no ecdsa.GenerateKey, no wall clock): the RCAC's
+// and verify the identical DER" invariant with a fixed timestamp (no
+// wall clock; the key is fixedP256RCACKey's and differs per run): the RCAC's
 // self-signature must verify when the TBS-DER that gets hashed is the
 // TBS-DER that was actually signed.
 //

@@ -56,8 +56,8 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		return im.ConcreteAttributePath{Cluster: cluster, HasCluster: true, WildcardPathFlags: flags}
 	}
 
-	// InteractionProtocolTest.ts:1049-1105, the counts and their comments
-	// verbatim.
+	// The table wildcardTestCases (InteractionProtocolTest.ts:1049-1105)
+	// with its counts.
 	cases := []struct {
 		name    string
 		cluster datatype.ClusterID
@@ -65,15 +65,15 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		count   int
 	}{
 		{"no", basicinfo.ClusterID, 0, 23 + goBasicInformationExtra},
-		{"skipRootNode", basicinfo.ClusterID, im.WildcardSkipRootNode, 0},                                                            // all sorted out
-		{"skipGlobalAttributes", basicinfo.ClusterID, im.WildcardSkipGlobalAttributes, 20 + goBasicInformationExtra},                 // 3 less
-		{"skipAttributeList", basicinfo.ClusterID, im.WildcardSkipAttributeList, 22 + goBasicInformationExtra},                       // 1 less
-		{"skipCommandLists", basicinfo.ClusterID, im.WildcardSkipCommandLists, 21 + goBasicInformationExtra},                         // 2 less
-		{"skipFixedAttributes", basicinfo.ClusterID, im.WildcardSkipFixedAttributes, 4},                                              // 19 less
-		{"skipChangesOmittedAttributes", basicinfo.ClusterID, im.WildcardSkipChangesOmittedAttributes, 23 + goBasicInformationExtra}, // nothing filtered
-		{"no for WiFiDiag", wifidiagdef.ClusterID, 0, 10},                                                                            // nothing filtered
-		{"skipChangesOmittedAttributes for WiFiDiag", wifidiagdef.ClusterID, im.WildcardSkipChangesOmittedAttributes, 9},             // 1 filtered
-		{"skipDiagnosticsClusters", wifidiagdef.ClusterID, im.WildcardSkipDiagnosticsClusters, 0},                                    // all filtered
+		{"skipRootNode", basicinfo.ClusterID, im.WildcardSkipRootNode, 0},                                                            // BasicInformation is on the root alone
+		{"skipGlobalAttributes", basicinfo.ClusterID, im.WildcardSkipGlobalAttributes, 20 + goBasicInformationExtra},                 // without the three global lists
+		{"skipAttributeList", basicinfo.ClusterID, im.WildcardSkipAttributeList, 22 + goBasicInformationExtra},                       // without AttributeList
+		{"skipCommandLists", basicinfo.ClusterID, im.WildcardSkipCommandLists, 21 + goBasicInformationExtra},                         // without the two command lists
+		{"skipFixedAttributes", basicinfo.ClusterID, im.WildcardSkipFixedAttributes, 4},                                              // the four that are not fixed
+		{"skipChangesOmittedAttributes", basicinfo.ClusterID, im.WildcardSkipChangesOmittedAttributes, 23 + goBasicInformationExtra}, // BasicInformation has no such attribute
+		{"no for WiFiDiag", wifidiagdef.ClusterID, 0, 10},                                                                            // no flag
+		{"skipChangesOmittedAttributes for WiFiDiag", wifidiagdef.ClusterID, im.WildcardSkipChangesOmittedAttributes, 9},             // without RSSI
+		{"skipDiagnosticsClusters", wifidiagdef.ClusterID, im.WildcardSkipDiagnosticsClusters, 0},                                    // the whole cluster is diagnostics
 	}
 	for _, c := range cases {
 		t.Run("replies with attributes with "+c.name+" wildcard Filter", func(t *testing.T) {
@@ -93,16 +93,16 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 	}
 	t.Run("applies WildcardPathFlags when the filter version is current", func(t *testing.T) {
 		const want = 20 + goBasicInformationExtra
-		if got := read(t, withVersion(0, false)); got != want { // omitted == current
+		if got := read(t, withVersion(0, false)); got != want { // no version in the path
 			t.Fatalf("omitted filter version: %d attributes, want %d", got, want)
 		}
-		if got := read(t, withVersion(1, true)); got != want { // equal to current
+		if got := read(t, withVersion(1, true)); got != want { // the node's own version
 			t.Fatalf("current filter version: %d attributes, want %d", got, want)
 		}
 	})
 	t.Run("ignores WildcardPathFlags when the configuration changed past the filter version", func(t *testing.T) {
 		const want = 23 + goBasicInformationExtra
-		if got := read(t, withVersion(0, true)); got != want { // stale filter -> flags do not apply
+		if got := read(t, withVersion(0, true)); got != want { // older than the node's: the flags are ignored
 			t.Fatalf("stale filter version: %d attributes, want %d", got, want)
 		}
 	})

@@ -2,9 +2,14 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at effbe2151: the schema defaults, the startup reconciliation of setpoints
-// and limits, the startup limit validation, the runtime limit validation
-// and the AutoMode limit deadband.
+// at effbe2151: the schema defaults, ThermostatRunningMode, the startup
+// reconciliation of setpoints and limits, the startup limit validation, the
+// runtime limit validation and the AutoMode limit deadband. Not here: the six
+// cases of "ControlSequenceOfOperation" (:259-349), whose sequences the Go
+// server never serves (by_design
+// BD-Matter-Thermostat-ControlSequenceFromFeatures), and "SetpointRaiseLower
+// through the interaction layer" (:511-551), which
+// thermostat_request_check_parity_matterjs_test.go ports.
 //
 // matter.js builds a MockServerNode per case (createAutoThermo,
 // ThermostatBehaviorTest.ts:35-54) and writes locally (`device.set({
@@ -14,8 +19,9 @@
 // matter.js's $Changing reactors run — and an absolute limit with
 // SetAbsoluteSetpointLimit, the device's own change of a read-only attribute.
 // A startup matter.js aborts with an ImplementationError is New's
-// ErrSetpoints; an error matter.js matches by its message is matched by the
-// Go error's text, which is matter.js's.
+// ErrSetpoints, matched by the part of the text matter.js matches; an error
+// of a write is matched by the Go server's own text, which names the same
+// limits and values.
 package thermo_test
 
 import (
@@ -139,7 +145,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		}
 	})
 
-	// ThermostatBehaviorTest.ts:67-82 at effbe2151 (#5057): the optional
+	// ThermostatBehaviorTest.ts:67-82 at effbe2151 (matter.js #5057): the optional
 	// ThermostatRunningMode, served with AutoMode and Events.
 	t.Run("ThermostatRunningMode", func(t *testing.T) {
 		t.Run("is not exposed with AutoMode and without Events", func(t *testing.T) {
@@ -242,8 +248,9 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			n.want(t, map[uint32]int16{uint32(minHeat): 2000, uint32(maxHeat): 2000})
 		})
 
-		// The two cases without absolute limits take matter.js's defaults
-		// (ThermostatServer.ts:1246-1258).
+		// matter.js's two cases configure no absolute limits and take the
+		// defaults (#heatDefaults, #coolDefaults, ThermostatServer.ts:1246-1258),
+		// which the port configures.
 		t.Run("orders unordered cool user limits on a heating and cooling thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
 				Features:                tdef.FeatureHeating | tdef.FeatureCooling,

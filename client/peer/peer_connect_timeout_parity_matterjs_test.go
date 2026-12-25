@@ -49,7 +49,11 @@ func expectUnreachableAfter(t *testing.T, h *harness, res <-chan connectResult, 
 	}
 }
 
-// TestPeerConnectTimeout is the describe "Peer.connect timeout semantics".
+// TestPeerConnectTimeout is the describe "Peer.connect timeout semantics"
+// without two of its five cases: the default is TestParityTimingDefaults',
+// and "normalizes non-positive timeouts to Instant"
+// (PeerConnectTimeoutTest.ts:58-63) has no counterpart, since a
+// ConnectionTimeout of 0 is the default here and a negative one Forever.
 func TestPeerConnectTimeout(t *testing.T) {
 	t.Parallel()
 	t.Run("falls back to defaultConnectionTimeout when abort is provided without connectionTimeout", func(t *testing.T) {
@@ -76,8 +80,8 @@ func TestPeerConnectTimeout(t *testing.T) {
 			// An hour, far past the 90 s default, deadline by deadline:
 			// each Sigma1 retransmission fires on its own, and the work it
 			// woke arms the next before the clock moves again (a minute's
-			// step fired whichever ones that work had armed in time). Once
-			// nothing is armed the rest of the hour passes.
+			// step would fire only those armed in time). Once nothing is
+			// armed the rest of the hour passes.
 			hour := h.clock.Monotonic() + time.Hour
 			for h.clock.Monotonic() < hour {
 				synctest.Wait()

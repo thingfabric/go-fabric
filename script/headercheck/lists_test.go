@@ -53,7 +53,8 @@ func TestHeadercheckListsOnRatchet(t *testing.T) {
 // listNamesOf are names no other file has, and in no order of the alphabet.
 var listNamesOf = []string{"walrusTide", "copperGate", "velvetStorm", "amberQuill", "nickelFrost", "basaltRiver", "tulipEngine", "granitePulse"}
 
-// input is a module of one file and a matter.js of many.
+// input is a module of one file, a matter.js of the given sources and a
+// connectedhomeip of 200 files.
 func input(mine string, sources ...string) *listInput {
 	in := &listInput{bits: listBits, noted: func(string, fileheader.Source) bool { return false }, mine: []structure.Source{{Name: "a.go", Text: mine}}}
 	add := func(src fileheader.Source, name, text string) {

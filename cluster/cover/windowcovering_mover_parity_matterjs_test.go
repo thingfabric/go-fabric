@@ -88,7 +88,7 @@ func readU16(t *testing.T, srv *cover.WindowCoveringServer, attrID datatype.Attr
 
 // TestMoverGetsOneGoToPerCommand: each moving command is one GoTo with the
 // target the server inferred — UpOrOpen 0, DownOrClose 10000,
-// GoToLiftPercentage the value (matter.js WindowCoveringServer.ts:518-530,
+// GoToLiftPercentage the value (matter.js WindowCoveringServer.ts:518-536,
 // :542-554, :576-584 at effbe2151) — the target attribute holds it, and the
 // server does not move the lift itself (handleMovement is the host's,
 // :328, :338).

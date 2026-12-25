@@ -14,9 +14,8 @@ import (
 // TestRegisterPanicsOnADuplicate holds Register to database/sql.Register's
 // rule: a second, different definition under a cluster id already
 // registered is a programming error and panics, so a vendor definition
-// can no longer replace a generated one for the whole process unnoticed.
-// Registering the definition already held is a no-op. Before, the later
-// registration silently replaced the earlier one.
+// cannot replace a generated one for the whole process unnoticed.
+// Registering the definition already held is a no-op.
 func TestRegisterPanicsOnADuplicate(t *testing.T) {
 	t.Parallel()
 	spec.Register(rvcrunmode.Definition) // the one its init registered

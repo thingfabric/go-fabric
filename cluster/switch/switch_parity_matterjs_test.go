@@ -6,7 +6,7 @@
 // momentary press state machines with and without long and multi press, the
 // action switch, and resetState.
 //
-// The harness, translated (SwitchServerTest.ts:13-155):
+// The harness, translated (SwitchServerTest.ts:13-154):
 //
 //   - MockEndpoint.createWith(SwitchServer.with(...)) is [New] with those
 //     features on a clocktest.Fake (MockTime);
@@ -26,7 +26,10 @@
 //     no-ops: the Go server delivers before an input or a timer returns.
 //
 // The expectations — positions, delays and event sequences — are the
-// matter.js file's, never the Go server's.
+// matter.js file's, but for the five cases that see the lock
+// (notes/parity/by_design.md BD-Matter-Switch-LockAsMutexAndOutbox): three
+// of the debounce expect another order, and two of resetState are replaced
+// by what this server does.
 
 package switchserver
 
@@ -362,8 +365,8 @@ func (d *device) press() {
 	d.set(0)
 }
 
-// expectConstraintError is a rejected device.set: the matter.js validator's
-// ConstraintError.
+// expectConstraintError is a rejected device.set, which matter.js answers
+// with the status ConstraintError for either position.
 func expectConstraintError(t *testing.T, err error) {
 	t.Helper()
 	var st interface{ MatterStatusCode() contract.Status }
@@ -464,7 +467,7 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After 10ms set back to 0
+		// Back to 0 before the debounce delay has run out
 		d.raw(0)
 
 		events.expect(t,
@@ -515,7 +518,7 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After 10ms set back to 0
+		// Back to 0 before the debounce delay has run out
 		d.raw(0)
 
 		events.expect(t,

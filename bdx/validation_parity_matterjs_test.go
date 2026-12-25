@@ -180,7 +180,7 @@ func TestBdxPeerInputValidation_TransferLength(t *testing.T) {
 		t.Parallel()
 		logs := &levelLog{}
 		data := bdxRandom(2048)
-		// The client refuses the announced length, so the responder's
+		// The second block exceeds the client's maximum, so the responder's
 		// transfer ends on the client's StatusReport.
 		r := runBdxTransfer(t, bdxCase{
 			data: data, clientModes: receiverDriveOnly, clientMaxTransferSize: 1000,

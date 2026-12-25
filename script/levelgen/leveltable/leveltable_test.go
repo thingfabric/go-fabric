@@ -148,8 +148,8 @@ func TestLoadRejects(t *testing.T) {
 	if _, err := LoadPin(filepath.Join(dir, "bad.json")); err == nil {
 		t.Error("LoadPin of bad JSON")
 	}
-	// A level file in the earlier, merged format is refused, not read as a
-	// cluster without commands.
+	// A level file whose commands state no direction (one merged list) is
+	// refused, not read as a cluster without commands.
 	legacy := t.TempDir()
 	write(t, legacy, "1.4.json", strings.Replace(levelA, `"requestCommands":[0],"responseCommands":[]`, `"commands":[0]`, 1))
 	if _, err := Load(legacy); err == nil || !strings.Contains(err.Error(), "without their direction") {

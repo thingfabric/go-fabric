@@ -21,8 +21,8 @@ import (
 )
 
 // TestServerDefaults starts a served attribute the host gives no value at
-// its model default (a uint16 0, a bool false, a null), and leaves one
-// whose definition states no default absent.
+// its model default (a uint16 0, a bool false), and leaves one whose
+// definition states no default absent.
 func TestServerDefaults(t *testing.T) {
 	t.Parallel()
 	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []datatype.AttributeID{temperaturemeasurement.AttrTolerance}}, specserver.Config{})

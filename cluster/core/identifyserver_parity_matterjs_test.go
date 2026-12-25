@@ -13,13 +13,13 @@
 //
 // On a bridged endpoint the Identify server belongs to the endpoint layer
 // (endpoint/materialize.go mounts the endpoint's one core.Identify), which
-// accepts TriggerEffect on every endpoint and exposes no effect event. The
-// cases whose expectation that meets — the command is supported — run
-// here; the withdrawal on a device type that does not require the command
-// and the effectTriggered observation are the register's missing cases. A
-// host's MyIdentifyServer (an override of triggerEffect or of
-// suppressTriggerEffect, alter, enable) has no Go form on a bridged
-// endpoint: those cases run on the endpoint the device type alone builds.
+// accepts TriggerEffect on every endpoint. The cases whose expectation that
+// meets — the command is supported — run here. The withdrawal on a device
+// type that does not require the command does not happen (by_design
+// BD-Matter-Identify-TriggerEffectEverywhere); the effectTriggered
+// observation is TestParityMatterJS_IdentifyServerEffectTriggered. An
+// override of suppressTriggerEffect, alter and enable have no Go form:
+// those cases run on the endpoint the device type alone builds.
 package core_test
 
 import (
@@ -134,7 +134,8 @@ func TestParityMatterJS_IdentifyServerTest(t *testing.T) {
 	t.Run("triggerEffect", func(t *testing.T) {
 		t.Run("is supported on a device type that requires it (support only)", func(t *testing.T) {
 			// OnOffLight requires TriggerEffect (device/on_off_light_gen.go).
-			// The case's effects == [EFFECT] is missing: no effect event.
+			// The case's effects == [EFFECT] is in
+			// TestParityMatterJS_IdentifyServerEffectTriggered.
 			newIdentifyNode(t, onOffLight).wantSupported(t, true)
 		})
 
@@ -146,9 +147,9 @@ func TestParityMatterJS_IdentifyServerTest(t *testing.T) {
 		})
 
 		t.Run("is supported when explicitly implemented (support only)", func(t *testing.T) {
-			// MyIdentifyServer's triggerEffect override has no Go form on a
-			// bridged endpoint; the support it keeps is the endpoint's. The
-			// effects == [EFFECT] observation is missing.
+			// The support alone; MyIdentifyServer's triggerEffect override and
+			// effects == [EFFECT] are the host's handler in
+			// TestParityMatterJS_IdentifyServerEffectTriggered.
 			newIdentifyNode(t, contactSensor).wantSupported(t, true)
 		})
 

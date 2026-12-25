@@ -21,7 +21,7 @@ import (
 
 // TestBindingDropFabricReportsTheSaveError: the removal contract drops a
 // fabric's Binding entries and answers the persisted list's save error,
-// which RemoveFabric discards.
+// which the node logs and goes on (node/fabric_state.go, dropFabricState).
 func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()

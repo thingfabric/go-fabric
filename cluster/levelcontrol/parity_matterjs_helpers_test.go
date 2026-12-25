@@ -3,8 +3,9 @@
 
 package levelcontrol_test
 
-// Shared support of the ports of matter.js packages/node/test/behaviors/
-// level-control at 862ad75f that run on a MockServerNode: the Go
+// Shared support of the ports of matter.js's level-control tests
+// (packages/node/test/behaviors/level-control) at effbe2151 that run on a
+// MockServerNode: the Go
 // counterpart of `node.add(DimmableLightDevice | ColorTemperatureLightDevice,
 // { onOff, levelControl, colorControl })` on fabrictest — a device whose
 // light is a bridged endpoint serving an OnOff server, the LevelControl

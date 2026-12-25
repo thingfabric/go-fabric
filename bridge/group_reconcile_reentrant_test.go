@@ -54,9 +54,9 @@ func (p *reentrantGroupPort) Memberships(context.Context) ([]groups.Membership, 
 	return out, nil
 }
 
-// lockProbingMember is a multicastMember that takes the bridge's
-// the groups lock on every call, so a reconcile that held it across the
-// socket deadlocks.
+// lockProbingMember is a multicastMember that takes the bridge's groups
+// lock on every call, so a reconcile that held it across the socket
+// deadlocks.
 type lockProbingMember struct {
 	b      *Bridge
 	mu     sync.Mutex

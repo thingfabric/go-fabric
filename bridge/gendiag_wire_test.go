@@ -17,10 +17,11 @@ import (
 )
 
 // TestGeneralDiagnosticsResponsesCrossTheWire pins the two GeneralDiagnostics
-// responses on the wire (general-diagnostics.element.ts:103-119): the
-// response command ids TimeSnapshotResponse 0x02 and PayloadTestResponse
-// 0x04, and their fields. Before, TimeSnapshot went out under its request's
-// id with an empty struct — the default arm of the fields writer.
+// responses on the wire: the response command ids TimeSnapshotResponse 0x02
+// (TimeSnapshotResponse, general-diagnostics.element.ts:102-106) and
+// PayloadTestResponse 0x04 (PayloadTestResponse,
+// general-diagnostics.element.ts:118-121), and their fields. A response left
+// to the default arm of the fields writer would go out as an empty struct.
 func TestGeneralDiagnosticsResponsesCrossTheWire(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

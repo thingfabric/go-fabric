@@ -62,11 +62,8 @@ func TestReadParity_GenerateAttributePathList(t *testing.T) {
 //
 // chip's invariant: a path that carries ListIndex but no AttributeId is
 // rejected at encode time (CHIP_ERROR_IM_MALFORMED_ATTRIBUTE_PATH_IB).
-// In our model the decoder accepts any path the sender provides and the
-// application layer is responsible for the semantic check — we verify
-// here that the decode itself does not panic and that the resulting path
-// correctly surfaces the "missing attribute / present list index"
-// condition for the caller to reject.
+// The Go decoder accepts such a path; this test holds that it decodes. No
+// later layer refuses it: matter.js, too, reads no list index on a read.
 func TestReadParity_GenerateInvalidAttributePathList(t *testing.T) {
 	t.Parallel()
 	// Path has ListIndex but no Attribute — semantically invalid per
@@ -83,9 +80,7 @@ func TestReadParity_GenerateInvalidAttributePathList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Unmarshal must succeed (decoder is permissive): %v", err)
 	}
-	// Application layer check — callers that mirror chip behaviour should
-	// reject (HasListIndex && !HasAttribute); the decoder itself is
-	// permissive by design and only round-trips the raw shape.
+	// Nothing is asserted on the path itself.
 	_ = out.HasListIndex && !out.HasAttribute
 }
 
@@ -124,10 +119,10 @@ func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 // TestReadParity_ReadWildcard mirrors chip
 // src/app/tests/TestReadInteraction.cpp:1990 (TestReadWildcard).
 //
-// A fully-wildcard path expands to all matching attributes. In our Go
-// dispatcher we use the fakeDispatcher which returns a single result per
-// call — we verify that the wildcard path (all Has* false) is accepted
-// and routed without error.
+// chip's path names endpoint and cluster and leaves the attribute open, and
+// eight attributes answer. Here all three ids are open and the
+// fakeDispatcher returns a single result per call: the test holds that the
+// wildcard path is accepted and routed without error.
 func TestReadParity_ReadWildcard(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{
@@ -216,7 +211,8 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 // src/app/tests/TestReadInteraction.cpp:2298 (TestProcessSubscribeRequest).
 //
 // A SubscribeRequest with keepSubscriptions=true, minInterval=2,
-// maxInterval=3, and one attribute path round-trips correctly.
+// maxInterval=3, and one attribute path round-trips; of the path the node,
+// the endpoint and the list index are compared.
 func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 	t.Parallel()
 	req := SubscribeRequest{
@@ -269,12 +265,11 @@ func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 // src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
 //
 // In chip, oversized responses are chunked into multiple ReportData
-// messages. In our Go bridge the chunking boundary is enforced by the
-// secure-session send layer, not the IM layer. We skip the end-to-end
-// chunk test and cover only the invariant that MoreChunkedMessages is
-// correctly encoded.
+// messages. This module splits them in internal/reportchunk (TestSplit), and
+// the bridge sends them (TestReadResponseIsGeneratedChunkByChunk); nothing
+// in this package does.
 func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
-	t.Skip("FixMe: end-to-end chunking requires the secure-session send layer (not yet exercisable in unit tests); wire encoding of MoreChunkedMessages is covered by TestReadRequestRoundTrip")
+	t.Skip("FixMe: chunking is not in this package; it is covered by TestSplit in internal/reportchunk and TestReadResponseIsGeneratedChunkByChunk in bridge")
 }
 
 // TestReadParity_PerChunkStatusResponseWait documents the per-chunk StatusResponse invariant.
@@ -287,29 +282,25 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // chunk (i.e. every ReportData with MoreChunkedMessages=true). chip's
 // ReadHandler::SendReportData expects a response to every report of a
 // subscription and, for a read, to every chunk that has more to follow, and
-// then waits in AwaitingReportResponse (ReadHandler.cpp:333-344). Without this
-// wait the bridge floods the controller's IM receive queue.
+// then waits in AwaitingReportResponse (ReadHandler.cpp:333-344).
 //
-// The invariant this test pins: a chunk that announces more chunks always asks
-// for a response, its SuppressResponse is false. The final chunk's is true: the
-// sender does not wait for one more ack after it — the exchange closes.
-//
-// Note: end-to-end enforcement requires the secure-session layer. This test
-// covers only the structural encoding rule; the session-layer wait is tested
-// in the integration suite via chip-tool.
+// The invariant: a chunk that announces more chunks always asks for a
+// response, its SuppressResponse is false; the final chunk of a read has it
+// true. TestSplit in internal/reportchunk asserts it, and
+// TestReadResponseIsGeneratedChunkByChunk in bridge the wait.
 func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
 	// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp:2047
 	// (TestReadChunking) + Matter Core Spec §10.2.3 per-chunk ack requirement.
-	t.Skip("FixMe: structural encoding of SuppressResponse per MoreChunkedMessages flag requires the ReportData marshal path in the secure-session send layer; the per-chunk StatusResponse wait itself is enforced by the session layer (tested end-to-end in chip-tool brief §T7 via TestReadChunking)")
+	t.Skip("FixMe: chunking is not in this package; the flags per chunk are covered by TestSplit in internal/reportchunk, the wait by TestReadResponseIsGeneratedChunkByChunk in bridge")
 }
 
 // ─── ValidateReadPaths ────────────────────────────────────────────────────────
 
 // TestValidateReadPaths_WildcardCluster_NonGlobalAttribute mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadAttributesPath (#3926): wildcard cluster (HasCluster=false) combined
-// with a concrete non-global attribute is illegal — the action must be rejected
-// up front with StatusInvalidAction.
+// validateReadAttributesPath (matter.js #3926): wildcard cluster
+// (HasCluster=false) combined with a concrete non-global attribute is illegal
+// — the action must be rejected up front with StatusInvalidAction.
 func TestValidateReadPaths_WildcardCluster_NonGlobalAttribute(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -323,8 +314,9 @@ func TestValidateReadPaths_WildcardCluster_NonGlobalAttribute(t *testing.T) {
 
 // TestValidateReadPaths_WildcardCluster_GlobalAttribute mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadAttributesPath (#3926): a global attribute ID (0xFFF8–0xFFFD) on a
-// wildcard-cluster path is legal and must return StatusSuccess.
+// validateReadAttributesPath (matter.js #3926): a global attribute ID
+// (0xFFF8–0xFFFD) on a wildcard-cluster path is legal and must return
+// StatusSuccess.
 func TestValidateReadPaths_WildcardCluster_GlobalAttribute(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -338,8 +330,8 @@ func TestValidateReadPaths_WildcardCluster_GlobalAttribute(t *testing.T) {
 
 // TestValidateReadPaths_WildcardCluster_ConcreteEvent mirrors
 // matter.js packages/node/src/node/server/InteractionServer.ts
-// validateReadEventPath (#3926): wildcard cluster combined with a concrete event
-// (HasEvent=true) is illegal — must return StatusInvalidAction.
+// validateReadEventPath (matter.js #3926): wildcard cluster combined with a
+// concrete event (HasEvent=true) is illegal — must return StatusInvalidAction.
 func TestValidateReadPaths_WildcardCluster_ConcreteEvent(t *testing.T) {
 	t.Parallel()
 	events := []ConcreteEventPath{
@@ -352,8 +344,8 @@ func TestValidateReadPaths_WildcardCluster_ConcreteEvent(t *testing.T) {
 }
 
 // TestValidateReadPaths_FullyConcrete_ReturnsSuccess verifies that a fully
-// concrete attribute path (HasCluster=true + HasAttribute=true) is always
-// accepted regardless of attribute ID.
+// concrete attribute path (HasCluster=true + HasAttribute=true) is
+// accepted.
 func TestValidateReadPaths_FullyConcrete_ReturnsSuccess(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -416,7 +408,8 @@ var _ = errors.New
 type aclDispatcher struct {
 	fakeDispatcher
 	// allowedCluster is the single cluster permitted by this fake ACL.
-	// Any read for a different cluster is denied with UnsupportedAccess.
+	// A fabric's read of a different cluster is denied with
+	// UnsupportedAccess; a subject without a fabric is granted.
 	// Set to 0 to deny all clusters.
 	allowedCluster uint32
 }
@@ -499,14 +492,15 @@ func TestHandleReadRequest_ACL_CASEAllowed(t *testing.T) {
 }
 
 // TestHandleReadRequest_ACL_PASEBypass verifies that PASE sessions
-// (fabricIndex==0, auth mode PASE) bypass the ACL check entirely —
-// commissioning reads must succeed before any ACL entry exists.
+// (fabricIndex==0, auth mode PASE) read the value — commissioning reads
+// must succeed before any ACL entry exists. The fake ACL grants fabric 0
+// itself, so the test does not show whether it is asked.
 func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
 		readVal:        AttributeValue{Value: uint8(42)},
 		readStat:       contract.StatusSuccess,
-		allowedCluster: 0, // deny everything under ACL
+		allowedCluster: 0, // deny every cluster to a fabric
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -530,7 +524,8 @@ func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 // Read, Write and Invoke each answer UnsupportedAccess for the concrete
 // path instead of skipping the check. Parity: chip
 // src/transport/UnauthenticatedSessionTable.h:82-85 (an empty subject
-// descriptor) and src/access/AccessControl.cpp:355-372 (Check denies);
+// descriptor) and src/access/AccessControl.cpp:553
+// (CHIP_ERROR_ACCESS_DENIED);
 // matter.js InteractionServer.ts:161 never serves such a request
 // (`requiresSecureSession = true`).
 func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
@@ -556,7 +551,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 		t.Errorf("invoke without fabric = %+v, want one UnsupportedAccess status", ir.Responses)
 	}
 
-	// The same requests over PASE keep the commissioning channel's
+	// The same read and write over PASE keep the commissioning channel's
 	// implicit Administer grant (FabricAccessControl.ts:189-191).
 	pase := contract.WithSubject(noFabric, func() contract.Subject {
 		s := contract.SubjectOf(noFabric)

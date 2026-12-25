@@ -18,15 +18,18 @@
 // the parts those fixtures add — the corpus judges a type as generated,
 // its components the developer's — assembled as a bridged device below
 // the Aggregator, and judged (endpoint.ValidateDeviceTypes). The
-// violations it may carry are matter.js's pinnedViolations (the table
-// ending :360),
+// violations it may carry are matter.js's pinnedViolations
+// (StandardDeviceTypeCorpusTest.ts:314-360),
 // a mandatory server the type cannot construct by itself because its
 // mandated features are no legal selection (unimplementedMandatoryServers,
-// :366-384), and the ones the Go fixture tolerates with its reason. A name
+// StandardDeviceTypeCorpusTest.ts:366-384), and the ones the Go fixture
+// tolerates with its reason. A name
 // of STANDARD_DEVICE_TYPE_NAMES the module does not commit is a skipped
 // subcase with devicegen's reason; the types the kit does not build as a
 // bridged device (the node's root and Aggregator, BridgedNode,
-// OtaRequestor) are skipped with the fixture table's reason.
+// OtaRequestor) are skipped with the fixture table's reason. Not ported:
+// expectOnlyDeclaredServers (StandardDeviceTypeCorpusTest.ts:417-423), which
+// holds that a type gains no server at runtime.
 package device
 
 import (
@@ -45,7 +48,7 @@ import (
 )
 
 // standardDeviceTypeNames is STANDARD_DEVICE_TYPE_NAMES
-// (StandardDeviceTypeCorpusTest.ts:433-526).
+// (StandardDeviceTypeCorpusTest.ts:433-525).
 var standardDeviceTypeNames = []string{
 	"Aggregator", "AirPurifier", "AirQualitySensor", "AudioDoorbell", "BasicVideoPlayer", "BatteryStorage",
 	"BridgedNode", "Camera", "CameraController", "CastingVideoClient", "CastingVideoPlayer", "Chime", "Closure",
@@ -184,9 +187,9 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 		// StandardDeviceTypeCorpusTest.ts:548-559: matter.js's ClosureDevice
 		// is generated with DescriptorServer.with("TagList") and fails to
 		// initialize without descriptor.state.tagList. The kit builds a
-		// Closure without Options.Tags with the TagList feature off — the
-		// Apple default, notes/parity/by_design.md
-		// BD-Matter-ClosureWithoutTagList — so the refusal is the device-type
+		// Closure without Options.Tags with the TagList feature off
+		// (notes/parity/by_design.md
+		// BD-Matter-ClosureWithoutTagList) — so the refusal is the device-type
 		// judge's: the Closure's own TAGLIST requirement is missing, a strict
 		// validator refuses the endpoint, a warn-mode one reports it. With the
 		// tags matter.js's fixture gives it (ClosureTag.Door) nothing is owed.

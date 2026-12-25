@@ -318,7 +318,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 
 // TestRemoveFabric_WithdrawsTheRemovedFabricOnly verifies that
 // RemoveFabric fires onFabricWithdraw once, with the removed fabric's
-// (CompressedID, NodeID), and republishes nothing else. Mirrors matter.js
+// (CompressedID, NodeID). Mirrors matter.js
 // DeviceAdvertiser.ts:109-111 at effbe2151 (fabrics.events.deleting →
 // Advertisement.cancelAll of that fabric's operational advertisements;
 // no reannounce of the remaining set).
@@ -361,7 +361,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 	}
 
 	if len(order) != 1 || order[0] != "withdraw" {
-		t.Fatalf("hooks fired = %v, want exactly one withdraw and no reannounce", order)
+		t.Fatalf("hooks fired = %v, want exactly one withdraw", order)
 	}
 	if withdrawnNodeID != fabBefore.NodeID {
 		t.Errorf("OnFabricWithdraw nodeID = 0x%016X, want 0x%016X", withdrawnNodeID, fabBefore.NodeID)
@@ -374,8 +374,9 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 // TestAddNOC_SecondInSameFailSafeIsConstraintError pins matter.js
 // OperationalCredentialsServer.addNoc / updateNoc: once AddNOC succeeded
 // in a fail-safe context, a further AddNOC or UpdateNOC in it fails with
-// the IM status ConstraintError before any other check (TC-OPCREDS-3.1
-// step 25).
+// the IM status ConstraintError: updateNoc's first check
+// (OperationalCredentialsServer.ts:324-329 at effbe2151), addNoc's first
+// after the AdminVendorId (:218-232). TC-OPCREDS-3.1 step 25.
 func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -386,7 +387,7 @@ func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
 	// The AddNOC re-stamped the window onto its fabric
-	// (OpcredsConfig.RearmFailSafeForFabric in a wired node).
+	// (FailSafeControl.SetCurrentFabric in a wired node).
 	oc.ReplaceFailSafeForTest(armedFailSafe(fabricIndex))
 
 	assertConstraint := func(name string, cmd datatype.CommandID, req any) {

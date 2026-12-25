@@ -31,11 +31,11 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
-// The queue, consent and offer rules of matter.js's SoftwareUpdateManager
-// at b25ed960 — OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at
-// effbe2151), ported by meaning on the manager rig, whose node seam is
-// OtaTest's device (initSiteWithoutTestImages: the test product at
-// version 0).
+// The queue, consent and offer rules of matter.js's SoftwareUpdateManager:
+// cases of OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at
+// effbe2151), ported by meaning on the manager rig, whose node seam stands
+// in for OtaTest's device (initSiteWithoutTestImages): the test product at
+// version 0.
 
 // storeImage stores an image of the test product at version in mode, as
 // OtaTest's storeImage (OtaTest.ts:3659-3673 at effbe2151).
@@ -110,7 +110,9 @@ func testTarget(version uint32) softwareupdate.Target {
 // TestManagerOfferParity ports the offer rows of updateExistsFor
 // (SoftwareUpdateManager.ts:657-715 at effbe2151): the consented version
 // exactly (:698-699), else the newest candidate when the consent may be
-// delegated (:700, mayDelegateConsentTo :638-647), else nothing.
+// delegated (:700, mayDelegateConsentTo :638-647), else nothing. The offer
+// of a consented version that is stored is in
+// TestManagerStoredImageSelectionParity.
 func TestManagerOfferParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:4859
@@ -232,8 +234,10 @@ func storedFile(version uint32, mode softwareupdate.Mode) string {
 	return fileName(0xFFF1, 0x8001, mode, version)
 }
 
-// TestManagerStoredImageSelectionParity ports the stored-image selection
-// rows of OtaTest (OtaTest.ts at effbe2151): the update check and the
+// TestManagerStoredImageSelectionParity ports four of the stored-image
+// selection rows of OtaTest (OtaTest.ts at effbe2151); the others are in
+// TestManagerQueryAnswerParity, TestManagerLocalImageOverTheLedgerParity
+// and TestOTATransfersAStoredLocalImageParity. The update check and the
 // QueryImage answer select the stored images alike — through
 // findApplicable (DclOtaUpdateService.ts:394-407 at effbe2151), production
 // images only without test images, on equal versions local, test, prod.
@@ -319,9 +323,10 @@ func TestManagerConsentParity(t *testing.T) {
 	})
 }
 
-// TestManagerFailedUpdateParity ports the failed update: its consent and
-// entry stay for 24 hours, without a second report, and leave without an
-// event — FAILED_UPDATE_RETENTION (SoftwareUpdateManager.ts:120-124 at
+// TestManagerFailedUpdateParity ports the failed update: its consent stays
+// for 24 hours and then goes without another failure report (the Go-only
+// UpdateConsentChanged tells of it) —
+// FAILED_UPDATE_RETENTION (SoftwareUpdateManager.ts:120-124 at
 // effbe2151), the failure and its expiry (SoftwareUpdateManager.ts:1142-1214
 // at effbe2151), the contract of the event (SoftwareUpdateManager.ts:2319-2325
 // at effbe2151).
@@ -399,10 +404,12 @@ func TestManagerQueueEndsParity(t *testing.T) {
 	})
 }
 
-// TestManagerScriptedDiscontinueParity: a scripted Discontinue removes
-// the consent of the version the token applies (appliedVersionOf) only
-// when there is one, and the provider answers by its apply table
-// (InProcessControllerAdapter.ts:763-776 at effbe2151).
+// TestManagerScriptedDiscontinueParity: under an unknown token a scripted
+// Discontinue for version 0 leaves the consent in place (appliedVersionOf
+// finds no version), and the provider answers by its apply table, which
+// proceeds for a version above 0
+// (InProcessControllerAdapter.ts:763-776 at effbe2151). The removal under a
+// known token is in TestScriptedApplyUpdate.
 func TestManagerScriptedDiscontinueParity(t *testing.T) {
 	t.Parallel()
 	t.Run("proceeds with a scripted Discontinue under an unknown token for a version above 0", func(t *testing.T) {
@@ -415,7 +422,7 @@ func TestManagerScriptedDiscontinueParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		if resp.Action != provdef.ApplyUpdateActionProceed {
-			t.Fatalf("action %v, want Proceed (row 2 of the apply table)", resp.Action)
+			t.Fatalf("action %v, want Proceed: an unknown token with a version above 0", resp.Action)
 		}
 	})
 	t.Run("discontinues with a scripted Discontinue for version 0 under an unknown token", func(t *testing.T) {
@@ -659,8 +666,10 @@ func wantConsentsAndTargets(t *testing.T, r *managerRig, consents, targets []uin
 
 var unknownToken = []byte{1, 2, 3, 4, 5, 6, 7, 8}
 
-// TestManagerApplyOfTheTokenParity ports the apply rows of OtaTest's
-// applyRewritten cases (OtaTest.ts:1777-1960 at effbe2151) on the manager:
+// TestManagerApplyOfTheTokenParity ports four of OtaTest's twelve
+// applyRewritten cases (OtaTest.ts:1777-1960 at effbe2151) on the manager;
+// the provider's table is cluster/core's
+// TestParityMatterJS_OTAProviderApplyTable. Covered here are
 // the apply table (applyUpdate, SoftwareUpdateManager.ts:1913-1972) and the
 // attempt an apply under an unknown token becomes.
 func TestManagerApplyOfTheTokenParity(t *testing.T) {
@@ -723,7 +732,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 }
 
 // TestManagerQueuePhasesParity ports OtaTest's cases of the queue's phases
-// (OtaTest.ts at effbe2151; SoftwareUpdateManager.ts:87-145, :1295-1415).
+// (OtaTest.ts at effbe2151; SoftwareUpdateManager.ts:87-144, :1295-1415).
 func TestManagerQueuePhasesParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:1621
@@ -977,11 +986,12 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 
 // TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity ports the
 // table of "admits a new query of a node with a running attempt"
-// (OtaTest.ts at effbe2151, the rows of 91df584ef included; admitQuery,
+// (OtaTest.ts:5680-5824 at effbe2151; admitQuery,
 // SoftwareUpdateManager.ts:1802-1897): per row, whether the query is
 // admitted, the attempt ended, the queued update still linked to it, the
 // startUp suppressed on the query's session, and how often the transfer
-// was cancelled.
+// was cancelled. The two rows with sessions are this module's: they set
+// the sessions' activity apart from the transfer's last block.
 func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 	t.Parallel()
 	const query = 8
@@ -1181,8 +1191,9 @@ func TestManagerBDXCancelOfRemovedConsentsParity(t *testing.T) {
 
 // TestManagerRemovedConsentDisarmsParity ports "stops the fast
 // resubscription of a node whose update underway is cancelled by removing
-// its consent" (OtaTest.ts:6466 at effbe2151; removeConsent :1718): the
-// node's reboot arming is lifted, so its return deadline gives nothing up.
+// its consent" (OtaTest.ts:6466 at effbe2151): the node's reboot arming is
+// lifted (rebootResubscribeArmer, SoftwareUpdateManager.ts:1707), so its
+// return deadline gives nothing up.
 func TestManagerRemovedConsentDisarmsParity(t *testing.T) {
 	t.Parallel()
 	t.Run("stops the fast resubscription of a node whose update underway is cancelled by removing its consent", func(t *testing.T) {
@@ -1439,7 +1450,9 @@ func TestManagerProductCheckQueuesParity(t *testing.T) {
 		queued    []uint32
 		available int
 	}{
-		// SUM:1619-1621: "a later update check queues its update"
+		// The consent was stored without an entry (otaEndpoint undefined,
+		// SoftwareUpdateManager.ts:1618-1623 at effbe2151); the check adds it
+		// (#queueUpdate, SoftwareUpdateManager.ts:927-930).
 		{name: "queues a consent given while the node was not applicable, also for another version", consent: 1, unqueued: true, queued: []uint32{1}, available: 1},
 		{name: "queues a lower consent and asks for the version found", consent: 1, queued: []uint32{1}, available: 1},
 		{name: "queues a higher consent without asking", consent: 3, queued: []uint32{3}},

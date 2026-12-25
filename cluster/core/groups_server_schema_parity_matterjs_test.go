@@ -10,11 +10,10 @@
 //
 // matter.js compares GroupsServer.schema with the base Groups.schema and
 // invokes AddGroup on endpoint 1 of a MockServerNode (interaction.invoke).
-// The base schema is the generated definition (cluster/spec/groups, whose
-// AddGroupRequest decoder keeps both constraints); the server's schema is
-// the request decoding the node's invoke path applies
-// (bridge/fields_reader_groups.go, which accepts any uint16 and any name).
-// The port asserts the base decoder's refusal and invokes AddGroup over
+// Here one generated definition (cluster/spec/groups) stands for both: it
+// keeps the text of the base's constraints and marks the relaxation beside
+// them (spec.Field.Relaxed), so its AddGroupRequest decoder admits any
+// uint16 and any name. The port asserts that, and invokes AddGroup over
 // the wire of a fabrictest pair on the endpoint of a bridged OnOffLight.
 package core_test
 
@@ -82,8 +81,9 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	if !res.HasFields || res.Command != groupsdef.CmdAddGroupResponse {
 		t.Fatalf("AddGroup result %+v, want an AddGroupResponse", res)
 	}
-	// The response's GroupId is relaxed too (GroupsServer.ts:41), so it is
-	// read without the generated decoder's "min 1".
+	// The response's GroupId is relaxed too (addGroupResponse,
+	// GroupsServer.ts:43), so it is read without the generated decoder's
+	// "min 1".
 	var st contract.Status
 	if err := spec.DecodeFields(res.Fields, "AddGroupResponse",
 		spec.Bind(0, "Status", true, &st, spec.DecodeUint[contract.Status](8)),
@@ -94,14 +94,14 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	return st, respGroupID
 }
 
-// TestGroupsServerSchemaRelaxation ports the three cases of "GroupsServer
+// TestGroupsServerSchemaRelaxation ports the four cases of "GroupsServer
 // schema relaxation".
 func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Parallel()
 
-	// GroupsServerSchemaTest.ts:65-77 — the base AddGroup keeps GroupId min 1 and GroupName max 16;
-	// the server's request path does not (the two cases below). The
-	// definition is the server's: it keeps the base's constraints verbatim
+	// GroupsServerSchemaTest.ts:65-74 — the base AddGroup keeps GroupId min 1 and
+	// GroupName max 16; the server's request path does not (the cases below).
+	// The definition is the server's: it keeps the base's constraints verbatim
 	// and carries the relaxation beside them (spec.Field.Relaxed, written
 	// from script/clustergen's relaxation table), so its decoder admits
 	// both.
@@ -132,8 +132,8 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// GroupsServerSchemaTest.ts:90-95 at effbe2151 (#4995): the bound counts UTF-8 bytes, so nine
-	// "é" — nine characters — are over it.
+	// GroupsServerSchemaTest.ts:90-95 at effbe2151 (matter.js #4995): the bound
+	// counts UTF-8 bytes, so nine "é" — nine characters — are over it.
 	t.Run("refuses a GroupName of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		t.Parallel()
 		status, _ := invokeAddGroup(t, 1, strings.Repeat("é", 9))
@@ -142,7 +142,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// GroupsServerSchemaTest.ts:97-102 at effbe2151
+	// GroupsServerSchemaTest.ts:97-106 at effbe2151
 	t.Run("accepts an out-of-range GroupId and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 0, "grp")

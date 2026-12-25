@@ -4,7 +4,8 @@
 package btp
 
 // A port of matter.js packages/protocol/test/codec/BtpCodecTest.ts at
-// effbe2151: every vector and every refusal, with matter.js's messages.
+// effbe2151: every vector and every refusal, the refusals with this
+// module's own messages ("No valid version provided." is matter.js's too).
 
 import (
 	"bytes"
@@ -175,7 +176,8 @@ func TestBtpCodecErrors(t *testing.T) {
 	}
 }
 
-// The refusals of BtpCodec.ts:157-167 the matter.js test does not reach.
+// The refusals of encodeBtpPacketPayload, BtpCodec.ts:154-165, the matter.js
+// test does not reach.
 func TestBtpCodecFlagConsistency(t *testing.T) {
 	_, err := EncodePacket(Packet{Header: Header{IsBeginningSegment: true, IsContinuingSegment: true}, Payload: Payload{MessageLength: u16(1), SegmentPayload: []byte{1}}})
 	wantProtocolError(t, err, "a segment both beginning and continuing")

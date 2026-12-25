@@ -25,7 +25,8 @@ import (
 )
 
 // emFailingPeer is failingPeer (ExchangeManagerTest.ts:110-155): a fabric
-// session whose every send fails, created a second before the exchange.
+// session whose every send fails; here it is a second older than the
+// exchange.
 func emFailingPeer(t *testing.T, suppress bool) (*Manager, *Session, *lossRecorder, *fakeClock) {
 	t.Helper()
 	rec := &lossRecorder{}

@@ -23,8 +23,8 @@ const searchBound = 10 * time.Second
 
 // TestPairSearchTimeoutEndsASilentSearch (go-fabric#666): a code no
 // device answers is ErrNoDevice once PairOptions.SearchTimeout has passed
-// on the controller's clock — though ctx carries a deadline, which alone
-// would have left the search unbounded but for ctx.
+// on the controller's clock, also when ctx carries a later deadline:
+// without the option such a ctx alone bounds the search.
 func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)
@@ -50,7 +50,7 @@ func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 // TestPairSearchTimeoutBoundsTheSearchOnly (go-fabric#666): a device found
 // within PairOptions.SearchTimeout is commissioned though the commissioning
 // lasts longer than the bound — matter.js's discovery timeout no longer
-// stops the device that won PASE (ParallelPaseDiscovery.ts:167-171,
+// stops the device that won PASE (ParallelPaseDiscovery.ts:167-172,
 // :208-209 at effbe2151). SearchTimeout and CommissionTimeout compose: the
 // commissioning's own bound, longer than the search's, is not reached.
 func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {

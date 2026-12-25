@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
-// The CameraAvStreamManagement rules no chip case reaches, each against
+// CameraAvStreamManagement rules beside avstream_chip_test.go, each against
 // the function of CameraAVStreamManagementCluster.cpp it holds.
 package camera_test
 

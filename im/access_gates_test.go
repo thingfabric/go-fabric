@@ -30,9 +30,9 @@ import (
 //     fabric);
 //   - over CASE on fabric 1 a fabric-scoped command runs, after the ACL.
 //
-// Mutation pairs: `g.hasACL && !g.pase` → `||` fails the first case (the
-// ACL is consulted on fabric 0 and refuses); the fabric check's `&&` →
-// `||` fails the first and the third.
+// What each case catches: without wildcardTarget's `!g.pase` the first
+// runs nowhere (the access check refuses a subject without a fabric); with the fabric check's `&&` turned to
+// `||` the first and the third fail.
 func TestWildcardInvokeTargetGates(t *testing.T) {
 	t.Parallel()
 	const (

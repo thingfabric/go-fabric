@@ -433,8 +433,8 @@ func TestSurfaceReportComplete(t *testing.T) {
 	}
 }
 
-// TestSurfaceNumberOnceAssembled: the report states the endpoint number
-// once the device has one, and is a copy.
+// TestSurfaceNumberOnceAssembled: the report states no endpoint number
+// before the device has one, and is a copy.
 func TestSurfaceNumberOnceAssembled(t *testing.T) {
 	d, err := New(context.Background(), OnOffLightType(), testOptions("light"))
 	if err != nil {

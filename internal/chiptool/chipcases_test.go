@@ -132,7 +132,7 @@ func loadChipCases(ctx context.Context, h *harness) (map[string][]chipCase, erro
 	if err != nil {
 		return nil, err
 	}
-	// An image without the WebRTC controller (an earlier image) has no
+	// An image without the WebRTC controller has no
 	// WebRTC descriptor: its cases stay as they are.
 	webrtc, err := h.exec(ctx, "sh", "-c", "if [ -e "+webrtcDescriptor+" ]; then cat "+webrtcDescriptor+"; fi")
 	if err != nil {
@@ -230,7 +230,7 @@ func parseChipCases(raw []byte) (map[string][]chipCase, error) {
 // lowest number of the descriptor's run<N> names, which is run1 where the
 // case has one. A case CHIP's CI runs only in later runs keeps the first of
 // those (TC_SWTCH.py at chip 6170af84 names test_TC_SWTCH_2_3 and _2_4 in
-// run2 and run3 only, :40-63, and keeping run1 alone dropped both). The
+// run2 and run3 only, :40-63; keeping run1 alone would drop both). The
 // numbers are read from the names, not from the members' order in the
 // descriptor.
 func firstRun(members []descriptorNode) (descriptorNode, bool) {
@@ -259,7 +259,7 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 // (UnchosenRuns). The generator writes every run of a case from one test
 // method's properties and changes only name, app and config per run
 // (matter.js support/chip/support/generate-test-descriptor, lines
-// 393-462 at effbe2151: the properties of the method up to line 438, then a
+// 393-462 at effbe2151: the properties of the method up to line 440, then a
 // member per run), so the runs share the case's subpath, PICS and steps; the
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping
@@ -352,8 +352,7 @@ func descriptorArgs(v any) []string {
 // test_env.yaml entries, those of Joint Fabric and Push AV among them), and where the harness image carries
 // them. The Joint Fabric apps, the Push AV server, all-devices-app and the
 // fabric-synchronization apps are in go-fabric's own image
-// (internal/chiptool/image), not in matter.js's; the last two groups from the
-// first image built after 2026-12-22 on.
+// (internal/chiptool/image), not in matter.js's.
 var harnessAppPaths = map[string]string{
 	"${PUSH_AV_SERVER}":                "/src/tools/push_av_server/src/server.py",
 	"${JF_ADMIN_APP}":                  "/bin/jfa-app",
@@ -414,8 +413,8 @@ var (
 
 // parsePython extracts counts and the verdict from a Python case's output.
 // Pass is the framework's own last word: mobly's "Final result: PASS" or a
-// "[Test] <name> PASS" line, as matter.js's python-test.ts reads it, and no
-// failed or errored test in the summary.
+// "[Test] <name> PASS" line, as matter.js's PythonTestOutcome reads it
+// (chip-test-common.ts), and no failed or errored test in the summary.
 func parsePython(out string) (caseCounts, bool) {
 	var c caseCounts
 	for _, line := range strings.Split(out, "\n") {
@@ -439,7 +438,8 @@ func parsePython(out string) (caseCounts, bool) {
 	return c, errs == 0 && failed == 0 && passed
 }
 
-// rePyTestPass is the new-format verdict matter.js's python-test.ts accepts.
+// rePyTestPass is the new-format verdict matter.js's PythonTestOutcome
+// accepts (chip-test-common.ts).
 var rePyTestPass = regexp.MustCompile(`(?m)\[Test\]\s+\S+\s+PASS\s*$`)
 
 // --- the golden counts ------------------------------------------------------
@@ -624,8 +624,8 @@ func onlyKnownProblems(t *testing.T, out string, known knownProblems) bool {
 // and otherwise falls back to the working directory itself, which holds no
 // PAA, and fails every commissioning with "Failed Device Attestation". The
 // harness's working directories are host paths under the module root
-// (launchHarness), so a checkout two levels deeper than the usual one — an
-// agent worktree under .claude/worktrees/ — puts / out of reach. Naming
+// (launchHarness), so a checkout two levels deeper than the usual one
+// puts / out of reach. Naming
 // the store the walk finds from a shallower checkout keeps the run
 // independent of where the module lives.
 const chipPAATrustStore = "/credentials/development/paa-root-certs"
@@ -711,7 +711,8 @@ func commissionedSnapshot(ctx context.Context, t *testing.T, h *harness, bin str
 // provisionWiFiNetwork gives the commissioned --wifi-sim daemon the Wi-Fi
 // network the CNET cases expect: a TH commissioning over BLE-Wi-Fi
 // configures and connects it during commissioning (the cases' usage,
-// TC_CNET_4_1.py:37-40), the snapshot's controller commissioned over IP,
+// --commissioning-method ble-wifi and --wifi-ssid, TC_CNET_4_1.py:31-38), the
+// snapshot's controller commissioned over IP,
 // where chip configures no network (src/controller/AutoCommissioner.cpp:
 // 791-807 at 043d5633: network setup only over BLE, NFC, Wi-Fi PAF or a
 // proxy). So the same steps follow on CASE: ArmFailSafe,
@@ -803,14 +804,14 @@ func copyTree(src, dst string) error {
 	})
 }
 
-// scriptArgs adapts a case's descriptor arguments to the reference daemon,
-// the way matter.js's python-test.ts createCommand does: the arguments are
-// kept, except that the onboarding payloads the descriptor names for CHIP's
-// app (--qr-code, --manual-code, --discriminator, --passcode) are replaced by
-// the daemon's, and what the runner sets itself is dropped (storage, trace
-// files, the app pipe, the PICS, the endpoint). --commissioning-method is
-// dropped too: the case starts from a commissioned snapshot unless it is
-// declared uncommissioned.
+// scriptArgs adapts a case's descriptor arguments to the reference daemon.
+// As matter.js's createCommand (python-test.ts) it keeps the arguments and
+// replaces the values of --qr-code and --manual-code, which the descriptor
+// names for CHIP's app, by the daemon's. Beyond it, --discriminator and
+// --passcode are replaced too, and what the runner sets itself is dropped
+// (storage, trace files, the app pipe, the PICS, the endpoint).
+// --commissioning-method is dropped as well: the case starts from a
+// commissioned snapshot unless it is declared uncommissioned.
 func scriptArgs(in []string, dut pairingInfo) []string {
 	var out []string
 	for i := 0; i < len(in); i++ {

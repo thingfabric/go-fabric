@@ -46,7 +46,7 @@ func TestParityMatterJS_DimensionServer(t *testing.T) {
 
 // TestParityMatterJS_DimensionSnapshot pins the snapshot facts the server
 // rests on: revision, the timed commands, CurrentState's quality Q, the
-// Position constraint, and ClosurePanel mandating the cluster.
+// Position constraint, and ClosurePanel offering the cluster.
 func TestParityMatterJS_DimensionSnapshot(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, cd.Definition)

@@ -300,12 +300,9 @@ func TestEventReport_Marshal_DataIB(t *testing.T) {
 }
 
 // TestEventReport_Marshal_DataIB_MatterJsParity locks the wire-byte
-// layout of EventDataIB against matter.js's
-// `packages/types/src/protocol/types/TlvEventData.ts` so we cannot
-// silently revert to the previous incorrect layout (Data at context tag 5)
-// that broke chip-tool with `CHIP Error 0x26: Wrong TLV type`.
-//
-// The pinned mapping per matter.js (Matter Core Spec §10.6.9, table 80):
+// layout of EventDataIB against matter.js's TlvEventData
+// (packages/types/src/protocol/types/TlvEventData.ts:17-27 at effbe2151;
+// Matter Core Spec §10.6.9):
 //
 //	tag 0  Path                       (List)
 //	tag 1  EventNumber                (uint64)
@@ -321,7 +318,8 @@ func TestEventReport_Marshal_DataIB(t *testing.T) {
 // Specifically:
 //   - tag 7 carries the data — never 5 (DeltaEpoch).
 //   - EventNumber and EpochTimestamp go out at the smallest fitting
-//     width, as matter.js TlvEventData.ts:20,22 (TlvUInt64) does; chip
+//     width, as matter.js's eventNumber and epochTimestamp do
+//     (TlvEventData.ts:20, TlvEventData.ts:22, both a TlvUInt64); chip
 //     reads both with TLVReader::Get(uint64_t&), which takes any width.
 func TestEventReport_Marshal_DataIB_MatterJsParity(t *testing.T) {
 	t.Parallel()
@@ -409,19 +407,24 @@ func TestEventReport_Marshal_DataIB_MatterJsParity(t *testing.T) {
 	}
 
 	// No tag should ever land in the forbidden slot 5
-	// (DeltaEpochTimestamp) — the pre-fix code wrote Data there.
+	// (DeltaEpochTimestamp): Data belongs at tag 7.
 	for _, f := range got {
 		if f.Tag == tagEventDataDeltaEpochTimestamp {
-			t.Errorf("EventDataIB unexpectedly carries tag 5 (DeltaEpochTimestamp); pre-2026-05-11 layout regressed")
+			t.Errorf("EventDataIB unexpectedly carries tag 5 (DeltaEpochTimestamp); Data belongs at tag 7")
 		}
 	}
 }
 
 // TestEventReport_Marshal_DataIB_NullPayload_OmitsData verifies the
-// Data field at tag 7 is skipped entirely when the payload is nil/null.
-// matter.js declares `data` as TlvOptionalField and never emits an
-// explicit `null` placeholder; mirroring that keeps the wire compact and
-// avoids the controller having to ignore a meaningless null.
+// Data field at tag 7 is left out for a report that carries no payload
+// value, and no null stands in its place; the field is optional in
+// matter.js (`data: TlvOptionalField` in
+// packages/types/src/protocol/types/TlvEventData.ts:26). matter.js itself
+// always writes it
+// (packages/protocol/src/interaction/AttributeDataEncoder.ts:141
+// `data: tlv.encodeTlv`): an event without fields goes out with an empty
+// structure, and so does this module's ShutDown, whose payload is an empty
+// struct.
 func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 	t.Parallel()
 	rep := EventReport{
@@ -445,7 +448,7 @@ func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 		return nil
 	})
 	if called {
-		t.Errorf("expected EventDataWriter NOT to be invoked for nil payload; matter.js omits the optional Data field")
+		t.Errorf("expected EventDataWriter NOT to be invoked for nil payload; the optional Data field is left out")
 	}
 	if err := enc.EndContainer(); err != nil {
 		t.Fatalf("EndContainer: %v", err)
@@ -495,7 +498,7 @@ func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 	}
 }
 
-// ---- EventReport.marshal: IsUrgent stripped from EventDataIB path (Fix G) ----
+// ---- EventReport.marshal: IsUrgent stripped from EventDataIB path ----
 
 // TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath mirrors matter.js
 // packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at effbe2151
@@ -598,7 +601,7 @@ func decodeReportDataTags(t *testing.T, wire []byte) map[uint8]bool {
 		}
 		// Record context tags at top-level BEFORE incrementing depth for containers.
 		if depth == 1 && el.Tag.Kind == tlv.TagKindContext {
-			found[uint8(el.Tag.Number)] = true //nolint:gosec // context tag number is 0..7 in spec-conforming TLV
+			found[uint8(el.Tag.Number)] = true //nolint:gosec // a context tag number is one byte
 		}
 		if el.IsContainer {
 			depth++
@@ -659,9 +662,10 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 // ---- buildEventReports ----
 
 // TestBuildEventReports_EmptyPaths verifies that an empty path slice
-// produces nil output — no allocation, no panic.
-// Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts
-// (EventReadResponse.process early-return when eventRequests is empty).
+// produces nil output. matter.js answers a request with neither attribute
+// nor event paths before it reads anything
+// (packages/node/src/node/server/InteractionServer.ts:357-364 at effbe2151,
+// `eventRequests === undefined`).
 func TestBuildEventReports_EmptyPaths(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()

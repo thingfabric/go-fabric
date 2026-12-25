@@ -17,11 +17,10 @@ import (
 // TCP pair itself and binds again while the UDP socket's port is taken
 // for TCP — matter.js's port assignment, which New applies only to a port
 // it chose (controller/tcp.go bindTransports). A socket the site bound
-// left the TCP twin of its ephemeral port to chance: a TCP socket
-// elsewhere in the machine holding the same number failed New with
-// EADDRINUSE (controller/camera TestServiceOnTheFabric,
-// service_fabrictest_test.go:77, in CI). The site still answers for the
-// controller's operational record at the port New bound.
+// would leave the TCP twin of its ephemeral port to chance: with a TCP
+// socket elsewhere in the machine on the same number New fails with
+// EADDRINUSE. The site still answers for the controller's operational
+// record at the port New bound.
 func TestControllerConfigOnLoopbackLeavesThePortToNew(t *testing.T) {
 	t.Parallel()
 	site := NewSite(t, Options{Loopback: true})

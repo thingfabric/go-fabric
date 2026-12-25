@@ -4,7 +4,7 @@
 // White-box tests for two dormant-capability wirings:
 //
 //   - endpoint.Endpoint.SetReachable: a device-availability flip fires the
-//     §9.13.6 BridgedDeviceBasicInformation ReachableChanged event from the
+//     §9.13.7.2 BridgedDeviceBasicInformation ReachableChanged event from the
 //     endpoint's long-lived server and marks the Reachable attribute.
 //   - Bridge.ForgetSigma1Replied wired through PerExchangeCaseProvider's
 //     evict hook: the TTL reaper cleans up aborted CASE handshakes so the
@@ -77,7 +77,7 @@ func newAssembledDeviceBridge(t *testing.T) (*Bridge, *endpointpkg.Endpoint) {
 }
 
 // TestSetReachable_FiresReachableChanged verifies that a device going
-// unreachable fires the §9.13.6 ReachableChanged event from the bridged
+// unreachable fires the §9.13.7.2 ReachableChanged event from the bridged
 // endpoint's BridgedDeviceBasicInformation server with
 // ReachableNewValue=false at priority info, and that setting the value it
 // already holds fires nothing. Mirrors matter.js
@@ -147,9 +147,8 @@ func (s *reachAttrReporterSpy) report(_ context.Context, _ *subscription.Subscri
 // addition to firing the ReachableChanged event, a reachability flip
 // marks the BridgedDeviceBasicInformation.Reachable ATTRIBUTE (cluster
 // 0x0039, attribute 0x0011) dirty on every subscription covering it —
-// so an attribute-only subscriber (e.g. Google Home, which polls the
-// attribute rather than tracking the event) sees the new value on the
-// next engine tick instead of only on re-subscribe. Mirrors matter.js's
+// so a subscriber to the attribute alone sees the new value on the next
+// engine tick instead of only on re-subscribe. Mirrors matter.js's
 // reactive `reachable` state, where a plain assignment on the
 // BridgedDeviceBasicInformationServer dirties the attribute the same way
 // an explicit write would.

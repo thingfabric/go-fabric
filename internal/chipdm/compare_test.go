@@ -68,8 +68,9 @@ func TestCompareSeededDifferences(t *testing.T) {
 				}
 			}
 		}, `OnOffLight.OnOff (server) conformance: chip "m", ours "o"`},
-		// A derived cluster: CHIP states RvcRunMode's SupportedModes only in
-		// Mode Base, so the difference proves the base chain is resolved.
+		// A derived cluster: CHIP states the constraint and the quality of
+		// RvcRunMode's SupportedModes only in Mode Base, so the difference
+		// proves the base chain is resolved.
 		{"derived cluster", func(m *Model) {
 			attr(m, "RvcRunMode", "SupportedModes").Constraint = "1 to 255"
 		}, `RvcRunMode.SupportedModes constraint: chip "2to255", ours "1to255"`},

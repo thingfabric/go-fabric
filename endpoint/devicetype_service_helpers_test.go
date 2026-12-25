@@ -38,7 +38,7 @@ const (
 
 // nodeTree is a fake node whose root serves what RootNode mandates, so it
 // conforms as matter.js's MockServerNode root does (createNode,
-// validation-helpers.ts:71-77).
+// validation-helpers.ts:71-73).
 func nodeTree() (*fakeTree, *fakeEP) {
 	f, root := standardTree()
 	root.server(clDescriptor).server(clAccessControl, "AUX").server(clBasicInfo).server(clGeneralComm).
@@ -61,7 +61,7 @@ func tempSensor(f *fakeTree, parent *fakeEP, name string) *fakeEP {
 }
 
 // fridgeOf is a Refrigerator with cabinets TemperatureControlledCabinets
-// (validation-helpers.ts:191-213 addRefrigerator).
+// (validation-helpers.ts:191-206 addRefrigerator).
 func fridgeOf(f *fakeTree, parent *fakeEP, name string, n int) (fridge *fakeEP, cabinets []*fakeEP) {
 	fridge = f.add(name, parent, dtRefrigerator).server(clDescriptor)
 	cabinets = make([]*fakeEP, 0, n)
@@ -71,7 +71,7 @@ func fridgeOf(f *fakeTree, parent *fakeEP, name string, n int) (fridge *fakeEP, 
 	return fridge, cabinets
 }
 
-// cabinetOf is a TemperatureControlledCabinet (validation-helpers.ts:215-228
+// cabinetOf is a TemperatureControlledCabinet (validation-helpers.ts:215-225
 // CabinetDevice, addCabinet).
 func cabinetOf(f *fakeTree, parent *fakeEP, name string) *fakeEP {
 	return f.add(name, parent, dtCabinet).server(clDescriptor).server(clTempControl, "TN")

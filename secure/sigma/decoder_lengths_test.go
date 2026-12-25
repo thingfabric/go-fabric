@@ -179,8 +179,8 @@ func TestSigma1RefusesMalformedSessionParameters(t *testing.T) {
 // non-container element or an array refuses the message, as matter.js
 // refuses an element of another type at a structure field
 // (packages/types/src/tlv/TlvObject.ts:206-207 at effbe2151) — and the
-// session-id member must be an unsigned integer that fits 16 bits; a wider
-// encoding of a fitting value is taken.
+// session-id member must be an unsigned integer that fits 16 bits; a
+// one-byte encoding of a fitting value is taken.
 func TestSigmaMessagesRefuseMalformedSessionMembers(t *testing.T) {
 	t.Parallel()
 	type member func(e *tlv.Encoder, tag uint8)
@@ -245,7 +245,7 @@ func TestSigmaMessagesRefuseMalformedSessionMembers(t *testing.T) {
 			t.Fatalf("%s: well-formed message refused: %v", m.name, err)
 		}
 		if err := m.decode(with(m.idTag, wideID)); err != nil {
-			t.Errorf("%s: an 8-byte session id holding 7 refused: %v", m.name, err)
+			t.Errorf("%s: a one-byte session id holding 7 refused: %v", m.name, err)
 		}
 		for what, b := range map[string][]byte{
 			"session parameters as an integer": with(m.paramTag, uintParams),

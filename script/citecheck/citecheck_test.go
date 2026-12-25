@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The ratchet tests in this file check the COMMITTED drift.json and
-// summary.md: that they parse, agree with each other, and that the number of
-// drifted citations sits exactly on its ratchet. Like the reachability
-// inventory's tests they do not re-run the check — that needs the matter.js
-// clone; `make cite-check` and the cite-check CI job regenerate the
+// The ratchet tests in this file check the COMMITTED artefacts, drift.json,
+// summary.md and the other files with a ratchet below: that they parse, agree
+// with each other, and that each count sits exactly on its ratchet. Like the
+// reachability inventory's tests they do not re-run the check — that needs the
+// matter.js clone; `make cite-check` and the cite-check CI job regenerate the
 // artefacts and fail when they moved. The other tests run the collector and
-// the checker against testdata/sample.go.txt and an in-memory tree.
+// the checker against testdata/sample.go.txt and an in-memory tree, or
+// against modules and git repositories they write to a temporary directory.
 package main
 
 import (
@@ -31,7 +32,7 @@ import (
 // It is an exact ratchet, checked in both directions on purpose, as
 // reachabilityUnreachedRatchet is: growth has to be justified in the commit
 // that raises it, and a drop has to be locked in by lowering it.
-const citecheckDriftRatchet = 124
+const citecheckDriftRatchet = 122
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -609,10 +610,10 @@ func TestCitecheckRegistersOnRatchet(t *testing.T) {
 }
 
 // TestCitecheckRegisters runs the tool over a module with one register:
-// a citation that resolves leaves no row, one beyond the file's end and
-// one of a file the tree lacks are rows of registers.json — in a
-// paragraph that wraps, a table row, a list item and a fenced block —
-// and none of them is a hard error of the run or a citation of summary.md.
+// a citation that resolves leaves no row, in a paragraph that wraps too;
+// one beyond the file's end (a table row, a fenced block) and one of a file
+// the tree lacks (a list item) are rows of registers.json; and none of them
+// is a hard error of the run or a citation of summary.md.
 func TestCitecheckRegisters(t *testing.T) {
 	// Spelt in pieces, as in TestCitecheckSecondTree.
 	const ts = ".t" + "s"
@@ -846,7 +847,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // the commit, a drop lowers the ratchet in the same commit.
 const (
 	citecheckChipHardRatchet  = 18
-	citecheckChipDriftRatchet = 107
+	citecheckChipDriftRatchet = 103
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -880,10 +881,6 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // or the file or the lines do not exist (bare.json, counted per Go file).
 // Exact in both directions, as citecheckDriftRatchet: a new one names its
 // file.
-//
-// 5080 at the first measurement: 4955 without a file, 30 with an unknown or
-// ambiguous one, 95 beyond its end. 5090 after -moves: parts read at the
-// harness commit for the first time. 0 after the last were given their file.
 const citecheckBareRatchet = 0
 
 func TestCitecheckBareOnRatchet(t *testing.T) {

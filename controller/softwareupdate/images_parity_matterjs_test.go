@@ -17,7 +17,7 @@ import (
 )
 
 // The image-store cases of matter.js's DclOtaUpdateServiceTest
-// (packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts at 862ad75f) that
+// (packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts at effbe2151) that
 // the Images store has a counterpart for: the stored images
 // checkForUpdate surfaces by isProduction, find, delete by filename, and
 // the versions and modes it keeps side by side. An image matter.js
@@ -153,7 +153,9 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// DclOtaUpdateServiceTest.ts:1036-1118 at effbe2151
+	// DclOtaUpdateServiceTest.ts:1036-1118 at effbe2151, without its local
+	// image and the queries over all modes and by isProduction
+	// (DclOtaUpdateServiceTest.ts:1082-1117).
 	t.Run("filters by mode using new mode parameter", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -219,8 +221,12 @@ func TestImagesFindDeleteParity(t *testing.T) {
 // TestImagesStoreValidatesFileParity: Store verifies the whole file
 // before it keeps it — a truncated image, or one whose payload does not
 // match the header's digest, is refused with ErrOTA and not listed.
-// Mirrors matter.js DclOtaUpdateService.ts:594-595 (#verifyUpdate after
-// the write, :409-445) with OtaImageReader.ts:65-110, :246-278.
+// matter.js's store checks the file too, after the write (#verifyUpdate,
+// DclOtaUpdateService.ts:595 at effbe2151), and refuses the truncated one by
+// its size (readPayloadSize, OtaImageReader.ts:257-260 at effbe2151). The
+// header's digest it leaves to the later use of the image
+// (calculateFullChecksum, OtaImageReader.ts:246-249 at effbe2151); Store
+// checks it at once (BD-Matter-OtaImageDigestAtStore).
 func TestImagesStoreValidatesFileParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

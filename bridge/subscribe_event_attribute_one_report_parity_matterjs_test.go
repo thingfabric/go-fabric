@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2022-2025 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -9,8 +9,10 @@ package bridge
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // in one pass and calls #sendUpdateMessage once) and :898-925, :964-974
 // (#iterateDataUpdate yields the attributes, then the events, into one
-// DataReport). matter.js has no test for it at that commit; this one is
-// the module's own.
+// DataReport). This test is the module's own; at that commit matter.js reads
+// both from one report in "resends attribute and event data of an update that
+// failed on its own session (characterization)"
+// (failed.events, ServerSubscriptionTest.ts:1801-1825).
 
 import (
 	"context"
@@ -108,8 +110,9 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: sessionID,
 			MinIntervalFloor: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{attrPath},
-			// One wildcard path with the subscriber's isUrgent flag, as Apple's
-			// MTRDevice subscribes.
+			// One wildcard path with the subscriber's isUrgent flag, as
+			// connectedhomeip's MTRDevice subscribes (mIsUrgentEvent,
+			// MTRDevice_Concrete.mm:3503 at 043d5633).
 			EventPaths: []im.ConcreteEventPath{{IsUrgent: true}},
 		})
 		if err != nil {

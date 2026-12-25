@@ -578,15 +578,15 @@ func newECDHKey(t *testing.T) ([]byte, error) {
 }
 
 // =============================================================================
-// UnmarshalSigma1 — Apple wire stub
+// UnmarshalSigma1 — wire stub with a one-byte session id
 // =============================================================================
 
-// TestUnmarshalAppleSigma1Stub feeds a synthetic packet shaped like the first
-// 32 bytes of an Apple iPhone Sigma1 capture to confirm that UnmarshalSigma1
-// parses the real Apple wire layout without error and recovers the expected
-// field sizes.
+// TestUnmarshalAppleSigma1Stub feeds a hand-built Sigma1 of the four
+// mandatory members, the session id in one byte, to confirm that
+// UnmarshalSigma1 parses it without error. The layout is said to be that
+// of an Apple iPhone's Sigma1 (unverified).
 func TestUnmarshalAppleSigma1Stub(t *testing.T) {
-	// Apple's Sigma1 starts with: 15 30 01 20 <32 random bytes> 24 02 ...
+	// The Sigma1 starts with: 15 30 01 20 <32 random bytes> 24 02 ...
 	// Full Random + minimal subsequent fields:
 	full, _ := hex.DecodeString(
 		"15" + // anonymous struct
@@ -618,7 +618,7 @@ func TestUnmarshalAppleSigma1Stub(t *testing.T) {
 // TestUnmarshalSigma1_MandatoryFieldsMissing pins tags 1-3 as mandatory:
 // a Sigma1 without initiatorRandom, initiatorSessionId or destinationId is
 // a decode error (ErrSessionState), which the responder answers with
-// InvalidParam. Mirrors matter.js CaseMessages.ts:29-32 (TlvField 1-3) and
+// InvalidParam. Mirrors matter.js CaseMessages.ts:29-37 (TlvField 1-3) and
 // CaseServer.ts:90-97.
 func TestUnmarshalSigma1_MandatoryFieldsMissing(t *testing.T) {
 	t.Parallel()

@@ -16,13 +16,14 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/CameraVideoAllocateTest.ts:191-611 at
-// 0bd06f2: the video allocate ladder against a fake camera with the fixed
-// stream profiles a tested camera showed.
+// packages/ws-controller/test/CameraVideoAllocateTest.ts:196-611 at
+// 0bd06f2, "VideoStreamAllocate against a camera with fixed stream profiles":
+// the video allocate ladder against a fake camera with the fixed stream
+// profiles a tested camera showed.
 
 const vaH264 = csdef.VideoCodecH264
 
-// vaFixedState is FIXED_PROFILE_STATE (CameraVideoAllocateTest.ts:30-40,
+// vaFixedState is FIXED_PROFILE_STATE (CameraVideoAllocateTest.ts:22-31,
 // matterjs-server at 0bd06f2).
 func vaFixedState() *cameraState {
 	return fixtureState().with(func(s *cameraState) {
@@ -41,7 +42,7 @@ type vaProfile struct {
 	minBitRate, maxBitRateBR int
 }
 
-// vaProfiles is FIXED_PROFILES (CameraVideoAllocateTest.ts:54-73,
+// vaProfiles is FIXED_PROFILES (CameraVideoAllocateTest.ts:53-72,
 // matterjs-server at 0bd06f2).
 var vaProfiles = []vaProfile{
 	{1, 30, 60, resolution{640, 480}, resolution{1280, 720}, 10000, 2000000},
@@ -150,7 +151,7 @@ func vaCommands(rs []recordedInvoke) []string {
 	return out
 }
 
-// vaResolve is resolveOn (CameraVideoAllocateTest.ts:175-195,
+// vaResolve is resolveOn (CameraVideoAllocateTest.ts:175-194,
 // matterjs-server at 0bd06f2).
 func vaResolve(state *cameraState, respond func(*recordedInvoke) (any, error), hints *videoHints, limits *selectedVideoCodecLimits) ([]recordedInvoke, *resolvedStream, error) {
 	l := vaFirefoxLimits()
@@ -177,7 +178,7 @@ func vaWantSummaries(t *testing.T, got []string, want ...string) {
 
 // TestVideoAllocateFakeCameraParityMatterjsServer checks vaCamera itself
 // against what was measured on a real camera: describe("the fake camera")
-// (CameraVideoAllocateTest.ts:198-266, matterjs-server at 0bd06f2).
+// (CameraVideoAllocateTest.ts:197-263, matterjs-server at 0bd06f2).
 func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 	base := csdef.VideoStreamAllocateRequest{
 		StreamUsage: liveView, VideoCodec: vaH264, MinFrameRate: 30, MaxFrameRate: 120,
@@ -235,7 +236,8 @@ func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 
 // TestVideoAllocateFixedProfilesParityMatterjsServer is describe("VideoStreamAllocate
 // against a camera with fixed stream profiles")
-// (CameraVideoAllocateTest.ts:197-611, matterjs-server at 0bd06f2).
+// (CameraVideoAllocateTest.ts:196-611, matterjs-server at 0bd06f2) without
+// "the fake camera", which stands above.
 func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 	h264 := &selectedVideoCodecLimits{codec: vaH264}
 	refuseAll := func(status contract.Status) func(*recordedInvoke) (any, error) {

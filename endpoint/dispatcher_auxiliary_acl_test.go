@@ -95,8 +95,8 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 // matter.js AccessControlServer.#applyFabricAcl derives
 // auxiliaryFeatureEnabled from the cluster's own feature. A host that
 // advertises AUX (mounting Groupcast turns it on) but never attaches the
-// auxiliary lister used to let a target-less Group entry reach endpoint 0;
-// it now fails closed.
+// auxiliary lister fails closed: a target-less Group entry does not reach
+// endpoint 0.
 func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 	t.Parallel()
 	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup}}

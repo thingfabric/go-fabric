@@ -44,13 +44,14 @@ import (
 // Two checks, from two sources. The mandatory server-cluster set is read
 // from the matter.js schema snapshot the module embeds (parity/schema.json,
 // requirement conformance "M"), so a regeneration moves the bar without
-// an edit here. The snapshot does not carry feature conformance, so the
-// one feature requirement a bridge of lights meets is pinned from the
-// element file itself: OnOffLight and OnOffPlugInUnit require the OnOff
-// LIGHTING feature (matter.js
-// packages/model/src/standard/elements/on-off-light.element.ts:24-25,
-// on-off-plug-in-unit.element.ts:24-25), and with it the LT attributes
-// and commands (on-off.element.ts:30-36, :41-51).
+// an edit here. The requirement list this test reads there holds no
+// features, so the one feature requirement a bridge of lights meets is
+// pinned from the element file itself: OnOffLight and OnOffPlugInUnit
+// require the OnOff LIGHTING feature (LT, matter.js
+// packages/model/src/standard/elements/on-off-light.element.ts:28-29;
+// OnOff, on-off-plug-in-unit.element.ts:28-29), and with it the LT attributes
+// (GlobalSceneControl to StartUpOnOff, on-off.element.ts:30-36) and commands
+// (OffWithEffect to OnWithTimedOff, on-off.element.ts:41-55).
 //
 // The example is what a host copies. An endpoint that advertises a device
 // type and serves less than that type mandates is the drift the onoff
@@ -179,8 +180,8 @@ func testLight(t *testing.T, name string) (*demoLight, *onoffdef.Server) {
 	return light, dev.OnOff()
 }
 
-// TestOnWithTimedOffCountsDownAndTurnsTheLightOff drives the one LT command
-// with behaviour of its own through the server the light mounts:
+// TestOnWithTimedOffCountsDownAndTurnsTheLightOff drives the LT command
+// that runs a countdown through the server the light mounts:
 // OnWithTimedOff(OnTime=3) turns the light on and, three tenths of a second
 // later, off again with OnTime back at 0 — matter.js OnOffServer.ts
 // onWithTimedOff / #timedOnTick.
@@ -277,8 +278,8 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 // TestCeilingLightOnDoesNotDeadlockItsNotifier: switching the ceiling
 // light fires the dimmer's change notification, whose subscriber — the
 // bridge's changed-path check — reads the OnOff server back. That read
-// must not wait on the command still running (it did, and every OnOff
-// command on the light hung: TC-CC-3.1, TC-CC-2.2).
+// must not wait on the command still running: the command, which waits for
+// the notifier, would never return.
 func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	t.Parallel()
 	light := newDemoCeilingLight("ceiling")
@@ -442,7 +443,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 // mandates — WaterHeaterManagement, WaterHeaterMode, Thermostat with HEAT
 // (parity/schema.json, the device type's effective requirements) — the
 // thermostat serves EnergyPreference with BALA, and the device-type
-// validator reports nothing for either endpoint. The two are held alone:
+// validator reports nothing for any of the three. They are held alone:
 // the root's system clusters are the bridge's, not the assembled
 // topology's, so the whole topology is not what this test judges.
 func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {

@@ -11,7 +11,7 @@ package bridge
 // wildcard path naming another node selects nothing (#addWildcard
 // :138-140); only a registered path counts as existent (:104-110) for
 // ServerSubscription.ts:727-731. The node's id is its id on the session's
-// fabric, UNSPECIFIED (0) without one (DataResponse.ts:57-62).
+// fabric, UNSPECIFIED (0) without one (DataResponse.ts:57-63).
 
 import (
 	"bytes"

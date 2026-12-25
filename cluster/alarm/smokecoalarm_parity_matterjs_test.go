@@ -222,8 +222,8 @@ func TestParityMatterJS_SmokeCoAlarmDeviceType(t *testing.T) {
 }
 
 // TestParityMatterJS_SmokeCoAlarmEnumValues pins the enum values
-// against smoke-co-alarm-cluster.element.ts:75-120 (the snapshot does
-// not carry datatypes).
+// against smoke-co-alarm-cluster.element.ts:75-120 (paritytest.Cluster
+// does not read the snapshot's datatypes).
 func TestParityMatterJS_SmokeCoAlarmEnumValues(t *testing.T) {
 	t.Parallel()
 	got := []uint8{

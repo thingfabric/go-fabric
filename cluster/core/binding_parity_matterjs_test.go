@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingServerTest.ts
-// at effbe2151: the case the register lists open. The replay of stored
-// entries, the write diff, the close and the entry written while nothing
-// observes are binding:TestAttachDetachClose, binding:TestDormantThenWoken
-// and TestBindingPersist.
+// at effbe2151: the stored entry that resolves for an observer attached
+// later. The replay of stored entries, the write diff, the close and the
+// entry written while nothing observes are binding:TestAttachDetachClose,
+// binding:TestDormantThenWoken and TestBindingPersist.
 //
 // matter.js adds an OnOffLightSwitch whose BindingServer starts with a
 // stored self-binding and observes established only after its initialize
@@ -69,12 +69,12 @@ func (d dormantLog) Handle(_ context.Context, r slog.Record) error {
 func (d dormantLog) WithAttrs([]slog.Attr) slog.Handler { return d }
 func (d dormantLog) WithGroup(string) slog.Handler      { return d }
 
-// TestBindingServerParityMatterJS ports the open case of the describe
-// "BindingServer" (BindingServerTest.ts:16-206).
+// TestBindingServerParityMatterJS ports the last case of the describe
+// "BindingServer" (BindingServerTest.ts:16-213).
 func TestBindingServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// BindingServerTest.ts:191-206.
+	// BindingServerTest.ts:191-212.
 	t.Run("resolves a stored entry for a behavior that observes established after the entries registered", func(t *testing.T) {
 		t.Parallel()
 		def, ok := schema.DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch

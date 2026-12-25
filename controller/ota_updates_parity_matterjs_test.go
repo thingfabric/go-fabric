@@ -188,7 +188,7 @@ func (r *otaRig) step(t *testing.T, d time.Duration) {
 // back from its apply on a session of its own ends the controller's older
 // sessions with it (Mechanism A), and has its subscription replaced only
 // when it does not feed it within the grace that follows (Mechanism B;
-// RebootResubscribeArmer.ts:134-175 at effbe2151). matter.js counts the calls of
+// RebootResubscribeArmer.ts:134-174 at effbe2151). matter.js counts the calls of
 // handlePeerShutdown and closeForPeer; here the sessions and the
 // subscription themselves are read.
 func TestOTARebootParity(t *testing.T) {
@@ -203,8 +203,9 @@ func TestOTARebootParity(t *testing.T) {
 		if got := r.subscriptionIDs(); !slices.Equal(got, subscriptions) || !r.n.SubscriptionActive() {
 			t.Fatalf("subscriptions %v after the grace, want %v kept", got, subscriptions)
 		}
-		// The armer ends with its controller (OtaTest.ts:993-994): a node it
-		// still waits for leaves no return deadline running.
+		// The armer ends with its controller (rebootResubscribeArmer is
+		// undefined after the stop, OtaTest.ts:991-993): a node it still waits
+		// for leaves no return deadline running.
 		const delay = 7*time.Hour + 13*time.Minute // no other timer's length
 		deadline := peer.RebootReturnTimeout(delay)
 		running := func() bool {

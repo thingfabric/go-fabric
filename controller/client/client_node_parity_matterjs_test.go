@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/node/ClientNodeTest.ts at 862ad75f:
+// A port of matter.js packages/node/test/node/ClientNodeTest.ts at effbe2151:
 // the controller's client node end to end on fabrictest — discovery,
 // commissioning through the registry (its options, its refusals, the
 // image after a controller restart), commands and reports, decommission,

@@ -20,8 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// The node's own commissioning window. The ArmFailSafe guard and
-// RevokeCommissioning see it, WindowStatus reads WindowNotOpen; an
+// The node's own commissioning window. RevokeCommissioning
+// sees it, WindowStatus reads WindowNotOpen; an
 // administrator's window takes its place and is not Busy for it;
 // CommissioningComplete, RevokeCommissioning and its timer close it. matter.js:
 // packages/protocol/src/protocol/DeviceCommissioner.ts:213-259 at effbe2151

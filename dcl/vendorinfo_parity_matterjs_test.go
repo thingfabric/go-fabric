@@ -6,7 +6,11 @@ package dcl
 // Ports of matter.js packages/protocol/test/dcl/DclVendorInfoServiceTest.ts
 // and DclVendorInfoServiceSeedTest.ts at effbe2151, by meaning, on the mock
 // ledger of the client's parity tests (dclClientMockFetch) and a fake
-// clock for the periodic refresh.
+// clock for the periodic refresh. Not ported: "leaves no update timer
+// running when closed during the startup fetch"
+// (DclVendorInfoServiceTest.ts:407), "passes timeout option to DCL client"
+// (DclVendorInfoServiceTest.ts:482) and "aborts stream on malformed vendor
+// entry" (DclVendorInfoServiceSeedTest.ts:133).
 
 import (
 	"context"

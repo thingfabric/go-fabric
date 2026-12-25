@@ -112,8 +112,8 @@ func newTestPersister(st Store, interval time.Duration, clk clock.Clock) (*persi
 }
 
 // TestCacheWriteThrough: without an interval every externalSet is written
-// at once (DatasourceCache.ts:161-167); a nil value deletes its key
-// (EndpointStore.ts:86-87); the version follows
+// at once (#persistInOrder, DatasourceCache.ts:206-210); a nil value deletes
+// its key (EndpointStore.ts:86-87); the version follows
 // (DatasourceCache.ts:191-194).
 func TestCacheWriteThrough(t *testing.T) {
 	t.Parallel()
@@ -231,8 +231,8 @@ func (s *blockingStore) Save(ctx context.Context, nodeID string, ep datatype.End
 // finishes before stop returns, so the erase that follows a stop cannot be
 // overwritten by it — ClientCacheBuffer.close awaits the timer loop and
 // drains the mutex the flushes run through (ClientCacheBuffer.ts:101-108,
-// :166-180). The flush writes outside the node's lock, which is where
-// TestRegistryDecommission saw the erased node stored again.
+// :166-180). The flush writes outside the node's lock, so without the wait a
+// decommissioned node could be stored again.
 func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	t.Parallel()
 	st := &blockingStore{entered: make(chan struct{}), release: make(chan struct{})}

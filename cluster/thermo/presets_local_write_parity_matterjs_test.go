@@ -28,7 +28,12 @@
 // handle from, and stays writable", "checks the settled presets of every
 // commit that shares one transaction", "refuses a preset an observer marks
 // built-in after the thermostat issued its handle" and "validates a change
-// an observer makes after the thermostat normalized".
+// an observer makes after the thermostat normalized". Nor are "keeps a held
+// preset live while the presets are the configured ones" and "keeps a held
+// preset live after a rollback of two writes" (a reference into the state;
+// Presets() returns a copy) and "refuses to clear the stored presets and
+// keeps them" (undefined assigned to persistedPresets; SetPresets takes a
+// slice).
 package thermo_test
 
 import (
@@ -49,8 +54,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// localThermostat is PresetsLocalWriteTest.ts:22-26: the presets
-// thermostat on a node that is online.
+// localThermostat is thermostat and online, PresetsLocalWriteTest.ts:29-36:
+// the presets thermostat on a node that is online.
 type localThermostat struct {
 	site *fabrictest.Site
 	dev  *fabrictest.Device

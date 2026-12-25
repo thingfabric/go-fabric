@@ -25,7 +25,7 @@ import (
 // stand in for the BDX responder, as OtaTest replaces
 // BdxProtocol.sessionFor and disablePeerForScope (OtaTest.ts:5716-5726 at
 // effbe2151); announce for the AnnounceOTAProvider invoke, as its
-// interceptAnnouncements replaces announceOtaProvider (OtaTest.ts:3711-3728
+// interceptAnnouncements replaces announceOtaProvider (OtaTest.ts:3711-3730
 // at effbe2151).
 type testDeps struct {
 	live deps

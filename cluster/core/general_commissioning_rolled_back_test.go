@@ -21,11 +21,12 @@ import (
 )
 
 // TestGencomm_FailSafeRolledBackHook pins the session owner's hook
-// (the session closer, SetFailSafeSessionCloser, the bridge's; here one
+// (the session closer, contract.CommissioningSessions'
+// CloseFailSafeSessions, the bridge's; here one
 // that names no session): it runs wherever the fail-safe
 // expires without a CommissioningComplete — the timer, ArmFailSafe with
 // expiry 0, ExpireFailSafe — after the host's hook and without one, and not
-// when the commissioning completes or nothing was armed. matter.js runs
+// when nothing was armed. matter.js runs
 // the PASE close inside the same rollback
 // (packages/protocol/src/common/FailsafeContext.ts:275-283 at effbe2151).
 //

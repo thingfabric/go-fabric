@@ -60,8 +60,8 @@ func snapshotEnums(t *testing.T, clusterID datatype.ClusterID) map[string]map[st
 	return nil
 }
 
-// TestParityMatterJS_ModeBaseTrancheTags pins the tag constants of the six
-// derivations added with OvenMode against each derivation's ModeTag
+// TestParityMatterJS_ModeBaseTrancheTags pins the tag constants of six
+// derivations, from OvenMode on, against each derivation's ModeTag
 // datatype in the snapshot.
 func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 	t.Parallel()
@@ -134,8 +134,8 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ModeBaseTrancheDeviceTypes pins the device types the
-// new derivations serve, from the generated device type tables.
+// TestParityMatterJS_ModeBaseTrancheDeviceTypes pins the device types these
+// derivations serve, from the generated device type tables.
 func TestParityMatterJS_ModeBaseTrancheDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const refrigerator, cabinet, microwave, evse, waterHeater, dem = 0x0070, 0x0071, 0x0079, 0x050C, 0x050F, 0x050D

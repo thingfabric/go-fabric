@@ -28,8 +28,9 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// effbe2151, describe "cache fabric filter" (:349-809) and the two cases
-// of "cancelled while being established" whose updated callback fails
+// effbe2151, cases of the describes "cache fabric filter" (:349-809) and
+// "default subscription ownership" (:811-1114) and the two cases of
+// "cancelled while being established" whose updated callback fails
 // (:1276-1332): the default subscription changed at run time
 // (Node.SetDefaultSubscription, NetworkClient.#handleDefaultSubscriptionChange),
 // the cache's recorded fabric filter adopted from it
@@ -38,7 +39,7 @@ import (
 // SetDefaultSubscription; its interceptSubscribe the node's
 // client.InterceptSubscribe seam; its ClientNodeStore record the settings
 // key client.SettingCacheFabricFiltered; a nodeLabel change on the device
-// is an OnOff change of the light.
+// is an OnOff change of the light or a write of NodeLabel by the controller.
 
 // recordingStore wraps the controller's store: it can refuse the record of
 // the cache's fabric filter (refusingRecord, ClientSubscribeTest.ts:633-658)

@@ -52,6 +52,7 @@ connectedhomeip	examples/camera-app/linux/src/pushav-transport/pushav-transport.
 connectedhomeip	examples/camera-app/linux/src/webrtc-transport.cpp	2025 Project CHIP Authors
 connectedhomeip	examples/chef/common/clusters/channel/ChannelManager.cpp	2021 Project CHIP Authors
 connectedhomeip	examples/chef/common/clusters/media-playback/MediaPlaybackManager.cpp	2021 Project CHIP Authors
+connectedhomeip	examples/chip-tool/commands/clusters/ComplexArgument.h	2022 Project CHIP Authors
 connectedhomeip	examples/chip-tool/commands/clusters/CustomArgument.h	2022 Project CHIP Authors
 connectedhomeip	examples/chip-tool/commands/clusters/DataModelLogger.h	2022 Project CHIP Authors
 connectedhomeip	examples/chip-tool/commands/clusters/ModelCommand.cpp	2020 Project CHIP Authors
@@ -129,11 +130,9 @@ connectedhomeip	src/app/ReadClient.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/ReadHandler.cpp	2020 Project CHIP Authors
 connectedhomeip	src/app/TestEventTriggerDelegate.h	2022 Project CHIP Authors
 connectedhomeip	src/app/TimedHandler.cpp	2020 Project CHIP Authors
-connectedhomeip	src/app/WriteClient.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/WriteHandler.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/clusters/access-control-server/access-control-cluster.cpp	2021-2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/actions-server/ActionsCluster.cpp	2024-2026 Project CHIP Authors
-connectedhomeip	src/app/clusters/administrator-commissioning-server/AdministratorCommissioningCluster.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/air-quality-server/AirQualityCluster.cpp	2023-2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/air-quality-server/tests/TestAirQualityCluster.cpp	2026 Project CHIP Authors
@@ -205,6 +204,7 @@ connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-
 connectedhomeip	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMAttemptOwner.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp	2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/laundry-dryer-controls-server/LaundryDryerControlsCluster.cpp	2023-2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/level-control/LevelControlCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/level-control/LevelControlCluster.h	2026 Project CHIP Authors
@@ -245,11 +245,13 @@ connectedhomeip	src/app/clusters/thermostat-server/ThermostatCluster.h	2024-2026
 connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterBase.cpp	2020-2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterEvents.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterHold.cpp	2025 Project CHIP Authors
+connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterSchedules.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/ThermostatClusterSuggestions.cpp	2025 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatSuggestionsAndHold.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/tests/ThermostatTestCommon.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp	2026 Project CHIP Authors
+connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementClusterNew.cpp	2026 Project CHIP Authors
@@ -301,7 +303,6 @@ connectedhomeip	src/app/server/Server.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	none
 connectedhomeip	src/app/tests/TestCommandInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestReadInteraction.cpp	2021 Project CHIP Authors
-connectedhomeip	src/app/tests/TestTimedHandler.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestWriteInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/TestBinding.yaml	2022 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/TestCluster.yaml	2021 Project CHIP Authors
@@ -309,7 +310,9 @@ connectedhomeip	src/app/tests/suites/certification/Test_TC_AIRQUAL_2_1.yaml	2023
 connectedhomeip	src/app/tests/suites/certification/Test_TC_ALOGIN_12_1.yaml	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_APBSC_9_1.yaml	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_APPLAUNCHER_3_8.yaml	2021 Project CHIP Authors
+connectedhomeip	src/app/tests/suites/certification/Test_TC_APPLAUNCHER_3_9.yaml	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_BIND_2_1.yaml	2021 Project CHIP Authors
+connectedhomeip	src/app/tests/suites/certification/Test_TC_BR_5.yaml	2024 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_CADMIN_1_16.yaml	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_CADMIN_1_6.yaml	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/suites/certification/Test_TC_CC_6_2.yaml	2021 Project CHIP Authors
@@ -342,6 +345,7 @@ connectedhomeip	src/controller/AutoCommissioner.cpp	2021-2024 Project CHIP Autho
 connectedhomeip	src/controller/CHIPDeviceController.cpp	2020-2024 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/controller/ExamplePersistentStorage.cpp	2020-2022 Project CHIP Authors
 connectedhomeip	src/controller/SetUpCodePairer.cpp	2021 Project CHIP Authors
+connectedhomeip	src/controller/TypedCommandCallback.h	2021 Project CHIP Authors
 connectedhomeip	src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt	2023 Project CHIP Authors; 2019-2023 Google LLC
 connectedhomeip	src/controller/jcm/AutoCommissioner.cpp	2025 Project CHIP Authors
 connectedhomeip	src/controller/jcm/AutoCommissioner.h	2025 Project CHIP Authors
@@ -356,6 +360,8 @@ connectedhomeip	src/credentials/CHIPCert.cpp	2020-2022 Project CHIP Authors; 201
 connectedhomeip	src/credentials/CHIPCert.h	2020-2022 Project CHIP Authors; 2019 Google LLC; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/credentials/CHIPCertToX509.cpp	2020-2022 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/credentials/FabricTable.cpp	2021-2022 Project CHIP Authors
+connectedhomeip	src/credentials/GenerateChipX509Cert.cpp	2021-2022 Project CHIP Authors
+connectedhomeip	src/credentials/GroupDataProvider.h	2021-2022 Project CHIP Authors
 connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	2021-2022 Project CHIP Authors
 connectedhomeip	src/credentials/attestation_verifier/TestPAAStore.cpp	2023 Project CHIP Authors
 connectedhomeip	src/credentials/jcm/TrustVerification.cpp	2025 Project CHIP Authors
@@ -371,7 +377,7 @@ connectedhomeip	src/crypto/OperationalKeystore.h	2022 Project CHIP Authors
 connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	2022 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestChipCryptoPAL.cpp	2020-2023 Project CHIP Authors
 connectedhomeip	src/crypto/tests/TestPersistentStorageOpKeyStore.cpp	2022 Project CHIP Authors
-connectedhomeip	src/darwin/Framework/CHIP/zap-generated/MTRBaseClusters.h	2022 Project CHIP Authors
+connectedhomeip	src/darwin/Framework/CHIP/MTRDevice_Concrete.mm	2022-2025 Project CHIP Authors
 connectedhomeip	src/include/platform/CHIPDeviceConfig.h	2020 Project CHIP Authors; 2019-2020 Google LLC; 2018 Nest Labs, Inc
 connectedhomeip	src/include/platform/NetworkCommissioning.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/address_resolve/AddressResolve_DefaultImpl.cpp	2022 Project CHIP Authors
@@ -383,11 +389,10 @@ connectedhomeip	src/lib/core/NodeId.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/core/OTAImageHeader.cpp	2022 Project CHIP Authors
 connectedhomeip	src/lib/core/TLVReader.cpp	2020-2023 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/lib/core/TLVReader.h	2020-2023 Project CHIP Authors; 2013-2017 Nest Labs, Inc
-connectedhomeip	src/lib/core/TLVUtilities.cpp	2020 Project CHIP Authors; 2015-2017 Nest Labs, Inc
 connectedhomeip	src/lib/core/TLVWriter.cpp	2020-2021 Project CHIP Authors; 2013-2017 Nest Labs, Inc
 connectedhomeip	src/lib/dnssd/Advertiser.h	2020 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp	2020-2022 Project CHIP Authors
-connectedhomeip	src/lib/dnssd/TxtFields.cpp	2021 Project CHIP Authors
+connectedhomeip	src/lib/dnssd/TxtFields.h	2021 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/wire/QName.cpp	2020 Project CHIP Authors
 connectedhomeip	src/lib/dnssd/wire/records/Txt.h	2020 Project CHIP Authors
 connectedhomeip	src/lib/support/TestGroupData.h	2022 Project CHIP Authors
@@ -399,6 +404,7 @@ connectedhomeip	src/messaging/ExchangeContext.cpp	2020 Project CHIP Authors
 connectedhomeip	src/messaging/ExchangeMgr.cpp	2020-2021 Project CHIP Authors
 connectedhomeip	src/messaging/ReliableMessageContext.cpp	2020-2021 Project CHIP Authors
 connectedhomeip	src/messaging/ReliableMessageMgr.cpp	2020-2021 Project CHIP Authors
+connectedhomeip	src/messaging/ReliableMessageProtocolConfig.h	2020-2021 Project CHIP Authors; 2017 Nest Labs, Inc
 connectedhomeip	src/platform/Linux/BLEManagerImpl.cpp	2020-2026 Project CHIP Authors; 2018 Nest Labs, Inc
 connectedhomeip	src/platform/Linux/CHIPLinuxStorage.h	2020 Project CHIP Authors
 connectedhomeip	src/platform/Linux/CHIPLinuxStorageIni.cpp	2020 Project CHIP Authors
@@ -424,6 +430,7 @@ connectedhomeip	src/protocols/secure_channel/PASESession.cpp	2020-2026 Project C
 connectedhomeip	src/protocols/secure_channel/PairingSession.cpp	2021 Project CHIP Authors
 connectedhomeip	src/protocols/secure_channel/tests/CheckIn_Message_test_vectors.h	2023 Project CHIP Authors
 connectedhomeip	src/protocols/secure_channel/tests/TestCASESession.cpp	2021 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_ACL_2_10.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ACL_2_4.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ACS_2_1.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ACS_3_3.py	2026 Project CHIP Authors
@@ -431,21 +438,30 @@ connectedhomeip	src/python_testing/TC_AVSM_2_17.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_AVSM_2_18.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_AVSM_Snapshot_Simple.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_AVSUM_2_8.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_AccessChecker.py	none
 connectedhomeip	src/python_testing/TC_CADMIN_1_3_4.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CCTRL_2_2.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CC_2_2.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CGEN_2_11.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CGEN_2_5.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CHIME_2_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CLCTRL_4_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CLCTRL_5_1.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CNET_4_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CNET_4_10.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CNET_4_11_provisional.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CNET_4_2.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CNET_4_22.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CNET_4_23.py	2026 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_CNET_4_28.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_COMMTR_3_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_COMPRO_2_6.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DA_1_10.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DA_1_9.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DD_1_16_17.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DEM_2_6.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DEM_2_8.py	2024 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_DGGEN_2_4.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DGWIFI_2_2.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DISHM_2_1.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DLOG_2_1.py	2026 Project CHIP Authors
@@ -471,6 +487,8 @@ connectedhomeip	src/python_testing/TC_ICDB_2_5.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ICDM_2_1.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ICDM_3_2.py	2023 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_ICDM_3_4.py	2023 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_IDM_1_4.py	2023 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_IDM_3_2.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_JFADMIN_1_2.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_LVL_2_3.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_MCORE_FS_1_4.py	2024 Project CHIP Authors
@@ -508,6 +526,7 @@ connectedhomeip	src/python_testing/TC_TLSCERT_2_2.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_TLSCERT_2_8.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_TLSCERT_2_9.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_TLSCLIENT_2_1.py	2025 Project CHIP Authors
+connectedhomeip	src/python_testing/TC_TSTAT_4_2.py	2024 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_TSTAT_4_3.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_TSTAT_4_5.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_WEBRTCP_2_11.py	2025 Project CHIP Authors

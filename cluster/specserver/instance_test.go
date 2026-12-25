@@ -19,7 +19,7 @@ import (
 // testCluster exercises every resolution rule: a mandatory, an optional, a
 // feature-gated and a disallowed attribute; a mandatory and an optional
 // request, a status-only one and their responses; events of each
-// conformance; features with a choice group, a dependent and a mandatory
+// conformance; features in two choice groups, a dependent and a disallowed
 // one.
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,

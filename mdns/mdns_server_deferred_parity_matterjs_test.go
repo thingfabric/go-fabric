@@ -5,9 +5,12 @@ package mdns
 
 // The deferred answer, known-answer suppression and closing cases of the
 // describe "Goodbye" of matter.js packages/protocol/test/mdns/
-// MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3164), and the "Close" case of a
-// truncated query (MdnsServerTest.ts:3214-3237), ported by meaning on the goodbye fixture
-// (see mdns_server_goodbye_parity_matterjs_test.go).
+// MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3163), and the
+// "Close" case of a truncated query (MdnsServerTest.ts:3214-3235), ported by
+// meaning on the goodbye fixture (see mdns_server_goodbye_parity_matterjs_test.go).
+// Two deferral cases of that range have no port: "varies the delay between
+// the packets of one answer" (MdnsServerTest.ts:2762) and "sends a deferred
+// additional record alone in the answer section" (MdnsServerTest.ts:2987).
 
 import (
 	"context"
@@ -541,8 +544,8 @@ func TestMdnsServerGoodbyeRegistrationAndClose(t *testing.T) {
 }
 
 // "returns the same promise from every close, unregisters its names and
-// stops truncated queries" (MdnsServerTest.ts:3214-3237): the truncated query held for its
-// continuation is dropped by Close; nothing is answered and nothing is
+// stops truncated queries" (MdnsServerTest.ts:3214-3235): the truncated query
+// held for its continuation is dropped by Close; nothing is answered and nothing is
 // logged above debug. The same promise is JavaScript; the names are
 // BD-Matter-MdnsRelevancePreFilter.
 func TestMdnsServerCloseStopsTruncatedQueries(t *testing.T) {
@@ -566,9 +569,9 @@ func TestMdnsServerCloseStopsTruncatedQueries(t *testing.T) {
 }
 
 // "ignores a query on an interface whose details cannot be read"
-// (MdnsServerTest.ts:2534-2548): a query on an interface the responder reads no addresses
-// for is not answered. matter.js also logs a notice there; the responder
-// logs nothing (answer.go:282-285).
+// (MdnsServerTest.ts:2534-2547): a query on an interface the responder reads
+// no addresses for is not answered. matter.js also logs a notice there; the
+// responder logs nothing (answer.go:282-285).
 func TestMdnsServerGoodbyeIgnoresQueryOnUnreadableInterface(t *testing.T) {
 	t.Parallel()
 	r, w, clk := newGoodbyeFixture(t)
@@ -584,9 +587,9 @@ func TestMdnsServerGoodbyeIgnoresQueryOnUnreadableInterface(t *testing.T) {
 }
 
 // The two races of a registration against a withdrawal's goodbye
-// (MdnsServerTest.ts:2018-2054), in their sequential form: the responder builds a goodbye
-// under its mutex, so the registration comes after it; the host address
-// the wire carries last is the new service's, with its full TTL.
+// (MdnsServerTest.ts:2018-2053), in their sequential form: the responder
+// builds a goodbye under its mutex, so the registration comes after it; the
+// host address the wire carries last is the new service's, with its full TTL.
 func TestMdnsServerGoodbyeHostAddressAfterReregistration(t *testing.T) {
 	t.Parallel()
 	lastHostTTL := func(t *testing.T, ps []sentPacket) uint32 {
@@ -629,9 +632,10 @@ func TestMdnsServerGoodbyeHostAddressAfterReregistration(t *testing.T) {
 }
 
 // "logs at debug level when withdrawing a service while the server
-// closes" (MdnsServerTest.ts:3200-3213): a withdrawal after Close logs nothing above debug.
-// The responder's Withdraw then finds no service (ErrServiceNotFound) and
-// logs nothing at all; matter.js logs a debug line carrying a ClosedError.
+// closes" (MdnsServerTest.ts:3200-3212): a withdrawal after Close logs nothing
+// above debug. The responder's Withdraw then finds no service
+// (ErrServiceNotFound) and logs nothing at all; matter.js logs a debug line
+// carrying a ClosedError.
 func TestMdnsServerCloseWithdrawQuiet(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newWiredResponder(map[int][]string{1: {dummyIP}})
@@ -652,9 +656,9 @@ func TestMdnsServerCloseWithdrawQuiet(t *testing.T) {
 	}
 }
 
-// "keeps no registration whose generator throws" (MdnsServerTest.ts:3650-3667): the
+// "keeps no registration whose generator throws" (MdnsServerTest.ts:3650-3666): the
 // responder builds records from a Service, so the counterpart of a failing
-// generator is a Service Publish refuses (Validate, responder.go:292-294):
+// generator is a Service Publish refuses (Validate, responder.go:294-296):
 // nothing is kept and the next broadcast logs nothing above debug.
 func TestMdnsServerRefusedPublishKeepsNothing(t *testing.T) {
 	t.Parallel()

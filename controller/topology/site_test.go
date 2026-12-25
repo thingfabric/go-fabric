@@ -64,8 +64,8 @@ func (joinAll) ConnectNetwork(context.Context, []byte, []byte) (status uint8, de
 // NetworkCommissioning on its root) and an Ethernet one; a Refresh reads
 // the Wi-Fi station's diagnostics and the graph holds the station, its
 // access point and the link at the reported RSSI, and the Ethernet node
-// without one. The observer hears of it; the node's later change after a
-// read reaches the service through its observers of the registry. A Thread node
+// without one. The observer hears of it; the Ethernet node's decommission
+// reaches the service through its observers of the registry. A Thread node
 // cannot stand on a site — the module's nodes have no Thread radio — so
 // the Thread rules are held by the pure Build tests.
 func TestServiceOnASite(t *testing.T) {

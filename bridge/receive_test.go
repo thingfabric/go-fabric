@@ -28,10 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// ─── in-memory store fake ─────────────────────────────────────────────
-// White-box tests share [FakeStore] with bridge_test.go via
-// fakestore_helpers_test.go.
-
 // ─── session lookup fake ─────────────────────────────────────────────────
 
 // wbFakeSessionLookup implements SessionLookup for tests.
@@ -150,19 +146,19 @@ func buildDatagram(hdr, protoHdr, payload []byte) []byte {
 	return out
 }
 
-// loopbackSrc returns a non-nil UDP source address suitable for tests
-// that exercise the reply-send path. Loopback IPv4 + an arbitrary port;
-// the listener Send call goes to the OS but the test does not assert
-// receipt — only that the reply path constructs without error.
+// loopbackSrc returns a non-nil UDP source address for tests that exercise
+// the reply-send path: loopback IPv4 and an arbitrary port, where nobody
+// listens on the bridge's in-memory network. Such a test reads no reply, only
+// that the reply path returns without error.
 func loopbackSrc() udpRoute {
 	return udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 65000}}
 }
 
 // paseTestSessionID is the secure session the IM routing tests seal their
 // requests on: the Interaction Model runs on secure sessions only
-// (classifyIMOpcode drops session 0), and a PASE session keeps the
+// (classifyIMOpcode drops session 0), and a PASE session has the
 // commissioning channel's implicit Administer grant, so the requests
-// reach the handlers as the former session-0 datagrams did.
+// reach the handlers.
 const paseTestSessionID datatype.SessionID = 0x0F0F
 
 // paseTestLookup is a [SessionLookup] holding one PASE session before AddNOC;
@@ -309,7 +305,7 @@ func TestDispatch_NilSrcDoesNotPanic(t *testing.T) {
 // ─── SessionID==0 (unsecured) routing ────────────────────────────────────
 
 // TestDispatch_SecureChannelOpcode verifies that a SecureChannel datagram
-// (ProtocolID=0x0000) returns nil error (handled by the stub).
+// (ProtocolID=0x0000), here a standalone acknowledgement, returns nil.
 func TestDispatch_SecureChannelOpcode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -317,8 +313,7 @@ func TestDispatch_SecureChannelOpcode(t *testing.T) {
 		// Opcode 0x10 is StandaloneAck in the SecureChannel protocol.
 		hdr := buildHeader(0, 1)
 		proto := buildProtocolHeader(mrp.SecureChannelProtocolID, 0x10)
-		// Non-empty payload so the pipeline does not early-return at the
-		// empty-body path that silently drops standalone-ACK frames.
+		// The router reads no payload of a standalone acknowledgement.
 		payload := []byte{0xFF}
 		buf := buildDatagram(hdr, proto, payload)
 		err := b.dispatch(context.Background(), buf, nil)
@@ -352,8 +347,9 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // route into the Common-vendor PASE/IM handlers just because the low bits
 // match. Mirrors matter.js MessageCodec.ts:468-469 at effbe2151, which
 // keys dispatch on the full 32-bit (vendorId*0x10000 + protocolId)
-// identifier. Also confirms the PASE handler that a naive ProtocolID-only
-// switch would have invoked never sees the forged frame.
+// identifier. The PASE handler sees no Pake1 of the forged frame; no
+// PBKDFParamRequest began its handshake, so that alone would keep it away
+// too, and ErrUnknownProtocol is what shows the rejection.
 func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -455,7 +451,8 @@ func TestAttachSessionLookup_NilRevertsToNoop(t *testing.T) {
 // reply — and that the same request on a secure session is dispatched
 // without error and the reply-send path runs. Mirrors matter.js
 // InteractionServer.ts:161 (`requiresSecureSession = true`) and
-// ExchangeManager.ts:391-412 (a security mismatch opens no exchange).
+// ExchangeManager.ts:442-454 (handlerSecurityMismatch: such a message opens
+// no exchange) at effbe2151.
 func TestDispatch_IMReadRoutes(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -530,8 +527,8 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datat
 // TestDispatch_IMSubscribeReplies verifies that a SubscribeRequest is
 // decoded AND replied to at the dispatch() → handleSubscribeRequest
 // routing boundary. buildIMSubscribeRequestPayload builds an empty
-// request (no AttributeRequests, no EventRequests), which the
-// matched-path gate in handleSubscribeRequest (subscribe.go) rejects
+// request (no AttributeRequests, no EventRequests), which the check for
+// an empty request in handleSubscribeRequest (subscribe.go) rejects
 // with a top-level StatusResponse(InvalidAction) rather than
 // establishing — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
 // attributes or events requested"). A Subscribe naming a real matching
@@ -593,8 +590,8 @@ func TestDispatch_IMInvalidOpcode(t *testing.T) {
 
 // TestDispatch_NoDispatcherDropsSilently verifies that when the bridge
 // has no assembled dispatcher (constructed bare without Start), dispatch
-// returns nil for a valid IM ReadRequest — the datagram is silently
-// dropped per the "commissioner will retry via MRP" design note.
+// returns nil for a valid IM ReadRequest. That the request is dropped with
+// a debug line and no answer is not checked here.
 func TestDispatch_NoDispatcherDropsSilently(t *testing.T) {
 	t.Parallel()
 	// White-box: construct only the fields dispatch touches when
@@ -706,8 +703,8 @@ func TestCheckTimedGate_ValidDeadlineProceeds(t *testing.T) {
 
 // TestTimedRequest_SessionScopeIsolation verifies that a deadline registered
 // for (sessionA, exchangeID) cannot be consumed by (sessionB, same exchangeID).
-// The old map[uint16]time.Time key allowed a peer on a different session to
-// consume a timed gate that was registered by another session.
+// Deadlines keyed by the exchange id alone would let a peer on another
+// session consume it.
 func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

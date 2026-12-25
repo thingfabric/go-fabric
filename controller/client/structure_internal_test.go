@@ -228,10 +228,11 @@ func tree(n *Node) string {
 }
 
 // TestStructureBridge: a bridge's report installs the tree with its owners
-// (ClientStructure.ts:1005-1120, :1300-1403): the aggregator's full-family
-// list makes it the plugs' parent; the root keeps its RootNode type with
-// an unknown revision (:1034-1050); the root's clusters are announced, an
-// endpoint's come with it (:1332-1368).
+// (#synchronizeDescriptor, ClientStructure.ts:1005-1120; #placeParts,
+// ClientStructure.ts:1412-1460): the aggregator's full-family list makes it
+// the plugs' parent; the root keeps its RootNode type with an unknown
+// revision (:1034-1050); the root's clusters are announced, an endpoint's
+// come with it (#install, ClientStructure.ts:1332-1368).
 func TestStructureBridge(t *testing.T) {
 	t.Parallel()
 	n, rec, _ := testNode(t, &MemoryStore{})
@@ -560,8 +561,8 @@ const switchClusterID = 0x003B
 // (ClientStructure.ts:626-651, :637-646, :505-512 at effbe2151): an
 // endpoint with data in the report or an unknown one delays it, and once
 // one event of the report is delayed every later one is too, so the
-// device's order is kept (:638-639) — event 3, of an installed endpoint
-// without data, now follows the delayed event 2.
+// device's order is kept (:638-639): event 3, of an installed endpoint
+// without data, follows the delayed event 2.
 func TestStructureEvents(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
@@ -577,7 +578,7 @@ func TestStructureEvents(t *testing.T) {
 	}
 
 	// An event of an installed endpoint without data and with its cluster is
-	// still delivered first (ClientStructure.ts:648-650).
+	// delivered first (ClientStructure.ts:648-650).
 	b = &report{}
 	b.attr(2, onoff.ClusterID, 0, boolNode(false), 4)
 	b.r.Events = []interaction.EventData{ev(3)}
@@ -586,19 +587,25 @@ func TestStructureEvents(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ClientEventNotificationDelayed ports
-// ClientEventNotificationTest.ts at effbe2151 (#5030): the two delay
-// conditions #emitEvent gained (ClientStructure.ts:638-643).
+// TestParityMatterJS_ClientEventNotificationDelayed ports two cases of
+// ClientEventNotificationTest.ts at effbe2151 (matter.js #5030), on two of the
+// conditions under which #emitEvent delays an event: an earlier one in
+// delayedEvents (ClientStructure.ts:638-639) and a cluster without a
+// behavior (`endpoint.clusters.get`, ClientStructure.ts:642-643);
+// "delays an event for a cluster the endpoint does not hold" is this
+// module's own case.
 func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 	t.Parallel()
 	ev := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, number uint64) interaction.EventData {
 		return interaction.EventData{Number: datatype.EventNumber(number), Path: im.ConcreteEventPath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	}
 
-	// ClientEventNotificationTest.ts:1058-1120. Go merges a report's chunks
-	// and applies its data before its events (structure.go mutate), so the
-	// merged form pins that the event is emitted after the data, with the
-	// cluster resolvable.
+	// "emits an event that arrives before its cluster's data once the read
+	// installed the cluster", ClientEventNotificationTest.ts:1058-1120. There
+	// the read installs the cluster; here the endpoint holds it already. Go
+	// merges a report's chunks and applies its data before its events
+	// (structure.go mutate), so the merged form pins that the event is emitted
+	// after the data, with the cluster resolvable.
 	t.Run("emits an event with its cluster's data after the cluster is installed", func(t *testing.T) {
 		t.Parallel()
 		n, _, _ := testNode(t, &MemoryStore{})
@@ -717,15 +724,15 @@ func TestStructureVersionFilters(t *testing.T) {
 	if has(refreshed, 1, powerSource) {
 		t.Fatal("a cluster without its AttributeList kept its filter")
 	}
-	// A named cluster (AccessControl has no generated definition) is judged
-	// by the schema's table: AuxiliaryAcl (0x0007) is "C".
+	// AccessControl's AuxiliaryAcl (0x0007) is "C"
+	// ("AuxiliaryAcl", access-control.element.ts:66-68).
 	n.apply(wildcard, &(&report{}).cluster(0, 0x001F, 0, map[datatype.AttributeID]spec.Node{0: listNode(), 0x0007: listNode()}).r, true)
 	n.apply(wildcard, &(&report{}).cluster(1, 0x001F, 0, map[datatype.AttributeID]spec.Node{0: listNode()}).r, true)
 	n.mu.Lock()
 	refreshed = n.s.injectVersionFilters(wildcard, true)
 	n.mu.Unlock()
 	if has(refreshed, 0, 0x001F) || !has(refreshed, 1, 0x001F) {
-		t.Fatalf("named clusters' filters %+v", refreshed)
+		t.Fatalf("AccessControl's filters %+v", refreshed)
 	}
 }
 

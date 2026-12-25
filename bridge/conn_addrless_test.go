@@ -19,8 +19,7 @@ func (*addrlessConn) MaxMessageSize() int { return 1500 }
 // TestRouteWithoutPeerAddress: a connection whose Remote is nil is no
 // TCP route — the size limit, the send, the Large Message test, the
 // session's transport and the route's names read it without
-// dereferencing the nil address. Before, connMessageLimit and
-// sendRouted called Remote().Network() unguarded and panicked.
+// dereferencing the nil address.
 func TestRouteWithoutPeerAddress(t *testing.T) {
 	t.Parallel()
 	c := &addrlessConn{}

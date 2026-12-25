@@ -84,9 +84,7 @@ func TestStartHealthProbe_UnboundReportsUnhealthy(t *testing.T) {
 		synctest.Wait() // the probe goroutine has recorded its first sample
 		got := tracker.snapshot()
 		// One report per probe: an unbound listener is a condition the probe
-		// states, so the tracker takes it at once. It used to be recorded twice,
-		// the second time with an invented "(escalated)" note, purely to clear the
-		// flap-damping that Record applies to sampled observations.
+		// states, so the tracker takes it at once.
 		if len(got) < 1 {
 			t.Fatalf("expected at least one sample, got %d", len(got))
 		}

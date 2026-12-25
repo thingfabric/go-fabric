@@ -56,7 +56,7 @@ func TestNoRolloverWindowRejectsWrappedCounter(t *testing.T) {
 // though the window has never observed it. Mirrors matter.js
 // MessageReceptionStateEncryptedWithoutRollover.initialBitmap (all-1s,
 // packages/protocol/src/protocol/MessageReceptionState.ts) and the
-// Core Spec §4.6.5.1 replay rule for encrypted messages.
+// initialization for encrypted messages in Core Spec §4.6.5.4.
 func TestNoRolloverWindowSeedsFullBitmap(t *testing.T) {
 	w := newWindowNoRolloverUnanchored()
 	if !w.Accept(100) {

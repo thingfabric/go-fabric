@@ -291,13 +291,12 @@ func TestRemoveFabricFromHost(t *testing.T) {
 // effbe2151).
 func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// Not parallel: its second connection (PASE closed, then Commission over
-	// a fresh discovery) lost the node under the package's parallel live
-	// tests twice on CI on 2026-10-14 ("Could not connect to device").
+	// a fresh discovery) can miss the node under the load of the package's
+	// parallel live tests ("Could not connect to device").
 	ctx := context.Background()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	// The node's debug log is kept and printed only when the test fails:
-	// its second connection failed on CI with nothing at INFO to explain
-	// why the bridge answered no PBKDFParamRequest.
+	// INFO does not say why the bridge answered no PBKDFParamRequest.
 	cfg.Logger = keptDebugLog(t, "node log")
 	n := newNode(t, cfg)
 	if got := n.Sessions().Sessions(); len(got) != 0 {

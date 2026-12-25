@@ -59,8 +59,8 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // at 043d5633; src/app/data-model/StructDecodeIterator.cpp:24-56 checks no
 // repeat) and its validator counts the populated members
 // (src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:52-72,
-// :136). The removed hand reader counted both occurrences, and the server
-// answered INVALID_COMMAND — this module's own rule, stricter than both.
+// :136). Counting both occurrences would refuse the scene with
+// INVALID_COMMAND.
 func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()

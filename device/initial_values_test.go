@@ -43,7 +43,7 @@ import (
 // (StandardDeviceTypeCorpusTest.ts:366-384) — is the lowest valid value of the type or constraint,
 // marked "test input, no reference value".
 
-// corpusCorpus helpers name the corpus's shared state.
+// The corpus's shared states, each under the name it has there.
 var (
 	// FAN_CONTROL_STATE (StandardDeviceTypeCorpusTest.ts:59-64).
 	fanControlState = withInitial(fandef.ClusterID, map[datatype.AttributeID]any{fandef.AttrFanModeSequence: fandef.FanModeSequenceOffLowMedHigh})

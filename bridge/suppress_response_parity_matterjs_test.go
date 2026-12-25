@@ -26,7 +26,7 @@ import (
 // suppressResponseOf(payload) when the full decode fails, and the sendStatus
 // override sends nothing while it is set. Each case below fails the request
 // before dispatch; with SuppressResponse the bridge sends nothing, without
-// it the error StatusResponse goes out as before.
+// it the error StatusResponse goes out.
 
 func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.CommandPath) []byte {
 	t.Helper()
@@ -95,7 +95,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			},
 			{
 				// A wildcard-endpoint path in a batch: InvalidAction
-				// (CommandInvokeResponse.ts #processConcrete).
+				// (process, CommandInvokeResponse.ts:78-84 at effbe2151).
 				name: "batch reject", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
 					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})
@@ -191,11 +191,15 @@ func unreadableSuppressResponse() []byte {
 	return body
 }
 
-// TestSuppressResponseErrorPathsParityMatterJS ports the remaining cases of
+// TestSuppressResponseErrorPathsParityMatterJS ports further cases of
 // matter.js packages/node/test/endpoint/server/SuppressResponseTest.ts at
-// effbe2151 that need more than one datagram's worth of setup: a seeded
-// timed window, a chunked write, and the requests whose SuppressResponse
-// cannot be read.
+// effbe2151: an expired timed window, a chunked write, a write without
+// SuppressResponse, and the requests whose SuppressResponse cannot be read;
+// each subtest names its case. Among the cases not ported are those on the
+// status log line: "logs a suppressed status with the suppressed mark",
+// "logs a sent status with the outbound mark" and "logs a suppressed
+// failure of an unexpected error" (SuppressResponseTest.ts:345-382), and
+// the absent log line of SuppressResponseTest.ts:384-397.
 func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}

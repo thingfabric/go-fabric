@@ -20,9 +20,10 @@ import (
 )
 
 // TestPresetWriteRules holds the remaining rules of matter.js
-// #validatePresetWriteRequest (ThermostatServer.ts:1834-1959 at effbe2151),
-// #normalizePresets (:1985-2009) and #validatePresetCommit (:2016-2064) to
-// their statuses and texts, on local writes.
+// #validatePresetWriteRequest (ThermostatServer.ts:1834-1960 at effbe2151),
+// #normalizePresets (ThermostatServer.ts:1985-2009) and
+// #validatePresetCommit (ThermostatServer.ts:2016-2064) to their statuses,
+// on local writes; the texts of the refusals are this module's own.
 func TestPresetWriteRules(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -73,8 +74,8 @@ func TestPresetWriteRules(t *testing.T) {
 }
 
 // TestPresetAPIsWithoutTheirFeature: the preset and occupancy APIs of a
-// server without PRES / OCC refuse or log, and the payloads they cannot
-// read are INVALID_COMMAND.
+// server without PRES / OCC refuse, and the payloads they cannot read are
+// INVALID_COMMAND.
 func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

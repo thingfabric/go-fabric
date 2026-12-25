@@ -254,7 +254,7 @@ var appStateFiles = []string{"/tmp/chip_factory.ini", "/tmp/chip_config.ini", "/
 // next one, started without the flag, would report that id beside certificates
 // for another product; no commissioner then accepts it. matter.js deletes the
 // files before each case (packages/testing/src/chip/cert/chip-app-subject.ts:407,
-// :430-443 at effbe2151).
+// clearChipLocalPlatformState :429-441 at effbe2151).
 func clearAppState(ctx context.Context, h *harness) error {
 	if _, err := h.exec(ctx, append([]string{"rm", "-f"}, appStateFiles...)...); err != nil {
 		return fmt.Errorf("clear the state an earlier app left in the container: %w", err)

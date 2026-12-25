@@ -3,25 +3,24 @@
 
 // A port of matter.js packages/node/test/node/AttributeWriteResponseTest.ts at
 // effbe2151: attribute writes against a server node — concrete and wildcard,
-// the access check, read-only attributes, data versions, constraints and an
-// invalid wildcard.
+// the access check, read-only attributes, data versions and constraints.
 //
 // matter.js runs AttributeWriteResponse on a MockServerNode; the port writes
 // over the wire from a commissioned fabrictest pair. matter.js's writeAttr
 // acts at the mock's default access level, Operate
 // (mock-server-node.ts:188); writeAttrAsAdmin on a fabric as administrator —
-// the pair's own subject. A raw request (the wildcard with a DataVersion,
-// the path without its attribute) goes out over fabrictest.Exchange, past
+// the pair's own subject. A raw request (the wildcard with a DataVersion)
+// goes out over fabrictest.Exchange, past
 // the controller's own formulation, which refuses it. matter.js's counts
 // are not on the wire; the statuses are.
 //
 // Not ported: "writes with invalid wildcard combination" (matter.js answers
 // the whole interaction with a StatusResponse of InvalidAction,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:285-292;
-// the Go server answers an AttributeStatus of InvalidAction for the path —
-// a response-shape change) and the two "write skips an attribute that
-// another write interaction holds" cases (AttributeWriteResponse's
-// isHeldByOtherWrite lock, :362, which the Go server does not have).
+// the Go server answers an AttributeStatus of InvalidAction for the path)
+// and the two "write skips an attribute that another write interaction
+// holds" cases (#isHeldByOtherWrite, AttributeWriteResponse.ts:362; in Go
+// the write transaction's heldByOther, im/write.go).
 package node_test
 
 import (

@@ -13,9 +13,8 @@ import (
 )
 
 // The published pages cite this repository by symbol, not by line: a line
-// range drifts with every edit above it, and of the 130 ranges the pages
-// carried at dd17ab06, 91 no longer started or ended on the construct they
-// named — TestCitationsResolve sees only that a range lies inside its file.
+// range drifts with every edit above it, and TestCitationsResolve sees only
+// that a range lies inside its file, not that it holds what is named.
 // The symbol form "`file.go` (`Name`, …)" drifts only on a rename, and
 // TestCitedNamesOccurInTheirFile catches that.
 
@@ -137,8 +136,8 @@ func testFuncInDir(t *testing.T, dir, name string) bool {
 }
 
 // citingPages are the pages the two rules above hold: the published pages
-// (docs/ but the history and the unpublished concept papers mkdocs.yml
-// excludes) and the ADRs, which the site publishes too.
+// (docs/ but the unpublished concept papers mkdocs.yml excludes) and the
+// ADRs, which the site publishes too.
 func citingPages(t *testing.T) []string {
 	t.Helper()
 	var out []string

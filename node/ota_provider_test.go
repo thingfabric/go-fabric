@@ -230,9 +230,8 @@ func TestOTAProviderACLOnGrantedFabrics(t *testing.T) {
 }
 
 // TestOTAProviderACLWithdrawnGrantKeepsTheEntry: a grant withdrawn between
-// two starts — GrantFabric that granted every fabric, as the node granted
-// every fabric before OTAProviderConfig.GrantFabric, then none — removes no
-// ACL entry. The node never deletes an entry from a fabric's ACL: one it
+// two starts — GrantFabric that granted every fabric, then none — removes
+// no ACL entry. The node never deletes an entry from a fabric's ACL: one it
 // wrote cannot be told from one the fabric's administrator wrote, and
 // removing it would again write into that ACL unasked. The administrator
 // removes it.

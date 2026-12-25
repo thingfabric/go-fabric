@@ -228,7 +228,8 @@ func TestJSONRoundTripEveryDefinition(t *testing.T) {
 		t.Fatalf("only %d definitions registered", clusters)
 	}
 	t.Logf("%d definitions, %d values", clusters, values)
-	// An untyped value: CustomArgument.h's forms.
+	// An untyped value: the forms of chip-tool's
+	// examples/chip-tool/commands/clusters/CustomArgument.h.
 	roundTrip(t, "any", nil, synth(spec.Type{}, false, 0, 0))
 }
 
@@ -308,7 +309,9 @@ func TestJSONRejects(t *testing.T) {
 			t.Errorf("%s: err %v, want %q", tc.raw, err, tc.want)
 		}
 	}
-	// A mandatory struct field: chip-tool's EnsureMemberExist message.
+	// A mandatory struct field left out is refused with its key named, as
+	// chip-tool does (EnsureMemberExist,
+	// examples/chip-tool/commands/clusters/ComplexArgument.h:305-314).
 	st := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 0, Name: "GroupKeySetID", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}}}}}
 	if _, err := spec.EncodeJSON(st, json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), `no GroupKeySetID; its key is "groupKeySetID"`) {
 		t.Errorf("missing member: %v", err)

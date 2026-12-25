@@ -135,7 +135,7 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 }
 
 // TestWasherFaultBlocksStart: a fault reported through the app pipe blocks
-// Start and Resume with UnableToStartOrResume until a NoError fault clears
+// Start with UnableToStartOrResume until a NoError fault clears
 // it and resumes the cycle — matter.js AllClustersTestInstance.ts OnFault
 // with TestOperationalStateServer's startBlocked (TC-OPSTATE-2.2 step 17).
 func TestWasherFaultBlocksStart(t *testing.T) {
@@ -267,9 +267,8 @@ func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 // TestOvenPipeDrivesTheCavity: OperationalStateChange for Device "Oven" is
 // CHIP's OnOvenOperationalStateChange (AllClustersCommandDelegate.cpp:995
 // at the harness pin) on the oven's cavity: Start, Pause and Stop set the
-// state directly, OnFault puts the cavity in Error with the error of Param,
-// and the list the cavity advertises holds Paused although it offers no
-// Pause command (TC-OVENOPSTATE-2.1 steps 6a-6h, 2.2 step 3, 2.4 step 3).
+// state directly, OnFault puts the cavity in Error with the error of Param
+// (TC-OVENOPSTATE-2.1 steps 6a-6h, 2.4 step 3).
 func TestOvenPipeDrivesTheCavity(t *testing.T) {
 	f, _ := startFleetBridge(t)
 	cavity := f.oven.cavity

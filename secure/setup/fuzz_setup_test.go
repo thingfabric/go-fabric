@@ -10,14 +10,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// This package carries no parser: its exported surface is [QRCode],
-// [ManualCode], [Payload.Validate] and [IsValidSetupPIN], all of which
-// encode or classify. There is no base38 or manual-code decoder to feed
-// attacker-supplied bytes into, so there is no decode(encode(x)) round-trip
-// to assert either. What is fuzzable is the other direction — the field
-// values an operator or a config file can set, which are equally
-// untrusted at the point they reach the encoders, and which are the
-// inputs the bit-packing can overflow on.
+// The targets go both ways. [QRCode], [ManualCode] and [IsValidSetupPIN]
+// take the field values an operator or a config file can set, which are
+// untrusted at the point they reach the encoders and are the inputs the
+// bit-packing can overflow on; [DecodeQRCode] and [DecodeManualCode]
+// take a code somebody else wrote.
 //
 // The seeds are the vectors the package's own tests already pin
 // (standardPayload, and the ManualCode known-vector inputs), plus
@@ -40,7 +37,8 @@ func FuzzQRCode(f *testing.F) {
 	add(standardPayload)
 	add(Payload{DiscoveryCaps: DiscoveryOnIP, Discriminator: 0, Passcode: 1})
 	add(Payload{DiscoveryCaps: DiscoveryBLE | DiscoverySoftAP, Discriminator: MaxDiscriminator, Passcode: 99999998})
-	// Deliberately malformed: every field one step past its bit width.
+	// Deliberately malformed: version, flow, discriminator and passcode
+	// each past its bound.
 	add(Payload{Version: 0xFF, CustomFlow: 0xFF, Discriminator: MaxDiscriminator + 1, Passcode: 99999999})
 	f.Add(uint8(0), uint16(0), uint16(0), uint8(0), uint8(0), uint16(0), uint32(0)) // passcode 0 — rejected
 
@@ -88,7 +86,8 @@ func FuzzQRCode(f *testing.F) {
 // overflow shifts the first ten digits and the frozen check digit no
 // longer matches) without re-deriving the Verhoeff tables.
 func FuzzManualCode(f *testing.F) {
-	// The inputs behind TestManualCode_KnownVectors' frozen outputs.
+	// The inputs behind TestManualCode_KnownVectors' frozen outputs, and
+	// the trivial passcode TestManualCode_RefusesTrivialPasscode refuses.
 	f.Add(uint16(0xF00), uint32(20202021))
 	f.Add(uint16(0x123), uint32(12345678))
 	f.Add(uint16(0xFFF), uint32(99999998))
@@ -157,8 +156,7 @@ func FuzzIsValidSetupPIN(f *testing.F) {
 // decoded — matter.js's decodeInternal reads any length
 // (PairingCodeSchema.ts:330-345), only encodeInternal bounds it
 // (:313-316) — but its payload cannot re-encode within the bound, so the
-// round trip is not asked of it (the extended fuzz run found
-// "MT:" + 320 zeros, nightly 2026-10-31).
+// round trip is not asked of it ("MT:" + 320 zeros is such a code).
 func FuzzDecodeQRCode(f *testing.F) {
 	for _, s := range []string{"MT:YNJV7VSC00CMVH7SR00", "MT:YNJV7VSC00CMVH7E4810AK00", "MT:000004KP00KA0648G00", "MT:", "MT:*", "MT:" + strings.Repeat("0", 19) + "1" + strings.Repeat("0", 300)} {
 		f.Add(s)

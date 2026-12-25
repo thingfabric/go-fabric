@@ -11,8 +11,10 @@ import (
 
 // TestParityChecks: the DeviceAttestationCheck values of matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:32-107 at
-// effbe2151, in declaration order, without the deprecated
-// CdSignerVerificationSkipped (:95-96), which matter.js no longer emits.
+// effbe2151, in declaration order, without AttestationElementsTooLong
+// (DeviceAttestationValidator.ts:77), which the list below leaves out, and
+// without the deprecated CdSignerVerificationSkipped (:95-96), which
+// matter.js no longer emits.
 func TestParityChecks(t *testing.T) {
 	t.Parallel()
 	got := []attestation.Check{

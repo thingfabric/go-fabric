@@ -174,7 +174,7 @@ func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 // down, answering nil or ErrStopIncomplete and nothing else — only its waits are bounded by ctx — on every call, not on the
 // half of them a select between the free lifecycle slot and ctx.Done() picks the slot. A bridge is single-run, so every run is
 // a new bridge, each on a socket of its own that the test hands it (openUDP) and sees closed when Stop returns; the last one's
-// address is bound again once. Earlier every run bound one probed port, and another process could take it between two runs.
+// address is bound again once.
 func TestStopWithDoneContextTearsDown(t *testing.T) {
 	t.Parallel()
 	snap := newHeldSnapshotter(t, 0)
@@ -236,9 +236,7 @@ func (s *gatedContact) OnMatterValueChanged(fn func(context.Context)) func() {
 // stopped, and resumes to find its run over, leaves no listener behind —
 // it removes what it wired itself. A bridge is single-run: the Start
 // attempted in between is refused with ErrStopped, so no new run's
-// listeners exist for the resumed Reassemble to keep. Earlier it
-// detached whatever the bridge held, and a new run served without its
-// value listeners until the next Reassemble.
+// listeners exist for the resumed Reassemble to keep.
 func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

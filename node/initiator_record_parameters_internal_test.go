@@ -15,8 +15,9 @@ import (
 // as matter.js does (CaseClient.ts:218, :365 at effbe2151): a
 // resumption whose Sigma2Resume states none keeps the old record's, so
 // a second such resumption still knows the peer's intervals; a field
-// the peer states replaces the record's; a full CASE saves what the
-// Sigma2 stated, the old record not read.
+// the peer states replaces the record's; a full CASE whose Sigma2 states
+// parameters lays them over the record's, the three intervals reset to
+// the Sigma2's or the default first.
 func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 	t.Parallel()
 	record := &sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, MaxPathsPerInvoke: 4}

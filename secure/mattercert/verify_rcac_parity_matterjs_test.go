@@ -66,7 +66,7 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 }
 
 // With an ICAC, the ICAC's authorityKeyIdentifier must name the root
-// (matter.js Icac.ts:154-158 at effbe2151), checked once the root
+// (matter.js Icac.ts:154-159 at effbe2151), checked once the root
 // certificate is known.
 func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 	t.Parallel()

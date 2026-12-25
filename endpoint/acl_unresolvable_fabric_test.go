@@ -25,14 +25,13 @@ func (emptyACLLister) ListACL(context.Context, datatype.FabricIndex) ([]contract
 // TestUnresolvableFabricIsDenied is the guard on a silent authorisation
 // bypass.
 //
-// CheckACL answers Success for fabric index 0 because that means "PASE, no
-// fabric yet" — correct while commissioning. The bridge used to hand it that
-// same 0 when it could not name a session's fabric at all, so a host with an
-// ACL and a session lookup that could not resolve had every CASE session
-// waved through with the access check never applied. Nothing failed and
-// nothing logged.
+// CheckACL answers Success for fabric index 0 on a PASE session because that
+// means "PASE, no fabric yet" — correct while commissioning. A session whose
+// fabric the bridge cannot name at all carries another value, so that a host
+// with an ACL and a session lookup that does not resolve never has a CASE
+// session pass without the access check.
 //
-// The two are distinct values now: 0 is "legitimately no fabric",
+// The two are distinct values: 0 is "legitimately no fabric",
 // FabricIndexUnresolvable is "the bridge does not know". An unknown fabric
 // cannot be checked against anything, so it is denied.
 func TestUnresolvableFabricIsDenied(t *testing.T) {
@@ -61,7 +60,7 @@ func TestUnresolvableFabricIsDenied(t *testing.T) {
 }
 
 // TestPASEStillPassesTheAccessCheck is the negative control, and the reason
-// the fix is a second value rather than "deny index 0": commissioning
+// the unresolvable fabric is a second value rather than "deny index 0": commissioning
 // genuinely has no fabric, and denying it would stop a device being paired at
 // all.
 func TestPASEStillPassesTheAccessCheck(t *testing.T) {
@@ -117,7 +116,8 @@ func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 // against the specification rather than against convenience. Matter
 // constrains a fabric index to "1 to 254" (matter.js
 // packages/model/src/standard/elements/operational-credentials.element.ts:129,
-// and three further declarations), so 255 cannot collide with a real fabric.
+// and the global FabricIndex field, fabric-index.element.ts:12-15), so 255
+// cannot collide with a real fabric.
 // If that ever changes, this fails here rather than by granting access to
 // whatever fabric 255 became.
 func TestUnresolvableIsOutsideTheValidFabricRange(t *testing.T) {

@@ -25,8 +25,10 @@ import (
 // The HTTPS download of the requestor: matter.js #handleDownload and
 // #handleHttpsDownload (OtaSoftwareUpdateRequestorServer.ts:1032-1159 at
 // effbe2151). matter.js tests its size cap alone (OtaTest.ts:2713-2745,
-// ported by TestOTARequestorHTTPS_SizeCap), so the others hold the Go
-// branch to its code, plus the timeout BD-Matter-OTARequestor-HTTPS records.
+// ported by TestOTARequestorHTTPS_SizeCap and
+// TestOTARequestorHTTPS_ImageOfExactlyMaxDownloadSize), so the others hold
+// the Go branch to its code, plus the timeout BD-Matter-OTARequestor-HTTPS
+// records.
 
 // otaHTTPSServer serves the harness image over TLS. handler, when set,
 // replaces the plain answer; hits counts the requests.

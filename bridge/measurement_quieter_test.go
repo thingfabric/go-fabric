@@ -117,7 +117,7 @@ func (r *quietMeterRig) step(t *testing.T, when string, v0, advance uint32, repo
 // does (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 // #noteIfChanged :1692-1709, no exception for a quieter property), and
 // the attribute is reported only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-266):
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-267):
 // at once when the last report is older than a second, else once with the
 // latest value when the second is up (packages/general/src/util/Observable.ts:1238-1253,
 // the default interval :1383-1387). A change from or to null is reported

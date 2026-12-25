@@ -91,8 +91,8 @@ func TestEventsOnlyForAChange(t *testing.T) {
 	}
 }
 
-// An unoccupied setpoint is reported without occupancy, a user limit not at
-// all, and the setpoints a reconcile moves each.
+// A change of an unoccupied setpoint is reported with an Occupancy of 0, one
+// of a user limit not at all; a setpoint the deadband moves has its own event.
 func TestSetpointChangeEvents(t *testing.T) {
 	t.Parallel()
 	occ := false

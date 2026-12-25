@@ -351,7 +351,7 @@ func (h *harness) listen() (stop func()) {
 	})
 }
 
-// flush waits until the worker ran everything queued so far, twice, so
+// flush waits until the worker ran everything queued so far, three times, so
 // work the first round queued runs too.
 func (h *harness) flush() {
 	for range 3 {

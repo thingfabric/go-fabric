@@ -15,8 +15,8 @@ import (
 
 // TestFabricUpdateAbortsPendingHandshake: UpdateNOC's session teardown
 // ([Bridge.CloseFabricSessionsAfterUpdate]) ends a CASE handshake on the
-// updated fabric that no Sigma3 completed yet — its Sigma3 is then
-// acknowledged and not answered, and no session is installed — while a
+// updated fabric that no Sigma3 completed yet — its record is gone and
+// its Sigma3 installs no session — while a
 // handshake on another fabric goes on. connectedhomeip aborts a pending
 // establishment on the updated fabric
 // (src/protocols/secure_channel/CASESession.h:149-153, CASESession.cpp:454-464

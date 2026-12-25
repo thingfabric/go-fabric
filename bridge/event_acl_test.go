@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
-// White-box tests for Bridge.authorizedEventReports (subscribe.go) — the
+// White-box tests for Bridge.authorizedEventReports (subscribe_events.go) — the
 // ongoing event fan-out ACL + fabric-sensitive gate. Uses the same real
 // AccessControl-on-root TopologyDispatcher scaffolding as subscribe_acl_test.go
 // (newACLTestBridge / aclStoreFake) so the event path exercises the exact
@@ -120,8 +120,9 @@ func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 // subject subscribing to AccessControlEntryChanged (Administer) matches
 // nothing, so the subscription is rejected with INVALID_ACTION, as matter.js
 // does (EventReadResponse.ts counts.existent excludes denied paths;
-// ServerSubscription.ts "no attributes or events are matching"). TC-ACE-1.2
-// step 14 expects it. An Administer subject's identical subscription counts.
+// ServerSubscription.ts "no attributes or events are matching").
+// connectedhomeip's TC-ACE-1.2 step 14 expects it. An Administer subject's
+// identical subscription counts.
 func TestSubscribeRejectsEventPathsTheSubjectMayNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -150,7 +151,7 @@ func TestSubscribeRejectsEventPathsTheSubjectMayNotRead(t *testing.T) {
 // TestConcreteDeniedEventPathIsAnsweredWithAStatus pins that a concrete event
 // path the subject may not read is answered with UNSUPPORTED_ACCESS rather
 // than left out (matter.js EventReadResponse.ts #addConcrete); a wildcard is
-// still skipped silently. TC-ACL-2.9 step 11.
+// still skipped silently. connectedhomeip's TC-ACL-2.9 step 11.
 func TestConcreteDeniedEventPathIsAnsweredWithAStatus(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

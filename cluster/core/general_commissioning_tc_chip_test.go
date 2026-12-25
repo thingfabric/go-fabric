@@ -440,8 +440,9 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 	})
 }
 
-// TC-CGEN-2.8 (a restart keeps the committed acceptance; the factory reset
-// erases the store) and TC-CGEN-2.9 (the last fabric's removal resets it).
+// A restart keeps the committed acceptance (this module's own case);
+// TC-CGEN-2.8 (the factory reset erases the store, nothing is restored)
+// and TC-CGEN-2.9 (the last fabric's removal resets it).
 func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	t.Parallel()
 	st := newSettingsFake()
@@ -461,7 +462,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 		t.Fatalf("LastFabricRemoved: %v", err)
 	}
 	if got := readUint16(t, restarted, gencommdef.AttrTcAcceptedVersion); got != 0 {
-		t.Fatalf("TcAcceptedVersion after the last fabric = %d, want 0 (TC-CGEN-2.9 step 8)", got)
+		t.Fatalf("TcAcceptedVersion after the last fabric = %d, want 0 (the reset behind TC-CGEN-2.9 step 8)", got)
 	}
 	if !readBool(t, restarted, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired after the reset = false")

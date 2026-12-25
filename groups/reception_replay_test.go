@@ -12,8 +12,7 @@ package groups
 // table with eviction cannot give: a recorded datagram stays a duplicate
 // for as long as its key is held, however many other senders were seen
 // since, and only a message that authenticates under a mapped key adds an
-// entry. matter.js has no test of either to port.
-
+// entry.
 import (
 	"bytes"
 	"context"
@@ -40,11 +39,11 @@ func receptionEntries(m *Manager, key []byte) int {
 
 // TestRecordedGroupMessageStaysADuplicate: a party without the group key
 // holds one recorded datagram of each of n senders and presents them
-// again, round-robin and oldest first. With the table bounded at 15
-// senders and the least recently accepted one evicted, every such replay
-// of 16 or more senders came back as a new message. With the bound that
-// evicts nobody, a sender beyond it is refused from its first message on,
-// and no replay is ever taken for a new one.
+// again, round-robin and oldest first. A table that evicted the least
+// recently accepted sender would take each replay for a new message once n
+// exceeds its size. With a bound that evicts nobody, a sender beyond it is
+// refused from its first message on, and no replay is ever taken for a new
+// one.
 func TestRecordedGroupMessageStaysADuplicate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -21,7 +21,7 @@ import (
 // TestScenesManagementGlobalSceneWithOnOff runs the global-scene paths of
 // matter.js's OnOffServer against this package's ScenesManagement as its
 // scenes port: OffWithEffect stores the fabric's global scene
-// (OnOffServer.ts:159-165 → ScenesManagementServer.ts:569-588, an entry
+// (OnOffServer.ts:159-170 → ScenesManagementServer.ts:569-588, an entry
 // "Global Scene" in group 0, scene 0, transition 0, the current scene
 // unchanged), OnWithRecallGlobalScene recalls it (OnOffServer.ts:176-185 →
 // ScenesManagementServer.ts:558-567, applied, then current and valid), the

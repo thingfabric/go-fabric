@@ -21,9 +21,8 @@ import (
 )
 
 // savedOrderStore is a [SubscriptionStore] that returns its rows least
-// recently saved first, the order store.ServerSubscriptions documents
-// for LoadServerSubscriptions and the SQL store implements (ORDER BY
-// updated_at).
+// recently saved first, the order the SQL store's LoadServerSubscriptions
+// returns (ORDER BY save_seq, then updated_at and subscription_id).
 type savedOrderStore struct {
 	mu    sync.Mutex
 	order []uint32
@@ -83,10 +82,7 @@ func (s *savedOrderStore) saved() []uint32 {
 }
 
 // awaitSaved waits with settle until the store holds exactly want in that
-// order; the failure names what it held. The wall-clock wait this
-// replaced (#654) timed out three times in CI
-// (TestReestablishStopsWithTheBridge) and never locally; it settles on
-// bubble time now.
+// order; the failure names what it held.
 func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
 	t.Helper()
 	defer func() {
@@ -253,8 +249,8 @@ func (h *parkFirstSubscribe) WithGroup(string) slog.Handler      { return h }
 // record (on its debug log line, which sits there); B subscribes
 // meanwhile on the same session — its handler runs on a goroutine of its
 // own, A's having left the session's order — and its record writes A
-// first. Before, B's handler recorded B alone and A followed once
-// released: [B, A], the reverse of the creation order the newest-first
+// first. Were B recorded alone and A once released, the store would hold
+// [B, A], the reverse of the creation order the newest-first
 // re-establishment rests on. Mirrors matter.js, which appends on
 // ServerSubscription.activate in emission order
 // (ServerSubscription.ts:425, SubscriptionsServer.ts:55, :134-166,

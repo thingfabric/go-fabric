@@ -8,7 +8,10 @@ package bridge
 // ongoing report without data — asks the peer for its status
 // (suppressResponse false, ServerSubscription.ts:947-958, :951-952), and
 // the peer's INVALID_SUBSCRIPTION answer ends the subscription
-// (:976-988), while a SUCCESS answer keeps it.
+// (:976-988), while a SUCCESS answer keeps it. Both run on an MRP session
+// here. Not ported: "ends the subscription when the peer answers
+// INVALID_SUBSCRIPTION on a session without MRP"
+// (ServerSubscriptionTest.ts:424-437).
 
 import (
 	"context"
@@ -24,10 +27,11 @@ import (
 )
 
 // TestKeepAliveStatusParity: "requests a status on an MRP session and ends
-// the subscription on INVALID_SUBSCRIPTION", and "waits for the status and
-// keeps the subscription when the peer answers SUCCESS" — the keep-alive's
-// reporter returns only once the peer answered it
-// ([Bridge.deliverOngoingReport]), and the subscription stays.
+// the subscription on INVALID_SUBSCRIPTION", and, on the same MRP session,
+// "waits for the status and keeps the subscription when the peer answers
+// SUCCESS on a session without MRP" — the keep-alive's reporter returns
+// only once the peer answered it ([Bridge.deliverOngoingReport]), and the
+// subscription stays.
 func TestKeepAliveStatusParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

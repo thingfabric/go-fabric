@@ -53,10 +53,14 @@ func (c *countedConn) Disconnect() error {
 	return c.Connection.Disconnect()
 }
 
-// TestDialAttemptsParityMatterJS ports how matter.js opens a BLE channel, the
-// describe "openChannel" of packages/nodejs-ble/test/NobleBleChannelTest.ts at
-// effbe2151, by meaning: three attempts, one right after the other, and what
-// ends them early.
+// TestDialAttemptsParityMatterJS ports cases of the describe "openChannel" of
+// packages/nodejs-ble/test/NobleBleChannelTest.ts at effbe2151 by meaning:
+// how matter.js opens a BLE channel in three attempts, and what ends them
+// early. Not here are the cases of a closed or reopened interface, of a
+// peripheral left failed or still reserved, of a connect error raised within
+// the call, of a link that drops while connecting, of the abort listener
+// removed once the attempts end, and of an abort during the connect, the
+// interview or after the channel completed.
 func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one subtest per case
 	t.Parallel()
 	refused := errors.New("the radio refuses")
@@ -188,7 +192,10 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 		})
 	})
 
-	// NobleBleChannel.ts:203-211, :220-237, :438-441: these reject at once.
+	// matter.js ends the attempts at once on a connect timeout
+	// (connectTimeout, NobleBleChannel.ts:203-210), on an interview timeout
+	// (interviewTimeout, NobleBleChannel.ts:220-233) and on missing Matter
+	// characteristics (rejectOnce, NobleBleChannel.ts:438-440).
 	t.Run("a failure the central marks is final", func(t *testing.T) {
 		t.Parallel()
 		c := &attemptsCentral{Central: bletest.NewCentral(peripheral()), outcome: func(int) error { return ble.NotRetried(refused) }}

@@ -111,8 +111,7 @@ func SaveRecord(st Store, id string, rec Record) error {
 // WaitRegistry waits for the registry's background work (the reactions
 // and the label reconciliation) to end. The work it is to cover must have
 // started before the call. In a synctest bubble, call synctest.Wait first:
-// the going-live alive could still start the label reconciliation (the
-// alive-order tests waited right after the subscribe).
+// the going-live alive could still start the label reconciliation.
 func WaitRegistry(r *Registry) { _ = r.work.wait(context.Background(), &r.mu) }
 
 // HoldOperation registers a fabric operation of kind on n, as Commission
@@ -317,7 +316,7 @@ type NodeConfig struct {
 	MaxImageBytes int
 
 	// observe registers observers before the node reads its store, so a
-	// case sees the events of the load (ClientStructure.ts:183-232).
+	// case sees the events of the load (loadCache, ClientStructure.ts:223-276).
 	observe func(*Node)
 }
 

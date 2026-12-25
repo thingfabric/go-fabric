@@ -119,7 +119,7 @@ func TestNewServerRefusesIncompleteComposition(t *testing.T) {
 // subscription is acknowledged and handed to Updated, a report for no or an
 // unknown subscription is answered InvalidSubscription by it — and a
 // SubscribeRequest or a StatusResponse is answered InvalidAction as without
-// a server. The SubscribeRequest case is a role's without a Subscribe hook,
+// a server. The SubscribeRequest case is a role's without a Serve hook,
 // the controller's, and a named divergence (by_design.md
 // BD-Matter-Controller-NoIMServer): matter.js's InteractionServer serves it.
 func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
@@ -220,8 +220,7 @@ func decodeReport(t *testing.T, b []byte) im.ReportData {
 // decodeInvokeResponse decodes an InvokeResponse as a client does: the
 // response's fields as a node tree. wire.CommandFieldsReader is the
 // server's request reader; it refuses a response command's fields
-// (AddGroupResponse) with INVALID_COMMAND, which fails the response
-// (R2-C2-wire-0551).
+// (AddGroupResponse) with INVALID_COMMAND, which fails the response.
 func decodeInvokeResponse(t *testing.T, b []byte) im.InvokeResponse {
 	t.Helper()
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
@@ -347,9 +346,9 @@ func TestServeReadChunkRefused(t *testing.T) {
 // TestServeRefusals: an undecodable request is answered FAILURE, or the
 // status its decode error carries, and nothing when it is a Write or an
 // Invoke that asks to suppress its response — as the bridge answers it; a
-// read path with a wildcard cluster is InvalidAction; without a Subscribe
-// hook a SubscribeRequest stays with the report-only handler; a nil
-// Dispatcher uninstalls the server.
+// read path with a wildcard cluster is InvalidAction; without a Serve
+// hook a SubscribeRequest stays with the report-only handler; the
+// registry's own handler, registered again, takes the server's place.
 func TestServeRefusals(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -685,9 +684,10 @@ func TestServeInvokeLargeResponse(t *testing.T) {
 }
 
 // TestServeTimed: a TimedRequest is answered Success and the write or
-// invoke it announces runs timed; anything else after it is
-// InvalidAction; a window that closes without a request ends the
-// exchange.
+// invoke it announces runs timed; another message after it is
+// InvalidAction, a request that is not marked timed TimedRequestMismatch;
+// after a window that closed without a request the server still answers a
+// read on another exchange.
 func TestServeTimed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -814,7 +814,7 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 // that is not CASE — a commissionee's PASE session carries no fabric, and
 // a session that names no peer node has no subject — is answered
 // UnsupportedAccess before anything is dispatched, whatever the
-// dispatcher's ACL would say (W5 B7 L3).
+// dispatcher's ACL would say.
 func TestServeRefusesANonCASESession(t *testing.T) {
 	t.Parallel()
 	for _, sess := range []struct {

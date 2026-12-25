@@ -383,8 +383,8 @@ func (s opaqueSigner) Sign(rnd io.Reader, digest []byte, opts crypto.SignerOpts)
 }
 
 // TestOpcredsKeystore_HostKeystoreKeepsTheKey: with a host keystore the key
-// never reaches the store — the identity row holds an empty key across
-// AddNOC, CommissioningComplete and UpdateNOC — and the fabric signs
+// never reaches the store — the identity row holds an empty key after
+// CommissioningComplete and after UpdateNOC — and the fabric signs
 // through the keystore, the VID verification response among it.
 func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 	t.Parallel()

@@ -132,10 +132,10 @@ func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 
 // validKeySet is a KeySetWrite payload that passes every validation arm,
 // so a test can vary exactly one field and know the refusal came from
-// that field. EpochKey0 is 16 bytes (chip
-// src/app/clusters/group-key-mgmt-server: epochKey.size() == 16) and
-// GroupKeySecurityPolicy is TrustFirst, the only policy matter.js
-// GroupKeyManagementServer.ts accepts.
+// that field. EpochKey0 is 16 bytes (chip refuses another length,
+// src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:302)
+// and GroupKeySecurityPolicy is TrustFirst, the only policy matter.js
+// GroupKeyManagementServer.ts:495-497 accepts.
 func validKeySet(id uint16) gkmdef.KeySetWriteRequest {
 	return keySetWrite(validCoreKeySet(id))
 }
@@ -318,10 +318,10 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 }
 
 // midReplaceStore is a memstore whose key-map writes fail after the
-// first one: the piecewise write a GroupKeyMap write used to make
+// first one: a piecewise GroupKeyMap write
 // (SetGroupKeyMapping per entry, RemoveGroupKeyMapping per dropped one)
-// lands its sets and fails its removal, and the one atomic replace fails
-// whole.
+// would land its sets and fail its removal, while the one atomic replace
+// fails whole.
 type midReplaceStore struct {
 	*memstore.Store
 }
@@ -394,7 +394,7 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
 // ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
-// ValidationError.ts:16-20); GroupKeyManagementServer.ts:431-522 has no
+// ValidationError.ts:16-26); GroupKeyManagementServer.ts:431-522 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
 // GroupKeyManagementCluster.cpp:332-337, GroupKeyManagementCluster.cpp:371-376 at 043d5633). Storing a short key would leave the

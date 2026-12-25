@@ -19,8 +19,9 @@ import (
 // TestAddressOverrideAndSetRoute: an exchange with an address override
 // sends — first transmission and retransmissions — to the override while
 // the session and its other exchanges keep the session's address
-// (MessageExchange.ts:297, :771, :1027); SetRoute moves every later send
-// (PeerAddressMonitor.ts:243).
+// (addressOverride, MessageExchange.ts:828-831 and
+// MessageExchange.ts:1027); SetRoute moves every later send
+// (session.channel.networkAddress = address, PeerAddressMonitor.ts:243).
 func TestAddressOverrideAndSetRoute(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})
@@ -63,8 +64,9 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 }
 
 // TestActiveTimestamp: a secure session starts active at creation
-// (NodeSession.ts:119); a receipt moves the stamp (Session.ts:142-148); the
-// unsecured session is zero until the peer's first message.
+// (setActiveTimestamp: true, NodeSession.ts:130); a receipt moves the
+// stamp (notifyActivity, Session.ts:142-148); the unsecured session is
+// zero until the peer's first message.
 func TestActiveTimestamp(t *testing.T) {
 	t.Parallel()
 	m, _, clock := newTestManager(t, Config{})
@@ -93,7 +95,8 @@ func TestActiveTimestamp(t *testing.T) {
 // on a secure session from another address moves the session there — the
 // report is acked at the new address and the observer learns of it; a
 // message inside an existing exchange moves nothing. Mirrors matter.js
-// ExchangeManager.ts:425-431.
+// fromInitialMessage and the channel.socket after it,
+// ExchangeManager.ts:472-480.
 func TestNewExchangeMovesSessionToSource(t *testing.T) {
 	t.Parallel()
 	m, conn, _ := newTestManager(t, Config{})
@@ -164,8 +167,7 @@ func TestAddressHelpers(t *testing.T) {
 
 // TestRouteChangedReachesEveryObserver: a second observer beside the
 // peer's gets every move, in registration order, and a panicking one
-// keeps neither the move nor the others from happening (one embedder call
-// no longer replaces the peer's observer).
+// keeps neither the move nor the others from happening.
 func TestRouteChangedReachesEveryObserver(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

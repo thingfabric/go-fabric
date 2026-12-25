@@ -111,10 +111,10 @@ func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator 
 // TestBDXBlockWaitsForTheAcceptsAck: an OTA requestor's ReceiveInit answered as the
 // driving sender — the ReceiveAccept, then the first Block with no message of the
 // peer between. The Block is not sent before the ReceiveAccept is acknowledged, and
-// a ReceiveAccept the peer did not acknowledge is retransmitted; before, the Block
-// took the ReceiveAccept's place in the retransmit table and a lost ReceiveAccept
-// was never sent again. matter.js's send does not return before its acknowledgement
-// (packages/protocol/src/protocol/MessageExchange.ts:800, :844-852 at effbe2151),
+// a ReceiveAccept the peer did not acknowledge is retransmitted: a Block that took
+// its place in the retransmit table would leave a lost ReceiveAccept lost.
+// matter.js's send does not return before its acknowledgement (ackPromise,
+// MessageExchange.ts:844-852 at effbe2151),
 // and its sender-drive responder sends the first Block after the ReceiveAccept's
 // send completed (bdx/bdx-session-initiator.ts:107,
 // bdx/flow/DrivenSendingFlow.ts:33). On the transfer's exchange the receive rules

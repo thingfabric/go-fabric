@@ -376,9 +376,10 @@ func TestAttributeDataDecoderUnknownValues(t *testing.T) {
 	})
 }
 
-// TestAttributeDataDecoderDuplicates ports "decode duplicate non list
-// values" (AttributeDataDecoderTest.ts:916-1010); the second case stays
-// in the register's missing list.
+// TestAttributeDataDecoderDuplicates ports the first case of "decode
+// duplicate non list values" (AttributeDataDecoderTest.ts:916-1010). The
+// second, a duplicate with another attribute in between, is not ported: the
+// assembler yields one value per run of adjacent entries of a path.
 func TestAttributeDataDecoderDuplicates(t *testing.T) {
 	t.Parallel()
 	t.Run("decode chunked array with two elements", func(t *testing.T) {

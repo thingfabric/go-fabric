@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -109,7 +109,7 @@ func moveTo(pos *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.T
 // TestClosureControlCapabilityRefusalNamesTheInterface: a declared LT, SP
 // or CL on a mover without the interface is ErrFeatures naming it; Speed
 // with Instantaneous is the definition's conformance refusal (chip's
-// constructor dies on it, ClosureControlCluster.cpp:49-53).
+// constructor dies on it, ClosureControlCluster.cpp:53-58).
 func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 	t.Parallel()
 	for fm, iface := range map[closuredef.Feature]string{
@@ -414,8 +414,9 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 // a fresh struct per read, equal in content while the state is, and not
 // aliasing the server's state. The bridge decides what a command changed by
 // comparing two readings by value (bridge attributeReading), so a command
-// that moves only the target leaves OverallCurrentState unchanged, which
-// TC-CLCTRL-5.1 step 4i relies on.
+// that moves only the target leaves OverallCurrentState unchanged:
+// connectedhomeip's TC-CLCTRL-5.1 step 4e reads the latch still True after
+// a MoveTo with Latch false and a Stop (TC_CLCTRL_5_1.py:435-442).
 func TestClosureControlStateReadsByValue(t *testing.T) {
 	t.Parallel()
 	s := newFeatured(t, fPS|fLT|fSP, &fullMover{modes: bothLatchModes})

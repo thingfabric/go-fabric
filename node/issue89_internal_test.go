@@ -66,7 +66,7 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 			if got := bridgeseam.AdapterOf(ca).SessionParameters(); got == nil || got.SupportedTransports != tc.want {
 				t.Errorf("CASE responder parameters %+v, want transports %#x", got, tc.want)
 			}
-			// PASE: PBKDFParamResponse tag 5 (PaseServer.ts:151).
+			// PASE: PBKDFParamResponse's responderSessionParams (PaseServer.ts:158).
 			vc, err := spake2.NewVerifierContext(20202021, []byte("SPAKE2P Key Salt"), 1000)
 			if err != nil {
 				t.Fatal(err)

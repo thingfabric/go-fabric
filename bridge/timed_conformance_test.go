@@ -27,8 +27,7 @@ import (
 // receive_dispatch.go). Tag numbers 0/1/2 mirror
 // tagInvokeReq{SuppressResponse,TimedRequest,InvokeRequests} in
 // im/invoke.go; CommandPathIB is encoded via
-// [im.ConcreteCommandPath.MarshalTLV]. Mirrors the shape of
-// encodeScenarioInvokeMoveToLevel in scenario_tlv_test.go.
+// [im.ConcreteCommandPath.MarshalTLV].
 func encodeTimedTestInvokeRequest(t *testing.T, timedRequest bool, paths ...im.ConcreteCommandPath) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()

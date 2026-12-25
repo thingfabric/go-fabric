@@ -166,10 +166,9 @@ func (g *goldenFile) recordFamilyRun(run familyRun) {
 
 // TestFailedFamilyCaseIsRecorded: a case the family run ran and that failed
 // loses its older pass, is recorded as failed, and passes neither the
-// ADR 0011 check nor the page on a Go-TH port of the same id — fixture run
-// 50838531641 left TC-SU-2.2 and 2.5 rendered as passed that way. The
-// control is the same run with the case passed, and the next run, which
-// clears the record.
+// ADR 0011 check nor the page on a Go-TH port of the same id. The control
+// is the same run with the case passed, and the next run, which clears the
+// record.
 func TestFailedFamilyCaseIsRecorded(t *testing.T) {
 	t.Parallel()
 	before := func() *goldenFile {

@@ -44,7 +44,7 @@ func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 	}
 	v, ok := oc.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x0000 /* NOCs */)
 	if ok {
-		t.Fatalf("MatterReadFiltered(NOCs) with the fabric's identity unreadable: ok=true, value %#v; want (nil, false)", v)
+		t.Fatalf("MatterRead(NOCs) with the fabric's identity unreadable: ok=true, value %#v; want (nil, false)", v)
 	}
 }
 

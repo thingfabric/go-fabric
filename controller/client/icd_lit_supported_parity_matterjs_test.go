@@ -6,9 +6,8 @@ package client
 // A port of matter.js packages/node/test/behavior/system/icd/litSupportedTest.ts
 // at effbe2151: a peer's LIT support is its LongIdleTimeSupport and a
 // specification version of 1.4.0 or later. matter.js commissions devices
-// reporting the versions; a node of this module always reports 1.6.1, so the
-// port applies a report of each shape to a node's image, the way
-// TestProperties does.
+// reporting the versions; the port applies a report of each shape to a
+// node's image, the way TestProperties does.
 
 import (
 	"testing"

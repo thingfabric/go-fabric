@@ -55,7 +55,7 @@ func (s resetStores) configure(cfg *node.Config) {
 // node: no fabric is left, the UniqueID the old node served did not
 // persist (the store holds none, or the one a node that came back pinned),
 // the device's BasicInformation and pairing codes are there, and the
-// device runs exactly when want says so.
+// device runs exactly when wantRunning says so.
 func assertFactoryState(t *testing.T, d *fabrictest.Device, s resetStores, wantRunning bool) {
 	t.Helper()
 	ctx := parityCtx(t)
@@ -92,8 +92,11 @@ func assertFactoryState(t *testing.T, d *fabrictest.Device, s resetStores, wantR
 	}
 }
 
-// TestServerNodeFactoryResetParityMatterJS ports the factory-reset cases of
-// matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151. A Go
+// TestServerNodeFactoryResetParityMatterJS ports six factory-reset cases of
+// matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151: the four
+// of testFactoryReset, the one on sanitizing and the one on endpoint numbers;
+// its other factory-reset cases (ServerNodeTest.ts:671, :1266, :1304, :1317
+// and after) are not in this test. A Go
 // node is single-use: node.FactoryReset removes the fabrics through the
 // RemoveFabric fan-out, stops the node and erases its stores, and the host
 // — fabrictest.Device.FactoryReset here — builds the node that comes back
@@ -262,12 +265,13 @@ func TestServerNodeFactoryResetParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// Go's own case (matter.js has no erase-then-assign test at the pin;
-	// EndpointNumberConflictTest.ts covers conflicts only): the reset
-	// restarts the numbering, as ServerEndpointStores.ts erase (:63-77) sets
-	// #nextNumber back, so the node that comes back on the erased store
-	// numbers the same sources from 2 as a fresh install — not from the
-	// old high-water mark.
+	// Go's own case beside the port above (matter.js "frees the endpoint
+	// numbers a factory reset erases", ServerNodeTest.ts:850-869, assigns one
+	// number after the erase): the reset restarts the whole numbering, as
+	// ServerEndpointStores.erase sets #nextNumber back to 1
+	// (ServerEndpointStores.ts:63-80), so the node that comes back on the
+	// erased store numbers the same sources from 2 as a fresh install — not
+	// from the old high-water mark.
 	t.Run("restarts the endpoint numbering after a factory reset", func(t *testing.T) {
 		t.Parallel()
 		s := newResetStores(t)

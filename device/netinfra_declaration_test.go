@@ -14,8 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 )
 
-// netinfraDataset is chip's kDataset1 (TestThreadNetworkDirectoryCluster.cpp:
-// 50-61 at 043d5633): Extended PAN ID 39758ec8144b07fb, Active Timestamp 1.
+// netinfraDataset is chip's kDataset1
+// (TestThreadNetworkDirectoryCluster.cpp:50-61 at 043d5633): Extended PAN ID
+// 39758ec8144b07fb, Active Timestamp 1.
 var netinfraDataset = []byte{
 	0x0e, 0x08, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x00, 0x03, 0x00, 0x00, 0x0f, 0x35, 0x04, 0x07, 0xff, 0xf8, 0x00,
 	0x02, 0x08, 0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb,

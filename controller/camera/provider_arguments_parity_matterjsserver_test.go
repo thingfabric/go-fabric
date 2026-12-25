@@ -65,12 +65,13 @@ func firstOffer() wpdef.ProvideOfferRequest {
 }
 
 // TestProviderArgumentsBothRoutesParityMatterjsServer is describe("one
-// boundary for both routes") (WebRtcProviderArgumentsTest.ts:43-96,
+// boundary for both routes") (WebRtcProviderArgumentsTest.ts:44-96,
 // matterjs-server at 0bd06f2), its refusal case: a start's ICE servers
 // and a raw offer's go through one check (validateICEServer), so the same
 // server is refused in the same words, the field named as each route
-// names it. The case that converts the documented JSON shape is the
-// host's.
+// names it. The source's malformed entry has an unknown key, which the
+// typed struct cannot state; the entries here break a field's bound. The
+// case that converts the documented JSON shape is the host's.
 func TestProviderArgumentsBothRoutesParityMatterjsServer(t *testing.T) {
 	t.Run("refuses the same malformed ice_servers entry on either route", func(t *testing.T) {
 		for _, s := range []wpdef.ICEServerStruct{
@@ -90,7 +91,7 @@ func TestProviderArgumentsBothRoutesParityMatterjsServer(t *testing.T) {
 }
 
 // TestProviderArgumentsGatedFieldsParityMatterjsServer is describe("fields
-// a re-offer states past their gate") (WebRtcProviderArgumentsTest.ts:98-207,
+// a re-offer states past their gate") (WebRtcProviderArgumentsTest.ts:98-202,
 // matterjs-server at 0bd06f2).
 func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("forwards a re-offer's stream lists as stated and says so", func(t *testing.T) {
@@ -172,13 +173,13 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 		refusal    string // "" accepts
 	}{
 		// SdpMid has a minimum of 1 and no maximum
-		// (WebRtcProviderArgumentsTest.ts:263-271, matterjs-server at
+		// (WebRtcProviderArgumentsTest.ts:263-272, matterjs-server at
 		// 0bd06f2).
 		{"refuses an sdpMid below its floor", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf(""))}, "iceCandidates[0].sdpMid must be at least 1 characters"},
 		// This module's: the refusal names the entry it holds.
 		{"names the entry the floor refuses", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf("0")), candidate("candidate:2", spec.ValueOf(""))}, "iceCandidates[1].sdpMid must be at least 1 characters"},
 		// The model limits a Candidate neither way, and neither does the
-		// controller (WebRtcProviderArgumentsTest.ts:273-281, matterjs-server
+		// controller (WebRtcProviderArgumentsTest.ts:273-282, matterjs-server
 		// at 0bd06f2).
 		{"accepts an empty candidate", []wpdef.ICECandidateStruct{candidate("", spec.ValueOf("0"))}, ""},
 		// A null sdpMid is the struct's own (SdpMid: M, min 1, X — nullable).
@@ -221,7 +222,7 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 }
 
 // TestProviderArgumentsFieldsParityMatterjsServer is
-// describe("toProviderCommandFields") (WebRtcProviderArgumentsTest.ts:209-462,
+// describe("toProviderCommandFields") (WebRtcProviderArgumentsTest.ts:204-463,
 // matterjs-server at 0bd06f2), its cases of the model's bounds and of the
 // controller-owned originating endpoint; its ice_candidates cases are
 // TestProviderICECandidatesParityMatterjsServer's.

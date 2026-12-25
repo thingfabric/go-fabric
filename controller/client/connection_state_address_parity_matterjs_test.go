@@ -13,7 +13,8 @@ package client
 // Reconnecting (the service's change recomputes the state, :88). matter.js
 // blocks the device's DNS-SD and lets the cached records expire; here the
 // node is stored without an address and DNS-SD stays silent until the case
-// answers it.
+// answers it. matter.js's first case goes on until the subscription is
+// active and the node Connected; that part is not run here.
 
 import (
 	"context"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package cover_test
 
@@ -23,7 +23,7 @@ import (
 // support/chip-testing TestWindowCoveringServer: with a MoveStep the lift
 // travels in six steps, OperationalStatus reads Opening/Closing (global and
 // lift) until the target is reached, and every step is reported
-// (TC-WNCV-3.1 to 3.3).
+// (connectedhomeip's TC-WNCV-3.1 to 3.3).
 func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

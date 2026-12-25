@@ -458,9 +458,9 @@ func TestIssue507_SessionEndsAnchor(t *testing.T) {
 // TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt: a Busy answered from
 // an address no session proved to be the node's — another SRV target's,
 // here the router's — is waited out by the attempt that received it, for
-// at least the minimum wait it asked for, and holds no Sigma1 to the
-// node's proven addresses; a Busy at the proven address still holds the
-// peer. matter.js holds every address of the connection for it
+// at least the minimum wait it asked for, and does not hold the peer; a
+// Busy at the proven address does (TestIssue507_BusyDeadline). matter.js
+// holds every address of the connection for it
 // (PeerConnection.ts:536-545, :683 at effbe2151;
 // BD-Matter-PeerBusyDeadline).
 func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {

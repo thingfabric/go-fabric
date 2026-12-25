@@ -2,14 +2,13 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/peer/PhysicalDevicePropertiesTest.ts
-// at 862ad75f: the subscription interval bounds the controller derives from
+// at effbe2151: the subscription interval bounds the controller derives from
 // a peer's physical properties (PhysicalDeviceProperties.subscriptionIntervalBoundsFor;
 // the client's intervalBounds over a Properties value). The Go subject of
 // this protocol test lives in controller/client, so it is ported here. A
 // matter.js call without properties is the zero Properties; the jitter is
-// math/rand's, as matter.js's crypto randomness. The ICD idle-synced
-// ceiling cases follow the test at effbe2151
-// (PhysicalDevicePropertiesTest.ts:240-332).
+// math/rand/v2's, where matter.js takes Math.random (`maxJitter`,
+// PhysicalDeviceProperties.ts:165).
 package client
 
 import (

@@ -175,18 +175,19 @@ func (h *levelRecorder) requirements(msg string, level slog.Level, ep int64) []s
 	return out
 }
 
-// In warn mode the violations of the node endpoint that only a Root
-// assertion raises (a bare test root leaves Groupcast so at the pin) are
-// logged at debug, each a root-asserted violation the verdict holds, and
-// none of them as a warning — matter.js DeviceTypeConformanceService.ts:
-// 433-442 at effbe2151. lightSource is an OnOffLight source serving no cluster
-// of its own: the assembler refuses a Spec with no Source, Measurement or
-// PowerSource.
+// lightSource is an OnOffLight source serving no cluster of its own: the
+// assembler refuses a Spec with no Source, Measurement or PowerSource.
 type lightSource struct{}
 
 func (lightSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0100 }
 func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil }
 
+// TestDeviceTypeValidationLogsRootAssertedAtDebug: in warn mode the
+// violations of the node endpoint that only a Root assertion raises (a
+// bare test root leaves Groupcast so) are logged at debug, each a
+// root-asserted violation the verdict holds, and none of them as a
+// warning — matter.js splits them by assertedAtRoot
+// (DeviceTypeConformanceService.ts:433-442 at effbe2151).
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -36,7 +36,7 @@ func (d *noACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p 
 // TestDispatcherWithoutACLCheckerDenies: a Dispatcher without an
 // [ACLChecker] denies a CASE subject's read, write and invoke —
 // UNSUPPORTED_ACCESS, nothing run — as the group path and [AuthorityAt]
-// already did; matter.js judges every peer's request by an access control
+// do; matter.js judges every peer's request by an access control
 // that grants nothing without an entry. A PASE session keeps its implicit
 // grant. "No ACL" is endpoint.UnenforcedACL's, a checker that grants.
 func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {

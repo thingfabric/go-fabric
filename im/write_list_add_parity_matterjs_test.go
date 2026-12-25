@@ -12,7 +12,7 @@ import (
 
 // TestListAddMarkerParityMatterJS: a list ADD (null list index) has to follow
 // a write path of its own attribute, in the same chunk or one before it in the
-// interaction. Any other is BUSY, before anything else is checked, and leaves
+// interaction. Any other is BUSY and leaves
 // the marker where it was (matter.js
 // packages/node/src/node/server/InteractionServer.ts:516-536, the marker
 // previousProcessedAttributePath :461-463 kept across chunks, unchanged by a

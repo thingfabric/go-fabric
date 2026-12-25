@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package mrp_test
 
@@ -14,13 +14,14 @@ import (
 // TestBackoffDuration_TransmissionExponent verifies the retransmission
 // interval formula across the transmission/jitter matrix:
 //
-//	interval = base × MARGIN × THRESHOLD^max(0, n-1) × (1 + jitter × JITTER_FACTOR)
+//	interval = base × MARGIN × BASE^max(0, n-1) × (1 + jitter × JITTER_FACTOR)
 //
-// Mirrors matter.js MRP.ts:125-146 retransmissionIntervalOf. The
-// exponent clamps to zero for transmission 0 AND 1 — chip's
-// max(0, n-1) means the very first retransmit still runs at the
-// un-grown base interval — then grows by the 1.6 threshold from
-// transmission 2 onward (1.6^1), and 1.6^2=2.56 at transmission 3.
+// Mirrors matter.js retransmissionIntervalOf, MRP.ts:162-190. The
+// exponent is zero for transmission 0 AND 1 — max(0, n-1), as in chip
+// (MRP_BACKOFF_THRESHOLD, ReliableMessageMgr.cpp:295-297 at 043d5633), so the
+// very first retransmit still runs at the un-grown base interval — then grows
+// by the factor 1.6 from transmission 2 onward (1.6^1), and 1.6^2=2.56 at
+// transmission 3.
 func TestBackoffDuration_TransmissionExponent(t *testing.T) {
 	t.Parallel()
 
@@ -32,7 +33,7 @@ func TestBackoffDuration_TransmissionExponent(t *testing.T) {
 		name         string
 		transmission int
 		rand01       func() float64
-		wantFactor   float64 // THRESHOLD^max(0, n-1)
+		wantFactor   float64 // BASE^max(0, n-1)
 		wantJitter   float64 // 1 + rand01()*JITTER_FACTOR
 	}{
 		{"transmission0_noJitter", 0, always0, 1, 1},

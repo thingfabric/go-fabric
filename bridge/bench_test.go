@@ -9,9 +9,8 @@ package bridge
 // The priming source is where a wildcard Subscribe lands: it runs
 // every requested path through the dispatcher, authorizes each result,
 // evaluates the DataVersion filters, sorts the report and formats one
-// diagnostic line per attribute. Apple re-subscribes on every reconnect —
-// app foreground, network change, controller restart — so this is not a
-// once-per-pairing cost, and it scales with the fleet rather than with the
+// diagnostic line per attribute. A controller subscribes again after every lost
+// session, so this is not a once-per-pairing cost, and it scales with the fleet rather than with the
 // request: one wildcard path over a 30-endpoint bridge produces a report
 // entry per attribute of every endpoint.
 //
@@ -75,7 +74,7 @@ func newBenchBridge(tb testing.TB, snap Snapshotter) *Bridge {
 }
 
 // BenchmarkPrimingReportWildcard measures the Subscribe-Initial
-// assembly for the request shape Apple Home sends: a single fully-wildcard
+// assembly for a single fully-wildcard
 // attribute path, which expands to every attribute of every endpoint. That
 // expansion is the reason the cost belongs to the fleet size and not to the
 // request, and it is what a regression in the dispatcher, the authorization

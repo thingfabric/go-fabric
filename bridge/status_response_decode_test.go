@@ -132,7 +132,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		// PASE, so the wildcard read is served and spans several chunks: a
 		// session without a fabric is denied and its one empty chunk asks no
-		// StatusResponse, which left the abort untested.
+		// StatusResponse, which would leave the abort untested.
 		markPASE(b, sessionID)
 
 		const readExchange uint16 = 0x2001

@@ -5,13 +5,14 @@ package mdns
 
 // The interface cases of the describe "Host name" of matter.js
 // packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151
-// (:3238-3943), ported by meaning on a three-interface fake wire: lo (1,
+// (:3238-3942), ported by meaning on a three-interface fake wire: lo (1,
 // 127.0.0.1), eth0 (2, 10.0.0.2) and docker0 (3, 172.17.0.1), as the
-// describe's beforeEach (:3366-3376). The service is a published
-// operational Service, so its address records follow each interface's
-// addresses, as matter.js's generator's (:3352-3354). An interface the
-// fake wire no longer lists has no addresses: the responder reads
-// addresses on every record rebuild and keeps no last details
+// describe's beforeEach has them (interfaces, MdnsServerTest.ts:3371-3375).
+// The service is a published operational Service, so its address records
+// follow each interface's addresses, as in matter.js's test
+// (ARecord per ipV4 address, MdnsServerTest.ts:3352-3355). An interface the
+// fake wire no longer lists has no addresses: the responder reads addresses on
+// every record rebuild and keeps no last details
 // (BD-Matter-MdnsFollowsAdvertisedAddresses).
 
 import (
@@ -130,7 +131,7 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 		if n := len(warnings(logs)); n != 0 {
 			t.Fatalf("%d log lines above debug, want 0", n)
 		}
-		// One line, as matter.js's levels are [DEBUG] (MdnsServerTest.ts:3592-3607).
+		// One line, as matter.js's levels are [DEBUG] (MdnsServerTest.ts:3592-3608).
 		if got := logs.at(slog.LevelDebug); !slices.Equal(got, []string{"mdns.responder.multicast_not_sent"}) {
 			t.Fatalf("debug lines %v, want the failed multicast only", got)
 		}
@@ -206,10 +207,12 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 	})
 }
 
-// MdnsServerTest.ts:3440-3504, services announced because of a goodbye. The
-// responder never re-chooses the host name
-// (BD-Matter-MdnsFollowsAdvertisedAddresses), so here a host address changes
-// and not the host name.
+// The second and third case of MdnsServerTest.ts:3440-3502, which announce a
+// service whose records take the place of withdrawn ones; in the third nothing
+// is replaced. The first ("announces another service in a withdrawal after the
+// host name changed", MdnsServerTest.ts:3454-3465) is not ported: there the host
+// name moves with a MAC, here it stays the Service's
+// (BD-Matter-MdnsFollowsAdvertisedAddresses).
 func TestMdnsServerHostNameReplacingAnnouncements(t *testing.T) {
 	t.Parallel()
 	const bar = "bar.b.c.d."

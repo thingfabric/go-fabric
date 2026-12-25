@@ -23,8 +23,8 @@ import (
 )
 
 // groupFakeDispatcher hosts cluster 6 (commands 0..2) on endpoints 2, 3
-// and 4, records what runs where, and grants access per (endpoint,
-// privilege) through a table.
+// and 4, records what runs where and the privileges asked for, and denies
+// access on the endpoints of a table.
 type groupFakeDispatcher struct {
 	testCapabilities
 
@@ -34,8 +34,8 @@ type groupFakeDispatcher struct {
 	deny     map[uint16]bool      // endpoint → ACL denies
 	acl      []datatype.Privilege // privileges requested
 	readOnly bool
-	// timedStamp records the timed-interaction stamp of the last
-	// WriteAuthorized context.
+	// timedStamp records Timed and IsPeer of the last WriteAuthorized
+	// subject.
 	timedStamp struct{ timed, known bool }
 }
 
@@ -173,8 +173,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
 
-	// No Group subject in the context, or a dispatcher that cannot
-	// authorize a wildcard command: nothing runs.
+	// No Group subject: nothing runs.
 	d = &groupFakeDispatcher{}
 	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if len(d.invoked) != 0 {
@@ -247,7 +246,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}{
 		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
 		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusTimedRequestMismatch, nil},
-		// InteractionProtocolTest.ts:2105-2144 at effbe2151: an absent
+		// InteractionProtocolTest.ts:2105-2143 at effbe2151: an absent
 		// SuppressResponse counts as true (InteractionServer.ts:410-413),
 		// so a chunked one is refused as SuppressResponse with
 		// MoreChunkedMessages; an explicit false is refused.
@@ -331,14 +330,13 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 	}
 }
 
-// TestGroupWriteIsNeverTimed: a group session is never timed, so the
-// dispatcher's timed-attribute gate skips an attribute with the timed
-// quality on a group write — matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
-// effbe2151 (`if (attribute.limits.timed && !this.session.timed) return;`)
-// on the
-// wildcard path a group write takes. Without the stamp the gate does not
-// know and lets the write through.
+// TestGroupWriteIsNeverTimed: a group write hands the dispatcher a peer's
+// subject that is not timed, which is what the dispatcher's gate for
+// attributes with the timed quality decides on; without a peer's subject the
+// gate does not know and lets the write through. matter.js leaves such an
+// attribute out on the wildcard path a group write takes
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
+// effbe2151, `attribute.limits.timed && !this.session.timed`).
 func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}

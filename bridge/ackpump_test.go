@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
 package bridge
 
@@ -144,9 +144,10 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 
 // TestAckPump_EchoesPeerSourceNodeID verifies that when the inbound
 // reliable message carried HasSourceNodeID=true, the synthesised
-// StandaloneAck echoes the value as DestNodeID (Matter §4.13.2.1 —
-// chip-tool's commissioner rejects unsecured replies that omit the
-// echo). Same rule sendReply enforces for piggybacked ACKs.
+// StandaloneAck echoes the value as DestNodeID (Matter §4.13.2.1):
+// connectedhomeip drops an unsecured message that names neither node id
+// ("Received malformed unsecure packet", SessionManager.cpp:863-869 at
+// 043d5633). Same rule sendReply enforces for piggybacked ACKs.
 func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -196,10 +197,6 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 	})
 }
 
-// TestAckPump_NoEchoWhenPeerHadNoSourceNodeID verifies that absent
-// HasSourceNodeID on the inbound message, the StandaloneAck stays
-// bare-header (DestSize=DestNone). Matches the sendReply behaviour
-// for plain unsecured replies.
 // TestAckPump_SourceFromTheInboundDestination: a peer that addressed the
 // bridge by node id without naming a source — the responder of a CASE the
 // bridge initiated — gets its StandaloneAck from that node id as the
@@ -279,10 +276,10 @@ func TestAckPump_Discharge(t *testing.T) {
 // are tracked as independent obligations, and that dischargeOwedAck for one
 // session leaves the other session's obligation AND reply-target intact.
 // Exchange IDs are picked independently by every peer, so two controllers
-// (or an old and a new CASE session of the same controller) sharing an
-// exchange ID is a real scenario, not hypothetical — mirrors matter.js
-// ExchangeManager.ts:340 (an exchange lookup is invalidated as soon as the
-// session no longer matches).
+// (or an old and a new CASE session of the same controller) can share an
+// exchange ID. matter.js looks an exchange up within its session
+// (this.#exchanges.get(session)?.get(exchangeIndex), ExchangeManager.ts:400
+// at effbe2151).
 func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -375,12 +372,13 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 // carry Initiator=true. An ack whose flag does not invert the peer's is
 // discarded as unsolicited — chip's ExchangeContext::MatchExchange
 // requires `payloadHeader.IsInitiator() != IsInitiator()`
-// (src/messaging/ExchangeContext.cpp:384) and matter.js applies the
-// same rule (packages/protocol/src/protocol/ExchangeManager.ts:324) —
-// leaving the StatusResponse unacked until the peer's retransmit cap
-// fires. matter.js stamps every message it sends, standalone acks
-// included, with the exchange's own role
-// (packages/protocol/src/protocol/MessageExchange.ts:743).
+// (src/messaging/ExchangeContext.cpp:384) and matter.js finds an exchange
+// by an index that carries the inbound role (exchangeIndex from
+// isInitiatorMessage, ExchangeManager.ts:397-400 at effbe2151) — leaving
+// the StatusResponse unacked until the peer's retransmit cap fires.
+// matter.js stamps every message it sends, standalone acks included, with
+// the exchange's own role (isInitiatorMessage: this.isInitiator,
+// MessageExchange.ts:790 at effbe2151).
 func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -473,8 +471,7 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // directly to the tracker (without a src in exchangeSrcs) is drained by
 // runAckPumpOnce but no UDP datagram is sent. The pump sends from
 // runAckPumpOnce itself, so the bridge's own socket has written nothing
-// when it returns; earlier, a peer socket on a shared loopback waited 50 ms
-// for a datagram.
+// when it returns, and no wait for a datagram is needed.
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

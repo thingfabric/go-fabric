@@ -79,7 +79,7 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 		})
 	}
 	// The control: a structure the reader takes is a response with fields,
-	// and without a reader the fields are skipped, as before.
+	// and without a reader the fields are skipped.
 	b := invokeResponseWithFields(t, func(enc *tlv.Encoder) {
 		enc.StartStruct(tlv.ContextTag(1))
 		_ = enc.EndContainer()
@@ -179,7 +179,7 @@ func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 // (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
 // effbe2151); the command then has no response, which the client reports as
 // NoCommandResponse (:638-666). The other entries stand; a reader that
-// takes {} keeps the entry, as before.
+// takes {} keeps the entry.
 func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 	t.Parallel()
 	// mandatory refuses an empty structure (a missing mandatory field) and

@@ -21,7 +21,7 @@ import (
 // and CASE servers
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
 // effbe2151) and reserves no id before the session
-// (SessionManager.ts:627-644).
+// (SessionManager.ts:627-645).
 //
 // Such a message is acknowledged and no more: no StatusReport, no counted
 // PASE failure. matter.js hands every other opening message to the base

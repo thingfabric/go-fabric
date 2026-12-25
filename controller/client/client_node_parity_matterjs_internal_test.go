@@ -66,8 +66,8 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 			descriptor.AttrClientList:     listNode(),
 			descriptor.AttrPartsList:      listNode(),
 		})
-		// Neither the AttributeList nor UTCTime (quality C) has a value here
-		// (ClientNodeTest.ts:3413-3430).
+		// The AttributeList is empty and UTCTime (quality C) is not reported
+		// (ClientNodeTest.ts:3413-3430, timeSync).
 		b.attr(0, timeSync, spec.AttrClusterRevision, uintNode(2), 7)
 		b.attr(0, timeSync, spec.AttrFeatureMap, uintNode(0), 7)
 		b.attr(0, timeSync, spec.AttrAttributeList, listNode(), 7)
@@ -84,9 +84,10 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 	})
 }
 
-// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3797
-// WithOnOffTransition's LevelControl: the globals, CurrentLevel, OnLevel and
-// the three transition times.
+// levelControlList stands in for the AttributeList of a LevelControl with the
+// three transition times WithOnOffTransition sets
+// (ClientNodeTest.ts:3793-3797): the globals, CurrentLevel, OnLevel and these
+// three.
 func levelControlList(without ...uint32) []uint64 {
 	ids := []uint32{
 		0x0000, uint32(levelcontrol.AttrOnOffTransitionTime), uint32(levelcontrol.AttrOnLevel), uint32(levelcontrol.AttrOnTransitionTime), uint32(levelcontrol.AttrOffTransitionTime),

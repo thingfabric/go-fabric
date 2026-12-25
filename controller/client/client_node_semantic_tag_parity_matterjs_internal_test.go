@@ -4,10 +4,9 @@
 // A port of matter.js packages/node/test/node/client/ClientNodeSemanticTagTest.ts
 // at effbe2151: a semantic tag a peer reports without a label reaches the
 // controller as carrying none — the optional nullable Label absent, not
-// null. matter.js writes the tags on a device's Descriptor TagList; the Go
-// device's Descriptor serves no TagList, so the port reports the tag list
-// to the client image (Node.apply) as the device sends it, the label left
-// out of the struct.
+// null. matter.js writes the tags on a device's Descriptor TagList; the port
+// reports the tag list to the client image (Node.apply) as the device sends
+// it, the label left out of the struct.
 package client
 
 import (

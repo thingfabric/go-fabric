@@ -3,8 +3,8 @@
 
 package bridge
 
-// White-box test for TC-EEVSE-2.3 step 19 on the wire: the generated
-// decoder no longer refuses the eleventh ChargingTarget of a day at the
+// White-box test for connectedhomeip's TC-EEVSE-2.3 step 19 on the wire: the generated
+// decoder does not refuse the eleventh ChargingTarget of a day at the
 // model's `max 10`, so the EnergyEvse server's own check answers, as
 // chip's handler does (EnergyEvseCluster.cpp:633-634, ResourceExhausted)
 // — a deliberate divergence from matter.js, which validates the request

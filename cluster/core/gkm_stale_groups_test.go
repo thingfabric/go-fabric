@@ -363,8 +363,8 @@ func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 		t.Errorf("group 5 after the retry: usable key %v, %v; want the stored key set 7", ok, err)
 	}
 	// The memberships the forget withdrew are back once the retry
-	// succeeded (the re-announcement's Load; joined with net's a417899a,
-	// which makes Load after ForgetFabric reload the fabric).
+	// succeeded (the re-announcement's Load, which loads a fabric
+	// ForgetFabric dropped again while the store still holds it).
 	ms, err := mgr.Memberships(ctx)
 	if err != nil || !slices.ContainsFunc(ms, func(m groups.Membership) bool { return m.FabricIndex == 1 && m.GroupID == 5 }) {
 		t.Errorf("memberships after the retry = %+v, %v; want fabric 1's group 5", ms, err)

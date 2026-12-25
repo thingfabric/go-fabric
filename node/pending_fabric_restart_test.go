@@ -37,8 +37,8 @@ func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	// The commit CommissioningComplete makes is refused — the fabric row's
-	// commit, and for a release that kept the commit state in the settings
-	// the clear of the pending-NOC marker — and so is every removal of a
+	// commit, and the clear of a pending-NOC marker in the settings, which
+	// an older release's database may hold — and so is every removal of a
 	// fabric, so the rollback the failed commissioning runs in this run
 	// leaves the fabric too: the state of a node that loses power before
 	// either lands.

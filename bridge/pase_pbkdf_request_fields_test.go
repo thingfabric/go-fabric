@@ -66,7 +66,7 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws
 // (packages/types/src/tlv/TlvObject.ts:253-262), an element of another
 // type throws (packages/types/src/tlv/TlvNumber.ts:124-131,
-// packages/types/src/tlv/TlvBoolean.ts:22-24), a UInt16 above
+// packages/types/src/tlv/TlvBoolean.ts:22-25), a UInt16 above
 // 0xFFFF fails its bound (TlvNumber.ts:155); SecureChannelMessenger.decode
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),
@@ -76,8 +76,8 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // answered (PaseServer.ts:102-108, cancelPairing) and counted as a failed
 // attempt of the window (PaseServer.ts:118-120, pairingFailed;
 // packages/protocol/src/protocol/DeviceCommissioner.ts:181-199, bound at
-// DeviceCommissioner.ts:251). Before this check the request without
-// PasscodeID and HasPBKDFParameters was answered with a
+// DeviceCommissioner.ts:251). Without the check a request without
+// PasscodeID and HasPBKDFParameters would be answered with a
 // PBKDFParamResponse: PasscodeID read as the default 0 and
 // HasPBKDFParameters as false.
 func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T) {

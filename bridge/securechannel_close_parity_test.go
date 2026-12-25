@@ -11,14 +11,15 @@ package bridge
 //     ProtocolCode=CloseSession, requiresAck=false).
 //   - packages/types/src/protocol/definitions/secure-channel.ts:76
 //     CloseSession = 0x0003.
-//   - packages/protocol/src/securechannel/SecureChannelProtocol.ts:54-82
+//   - packages/protocol/src/securechannel/SecureChannelProtocol.ts:54-83
 //     handleInitialStatusReport — an inbound CloseSession closes the
 //     session ("Closed by peer"); any other initial StatusReport is
 //     ignored with a debug log.
 //   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 at effbe2151 —
 //     gracefulClose observer ships the report on a fresh exchange.
-//   - packages/node/src/behavior/system/network/ServerNetworkRuntime.ts
-//     :410-447 — shutdown closes sessions before transport teardown.
+//   - packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:458-489
+//     — prepareRuntimeShutdown closes the sessions before the exchanges
+//     and the TransportSet close.
 
 import (
 	"context"
@@ -156,7 +157,7 @@ func closeSessionStatusReportBody() []byte {
 }
 
 // TestAttachSessionRegistry_OwnsTheRegistry: the attach gives the registry
-// everything the bridge does for its sessions, a detach takes it back. It
+// everything the bridge does for its sessions. It
 // mirrors matter.js ExchangeManager.ts:767 at effbe2151 observing
 // session.gracefulClose at session-add time.
 func TestAttachSessionRegistry_OwnsTheRegistry(t *testing.T) {
@@ -320,11 +321,13 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 	})
 }
 
-// TestResolveSessionPeerAddr_FallbackChain verifies the address
-// resolution order: the SC-learned record wins, then the subscription
-// routing target, then the owed-ack exchange table, and an unknown
+// TestResolveSessionPeerAddr_FallbackChain verifies the sources of a
+// session's address, each on a session of its own: the SC-learned
+// record, the subscription routing target and the owed-ack exchange
+// table; an unknown
 // session resolves to nil (the sender skips — best-effort like the
-// try/catch around matter.js ExchangeManager.ts:663-671).
+// try/catch in matter.js #sendCloseSession, ExchangeManager.ts:790-800
+// at effbe2151).
 func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -363,8 +366,8 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 // with a real operational manager: Stop must ship a decryptable
 // CloseSession StatusReport to the peer BEFORE the listener goes away
 // and leave the session table empty. Mirrors matter.js's shutdown
-// ordering (ServerNetworkRuntime.ts:410-447 — sessions close
-// gracefully before transport teardown).
+// ordering (prepareRuntimeShutdown closes the sessions before the
+// TransportSet, ServerNetworkRuntime.ts:458-489 at effbe2151).
 func TestStop_DrainsSessionsGracefully(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -543,8 +546,7 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 }
 
 // TestDiagnosticEventsRecordSessionAndDiscoveryKinds pins that the two
-// non-pairing kinds the trace declares — and the operator-facing
-// /matter/events surface promises — are actually produced. A declared
+// non-pairing kinds the trace declares are actually produced. A declared
 // kind no producer ever records reads to an operator as "nothing
 // happened", which is indistinguishable from a healthy quiet bridge.
 func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
@@ -667,12 +669,13 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 	})
 }
 
-// TestTickOutboundReliable_RetransmitEvent: each re-sent message of a
+// TestTickOutboundReliable_RetransmitEvent: a re-sent message of a
 // secure session with a fabric starts matter.js's "retransmit" event for
-// that fabric's operational service — once per fabric and tick, however
-// many of its sessions retransmitted; a session without a resolvable
-// fabric starts none (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172
-// at effbe2151).
+// that fabric's operational service; a session without a resolvable
+// fabric starts none (the sessions.retry observer,
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172 at
+// effbe2151, which runs at every retry). The bridge starts it once per
+// fabric and tick, however many of its sessions retransmitted.
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

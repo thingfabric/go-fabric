@@ -187,9 +187,10 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 	return decodeTLVTree(t, payload).mustChild(t, 1).Children
 }
 
-// TestInteractionProtocolBridgeParityMatterJS ports the invoke cases of
+// TestInteractionProtocolBridgeParityMatterJS ports invoke cases of
 // matter.js packages/node/test/endpoint/server/InteractionProtocolTest.ts
-// at effbe2151 that need a scripted command server or a group message.
+// at effbe2151 that need a scripted command server or a group message;
+// each subtest names its case.
 // matter.js scripts EventedOnOffServer through its onCalled/onOff$Changing
 // events; scriptedOnOff answers the same way through its extra commands.
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
@@ -245,9 +246,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 
 	// InteractionProtocolTest.ts:2467-2481 at effbe2151 (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
-	// generates a CommandDataIB (ref 1) runs both and sends nothing. It
-	// replaces db021da0's two cases that held the response for the
-	// CommandDataIB.
+	// generates a CommandDataIB (ref 1) runs both and sends nothing.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
@@ -399,13 +398,13 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 }
 
 // TestEmptyWriteRequestAnsweredFailureParityMatterJS ports matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts "answers a
-// write request without AttributeDataIBs with FAILURE and releases the held
-// attribute" (matter.js 7d45b4db6, at effbe2151): a WriteRequest without
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts:1747-1788 at
+// effbe2151 ("answers a write request without AttributeDataIBs with FAILURE
+// and releases the held attribute"): a WriteRequest without
 // AttributeDataIBs is answered with a StatusResponse FAILURE, the last
 // message of a chunked write included, and the attribute the write's first
-// chunk held is written by the next write (writeRequests,
-// InteractionServer.ts:555-563).
+// chunk held is written by the next write (`!writeRequests.length`,
+// InteractionServer.ts:560-563).
 // matter.js writes BasicInformation's NodeLabel; this harness writes the
 // GroupKeyMap (an empty list), the writable attribute it serves.
 func TestEmptyWriteRequestAnsweredFailureParityMatterJS(t *testing.T) {

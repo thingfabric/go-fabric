@@ -6,9 +6,10 @@ package operational
 import "testing"
 
 // TestRandomInitialSessionID_InRangeAndVaries asserts the allocator
-// seed is drawn from [1, 0xFFFE] and is not a fixed constant. Mirrors
-// matter.js SessionManager.ts:306 (at effbe2151) crypto.randomUint16
-// seeding.
+// seed is drawn from [1, 0xFFFE] and is not a fixed constant. matter.js
+// seeds at random too, over 1..0xFFFF (SessionManager.ts:306 at
+// effbe2151, crypto.randomUint16 % ID_SPACE_UPPER_BOUND + 1;
+// ID_SPACE_UPPER_BOUND = 0xffff, SessionManager.ts:200).
 func TestRandomInitialSessionID_InRangeAndVaries(t *testing.T) {
 	t.Parallel()
 	seen := make(map[uint16]bool)

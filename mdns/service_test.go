@@ -189,7 +189,7 @@ func TestService_MarshalTXT_SortedAlphabetically(t *testing.T) {
 
 func TestService_MarshalTXT_CaseInsensitiveOrder(t *testing.T) {
 	t.Parallel()
-	// D, VP, CM, DT — mixed case, check stable sorted output.
+	// Keys out of order: check the sorted output.
 	svc := mdns.Service{
 		TXT: []mdns.TXTRecord{
 			{Key: "VP", Value: "1+2"},
@@ -313,9 +313,11 @@ func TestBuildOperationalService_TCPFlags_BothFalse(t *testing.T) {
 	cfg.TCPClient = false
 	cfg.TCPServer = false
 	svc := mdns.BuildOperationalService(cfg)
-	// No mode, no key: matter.js MdnsAdvertisement.ts:204-206 (T only when
-	// description.tcp is set, ServerNetworkRuntime.ts:342-346 sets it only
-	// with TCP configured); chip Advertiser_ImplMinimalMdns.cpp:279-285.
+	// No mode, no key: matter.js writes T only when the description has tcp
+	// (SupportedTransportsSchema, MdnsAdvertisement.ts:212-215), which is set only
+	// with TCP configured (supportedTransports, ServerNetworkRuntime.ts:342-346);
+	// connectedhomeip only for a mode other than kNone
+	// (GetTCPSupportModes, Advertiser_ImplMinimalMdns.cpp:290-297).
 	if hasTXTKey(svc, "T") {
 		t.Fatalf("operational record without TCP carries T: %v", svc.TXT)
 	}
@@ -368,11 +370,10 @@ func TestBuildOperationalService_Subtypes(t *testing.T) {
 		t.Fatalf("Subtypes len=%d, want 1", len(svc.Subtypes))
 	}
 	// Operational `_I<…>` subtype carries the COMPRESSED FABRIC ID
-	// (8 bytes uppercase hex) per Matter §4.3.2.5 + matter.js
-	// MdnsConsts.ts:34. Publishing `_I<NodeID>` (the previous bug)
-	// makes the bridge invisible to the controller's post-CASE
-	// fabric scan `_I<myCompressedFabric>._sub._matter._tcp.local`
-	// and triggers RemoveFabric.
+	// (8 bytes uppercase hex), as matter.js names it
+	// (getFabricQname, MdnsConsts.ts:34-35): a browse for
+	// `_I<compressed fabric>._sub._matter._tcp.local` lists the nodes of
+	// one fabric, so a node id in its place would hide the node from it.
 	want := "_I9C71D38FBE48F2E5"
 	if svc.Subtypes[0] != want {
 		t.Fatalf("Subtypes[0] = %q, want %q", svc.Subtypes[0], want)
@@ -468,9 +469,8 @@ func TestBuildCommissionableService_PairingHint_NonZero_SetsPH(t *testing.T) {
 
 // TestBuildCommissionableService_PairingHint_Zero_EmitsDefault verifies
 // that Hints=0 emits PH=PairingHintsDefault (0x21) matching
-// matter.js CommissionableMdnsAdvertisement.ts DEFAULT_PAIRING_HINT.
-// The old behaviour suppressed PH=0; the new behaviour always emits PH
-// (defaulting to 0x21 = 33 when unset).
+// matter.js CommissionableMdnsAdvertisement.ts DEFAULT_PAIRING_HINT: the
+// key is always in the record.
 func TestBuildCommissionableService_PairingHint_Zero_EmitsDefault(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
@@ -490,8 +490,8 @@ func TestBuildCommissionableService_PairingHint_Zero_EmitsDefault(t *testing.T) 
 // is bit 0 (0x01) and deviceManual is bit 5 (0x20); the combined
 // bitmap is 0x21, NOT 0x33 (which would additionally set
 // deviceManufacturerUrl (bit 1) and customInstruction (bit 4) —
-// customInstruction requires a PI value the bridge never supplies, so
-// advertising it is actively wrong).
+// customInstruction needs a pairing instruction, which a default cannot
+// supply).
 func TestPairingHintDefault_MatchesMatterJS(t *testing.T) {
 	t.Parallel()
 	const wantPowerCycle = 1 << 0
@@ -588,20 +588,11 @@ func hasTXTKey(svc mdns.Service, key string) bool {
 	return false
 }
 
-// TestBuildOperationalService_SII_SAI_Floor pins Bug O: the
-// operational `_matter._tcp` TXT record must never emit `SII=0` or
-// `SAI=0` on the wire. Matter §4.3.1.6 treats those as the MRP
-// retransmission tuning hints; Apple Home reads them post-
-// CommissioningComplete to size its CASE retry budget — a zero
-// value collapses the controller's retry timer and the bridge ends
-// up as "Reachable: NO / Nodeid: (null)" in the Home App.
-//
-// Mirrors matter.js's NodeSession.ts:153 emission pattern.
-// The operational defaults are tighter than the commissionable defaults
-// — chip (Advertiser_ImplMinimalMdns.cpp) and matter.js
-// (MdnsBroadcaster.ts MATTER_OPERATION_*_DEFAULT) both emit
-// SII=500ms / SAI=300ms for the operational record. The 5000ms
-// commissionable default does NOT apply here.
+// TestBuildOperationalService_SII_SAI_Floor: the operational `_matter._tcp`
+// TXT record never carries `SII=0` or `SAI=0`, the MRP retry intervals of
+// Matter §4.3.4; an interval left zero goes out at its default, 500 ms idle
+// and 300 ms active, as matter.js has them (SessionIntervals.defaults,
+// packages/protocol/src/session/SessionIntervals.ts:45-49 at effbe2151).
 func TestBuildOperationalService_SII_SAI_Floor(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()
@@ -614,24 +605,23 @@ func TestBuildOperationalService_SII_SAI_Floor(t *testing.T) {
 		got[r.Key] = r.Value
 	}
 	if got["SII"] == "0" || got["SII"] == "" {
-		t.Errorf("SII = %q on wire — Bug O regression: zero collapses Apple's CASE retry budget", got["SII"])
+		t.Errorf("SII = %q on the wire, want the default interval", got["SII"])
 	}
 	if got["SAI"] == "0" || got["SAI"] == "" {
-		t.Errorf("SAI = %q on wire — Bug O regression: zero collapses Apple's CASE retry budget", got["SAI"])
+		t.Errorf("SAI = %q on the wire, want the default interval", got["SAI"])
 	}
-	// chip + matter.js operational defaults.
+	// matter.js's SessionIntervals.defaults.
 	if got["SII"] != "500" {
-		t.Errorf("SII = %q, want 500 (chip MATTER_OPERATION_SII_DEFAULT)", got["SII"])
+		t.Errorf("SII = %q, want 500 (matter.js SessionIntervals.defaults.idleInterval)", got["SII"])
 	}
 	if got["SAI"] != "300" {
-		t.Errorf("SAI = %q, want 300 (chip MATTER_OPERATION_SAI_DEFAULT)", got["SAI"])
+		t.Errorf("SAI = %q, want 300 (matter.js SessionIntervals.defaults.activeInterval)", got["SAI"])
 	}
 }
 
 // TestBuildOperationalService_SII_SAI_RespectsCaller verifies that a
-// non-zero caller value is NOT clamped — the floor only applies to
-// zero. Future callers that need different MRP timing must be able
-// to override.
+// non-zero caller value within the bound goes out as set — the default
+// replaces zero only.
 func TestBuildOperationalService_SII_SAI_RespectsCaller(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()
@@ -655,8 +645,9 @@ func TestBuildOperationalService_SII_SAI_RespectsCaller(t *testing.T) {
 
 // TestBuildCommissionableService_RotatingID_Emitted verifies that a
 // non-empty RotatingID is emitted as the `RI` TXT key.
-// Mirrors matter.js Scanner.ts:47 / chip Advertiser_ImplMinimalMdns.cpp:878-881
-// — RI emitted only when the platform supplies it.
+// connectedhomeip writes it only when the platform supplies one
+// (GetRotatingDeviceId, Advertiser_ImplMinimalMdns.cpp:890-894); matter.js
+// writes none and reads it from a discovered device (RI, Scanner.ts:47).
 func TestBuildCommissionableService_RotatingID_Emitted(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
@@ -740,9 +731,9 @@ func TestBuildOperationalService_EmptyHostName_UsesDefault(t *testing.T) {
 	// macOS the Responder may keep the OS host name in its place at
 	// publish time (notes/parity/by_design.md L7-D03, issue 465), which
 	// this builder test does not reach.
-	// 16 uppercase hex digits — the MAC plus "0000", as matter.js
-	// MdnsAdvertisement.ts:155 names its host; TC-SC-4.3 rejects any
-	// other shape (12 or 16 uppercase hexadecimal characters).
+	// 16 uppercase hex digits — the MAC plus "0000", as matter.js names
+	// its host (hostnameForMac, MdnsServer.ts:620-622); TC-SC-4.3 rejects
+	// any other shape (12 or 16 uppercase hexadecimal characters).
 	if !regexp.MustCompile(`^[0-9A-F]{16}$`).MatchString(svc.HostName) {
 		t.Fatalf("default HostName %q is not 16 uppercase hex digits", svc.HostName)
 	}
@@ -760,20 +751,18 @@ func TestBuildCommissionableService_EmptyHostName_UsesDefault(t *testing.T) {
 	}
 }
 
-// TestEnsureTrailingDot_Via_SubtypeHelpers verifies ensureTrailingDot is exercised
-// when a non-dotted string is passed to AddSubtype/RemoveSubtype, through
-// the exported constructor path. We use the Noop advertiser — no socket.
+// TestEnsureTrailingDot_Via_SubtypeHelpers: the FQDN of a service with a
+// domain and a subtype ends in a dot.
 func TestEnsureTrailingDot_Via_SubtypeHelpers(t *testing.T) {
 	t.Parallel()
-	// Construct the full subtype qname manually — the production code
-	// appends "." inside AddSubtype if missing.
+	// The domain has no dot of its own.
 	svc := mdns.Service{
 		InstanceName: "INST",
 		ServiceType:  mdns.ServiceTypeCommissionable,
 		Domain:       "local",
 		Subtypes:     []string{"_CM"},
 	}
-	// FQDN and HostFQDN exercise ensureTrailingDot-like behaviour.
+	// FQDN adds it.
 	fqdn := svc.FQDN()
 	if !strings.HasSuffix(fqdn, ".") {
 		t.Fatalf("FQDN missing trailing dot: %q", fqdn)
@@ -784,7 +773,7 @@ func TestEnsureTrailingDot_Via_SubtypeHelpers(t *testing.T) {
 
 // TestBuildCommissionableService_SII_SAI_Floor mirrors the operational
 // floor test for the commissionable record — zero values must be replaced
-// by spec defaults (5000/300).
+// by the defaults (500/300).
 func TestBuildCommissionableService_SII_SAI_Floor(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
@@ -829,7 +818,7 @@ func TestBuildOperationalService_SAT_Floor(t *testing.T) {
 }
 
 // TestBuildOperationalService_SAT_RespectsCaller verifies a non-zero SAT
-// is not clamped.
+// within its bound goes out as set.
 func TestBuildOperationalService_SAT_RespectsCaller(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()
@@ -859,8 +848,8 @@ func TestService_MarshalTXT_Empty(t *testing.T) {
 	}
 }
 
-// TestBuildOperationalService_Addresses_Copied verifies that mutating the
-// caller's slice does not affect the built service's Addresses.
+// TestBuildOperationalService_Addresses_Copied verifies that the built
+// service keeps its addresses when the caller's config drops its own.
 func TestBuildOperationalService_Addresses_Copied(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()

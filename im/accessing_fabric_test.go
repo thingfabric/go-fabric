@@ -81,7 +81,7 @@ var (
 
 // TestHasAccessingFabric pins the one predicate every gate of this package
 // asks: a fabric index names a fabric from 1 to 254 (matter.js
-// packages/model/src/standard/elements/fabric-index.element.ts:12-14 at
+// packages/model/src/standard/elements/fabric-index.element.ts:12-15 at
 // effbe2151, constraint "1 to 254"); 0 is a session without one and 255 the
 // index of a session whose fabric the bridge could not name
 // (endpoint.FabricIndexUnresolvable).
@@ -97,11 +97,13 @@ func TestHasAccessingFabric(t *testing.T) {
 // TestGatesTreatAnUnresolvableFabricAsNoFabric holds every gate of the
 // package to the same reading of "no accessing fabric": the index 0 and the
 // unresolvable index 255 are refused alike, whatever the access-control
-// source behind the gate would grant. Before, the write gate alone knew 255;
-// the fabric-scoped invoke gate, the subject's access check and the group
-// authorizer tested 0 only. matter.js asks `!this.session.fabric` at each of
-// them (packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290
-// and :388, AttributeWriteResponse.ts:255-258 at effbe2151); no reference
+// source behind the gate would grant: the fabric-scoped invoke and write
+// gates, the subject's access check and the group authorizer. matter.js
+// asks `!this.session.fabric` at its fabric-scope checks
+// (limits.fabricScoped, CommandInvokeResponse.ts:287-290 and
+// limits.fabricScoped, CommandInvokeResponse.ts:388;
+// limits.fabricScoped, AttributeWriteResponse.ts:255-258, at effbe2151);
+// no reference
 // models an index it cannot resolve, so reading it as "no fabric" is this
 // module's fail-closed rule.
 func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
@@ -167,7 +169,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 			t.Errorf("fabric %d: checkSubjectACL = %v after asking the ACL for %v, want UnsupportedAccess without a lookup", index, got, d.checked)
 		}
 
-		// The fabric-scoped write gate (the second wave's, unchanged).
+		// The fabric-scoped write gate.
 		d = &grantingDispatcher{}
 		wr = HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Attribute: datatype.AttributeID(groupKeyMap), HasEndpoint: true, HasCluster: true, HasAttribute: true},

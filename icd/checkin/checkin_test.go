@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package checkin
 
@@ -10,10 +10,9 @@ import (
 	"thingfabric.dev/go-fabric/secure/aesccm"
 )
 
-// TestKeySize holds the one failure matter.js's crypto port raises before
-// the codec runs: a key that is not 16 bytes is aesccm.ErrKeySize, not
-// ErrMalformed, so a receiver never mistakes a broken registration for a
-// payload of another key.
+// TestKeySize: a key that is not 16 bytes is refused with
+// aesccm.ErrKeySize, not ErrMalformed, so a receiver never mistakes a
+// broken registration for a payload of another key.
 func TestKeySize(t *testing.T) {
 	t.Parallel()
 	short := make([]byte, 15)

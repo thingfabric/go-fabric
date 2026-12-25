@@ -45,7 +45,7 @@ func TestIsMonitoredSubjectCovered(t *testing.T) {
 
 // TestMonitoredTagVersions holds subjectMatches.ts:18-31 beyond the four
 // cases: a CAT of an older version and a CAT of another identifier do not
-// cover, nor does a node id that looks like neither. A monitored CAT of
+// cover, nor does a node id equal to the tag's 32 bits. A monitored CAT of
 // version 0 is covered by no tag, where matter.js takes it for covered by any
 // of its identifier (BD-Matter-ACL-CATVersionZero): the Check-In is sent.
 func TestMonitoredTagVersions(t *testing.T) {

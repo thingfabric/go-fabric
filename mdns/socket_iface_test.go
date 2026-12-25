@@ -70,12 +70,11 @@ func TestInterfaceOfSource(t *testing.T) {
 // TestResponderSocketsAnnounceOnThisHost is #744's measurement: the
 // responder opens its sockets, sends one datagram to the mDNS group on
 // every link it lists, and receives its own copy (IP_MULTICAST_LOOP) on
-// the link it went out on. On Windows — whose x/net applies no control
-// message, so the sockets did not open before #744 — every step must
-// succeed; elsewhere a host without multicast skips. It proves the
-// sockets open, the per-interface send is accepted, and the receiving
-// interface is named — not which NIC a datagram physically left on,
-// which only a capture shows.
+// the link it went out on. On Windows, whose x/net applies no control
+// message, every step must succeed; elsewhere a host without multicast
+// skips. It proves the sockets open, the per-interface send is accepted, and
+// the receiving interface is named — not which NIC a datagram physically
+// left on, which only a capture shows.
 func TestResponderSocketsAnnounceOnThisHost(t *testing.T) {
 	if testing.Short() {
 		t.Skip("live multicast test: skipped under -short")

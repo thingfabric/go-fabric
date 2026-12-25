@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -20,7 +20,7 @@ import (
 
 // encodeExtensionTLV returns a minimal well-formed TLV List — the shape
 // AccessControl.Extension's Data field must decode as per matter.js
-// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator). Test helper
+// AccessControlServer.ts:414-431 at effbe2151 (extensionEntryValidator). Test helper
 // for the entries validateAccessControlExtensionData is meant to accept.
 func encodeExtensionTLV(t *testing.T) []byte {
 	t.Helper()
@@ -38,14 +38,9 @@ func encodeExtensionTLV(t *testing.T) []byte {
 
 // TestAccessControl_ExtensionAttributeNeverNil pins that AccessControl
 // attribute 0x0001 (Extension) always returns a non-nil empty list, never
-// nil/null.  Apple Home and chip-tool both strict-decode the Extension list
-// as a TLV Array; a null value triggers an IM StatusResponse INVALID_ACTION
-// and Apple tears the fabric down via RemoveFabric after the initial
-// Subscribe-Initial.
-//
-// Mirrors the chip AccessControl cluster server implementation and
-// matter.js AccessControlServer.ts which always encodes an empty TLV
-// Array for the Extension attribute when no vendor extension is configured.
+// nil/null: the attribute is a list in the model, not nullable
+// (access-control.element.ts:35), and a nil slice would go out as TLV
+// null.
 func TestAccessControl_ExtensionAttributeNeverNil(t *testing.T) {
 	t.Parallel()
 
@@ -66,14 +61,14 @@ func TestAccessControl_ExtensionAttributeNeverNil(t *testing.T) {
 		t.Fatalf("Extension (0x0001): type=%T, want slice", v)
 	}
 	// Must not be nil slice — nil encodes as TLV Null on the wire, empty
-	// slice encodes as TLV Array{} which is what Apple expects.
+	// slice encodes as an empty TLV array, the attribute's list type.
 	if rv.IsNil() {
 		t.Fatal("Extension (0x0001): slice is nil — must be a non-nil (possibly empty) slice")
 	}
 }
 
 // TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered runs the
-// same check through the MatterReadFiltered path (CASE session context)
+// same check through the MatterRead path (CASE session context)
 // to confirm that the fabric-filter dispatch does not accidentally convert
 // the empty list to nil on the way through.
 func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
@@ -84,21 +79,21 @@ func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("Extension via MatterReadFiltered: ok=false")
+		t.Fatal("Extension via MatterRead: ok=false")
 	}
 	if v == nil {
-		t.Fatal("Extension via MatterReadFiltered: returned nil — must be non-nil empty list")
+		t.Fatal("Extension via MatterRead: returned nil — must be non-nil empty list")
 	}
 
 	rv := reflect.ValueOf(v)
 	if rv.Kind() != reflect.Slice {
-		t.Fatalf("Extension via MatterReadFiltered: type=%T, want slice", v)
+		t.Fatalf("Extension via MatterRead: type=%T, want slice", v)
 	}
 	if rv.IsNil() {
-		t.Fatal("Extension via MatterReadFiltered: slice is nil — must be non-nil empty list")
+		t.Fatal("Extension via MatterRead: slice is nil — must be non-nil empty list")
 	}
 	if rv.Len() != 0 {
-		t.Fatalf("Extension via MatterReadFiltered: len=%d, want 0 (no vendor extensions configured)", rv.Len())
+		t.Fatalf("Extension via MatterRead: len=%d, want 0 (no vendor extensions configured)", rv.Len())
 	}
 }
 
@@ -120,7 +115,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("MatterReadFiltered Extension after write: ok=false")
+		t.Fatal("MatterRead Extension after write: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -136,7 +131,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 
 // TestAccessControl_Extension_Write_InvalidTLV rejects a Data blob that
 // does not decode as a well-formed TLV List — matter.js
-// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator) rejects the
+// AccessControlServer.ts:414-431 at effbe2151 (extensionEntryValidator) rejects the
 // same shape with ConstraintError so a garbage write cannot wedge a
 // later fabric-scoped read.
 func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {
@@ -180,10 +175,7 @@ func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
 // event 0x0001) at priority Info, with ChangeType derived from the
 // per-fabric list-length delta — mirroring
 // TestAccessControl_ACLWriteEmitsEntryChanged for the sibling
-// AccessControlEntryChanged event. Before this fix the event was
-// declared in the description's Events() but never emitted (the write path itself
-// was unreachable — see TestAccessControl_Extension_Write_TooLarge's
-// history).
+// AccessControlEntryChanged event.
 func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	t.Parallel()
 
@@ -224,8 +216,8 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		acldef.ChangeTypeChanged,
 		acldef.ChangeTypeRemoved,
 	}
-	// LatestValue is the entry written, or for a removal the entry removed
-	// (the selection of the entry by change type was held by nothing).
+	// LatestValue is the entry written, or for a removal the entry
+	// removed: the change type selects the entry.
 	wantLatest := [][]byte{data, other, other}
 	if len(got) != len(wantChangeTypes) {
 		t.Fatalf("expected %d emitted events, got %d", len(wantChangeTypes), len(got))
@@ -292,7 +284,7 @@ func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
-		t.Fatal("MatterReadFiltered Extension after purge: ok=false")
+		t.Fatal("MatterRead Extension after purge: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -307,7 +299,7 @@ func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 }
 
 // TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData
-// reproduces the scenario the finding named directly: controller A is
+// reproduces the scenario directly: controller A is
 // commissioned on fabric index 1 and writes Extension metadata; the
 // operator removes it; controller B is later commissioned and assigned
 // the SAME fabric index (indices are reused — AddNOC allocates from the
@@ -331,7 +323,7 @@ func TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData(t *te
 	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctxB, 0x0001)
 	if !ok {
-		t.Fatal("controller B MatterReadFiltered Extension: ok=false")
+		t.Fatal("controller B MatterRead Extension: ok=false")
 	}
 	got, ok := v.([]acldef.AccessControlExtensionStruct)
 	if !ok {
@@ -378,8 +370,8 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key store.SettingKey, v
 // TestAccessControl_ExtensionSurvivesARestart pins that the Extension
 // attribute is persisted: a server built on the same store after a reboot
 // serves what the controller wrote, and a removed fabric's entry stays gone.
-// matter.js persists it as fabric-scoped state; TC-ACL-2.10 step 9 reboots
-// the DUT between write and read.
+// connectedhomeip's TC-ACL-2.10 step 9 reboots the DUT between write and read
+// (request_device_reboot, src/python_testing/TC_ACL_2_10.py:275-278).
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}

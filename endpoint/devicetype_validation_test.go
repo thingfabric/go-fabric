@@ -64,7 +64,7 @@ const (
 )
 
 // standardTree is a fake tree judged in the snapshot's model, with the
-// node condition this module always asserts.
+// node condition of a node commissioned without BLE.
 func standardTree() (*fakeTree, *fakeEP) {
 	f := newFakeTree()
 	f.node = []string{string(schema.ConditionCustomNetworkConfig)}
@@ -246,7 +246,7 @@ func TestDeviceTypeConditionsNode(t *testing.T) {
 	t.Parallel()
 	l := deviceTypeLookups()
 
-	// CustomNetworkConfig, which this module always asserts, leaves
+	// CustomNetworkConfig, which a node not commissioning over BLE states, leaves
 	// RootNode's NetworkCommissioning unrequired; without it the root must
 	// serve one.
 	f, root := standardTree()

@@ -99,7 +99,8 @@ func TestResponder_ServesAnEnabledScope(t *testing.T) {
 
 // TestResponder_ScopeRules: enabling again with another configuration is
 // refused while a transfer runs, disabling without force fails then, and
-// a forced disable closes the transfer (BdxProtocol.ts:96-133).
+// a forced disable closes the transfer (`enablePeerForScope`,
+// BdxProtocol.ts:96-133; `disablePeerForScope`, BdxProtocol.ts:149-164).
 func TestResponder_ScopeRules(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

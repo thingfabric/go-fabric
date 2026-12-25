@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151: the unicast cases of the controller's Manager — peer loss
+// at effbe2151: unicast cases of the controller's Manager — peer loss
 // across a wall-clock step, the per-session exchange limit, exchange id
 // allocation, routing apart of same-id exchanges, the manager's close,
 // and the drops that log nothing above debug. Where matter.js captures
@@ -496,9 +496,8 @@ func TestExchangeManagerU6DropsAtDebug(t *testing.T) {
 			hdr := headerBytes(message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1})
 			m.HandleMessage(append(hdr, 0x01), peerAddr)
 			synctest.Wait()
-			// matter.js allows info (the discarded session's end); Go logs
-			// that at debug, so nothing above info holds as nothing above
-			// debug.
+			// matter.js writes the discarded session's end at info level and
+			// its case allows it; here nothing logs it.
 			for _, r := range rec.aboveDebug() {
 				if !strings.HasPrefix(r, "INFO ") {
 					t.Errorf("record above info: %s", r)

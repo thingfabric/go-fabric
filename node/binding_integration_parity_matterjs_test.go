@@ -4,8 +4,9 @@
 // A port of matter.js packages/node/test/behaviors/binding/BindingIntegrationTest.ts
 // (the lines here are those of effbe2151): the group kind of "Binding integration" and the describe
 // "Binding integration, group sends". The client kind written by an
-// administrator and the self-binding are node:TestLiveBinding and
-// binding:TestDormantThenWoken.
+// administrator is node:TestLiveBinding. Of the self-binding
+// binding:TestDormantThenWoken holds its resolution to this node's server; the
+// command to the bound endpoint and the entry's removal are not in it.
 //
 // The describe "kind=client with a default subscription of one attribute"
 // (BindingIntegrationTest.ts:353-510) commissions a switch (OnOffLightSwitchDevice on a root with
@@ -127,7 +128,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 	return out
 }
 
-// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:647-660):
+// groupSwitch is the describe's switchNode (BindingIntegrationTest.ts:647-659):
 // OnOffLightSwitchDevice.withClientClusters(GroupsClient), its established
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
@@ -159,7 +160,7 @@ func (b *bqSwitch) awaitResolution(t *testing.T, h *bqHost) binding.Resolution {
 var onPath = onoffdef.OnRequest{}
 
 // TestBindingIntegrationParityMatterJS ports the group kind of the
-// describe "Binding integration" (BindingIntegrationTest.ts:57-601).
+// describe "Binding integration" (BindingIntegrationTest.ts:57-637).
 func TestBindingIntegrationParityMatterJS(t *testing.T) {
 	holdSite(t)
 
@@ -448,8 +449,10 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 				},
 			},
 			// The bounds the bound client node asks by default: floor 0,
-			// ceiling one minute (PhysicalDeviceProperties.ts:13, :24,
-			// :117-129); the Go interaction applies none of its own.
+			// ceiling one minute before the added jitter
+			// (PhysicalDeviceProperties.ts:13, :24; minIntervalFloor and
+			// deviceCeiling are chosen at PhysicalDeviceProperties.ts:116-137);
+			// the Go interaction applies none of its own.
 			MinIntervalFloor:   interaction.Interval(floor),
 			MaxIntervalCeiling: interaction.Interval(ceiling),
 			Updated: func(ctx context.Context, r *interaction.Report) error {
@@ -501,7 +504,9 @@ func (s *boundLightSite) takeStatuses() []bool {
 
 // TestBindingDefaultSubscriptionParityMatterJS ports the describe
 // "kind=client with a default subscription of one attribute"
-// (BindingIntegrationTest.ts:353-511).
+// (BindingIntegrationTest.ts:353-510). Not ported: "detects a lost peer by
+// the missing ack of a report status and resubscribes once it is back"
+// (BindingIntegrationTest.ts:451-481).
 func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 	holdSite(t)
 

@@ -20,8 +20,8 @@ import (
 // effbe2151 — "Distinguished name contains … more than once"), matter-vvs-id
 // (tag 23) is decoded in every operational certificate
 // (definitions/operational.ts:64), so the NOC, ICAC and RCAC checks can
-// refuse it, and matter-firmware-signing-id (tag 18) is decoded and counted
-// as an RDN (OperationalCertificateVerifyTest.ts :864-879 round-trips it).
+// refuse it, and matter-firmware-signing-id (tag 18) is decoded as an
+// entry of the name (OperationalCertificateVerifyTest.ts:864-879 round-trips it).
 func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 	t.Parallel()
 	build := func(subject func(e *tlv.Encoder)) []byte {

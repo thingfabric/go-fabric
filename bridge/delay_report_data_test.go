@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -23,7 +23,7 @@ import (
 // TestInvokeDelayReportDataDefersSubscriptions: an InvokeRequest's
 // DelayReportData holds off the reports of the subscriptions that select
 // the command's endpoint by DelayMinMs (matter.js InteractionServer
-// #deferReports, TC-IDM-1.5), and leaves the others alone.
+// #deferReports; connectedhomeip's TC-IDM-1.5), and leaves the others alone.
 func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

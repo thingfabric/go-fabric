@@ -53,7 +53,7 @@ func scenesErrServer(t *testing.T, st *core.ScenesState) *core.ScenesManagement 
 }
 
 // TestScenesStoreRefusalReachesTheCaller: a store that refuses the table
-// is no longer silent. A command's refusal still answers FAILURE with the
+// is not silent. A command's refusal answers FAILURE with the
 // change undone and is logged at error level with its cause; a fabric
 // removal the store refuses returns the cause from MatterDropFabric and
 // ForgetFabric (contract.FabricScopedState: the persistence was not

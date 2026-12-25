@@ -186,8 +186,7 @@ func TestOTAProvider_NotAvailable(t *testing.T) {
 // TestOTAProvider_UpdateAvailable: the image over BDX — a 32-byte random
 // token (OtaSoftwareUpdateProviderServer.ts:42, OtaSoftwareUpdateProviderServer.ts:197-198), the URI bdx://<own node id, 16 upper-case hex>/
 // ota/<file> (OtaSoftwareUpdateProviderServer.ts:307, SoftwareUpdateManager.ts:711), the version, no
-// consent asked; the peer is enabled for the "ota" scope; the update is
-// Querying.
+// consent asked; the update is Querying.
 func TestOTAProvider_UpdateAvailable(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -502,9 +501,10 @@ func TestOTAProvider_Consent(t *testing.T) {
 	}
 }
 
-// TestOTAProvider_DirectConsentApply: a consent granted for the update in
-// progress allows its apply while no other state change reset it
-// (SoftwareUpdateManager.ts:1743-1761 at effbe2151, offerUpdate).
+// TestOTAProvider_DirectConsentApply: an offer made on a consent the
+// provider obtained allows its apply (SoftwareUpdateManager.ts:1743-1761
+// at effbe2151, offerUpdate). The removal of a consent is in
+// TestParityMatterJS_OTAProviderApplyTable.
 func TestOTAProvider_DirectConsentApply(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -564,8 +564,10 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 	<-done
 }
 
-// TestOTAProvider_NeedsACASEPeer: the commands need a remote actor on a
-// node session (OtaSoftwareUpdateProviderServer.ts:150-152).
+// TestOTAProvider_NeedsACASEPeer: QueryImage needs a remote actor on a
+// node session (queryImage, OtaSoftwareUpdateProviderServer.ts:150-152).
+// It also holds that a provider without an image source is refused and
+// that a file designator with a slash fails the query.
 func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -587,11 +589,9 @@ func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 // ApplyUpdateRequest arrives while the responder still closes the transfer
 // that just ended — the invoke runs on its exchange goroutine, the
 // session's OnClosed listener on the responder's. The listener's decision
-// reads the update's state under the provider's lock; before it did, the
-// race detector flagged the read against ApplyUpdateRequest's write
-// (TestReferenceControllerOTA, CI race leg 2026-11-05…07). The interleaving
-// is the scheduler's, so the test repeats the window; under -race one
-// unsynchronised read is enough to fail it.
+// reads the attempt's state in one step under the manager's lock. The
+// interleaving is the scheduler's, so the test repeats the window; under
+// -race one unsynchronised read is enough to fail it.
 func TestOTAProvider_ApplyWhileTheTransferCloses(t *testing.T) {
 	t.Parallel()
 	for range 40 {

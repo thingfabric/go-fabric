@@ -5,7 +5,10 @@ package discovery
 
 // A port of matter.js packages/protocol/test/mdns/CommissionableMdnsScannerTest.ts at
 // effbe2151: the scanner's range filter, goodbye handling, TTL eviction,
-// concurrent searches, the reported host and the address follow-ups.
+// concurrent searches, the reported host and the address follow-ups. Not
+// ported: "discovers a commissionable device", "removes device from cache
+// when TTL expires" and "finds devices by vendor while another device
+// advertises a vendor ID outside the valid range".
 
 import (
 	"context"

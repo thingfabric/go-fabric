@@ -11,9 +11,10 @@ import (
 	"testing"
 )
 
-// The vectors below are copied from matter.js
-// packages/types/test/schema/PairingCodeSchemaTest.ts, but for the TLV tail
-// of TestQRCode_RoundTripWithTLVTail; each cites its line at effbe2151.
+// The vectors below that cite a line are copied from matter.js
+// packages/types/test/schema/PairingCodeSchemaTest.ts at effbe2151, the TLV
+// tail of TestQRCode_RoundTripWithTLVTail apart; the others are this
+// module's own.
 
 // qrVector is PairingCodeSchemaTest.ts:27-40 (QR_CODE, QR_CODE_DATA).
 var qrVector = Payload{
@@ -58,7 +59,9 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if enc != "MT:YNJV7VSC00CMVH7E4810AK00" {
 		t.Fatalf("encoded %s", enc)
 	}
-	// PairingCodeSchemaTest.ts:48-49 + :117-121 — a multi code.
+	// The case of PairingCodeSchemaTest.ts:117-121 ("decodes the data of a
+	// multi qrcode") on the plain code twice; MULTI_QR_CODE,
+	// PairingCodeSchemaTest.ts:48-49, has the TLV tail in its second code.
 	ps, err := DecodeQRCodes("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00")
 	if err != nil || len(ps) != 2 || ps[1] != qrVector {
 		t.Fatalf("multi: %v %+v", err, ps)
@@ -66,7 +69,8 @@ func TestDecodeQRCode_MatterJSVectors(t *testing.T) {
 	if _, err := DecodeQRCode("MT:YNJV7VSC00CMVH7SR00*YNJV7VSC00CMVH7SR00"); err == nil {
 		t.Fatal("DecodeQRCode accepted a multi code")
 	}
-	// PairingCodeSchemaTest.ts:206-217 — unspecified vendor and product decode as 0 and re-encode.
+	// PairingCodeSchemaTest.ts:206-217 — an unspecified vendor and product,
+	// absent in matter.js's decoded data, are 0 here and re-encode.
 	p, err = DecodeQRCode("MT:000004KP00KA0648G00")
 	if err != nil {
 		t.Fatal(err)
@@ -300,7 +304,7 @@ func TestDecodeManualCode_Rejects(t *testing.T) {
 		{"349701123365521327696", "a code of 21 digits without VID_PID_PRESENT"},           // PairingCodeSchemaTest.ts:443-448
 		{"74970112334", "a code of 11 digits with VID_PID_PRESENT"},                        // PairingCodeSchemaTest.ts:450-454
 		{"749701123365521000006", "the payload has vendor id 65521 and no product id"},     // PairingCodeSchemaTest.ts:471-476
-		{"749701123365521655363", "65536 is not a product id"},                             // PairingCodeSchemaTest.ts:482-485
+		{"749701123365521655363", "65536 is not a product id"},                             // PairingCodeSchemaTest.ts:482-488
 		{"26318621096", "Invalid checksum"},
 		{"2631862109", "Invalid pairing code"},
 		{"", "Invalid pairing code"},
@@ -314,8 +318,9 @@ func TestDecodeManualCode_Rejects(t *testing.T) {
 
 func TestDecode_EveryInvalidPasscode(t *testing.T) {
 	t.Parallel()
-	// PairingCodeSchema.ts:160-162 (INVALID_PASSCODES) — every one, through
-	// both decoders. ManualCode/QRCode refuse them as matter.js's encoder
+	// PairingCodeSchema.ts:160-162 (INVALID_PASSCODES) — every one but 0
+	// through IsValidPasscode, and all of those but 99999999 through both
+	// decoders. ManualCode/QRCode refuse them as matter.js's encoder
 	// does, so the codes are built without the encoder's check.
 	for _, pc := range []uint32{11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321} {
 		if IsValidPasscode(pc) {

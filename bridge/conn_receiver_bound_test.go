@@ -17,9 +17,9 @@ import (
 // the next delivery waits until one of them returns, or the connection
 // closes. It is the bound transport/tcp puts on the same queue
 // (maxInFlightPerConn, 64), by the same means: the deliverer stops taking
-// messages. Before, each message a central sent while a handler held the
-// connection's turn became one more goroutine and one more copy, without
-// a limit.
+// messages. Without the bound each message a central sends while a
+// handler holds the connection's turn would be one more goroutine and one
+// more copy.
 //
 // The receiver, its handlers and the delivery run in a synctest bubble:
 // synctest.Wait returns once each of them is parked or has returned, so

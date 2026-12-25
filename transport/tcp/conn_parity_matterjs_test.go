@@ -4,8 +4,12 @@
 package tcp
 
 // A port of matter.js packages/protocol/test/transport/tcp/TcpChannelTest.ts
-// at 862ad75f: the TCP channel's send-after-close, properties, name,
-// size limits, zero-length frames, close and message delivery.
+// at effbe2151: the TCP channel's send-after-close, properties, name,
+// size limits, zero-length frames, close and message delivery. The framing
+// cases ("send framing", TcpChannelTest.ts:49-68, and the four "receive …"
+// groups, TcpChannelTest.ts:81-168) are held by frame_test.go;
+// the priority of the listeners over the iterator queue (:496) has no Go
+// form.
 //
 // The Go surface differs: TcpChannel is *Conn, its onMessage listener is
 // the Handler, its onClose listener is Closed(), and the async iterator
@@ -318,7 +322,7 @@ func TestTcpChannelAsyncIteration(t *testing.T) {
 		_ = client.Close()
 		tcpChannelAwaitClosed(t, c)
 		// The message completed before the remote end reached the
-		// handler before Closed fired (TcpChannel.ts:81-94, :176-178).
+		// handler before Closed fired (TcpChannel.ts:81-95, :176-178).
 		select {
 		case m := <-msgs:
 			if string(m) != "\x12\x34" {

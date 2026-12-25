@@ -45,10 +45,11 @@ func TestParityMatterJS_OnOffServers(t *testing.T) {
 }
 
 // TestParityMatterJS_OnOffSnapshot pins the snapshot facts the server
-// rests on: the four LT attributes and their access, the OnWithTimedOff
-// bounds (0xFFFF is never a valid request value, only a held state), and
-// the command conformances that make OffOnly and Lighting "automatically
-// supported" (OnOffServer.ts:26).
+// rests on: the cluster revision, the LT conformance of the four Lighting
+// attributes, and the command conformances that make OffOnly and Lighting
+// "automatically supported" (the doc of OnOffBaseServer,
+// OnOffServer.ts:26). An OnWithTimedOff payload with the largest OnTime a
+// request may carry, 65534, survives the codec.
 func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, onoffdef.ClusterID)

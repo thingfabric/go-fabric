@@ -14,8 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
-// TestHeadercheckPlants: the record has a rate for every kind of plant and
-// every source, and none of nothing.
+// TestHeadercheckPlants: the record has a rate for every kind of plant the
+// program makes and every source with a clone, each of 20 plants or more.
 func TestHeadercheckPlants(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(plantsFile)))
@@ -45,7 +45,8 @@ func TestHeadercheckPlants(t *testing.T) {
 	}
 }
 
-// TestHoldRates: a rate that falls is a finding, one that rises is written.
+// TestHoldRates: a rate that falls is a finding until it is accepted with a
+// reason, one that rises until an update writes it.
 func TestHoldRates(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

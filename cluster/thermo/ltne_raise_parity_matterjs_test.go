@@ -40,8 +40,9 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 
 // TestParityMatterJS_SetpointRaiseLowerDoesNotWrap: the raise is computed
 // in a wide integer and cropped to the limit, as matter.js computes it in
-// numbers (ThermostatServer.ts:418, :440-442, cropValueRange :1311-1321 at
-// effbe2151); an int16 sum used to wrap and land on the minimum.
+// numbers (setpointRaiseLower, ThermostatServer.ts:418, :440-442;
+// #clampSetpointToLimits, ThermostatServer.ts:1311-1321, both at effbe2151);
+// an int16 sum would wrap and land on the minimum.
 func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {
 	t.Parallel()
 	srv, _ := tevtServer(t, featHeatTEVT, func(c *thermo.ThermostatConfig) {

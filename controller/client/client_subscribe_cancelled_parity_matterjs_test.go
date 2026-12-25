@@ -25,7 +25,9 @@ const abandonedTerminated = "matter.controller.interaction.abandoned_terminated"
 // so the device keeps no subscription for it. matter.js reads the device's
 // log for the refusal; here the controller logs the termination and the
 // device's count of subscriptions stays. The two cases whose updated
-// callback fails do not apply: a Go Updated returns no error.
+// callback fails are in TestClientSubscribeDefaultSubscriptionParity. "answers
+// the priming report with INVALID_SUBSCRIPTION when the session signal aborts"
+// is not ported: a Go interaction is cancelled by its context alone.
 func TestClientSubscribeCancelledParity(t *testing.T) {
 	t.Parallel()
 

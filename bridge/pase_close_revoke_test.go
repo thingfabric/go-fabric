@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -37,7 +37,7 @@ func (p revokePeer) read(t *testing.T) []peerDatagram {
 }
 
 // revokePASEDevice is a started bridge with one un-adopted PASE session
-// (fabric index 0, as TC-CADMIN-1.10's) whose peer is a UDP socket the
+// (fabric index 0, as in connectedhomeip's TC-CADMIN-1.10) whose peer is a UDP socket the
 // bridge has a route to, and a window attached to the bridge.
 func revokePASEDevice(t *testing.T) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID datatype.SessionID, peer revokePeer) {
 	t.Helper()
@@ -153,7 +153,7 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			// The close, and with it the CloseSession, follows the
-			// command's response (matter.js NodeSession.ts:455-462 at
+			// command's response (matter.js NodeSession.ts:455-463 at
 			// effbe2151: the deferred close runs when the last exchange ends).
 			dev, w, sid, peerSID, peer := revokePASEDevice(t)
 			after := &im.AfterResponse{}

@@ -315,8 +315,8 @@ func TestTheDaemonCallsNoBridgeAccessor(t *testing.T) {
 }
 
 // TestTopologyBlockIsTheAssembledTree holds the block the daemon prints
-// from the facade (node.Node.Endpoints) against the assembled tree it was
-// printed from before: one line per endpoint of Bridge().Topology(),
+// from the facade (node.Node.Endpoints) against the assembled tree: one
+// line per endpoint of Bridge().Topology(),
 // ascending, with the endpoint's DeviceType — the lines the chip-tool
 // suite resolves an endpoint from (internal/chiptool/bridge_test.go
 // endpointFor) — and the banner's count against the tree's bridged

@@ -15,8 +15,8 @@
 // the root's BasicInformation, a hand-written Messages server on a bridged
 // endpoint — the module's generated server cannot serve Messages' fabric-
 // scoped list). Event numbers are the Go node's own — its event log holds
-// what booting and commissioning emitted — so the port asserts order and
-// priority where matter.js asserts the mock's numbers 1 and 3, and the
+// what booting and commissioning emitted — so the port asserts a number
+// other than 0 where matter.js asserts the mock's numbers 1 and 3, and the
 // event filter is the StartUp number plus one where matter.js writes 2.
 // matter.js's timestamp normalisation ("within 2 seconds") is a timestamp
 // within 2 s of the site's clock.

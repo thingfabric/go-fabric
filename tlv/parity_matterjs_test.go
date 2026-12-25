@@ -11,22 +11,17 @@ import (
 	"testing"
 )
 
-// matter.js's TlvCodec is the wire-level reference. Drift between
-// go-fabric's TLV encoder and matter.js produces silent Apple Home
-// pair aborts — the IM decoder reads bytes with strict-typed schemas
-// and rejects an attribute whose width does not match the spec table.
-// The fixtures here pin the exact wire-byte output for representative
-// shapes (unsigned ints across width boundaries, signed ints, bools,
-// nulls, strings, octets, context tags) so a regression in
-// `Encoder.PutUint` / `PutInt` / etc. lights up at PR time, not
-// after a 90-second pair attempt.
+// matter.js's TlvCodec is the wire-level reference. The fixtures here pin
+// the exact wire-byte output for representative shapes (unsigned ints
+// across width boundaries, signed ints, bools, nulls, strings, octets,
+// context tags), so that a change of `Encoder.PutUint` / `PutInt` / etc.
+// shows here. The explicit-width writers have no counterpart in matter.js,
+// which takes the smallest width that fits; the register row is
+// L5-Apple-Width in notes/parity/by_design.md.
 //
-// Fixture regeneration: run
-// `npx ts-node /tmp/matter-spike/tlv_fixtures.ts >
-// notes/parity/matter/tlv-wire-fixtures.json` against an
-// `@matter/types` install, then `cp` the file into `testdata/`.
-// Producer script lives under
-// `notes/parity/matter/generate-tlv-wire-fixtures.ts`.
+// notes/parity/matter/generate-tlv-wire-fixtures.ts writes a part of the
+// fixtures (notes/parity/matter/README.md has the command); the others
+// stand in the JSON file only.
 
 //go:embed testdata/tlv-wire-fixtures.json
 var tlvFixturesJSON []byte
@@ -59,7 +54,7 @@ func mustHex(t *testing.T, s string) []byte {
 }
 
 // encode runs the go-fabric encoder for a single label and returns
-// the wire bytes. The labels are 1:1 with the matter.js fixtures.
+// the wire bytes. The labels are those of testdata/tlv-wire-fixtures.json.
 func encode(t *testing.T, label string) []byte {
 	t.Helper()
 	enc := NewEncoder()
@@ -178,23 +173,20 @@ func encode(t *testing.T, label string) []byte {
 	case "fq8_profile_12345678_id_deadbeef_uint8_42":
 		enc.PutUint(FullyQualifiedTag(0x5678, 0x1234, 0xDEADBEEF), 42)
 
-	// ImplicitProfile tags — encoder paths matter.js does not own.
-	// See `notes/parity/matter/tlv-wire-fixtures.json` for the
-	// matter-spec derivation; matter.js's TlvCodec.writeTag intentionally
-	// omits ImplicitProfile branches (use-case is "implicit profile is
-	// the current message context" which the matter.js Behaviors layer
-	// resolves before encoding). go-fabric emits them so cluster code
-	// can adopt the Matter 1.6 Implicit-Tag patterns without regressing
-	// to a FullyQualified fallback.
+	// ImplicitProfile tags — matter.js has no such path: its writeTag
+	// (TlvCodec.ts:292-340) knows no implicit profile and its readTag
+	// refuses one (:169-171). The bytes follow the tag control values of
+	// Core A.7.2.
 	case "implicit2_id_1234_uint8_42":
 		enc.PutUint(ImplicitTag(0x1234), 42)
 	case "implicit4_id_12345678_uint8_42":
 		enc.PutUint(ImplicitTag(0x12345678), 42)
 
-	// 2-byte-length-prefix UTF-8 strings + nullable sentinels — locks
-	// width-selection at the 256-byte boundary and the sentinel-value
-	// encoding matter.js uses for "null" on nullable uint{8,16}
-	// attributes (matter.js TlvType.UnsignedInt + nullable wrapper).
+	// 2-byte-length-prefix UTF-8 strings + nullable sentinels — locks the
+	// 2-byte length of a 300-byte string and the bytes of the values
+	// that a nullable uint{8,16} reserves. matter.js writes a null as the
+	// TLV null and takes the reserved value out of the range
+	// (NullableSchema, TlvNullable.ts:37-52).
 	case "utf8_anon_len300":
 		enc.PutUTF8(AnonymousTag(), strings.Repeat("a", 300))
 	case "uint8_ctx0_FF_nullable_sentinel":
@@ -205,7 +197,7 @@ func encode(t *testing.T, label string) []byte {
 		enc.PutUint16(ContextTag(0), 0xFFFF)
 
 	// Float with context tag — locks the (TagKindContext<<5)|TypeFloat
-	// control byte that matters.js TlvCodec emits for float cluster attrs.
+	// control byte that matter.js's TlvCodec emits for a float field.
 	case "float32_ctx0_1":
 		enc.PutFloat32(ContextTag(0), 1.0)
 	case "float64_ctx1_1":
@@ -223,7 +215,8 @@ func encode(t *testing.T, label string) []byte {
 	// These encode via the ordinary PutInt / PutInt16 / PutInt32 paths
 	// (the fixture locks the wire bytes); PutInt8Bounded / PutInt16Bounded /
 	// PutInt32Bounded intentionally REJECT these values — see
-	// TestPutIntBounded_SentinelRejected in tlv_test.go.
+	// TestPutInt8Bounded_SentinelRejected and its int16 and int32
+	// counterparts in tlv_test.go.
 	case "int8_ctx0_nullable_sentinel":
 		enc.PutInt(ContextTag(0), -128)
 	case "int16_ctx0_nullable_sentinel":
@@ -242,10 +235,10 @@ func encode(t *testing.T, label string) []byte {
 }
 
 // TestParityMatterJS_EncoderWireBytes verifies that go-fabric's TLV
-// encoder produces the exact same wire bytes as matter.js's TlvCodec
-// for every fixture. Each fixture is a one-line shape (one element
-// with one tag and one value); together they cover the full type +
-// width matrix the bridge needs at the IM-encoding boundary.
+// encoder produces the wire bytes of every fixture. Most fixtures are one
+// element with one tag and one value, a few a container; together they
+// cover the type + width matrix the bridge needs at the IM-encoding
+// boundary.
 func TestParityMatterJS_EncoderWireBytes(t *testing.T) {
 	t.Parallel()
 	fixtures := loadFixtures(t)
@@ -264,9 +257,8 @@ func TestParityMatterJS_EncoderWireBytes(t *testing.T) {
 }
 
 // TestParityMatterJS_EncoderFixturesCovered guards against a fixture
-// being added in the JSON without a matching `case` arm in `encode`.
-// Without this guard, a stale encoder switch would let new shapes pass
-// silently because the test never asserts the bytes for them.
+// being added in the JSON without a matching `case` arm in `encode`, whose
+// default arm fails the test.
 func TestParityMatterJS_EncoderFixturesCovered(t *testing.T) {
 	t.Parallel()
 	fixtures := loadFixtures(t)

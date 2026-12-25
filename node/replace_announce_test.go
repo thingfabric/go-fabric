@@ -310,8 +310,8 @@ func TestUnrelatedReassemblyKeepsDataVersions(t *testing.T) {
 }
 
 // TestReplaceByAValueThatCannotBeComparedAnnounces: a Replace by an
-// endpoint whose value cannot be compared is a new instance (H9's
-// sameInstance), so it is announced.
+// endpoint whose value cannot be compared is a new instance (sameInstance,
+// node/aggregator.go), so it is announced.
 func TestReplaceByAValueThatCannotBeComparedAnnounces(t *testing.T) {
 	ctx := parityCtx(t)
 	r := newAnnounceRig(ctx, t, valueEndpoint{s: announcePlug(t, "plug", "1.0", false).Spec(), tags: []string{"old"}})

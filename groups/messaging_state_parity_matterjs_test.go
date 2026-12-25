@@ -3,8 +3,10 @@
 
 package groups
 
-// A port of matter.js packages/protocol/test/groups/MessagingStateTest.ts at
-// effbe2151: the reception state of group messages per source node and key.
+// The describe "receptionStateFor" of matter.js
+// packages/protocol/test/groups/MessagingStateTest.ts at effbe2151: the
+// reception state of group messages per source node and key. The describes
+// "storage" and "legacy group data counter migration" are not ported.
 //
 // matter.js MessagingState.receptionStateFor is the Manager's
 // receptionWindow in Go.
@@ -19,7 +21,7 @@ func TestMessagingStateReceptionStateFor(t *testing.T) {
 	t.Run("returns a stable instance per (source node, key)", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager(t)
-		key := opKey{1, 2, 3} // MessagingStateTest.ts:11, padded to a key's length
+		key := opKey{1, 2, 3} // `key`, MessagingStateTest.ts:12, padded to a key's length
 		first := window(m, key[:], 1)
 		if window(m, key[:], 1) != first {
 			t.Error("receptionStateFor(1, key) returned a new instance")

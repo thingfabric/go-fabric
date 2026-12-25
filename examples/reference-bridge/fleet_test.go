@@ -372,8 +372,8 @@ func TestBridgedDevicesServeNoVendorNameOfTheNode(t *testing.T) {
 
 // TestSmokeAlarmHasItsPowerSourcePart: the SmokeCoAlarm's PowerSource
 // component is a part of the alarm endpoint (matter.js
-// examples/device-smoke-co-alarm), so the device-type validator no longer
-// reports the missing component.
+// examples/device-smoke-co-alarm), so the device-type validator reports
+// nothing for the two endpoints.
 func TestSmokeAlarmHasItsPowerSourcePart(t *testing.T) {
 	_, br := startFleetBridge(t)
 	topo := br.Topology()

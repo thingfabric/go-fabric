@@ -7,7 +7,10 @@ package groups
 // effbe2151: the GroupSession cases (describe "group privacy") — the
 // group-message round trips, the unmapped-key report, the send address, the
 // cached-session key and the privacy flag — and the describe "GroupKeyMap
-// check" (TestSecureSessionGroupKeyMapCheck). The NodeSession cases live in
+// check" (TestSecureSessionGroupKeyMapCheck). Not ported from the first:
+// "sends a cached group session's messages as the node ID of the current
+// fabric object" and "leaves the sessions of its fabric when it closes".
+// The NodeSession cases live in
 // secure/channel/session_parity_matterjs_test.go.
 
 import (
@@ -61,7 +64,7 @@ func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport
 }
 
 // secureSessionGroupEncode is GroupSession.encode for the test's message
-// (SecureSessionTest.ts:289-326): counter, source node id, group 2, P flag
+// (`message`, SecureSessionTest.ts:418-439): counter, source node id, group 2, P flag
 // as given, an initiator payload header with exchange 0x1234, protocol 1,
 // opcode 5, and the payload 00112233.
 func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageCounter, source uint64, privacy bool) []byte {
@@ -196,7 +199,7 @@ func TestSecureSessionGroupPrivacy(t *testing.T) {
 		secureSessionUnmap(t, m, st)
 		_, err = m.Decode(ctx, wire)
 		secureSessionWantNoCandidate(t, err, 2, true)
-		// SecureSessionTest.ts:506-514: emitted as unauthenticated with no
+		// `emitted`, SecureSessionTest.ts:529-536: emitted as unauthenticated with no
 		// candidate fabric, the group without a fabric, no source address.
 		var rejected *DecodeError
 		errors.As(err, &rejected)
@@ -217,7 +220,7 @@ func TestSecureSessionGroupPrivacy(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := tr.last(t)
-		const want = "[ff35:40:fd45:6789:abcd:ef12:3400:2]:5540" // SecureSessionTest.ts:432
+		const want = "[ff35:40:fd45:6789:abcd:ef12:3400:2]:5540" // `destination`, SecureSessionTest.ts:554
 		if got := net.JoinHostPort(out.group.String(), strconv.Itoa(out.port)); got != want {
 			t.Fatalf("sent to %s, want %s", got, want)
 		}
@@ -332,8 +335,10 @@ func secureSessionRejection(t *testing.T, m *Manager, datagram []byte) *DecodeEr
 
 // TestSecureSessionGroupKeyMapCheck ports the describe "GroupKeyMap check"
 // of packages/protocol/test/session/SecureSessionTest.ts:582-902 at
-// effbe2151, the cases that do not reach into the payload codec or the
-// crypto backend (Decode does not parse the payload: the bridge does).
+// effbe2151 without the cases that put a fault into the payload codec or the
+// crypto backend, the one that counts the parses, the one with message
+// extensions, and "fails a mapped key whose authenticated payload does not
+// parse", which TestUnparsablePayloadFailsItsCandidate holds.
 // A candidate that opens the message still fails when its group
 // is mapped to key sets without its key (GroupSession.ts:432-434).
 func TestSecureSessionGroupKeyMapCheck(t *testing.T) {

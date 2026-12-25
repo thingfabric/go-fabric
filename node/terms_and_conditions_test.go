@@ -91,7 +91,7 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 	}
 }
 
-// Without the terms the surface is the one of before: no bit, the TC
+// Without the terms the feature is absent: no bit, the TC
 // attributes unsupported (node/attribute_read_response_parity_matterjs_test.go
 // pins TcAcceptedVersion as UnsupportedAttribute).
 func TestNodeTermsAndConditionsOffByDefault(t *testing.T) {

@@ -20,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// The unit cases of the hooks beside their ports: MarkChanged's refusals
+// Unit cases of the server beside the ported tables: MarkChanged's refusals
 // and report, the unimplemented mandatory commands, the response check,
 // the stored defaults and the conformance operators the ported tables do
 // not reach.
@@ -61,7 +61,7 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 		}
 	}
 	if err := specserver.MarkChanged(context.Background(), nil, 0); !errors.Is(err, specserver.ErrNoMarkChanged) {
-		t.Errorf("MarkChangedOf(nil) = %v", err)
+		t.Errorf("MarkChanged(nil) = %v", err)
 	}
 }
 

@@ -144,8 +144,7 @@ var bothTCPRoles = &node.TCPConfig{Incoming: true, Outgoing: true}
 
 // TestPeerPathEstablishesTCPBesideAUDPSession: the requestor's session to
 // the camera runs over UDP, which carries no large messages; the camera's
-// client stack establishes a TCP session and the signal goes over it (case
-// b).
+// client stack establishes a TCP session and the signal goes over it.
 func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)
@@ -165,7 +164,7 @@ func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 // TestPeerPathWithoutTCPRefusesTheSignal: the camera dials no TCP; a
 // signal is refused with camera.ErrNoLargeMessageTransport before a client
 // stack is built — no connection process waits out its timeout — and
-// nothing reaches the requestor (case c; docs/adr/0032).
+// nothing reaches the requestor (docs/adr/0032).
 func TestPeerPathWithoutTCPRefusesTheSignal(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, nil, bothTCPRoles)

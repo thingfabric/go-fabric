@@ -20,13 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The typed half of matter.js packages/types/test/tlv at 862ad75f.
+// The typed half of matter.js packages/types/test/tlv.
 // matter.js's TLV schemas (TlvNumber.bound, TlvString.bound, TlvArray,
 // TlvNullable, TlvAny, TlvObject, TlvOfModel) are one layer that encodes,
 // decodes and validates; the Go module splits it: tlv/ is the raw codec,
 // cluster/spec the typed decoders (DecodeUintIn, DecodeStringIn,
 // DecodeBytesIn, DecodeListIn), the value checks of a definition
-// (Instance.CheckValue) and the model-driven codec (EncodeJSON /
+// (specserver.Elements.CheckValue) and the model-driven codec (EncodeJSON /
 // DecodeJSON, TlvOfModel's counterpart). The cases below hold that layer
 // to the matter.js cases with a Go subject.
 
@@ -92,7 +92,7 @@ func TestTlvAnyGenericDecodingParityMatterJS(t *testing.T) {
 // TestTlvBoundsParityMatterJS mirrors the bounded schemas of
 // packages/types/test/tlv at effbe2151: TlvNumberTest.ts:112-126
 // (TlvUInt32.bound({ min: 5, max: 10 }): 6 passes, 1 and 12 are refused),
-// TlvStringTest.ts:117-131 and :171-185 (a string and a byte string bound
+// TlvStringTest.ts:117-130 and :171-185 (a string and a byte string bound
 // to 4..6: 5 passes, 1 and 8 are refused) and TlvArrayTest.ts:119-150
 // (TlvArray(TlvString) bound to 2..4: 2 entries pass, 1 and 5 are
 // refused, a number among the strings is refused naming its index).
@@ -159,7 +159,7 @@ func TestTlvBoundsParityMatterJS(t *testing.T) {
 }
 
 // TestTlvNumberRelaxParityMatterJS mirrors
-// packages/types/test/tlv/TlvNumberTest.ts:231-273 at effbe2151 (describe
+// packages/types/test/tlv/TlvNumberTest.ts:231-274 at effbe2151 (describe
 // "relaxNumberTypeChecks"). matter.js decodes strictly by default and
 // relaxes the signedness check only for incoming data reports
 // (InputChunk.ts:43-48); the Go server decoders (DecodeUint, DecodeInt) are
@@ -229,7 +229,7 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 }
 
 // TestTlvObjectParityMatterJS mirrors
-// packages/types/test/tlv/TlvObjectTest.ts:117-122 at effbe2151 ("ignores
+// packages/types/test/tlv/TlvObjectTest.ts:117-121 at effbe2151 ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
 // it) and :145-185 ("encode/decodes with fabricIndex", "encode/decodes
 // with ignoring fabricIndex for write interaction": a fabric-scoped

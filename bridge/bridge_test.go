@@ -15,10 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// ─── in-memory store fake ─────────────────────────────────────────────
-// Shared with white-box tests via [bridge.FakeStore]; see
-// fakestore_helpers_test.go for the implementation.
-
 // ─── snapshotters ─────────────────────────────────────────────────────
 
 // emptySnapshotter produces a topology with no bridged endpoints. A fresh
@@ -211,9 +207,8 @@ func TestStart_TwiceReturnsAlreadyStarted(t *testing.T) {
 
 // TestStart_DefersOperationalRecord verifies that Start does NOT
 // publish an operational `_matter._tcp` record before any fabric is
-// installed. Apple's MatterSupport reads operational records to detect
-// already-paired bridges; emitting a `0000…0000` placeholder makes it
-// silently abort the new pairing handshake. The post-AddNOC
+// installed: a record names a fabric and a node, and a `0000…0000`
+// placeholder would name neither. The post-AddNOC
 // AnnounceFabric path publishes the record once a real
 // CompressedFabricID + NodeID exists.
 func TestStart_DefersOperationalRecord(t *testing.T) {

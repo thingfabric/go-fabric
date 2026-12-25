@@ -2,14 +2,15 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingManagerTest.ts
-// at effbe2151: the cases that run on the manager alone. The cases that need
+// at effbe2151: cases that run on the manager alone. The cases that need
 // a commissioned node — the register queue before the node is online, two
 // Binding servers sharing one group session, the server check against a
 // client-only cluster, the fabric replacement — are in
 // node/binding_manager_parity_matterjs_test.go.
 //
-// matter.js runs every case on MockServerNode with an OnOffLightSwitch on
-// endpoint 1 and a fake BindingServer whose `established` has an observer
+// matter.js runs these cases on MockServerNode with an OnOffLightSwitch on
+// endpoint 1, unless the case names another device, and a fake BindingServer
+// whose `established` has an observer
 // unless the case says otherwise; the port runs the manager over the
 // package's fakes (helpers_test.go) with the switch's topology: our node id
 // 100 on fabric 1 (node.addFabric()), the root and the switch's endpoint 1,
@@ -18,7 +19,7 @@
 // coming online (`peer.lifecycle.online.emit`) is the fake link's
 // sessionAdded, the stand-in of the peer's session the Go manager waits
 // for; settle is the worker's flush; a warning is the manager's warn-level
-// log record's reason, matter.js's message verbatim; provisionGroupKey is
+// log record's reason, which is worded here (reason.go); provisionGroupKey is
 // the fake topology's key; a key change of the fabric's group key maps is
 // GroupKeysChanged, which the node calls on every GroupKeyMap or key-set
 // change (node/client.go).
@@ -189,7 +190,7 @@ func (g *hookedGroups) Sender(ctx context.Context, fabricIndex datatype.FabricIn
 }
 
 // TestBindingManagerParityMatterJS ports the describe "BindingManager"
-// (BindingManagerTest.ts:109-885), the cases that run on the manager alone.
+// (BindingManagerTest.ts:109-884), cases of it that run on the manager alone.
 func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	switchClients := func(t *testing.T) []datatype.ClusterID {
@@ -378,7 +379,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 }
 
 // TestBindingManagerClientSelectionParityMatterJS ports the describe
-// "client selection" (BindingManagerTest.ts:886-1106). The behaviors
+// "client selection" (BindingManagerTest.ts:886-1105). The behaviors
 // matter.js installs on the bound endpoint are the resolution's Clients
 // (BindingManager.ts:547-567, binding/resolve.go selectClientClusters).
 func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
@@ -503,12 +504,16 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 
 // TestBindingManagerWithoutObserverParityMatterJS ports the describe
 // "without an observer of established" (BindingManagerTest.ts:1107-1374),
-// the cases the register lists open. matter.js's
+// except its cases of a client entry, of a self-binding, of an entry that is
+// unregistered alone and of an observer that went away. TestDormantThenWoken
+// holds the self-binding, TestParkedAgainWithoutObserver the observer that
+// went away. matter.js's
 // `established.observed.isObserved` after a dispose, an unregister or a
-// close is the record's listener watch (BindingManager.ts:383-394); the Go
-// manager watches its observers as a whole (OnEstablished) and keeps no
+// close is the record's releaseListenerWatch (BindingManager.ts:391-406); the
+// Go manager watches its observers as a whole (OnEstablished) and keeps no
 // per-record watch, so those lines have no counterpart — what the host
-// sees afterwards (nothing established, nothing removed) is asserted.
+// sees afterwards is asserted: nothing established for an entry that went
+// and, after a dispose, nothing removed.
 func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Parallel()
 	switchClients := func(t *testing.T) []datatype.ClusterID {

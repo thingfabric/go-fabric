@@ -53,7 +53,7 @@ func (c *countedReads) Read(p []byte) (int, error) {
 }
 
 // TestListenerWaitIdleWaitsForTheHandlers pins the owners of a TCP
-// connection's goroutines (ADR 0026 P5): the reader returns only after
+// connection's goroutines (ADR 0026 principle 5): the reader returns only after
 // every handler call it started, Conn.Wait waits for it, and the
 // listener's WaitIdle waits for every accepted connection — bounded by
 // its context while a handler still runs. Close itself does not wait, so
@@ -144,7 +144,7 @@ func TestConnServeRecoversAReaderPanic(t *testing.T) {
 	}
 }
 
-// TestConnCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): Close
+// TestConnCloseWithAnExpiredContextReleases (#739, ADR 0026 principle 5): Close
 // waits for nothing, so a ctx already done closes the connection the same
 // way — the socket shut, the reader ended, Wait returning — and a handler
 // may close its own connection with it.
