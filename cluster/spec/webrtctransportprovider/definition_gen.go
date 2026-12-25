@@ -99,7 +99,7 @@ func (v *WebRTCSessionStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(6, "MetadataEnabled", true, &v.MetadataEnabled, spec.DecodeBool),
 		spec.Bind(7, "VideoStreams", false, &v.VideoStreams, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 16))),
 		spec.Bind(8, "AudioStreams", false, &v.AudioStreams, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 16))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

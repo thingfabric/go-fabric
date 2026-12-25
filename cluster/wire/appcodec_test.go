@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -483,5 +484,48 @@ func TestTypedNilPointerIsNullNotAPanic(t *testing.T) {
 	}
 	if el, err := tlv.NewDecoder(raw).Next(); err != nil || el.Type != tlv.TypeStructure {
 		t.Fatalf("a typed nil response wrote %+v (%v), want an empty structure", el, err)
+	}
+}
+
+// TestAttributeValueReaderDropsTheWrittenFabricIndex: an entry of a written
+// fabric-scoped list is of no fabric, whatever FabricIndex the client gave: the
+// dispatcher sets the writer's. One that is no unsigned integer is refused.
+func TestAttributeValueReaderDropsTheWrittenFabricIndex(t *testing.T) {
+	t.Parallel()
+	read := func(index func(*tlv.Encoder)) (any, error) {
+		enc := tlv.NewEncoder()
+		enc.StartArray(tlv.AnonymousTag())
+		enc.StartStruct(tlv.AnonymousTag())
+		enc.PutUint(tlv.ContextTag(3), 1)
+		index(enc)
+		_ = enc.EndContainer()
+		_ = enc.EndContainer()
+		b, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := tlv.NewDecoder(b)
+		el, err := dec.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := wire.AttributeValueReader(im.ConcreteAttributePath{
+			HasEndpoint: true, HasCluster: true, HasAttribute: true, Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding,
+		}, el, dec)
+		return v.Value, err
+	}
+	for name, index := range map[string]func(*tlv.Encoder){
+		"left out":     func(*tlv.Encoder) {},
+		"0":            func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(254), 0) },
+		"another's":    func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(254), 1) },
+		"out of range": func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(254), 255) },
+	} {
+		v, err := read(index)
+		if got, ok := v.(spec.List[bindingdef.TargetStruct]); err != nil || !ok || len(got) != 1 || got[0].FabricIndex != 0 {
+			t.Errorf("%s: read %+v, %v; want one entry of no fabric", name, v, err)
+		}
+	}
+	if v, err := read(func(e *tlv.Encoder) { e.PutUTF8(tlv.ContextTag(254), "2") }); err == nil {
+		t.Errorf("a string for the FabricIndex: read %+v, want an error", v)
 	}
 }

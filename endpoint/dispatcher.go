@@ -859,8 +859,9 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	}
 	// Every entry of a written fabric-scoped value carries the
 	// accessing fabric, whatever the request wrote
-	// (R2-P6-acl-0402). So does matter.js, when it decodes the value for the
-	// behaviour
+	// (R2-P6-acl-0402). An entry the bridge read is of no fabric until here:
+	// one the stamp does not reach stays FabricIndex 0, no fabric (Core §7.5.2).
+	// matter.js sets it too, when it decodes the value for the behaviour
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
 	// at effbe2151).
 	if scope != nil {

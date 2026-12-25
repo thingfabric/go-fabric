@@ -63,15 +63,11 @@ func writeNode(enc *tlv.Encoder, tag tlv.Tag, n Node) {
 // with its elements — the value side of matter.js's
 // `Array.isArray(value) && tlv instanceof ArraySchema`
 // (packages/protocol/src/action/request/Write.ts:167-168 at effbe2151), which
-// decides whether a write is list-chunked.
+// decides whether a write is list-chunked. A value [EncodeWritten] refuses is
+// refused here, so a write that is formulated from it is refused before
+// anything of it is sent.
 func ListElements(v Encodable) (elements []Node, isList bool, err error) {
-	enc := tlv.NewEncoder()
-	v.EncodeTLV(enc, tlv.AnonymousTag())
-	b, err := enc.Bytes()
-	if err != nil {
-		return nil, false, fmt.Errorf("spec: encode value: %w: %w", im.ErrUnencodableValue, err)
-	}
-	n, err := ReadElement(tlv.NewDecoder(b))
+	n, err := onlyElement(v)
 	if err != nil {
 		return nil, false, fmt.Errorf("spec: encode value: %w: %w", im.ErrUnencodableValue, err)
 	}

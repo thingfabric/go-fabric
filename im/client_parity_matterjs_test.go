@@ -116,6 +116,9 @@ func (f readingRequestJSON) parts() (attrs []ConcreteAttributePath, events []Con
 
 // tlvStreamJSON is matter.js's JSON form of a TlvStream element.
 type tlvStreamJSON struct {
+	Tag *struct {
+		ID uint8 `json:"id"`
+	} `json:"tag"` // a context tag; nil for an anonymous element
 	TypeLength struct {
 		Type  uint8           `json:"type"`
 		Value json.RawMessage `json:"value"` // a Boolean's value
@@ -130,8 +133,11 @@ func writeTLVStream(t *testing.T, enc *tlv.Encoder, tag tlv.Tag, stream []tlvStr
 	t.Helper()
 	for i, el := range stream {
 		elTag := tlv.AnonymousTag()
-		if i == 0 {
+		switch {
+		case i == 0:
 			elTag = tag
+		case el.Tag != nil:
+			elTag = tlv.ContextTag(el.Tag.ID)
 		}
 		switch el.TypeLength.Type {
 		case 0x04:

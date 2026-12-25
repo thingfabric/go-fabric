@@ -34,19 +34,18 @@ type WriteRequest struct {
 	// and attribute must be set.
 	Path im.ConcreteAttributePath
 	// Value is the value to write: a generated type's value, or a node tree
-	// through [Raw].
+	// through [Raw]. It is sent without the FabricIndex of any entry, which
+	// the peer sets ([spec.EncodeWritten]).
 	Value spec.Encodable
 	// DataVersion, when set, makes the write conditional; it needs a
 	// concrete endpoint (Write.ts:73-78, :141-144).
 	DataVersion *datatype.DataVersion
 }
 
-// Raw writes a node tree as a value.
-func Raw(n spec.Node) spec.Encodable { return rawNode(n) }
-
-type rawNode spec.Node
-
-func (n rawNode) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { spec.Node(n).EncodeTLV(enc, tag) }
+// Raw writes a node tree as a value. One that was read from a peer that ended a
+// string with an IS1 is refused: the rest of the string is gone
+// ([spec.EncodeWritten]).
+func Raw(n spec.Node) spec.Encodable { return n }
 
 // WriteOptions configures [Interaction.Write] — matter.js Write.Options
 // (Write.ts:201-212).
@@ -343,12 +342,12 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 		// REPLACE-ALL with the empty list, then one append per element
 		// (ArraySchema.encodeAsChunkedArray, types/src/tlv/TlvArray.ts:156-164).
 		first := base
-		first.Value = im.AttributeValue{Value: rawNode(spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}})}
+		first.Value = im.AttributeValue{Value: spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}}}
 		req.Writes = append(req.Writes, first)
 		for _, e := range elements {
 			a := base
 			a.Path.HasListIndex, a.Path.ListAppend = true, true
-			a.Value = im.AttributeValue{Value: rawNode(e)}
+			a.Value = im.AttributeValue{Value: e}
 			req.Writes = append(req.Writes, a)
 		}
 	}

@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,8 +28,8 @@ var ErrNoList = errors.New("client: the read reported no list")
 //
 // The write is the device's to complete:
 //
-//   - every entry goes without its FabricIndex (field 254), nested structs
-//     included — read back and new alike: the device sets it from the
+//   - every entry goes without its FabricIndex, read back and new alike, as
+//     in every write ([spec.EncodeWritten]): the device sets it from the
 //     accessing fabric;
 //   - the list goes as an ordinary list write: AccessControl's ACL and
 //     Extension as one list, any other list as the empty list and one
@@ -73,27 +71,15 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 	default:
 		return fmt.Errorf("%w: %v", ErrNoList, path)
 	}
-	entries := make([]T, 0, len(v.Children))
-	for i, c := range v.Children {
-		e, err := spec.DecodeStruct[T, P](c)
-		if err != nil {
-			return fmt.Errorf("client: %v entry %d: %w", path, i, err)
-		}
-		entries = append(entries, e)
+	entries, err := reportedEntries[T, P](v)
+	if err != nil {
+		return fmt.Errorf("client: %v %w", path, err)
 	}
 	out, err := update(entries)
 	if err != nil {
 		return err
 	}
-	list := spec.Node{El: tlv.Element{Tag: tlv.AnonymousTag(), Type: tlv.TypeArray, IsContainer: true}}
-	for i, e := range out {
-		node, err := writeForm(e)
-		if err != nil {
-			return fmt.Errorf("client: %v entry %d: %w", path, i, err)
-		}
-		list.Children = append(list.Children, node)
-	}
-	w := WriteRequest{Path: path, Value: interaction.Raw(list)}
+	w := WriteRequest{Path: path, Value: spec.List[T](out)}
 	for i := range rep.Attributes {
 		if a := &rep.Attributes[i]; a.Path.Endpoint == path.Endpoint && a.Path.Cluster == path.Cluster && a.Path.Attribute == path.Attribute && a.DataVersion != 0 {
 			version := a.DataVersion
@@ -108,35 +94,22 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 	return st.Err()
 }
 
-// writeForm is e as the node a write sends: its TLV read back with every
-// FabricIndex field (254) of a structure left out, at any depth.
-func writeForm(e spec.Encodable) (spec.Node, error) {
-	enc := tlv.NewEncoder()
-	e.EncodeTLV(enc, tlv.AnonymousTag())
-	b, err := enc.Bytes()
-	if err != nil {
-		return spec.Node{}, err
-	}
-	n, err := spec.ReadElement(tlv.NewDecoder(b))
-	if err != nil {
-		return spec.Node{}, err
-	}
-	return withoutFabricIndex(n), nil
-}
-
-// withoutFabricIndex is n with the field 254 of every structure in it
-// removed.
-func withoutFabricIndex(n spec.Node) spec.Node {
-	if !n.El.IsContainer {
-		return n
-	}
-	kids := make([]spec.Node, 0, len(n.Children))
-	for _, c := range n.Children {
-		if n.El.Type == tlv.TypeStructure && c.El.Tag.Kind == tlv.TagKindContext && c.El.Tag.Number == specbase.FabricIndexFieldID {
-			continue
+// reportedEntries are the entries of a reported fabric-scoped list in their
+// generated type. An entry that does not say its fabric is an error.
+func reportedEntries[T any, P interface {
+	*T
+	DecodeTLV(spec.Node) error
+}](v spec.Node) ([]T, error) {
+	entries := make([]T, 0, len(v.Children))
+	for i, c := range v.Children {
+		e, err := spec.DecodeStruct[T, P](c)
+		if err != nil {
+			return nil, fmt.Errorf("entry %d: %w", i, err)
 		}
-		kids = append(kids, withoutFabricIndex(c))
+		if err := spec.RequireFabricIndex(c); err != nil {
+			return nil, fmt.Errorf("entry %d: %w", i, err)
+		}
+		entries = append(entries, e)
 	}
-	n.Children = kids
-	return n
+	return entries, nil
 }

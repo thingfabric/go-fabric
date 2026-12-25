@@ -7,48 +7,39 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestWriteFormLeavesOutEveryFabricIndex: the write form of an entry has
-// no field 254 in any structure, nested ones included; a list element and
-// every other field stay.
-func TestWriteFormLeavesOutEveryFabricIndex(t *testing.T) {
+// TestReportedEntriesSayTheirFabric: a reported entry of a fabric-scoped list
+// that leaves out its FabricIndex is refused, so a read-modify-write does not
+// hand on, or write back, an entry of an unknown fabric.
+func TestReportedEntriesSayTheirFabric(t *testing.T) {
 	t.Parallel()
-	entry := encodeFunc(func(enc *tlv.Encoder, tag tlv.Tag) {
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(1), 3)
-		enc.StartStruct(tlv.ContextTag(2))
-		enc.PutUint(tlv.ContextTag(0), 7)
-		enc.PutUint(tlv.ContextTag(254), 9)
-		_ = enc.EndContainer()
-		enc.StartArray(tlv.ContextTag(3))
-		enc.PutUint(tlv.AnonymousTag(), 254)
-		_ = enc.EndContainer()
-		enc.PutUint(tlv.ContextTag(254), 200)
-		_ = enc.EndContainer()
-	})
-	n, err := writeForm(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var walk func(spec.Node, int)
-	fields := 0
-	walk = func(n spec.Node, depth int) {
-		for _, c := range n.Children {
-			if n.El.Type == tlv.TypeStructure && c.El.Tag.Number == 254 {
-				t.Errorf("field 254 at depth %d", depth)
-			}
-			fields++
-			walk(c, depth+1)
+	list := func(second func(*tlv.Encoder)) spec.Node {
+		enc := tlv.NewEncoder()
+		enc.StartArray(tlv.AnonymousTag())
+		for _, put := range []func(*tlv.Encoder){func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(254), 1) }, second} {
+			enc.StartStruct(tlv.AnonymousTag())
+			enc.PutUint(tlv.ContextTag(3), 1)
+			put(enc)
+			_ = enc.EndContainer()
 		}
+		_ = enc.EndContainer()
+		raw, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := spec.ReadElement(tlv.NewDecoder(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
 	}
-	walk(n, 0)
-	if fields != 5 { // 1, 2 {0}, 3 [254]
-		t.Errorf("%d members kept, want 5", fields)
+	if got, err := reportedEntries[bindingdef.TargetStruct](list(func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(254), 2) })); err != nil || len(got) != 2 || got[1].FabricIndex != 2 {
+		t.Errorf("entries of fabrics 1 and 2: %+v, %v", got, err)
+	}
+	if got, err := reportedEntries[bindingdef.TargetStruct](list(func(*tlv.Encoder) {})); err == nil {
+		t.Errorf("an entry without its FabricIndex: %+v, want an error", got)
 	}
 }
-
-type encodeFunc func(*tlv.Encoder, tlv.Tag)
-
-func (f encodeFunc) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { f(enc, tag) }

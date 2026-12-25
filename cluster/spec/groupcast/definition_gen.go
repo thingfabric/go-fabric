@@ -137,7 +137,7 @@ func (v *MembershipStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "KeySetId", true, &v.KeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
 		spec.Bind(3, "HasAuxiliaryAcl", false, &v.HasAuxiliaryAcl, spec.DecodeOptional(spec.DecodeBool)),
 		spec.Bind(4, "McastAddrPolicy", true, &v.McastAddrPolicy, spec.DecodeUint[MulticastAddrPolicyEnum](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

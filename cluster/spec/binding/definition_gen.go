@@ -59,7 +59,7 @@ func (v *TargetStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "Group", false, &v.Group, spec.DecodeOptional(spec.DecodeUintIn[datatype.GroupID](16, 1, 65535))),
 		spec.Bind(3, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
 		spec.Bind(4, "Cluster", false, &v.Cluster, spec.DecodeOptional(spec.DecodeUint[datatype.ClusterID](32))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

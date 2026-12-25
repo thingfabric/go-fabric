@@ -28,7 +28,7 @@
   },
   {
     "file": "bridge/attribute_value_reader.go",
-    "line": 36,
+    "line": 34,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "effbe2151",
@@ -890,7 +890,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1371,
+    "line": 1372,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -970,7 +970,7 @@
   },
   {
     "file": "groups/request_chunk_test.go",
-    "line": 30,
+    "line": 32,
     "citation": "Write.ts:162-184",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "at": "effbe2151",

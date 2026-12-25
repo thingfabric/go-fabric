@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
@@ -515,7 +516,7 @@ func established(t *testing.T, got []stackMessage) (*im.ReportData, im.Subscribe
 	if got[0].exchange != got[1].exchange {
 		t.Fatalf("the answers went out on exchanges %d and %d, want the request's", got[0].exchange, got[1].exchange)
 	}
-	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil)
+	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), reportedValueReader, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -843,7 +844,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 			if len(after) != 1 {
 				t.Fatalf("%d reports after, want one", len(after))
 			}
-			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(after[0].payload), attributeValueReader, nil)
+			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(after[0].payload), reportedValueReader, nil)
 			if err != nil || len(rd.Reports) != 1 {
 				t.Fatalf("the next report is %+v, %v; want the change again", rd, err)
 			}
@@ -862,7 +863,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 				t.Fatal("the subscription outlived its subject's last grant")
 			}
 			for _, m := range r.other.messages()[before:] {
-				rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(m.payload), attributeValueReader, nil)
+				rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(m.payload), reportedValueReader, nil)
 				if err != nil || len(rd.Reports) != 0 {
 					t.Fatalf("a report after the grant went: %+v, %v", rd, err)
 				}
@@ -1054,7 +1055,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 			if len(got) != 1 || got[0].opcode != im.OpcodeReportData {
 				t.Fatalf("the newer session got %+v, want the report", got)
 			}
-			if rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil); err != nil || len(rd.Reports) != 1 {
+			if rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), reportedValueReader, nil); err != nil || len(rd.Reports) != 1 {
 				t.Fatalf("the report is %+v, %v; want the change, read as the newer session's subject", rd, err)
 			}
 			if sub, err := r.mgr.Get(resp.SubscriptionID); err != nil || sub.CurrentSessionID() != stackOtherID {
@@ -1349,7 +1350,7 @@ func TestReadOnEitherStack(t *testing.T) {
 			return readPayload(t, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{good, accessControlACLPath()}})
 		}, check: func(t *testing.T, got []stackMessage) {
 			t.Helper()
-			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), attributeValueReader, nil)
+			rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(got[0].payload), reportedValueReader, nil)
 			if err != nil || len(rd.Reports) != 2 {
 				t.Fatalf("%+v, %v; want a value and a status", rd, err)
 			}
@@ -1858,4 +1859,19 @@ func TestAbandonedTimedWindowOnTheOtherStack(t *testing.T) {
 			t.Fatal("the window outlived its exchange")
 		}
 	})
+}
+
+// reportedValueReader reads a value of a report: the ACL with its entries'
+// FabricIndex, which attributeValueReader, the reader of a write, takes out,
+// every other value as a written one.
+func reportedValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
+	if path.Cluster != acdef.ClusterID || path.Attribute != acdef.AttrAcl || !el.IsContainer {
+		return attributeValueReader(path, el, dec)
+	}
+	n, err := spec.ReadContainer(dec, el)
+	if err != nil {
+		return im.AttributeValue{}, err
+	}
+	entries, err := spec.DecodeList(spec.DecodeStruct[acdef.AccessControlEntryStruct])(n)
+	return im.AttributeValue{Value: entries}, err
 }

@@ -188,7 +188,7 @@ func (v *MessageStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "Duration", true, &v.Duration, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
 		spec.Bind(5, "MessageText", true, &v.MessageText, spec.DecodeStringIn(0, 256)),
 		spec.Bind(6, "Responses", false, &v.Responses, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeStruct[MessageResponseOptionStruct], 0, 4))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

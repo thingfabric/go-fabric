@@ -11,11 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // imageUntil is the images' state once ok says it holds what the test waits
@@ -361,5 +363,30 @@ func TestImageOfOtherFabricsEntries(t *testing.T) {
 		if got, ok := link.OfFabric(tc.list, tc.own, index); ok != tc.ok || !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v %v, want %+v %v", tc.name, got, ok, tc.want, tc.ok)
 		}
+	}
+}
+
+// TestReadACLSaysTheFabric: an ACL with an entry that leaves out its
+// FabricIndex is an error, not the entries of a fabric.
+func TestReadACLSaysTheFabric(t *testing.T) {
+	t.Parallel()
+	enc := tlv.NewEncoder()
+	spec.List[acldef.AccessControlEntryStruct]{operate(switchNode, target(1, nil))}.EncodeTLV(enc, tlv.AnonymousTag())
+	raw, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := spec.ReadElement(tlv.NewDecoder(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	acl := func() (link.NodeACL, error) { return link.DecodeACL(spec.AttributeValues{acldef.AttrAcl: n}) }
+	if got, err := acl(); err != nil || len(got.Entries) != 1 {
+		t.Fatalf("the ACL as reported: %+v, %v", got, err)
+	}
+	entry := &n.Children[0]
+	entry.Children = slices.DeleteFunc(entry.Children, func(c spec.Node) bool { return c.El.Tag == tlv.ContextTag(254) })
+	if got, err := acl(); err == nil {
+		t.Errorf("an entry without its FabricIndex: %+v, want an error", got.Entries)
 	}
 }

@@ -79,7 +79,7 @@ func (v GroupcastAdoptionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *GroupcastAdoptionStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupcastAdoptionStruct",
 		spec.Bind(0, "GroupcastAdopted", true, &v.GroupcastAdopted, spec.DecodeBool),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -113,7 +113,7 @@ func (v *GroupInfoMapStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 1, 2147483647)),
 		spec.Bind(3, "GroupName", false, &v.GroupName, spec.DecodeOptional(spec.DecodeStringIn(0, 16))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -169,7 +169,7 @@ func (v *GroupKeyMapStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupKeyMapStruct",
 		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
