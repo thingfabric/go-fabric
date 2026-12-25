@@ -407,9 +407,10 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 // report, an event, a command and a write inside the node.
 //
 // Mirrors matter.js, whose struct encoder leaves the field out by its id for
-// every written attribute (packages/types/src/tlv/TlvObject.ts:123-127, asked
-// for by packages/protocol/src/action/request/Write.ts:174, :192 at
-// effbe2151).
+// every written attribute (forWriteInteraction,
+// packages/types/src/tlv/TlvObject.ts:123-127, which encodeAsChunkedArray,
+// packages/protocol/src/action/request/Write.ts:174, and encodeTlv, :192, are
+// given at effbe2151).
 //
 // A value whose EncodeTLV writes no element, or more than one, is
 // [im.ErrUnencodableValue] and nothing is written, so a write never sends

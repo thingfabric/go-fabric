@@ -897,7 +897,7 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 		}
 		if a.Access.Fabric.IsScoped() {
 			for _, entry := range n.Children {
-				if err = spec.RequireFabricIndex(entry); err != nil {
+				if err := spec.RequireFabricIndex(entry); err != nil {
 					return nil, cut, err
 				}
 			}

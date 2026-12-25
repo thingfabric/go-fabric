@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13060,
+  "entry_points": 13069,
   "initializers": 431,
   "entry_packages": [
     ".",
@@ -347,9 +347,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30186,
-    "reachable": 22922,
-    "whitelisted": 7248,
+    "total_exported": 30192,
+    "reachable": 22924,
+    "whitelisted": 7252,
     "unreachable": 16
   },
   "by_package": [
@@ -891,7 +891,7 @@
       "identifier": "TestACLEmptyListsDecodeAsNull",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/written_value_refused_test.go",
-      "line": 235
+      "line": 236
     },
     {
       "package": "bridge",
@@ -1035,6 +1035,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAWrittenEntryIsStoredForTheWriter",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/written_fabric_index_test.go",
+      "line": 253
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAbandonPrimingSubscriptionWithoutManagerW2B2b",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_subscribe_gates_w2b2b_test.go",
@@ -1045,14 +1052,14 @@
       "identifier": "TestAbandonedChunkedWriteOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1567
+      "line": 1568
     },
     {
       "package": "bridge",
       "identifier": "TestAbandonedTimedWindowOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1846
+      "line": 1847
     },
     {
       "package": "bridge",
@@ -1101,7 +1108,7 @@
       "identifier": "TestAccessControlWritesDecodeThroughTheirDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/written_value_refused_test.go",
-      "line": 96
+      "line": 97
     },
     {
       "package": "bridge",
@@ -2879,7 +2886,7 @@
       "identifier": "TestChunkedWritesOpenOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1584
+      "line": 1585
     },
     {
       "package": "bridge",
@@ -3152,7 +3159,7 @@
       "identifier": "TestCommandOfTheOtherStackMovesNoSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1698
+      "line": 1699
     },
     {
       "package": "bridge",
@@ -3313,7 +3320,7 @@
       "identifier": "TestCoreListsDecodeAsTheirServersHoldThem",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/written_value_refused_test.go",
-      "line": 201
+      "line": 202
     },
     {
       "package": "bridge",
@@ -4923,28 +4930,28 @@
       "identifier": "TestForeignSessionEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 877
+      "line": 878
     },
     {
       "package": "bridge",
       "identifier": "TestForeignSessionEndsWhileARequestIsAdmitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1172
+      "line": 1173
     },
     {
       "package": "bridge",
       "identifier": "TestForeignSessionEndsWhilePriming",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1129
+      "line": 1130
     },
     {
       "package": "bridge",
       "identifier": "TestForeignSessionRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 924
+      "line": 925
     },
     {
       "package": "bridge",
@@ -5812,7 +5819,7 @@
       "identifier": "TestInvokeOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1625
+      "line": 1626
     },
     {
       "package": "bridge",
@@ -5840,7 +5847,7 @@
       "identifier": "TestInvokeSessionFacts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1664
+      "line": 1665
     },
     {
       "package": "bridge",
@@ -7107,7 +7114,7 @@
       "identifier": "TestPersistOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1098
+      "line": 1099
     },
     {
       "package": "bridge",
@@ -7170,7 +7177,7 @@
       "identifier": "TestPrimingContentOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 667
+      "line": 668
     },
     {
       "package": "bridge",
@@ -7590,7 +7597,7 @@
       "identifier": "TestReadOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1338
+      "line": 1339
     },
     {
       "package": "bridge",
@@ -8129,7 +8136,7 @@
       "identifier": "TestReportsOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 749
+      "line": 750
     },
     {
       "package": "bridge",
@@ -8150,7 +8157,7 @@
       "identifier": "TestRequestOfASessionWhoseIDWasGivenAnother",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1205
+      "line": 1206
     },
     {
       "package": "bridge",
@@ -9361,7 +9368,7 @@
       "identifier": "TestStopDuringAReportOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1288
+      "line": 1289
     },
     {
       "package": "bridge",
@@ -9613,14 +9620,14 @@
       "identifier": "TestSubscribeGatesOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 550
+      "line": 551
     },
     {
       "package": "bridge",
       "identifier": "TestSubscribeQuotaOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 625
+      "line": 626
     },
     {
       "package": "bridge",
@@ -9711,7 +9718,7 @@
       "identifier": "TestSubscriptionKeepsTheRequestsSubject",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1721
+      "line": 1722
     },
     {
       "package": "bridge",
@@ -9872,7 +9879,7 @@
       "identifier": "TestSupersessionAcrossStacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 985
+      "line": 986
     },
     {
       "package": "bridge",
@@ -10068,7 +10075,7 @@
       "identifier": "TestTimedInteractionOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1755
+      "line": 1756
     },
     {
       "package": "bridge",
@@ -10544,7 +10551,7 @@
       "identifier": "TestWriteHoldAcrossStacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1454
+      "line": 1455
     },
     {
       "package": "bridge",
@@ -10572,7 +10579,7 @@
       "identifier": "TestWriteRefusalsOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1514
+      "line": 1515
     },
     {
       "package": "bridge",
@@ -10636,6 +10643,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_report_test.go",
       "line": 38
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestWrittenFabricIndexIsTheWriters",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/written_fabric_index_test.go",
+      "line": 154
     },
     {
       "package": "bridge",
@@ -27971,6 +27985,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "TestReportedEntriesSayTheirFabric",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/fabriclist_internal_test.go",
+      "line": 17
+    },
+    {
+      "package": "controller/client",
       "identifier": "TestRestartAfterFailedEraseRestoresTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/delete_internal_test.go",
@@ -28178,13 +28199,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/held_internal_test.go",
       "line": 324
-    },
-    {
-      "package": "controller/client",
-      "identifier": "TestWriteFormLeavesOutEveryFabricIndex",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/client/fabriclist_internal_test.go",
-      "line": 16
     },
     {
       "package": "controller/client",
@@ -31355,49 +31369,56 @@
       "identifier": "ACLs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 40
+      "line": 41
+    },
+    {
+      "package": "controller/link",
+      "identifier": "DecodeACL",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/link/export_test.go",
+      "line": 53
     },
     {
       "package": "controller/link",
       "identifier": "OfFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 32
+      "line": 33
     },
     {
       "package": "controller/link",
       "identifier": "RollbackContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 27
+      "line": 28
     },
     {
       "package": "controller/link",
       "identifier": "SetBeforeRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "controller/link",
       "identifier": "SetBeforeWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 15
+      "line": 16
     },
     {
       "package": "controller/link",
       "identifier": "SetDelivery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 22
+      "line": 23
     },
     {
       "package": "controller/link",
       "identifier": "Sources",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/link/export_test.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "controller/link",
@@ -34288,7 +34309,7 @@
       "identifier": "TestEveryFabricScopedAttributeIsStamped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/stampable_definitions_test.go",
-      "line": 22
+      "line": 21
     },
     {
       "package": "endpoint",
@@ -37827,17 +37848,24 @@
     },
     {
       "package": "groups",
+      "identifier": "TestSenderWriteLeavesOutTheFabricIndex",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "groups/request_chunk_test.go",
+      "line": 105
+    },
+    {
+      "package": "groups",
       "identifier": "TestSenderWriteListChunked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_chunk_test.go",
-      "line": 33
+      "line": 35
     },
     {
       "package": "groups",
       "identifier": "TestSenderWriteRefusesAValueOfNoElement",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_chunk_test.go",
-      "line": 87
+      "line": 89
     },
     {
       "package": "groups",
@@ -38131,7 +38159,7 @@
       "identifier": "TestClientReportDataRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/client_parity_matterjs_test.go",
-      "line": 337
+      "line": 343
     },
     {
       "package": "im",
@@ -39216,14 +39244,14 @@
       "identifier": "TestParityClientDecoderFixtures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/client_parity_matterjs_test.go",
-      "line": 295
+      "line": 301
     },
     {
       "package": "im",
       "identifier": "TestParityClientRequestFixtures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/client_parity_matterjs_test.go",
-      "line": 262
+      "line": 268
     },
     {
       "package": "im",
@@ -44312,7 +44340,7 @@
       "identifier": "TestShortenStoredLabels",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_shorten_internal_test.go",
-      "line": 166
+      "line": 187
     },
     {
       "package": "node",

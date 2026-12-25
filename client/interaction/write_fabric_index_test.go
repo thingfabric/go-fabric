@@ -20,9 +20,10 @@ import (
 
 // TestWriteLeavesOutTheFabricIndex: no value a write sends carries a field
 // 254, whatever form the caller gave it in and whether the list goes whole or
-// as one append per entry. matter.js sets forWriteInteraction for both forms
-// (Write.ts:174, :192 at effbe2151), which leaves the field out
-// (packages/types/src/tlv/TlvObject.ts:123-127).
+// as one append per entry. matter.js gives forWriteInteraction to both
+// encodings (encodeAsChunkedArray, Write.ts:174, and encodeTlv, :192 at
+// effbe2151), which leaves the field out (forWriteInteraction,
+// packages/types/src/tlv/TlvObject.ts:123-127).
 func TestWriteLeavesOutTheFabricIndex(t *testing.T) {
 	t.Parallel()
 	node, group := datatype.NodeID(5), datatype.GroupID(6)

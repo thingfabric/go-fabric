@@ -301,6 +301,7 @@ connectedhomeip	src/app/server/JointFabricDatastore.cpp	2025 Project CHIP Author
 connectedhomeip	src/app/server/JointFabricDatastore.h	2025 Project CHIP Authors
 connectedhomeip	src/app/server/Server.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/server/tests/TestJointFabricDatastore.cpp	none
+connectedhomeip	src/app/tests/TestAttributeValueDecoder.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestCommandInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestReadInteraction.cpp	2021 Project CHIP Authors
 connectedhomeip	src/app/tests/TestWriteInteraction.cpp	2021 Project CHIP Authors
