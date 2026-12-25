@@ -1,225 +1,308 @@
-// Generates wire-byte fixtures for the go-fabric TLV encoder to match
-// against. Pipe to /tmp/tlv-fixtures.json. Each fixture pairs a JSON
-// description (label + builder steps) with the hex-encoded matter.js
-// TlvCodec.encode() output — go-fabric's encoder must produce the
-// same bytes for the same shape.
-const { TlvCodec, TlvType } = require("@matter/types/tlv");
+// Writes tlv/testdata/tlv-wire-fixtures.json, whole: the bytes the go-fabric
+// TLV encoder is held to (tlv/parity_matterjs_test.go). README.md has the
+// command.
+//
+// Each fixture names a call of the Go encoder and the bytes matter.js's
+// TlvCodec (writeTag, writePrimitive) writes for the same element. The element
+// width is given here, as matter.js's codec takes it from its caller; the Go
+// encoder chooses it by the call the description names.
+//
+// Plain JavaScript in a .ts file, as its neighbours, so a Node without type
+// stripping runs it too.
+const path = require("path");
 
-interface Fixture {
-    label: string;
-    description: string;
-    bytesHex: string;
-}
+const matterJsRoot = process.env.MATTERJS_DIR ?? path.resolve(__dirname, "../../../../matter.js");
+const { TlvType, TlvByteArrayWriter } = require(path.join(matterJsRoot, "node_modules/@matter/types/dist/cjs/tlv/index.js"));
 
-function bytesToHex(b: Uint8Array): string {
-    return Array.from(b).map(x => x.toString(16).padStart(2, "0")).join("");
-}
+const ANON = {};
+const ctx = id => ({ id });
 
-const out: Fixture[] = [];
+const toHex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
 
-function add(label: string, description: string, build: (w: any) => void) {
-    const writer = new (require("@matter/types/tlv").TlvByteArrayWriter)();
-    build(writer);
-    out.push({ label, description, bytesHex: bytesToHex(writer.toByteArray()) });
-}
+// The length code of a width in bytes (TlvLength).
+const lengthOf = width => ({ 1: 0, 2: 1, 4: 2, 8: 3 })[width];
 
-// Direct encoder access — TlvCodec.writeTag + writeAtomicValue
-const Tag = require("@matter/types/tlv").TlvTag;
-const codec = require("@matter/types/tlv");
-
-// matter.js exposes the wire-level codec as `TlvCodec.encode(<TlvElement>)`
-// where the element is `{ typeLength: { type, length }, tag, value }`.
-// We assemble shapes by hand so the fixtures cover individual tag /
-// type combinations go-fabric's encoder must produce.
-function encodeOne(typeLength: any, tag: any, value: any): Uint8Array {
-    const writer = new codec.TlvByteArrayWriter();
+function encode(typeLength, tag, value) {
+    const writer = new TlvByteArrayWriter();
     writer.writeTag(typeLength, tag);
-    // Null + Boolean encode the value into the control byte; only
-    // primitives with payload need writePrimitive.
-    if (typeLength.type !== TlvType.Null && typeLength.type !== TlvType.Boolean) {
+    // Null, Boolean and the containers are whole in their control byte.
+    if (value !== undefined) {
         writer.writePrimitive(typeLength, value);
     }
-    return writer.toByteArray();
+    return toHex(writer.toByteArray());
 }
 
-const ANON = { id: undefined };
-function ctx(n: number): any { return { id: n }; }
+const sized = type => (width, tag, value) =>
+    encode({ type, length: lengthOf(width) }, tag, value);
+const uint = sized(TlvType.UnsignedInt);
+const int = sized(TlvType.SignedInt);
+const float = sized(TlvType.Float);
+const utf8 = sized(TlvType.Utf8String);
+const octets = (width, tag, value) =>
+    sized(TlvType.ByteString)(width, tag, new Uint8Array(value));
+const container = (type, content = "") =>
+    encode({ type }, ANON) + content + encode({ type: TlvType.EndOfContainer }, ANON);
 
-// --- unsigned ints, magnitude-driven width selection ---
-out.push({
-    label: "uint_anon_0",
-    description: "PutUint(AnonymousTag, 0) → TypeUnsignedInt1, control=0x04, payload=00",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, ANON, 0)),
-});
-out.push({
-    label: "uint_anon_255",
-    description: "PutUint(AnonymousTag, 0xFF) → TypeUnsignedInt1, control=0x04, payload=FF",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, ANON, 0xFF)),
-});
-out.push({
-    label: "uint_anon_256",
-    description: "PutUint(AnonymousTag, 0x0100) → TypeUnsignedInt2, control=0x05, payload=00 01 (LE)",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 1 }, ANON, 0x0100)),
-});
-out.push({
-    label: "uint_anon_65535",
-    description: "PutUint(AnonymousTag, 0xFFFF) → TypeUnsignedInt2, control=0x05, payload=FF FF",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 1 }, ANON, 0xFFFF)),
-});
-out.push({
-    label: "uint_anon_65536",
-    description: "PutUint(AnonymousTag, 0x10000) → TypeUnsignedInt4, control=0x06, payload=00 00 01 00 (LE)",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 2 }, ANON, 0x10000)),
-});
-out.push({
-    label: "uint_anon_specversion",
-    description: "PutUint(AnonymousTag, 0x01050100) — Matter SpecificationVersion field",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 2 }, ANON, 0x01050100)),
-});
-out.push({
-    label: "uint_anon_max32",
-    description: "PutUint(AnonymousTag, 0xFFFFFFFF) → TypeUnsignedInt4 boundary",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 2 }, ANON, 0xFFFFFFFF)),
-});
-out.push({
-    label: "uint64_anon_2_to_32",
-    description: "PutUint64(AnonymousTag, 4294967296) → TypeUnsignedInt8 — least value that needs 8 bytes",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 3 }, ANON, BigInt(0x100000000))),
-});
+// The two implicit_* fixtures are written by hand: matter.js's writeTag has no
+// branch for the implicit-profile tag controls.
+// [label, description, bytesHex]
+const fixtures = [
+    [
+        "uint_anon_0",
+        "PutUint(AnonymousTag, 0) → TypeUnsignedInt1, control=0x04, payload=00",
+        uint(1, ANON, 0),
+    ],
+    [
+        "uint_anon_255",
+        "PutUint(AnonymousTag, 0xFF) → TypeUnsignedInt1, control=0x04, payload=FF",
+        uint(1, ANON, 0xff),
+    ],
+    [
+        "uint_anon_256",
+        "PutUint(AnonymousTag, 0x0100) → TypeUnsignedInt2, control=0x05, payload=00 01 (LE)",
+        uint(2, ANON, 0x0100),
+    ],
+    [
+        "uint_anon_65535",
+        "PutUint(AnonymousTag, 0xFFFF) → TypeUnsignedInt2, control=0x05, payload=FF FF",
+        uint(2, ANON, 0xffff),
+    ],
+    [
+        "uint_anon_65536",
+        "PutUint(AnonymousTag, 0x10000) → TypeUnsignedInt4, control=0x06, payload=00 00 01 00 (LE)",
+        uint(4, ANON, 0x10000),
+    ],
+    [
+        "uint_anon_specversion",
+        "PutUint(AnonymousTag, 0x01050100) — Matter SpecificationVersion field",
+        uint(4, ANON, 0x01050100),
+    ],
+    [
+        "uint_anon_max32",
+        "PutUint(AnonymousTag, 0xFFFFFFFF) → TypeUnsignedInt4 boundary",
+        uint(4, ANON, 0xffffffff),
+    ],
+    [
+        "uint64_anon_2_to_32",
+        "PutUint64(AnonymousTag, 4294967296) → TypeUnsignedInt8 — least value that needs 8 bytes",
+        uint(8, ANON, 0x100000000n),
+    ],
+    [
+        "uint16_explicit_1",
+        "PutUint16(AnonymousTag, 1) — explicit 2-byte width regardless of magnitude",
+        uint(2, ANON, 1),
+    ],
+    [
+        "uint32_explicit_1",
+        "PutUint32(AnonymousTag, 1) — explicit 4-byte width regardless of magnitude",
+        uint(4, ANON, 1),
+    ],
+    [
+        "uint64_explicit_1",
+        "PutUint64(AnonymousTag, 1) — smallest-fit encoding: value 1 fits in 1 byte (TypeUnsignedInt1). Mirrors matter.js TlvCodec.ts:encodeUnsignedInt magnitude-driven width selection.",
+        uint(1, ANON, 1),
+    ],
+    [
+        "int_anon_minus1",
+        "PutInt(AnonymousTag, -1) → TypeSignedInt1, payload=FF (two's complement)",
+        int(1, ANON, -1),
+    ],
+    [
+        "int_anon_minus128",
+        "PutInt(AnonymousTag, -128) → TypeSignedInt1, payload=80",
+        int(1, ANON, -128),
+    ],
+    [
+        "int_anon_minus129",
+        "PutInt(AnonymousTag, -129) → TypeSignedInt2",
+        int(2, ANON, -129),
+    ],
+    [
+        "bool_anon_true",
+        "PutBool(AnonymousTag, true) → control=0x09",
+        encode({ type: TlvType.Boolean, value: true }, ANON),
+    ],
+    [
+        "bool_anon_false",
+        "PutBool(AnonymousTag, false) → control=0x08",
+        encode({ type: TlvType.Boolean, value: false }, ANON),
+    ],
+    [
+        "null_anon",
+        "PutNull(AnonymousTag) → TypeNull, control=0x14",
+        encode({ type: TlvType.Null }, ANON),
+    ],
+    [
+        "utf8_anon_empty",
+        "PutUTF8(AnonymousTag, '') → length-prefixed empty string, control=0x0C 00",
+        utf8(1, ANON, ""),
+    ],
+    [
+        "utf8_anon_go-fabric",
+        "PutUTF8(AnonymousTag, 'go-fabric')",
+        utf8(1, ANON, "go-fabric"),
+    ],
+    [
+        "octets_anon_empty",
+        "PutOctets(AnonymousTag, []) → empty length-prefixed octet string",
+        octets(1, ANON, []),
+    ],
+    [
+        "octets_anon_3bytes",
+        "PutOctets(AnonymousTag, 0x010203)",
+        octets(1, ANON, [1, 2, 3]),
+    ],
+    [
+        "uint_ctx0_1",
+        "PutUint(ContextTag(0), 1) — single-octet context tag, payload=01",
+        uint(1, ctx(0), 1),
+    ],
+    [
+        "uint_ctx7_42",
+        "PutUint(ContextTag(7), 42) — single-octet context tag form",
+        uint(1, ctx(7), 42),
+    ],
+    [
+        "int16_explicit_minus1",
+        "PutInt16(AnonymousTag, -1) → TypeSignedInt2, control=0x01, payload=FFFF (LE two's-complement)",
+        int(2, ANON, -1),
+    ],
+    [
+        "int32_explicit_minus1",
+        "PutInt32(AnonymousTag, -1) → TypeSignedInt4, control=0x02, payload=FFFFFFFF (LE two's-complement)",
+        int(4, ANON, -1),
+    ],
+    [
+        "int64_explicit_minus1",
+        "PutInt64(AnonymousTag, -1) → TypeSignedInt8, control=0x03, payload=FFFFFFFFFFFFFFFF (LE two's-complement)",
+        int(8, ANON, -1n),
+    ],
+    [
+        "float32_anon_1",
+        "PutFloat32(AnonymousTag, 1.0) → TypeFloat4, control=0x0A, IEEE-754 LE 0x3F800000",
+        float(4, ANON, 1),
+    ],
+    [
+        "float64_anon_1",
+        "PutFloat64(AnonymousTag, 1.0) → TypeFloat8, control=0x0B, IEEE-754 LE 0x3FF0000000000000",
+        float(8, ANON, 1),
+    ],
+    [
+        "struct_empty",
+        "StartStruct(AnonymousTag) + EndContainer → TypeStructure(0x15) + TypeEndContainer(0x18)",
+        container(TlvType.Structure),
+    ],
+    [
+        "array_one_anon_uint8",
+        "StartArray(AnonymousTag) + PutUint(AnonymousTag, 42) + EndContainer → 0x16 0x04 0x2A 0x18",
+        container(TlvType.Array, uint(1, ANON, 42)),
+    ],
+    [
+        "list_empty",
+        "StartList(AnonymousTag) + EndContainer → TypeList(0x17) + TypeEndContainer(0x18)",
+        container(TlvType.List),
+    ],
+    [
+        "common_tag_0001_uint8_42",
+        "PutUint(CommonTag(0x0001), 42) → TagKindCommonProfile2(2), control=0x44, tag=0100 (LE uint16), value=2A",
+        uint(1, { profile: 0, id: 1 }, 42),
+    ],
+    [
+        "null_ctx0",
+        "PutNull(ContextTag(0)) → TypeNull(0x14) with context tag 0: control=0x34, tag=0x00",
+        encode({ type: TlvType.Null }, ctx(0)),
+    ],
+    [
+        "decoder_roundtrip_uint_ctx1",
+        "PutUint(ContextTag(1), 0xFF) encode then decode roundtrip — control=0x24, tag=01, value=FF",
+        uint(1, ctx(1), 0xff),
+    ],
+    [
+        "decoder_roundtrip_int16_ctx2",
+        "PutInt16(ContextTag(2), -100) → control=0x21, tag=02, value=9cff (LE two's-complement of -100)",
+        int(2, ctx(2), -100),
+    ],
+    [
+        "fq6_profile_12345678_id_abcd_uint8_42",
+        "FullyQualifiedTag(profile=0x12345678,id=0xABCD) PutUint(_, 42) → control=0xC4, profile uint32 LE + id uint16 LE — verified against matter.js TlvCodec.writeTag (FullyQualified48)",
+        uint(1, { profile: 0x12345678, id: 0xabcd }, 42),
+    ],
+    [
+        "fq8_profile_12345678_id_deadbeef_uint8_42",
+        "FullyQualifiedTag(profile=0x12345678,id=0xDEADBEEF) PutUint(_, 42) → control=0xE4, profile uint32 LE + id uint32 LE — verified against matter.js TlvCodec.writeTag (FullyQualified64)",
+        uint(1, { profile: 0x12345678, id: 0xdeadbeef }, 42),
+    ],
+    [
+        "implicit2_id_1234_uint8_42",
+        "ImplicitTag(0x1234) PutUint(_, 42) → control=0x84, id uint16 LE (0x1234), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2.",
+        "8434122a",
+    ],
+    [
+        "implicit4_id_12345678_uint8_42",
+        "ImplicitTag(0x12345678) PutUint(_, 42) → control=0xA4, id uint32 LE (0x12345678), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2.",
+        "a4785634122a",
+    ],
+    [
+        "utf8_anon_len300",
+        "PutUTF8(AnonymousTag, 'a' x 300) — exercises the 2-byte-length prefix (TypeUtf8Str2, control 0x0D), length 300 = 0x012C LE, body 300 'a' bytes. Verified against matter.js TlvCodec.",
+        utf8(2, ANON, "a".repeat(300)),
+    ],
+    [
+        "uint8_ctx0_FF_nullable_sentinel",
+        "PutUint(ContextTag(0), 0xFF) — locks the matter.js encoding for the uint8 nullable sentinel (the value chosen by Matter as 'null' for nullable uint8 attributes). control=0x24, tag=0x00, value=0xFF.",
+        uint(1, ctx(0), 0xff),
+    ],
+    [
+        "uint16_ctx0_FFFF_nullable_sentinel",
+        "PutUint(ContextTag(0), 0xFFFF) — locks the matter.js encoding for the uint16 nullable sentinel. control=0x25, tag=0x00, value=FF FF.",
+        uint(2, ctx(0), 0xffff),
+    ],
+    [
+        "float32_ctx0_1",
+        "PutFloat32(ContextTag(0), 1.0) — locks float32 with a context tag. control=(TagKindContext<<5)|TypeFloat4=0x2A, tag=0x00, IEEE-754 LE 0x3F800000. Mirrors matter.js TlvCodec.writeTag ContextTag + writeFloat.",
+        float(4, ctx(0), 1),
+    ],
+    [
+        "float64_ctx1_1",
+        "PutFloat64(ContextTag(1), 1.0) — locks float64 with a context tag. control=(TagKindContext<<5)|TypeFloat8=0x2B, tag=0x01, IEEE-754 LE 0x3FF0000000000000. Mirrors matter.js TlvCodec.writeTag ContextTag + writeDouble.",
+        float(8, ctx(1), 1),
+    ],
+    [
+        "int_anon_0",
+        "PutInt(AnonymousTag, 0) — int8 auto-width, smallest signed magnitude. control=TypeSignedInt1=0x00, payload=0x00.",
+        int(1, ANON, 0),
+    ],
+    [
+        "int_anon_42",
+        "PutInt(AnonymousTag, 42) — int8 auto-width, positive mid-range. control=TypeSignedInt1=0x00, payload=0x2A.",
+        int(1, ANON, 42),
+    ],
+    [
+        "int_anon_127",
+        "PutInt(AnonymousTag, 127) — int8 auto-width, signed int8 maximum. control=TypeSignedInt1=0x00, payload=0x7F.",
+        int(1, ANON, 127),
+    ],
+    [
+        "int8_ctx0_nullable_sentinel",
+        "PutInt(ContextTag(0), -128) — int8 nullable sentinel per Matter §6.6.4.5 Table 26. control=(TagKindContext<<5)|TypeSignedInt1=0x20, tag=0x00, payload=0x80 (two's-complement). PutInt8Bounded must REJECT this value.",
+        int(1, ctx(0), -128),
+    ],
+    [
+        "int16_ctx0_nullable_sentinel",
+        "PutInt16(ContextTag(0), -32768) — int16 nullable sentinel per Matter §6.6.4.5 Table 26. control=(TagKindContext<<5)|TypeSignedInt2=0x21, tag=0x00, payload=0x00 0x80 (LE two's-complement). PutInt16Bounded must REJECT this value.",
+        int(2, ctx(0), -32768),
+    ],
+    [
+        "int32_ctx0_nullable_sentinel",
+        "PutInt32(ContextTag(0), -2147483648) — int32 nullable sentinel per Matter §6.6.4.5 Table 26. control=(TagKindContext<<5)|TypeSignedInt4=0x22, tag=0x00, payload=0x00 0x00 0x00 0x80 (LE two's-complement). PutInt32Bounded must REJECT this value.",
+        int(4, ctx(0), -2147483648),
+    ],
+];
 
-// --- explicit-width writers (PutUint16 / PutUint32 / PutUint64) ---
-out.push({
-    label: "uint16_explicit_1",
-    description: "PutUint16(AnonymousTag, 1) — explicit 2-byte width regardless of magnitude",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 1 }, ANON, 1)),
-});
-out.push({
-    label: "uint32_explicit_1",
-    description: "PutUint32(AnonymousTag, 1) — explicit 4-byte width regardless of magnitude",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 2 }, ANON, 1)),
-});
-out.push({
-    label: "uint64_explicit_1",
-    description: "PutUint64(AnonymousTag, 1) — explicit 8-byte width regardless of magnitude",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 3 }, ANON, BigInt(1))),
-});
-
-// --- signed ints ---
-out.push({
-    label: "int_anon_minus1",
-    description: "PutInt(AnonymousTag, -1) → TypeSignedInt1, payload=FF (two's complement)",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.SignedInt, length: 0 }, ANON, -1)),
-});
-out.push({
-    label: "int_anon_minus128",
-    description: "PutInt(AnonymousTag, -128) → TypeSignedInt1, payload=80",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.SignedInt, length: 0 }, ANON, -128)),
-});
-out.push({
-    label: "int_anon_minus129",
-    description: "PutInt(AnonymousTag, -129) → TypeSignedInt2",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.SignedInt, length: 1 }, ANON, -129)),
-});
-
-// --- bool / null ---
-// matter.js encodes Boolean via the typeLength.value field (not length):
-// `typeLength = type + (value ? 1 : 0)` → 0x09 for true, 0x08 for false.
-out.push({
-    label: "bool_anon_true",
-    description: "PutBool(AnonymousTag, true) → control=0x09",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.Boolean, value: true }, ANON, true)),
-});
-out.push({
-    label: "bool_anon_false",
-    description: "PutBool(AnonymousTag, false) → control=0x08",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.Boolean, value: false }, ANON, false)),
-});
-out.push({
-    label: "null_anon",
-    description: "PutNull(AnonymousTag) → TypeNull, control=0x14",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.Null, length: 0 }, ANON, null)),
-});
-
-// --- UTF-8 strings ---
-out.push({
-    label: "utf8_anon_empty",
-    description: "PutUTF8(AnonymousTag, '') → length-prefixed empty string, control=0x0C 00",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.Utf8String, length: 0 }, ANON, "")),
-});
-out.push({
-    label: "utf8_anon_go-fabric",
-    description: "PutUTF8(AnonymousTag, 'go-fabric')",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.Utf8String, length: 0 }, ANON, "go-fabric")),
-});
-
-// --- octet strings ---
-out.push({
-    label: "octets_anon_empty",
-    description: "PutOctets(AnonymousTag, []) → empty length-prefixed octet string",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.ByteString, length: 0 }, ANON, new Uint8Array())),
-});
-out.push({
-    label: "octets_anon_3bytes",
-    description: "PutOctets(AnonymousTag, 0x010203)",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.ByteString, length: 0 }, ANON, new Uint8Array([1, 2, 3]))),
-});
-
-// --- context tagged ---
-out.push({
-    label: "uint_ctx0_1",
-    description: "PutUint(ContextTag(0), 1) — single-octet context tag, payload=01",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, ctx(0), 1)),
-});
-out.push({
-    label: "uint_ctx7_42",
-    description: "PutUint(ContextTag(7), 42) — single-octet context tag form",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, ctx(7), 42)),
-});
-
-// --- FullyQualified tags (matter.js TlvCodec.ts:271-282) ---
-// 48-bit form: profile uint32 (LE) + id uint16 (LE).
-// 64-bit form: profile uint32 (LE) + id uint32 (LE).
-// Used by Matter for cluster-specific extension tags that need a full
-// vendor + profile + id tuple on the wire (e.g. manufacturer-specific
-// attribute extensions, vendor-extension events).
-function fq(profile: number, id: number): any { return { profile, id }; }
-out.push({
-    label: "fq6_profile_12345678_id_abcd_uint8_42",
-    description: "FullyQualifiedTag(profile=0x12345678,id=0xABCD) PutUint(_, 42) → control=0xC4, profile uint32 LE + id uint16 LE",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, fq(0x12345678, 0xABCD), 42)),
-});
-out.push({
-    label: "fq8_profile_12345678_id_deadbeef_uint8_42",
-    description: "FullyQualifiedTag(profile=0x12345678,id=0xDEADBEEF) PutUint(_, 42) → control=0xE4, profile uint32 LE + id uint32 LE",
-    bytesHex: bytesToHex(encodeOne({ type: TlvType.UnsignedInt, length: 0 }, fq(0x12345678, 0xDEADBEEF), 42)),
-});
-
-// --- ImplicitProfile tags (Matter Core §A.7.2 control bytes 0x80/0xA0) ---
-// matter.js's TlvCodec encoder does NOT emit ImplicitProfile tags
-// (writeTag only handles Anonymous, ContextSpecific, CommonProfile16/32,
-// FullyQualified48/64); see matter.js TlvCodec.ts:254-283. The spec
-// however defines tag-controls 4 + 5 and Apple Home, chip-tool, and
-// CHIP-Tool decode them. go-fabric's encoder DOES emit them via
-// `ImplicitTag(n)` for the "implicit profile is the current message
-// context" use-case. The bytes below are derived from the spec
-// (control = tagControl<<5 | typeLength) so the go-fabric encoder
-// stays wire-correct against any conforming Matter consumer, not just
-// matter.js. matter.js's decoder is happy to read them per its
-// NotImplementedError-but-only-on-unknown-control-flow at
-// TlvCodec.js:120-122 (which throws only when no profile is set, not
-// when a known ImplicitProfile control byte arrives).
-//
-// Hand-encoded — replace with `bytesToHex(...)` once matter.js gains
-// an Implicit-Profile encoder.
-out.push({
-    label: "implicit2_id_1234_uint8_42",
-    description: "ImplicitTag(0x1234) PutUint(_, 42) → control=0x84, id uint16 LE (0x1234), value 0x2A. matter.js encoder does not emit; spec-derived bytes per Matter Core §A.7.2.",
-    bytesHex: "8434122a",
-});
-out.push({
-    label: "implicit4_id_12345678_uint8_42",
-    description: "ImplicitTag(0x12345678) PutUint(_, 42) → control=0xA4, id uint32 LE (0x12345678), value 0x2A. matter.js encoder does not emit; spec-derived bytes per Matter Core §A.7.2.",
-    bytesHex: "a4785634122a",
-});
-
-console.log(JSON.stringify(out, null, 2));
+console.log(
+    JSON.stringify(
+        fixtures.map(([label, description, bytesHex]) => ({ label, description, bytesHex })),
+        null,
+        2,
+    ),
+);
