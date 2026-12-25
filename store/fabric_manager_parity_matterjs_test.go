@@ -4,7 +4,8 @@
 package store_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at
-// effbe2151: the next fabric index the fabric table allocates.
+// effbe2151: adding, persisting and removing a fabric, and the next fabric
+// index the fabric table allocates.
 //
 // matter.js FabricManager.allocateFabricIndex hands out the index and
 // advances its counter; the Go fabric table allocates inside AddFabric with
@@ -13,8 +14,10 @@ package store_test
 // RemoveFabric.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -70,6 +73,67 @@ func (f *fabricManagerTable) wantNext(want uint8) {
 	if got := f.mustAdd(); got != datatype.FabricIndex(want) {
 		f.t.Fatalf("allocateFabricIndex() = %d, want %d", got, want)
 	}
+}
+
+// TestFabricManagerAddPersistRemove ports the cases that add a fabric, find it
+// again after a restart, and remove it (FabricManagerTest.ts:85-169). The Go
+// table writes a fabric when it is added, so the half of "add a new fabric
+// (but not persist directly)" that finds the storage empty has no counterpart.
+func TestFabricManagerAddPersistRemove(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "matter.db")
+	open := func() (*store.Store, func()) {
+		db, err := store.OpenSQLite(path, walMode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Apply(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		return store.New(db), func() {
+			if err := db.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	mustList := func(s *store.Store, when string, want ...store.FabricRecord) {
+		t.Helper()
+		got, err := s.ListFabrics(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != len(want) {
+			t.Fatalf("%s: %d fabrics, want %d", when, len(got), len(want))
+		}
+		for i := range want {
+			g, w := got[i], want[i]
+			if g.FabricIndex != w.FabricIndex || g.FabricID != w.FabricID || g.NodeID != w.NodeID || g.VendorID != w.VendorID ||
+				g.Label != w.Label || g.CompressedID != w.CompressedID || !bytes.Equal(g.RootPublicKey, w.RootPublicKey) {
+				t.Errorf("%s: fabric %+v, want %+v", when, g, w)
+			}
+		}
+	}
+
+	s, closeDB := open()
+	rec := newFabricRecord(1, 7)
+	if _, err := s.AddFabric(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	mustList(s, "add a new fabric", rec)
+	if _, err := s.AddFabric(ctx, newFabricRecord(1, 8)); err == nil {
+		t.Error("adding a fabric with same index twice: no error")
+	}
+	mustList(s, "adding a fabric with same index twice", rec)
+	closeDB()
+
+	s, closeDB = open()
+	defer closeDB()
+	mustList(s, "restore a fabric from storage", rec)
+	if err := s.RemoveFabric(ctx, rec.FabricIndex); err != nil {
+		t.Fatal(err)
+	}
+	mustList(s, "remove an added fabric")
 }
 
 func TestFabricManagerDetermineNextFabricIndex(t *testing.T) {

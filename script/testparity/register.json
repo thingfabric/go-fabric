@@ -9412,19 +9412,12 @@
       "path": "packages/protocol/test/fabric/FabricManagerTest.ts",
       "status": "partial",
       "go": [
-        "cluster/core:TestParityFabricManager_AddFabricNotPersistedDirectly",
-        "cluster/core:TestParityFabricManager_PersistAndRestore",
-        "cluster/core:TestParityFabricManager_RemoveFabric",
-        "cluster/core:TestParityFabricManager_AllocateIndexInitially",
-        "cluster/core:TestParityFabricManager_AllocateIndexAfterAdd",
-        "cluster/core:TestParityFabricManager_AllocateIndexMonotonicAfterRemove",
-        "cluster/core:TestParityFabricManager_AllocateIndexSkipsAfterMultiRemove",
         "cluster/core:TestFabricManagerReplacingFabrics",
+        "store:TestFabricManagerAddPersistRemove",
         "store:TestFabricManagerDetermineNextFabricIndex",
         "store:TestFabric_AddExhausted"
       ],
       "missing": [
-        "adding a fabric with same index twice throws error",
         "forwards the events of a replaced and restored fabric once and those of a replaced object never",
         "releases the ICD state only when the fabric in the table is deleted",
         "releases the ICD state when the fabrics are cleared",
@@ -9472,7 +9465,7 @@
           "reason": "a stored label over 32 bytes has no Go subject: the module's label setters bound the label in bytes (cluster/core/operational_credentials.go InitialFabricLabel and UpdateFabricLabel) before matter.js did, BD-chip-FabricLabelBytes; that no other path stores a longer label was not measured"
         }
       ],
-      "reason": "Adding, persistence, removal, all eight index-allocation cases on the SQLite fabric table, and the UpdateNOC replacement keeping group and ACL state, keeping group changes across the fail-safe restore and refusing another root are ported; the event forwarding between replaced Fabric objects has no Go counterpart (a Go fabric is a store row), this module holds no ICD client registrations, and UpdateNOC carries no IPK, so a replacement with another IPK cannot be expressed. The table-full case is store.AddFabric's (TestFabric_AddExhausted); no test adds a fabric twice at one explicit index. Pin lift b25ed960: a stored label over 32 bytes shortened at load (#4995) is left: the fabric table bounded labels in bytes before matter.js did (BD-chip-FabricLabelBytes), so the load-time cut has no stored subject.",
+      "reason": "Adding, a second fabric at one index, persistence, removal and all eight index-allocation cases on the SQLite fabric table, and the UpdateNOC replacement keeping group and ACL state, keeping group changes across the fail-safe restore and refusing another root are ported; the event forwarding between replaced Fabric objects has no Go counterpart (a Go fabric is a store row), this module holds no ICD client registrations, and UpdateNOC carries no IPK, so a replacement with another IPK cannot be expressed. The table-full case is store.AddFabric's (TestFabric_AddExhausted). Pin lift b25ed960: a stored label over 32 bytes shortened at load (#4995) is left: the fabric table bounded labels in bytes before matter.js did (BD-chip-FabricLabelBytes), so the load-time cut has no stored subject.",
       "snapshotSha": "cc956c2491bcc44b885290b52099f6f19ef9a856"
     },
     {
