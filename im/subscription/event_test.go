@@ -146,26 +146,41 @@ func TestOnEventFired_MatchingPath_ReporterReceivesOne(t *testing.T) {
 
 // ---- Test: non-matching event path → reporter receives 0 ----
 
-func TestOnEventFired_NonMatchingPath_ReporterSilent(t *testing.T) {
-	t.Parallel()
+// owingEventManager is a manager with one subscription past its floor that
+// owes an event no urgent path asked for: a report goes out on the tick only
+// if a later firing asks for one. The urgent path covers event 1 of cluster
+// 0x003B on every endpoint.
+func owingEventManager(t *testing.T) (m *subscription.Manager, fire func(subscription.EventFiring), reported func() int) {
+	t.Helper()
 	ch := make(chan eventReporterCall, 4)
-	m, fire := newEventManager(subscription.Config{})
+	m, fire = newEventManager(subscription.Config{})
 	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
-
-	// Subscribe for (endpoint=1, cluster=0x003B, event=0x01).
-	_, err := m.Subscribe(defaultEventArgs())
-	if err != nil {
+	args := defaultEventArgs()
+	urgent := urgentEventPath(0, 0x003B, 0x01)
+	urgent.HasEndpoint = false
+	args.EventPaths = []im.ConcreteEventPath{urgent, mkEventPath(1, 0x003B, 0x02)}
+	if _, err := m.Subscribe(args); err != nil {
 		t.Fatalf("Subscribe: %v", err)
 	}
+	fire(mkEventFiring(1, 0x003B, 0x02, im.EventPriorityInfo))
+	return m, fire, func() int {
+		subscriptionseam.Of(m).Tick(context.Background(), time.Now().Add(2*time.Second)) // past MinIntervalFloor
+		return len(ch)
+	}
+}
+
+func TestOnEventFired_NonMatchingPath_ReporterSilent(t *testing.T) {
+	t.Parallel()
+	_, fire, reported := owingEventManager(t)
 
 	// Fire a different cluster — no match.
 	fire(mkEventFiring(1, 0x0006, 0x01, im.EventPriorityCritical))
-
-	ctx := context.Background()
-	subscriptionseam.Of(m).Tick(ctx, time.Now())
-
-	if len(ch) != 0 {
-		t.Fatalf("EventReporter called %d time(s), want 0 for non-matching path", len(ch))
+	if n := reported(); n != 0 {
+		t.Fatalf("EventReporter called %d time(s), want 0 for non-matching path", n)
+	}
+	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
+	if n := reported(); n != 1 {
+		t.Fatalf("EventReporter called %d time(s) after a matching event, want 1", n)
 	}
 }
 
@@ -322,31 +337,21 @@ func TestOnEventFired_InfoPriority_WaitsForMinIntervalFloor(t *testing.T) {
 
 func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 	t.Parallel()
-	ch := make(chan eventReporterCall, 4)
-	m, _ := newEventManager(subscription.Config{})
-	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
+	m, _, reported := owingEventManager(t)
 
-	_, err := m.Subscribe(defaultEventArgs())
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	// Path without HasEndpoint=true — must be rejected by OnEventFired.
-	nonConcrete := subscription.EventFiring{
+	// Path without HasEndpoint=true — must be rejected by OnEventFired,
+	// though the subscribed path covers every endpoint.
+	m.OnEventFired(subscription.EventFiring{
 		Path: im.ConcreteEventPath{
 			// HasEndpoint deliberately false
 			Cluster: 0x003B, HasCluster: true,
 			Event: 0x01, HasEvent: true,
 		},
+		Number:   2,
 		Priority: im.EventPriorityCritical,
-	}
-	m.OnEventFired(nonConcrete)
-
-	ctx := context.Background()
-	subscriptionseam.Of(m).Tick(ctx, time.Now())
-
-	if len(ch) != 0 {
-		t.Fatalf("EventReporter called %d time(s) for non-concrete path, want 0", len(ch))
+	})
+	if n := reported(); n != 0 {
+		t.Fatalf("EventReporter called %d time(s) for non-concrete path, want 0", n)
 	}
 }
 
