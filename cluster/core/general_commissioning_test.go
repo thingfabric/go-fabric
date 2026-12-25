@@ -974,9 +974,8 @@ func TestArmOnPaseSession_ArmsWhenNotAlreadyArmed(t *testing.T) {
 	}
 }
 
-// TestArmOnPaseSession_DoesNotOverwriteExistingArm verifies that the
-// fail-safe is still armed after ArmOnPaseSession met one that
-// ArmFailSafeFor armed for a PASE session (armOnPaseSession re-arms such a
+// TestArmOnPaseSession_DoesNotOverwriteExistingArm: ArmOnPaseSession
+// leaves a fail-safe armed that ArmFailSafeFor armed for a PASE session (armOnPaseSession re-arms such a
 // window to 60 s from now; the length is not asserted here).
 func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	t.Parallel()
@@ -992,7 +991,7 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	}
 	// The auto-arm re-arms the window the host armed.
 	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
-	// The fail-safe is still armed.
+	// It stays armed.
 	if !gc.FailSafeArmed() {
 		t.Fatal("FailSafe should remain armed after ArmOnPaseSession")
 	}

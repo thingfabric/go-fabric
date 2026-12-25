@@ -6,18 +6,18 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15583 |
+| Citations | 15586 |
 | Go files citing | 2209 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3848 |
-| Resolved: unique suffix | 359 |
-| Resolved: unique basename | 11374 |
+| Resolved: unique suffix | 361 |
+| Resolved: unique basename | 11377 |
 | Checked at their own `at <sha>`, the pin | 7379 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 624 |
-| Drift-checked (the sentence names a name the file contains) | 7208 |
-| Hard-checked only | 8373 |
-| **Hard errors** | 2 |
-| **Drift** | 123 |
+| Drift-checked (the sentence names a name the file contains) | 7210 |
+| Hard-checked only | 8376 |
+| **Hard errors** | 0 |
+| **Drift** | 124 |
 
 ## Off the pin, by commit
 
@@ -38,7 +38,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 612 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3161 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3158 |
 | A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4318 |
 | … naming a commit that is no matter.js commit | 1851 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 20 |
@@ -57,12 +57,12 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4754 |
+| Bare line parts in Go files that cite a source | 4751 |
 | … after a file of another language or tree (not checked) | 37 |
 | … no file named before it in the paragraph | 0 |
-| … file not found or ambiguous | 8 |
+| … file not found or ambiguous | 0 |
 | … beyond the end of the file | 0 |
-| **Bare line parts that cite nothing a reader can open** | 8 |
+| **Bare line parts that cite nothing a reader can open** | 0 |
 
 ## connectedhomeip citations at the harness commit
 
@@ -97,12 +97,3 @@ Citations and bare line parts of all trees whose first line is none of the code 
 | end of a comment | 0 |
 | empty line | 0 |
 | **References that start behind something** | 0 |
-
-## Hard errors
-
-| Kind | Count |
-|---|---|
-| ambiguous | 2 |
-
-- `endpoint/devicetype_node_parity_matterjs_test.go:25: DeviceTypeConformanceTest.ts:263: ambiguous (packages/model/test/logic/device-types/DeviceTypeConformanceTest.ts, packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts)`
-- `endpoint/devicetype_node_parity_matterjs_test.go:29: DeviceTypeConformanceTest.ts:989: ambiguous (packages/model/test/logic/device-types/DeviceTypeConformanceTest.ts, packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts)`

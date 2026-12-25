@@ -172,8 +172,8 @@ func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 }
 
 // TestBasicInfo_RestoresUseTheDefinition (issue 414): the restores refuse
-// what a controller's write is refused, with its status — a Location that
-// is not two characters — and keep the served value. A NodeLabel over its
+// what a controller's write is refused, with its status: a Location that
+// is not two characters. A NodeLabel over its
 // 32 bytes is cut to them instead, as matter.js's datasource cuts a stored
 // string over its numeric maximum (Datasource.ts:149-165 at effbe2151,
 // #4995; TestBasicInfo_RestoreNodeLabelTooLong).

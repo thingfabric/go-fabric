@@ -192,8 +192,8 @@ func TestServe_ReceiveInit_FollowingReceivingFlow(t *testing.T) {
 }
 
 // TestServe_ReceiveInit_SenderDrive: a ReceiveInit offering sender drive,
-// served as the driving sender (DrivenSendingFlow) with the requested
-// definite length; the receiver's BlockAck after each Block.
+// served as the driving sender (DrivenSendingFlow): the receiver gets the
+// whole blob.
 func TestServe_ReceiveInit_SenderDrive(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -213,8 +213,8 @@ func TestServe_ReceiveInit_SenderDrive(t *testing.T) {
 		t.Fatalf("receive %v", err)
 	}
 	// An exact multiple of the block size: the last full block is not
-	// known to be the last, so an empty BlockEof follows
-	// (OutboundFlow.ts:73-81).
+	// known to be the last, so an empty BlockEof ends the
+	// transfer (OutboundFlow.ts:73-81); the messages are not recorded here.
 	if res.Mode != bdx.SenderDrive || !bytes.Equal(sink.buf.Bytes(), data) {
 		t.Fatalf("result %+v, %d bytes", res, sink.buf.Len())
 	}

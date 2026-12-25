@@ -93,9 +93,10 @@ func certificatesRequest(t *testing.T, key *ecdsa.PrivateKey, subject []byte) []
 }
 
 // TestCertificatesGetPublicKeyFromCsr is the describe "getPublicKeyFromCsr"
-// (CertificatesTest.ts:746). Go's device-side CSR builder differs from
-// createCertificateSigningRequest (its subject), so the first case signs
-// matter.js's own TEST_CSR_REQUEST_ASN1 instead of building one.
+// (CertificatesTest.ts:746). The first case signs matter.js's
+// TEST_CSR_REQUEST_ASN1 here instead of calling the device-side builder,
+// mattercert.CreateCSR, which secure/mattercert's
+// TestCertificatesCSRParityMatterJS holds to the same bytes.
 func TestCertificatesGetPublicKeyFromCsr(t *testing.T) {
 	key := certificatesTestKey(t)
 	want := certificatesMustHex(t, certificatesTestPublicKey)

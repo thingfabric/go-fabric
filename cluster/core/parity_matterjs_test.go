@@ -317,7 +317,7 @@ func TestParityMatterJS_ClusterIDs(t *testing.T) {
 
 // TestParityMatterJS_MandatoryAttributeCoverage asserts that every
 // matter.js-mandatory attribute (conformance "M" or "P, M") for a
-// cluster is implemented by go-fabric.
+// cluster is in the case's hand-written codeAttrIDs; no server is read.
 func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
@@ -365,9 +365,9 @@ func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_NoSpuriousAttributes asserts go-fabric does NOT
-// advertise an attribute ID that matter.js's MatterDefinition doesn't
-// know about for a cluster.
+// TestParityMatterJS_NoSpuriousAttributes asserts that a case's
+// hand-written codeAttrIDs hold no attribute ID that matter.js's
+// MatterDefinition doesn't know about for the cluster; no server is read.
 func TestParityMatterJS_NoSpuriousAttributes(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)

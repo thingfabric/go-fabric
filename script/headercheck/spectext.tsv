@@ -879,7 +879,7 @@ client/handshake/store_resumption_test.go	aa3b0a9bb928	0
 client/handshake/tracing_test.go	79c1ed2f6985	0
 client/interaction/attribute_data_decoder_parity_matterjs_test.go	b4bb7e8348a4	0
 client/interaction/base_context_test.go	99dbf3a881b3	0
-client/interaction/client_interaction_invoke_parity_matterjs_test.go	070ee0d1ff95	0
+client/interaction/client_interaction_invoke_parity_matterjs_test.go	3a59a86c802f	0
 client/interaction/client_interaction_subscribe_parity_matterjs_test.go	685d1a71f9a1	0
 client/interaction/client_require_existing_session_parity_matterjs_test.go	4522145a8cee	0
 client/interaction/client_subscription_handler_parity_matterjs_test.go	184cdf5ff965	0
@@ -3998,7 +3998,7 @@ endpoint/devicetype_fakes_test.go	415b0db61685	0
 endpoint/devicetype_model.go	89b4c1b48961	0
 endpoint/devicetype_model_internal_test.go	6af87362df3a	0
 endpoint/devicetype_module_test.go	e285fdf2c9f3	0
-endpoint/devicetype_node_parity_matterjs_test.go	4976e7129d8b	0
+endpoint/devicetype_node_parity_matterjs_test.go	a6fb9e188990	0
 endpoint/devicetype_parity_matterjs_test.go	89d45abfe0a0	0
 endpoint/devicetype_service_helpers_test.go	b6a251ca1cb0	0
 endpoint/devicetype_service_parity_matterjs_test.go	b0a8a33b9564	0
@@ -4664,7 +4664,7 @@ internal/chiptool/gocert_da_test.go	af184a2289a6	0
 internal/chiptool/gocert_dd_test.go	e8ba97aa696a	0
 internal/chiptool/gocert_dddut_test.go	3e062c545266	0
 internal/chiptool/gocert_icd_test.go	0c2e0bec80b5	0
-internal/chiptool/gocert_idm_test.go	ae508802aad5	0
+internal/chiptool/gocert_idm_test.go	7426eb044582	0
 internal/chiptool/gocert_light_test.go	2412e235679d	0
 internal/chiptool/gocert_mdns_test.go	f33b1de66349	0
 internal/chiptool/gocert_media_test.go	4c9a3d331905	0
@@ -5344,7 +5344,7 @@ notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	2e7462f16ca4	0
 notes/parity/matter_behaviour_findings_closed.md	e8ff781d988d	0
-notes/parity/matterjs_tests.md	782040a382bb	0
+notes/parity/matterjs_tests.md	ee552ff97521	0
 notes/parity/matterjsserver_tests.md	99e91f06c513	0
 notes/parity/pin-lifts.md	d13404802253	0
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	041ada25ffbf	0
@@ -5449,7 +5449,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fbc2161cbc74	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	92243aa3367b	0
+script/citecheck/bare.json	e3b0c44298fc	0
 script/citecheck/barecheck.go	81e15dcd7b6e	0
 script/citecheck/check.go	731bdc6f8861	0
 script/citecheck/chipcheck.go	92483b393724	0
@@ -5575,7 +5575,7 @@ script/headercheck/chip.tsv	4190acadc91e	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	68e74792ffe5	0
+script/headercheck/decided.tsv	80d537d26a8a	0
 script/headercheck/exempt.tsv	21c39babadf1	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
@@ -5717,7 +5717,7 @@ script/testparity/matterjs_tests.json	b5c7924eb262	0
 script/testparity/matterjsserver_register.json	124779d5a707	0
 script/testparity/matterjsserver_tests.json	8d58b31fb195	0
 script/testparity/register.go	a640dbb3bf57	0
-script/testparity/register.json	21e601d3ca5b	0
+script/testparity/register.json	32e72f076820	0
 script/testparity/register_test.go	e36634ed488c	0
 script/testparity/render.go	7c16dabe5193	0
 script/testquality/testquality_test.go	bf32bdc81cb6	0

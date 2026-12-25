@@ -16,7 +16,9 @@
 // Fake has no monotonic part, so "keeps upTime counting across a backward
 // wall-clock step" drives the server's UpTime fold with the two elapsed
 // times (UpTimeFrom), and the restart case steps both clocks; "keeps the
-// operational time counted across a backward wall-clock step" is missing.
+// operational time counted across a backward wall-clock step" is missing,
+// and "increments rebootCount once per reboot and keeps it across reboots"
+// (GeneralDiagnosticsOperationalHoursTest.ts:179) is not ported here.
 // "counts elapsed online time normally" (its UpTime), "folds a forward
 // wall-clock step (a suspend) into upTime" and "never lowers upTime when a
 // backward step follows a forward one" are
