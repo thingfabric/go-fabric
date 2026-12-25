@@ -14,6 +14,7 @@ CHANGELOG.md	1204a46a920d30e9
 CHANGELOG.md	128d711344b725b8
 CHANGELOG.md	171db99a2c2665cd
 CHANGELOG.md	1722f167308a83cd
+CHANGELOG.md	17dea3b7344f0e3a
 CHANGELOG.md	183b5007791e945d
 CHANGELOG.md	18e4f36312bad8e2
 CHANGELOG.md	1926d022dba382a6
@@ -36,12 +37,15 @@ CHANGELOG.md	2e33d80d91d36da1
 CHANGELOG.md	2f7acd9e76c417cf
 CHANGELOG.md	2fbb3bd4046756ff
 CHANGELOG.md	324c8ead07871105
+CHANGELOG.md	367386795f966740
 CHANGELOG.md	36a5c629e8ff6d1b
+CHANGELOG.md	37ff3f93b7135fea
 CHANGELOG.md	3890de8cb86360dc
 CHANGELOG.md	38d843c2f6f9423c
 CHANGELOG.md	3a06fc7dcad38536
 CHANGELOG.md	3f5126b4d1253264
 CHANGELOG.md	3f57dac64366ce12
+CHANGELOG.md	3fe52ec9d7ade396
 CHANGELOG.md	40ce40ba8a00df7c
 CHANGELOG.md	40fb3c7b75abc565
 CHANGELOG.md	446e4b3c26acd98a
@@ -60,12 +64,14 @@ CHANGELOG.md	51477465f9e0f793
 CHANGELOG.md	51cac88792797734
 CHANGELOG.md	5212de950e09c01e
 CHANGELOG.md	538009fd8e225d21
+CHANGELOG.md	53daf6dc09f1416d
 CHANGELOG.md	5441dfcf14e050bd
 CHANGELOG.md	544e36de21d59023
 CHANGELOG.md	54793c968023f881
 CHANGELOG.md	55863c9036ef9ed7
 CHANGELOG.md	572881885cd17ec9
 CHANGELOG.md	5729d44d5f91e991
+CHANGELOG.md	57a6e69fff5333b0
 CHANGELOG.md	5816c4febd72c1a8
 CHANGELOG.md	58d580d34eba76bb
 CHANGELOG.md	5b7fa36e4c137053
@@ -251,7 +257,6 @@ bridge/ackpump.go	a9648a16aa2e174f
 bridge/ackpump.go	f75c0bbe6c8c85af
 bridge/ackpump.go	f8f7de4068190448
 bridge/acl_unfiltered_read_test.go	143a7f87c7e5a45d
-bridge/armfailsafe_response_test.go	23d9cdfb1faf8cd6
 bridge/armfailsafe_response_test.go	a29ba4d5382735bd
 bridge/attribute_notifier_test.go	2a3ca6dd9d1c7d4b
 bridge/attribute_value_reader.go	35559a1647cf0ab2
@@ -259,7 +264,7 @@ bridge/attribute_value_reader.go	3d5ad300c857a628
 bridge/attribute_value_reader.go	5a6c5330e362c61c
 bridge/attribute_value_reader.go	6582decb50d97a39
 bridge/attribute_value_reader.go	f5ada11578658c9c
-bridge/attribute_value_reader_test.go	bf9efe03ddd932ab
+bridge/attribute_value_reader_nodecoder_test.go	a11dea52b55beb28
 bridge/bdx_responder.go	85869445f182e639
 bridge/bdx_responder.go	ee5338ddbec7dd6a
 bridge/bdx_responder_test.go	f497be045c4f92a3
@@ -307,7 +312,6 @@ bridge/case_initiator.go	d4ff1a25a244a7a1
 bridge/chunk_send.go	8ea42df00b768fa9
 bridge/cmdsignal_test.go	97e6cd45d1502b2a
 bridge/colorcontrol_parity_matterjs_test.go	472ec764c76e2d9f
-bridge/colorcontrol_parity_matterjs_test.go	faba6f3c12185679
 bridge/commissioning_attempt_limit_parity_matterjs_test.go	1f97fccdfb9dbe51
 bridge/commissioning_attempt_limit_parity_matterjs_test.go	87400b99626cdca8
 bridge/commissioning_attempt_limit_parity_matterjs_test.go	ade7cb565b6d7865
@@ -340,6 +344,7 @@ bridge/commissioning_window_failsafe_test.go	47d22eae642e364e
 bridge/commissioning_window_own_test.go	56fc1a7625f3d368
 bridge/commissioning_window_test.go	0d97610711fc4e63
 bridge/commissioning_window_test.go	ba63499e283e099c
+bridge/configuration_version_test.go	b942235a90c3c4f7
 bridge/configuration_version_test.go	f41c2ca1552f8201
 bridge/conn.go	629c848dd379eaea
 bridge/conn.go	6754a3574fe762b9
@@ -463,7 +468,7 @@ bridge/reply.go	66af3086791a1bf3
 bridge/reply.go	78c96ed08548438f
 bridge/reply.go	d4abceb2628857d9
 bridge/reply_closurecontrol_test.go	73db657914726482
-bridge/reply_test.go	28eda7a9fbd5abc5
+bridge/reply_test.go	4096382ead934270
 bridge/reply_test.go	5cd111dac100e953
 bridge/reply_test.go	5cf47d14f47d87dd
 bridge/reply_test.go	e8ec3489c727398c
@@ -563,7 +568,6 @@ client/exchange/exchange.go	741e747fb0bb1408
 client/exchange/exchange.go	8987bd8d98cdf604
 client/exchange/exchange.go	a593bb433b6d5e76
 client/exchange/exchange.go	e05605b8171d66ed
-client/exchange/exchange_test.go	3b8653fbbca5443e
 client/exchange/handler_test.go	82b12568228f583e
 client/exchange/hooks_test.go	4504ad55381ce21e
 client/exchange/manager.go	0b6788913691874c
@@ -615,7 +619,6 @@ client/interaction/invoke_request_parity_matterjs_test.go	b7d2ba0f18c365bc
 client/interaction/invoke_request_parity_matterjs_test.go	bc8d88cbc5115641
 client/interaction/large_message_parity_matterjs_test.go	a6d8fa8c44006c7f
 client/interaction/node_test.go	5274145e12b59726
-client/interaction/provider_test.go	b45c331cba777462
 client/interaction/provider_test.go	dfe7ebfa69330f90
 client/interaction/read.go	99b205475fa88c89
 client/interaction/report.go	1b29d7063447d696
@@ -625,6 +628,7 @@ client/interaction/report.go	9c288c2e285a7785
 client/interaction/report.go	d5390babe6ba4dbc
 client/interaction/scripted_test.go	62cd4365ad73c55b
 client/interaction/server.go	914f7216d76b51e3
+client/interaction/server_large_message_parity_matterjs_test.go	0d1d7b3f23f6fe92
 client/interaction/subscribe.go	a64051dae7d02d12
 client/interaction/subscribe.go	ac2ab36bf79ead66
 client/interaction/sustained.go	0c5d5c43e05e718d
@@ -709,16 +713,19 @@ cluster/camera/streams.go	4b6621f3377522f0
 cluster/camera/streams.go	62e65588415d90a5
 cluster/camera/zone_parity_matterjs_test.go	b33524a7ee2e84ee
 cluster/closure/closurecontrol_features_chip_test.go	ef33006b869f2110
+cluster/closure/closurecontrol_parity_matterjs_test.go	4bffb5cc3fed71fd
 cluster/closure/closurecontrol_server.go	d99053efae9b78a4
 cluster/closure/closurecontrol_server.go	e06fd0ca10021df1
 cluster/closure/closurecontrol_server.go	e2e7027c36f49220
 cluster/closure/closurecontrol_server_test.go	0925a7ad52ec179c
 cluster/closure/closuredimension_server.go	ba7c3a0fe8208d47
 cluster/closure/closuredimension_server.go	e8706d1e3715eb7c
+cluster/closure/closuredimension_test.go	3d8628969a695946
 cluster/core/access_control.go	111e588585a8c9d9
 cluster/core/access_control.go	63ff56473b3d30ad
 cluster/core/access_control.go	81ce2cae1ad04c1c
 cluster/core/access_control.go	9d26a0a5ff68160b
+cluster/core/access_control.go	a4511d8a60298bb2
 cluster/core/access_control.go	a9c6723ddf51801f
 cluster/core/access_control.go	c12f72af9e3af104
 cluster/core/access_control.go	c24b2ed6cac63c60
@@ -736,9 +743,14 @@ cluster/core/access_control_auxiliary_parity_matterjs_test.go	136fd643dc2523bd
 cluster/core/access_control_auxiliary_parity_matterjs_test.go	237da266c0fae1be
 cluster/core/access_control_extension_test.go	380ffb17921f56b5
 cluster/core/access_control_extension_test.go	c9fc7cdc9ddba315
+cluster/core/access_control_parity_test.go	76febc6cc6054654
 cluster/core/access_control_r4_test.go	49ab8bd40ff3a12d
 cluster/core/access_control_test.go	231b976342edff6f
 cluster/core/access_control_test.go	5150ee25f86c1802
+cluster/core/access_control_test.go	62dc92baa9da2752
+cluster/core/access_control_test.go	63b8009c6d7140b4
+cluster/core/access_control_test.go	aef6cbc043824aa0
+cluster/core/access_control_test.go	cfb7b0f91e312d15
 cluster/core/access_control_test.go	f2b661c60b5de97f
 cluster/core/access_restriction.go	0783689abba2ec08
 cluster/core/accessing_fabric_test.go	59b60c7fe3cfd091
@@ -762,7 +774,6 @@ cluster/core/administrator_commissioning_test.go	0dc44b5fc662435f
 cluster/core/administrator_commissioning_test.go	c3aa21ba6cc2bab8
 cluster/core/administrator_commissioning_test.go	c429d7b309a0a85b
 cluster/core/administrator_commissioning_test.go	e5829d9dda19da0e
-cluster/core/adopted_pase_parity_matterjs_test.go	ed0904e9e8d99de1
 cluster/core/basic_information.go	a2cdfb9f802238b4
 cluster/core/basic_information_parity_test.go	b69ab85c2b3c19fd
 cluster/core/basic_information_validators_parity_matterjs_test.go	cbe543e75be4f0bd
@@ -779,8 +790,6 @@ cluster/core/binding_persist_test.go	15c3218623a2365d
 cluster/core/binding_typed_test.go	a15197a91c1d8534
 cluster/core/bridged_device_basic_information.go	8d44ade1db2d4d08
 cluster/core/bridged_device_basic_information.go	ffac004c5132f87d
-cluster/core/bridged_device_basic_information_parity_test.go	0fa6c6ce3463b66e
-cluster/core/bridged_device_basic_information_parity_test.go	8125b53001bc4bd6
 cluster/core/bridged_device_basic_information_parity_test.go	a7e0c9784e727cf2
 cluster/core/commissioner_control.go	46b2487022c5ae59
 cluster/core/commissioner_control_test.go	d7d4a65752ebb504
@@ -801,9 +810,9 @@ cluster/core/doc.go	5922e3e2be62670e
 cluster/core/ecosystem_information.go	22370fd285e7ab37
 cluster/core/ecosystem_information.go	3108605eb096ea5a
 cluster/core/ecosystem_information.go	bedd25d7d297fc99
+cluster/core/ecosystem_information_test.go	3fe082767876f192
 cluster/core/ethernet_network_diagnostics.go	62305ae27b796b46
 cluster/core/ethernet_network_diagnostics.go	dd1d30404a5523be
-cluster/core/fabric_compressed_id_parity_test.go	c8ae8784ec48b3ef
 cluster/core/fabric_sensitive_parity_matterjs_test.go	d7b28696c67de85b
 cluster/core/fabricless_session_read_test.go	06a07fcda19ea9ad
 cluster/core/fabricless_session_read_test.go	5369cea2be5b9733
@@ -868,24 +877,28 @@ cluster/core/general_commissioning_test.go	5962d28e4002ccff
 cluster/core/general_commissioning_test.go	69082245b8f86f7d
 cluster/core/general_commissioning_test.go	7fce9bf5af366050
 cluster/core/general_commissioning_test.go	ac390ffc3d0508b0
+cluster/core/general_commissioning_test.go	ba458be0552d7254
+cluster/core/general_commissioning_test.go	f058d6f86753eb84
 cluster/core/general_diagnostics.go	52d0c1ccc20d23da
 cluster/core/general_diagnostics_faults_parity_matterjs_test.go	2d5684f33918501c
 cluster/core/general_diagnostics_faults_parity_matterjs_test.go	512435143251827f
 cluster/core/general_diagnostics_faults_parity_matterjs_test.go	c6f385bc3b253e76
 cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go	1fb812c866adc4eb
+cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go	55e9c16270b6cb19
 cluster/core/general_diagnostics_server_parity_matterjs_test.go	8d1024e83314228b
 cluster/core/general_diagnostics_server_parity_matterjs_test.go	94971baa8bd98cae
 cluster/core/gkm_mapping_rules_internal_test.go	c81eb5fcf36a9bf2
+cluster/core/group_key_management.go	06ca3ccac40dfc52
 cluster/core/group_key_management.go	0728618ab387e72e
 cluster/core/group_key_management.go	13ec04f5356218c4
 cluster/core/group_key_management.go	18f21ffb6b5e1903
 cluster/core/group_key_management.go	1c6a3d1832b18ba0
-cluster/core/group_key_management.go	3d311579efd82a24
 cluster/core/group_key_management.go	465368f2e84e2abd
 cluster/core/group_key_management.go	46e02b1c85a7cd5c
 cluster/core/group_key_management.go	4c25337ed39b02ed
 cluster/core/group_key_management.go	817f793bdfc20b80
 cluster/core/group_key_management.go	84b0ece76518ccae
+cluster/core/group_key_management.go	8d3883d52e016983
 cluster/core/group_key_management.go	a03c946ea1fec913
 cluster/core/group_key_management.go	b1a91d7faf5f6926
 cluster/core/group_key_management.go	b53286db5db3e6dc
@@ -913,6 +926,7 @@ cluster/core/groupcast.go	d557c733b0bb9679
 cluster/core/groupcast.go	f10324084e33fa41
 cluster/core/groupcast.go	f1a72bde866cdba0
 cluster/core/groupcast.go	fcf448fbc0866f25
+cluster/core/groupcast_parity_matterjs_test.go	0174ef6a29d15cf0
 cluster/core/groupcast_parity_matterjs_test.go	405cebcab14c29b6
 cluster/core/groupcast_parity_matterjs_test.go	494632193083e460
 cluster/core/groupcast_parity_matterjs_test.go	53dde94057fb130a
@@ -934,14 +948,16 @@ cluster/core/icd_management.go	bf61d7547071e84c
 cluster/core/icd_management.go	c1c04fccf4d1533b
 cluster/core/icd_management.go	c8572d6f6beed7e6
 cluster/core/icd_management.go	e567d8ad42e6397b
+cluster/core/icd_management_test.go	0691fe8e71ac4ee6
 cluster/core/icd_management_test.go	4ef06e701304482a
 cluster/core/icd_management_test.go	60879b2013f907a5
-cluster/core/icd_management_test.go	839797b4ba43cab1
 cluster/core/identify.go	8ab9c6b6be3dec4b
 cluster/core/identify.go	9a6b1bc4e04963ef
 cluster/core/identifyserver_parity_matterjs_test.go	34b7ab2af0d8d9c8
 cluster/core/identifyserver_parity_matterjs_test.go	788a3acd93bbbaa2
 cluster/core/invoke_bdx.go	dae3ea1b794d7d21
+cluster/core/local_list.go	d9b73cced1f0f149
+cluster/core/local_list_test.go	79e4e39c2aac2999
 cluster/core/messages.go	ec98380623f12cac
 cluster/core/messages.go	ef1a1f2c91b20f73
 cluster/core/messages_test.go	2df296e367a3bccc
@@ -1022,7 +1038,6 @@ cluster/core/operational_credentials_addnoc_rollback_test.go	25b6ccc27cab9f10
 cluster/core/operational_credentials_dac_signer_test.go	e364376bf2b1a213
 cluster/core/operational_credentials_expiry_race_test.go	1d153d05b03a3e49
 cluster/core/operational_credentials_failsafe_groups_test.go	f7b2223eb6d49760
-cluster/core/operational_credentials_failsafe_port_test.go	9fcfc409853d6d6f
 cluster/core/operational_credentials_keystore_chip_test.go	d295531365476b35
 cluster/core/operational_credentials_keystore_test.go	0555a775fbb6f1c6
 cluster/core/operational_credentials_keystore_test.go	a8487ff002b8c208
@@ -1032,8 +1047,6 @@ cluster/core/operational_credentials_nocvalidation_test.go	84a81dd3b9bbd847
 cluster/core/operational_credentials_parity_test.go	2bc8a8c5fdef1a7e
 cluster/core/operational_credentials_parity_test.go	45106897a7e772ac
 cluster/core/operational_credentials_parity_test.go	5a225648546af75b
-cluster/core/operational_credentials_parity_test.go	5c4a4158d413edd7
-cluster/core/operational_credentials_parity_test.go	b45661144016a97a
 cluster/core/operational_credentials_parity_test.go	b9855008de539448
 cluster/core/operational_credentials_pending.go	56a6b8ca85e66fd6
 cluster/core/operational_credentials_rcac_subject_issuer_test.go	871b5e315f129404
@@ -1046,6 +1059,7 @@ cluster/core/operational_credentials_row_test.go	32a4dfbabc1cb48b
 cluster/core/operational_credentials_row_test.go	73b2a60c0c1ec682
 cluster/core/operational_credentials_row_test.go	b3d879f2773fddb6
 cluster/core/operational_credentials_row_test.go	dc2575ac3622fb21
+cluster/core/operational_credentials_test.go	5c9ba8c6347c8561
 cluster/core/ota_attempts.go	7b95bb73cf4e59c7
 cluster/core/ota_attempts.go	fb6ff1478056c39b
 cluster/core/ota_provider.go	2ff242f132aae5e3
@@ -1061,12 +1075,10 @@ cluster/core/ota_requestor_query.go	1fcf6415abdee4bc
 cluster/core/ota_requestor_query.go	afd5c558f3d39fed
 cluster/core/ota_software_update_requestor.go	045d91a87dd332f0
 cluster/core/ota_software_update_requestor.go	1b10b6893a6f890a
-cluster/core/ota_software_update_requestor.go	3d21660a4fdea3a2
 cluster/core/ota_software_update_requestor.go	978bd724ceb00395
 cluster/core/ota_software_update_requestor.go	e535131fc18b5826
 cluster/core/ota_software_update_requestor_test.go	4f9379bcb7f6c23d
 cluster/core/ota_software_update_requestor_test.go	989965f4f148ed2d
-cluster/core/ota_software_update_requestor_test.go	b006518412e4c608
 cluster/core/ota_standalone.go	4c7697eef0780267
 cluster/core/scenes_attributes.go	415eb8791201e936
 cluster/core/scenes_attributes.go	6b38be79ced6e13e
@@ -1154,7 +1166,6 @@ cluster/jointfabric/datastore.go	cb72e54f98b3ee70
 cluster/jointfabric/datastore_chip_test.go	601357d08638b6f3
 cluster/jointfabric/datastore_chip_test.go	729a8455479f7ab3
 cluster/jointfabric/datastore_commands.go	fe6fd76f7c43b82c
-cluster/jointfabric/datastore_endpoint_sync_test.go	ac5c12825945a3fc
 cluster/jointfabric/datastore_ops.go	4b2e4c935aef6136
 cluster/jointfabric/datastore_ops.go	96f001c31ba3c5c2
 cluster/jointfabric/datastore_ops.go	9bef4f5b91a252ec
@@ -1235,7 +1246,6 @@ cluster/measurement/measurement.go	70fab3c6f8028ea7
 cluster/measurement/measurement.go	76cba11fa0043730
 cluster/measurement/measurement.go	80eb86e3a5a77234
 cluster/measurement/measurement.go	b20249f2770633f9
-cluster/measurement/measurement_globalattr_test.go	83af8e015b42c1a5
 cluster/measurement/measurement_test.go	38eeb0dfee62f770
 cluster/measurement/measurement_test.go	7e552287615ffc64
 cluster/measurement/parity_matterjs_test.go	c50f4b2fc80c6932
@@ -1244,6 +1254,7 @@ cluster/measurement/scalar.go	91637e9f088c14fe
 cluster/measurement/soil.go	df7fefa90eabc35f
 cluster/measurement/soil.go	f3e9ca536ea1e4d2
 cluster/measurement/sourcefeed.go	dc1fe351c2f707f0
+cluster/measurement/temperature_parity_test.go	f8e2fb1a156176d3
 cluster/media/appbasic.go	6ce1e12aac8730e1
 cluster/media/helpers_test.go	c1a418184b4cf66c
 cluster/media/media.go	9bcf9c2bb6b3bdeb
@@ -1305,7 +1316,8 @@ cluster/spec/accountlogin/server_gen.go	fcf38ca7fab08b00
 cluster/spec/actions/definition_gen.go	fc1dfc81cd0868cb
 cluster/spec/actions/server_gen.go	7fd76bfdffc46ec8
 cluster/spec/administratorcommissioning/definition_gen.go	0e324081e3992fb0
-cluster/spec/binding/definition_gen.go	eeda86b172793a2f
+cluster/spec/bind_fabric_index_test.go	6ce026654190bc75
+cluster/spec/binding/definition_gen.go	6b6ca090a75c2f53
 cluster/spec/binding/server_gen.go	09506003e7c11c26
 cluster/spec/binding/server_gen.go	eb3464b14b73bfa2
 cluster/spec/channel/definition_gen.go	8ee56b3b0a8c7740
@@ -1314,6 +1326,7 @@ cluster/spec/closurecontrol/definition_gen.go	f0fde994c4371d4b
 cluster/spec/closurecontrol/server_gen.go	350cbcab262e8a15
 cluster/spec/closuredimension/definition_gen.go	5f69d152d2b98207
 cluster/spec/closuredimension/server_gen.go	d81cefab81a7ae49
+cluster/spec/codec.go	0e9f2999ce96661a
 cluster/spec/codec.go	18a2c95607794d65
 cluster/spec/codec.go	2ce73694598c1633
 cluster/spec/codec.go	2dc7be89325f61f9
@@ -1338,13 +1351,15 @@ cluster/spec/doorlock/definition_gen.go	c33fef1ac900154a
 cluster/spec/doorlock/definition_gen.go	d52b767c6b3b29a1
 cluster/spec/doorlock/definition_gen.go	f181a31898b242bc
 cluster/spec/electricalenergymeasurement/definition_gen.go	01bf03a508128ee2
+cluster/spec/encode_written_test.go	09c1a45db2b46165
+cluster/spec/encode_written_test.go	10400708ae893533
 cluster/spec/features.go	53f906e251f11356
 cluster/spec/features.go	7e1d7f7a609961bc
 cluster/spec/groupcast/definition_gen.go	27e2e4b976c01dc0
 cluster/spec/groupcast/definition_gen.go	a5c863dbcc9e56d6
 cluster/spec/groupkeymanagement/definition_gen.go	f7ec81566c44fe6a
 cluster/spec/groups/server_gen.go	f05493e248fed796
-cluster/spec/icdmanagement/definition_gen.go	8bca329854a426cf
+cluster/spec/icdmanagement/definition_gen.go	91a40a3d7f951dcd
 cluster/spec/icdmanagement/definition_gen.go	f13f0cc92f80fa22
 cluster/spec/identify/server_gen.go	fdbc5788e680b456
 cluster/spec/ids.go	ccd0d7cb67a2addd
@@ -1429,7 +1444,6 @@ cluster/spec/tlsclientmanagement/server_gen.go	5f6e5555615dbbaa
 cluster/spec/tlv_schema_parity_matterjs_test.go	5dddc508ccc0e9c4
 cluster/spec/tlv_schema_parity_matterjs_test.go	742c3ba7af45fbfd
 cluster/spec/tlv_schema_parity_matterjs_test.go	89cf636c20c02bea
-cluster/spec/tlv_schema_parity_matterjs_test.go	91a911c1f0288176
 cluster/spec/value.go	9d3f974b900ada5d
 cluster/spec/value.go	e6e27b456348fce7
 cluster/spec/value.go	e773b54e8150510c
@@ -1473,7 +1487,6 @@ cluster/specserver/server.go	c0306df9552dd799
 cluster/specserver/status.go	0822f7f5c331b4de
 cluster/specserver/status.go	ac4e94cd8bc9e735
 cluster/specserver/testdata/bounds.golden	e0b17d578f65e5c0
-cluster/specserver/validated_elements_parity_matterjs_test.go	31c2c7a42d025dc2
 cluster/specserver/validated_elements_parity_matterjs_test.go	f8b9657283023a94
 cluster/specserver/value_validator_parity_matterjs_test.go	19063497be1eaaf5
 cluster/specserver/write.go	30c3e8885f904636
@@ -1484,7 +1497,6 @@ cluster/switch/recogniser.go	f87596ba8a63690e
 cluster/switch/server.go	2a3fffc1ff5c4725
 cluster/switch/server.go	643ebd6c87613831
 cluster/switch/server.go	ff8517874db7282b
-cluster/switch/server_test.go	a2eaeebb15690ee3
 cluster/thermo/atomic.go	66a6e76c44f05b5b
 cluster/thermo/atomic.go	c80d52ad7be05a3b
 cluster/thermo/atomic.go	de734729f73fdfe7
@@ -1506,8 +1518,7 @@ cluster/thermo/temperaturecontrol.go	1c394b65e3088c1b
 cluster/thermo/temperaturecontrol.go	526f75383778483a
 cluster/thermo/temperaturecontrol.go	ee4dbd7e5ed324fb
 cluster/thermo/temperaturecontrol.go	efcbd125e755471b
-cluster/thermo/thermostat_parity_test.go	606959835b75bb55
-cluster/thermo/thermostat_parity_test.go	8ae22c80a823bfa9
+cluster/thermo/thermostat_hold_parity_matterjs_test.go	d890352989a78fea
 cluster/thermo/thermostat_payload_shapes_test.go	1935a001be7e5051
 cluster/thermo/thermostat_payload_shapes_test.go	22b4137bc04aed9b
 cluster/thermo/thermostat_presets_test.go	bfba8571b728ed1b
@@ -1559,7 +1570,9 @@ cluster/transition/transition_parity_matterjs_test.go	1c9ed53d15a83eb0
 cluster/transition/transition_parity_matterjs_test.go	27e34c3ac28d05a0
 cluster/transition/transition_parity_matterjs_test.go	b5143eaf9acfd448
 cluster/valve/valve_server.go	439c035057d19882
+cluster/wire/appcodec_test.go	be74a7cb0dda762c
 cluster/wire/appcodec_test.go	d0288d53c473c00c
+cluster/wire/parity_matterjs_test.go	3abebbd8e1d638c7
 contract/acl.go	0128253a7519407e
 contract/acl.go	0c20c776a78d41e4
 contract/acl.go	95ef6eed02d3145d
@@ -1760,7 +1773,7 @@ controller/client/json_compat_test.go	b04f47b8e0ec8f8f
 controller/client/live_test.go	911669af652ebf44
 controller/client/live_test.go	dbfd235c14e84578
 controller/client/network.go	4edc7dbf0e8b31fe
-controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go	31bc607ffb19c2e8
+controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go	412df9fb9518cff3
 controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go	e557d6ecc2b1c347
 controller/client/node_physical_properties_parity_matterjs_internal_test.go	27a4e242f532dbf3
 controller/client/node_physical_properties_parity_matterjs_internal_test.go	39d657af6650fb06
@@ -1809,6 +1822,7 @@ controller/client/store.go	46bd1b8ef747a4ee
 controller/client/structure_internal_test.go	5905ea0aa831602a
 controller/client/structure_internal_test.go	ec2ef9f7b1f401b1
 controller/client/surface.go	8bdd888c73fd09ac
+controller/client/unowned_list_test.go	6b7fb02c6223b43a
 controller/client/window.go	415e34949e8978ed
 controller/client/window.go	6362982d9d387229
 controller/client/window.go	b1c2def84acf1ee4
@@ -2315,6 +2329,7 @@ docs/getting-started/controller.md	190b0bf4c2562e41
 docs/getting-started/controller.md	19eb32671167c99c
 docs/getting-started/controller.md	27a1a9a0cd18776d
 docs/getting-started/controller.md	2bf7ce38778267da
+docs/getting-started/controller.md	41dfc37005a050c1
 docs/getting-started/controller.md	4eb9096ff77e037d
 docs/getting-started/controller.md	57d9cf6a0884b48c
 docs/getting-started/controller.md	68dc9d9f9bef0647
@@ -2617,7 +2632,6 @@ endpoint/binding_mount_test.go	a792af43cf7c7e33
 endpoint/binding_mount_test.go	c718bf4fb811d234
 endpoint/bridged_info_check.go	1dc3f676819ba3eb
 endpoint/bridged_info_check.go	7e80257cee821335
-endpoint/bridged_node_descriptor_test.go	8d0b82588a086285
 endpoint/bridged_unique_id_parity_matterjs_test.go	a86c1178521a891e
 endpoint/bridged_unique_id_parity_matterjs_test.go	db7aa01f080d46a1
 endpoint/bridged_unique_id_parity_matterjs_test.go	ed6b2b9b1308e48d
@@ -2704,7 +2718,6 @@ endpoint/dispatcher_group_test.go	94311c88880958fd
 endpoint/dispatcher_group_test.go	a2bc383db827e410
 endpoint/dispatcher_group_test.go	e2dddcedfe0388db
 endpoint/dispatcher_test.go	2dd51d5312d52ddc
-endpoint/dispatcher_test.go	66422e75a770371f
 endpoint/dispatcher_write_gate_test.go	ab55654e88ef6923
 endpoint/dispatcher_write_gate_test.go	eba14526eff52806
 endpoint/dispatcher_write_invoke_privilege_test.go	9efedb2749b44fa8
@@ -2740,6 +2753,7 @@ endpoint/privilege_check_test.go	917c239951c7ab7f
 endpoint/spec.go	264237081538d6b1
 endpoint/spec.go	4e47c54f1b89ae4a
 endpoint/spec.go	714fd8e158fb7cb0
+endpoint/stampable_definitions_test.go	252b963245e0eff7
 endpoint/stored_acl_decision_test.go	c65ea2a0e81ce550
 endpoint/surface.go	7b3a086669d8d7e7
 endpoint/testdata/stored_acl_decisions_713.golden	26d37502b619df09
@@ -2784,8 +2798,8 @@ examples/reference-bridge/camera_privacy_test.go	e07d40be7febf813
 examples/reference-bridge/camera_sim_test.go	004e85a2c1f2608e
 examples/reference-bridge/camera_sim_test.go	7209fe42ae3df229
 examples/reference-bridge/camera_sim_test.go	7a4472cfd70a9b14
-examples/reference-bridge/camera_sim_test.go	8ca989873b2b531a
 examples/reference-bridge/camera_sim_test.go	b29a94df2d0d4135
+examples/reference-bridge/camera_sim_test.go	ee4ca0af2bb73944
 examples/reference-bridge/camera_test.go	2b240bfe52ab6f58
 examples/reference-bridge/camera_webrtc_test.go	1909e16ee2ec4210
 examples/reference-bridge/conformance_test.go	267ef592bcf45546
@@ -3080,7 +3094,7 @@ im/pase_authmode_acl_test.go	11b60f5ad319090c
 im/pase_authmode_acl_test.go	47edc4ef5cb68d13
 im/pase_authmode_acl_test.go	ac081ec613193ba2
 im/path_parity_test.go	3290c463949c2511
-im/path_parity_test.go	993b4d8cc71b1d4d
+im/path_parity_test.go	cd9d41d05ad3f08b
 im/read.go	01c6261d60fe68db
 im/read.go	0676dbcfa4a1c282
 im/read.go	24dac2175a4270fc
@@ -3095,6 +3109,7 @@ im/read.go	bda6e199689a0ac4
 im/read.go	e44932e9bc165b66
 im/read_attribute_paths_parity_matterjs_test.go	87f50785bac70c56
 im/read_expansion.go	754dc1a5f0e93e01
+im/read_parity_test.go	985cd4eeb1ba0551
 im/request_boolean_fields_test.go	9a6900bd01b33892
 im/request_decoder_strictness_test.go	d9bb23ab60596cc4
 im/review2_c3_test.go	3b691fc7250dc6e2
@@ -3127,6 +3142,9 @@ internal/aclrule/session.go	09f19640b445505e
 internal/aclrule/session.go	7dea109a9cf8e35a
 internal/aclrule/session.go	ef02047cafc76167
 internal/aclsubject/aclsubject.go	17bfc95db01fe960
+internal/attestcert/parse_test.go	5eb6c113c36989d8
+internal/attestcert/parse_test.go	7515574710a9fc83
+internal/attestcert/parse_test.go	dc35da6dac5058ce
 internal/attestcert/profile.go	692e484dc1f6c6dc
 internal/attestcert/profile.go	a37bc8041a489895
 internal/attestids/attestids.go	b707235bb9bef5c8
@@ -3180,7 +3198,6 @@ internal/chiptool/blewifi_test.go	3bae602aa138a9e6
 internal/chiptool/bridge_test.go	2b4d816258b959ee
 internal/chiptool/bridge_test.go	3057d73f2d2afc05
 internal/chiptool/chipcases_test.go	0352a7c422382edc
-internal/chiptool/chipcases_test.go	0905778f339f5b0b
 internal/chiptool/chipcases_test.go	4b89e33dd0dcac76
 internal/chiptool/chipcases_test.go	86e5d1bb4edb1f8f
 internal/chiptool/chipcases_test.go	8fa75d4c8d105d2c
@@ -3192,7 +3209,6 @@ internal/chiptool/controller_test.go	afa582ec07424f69
 internal/chiptool/datamodel_test.go	546cd7d11d90ccb5
 internal/chiptool/datamodel_test.go	5ebd4dcfc0317f06
 internal/chiptool/datamodel_test.go	a875f0676da28555
-internal/chiptool/datamodel_test.go	e151e6daa24d1b70
 internal/chiptool/doc.go	8450bff335e8174f
 internal/chiptool/families_table_test.go	60a5cd1d3356aa01
 internal/chiptool/families_table_test.go	e52cf6ae6e658094
@@ -3256,6 +3272,7 @@ internal/chiptool/gocert_idm_test.go	acf520b3dbf8f0b0
 internal/chiptool/gocert_idm_test.go	ae444ea732fc226b
 internal/chiptool/gocert_idm_test.go	bcc781d078e79ef8
 internal/chiptool/gocert_idm_test.go	c412322c70c68315
+internal/chiptool/gocert_idm_test.go	d01e5b3f848f0cbf
 internal/chiptool/gocert_light_test.go	e9568b3210b3b1a3
 internal/chiptool/gocert_media_test.go	078180aac8a37b7d
 internal/chiptool/gocert_media_test.go	cc15ed4c4ac75887
@@ -3423,6 +3440,7 @@ node/commissioning_attempt_fabric_removed_internal_test.go	64688b993ed01087
 node/commissioning_attempt_fabric_removed_internal_test.go	c5b656371b17a708
 node/commissioning_pase_lifetime_parity_matterjs_test.go	f2eab7b1093c53ac
 node/commissioning_window_lifetime_parity_matterjs_test.go	29912a9ce1aa3a0a
+node/commissioning_window_lifetime_parity_matterjs_test.go	7e4c74951f19520a
 node/config.go	065639abffc7880d
 node/config.go	26f440192c54cc21
 node/config.go	279e1c6fe8780ee9
@@ -3494,12 +3512,14 @@ node/icd_management_server_parity_matterjs_test.go	d3f0573a7d3cc9da
 node/icd_management_server_parity_matterjs_test.go	e10229fcec15de4f
 node/inspect.go	920b65d872391403
 node/inspect_test.go	f60771416fffac7b
-node/interaction_protocol_parity_matterjs_test.go	1be0a3c5301078f6
 node/interaction_protocol_parity_matterjs_test.go	277b3d15049761d0
 node/interaction_protocol_parity_matterjs_test.go	4981ff5538442f70
+node/interaction_protocol_parity_matterjs_test.go	6642db1ea75ec4cf
 node/interaction_protocol_parity_matterjs_test.go	7944176c7694b7b5
+node/interaction_protocol_parity_matterjs_test.go	809f32138871aaab
 node/interaction_protocol_parity_matterjs_test.go	abafef95abeb5d06
 node/interaction_protocol_parity_matterjs_test.go	b772e6accc664ccd
+node/interaction_protocol_parity_matterjs_test.go	eb13954e70a62b5a
 node/issue87_test.go	0ccb270040e5593a
 node/issue87_test.go	105493496fcf0118
 node/issue87_test.go	349383dd582596e7
@@ -3507,7 +3527,6 @@ node/issue87_test.go	41a6c57ad8e90f9a
 node/issue87_test.go	893b5e36c48d4839
 node/issue87_test.go	912d46fefed437ff
 node/issue87_test.go	fbf7988bfcfbf9fe
-node/large_bridge_parity_matterjs_test.go	7a15cdf5a51498bf
 node/lifecycle.go	403286943e35a57c
 node/lifecycle.go	520d67cad3bc111b
 node/lifecycle.go	a9aee53adaf96fc7
@@ -3535,9 +3554,10 @@ node/node.go	b851cbcdb9b9ad8a
 node/node.go	da644f39961b3057
 node/node.go	e81e8d81df42fed6
 node/node_label.go	99addf70375fca1b
-node/node_test.go	2355870173e08838
 node/node_test.go	facf22ba3092115c
 node/nonvolatile.go	edfafdb3645a912e
+node/nonvolatile.go	eeb8a1b6e20697bb
+node/nonvolatile_shorten_internal_test.go	b301a56968b0844d
 node/nonvolatile_unwritable_test.go	68d72c2d4643eea0
 node/observability_test.go	3a07474c02707e59
 node/observers.go	092d47cb879a910a
@@ -3601,6 +3621,7 @@ node/served_revision_parity_matterjs_test.go	d5eb85028791b9ff
 node/served_test.go	3f94cfc281fbd5bd
 node/server_node_factory_reset_parity_matterjs_test.go	95b7b761db4c43ce
 node/server_node_factory_reset_parity_matterjs_test.go	ce93a868b47ce8b9
+node/server_node_parity_matterjs_test.go	391fc9cd8fd3a69f
 node/server_node_parity_matterjs_test.go	3a231432a679395c
 node/server_node_parity_matterjs_test.go	cfa66e48df28c3b4
 node/session_events.go	d592dd98d7851a3a
@@ -3632,7 +3653,6 @@ notes/briefs/2026-10-30-S4-surface-stability.md	ce505b4af2a1022a
 notes/briefs/2026-11-10-488-reconnect-residuals.md	ee09b122997c079e
 notes/briefs/2026-11-11-28b-wifi-driver.md	d99c665440990045
 notes/briefs/reads/read-m3-phase-18-system-set.md	3080e8b4455d56b5
-notes/briefs/reads/read-m3-phase-19.md	b5f032794572b054
 notes/briefs/reads/read-m3-phase-19.md	d165fdd216630f0b
 notes/briefs/reports/AQ.md	19083e5fb92ad442
 notes/briefs/reports/BO.md	472be06550894cab
@@ -3717,7 +3737,6 @@ notes/parity/by_design.md	6a4e51ef6eb25c96
 notes/parity/by_design.md	6bcbe634cdb21505
 notes/parity/by_design.md	6c7c93573c80407c
 notes/parity/by_design.md	6d2a2f940895c269
-notes/parity/by_design.md	7004094410560ea3
 notes/parity/by_design.md	705a978f7f29f8f5
 notes/parity/by_design.md	71f6684027dd4fa2
 notes/parity/by_design.md	735ee3f28435c144
@@ -3745,6 +3764,7 @@ notes/parity/by_design.md	9bc8e8686d650679
 notes/parity/by_design.md	9f702467fb613d3a
 notes/parity/by_design.md	a05d055cae7660aa
 notes/parity/by_design.md	a1c7975d5c34b9ac
+notes/parity/by_design.md	a3a65e4437ff7b4e
 notes/parity/by_design.md	a3da2893fceae5bb
 notes/parity/by_design.md	a704dd6dc6b2e0bc
 notes/parity/by_design.md	a947bb21a9862ec1
@@ -3771,6 +3791,7 @@ notes/parity/by_design.md	d1d0cef6832d1d02
 notes/parity/by_design.md	d6869d4325e3d7e7
 notes/parity/by_design.md	d8e4324a448c8a4c
 notes/parity/by_design.md	d94cf52f75b79c43
+notes/parity/by_design.md	dbbce1dd49209924
 notes/parity/by_design.md	de4b244d7dc1d13f
 notes/parity/by_design.md	e02d869cce99e104
 notes/parity/by_design.md	e325dc7e08910310
@@ -3784,15 +3805,14 @@ notes/parity/by_design.md	f0b422b1bac7ed44
 notes/parity/by_design.md	f6a92d6c8172607f
 notes/parity/by_design.md	f9bb0a6c5788d99b
 notes/parity/by_design.md	fb210d85eb573abe
+notes/parity/matter/generate-im-wire-fixtures.ts	d238b219e5ce0433
 notes/parity/matter_behaviour_findings.md	0338f55029b72dfd
 notes/parity/matter_behaviour_findings.md	09be3a63a3629293
 notes/parity/matter_behaviour_findings.md	3e085f876dee9ccc
-notes/parity/matter_behaviour_findings.md	641cc468fbff3248
 notes/parity/matter_behaviour_findings.md	87d14410305c1733
 notes/parity/matter_behaviour_findings.md	aa70e9656757c668
 notes/parity/matter_behaviour_findings.md	e5144951b510793d
 notes/parity/matter_behaviour_findings.md	e6d4018b46b317e2
-notes/parity/matter_behaviour_findings.md	f78d032cd6bb3674
 notes/parity/matter_behaviour_findings_closed.md	0fcf54c87ba33b8c
 notes/parity/matter_behaviour_findings_closed.md	12de6e8850ae78a1
 notes/parity/matter_behaviour_findings_closed.md	1c68270aa60abe79
@@ -3837,6 +3857,7 @@ notes/parity/matterjs_tests.md	3572574aaa990ac3
 notes/parity/matterjs_tests.md	35ec3e1e5148f01f
 notes/parity/matterjs_tests.md	3cce8c93381e0742
 notes/parity/matterjs_tests.md	4583ad550995e306
+notes/parity/matterjs_tests.md	4cf2f2e122e87e88
 notes/parity/matterjs_tests.md	512d2b2dc37262fd
 notes/parity/matterjs_tests.md	54ec54426ec58c40
 notes/parity/matterjs_tests.md	55e62a59d89c1f0a
@@ -3936,7 +3957,6 @@ schema/devicetype_requirements.go	a85d65815cce7f66
 schema/devicetype_requirements.go	d74a80f9ad327e28
 schema/devicetype_requirements.go	e0b30306705f3909
 schema/devicetype_requirements_test.go	36823525edf4117b
-schema/devicetype_requirements_test.go	fc8d0cc93677fee5
 schema/devicetypes.go	249b21d191505531
 schema/fabric_scope_gen.go	4588cc2f48a3441b
 schema/fabric_scope_gen.go	703dca40524f48b4
@@ -3960,6 +3980,7 @@ script/citecheck/constructrun.go	92f1738930eaf581
 script/clustergen/declare.go	4f986d3b86eb3624
 script/clustergen/declare.go	6fa6ab3eb161f630
 script/clustergen/declare.go	cfd372f0b4ff790d
+script/clustergen/gen.go	1855d9a55ff5345e
 script/clustergen/gen.go	43ec5daab0f502d8
 script/clustergen/gen.go	5610c3e297372a33
 script/clustergen/gen.go	efd2231ebf1c46b5
@@ -4069,6 +4090,7 @@ secure/mattercert/doc.go	9e14028227a3f780
 secure/mattercert/encode.go	1d77554741da42b5
 secure/mattercert/extensions.go	31ce45ccf85b8e34
 secure/mattercert/extensions.go	dde72b3b31f261c4
+secure/mattercert/tbs_der_apple_test.go	e0f9bfc9b1642e82
 secure/mattercert/verify.go	03010ace1bdf1072
 secure/mattercert/verify.go	83d56306ee70489c
 secure/mattercert/verify.go	98514a8977426755
@@ -4086,6 +4108,7 @@ secure/mattercert/verify_shape_test.go	5bc5f00e09b49d62
 secure/mattercert/verify_shape_test.go	87a4cfa55c1033b2
 secure/mattercert/verify_test.go	1ef478e18a72808b
 secure/mattercert/verify_test.go	55ba29465eb5a932
+secure/mattercert/verify_test.go	6178c8959574efbd
 secure/mattercert/verify_test.go	bed8a4304a566341
 secure/mattercert/vvsc_parity_matterjs_test.go	586e160182244263
 secure/mattercert/vvsc_parity_matterjs_test.go	89f31f357ee4b57f
@@ -4141,6 +4164,7 @@ secure/sigma/tlv.go	05f1f8fc423aa96f
 secure/sigma/tlv.go	d2234584b24de99d
 secure/spake2/doc.go	0d99cde98e90ea6b
 secure/spake2/doc.go	a3f3d87855dedac1
+secure/spake2/parity_matterjs_test.go	33153a739b72a0b5
 secure/spake2/wire.go	7f46f75f31ababa2
 secure/spake2/wire.go	ce1dea206cbc8766
 store/acl_test.go	e8035bdb5152c4cd
@@ -4272,4 +4296,3 @@ transport/mrp/window_test.go	42fb0b071ff168de
 transport/mrp/window_test.go	8b7dd7d72f04db86
 transport/tcp/conn.go	c9f9920a96041103
 wifi/wpasupplicant/bss.go	8add369753b5d449
-wifi/wpasupplicant/driver_test.go	a615ec6c8fba06c0
