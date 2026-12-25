@@ -2430,8 +2430,9 @@ therefore follows connectedhomeip's `BooleanStateConfigurationCluster`
 (harness pin 043d5633; each rule cites its line in the Go source): the
 SupportedSensitivityLevels clamp, the DefaultSensitivityLevel and
 CurrentSensitivityLevel caps, SuppressAlarm refused without the
-VisualAlarm or AudibleAlarm feature, a `Delegate` refusal answered as
-FAILURE, and EnableDisableAlarm / SuppressAlarm as chip handles them. The
+VisualAlarm or AudibleAlarm feature, and EnableDisableAlarm / SuppressAlarm
+as chip handles them. A `Delegate` refusal answers the status it names, else
+FAILURE (`BD-chip-HostRefusal-NamedStatus`). The
 chip-tool family BOOLCFG passes (#45). Retire when matter.js's server gains
 these rules; then re-derive from it.
 
@@ -2634,6 +2635,23 @@ passcode and no key.
 As of 2026-11-14, matterjs-server at `0bd06f22` was not read again; what this
 entry says of it is unverified.
 
+### BD-chip-HostRefusal-NamedStatus — the status a host's refusal names is the answer, where a chip cluster answers FAILURE
+
+A chip cluster asks its delegate for a Status and may answer another one:
+ClosureDimension answers FAILURE for every result but Success, of SetTarget
+(`src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:562`
+at `043d5633`) and of Step (`:663`). Which other chip clusters do so was not
+read. Here one rule holds for every port (`docs/guides/ports.md`): an error that
+names a status, a `contract.StatusError` or an `im.StatusCodeError`, answers
+it, any other error answers FAILURE (`specserver.CarriesStatus`). matter.js has
+no logic in the server read for it (`ClosureDimensionServer.ts`, the empty
+subclass). A host that returns a plain error is answered as chip's is; one that
+names BUSY or INVALID_IN_STATE is heard.
+
+By design: one contract for the host's errors, and a controller learns why the
+device refused. Pinned for the closure by
+`cluster/closure:TestHandlerStatusPassesThrough`.
+
 ### BD-chip-ClosureDimension-RulesInServer — the command rules are connectedhomeip's; the feature check is matter.js's stricter one
 
 matter.js's `ClosureDimensionServer` is empty; `cluster/closure/
@@ -2642,7 +2660,8 @@ connectedhomeip's `ClosureDimensionCluster.cpp` at the pin. The feature
 conformance is the model's, i.e. matter.js's, and is stricter than chip in
 one place: with Positioning it requires exactly one of Translation,
 Rotation and Modulation (`[PS].b`), where chip's server accepts at most
-one. Family CLDIM passes (#46). The daemon's ClosurePanel shares
+one. A status the handler's refusal names is answered
+(`BD-chip-HostRefusal-NamedStatus`). Family CLDIM passes (#46). The daemon's ClosurePanel shares
 `BD-Matter-ClosureWithoutTagList`. Three of chip's outcomes are kept though they break a module guarantee. SetTarget rounds the Position to the Resolution grid after the 100.00 % check and does not bound the result (`src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:496-505` at `6170af84`); with a Resolution that does not divide 10000 a Position near the top rounds above it, the handler runs (`:555`) and `SetTargetState` refuses (`:343-350`), FAILURE (`:557`). Step clamps only (`:607-653`) and never grids the target, so a StepValue, current Position or ceiling off the Resolution grid makes `SetTargetState` refuse after the handler (`:656`, `:659`, grid check `:347-350`). Step's LimitRange clamp binds one bound per direction (`:632-646`). `cluster/closure` documents all three on `DimensionHandler` and `DimensionConfig`; a Resolution that divides 10000 and a StepValue on its grid avoid the first two while the reported CurrentState Position stays on the grid: chip's `SetCurrentState` (`:223-324`) does not check Resolution, where `SetTargetState` does (`:346-350`), so an off-grid current Position is accepted and a Step from it lands off the grid unless the clamp to 0, 100.00 % or LimitRange (`:634-646`) puts the target on a bound that is on the grid (measured with Resolution 100, StepValue 1000, current 1234, kept as `TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler`).
 
 ### BD-chip-SoilMeasurement-PullRefusal — a reading outside the limits is dropped at read time rather than refused at set time
