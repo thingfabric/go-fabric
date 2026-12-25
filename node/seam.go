@@ -6,6 +6,7 @@ package node
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
@@ -36,6 +37,7 @@ var (
 //nolint:errcheck,forcetypeassert // a setter of the wrong type is a build defect: it panics at initialisation, by design
 var (
 	setOwedFabricEvent = facadeseam.SetOwedFabricEvent.(func(*OperationalCredentialsServer, func(ctx context.Context, hooks, ack func(context.Context))))
+	setFabricStays     = facadeseam.SetFabricStays.(func(*OperationalCredentialsServer, func(fabricIndex datatype.FabricIndex)))
 	ownFabricState     = facadeseam.OwnFabricState.(func(*Bridge))
 )
 

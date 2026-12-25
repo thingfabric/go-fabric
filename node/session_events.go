@@ -7,6 +7,8 @@ package node
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -177,6 +179,27 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 		n.pairRec.subscribed(uint8(info.FabricIndex))
 	}
 	e.emit("subscriptions_changed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSubscriptionsChanged })
+}
+
+// fabricStays reports the subscription changes of the announced sessions of
+// fabricIndex that the flush of the leaving fabric kept silent
+// ([thingfabric.dev/go-fabric/im/subscription.Manager.OnSessionSubscriptionsChanged]):
+// the store refused to remove the fabric, so no close of the sessions tells
+// them.
+func (e *sessionEvents) fabricStays(fabricIndex datatype.FabricIndex) {
+	e.mu.Lock()
+	told := map[datatype.SessionID][]uint32{}
+	for id := range e.known {
+		if info := e.known[id]; info.FabricIndex == fabricIndex {
+			told[id] = slices.Sorted(slices.Values(info.SubscriptionIDs))
+		}
+	}
+	e.mu.Unlock()
+	for _, id := range slices.Sorted(maps.Keys(told)) {
+		if now, live := e.info(id); live && !slices.Equal(slices.Sorted(slices.Values(now.SubscriptionIDs)), told[id]) {
+			e.subscriptionsChanged(id)
+		}
+	}
 }
 
 // emit runs every observer's hook for event, after the facade's own

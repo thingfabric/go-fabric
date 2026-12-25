@@ -52,10 +52,6 @@ type Subscription struct {
 	// [Manager.MoveSession] changes it. Written under the manager's and the
 	// subscription's lock.
 	sessionID datatype.SessionID
-	// sessionLeaving: a flush was begun because the session is about to close
-	// ([Manager.FlushSession], [Manager.FlushFabric]); the subscription's end is
-	// told to nobody then. Written as sessionID is.
-	sessionLeaving bool
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
 	// (Matter §8.5.2.1). The negotiated cadence the bridge advertises
@@ -577,22 +573,8 @@ func (s *Subscription) takeLeftSessionResend(sent dueWork, now time.Time, src Ev
 // keep-alive owed by it too.
 func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 	s.mu.Lock()
-	s.sessionID, s.sessionLeaving = sessionID, false
+	s.sessionID = sessionID
 	s.mu.Unlock()
-}
-
-// leaveWithSession marks the session of s as about to close.
-func (s *Subscription) leaveWithSession() {
-	s.mu.Lock()
-	s.sessionLeaving = true
-	s.mu.Unlock()
-}
-
-// leavesWithSession reports whether the session of s is about to close.
-func (s *Subscription) leavesWithSession() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sessionLeaving
 }
 
 // takeDirtyLocked hands out the dirty attribute paths in the priming

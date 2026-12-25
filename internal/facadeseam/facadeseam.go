@@ -4,8 +4,9 @@
 // Package facadeseam carries the one-way seam through which the node
 // facade reaches into the root servers and the bridge where no public
 // method serves it: it lets the node deliver the owed fabric events
-// OperationalCredentials' run-time rollback lands ([SetOwedFabricEvent])
-// and tells the bridge that the node drops a removed fabric's state
+// OperationalCredentials' run-time rollback lands ([SetOwedFabricEvent]),
+// tells the node of a fabric that stays after it was told to be leaving
+// ([SetFabricStays]) and tells the bridge that the node drops a removed fabric's state
 // ([OwnFabricState]). The node's handlers of the fabric-removed,
 // fabric-updated, commissioning-complete and window-transition events are
 // not here: the node registers them through the servers' public `On…`
@@ -35,6 +36,12 @@ var (
 	// queues ack behind the ObserveAsync hooks hooks queued, as it does
 	// for the events it delivers at start. A nil fn empties the slot.
 	SetOwedFabricEvent any
+	// SetFabricStays is func(*core.OperationalCredentials,
+	// func(fabricIndex datatype.FabricIndex)): it sets the function the
+	// server calls when a removal whose OnFabricLeaving callbacks ran failed in
+	// the store, so the fabric and its sessions stay. The node tells what the
+	// flush of the leaving fabric kept silent. A nil fn empties the slot.
+	SetFabricStays any
 	// OwnFabricState is func(*bridge.Bridge): it tells the bridge that the
 	// node drops the state of a removed fabric from every server itself
 	// (contract.FabricScopedState): the bridge's own drop, which serves a

@@ -17,6 +17,22 @@ func init() {
 		o.facadeOwedFabricEvent = fn
 		o.mu.Unlock()
 	}
+	facadeseam.SetFabricStays = func(o *OperationalCredentials, fn func(fabricIndex datatype.FabricIndex)) {
+		o.mu.Lock()
+		o.facadeFabricStays = fn
+		o.mu.Unlock()
+	}
+}
+
+// tellFabricStays tells the node facade that fabricIndex stays although its
+// OnFabricLeaving callbacks ran (internal/facadeseam.SetFabricStays).
+func (o *OperationalCredentials) tellFabricStays(fabricIndex datatype.FabricIndex) {
+	o.mu.RLock()
+	stays := o.facadeFabricStays
+	o.mu.RUnlock()
+	if stays != nil {
+		stays(fabricIndex)
+	}
 }
 
 // deliverOwedFabricEvent runs hooks, the fan-out of a rollback that

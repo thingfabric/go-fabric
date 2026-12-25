@@ -6,6 +6,7 @@ package subscription
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -80,33 +81,45 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 // matter.js marks the session closing before the flush (`#closing.emit`,
 // packages/protocol/src/session/Session.ts:311, before `shutdownLogic`, :313, at
 // effbe2151), and a closing session's changes are silent (`isClosing`,
-// SessionManager.ts:317-319; the `subscriptionsChanged` observers go, :327-330). One that a newer session took over before it ended is told on that
-// one.
+// SessionManager.ts:317-319; the `subscriptionsChanged` observers go, :327-330).
+// So is a subscription that begins and ends on the session meanwhile, and one
+// that leaves it for a newer session, which is told of what it took over and
+// of its end.
 func TestSessionSubscriptionsChangedSilentFromTheFarewell(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		flush func(m *Manager)
-		moves bool
-		want  []uint16
+		flush  func(m *Manager)
+		during func(t *testing.T, m *Manager)
+		want   []uint16
 	}{
-		"session":               {func(m *Manager) { m.FlushSession(t.Context(), 5) }, false, nil},
-		"fabric":                {func(m *Manager) { m.FlushFabric(t.Context(), 1, 0) }, false, nil},
-		"a newer session takes": {func(m *Manager) { m.FlushSession(t.Context(), 5) }, true, []uint16{5, 6, 6}},
+		"session":               {flush: flushSession5},
+		"fabric":                {flush: flushFabric1},
+		"a newer session takes": {flush: flushSession5, during: func(_ *testing.T, m *Manager) { m.MoveSession(5, 6) }, want: []uint16{6, 6}},
+		"begun meanwhile": {flush: flushSession5, during: func(t *testing.T, m *Manager) {
+			t.Helper()
+			if err := m.Close(subscribeOn(t, m, 5, false).ID); err != nil {
+				t.Error(err)
+			}
+		}},
+		"begun meanwhile on the fabric": {flush: flushFabric1, during: func(t *testing.T, m *Manager) {
+			t.Helper()
+			if err := m.Close(subscribeOn(t, m, 7, false).ID); err != nil {
+				t.Error(err)
+			}
+		}},
+		"another session": {flush: flushSession5, during: func(t *testing.T, m *Manager) {
+			t.Helper()
+			subscribeOn(t, m, 7, false)
+		}, want: []uint16{7}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := newTestManager(Config{})
-			sub, err := m.Subscribe(SubscribeArgs{
-				FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
-				AttributePaths: []im.ConcreteAttributePath{{}},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
+			sub := subscribeOn(t, m, 5, false)
 			sub.EndPriming(time.Now())
 			m.SetReportSender(func(_ context.Context, sub *Subscription, _ Report) {
-				if tc.moves {
-					m.MoveSession(5, 6)
+				if tc.during != nil {
+					tc.during(t, m)
 				}
 				if err := m.Release(sub.ID); err != nil {
 					t.Error(err)
@@ -120,5 +133,55 @@ func TestSessionSubscriptionsChangedSilentFromTheFarewell(t *testing.T) {
 				t.Errorf("hook saw %v (subscription closed: %v), want %v", seen, sub.IsClosed(), tc.want)
 			}
 		})
+	}
+}
+
+func flushSession5(m *Manager) { m.FlushSession(context.Background(), 5) }
+
+func flushFabric1(m *Manager) { m.FlushFabric(context.Background(), 1, 0) }
+
+// TestSessionSubscriptionsChangedToldAfterTheFlush: the silence is the
+// flush's. A session that stays although it was flushed — the store refused
+// to remove its fabric — is told of its next subscription's end.
+func TestSessionSubscriptionsChangedToldAfterTheFlush(t *testing.T) {
+	t.Parallel()
+	for name, flush := range map[string]func(*Manager){"session": flushSession5, "fabric": flushFabric1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := newTestManager(Config{})
+			sub := subscribeOn(t, m, 5, false)
+			var seen []uint16
+			m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
+			flush(m)
+			if err := m.Close(sub.ID); err != nil {
+				t.Fatal(err)
+			}
+			if want := []uint16{5}; !slices.Equal(seen, want) {
+				t.Errorf("hook saw %v, want %v", seen, want)
+			}
+		})
+	}
+}
+
+// TestSessionSubscriptionsChangedAfterAMoveBesideTheFlush: a subscription that
+// moves to a newer session while the older one is flushed ends told, however
+// the two interleave.
+func TestSessionSubscriptionsChangedAfterAMoveBesideTheFlush(t *testing.T) {
+	t.Parallel()
+	for range 500 {
+		m := newTestManager(Config{})
+		sub := subscribeOn(t, m, 5, false)
+		var wg sync.WaitGroup
+		wg.Go(func() { flushSession5(m) })
+		wg.Go(func() { m.MoveSession(5, 6) })
+		wg.Wait()
+		var seen []uint16
+		m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
+		if err := m.Close(sub.ID); err != nil {
+			t.Fatal(err)
+		}
+		if want := []uint16{6}; !slices.Equal(seen, want) {
+			t.Fatalf("hook saw %v, want %v", seen, want)
+		}
 	}
 }

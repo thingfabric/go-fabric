@@ -95,6 +95,10 @@ type OperationalCredentials struct {
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
 	facadeOwedFabricEvent func(ctx context.Context, hooks, ack func(context.Context))
+	// facadeFabricStays is the node facade's answer to a removal that failed
+	// after the fabric was told to be leaving (tellFabricStays,
+	// internal/facadeseam).
+	facadeFabricStays func(fabricIndex datatype.FabricIndex)
 	// adminEntryInstalled are the callbacks of the default Administer
 	// entry AddNOC installed ([OperationalCredentials.OnAdminEntryInstalled]).
 	adminEntryInstalled observe.Listeners[contract.ACLEntry]
@@ -2926,6 +2930,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 			o.logger().ErrorContext(ctx, "matter.opcreds.remove_fabric.store_failed",
 				slog.Int("fabric_index", int(fabricIndex)),
 				slog.Any("err", err))
+			o.tellFabricStays(fabricIndex)
 		}
 		return err
 	}

@@ -626,6 +626,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// A run-time rollback's owed event is acknowledged behind the
 	// ObserveAsync hooks it queued, as one delivered at start.
 	setOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent)
+	setFabricStays(n.root.OperationalCredentials, n.sessionEvents.fabricStays)
 	n.root.OperationalCredentials.OnFabricChanged(n.observedFabricChanged)
 
 	n.wireEventsUTC()
