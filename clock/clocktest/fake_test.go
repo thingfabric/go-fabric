@@ -330,6 +330,21 @@ func TestResolveAfterStepWall(t *testing.T) {
 	}
 }
 
+// TestNextAfterStepWall: Next names the deadline as Now will read it, so its
+// distance from Now is what an Advance to it takes, after a step of the wall
+// clock too.
+func TestNextAfterStepWall(t *testing.T) {
+	t.Parallel()
+	f := clocktest.New(epoch)
+	f.StepWall(time.Hour)
+	timer := f.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	f.StepWall(-time.Minute)
+	if at, ok := f.Next(); !ok || at.Sub(f.Now()) != 5*time.Second {
+		t.Fatalf("Next = %v, %v at %v; want 5 s ahead", at, ok, f.Now())
+	}
+}
+
 func TestResolveReturnsWaitsErrorAndHonoursContext(t *testing.T) {
 	t.Parallel()
 	f := clocktest.New(epoch)

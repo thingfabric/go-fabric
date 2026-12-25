@@ -167,13 +167,13 @@ func (f *Fake) Unread() int {
 	return len(f.sent)
 }
 
-// Next is the deadline of the earliest armed timer or ticker; false when
-// nothing is armed.
+// Next is the deadline of the earliest armed timer or ticker, as [Fake.Now]
+// will read it; false when nothing is armed.
 func (f *Fake) Next() (time.Time, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if e := f.earliestLocked(); e != nil {
-		return e.at, true
+		return e.at.Add(f.wall), true
 	}
 	return time.Time{}, false
 }
