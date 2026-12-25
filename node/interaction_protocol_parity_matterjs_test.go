@@ -221,13 +221,14 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1456-1493 with CHUNKED_ARRAY_WRITE_REQUEST (:715-771): a list write
-	// the client chunks — the REPLACE-ALL of an empty list, then one append
-	// per entry — succeeds, and the entries carry the session's fabric
-	// index whatever the request said. The controller's own Administer
-	// entry is one of them, so it keeps its access. matter.js's request has
-	// one more entry, with FabricIndex.NO_FABRIC, which is refused with
-	// CONSTRAINT_ERROR; it is not ported.
+	// InteractionProtocolTest.ts:1456-1493 with CHUNKED_ARRAY_WRITE_REQUEST (:715-771): the entries of
+	// a list write carry the session's fabric index whatever the request
+	// said. matter.js writes an empty list, then one append per entry; the
+	// client here sends an ACL list whole ([interaction.ListChunked]). The
+	// controller's own Administer entry is one of them, so it keeps its
+	// access. The entry with FabricIndex.NO_FABRIC, which matter.js refuses
+	// with CONSTRAINT_ERROR, is stored here like the others — an open
+	// finding (notes/parity/matter_behaviour_findings.md).
 	t.Run("write chunked array values with Fabric Index handling", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{})
@@ -240,6 +241,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		acl := spec.List[acldef.AccessControlEntryStruct]{
 			{Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeCase, Subjects: spec.ValueOf([]uint64{uint64(fabrictestControllerNodeID(t, m))}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2},
 			{Privilege: acldef.AccessControlEntryPrivilegeView, AuthMode: acldef.AccessControlEntryAuthModeGroup, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2},
+			{Privilege: acldef.AccessControlEntryPrivilegeOperate, AuthMode: acldef.AccessControlEntryAuthModeGroup, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 0},
 		}
 		statuses := writeBatch(t, m, []interaction.WriteRequest{{Path: attrPath(0, acldef.ClusterID, acldef.AttrAcl), Value: acl}}, interaction.WriteOptions{})
 		for _, s := range statuses {
@@ -248,8 +250,8 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 			}
 		}
 		entries, err := m.pair.Device.Node().Store().ListACL(ctx, own.FabricIndex)
-		if err != nil || len(entries) != 2 {
-			t.Fatalf("ACL %+v (%v), want two entries", entries, err)
+		if err != nil || len(entries) != 3 {
+			t.Fatalf("ACL %+v (%v), want three entries", entries, err)
 		}
 		for _, e := range entries {
 			if e.FabricIndex != own.FabricIndex {

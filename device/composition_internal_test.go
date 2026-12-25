@@ -216,10 +216,21 @@ func TestUpdateFnMayAskTheDevice(t *testing.T) {
 	}
 }
 
-// TestUpdateKeepsAConcurrentRename: a Rename may land while fn runs; the
-// name fn states wins over it.
+// TestUpdateKeepsAConcurrentRename: a Rename that lands while fn runs keeps
+// the name it set, unless fn states one; then fn's wins.
 func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 	t.Parallel()
+	kept := mustOnOff(t, "kept")
+	if err := kept.Update(context.Background(), func(*HostStatement) {
+		if err := kept.Rename(context.Background(), "Written"); err != nil {
+			t.Error(err)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if s := kept.Spec(); s.FriendlyName != "Written" {
+		t.Errorf("FriendlyName %q after an Update that states none; want Written", s.FriendlyName)
+	}
 	d := mustOnOff(t, "keep")
 	err := d.Update(context.Background(), func(st *HostStatement) {
 		if err := d.Rename(context.Background(), "Written"); err != nil {

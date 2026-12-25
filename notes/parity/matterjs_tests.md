@@ -1579,12 +1579,8 @@ does not test. They count as passes in `go test`; this list is where they are re
 
 | Go test | mirrors | why it skips |
 | --- | --- | --- |
-| `im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred` | matter.js packages/node/src/node/server/ServerSubscription.ts:524-533 | Held elsewhere: im/subscription:TestChangesDuringAReportInFlightLeaveInOneNextReport and im/subscription:TestSlowReportParityMatterJS. |
-| `im/subscription:TestHandlerParity_SKIP_SendUpdateRetryCount` | matter.js packages/node/src/node/server/ServerSubscription.ts:578-609 | The send-error retry count lives in the layer that sends the report, above the engine's Reporter callback; held there by bridge:TestUndeliveredReportIsOneFailedUpdateParity and bridge:TestFailedReportRetriesTheSameDataParity. |
 | `im:TestMessengerParity_ReportDataSuppressResponseFlag` | matter.js InteractionClientMessengerTest.ts:299 | The close/status-ack ordering is Promise sequencing; the encoding of the flags is held by im:TestReportDataOmitsEmptyReportArrays. |
 | `im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute` | matter.js AttributePathValidator | The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read. |
-| `im:TestReadParity_ChunkingSessionNotRequired` | chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking) | The im package splits no report; held by internal/reportchunk:TestSplit and bridge:TestReadResponseIsGeneratedChunkByChunk. |
-| `im:TestReadParity_PerChunkStatusResponseWait` | chip src/app/tests/TestReadInteraction.cpp (derived invariant) | The per-chunk StatusResponse wait is the bridge's, held by bridge:TestReadResponseIsGeneratedChunkByChunk. |
 | `store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable` | chip src/credentials/tests/TestFabricTable.cpp:1804 | Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once. |
 | `store:TestParityChip_FabricLabel_TooLongFails` | chip src/credentials/tests/TestFabricTable.cpp:2474-2478 | The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store. |
 

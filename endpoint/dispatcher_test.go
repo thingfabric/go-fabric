@@ -39,6 +39,7 @@ type fakeServerFull struct {
 	readVal    any
 	readOK     bool
 	writeErr   error
+	written    []any
 	invokeResp any
 	invokeErr  error
 	reportable []datatype.AttributeID
@@ -48,7 +49,8 @@ func (s *fakeServerFull) MatterRead(ctx context.Context, _ datatype.AttributeID)
 	return s.readVal, s.readOK
 }
 
-func (s *fakeServerFull) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+func (s *fakeServerFull) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	s.written = append(s.written, value)
 	if err := s.writeErr; err != nil {
 		return nil, err
 	}
@@ -929,18 +931,17 @@ func TestWrite_UnsupportedCluster(t *testing.T) {
 // is not asserted.
 func TestWrite_IsNull(t *testing.T) {
 	t.Parallel()
-	var gotVal any = "not nil"
 	srv := &fakeServerFull{id: 0x0006}
-	// The fake keeps no value it is handed: only the status is judged, with
-	// a MatterWrite that returns no error.
-	srv.writeErr = nil
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: "not nil"})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
 	if results[0].Status != contract.StatusSuccess {
 		t.Errorf("IsNull write: status = %v, want StatusSuccess", results[0].Status)
+	}
+	if len(srv.written) != 1 || srv.written[0] != nil {
+		t.Errorf("the server was handed %#v, want one nil", srv.written)
 	}
 }
 

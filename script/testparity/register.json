@@ -12204,16 +12204,6 @@
   ],
   "skips": [
     {
-      "test": "im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:524-533",
-      "reason": "Held elsewhere: im/subscription:TestChangesDuringAReportInFlightLeaveInOneNextReport and im/subscription:TestSlowReportParityMatterJS."
-    },
-    {
-      "test": "im/subscription:TestHandlerParity_SKIP_SendUpdateRetryCount",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:578-609",
-      "reason": "The send-error retry count lives in the layer that sends the report, above the engine's Reporter callback; held there by bridge:TestUndeliveredReportIsOneFailedUpdateParity and bridge:TestFailedReportRetriesTheSameDataParity."
-    },
-    {
       "test": "im:TestMessengerParity_ReportDataSuppressResponseFlag",
       "source": "matter.js InteractionClientMessengerTest.ts:299",
       "reason": "The close/status-ack ordering is Promise sequencing; the encoding of the flags is held by im:TestReportDataOmitsEmptyReportArrays."
@@ -12222,16 +12212,6 @@
       "test": "im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute",
       "source": "matter.js AttributePathValidator",
       "reason": "The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read."
-    },
-    {
-      "test": "im:TestReadParity_ChunkingSessionNotRequired",
-      "source": "chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking)",
-      "reason": "The im package splits no report; held by internal/reportchunk:TestSplit and bridge:TestReadResponseIsGeneratedChunkByChunk."
-    },
-    {
-      "test": "im:TestReadParity_PerChunkStatusResponseWait",
-      "source": "chip src/app/tests/TestReadInteraction.cpp (derived invariant)",
-      "reason": "The per-chunk StatusResponse wait is the bridge's, held by bridge:TestReadResponseIsGeneratedChunkByChunk."
     },
     {
       "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",

@@ -382,10 +382,6 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 // The case is held elsewhere: TestChangesDuringAReportInFlightLeaveInOneNextReport
 // (changes while a report is being sent leave in one next report) and
 // TestSlowReportParityMatterJS (a queued report behind a slow one).
-func TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:524-533
-	t.Skip("FixMe: held by TestChangesDuringAReportInFlightLeaveInOneNextReport and TestSlowReportParityMatterJS")
-}
 
 // ---- Case 10 --------------------------------------------------------------
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:538-626
@@ -395,10 +391,6 @@ func TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred(t *testing.T) {
 // and closes the subscription at the third failure; bridge's
 // TestUndeliveredReportIsOneFailedUpdateParity and
 // TestFailedReportRetriesTheSameDataParity hold it.
-func TestHandlerParity_SKIP_SendUpdateRetryCount(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:578-609
-	t.Skip("FixMe: the send-error retry count (≤2 re-queue, cancel on 3rd) is the bridge's, held by its TestUndeliveredReportIsOneFailedUpdateParity")
-}
 
 // ---- Case 11 --------------------------------------------------------------
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:788-808
