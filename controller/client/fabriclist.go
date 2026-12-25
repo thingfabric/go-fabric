@@ -71,13 +71,9 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 	default:
 		return fmt.Errorf("%w: %v", ErrNoList, path)
 	}
-	entries := make([]T, 0, len(v.Children))
-	for i, c := range v.Children {
-		e, err := spec.DecodeStruct[T, P](c)
-		if err != nil {
-			return fmt.Errorf("client: %v entry %d: %w", path, i, err)
-		}
-		entries = append(entries, e)
+	entries, err := reportedEntries[T, P](v)
+	if err != nil {
+		return fmt.Errorf("client: %v %w", path, err)
 	}
 	out, err := update(entries)
 	if err != nil {
@@ -96,4 +92,24 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 		return err
 	}
 	return st.Err()
+}
+
+// reportedEntries are the entries of a reported fabric-scoped list in their
+// generated type. An entry that does not say its fabric is an error.
+func reportedEntries[T any, P interface {
+	*T
+	DecodeTLV(spec.Node) error
+}](v spec.Node) ([]T, error) {
+	entries := make([]T, 0, len(v.Children))
+	for i, c := range v.Children {
+		e, err := spec.DecodeStruct[T, P](c)
+		if err != nil {
+			return nil, fmt.Errorf("entry %d: %w", i, err)
+		}
+		if err := spec.RequireFabricIndex(c); err != nil {
+			return nil, fmt.Errorf("entry %d: %w", i, err)
+		}
+		entries = append(entries, e)
+	}
+	return entries, nil
 }

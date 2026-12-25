@@ -191,7 +191,8 @@ func aclOf(values spec.Values) (NodeACL, error) {
 	}}, nil
 }
 
-// decodeList decodes a list attribute's entries in their generated type.
+// decodeList decodes a fabric-scoped list attribute's entries in their
+// generated type. An entry that does not say its fabric is an error.
 func decodeList[T any, P interface {
 	*T
 	DecodeTLV(spec.Node) error
@@ -203,6 +204,9 @@ func decodeList[T any, P interface {
 	for i, c := range v.Children {
 		e, err := spec.DecodeStruct[T, P](c)
 		if err != nil {
+			return nil, fmt.Errorf("entry %d: %w", i, err)
+		}
+		if err := spec.RequireFabricIndex(c); err != nil {
 			return nil, fmt.Errorf("entry %d: %w", i, err)
 		}
 		out = append(out, e)

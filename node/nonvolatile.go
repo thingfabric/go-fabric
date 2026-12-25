@@ -866,7 +866,9 @@ func (n *Node) persistNonVolatile(ctx context.Context, t *endpoint.Topology) {
 // decodeNonVolatile reads a stored value the way the bridge decodes a
 // controller's write of it: a container through the attribute's generated
 // decoder (by its type, [spec.DecodeValue], where it has none), a
-// primitive as its wire type (bridge attributeValueReader).
+// primitive as its wire type (bridge attributeValueReader). An entry of a
+// fabric-scoped list without its fabric is an error: it would be an entry no
+// fabric can take away.
 // First every string in it longer than its numeric maximum in UTF-8 bytes
 // is cut to it ([shortenStored]); cut counts them. The cut value is what
 // the server is set to, and the store holds it once the restore or a later
@@ -892,6 +894,13 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 			// server's [specserver.Restorer] makes it the type it serves.
 			val, err = spec.DecodeValue(a.Type, n)
 			return val, cut, err
+		}
+		if a.Access.Fabric.IsScoped() {
+			for _, entry := range n.Children {
+				if err = spec.RequireFabricIndex(entry); err != nil {
+					return nil, cut, err
+				}
+			}
 		}
 		val, err = a.Decode(n)
 		return val, cut, err

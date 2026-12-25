@@ -531,6 +531,20 @@ func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
 	return Bind(specbase.FabricIndexFieldID, "FabricIndex", false, dst, DecodeUintIn[datatype.FabricIndex](8, 1, 254))
 }
 
+// RequireFabricIndex refuses an entry of a fabric-scoped list that leaves out
+// its FabricIndex (field 254). It is for a list that was reported or stored:
+// there every entry says its fabric, and one that does not belongs to none the
+// reader could name, while [BindFabricIndex] decodes it to index 0 as an entry
+// of a write. The value of the field is the decoder's to check.
+func RequireFabricIndex(entry Node) error {
+	for _, c := range entry.Children {
+		if c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) {
+			return nil
+		}
+	}
+	return invalid("fabric-scoped entry: field FabricIndex missing")
+}
+
 // DecodeFields decodes a structure node into fields: each context-tagged
 // member whose tag is a field id, members it does not know skipped, and a
 // mandatory field that is absent rejected. A field whose tag occurs twice

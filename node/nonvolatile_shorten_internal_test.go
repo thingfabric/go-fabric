@@ -120,6 +120,27 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 		}
 	})
 
+	t.Run("a fabric-scoped list with an entry of no fabric", func(t *testing.T) {
+		t.Parallel()
+		a := padef.Definition.Attribute(padef.AttrCurrentConnections)
+		for _, index := range []uint64{1, 0} {
+			v, _, err := decodeNonVolatile(a, stored(t, func(e *tlv.Encoder) {
+				e.StartArray(tlv.AnonymousTag())
+				e.StartStruct(tlv.AnonymousTag())
+				e.PutUint(tlv.ContextTag(0), 1)
+				e.PutUint(tlv.ContextTag(1), uint64(padef.TransportStatusInactive))
+				if index != 0 {
+					e.PutUint(tlv.ContextTag(254), index)
+				}
+				_ = e.EndContainer()
+				_ = e.EndContainer()
+			}))
+			if (err == nil) != (index != 0) {
+				t.Errorf("FabricIndex %d (0: left out): restored %#v, %v", index, v, err)
+			}
+		}
+	})
+
 	t.Run("a list of enums, read by its type", func(t *testing.T) {
 		t.Parallel()
 		// CameraAvStreamManagement's StreamUsagePriorities has no

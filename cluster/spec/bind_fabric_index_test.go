@@ -30,6 +30,9 @@ func TestFabricIndexOfADecodedStruct(t *testing.T) {
 	}
 	absent := node(func(*tlv.Encoder) {})
 	v := acldef.AccessControlExtensionStruct{FabricIndex: 3}
+	if err := spec.RequireFabricIndex(absent); err == nil {
+		t.Error("an entry without the field says its fabric")
+	}
 	if err := v.DecodeTLV(absent); err != nil || v.FabricIndex != 0 || len(v.Data) != 2 {
 		t.Errorf("without the field: %+v, %v; want FabricIndex 0", v, err)
 	}

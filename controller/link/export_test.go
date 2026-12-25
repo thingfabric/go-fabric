@@ -6,6 +6,7 @@ package link
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -47,3 +48,6 @@ func (l *nodeLocks) usersOf(node datatype.NodeID) int {
 	}
 	return 0
 }
+
+// DecodeACL is the ACL of a node's AccessControl values.
+func DecodeACL(values spec.Values) (NodeACL, error) { return aclOf(values) }
