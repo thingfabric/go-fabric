@@ -55,8 +55,9 @@ func init() {
 }
 
 // faultInjectionCluster is chip's test-only FaultInjection cluster, served
-// by an nlfaultinject build only (TC-IDM-1.3.test.ts:57-63); its id is in chip's
-// src/app/zap-templates/zcl/data-model/chip/fault-injection-cluster.xml:30.
+// by an nlfaultinject build only (TC-IDM-1.3.test.ts:57-63); its id stands above
+// `FAULT_INJECTION_CLUSTER` in chip's fault-injection-cluster.xml:30-31 at
+// 043d5633.
 const faultInjectionCluster datatype.ClusterID = 0xFFF1FC06
 
 // caseIDM11 mirrors TC-IDM-1.1: the TH invokes OnOff on and off; the DUT
@@ -1051,7 +1052,7 @@ func TestSubscribeAndModifyAttribution(t *testing.T) {
 	if reportedSince(seen, 3, "true") {
 		t.Error("the report of the first write counts for the third")
 	}
-	if !reportedSince(append(seen, "true"), 3, "true") {
+	if !reportedSince([]string{"false", "true", "false", "true"}, 3, "true") {
 		t.Error("the third write's own report does not count")
 	}
 	if err := checkEachModifies("false", []string{"true", "false", "true"}); err != nil {

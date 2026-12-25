@@ -534,7 +534,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 	// effbe2151) and not served; the boot reason goes out as the BootReason
 	// event (id 0x03, Core §11.12.8.4; :90), emitted when the node starts
 	// ([GeneralDiagnostics.EmitBootReason]), as matter.js emits it when the
-	// node goes online (GeneralDiagnosticsServer.ts:414-420).
+	// node goes online (#online, GeneralDiagnosticsServer.ts:414-420).
 	// notes/parity/by_design.md, L1-D06.
 	case gendiagAttrBootReason:
 		return nil, false

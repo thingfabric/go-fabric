@@ -77,10 +77,10 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 
 // TestSessionSubscriptionsChangedSilentFromTheFarewell: a subscription that a
 // failed report of its session's farewell flush ends is not told either.
-// matter.js marks the session closing before the flush (closing emitted before
-// the shutdown logic, packages/protocol/src/session/Session.ts:311, :313 at
-// effbe2151), and a closing session's changes are silent (SessionManager.ts:317-319,
-// :327-330). One that a newer session took over before it ended is told on that
+// matter.js marks the session closing before the flush (`#closing.emit`,
+// packages/protocol/src/session/Session.ts:311, before `shutdownLogic`, :313, at
+// effbe2151), and a closing session's changes are silent (`isClosing`,
+// SessionManager.ts:317-319; the `subscriptionsChanged` observers go, :327-330). One that a newer session took over before it ended is told on that
 // one.
 func TestSessionSubscriptionsChangedSilentFromTheFarewell(t *testing.T) {
 	t.Parallel()

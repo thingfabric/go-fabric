@@ -307,7 +307,7 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // (controller/groups.go). An UpdateNOC writes the new NOC's node id together
 // with the credentials ([Store.UpdateFabricCredentials]), where matter.js's
 // updateOperationalCert takes nodeId from the verified NOC into the fabric
-// (Fabric.ts:588-605, :638-646 at effbe2151). Returns [ErrFabricNotFound] when
+// (Fabric.ts:588-605 and #installOperationalCert, :638-646, at effbe2151). Returns [ErrFabricNotFound] when
 // no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `

@@ -257,8 +257,8 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 	// A query too large for one message is split as matter.js's
 	// MdnsSocket.send splits it (mdns.PackDNSQueries; MdnsSocket.ts:149-173
 	// at effbe2151), and every message is sent, also after one failed
-	// (:381-394): the first failure is the Warn, a later one is logged at
-	// Debug (:400-414).
+	// (MessageReach.add, :381-394): the first failure is the Warn, a later one
+	// is logged at Debug (MessageReach.result, :400-414).
 	msgs, err := mdns.PackDNSQueries(questions, answers)
 	if err == nil && s.names.conn != nil {
 		for _, msg := range msgs {

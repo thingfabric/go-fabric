@@ -641,8 +641,8 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
 	// none. Reachable (0x11) is optional too (basic-information.element.ts:82)
 	// and matter.js's BasicInformationServer gives it no value of its own
-	// (BasicInformationServer.ts:54-75; it reacts to one the device set,
-	// :97-116). The root serves the constant true: the root is the node that
+	// (setDefault, BasicInformationServer.ts:54-75; it reacts to one the
+	// device set, reachable$Changed, :97-116). The root serves the constant true: the root is the node that
 	// answers the read (notes/parity/by_design.md L3-PFAD-2). What Apple Home
 	// showed without it stands in docs/matter-ecosystem-observations.md.
 	case basicInfoAttrLocalConfigDisabled:
