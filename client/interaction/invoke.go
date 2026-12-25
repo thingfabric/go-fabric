@@ -38,7 +38,8 @@ type InvokeOptions struct {
 	// TimedOff sends the invoke untimed even when a command's model is
 	// timed-required — matter.js `options.timed === false`, which Invoke()
 	// respects "even if we know it better" (Invoke.ts:140-143); a
-	// TimedTimeout still makes it timed (:118). A test of the device's
+	// TimedTimeout still makes it timed (:118). The command joins a batch as
+	// any other. A test of the device's
 	// NEEDS_TIMED_INTERACTION answer needs it.
 	TimedOff bool
 	// TimedTimeout is the TimedRequest's timeout; 0 is

@@ -291,20 +291,23 @@ func TestInvokeBatcherParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			// matter.js `options.timed === false` is respected "even if we know
-			// it better" (Invoke.ts:140-143): no TimedRequest. The command goes
-			// on its own here, because this module's batch request would infer
-			// timed again; matter.js batches it and sends the batch with
-			// `timed: false` (batchRequest, ClientInteraction.ts:968-972).
+			// it better" (Invoke.ts:140-143): no TimedRequest. The command is
+			// batched as any other, and the batch goes out with `timed: false`
+			// (batchRequest, ClientInteraction.ts:968-972).
 			s, c := batchingPair(t, 10)
 			lock := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0101, Command: 0x00}
 			opts := batched()
 			opts.TimedOff = true
 			done := ciInvoke(context.Background(), c, lock, opts)
-			req := ciRefLess(t, s, s.next(t))
-			if req.TimedRequest {
-				t.Fatalf("request %+v: want untimed", req)
+			queued(t, c, 1)
+			other := ciInvoke(context.Background(), c, ciPath(2, ciToggle), batched())
+			queued(t, c, 2)
+			s.clock.Advance(batchWindow)
+			req := answerByRef(t, s, s.next(t))
+			if req.TimedRequest || len(req.Invokes) != 2 || req.Invokes[0].Path.ClusterID() != 0x0101 {
+				t.Fatalf("request %+v: want one untimed batch of both commands", req)
 			}
-			wantSuccess(t, done)
+			wantSuccess(t, done, other)
 		})
 	})
 	t.Run("per-request options never join a batch", func(t *testing.T) {

@@ -47,11 +47,11 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // client option. A command timed-required in the snapshot is a
 // timed invoke even with zero options: matter.js's isBatchable reads the
 // timedRequest Invoke() inferred from the model (ClientInteraction.ts:219,
-// Invoke.ts:140-143). TimedOff goes on its own as well: the batch request
-// infers timed from the model again, so the caller's opt-out survives only
-// outside a batch.
+// Invoke.ts:140-143). A TimedOff command is batched, unless it has a
+// TimedTimeout, which makes it timed: `timed: false` leaves timedRequest false
+// (Invoke.ts:118, :140-143), and the batch goes out untimed ([Interaction.executeBatch]).
 func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
-	return path.Endpoint != 0 && !opts.NoBatch && !opts.SuppressResponse && !opts.TimedOff &&
+	return path.Endpoint != 0 && !opts.NoBatch && !opts.SuppressResponse &&
 		!opts.timedFor(im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&
 		!opts.ExtendedFailSafeTimeout && opts.AdditionalMrpDelay == nil && !opts.large() &&
 		(opts.InteractionModelRevision == 0 || opts.InteractionModelRevision == im.MatterInteractionModelRevision) &&
@@ -414,7 +414,10 @@ func (c *Interaction) executeBatch(batch []*pendingCommand, network string) {
 			stop()
 		}
 	}()
-	opts := InvokeOptions{ClientRequest: ClientRequest{Network: network}}
+	// Untimed whatever the commands are, as matter.js's batch request, which has
+	// `timed: false` (ClientInteraction.ts:968-972): a timed command is never
+	// queued (batchable), one that is TimedOff is.
+	opts := InvokeOptions{ClientRequest: ClientRequest{Network: network}, TimedOff: true}
 	maxPaths := c.maxPathsPerInvoke()
 	var wg sync.WaitGroup
 	for start := 0; start < len(live); start += maxPaths {
