@@ -148,7 +148,10 @@ source — the order chip's `ManageClientAccess` uses; a removal goes the
 other way. Each write is `client.UpdateFabricScopedList`: the list is read
 fresh, the plan's diff recomputed on it and written only when it equals the
 plan's (`link.ErrStalePlan` otherwise), conditional on the read's
-DataVersion. A DATA_VERSION_MISMATCH repeats the write once on a new read;
+DataVersion. The entries go without their `FabricIndex`, as in every write of
+the controller, and the node puts them on the controller's fabric; a list with
+an entry that was reported without one is not written. A DATA_VERSION_MISMATCH
+repeats the write once on a new read;
 a second fails. A grant the caller did not see is never written.
 
 Before the first write `Apply` reads the lists the plan rests on and would

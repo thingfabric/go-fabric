@@ -18,12 +18,17 @@ pseudo-version of `main`.
 - `node`, `cluster/core`: `Limits.SupportedFabrics` and `core.OpcredsConfig.SupportedFabrics` below 5 are refused, by `Config.Validate` and `core.NewOperationalCredentials`, which refuses 255 too: the attribute's constraint is 5 to 254 (Core §11.18.5). **Migration:** a host that set 1 to 4 sets 5, or leaves the field at 0 for the default.
 - `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
 
+- **Break:** `cluster/spec`: `spec.EncodeElement` is `spec.EncodeWritten`, and it leaves out the `FabricIndex` (field 254) of every structure in the value, at any depth. **Migration:** a caller that encodes the value of a write renames the call; one that needs the value as it is calls its `EncodeTLV`.
+- `cluster/spec`: a generated fabric-scoped struct decodes without its `FabricIndex`, to index 0, no fabric; it was an error. An index that is there is still 1 to 254, and an event's is mandatory. `spec.BindFabricIndex` is the field spec, `spec.RequireFabricIndex` the check for an entry that was reported or stored. `Cluster.Decoded` and `spec.DecodeAttribute` return such an entry with index 0. **Migration:** a decoder of a host's own fabric-scoped struct that binds field 254 as mandatory binds it with `spec.BindFabricIndex`; a write is refused otherwise, because the bridge no longer puts a stand-in index into the entry.
+- `bridge`: the `FabricIndex` a peer writes into an entry is dropped whatever unsigned integer it is, and the entry gets the writer's fabric. One of another type refuses the write.
+
 ### Added
 
 - `cluster/boolcfg`: `Config.Events` selects the optional SensorFault event without the FaultEvents feature ("FAULTEV, O").
 
 ### Fixed
 
+- `client/interaction`, `groups`, `controller/client`: a write leaves out the `FabricIndex` of a fabric-scoped entry, as matter.js and connectedhomeip do, in every form of the value (generated struct, `spec.List`, raw node, JSON), whole or in chunks, to a node or to a group. A plain write sent the index the caller gave, 0 for a value that left it unset; only `client.UpdateFabricScopedList` left it out.
 - `icd`: `ModeState` measures the active window on the monotonic clock (`Clock.Monotonic`), as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock changed what was left of the window. Nothing changes with the default clock.
 - `cluster/core`: the operational time and `UpTime` of GeneralDiagnostics count on the monotonic clock (`Clock.Monotonic`), as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock backward lost operational time and held `UpTime`. Nothing changes with the default clock.
 - `controller/dcl`: the signer of a revocation list is held to the certificate rules of its role, as in matter.js. A signer that a PAA or a PAI delegated is accepted without basic constraints, as matter.js accepts it: an absent extension reads as no CA, which a delegate is. Its list was ignored, and a certificate it revoked passed attestation. A PAI that signs its own list, or that delegated the signer, has to meet the PAI profile (path length 0, `keyCertSign` and `cRLSign`, both extensions critical); a list under a PAI that does not is ignored.
