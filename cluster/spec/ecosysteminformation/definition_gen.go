@@ -97,7 +97,7 @@ func (v *EcosystemDeviceStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "DeviceTypes", true, &v.DeviceTypes, spec.DecodeList(spec.DecodeStruct[DeviceTypeStruct])),
 		spec.Bind(5, "UniqueLocationIds", true, &v.UniqueLocationIds, spec.DecodeListIn(spec.DecodeString, 0, 64)),
 		spec.Bind(6, "UniqueLocationIdsLastEdit", true, &v.UniqueLocationIdsLastEdit, spec.DecodeUint[uint64](64)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -189,7 +189,7 @@ func (v *EcosystemLocationStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "UniqueLocationId", true, &v.UniqueLocationId, spec.DecodeStringIn(0, 64)),
 		spec.Bind(1, "LocationDescriptor", true, &v.LocationDescriptor, spec.DecodeStruct[Locationdesc]),
 		spec.Bind(2, "LocationDescriptorLastEdit", true, &v.LocationDescriptorLastEdit, spec.DecodeUint[uint64](64)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

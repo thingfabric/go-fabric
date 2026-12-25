@@ -1269,6 +1269,14 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 		w.p("\treturn spec.DecodeFields(n, %q,", p.what)
 		for _, f := range p.fields {
 			dec := decExpr(f)
+			if p.setByServer(f) {
+				// spec.BindFabricIndex holds the range the snapshot states.
+				if dec != fabricIndexDecoder {
+					panic("clustergen: " + p.goName + ": the FabricIndex decodes as " + dec + ", spec.BindFabricIndex as " + fabricIndexDecoder)
+				}
+				w.p("\t\tspec.BindFabricIndex(&v.%s),", f.goName)
+				continue
+			}
 			if f.relaxed != "" {
 				// The server judges the value (the relaxation table,
 				// relaxed.go); the decoder holds the type's width only.
@@ -1320,6 +1328,20 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 		w.p("func (%s) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) { return ClusterID, Cmd%s }", p.goName, exportName(p.command.Name))
 		w.p("")
 	}
+}
+
+// fabricIndexField is the global field FabricIndex of fabric-scoped data
+// (Core §7.13), fabricIndexDecoder what spec.BindFabricIndex decodes it with.
+const (
+	fabricIndexField   = 0xFE
+	fabricIndexDecoder = "spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)"
+)
+
+// setByServer reports whether f is the FabricIndex of a fabric-scoped
+// struct, which a write leaves out and the server sets. An event always
+// carries its own, and an optional one (GroupKeySetStruct) is absent as nil.
+func (p *payload) setByServer(f *fieldInfo) bool {
+	return p.event == nil && p.command == nil && f.id == fabricIndexField && f.mandatory
 }
 
 func fieldNote(f *fieldInfo) string {

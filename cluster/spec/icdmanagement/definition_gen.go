@@ -109,7 +109,7 @@ func (v *MonitoringRegistrationStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "MonitoredSubject", true, &v.MonitoredSubject, spec.DecodeUint[uint64](64)),
 		spec.Bind(3, "Key", false, &v.Key, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
 		spec.Bind(4, "ClientType", true, &v.ClientType, spec.DecodeUint[ClientTypeEnum](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

@@ -96,7 +96,7 @@ func (v *TLSEndpointStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "Caid", true, &v.Caid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(4, "Ccdid", true, &v.Ccdid, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(5, "ReferenceCount", true, &v.ReferenceCount, spec.DecodeUint[uint8](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

@@ -519,6 +519,18 @@ func Bind[T any](id uint32, name string, mandatory bool, dst *T, d Decoder[T]) F
 	}}
 }
 
+// BindFabricIndex is the field spec of a fabric-scoped struct's FabricIndex
+// (field 254). The field is no part of a write (Core §7.13.6), so a struct
+// decodes without it, to index 0: no fabric, never one of the fabrics
+// (Core §7.5.2). dst is set to 0 before the struct is decoded, so an index it
+// held does not stay. A field that is there is an unsigned integer from
+// 1 to 254. Whoever takes the value sets the fabric it belongs to, or refuses
+// it: the device stamps a written entry with the accessing fabric.
+func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
+	*dst = 0
+	return Bind(specbase.FabricIndexFieldID, "FabricIndex", false, dst, DecodeUintIn[datatype.FabricIndex](8, 1, 254))
+}
+
 // DecodeFields decodes a structure node into fields: each context-tagged
 // member whose tag is a field id, members it does not know skipped, and a
 // mandatory field that is absent rejected. A field whose tag occurs twice
