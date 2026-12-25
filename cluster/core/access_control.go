@@ -788,7 +788,11 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string) (datatype.
 // Each entry meets the checks a controller's entry meets, but the number of
 // ACL entries per fabric is not held against the node. Every fabric's part is
 // checked before the first is stored, and a store that fails leaves every
-// fabric what it held. Such a write emits no event, and
+// fabric what it held, unless it refuses the former list of one too: that
+// fabric keeps the written list, and the error names it. An entry of a fabric
+// the store no longer lists is refused; a read has the Extension of such a
+// fabric until [AccessControl.MatterDropFabric] ran, so a list read in between
+// is refused when it is written back. A write by the node emits no event, and
 // [AccessControl.OnAttributeChange] reports it. A host that reads the list,
 // changes it and writes it back undoes what a controller, or the AddNOC of
 // a new fabric, wrote in between; to add an entry, [AccessControl.EnsureEntry]
@@ -1023,11 +1027,14 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 func stageACL(entries []store.ACLEntry, fabric datatype.FabricIndex) []store.ACLEntry {
 	// Per spec §9.10.5 every ACL entry is fabric-scoped — we must
 	// stamp the caller's fabric on every entry before persisting.
+	// The position has 16 bits: a request's list ends at
+	// accessControlEntriesPerFabricLimit, and the node's own, which has no
+	// limit, comes from its host's code and is far below.
 	out := make([]store.ACLEntry, 0, len(entries))
 	for i, e := range entries {
 		rec := e
 		rec.FabricIndex = fabric
-		rec.Position = uint16(i) //nolint:gosec // i bounded by accessControlEntriesPerFabricLimit; see #20
+		rec.Position = uint16(i) //nolint:gosec // see above: no list reaches 65536 entries for a fabric
 		out = append(out, rec)
 	}
 	return out

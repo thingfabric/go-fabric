@@ -396,8 +396,8 @@ func TestLocalListWriteStoreFails(t *testing.T) {
 				t.Errorf("second store refused: changed %v, err %v; want FAILURE", changed, err)
 			}
 			l.mustHold(t, "second store refused", a, b)
-			if told != 0 {
-				t.Errorf("%d reports of writes that changed nothing", told)
+			if told != 0 || l.srv.MatterDataVersion() != version {
+				t.Errorf("writes that changed nothing: %d reports, version %d (was %d)", told, l.srv.MatterDataVersion(), version)
 			}
 
 			st.writes = 0

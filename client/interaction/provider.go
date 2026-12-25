@@ -102,6 +102,8 @@ type Provider interface {
 	Limits() PeerLimits
 	// PeerAddress is the peer's address: of a PASE session one without a
 	// fabric, which every PASE session shares; false on an unsecured session.
+	// A report is matched to its subscription by this address and the
+	// subscription id ([Subscriptions]), so on PASE sessions by the id alone.
 	PeerAddress() (exchange.PeerAddress, bool)
 	// Session is the session the next exchange would take; nil for none.
 	Session() *exchange.Session

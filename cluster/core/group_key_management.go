@@ -810,8 +810,9 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // the list does not name loses its entries. The entries and their number
 // per fabric are held to what a controller's are. Every fabric's part is
 // checked before the first is stored, and a store that fails leaves every
-// fabric what it held. [GroupKeyManagement.OnAttributeChange] reports such a
-// write.
+// fabric what it held, unless it refuses the former list of one too: that
+// fabric keeps the written list, and the error names it.
+// [GroupKeyManagement.OnAttributeChange] reports a write by the node.
 //
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
@@ -898,8 +899,10 @@ func groupKeyMappings(fabric datatype.FabricIndex, list []gkmdef.GroupKeyMapStru
 // writeLocalMap is the node's own write of GroupKeyMap, the whole list of
 // every fabric. matter.js lets a local actor write
 // (packages/protocol/src/action/server/AccessControl.ts:359-361 at effbe2151,
-// authorizeWrite) and checks its list as a remote actor's, fabric by fabric
-// (GroupKeyManagementServer.ts:344-400, #validateGroupKeyMap).
+// authorizeWrite) and checks its list with the rules of a remote actor's but the
+// Groupcast refusal, which is for a remote actor alone
+// (GroupKeyManagementServer.ts:344-400, #validateGroupKeyMap; the refusal's
+// condition :346).
 func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.GroupKeyMapStruct) ([]datatype.AttributeID, error) {
 	const attr = "GroupKeyManagement.GroupKeyMap"
 	written, err := localEntries(attr, list, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex })
@@ -924,9 +927,9 @@ func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.Gr
 }
 
 // commitLocalMap is writeLocalMap's comparison and store under writeMu;
-// changed reports that a list it stored stands. The version moves for every
-// list stored, also one put back, which a read may have seen meanwhile, and
-// the group state of every fabric whose list was stored is loaded again.
+// changed reports that a list it stored stands; the version moves then alone
+// ([storeLocalChanges]). The group state of every fabric the write was to
+// change is loaded again, whatever became of its list.
 func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, byFabric map[datatype.FabricIndex][]store.GroupKeyMapping) (changed bool, err error) {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
@@ -943,15 +946,15 @@ func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, by
 	if err != nil {
 		return false, err
 	}
-	standing, stored, err := storeLocalChanges(ctx, attr, changes, g.store.ReplaceGroupKeyMappings)
+	standing, err := storeLocalChanges(ctx, attr, changes, g.store.ReplaceGroupKeyMappings)
 	for _, c := range standing {
 		g.setMapHeld(c.fabric, len(c.next) > 0)
 	}
-	if stored {
+	if len(standing) > 0 {
 		g.dataVersion.Bump()
-		for _, c := range changes {
-			g.syncGroups(context.WithoutCancel(ctx), c.fabric)
-		}
+	}
+	for _, c := range changes {
+		g.syncGroups(context.WithoutCancel(ctx), c.fabric)
 	}
 	return len(standing) > 0, err
 }

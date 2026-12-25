@@ -5182,6 +5182,9 @@ non-DER critical flag is `CertificateUnparseable` here. The commissioner's
 DAC key after a policy accepted a failed attestation is read by
 `crypto/x509` too (`controller/commissioner/flow.go` `dacKeyOf`), the
 `acceptProfileViolation` read of `ControllerCommissioningFlow.ts` (#431).
+The same holds for the signer of a revocation list that a PAA or a PAI
+delegated (`controller/dcl/revocation.go` `anchorCRLSigner`): one that
+`crypto/x509` refuses is no signer here, and its list is ignored.
 
 `crypto/x509` also decides what a DN value is before the vendor and
 product id are read from it: matter.js reads an attribute's value
@@ -9926,7 +9929,7 @@ matter.js validates the Acl attribute only for a write by a remote actor: `#vali
 
 ### BD-Matter-ACL-LocalWriteValidates — a list the node writes is checked entry by entry, and stored for all fabrics or none
 
-matter.js lets a local actor write a fabric-scoped list as the list of all fabrics (`authorizeWrite`, `packages/protocol/src/action/server/AccessControl.ts:359-361` at `effbe2151`). Of Acl it checks only that no entry has an AuxiliaryType (`#validateAccessControlListChanges`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:149-156`), of Extension nothing (`#validateAccessControlExtensionChanges`, `:343-346`), of GroupKeyMap the same as for a peer (`#validateGroupKeyMap`, `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:344-400`). Here a write of the three with `contract.InternalSubject` is the list of all fabrics too, with these differences:
+matter.js lets a local actor write a fabric-scoped list as the list of all fabrics (`authorizeWrite`, `packages/protocol/src/action/server/AccessControl.ts:359-361` at `effbe2151`). Of Acl its server checks only that no entry has an AuxiliaryType (`#validateAccessControlListChanges`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:149-156`), of Extension its server checks nothing (`#validateAccessControlExtensionChanges`, `:343-346`), of GroupKeyMap what it checks for a peer except the Groupcast refusal (`#validateGroupKeyMap`, `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:344-400`, the refusal's condition `:346`). Whether the constraints of the model bind a local write there was not read (unverified). Here a write of the three with `contract.InternalSubject` is the list of all fabrics too, with these differences:
 
 - Every entry of Acl and Extension meets the rules a controller's entry meets (BD-Matter-ACL-EnsureEntryValidates has the reason). A fabric has one Extension entry at most, also for the node, because the store keeps one per fabric. The number of Acl entries per fabric is not held against the node, as in matter.js.
 - An entry without a valid FabricIndex is refused with CONSTRAINT_ERROR and one of a fabric the store does not list with UNSUPPORTED_ACCESS: nobody could read or remove it.
