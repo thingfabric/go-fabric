@@ -115,9 +115,10 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 // sessionDiagnosticsOf is session id in the node's session diagnostics, zero
 // for none.
 func sessionDiagnosticsOf(n *Node, id datatype.SessionID) SessionInfo {
-	for _, s := range n.SessionDiagnostics().Sessions {
-		if s.ID == id {
-			return s
+	sessions := n.SessionDiagnostics().Sessions
+	for i := range sessions {
+		if sessions[i].ID == id {
+			return sessions[i]
 		}
 	}
 	return SessionInfo{}

@@ -16,7 +16,6 @@ import (
 	"net"
 	"testing"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -123,23 +122,4 @@ func TestParityMdnsServer_OperationalSIIFloor500ms(t *testing.T) {
 	if sii == "5000" {
 		t.Errorf("operational SII=5000ms, want the 500 ms default")
 	}
-}
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
-// buildMdnsParityTestService builds a minimal operational service record for
-// parity tests. seed differentiates concurrent test instances.
-func buildMdnsParityTestService(t *testing.T, seed byte) mdns.Service {
-	t.Helper()
-	var cfabric [8]byte
-	cfabric[0] = seed
-	return mdns.BuildOperationalService(mdns.OperationalServiceConfig{
-		CompressedFabricID:    cfabric,
-		NodeID:                datatype.NodeID(uint64(seed)*0x1000 + 1),
-		Port:                  5540,
-		HostName:              "testbridge",
-		Addresses:             []net.IP{net.ParseIP("192.0.2.1")},
-		SessionIdleInterval:   5000,
-		SessionActiveInterval: 300,
-	})
 }

@@ -193,7 +193,7 @@ func (s *ModeState) remainingLocked(now time.Duration) time.Duration {
 // enterActiveLocked enters active mode for at least max(ActiveModeDuration,
 // forAtLeast) from now; the caller reports OnActiveEntered after unlocking
 // (IcdMode.ts:128-133, #enterActive).
-func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Duration) {
+func (s *ModeState) enterActiveLocked(forAtLeast, now time.Duration) {
 	s.mode = ModeActive
 	s.activeUntil = -1 // so that the call below starts from now
 	s.scheduleActiveForLocked(max(s.opts.ActiveModeDuration, forAtLeast), now)
@@ -202,7 +202,7 @@ func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Duratio
 // scheduleActiveForLocked sets activeUntil and its timer; a call that would
 // bring the end forward changes nothing (IcdMode.ts:136-146,
 // #scheduleActiveFor).
-func (s *ModeState) scheduleActiveForLocked(fromNow time.Duration, now time.Duration) {
+func (s *ModeState) scheduleActiveForLocked(fromNow, now time.Duration) {
 	candidate := now + fromNow
 	if candidate <= s.activeUntil {
 		return

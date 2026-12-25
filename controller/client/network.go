@@ -711,7 +711,7 @@ func (n *Node) observeCheckInMissed(run context.Context) (stop func()) {
 	}
 	return n.icd.OnCheckInMissed(func(context.Context) {
 		added := n.sessionsAdded.Load()
-		go n.checkInMissed(run, added) //nolint:contextcheck // connection state is derived: its observers get the node's values
+		go n.checkInMissed(run, added)
 	})
 }
 
@@ -723,7 +723,7 @@ func (n *Node) checkInMissed(run context.Context, added uint64) {
 		n.likelyOffline = true
 	}
 	n.mu.Unlock()
-	n.recompute()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not the run's ctx
 }
 
 // hasAnyAddress reports whether the peer has anything to try: a session,
