@@ -1299,6 +1299,11 @@
       "steps": 11,
       "stepsSkipped": 10
     },
+    "I/2.4": {
+      "tests": 1,
+      "steps": 24,
+      "stepsSkipped": 0
+    },
     "ICDB/1.1": {
       "tests": 1,
       "steps": 6,

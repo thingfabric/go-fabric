@@ -334,7 +334,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | FAN | 13 | 10 | 0 | 0 | 0 | 3 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| I | 5 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| I | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LVL | 10 | 9 | 0 | 0 | 0 | 1 | 0 | 0 |
 | LWM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WASHERCTRL | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -402,7 +402,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **924** | **685** | **0** | **0** | **0** | **133** | **105** | **0** |
+| **all** | **924** | **686** | **0** | **0** | **0** | **133** | **105** | **0** |
 
 ### Cases not run
 

@@ -3917,7 +3917,7 @@ docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
 docs/adr/README.md	afccee27e88a	0
 docs/architecture.md	7faf070a2eca	0
-docs/certifiability.md	8e6197daa742	0
+docs/certifiability.md	bebee4bb4a9f	0
 docs/chip-datamodel-crosscheck.md	644e7b9c82a7	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
 docs/getting-started/controller.md	0ffb12c82b28	0
@@ -4708,7 +4708,7 @@ internal/chiptool/suite_test.go	6a6b567c47a9	0
 internal/chiptool/surface_families_test.go	2dc93613a7f4	0
 internal/chiptool/testdata/blecases_driver.py	30308bd6f15e	0
 internal/chiptool/testdata/blewifi_driver.py	dd91049cab9e	0
-internal/chiptool/testdata/chip-cases.golden.json	4dbec35ab5dd	0
+internal/chiptool/testdata/chip-cases.golden.json	3216f904a169	0
 internal/chiptool/testdata/chip-prefixes.json	241e4a5c630a	0
 internal/chiptool/testdata/gen_pics.py	f29436476a86	0
 internal/chiptool/testdata/matterjs-cert-cases.json	f3bf4e3be163	0
