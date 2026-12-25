@@ -123,7 +123,8 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 // reports no change of its own).
 // matter.js converts the closed session at that moment too, after its
 // subscriptions left it (#convertToExposedSession, SessionsBehavior.ts:73;
-// closeSubscriptions(), NodeSession.ts:490-506 at effbe2151).
+// closeSubscriptions(), NodeSession.ts:498, before the session leaves the
+// manager's set, NodeSession.ts:503, at effbe2151).
 func (e *sessionEvents) recounted(info SessionInfo) SessionInfo {
 	if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
 		ids := n.subscriptionIDs()[info.ID]

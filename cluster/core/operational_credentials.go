@@ -595,7 +595,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	}
 	if cfg.SupportedFabrics == 0 {
 		// Mirrors matter.js packages/node/src/behaviors/
-		// operational-credentials/OperationalCredentialsServer.ts:88 —
+		// operational-credentials/OperationalCredentialsServer.ts:88-89 —
 		// when no SupportedFabrics is configured, advertise the spec
 		// maximum (254): one
 		// ecosystem can take more than one fabric (Apple and Samsung

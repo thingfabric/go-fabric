@@ -63,7 +63,9 @@ type Config struct {
 	Attributes []datatype.AttributeID
 	// Events lists the optional events the server emits beyond the
 	// selection's mandatory ones: SensorFault without
-	// FAULTEV ("FAULTEV, O").
+	// FAULTEV ("FAULTEV, O"). An event the cluster does not have, or one the
+	// features do not allow (AlarmsStateChanged without VIS and AUD), is
+	// [ErrInvalidConfig], where Attributes ignores an id it cannot serve.
 	Events []datatype.EventID
 	// SupportedSensitivityLevels is fixed (SENSLVL); clamped into
 	// [MinSupportedSensitivityLevels, MaxSupportedSensitivityLevels] as

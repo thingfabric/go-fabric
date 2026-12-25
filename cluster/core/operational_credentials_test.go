@@ -104,10 +104,21 @@ func TestOpcreds_NewOperationalCredentials_NilStore(t *testing.T) {
 	}
 }
 
+// TestOpcreds_SupportedFabricsConstraint: the model's constraint of
+// SupportedFabrics has both bounds, which NewOperationalCredentials and
+// node.Config.Validate read without asking whether they are there.
+func TestOpcreds_SupportedFabricsConstraint(t *testing.T) {
+	t.Parallel()
+	c := opcredsdef.Definition.Attribute(opcredsdef.AttrSupportedFabrics).Constraint
+	if c.Min == nil || c.Max == nil || c.Min.Int != 5 || c.Max.Int != 254 {
+		t.Errorf("constraint %q with bounds %+v, %+v; want 5 to 254", c.Text, c.Min, c.Max)
+	}
+}
+
 func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 	t.Parallel()
 	// cfg.SupportedFabrics == 0 (unset) → matter.js default 254
-	// (OperationalCredentialsServer.ts:88). Configured values
+	// (OperationalCredentialsServer.ts:88-89). Configured values
 	// pass through unchanged — see TestOpcreds_SupportedFabricsRespectsConfig.
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false)})
 	if err != nil {
