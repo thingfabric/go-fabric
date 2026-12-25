@@ -104,12 +104,14 @@ func localChanges[E any](attr string, parts []localPart[E], held func(datatype.F
 // whose list could not be put back either keeps the new one: it is in standing
 // and named by the error. Without an error every change stands.
 //
-// The three lists have one rule: the version moves when stored is true, the
-// report follows standing. stored reports that a list was stored, be it put
-// back since: a read that takes no lock of the server may have met it, and a
-// peer that has it asks for changes by the version it read with it
+// The three lists have one rule: when stored is true, the version moves and the
+// attribute is reported. stored reports that a list was stored, be it put back
+// since: a read of Acl or GroupKeyMap takes no lock of the server and may have
+// met it. A peer that has it asks for changes by the version it read with it
 // (DataVersionFilter), so that version must not be the one the former lists
-// are served under.
+// are served under, and a subscription primed with it needs a report of the
+// former lists. Reads of Extension serve memory, which holds what is in
+// standing and never a list that was put back.
 //
 // The lists are put back also when ctx has ended, which may be why the store
 // refused.

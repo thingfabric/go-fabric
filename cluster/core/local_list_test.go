@@ -355,8 +355,9 @@ func TestLocalListWritePastTheFabricsLimit(t *testing.T) {
 
 // TestLocalListWriteStoreFails: when the store refuses the second fabric's
 // list, the first fabric gets back what it held, also when the context ended;
-// one the store does not take back keeps the written list, and is reported. The
-// version moves whenever a list was stored, also one that was put back.
+// one the store does not take back keeps the written list. Whenever a list was
+// stored, also one that was put back, the version moves and the attribute is
+// reported: a subscription may have been primed with it.
 func TestLocalListWriteStoreFails(t *testing.T) {
 	t.Parallel()
 	refusal := errors.New("the store refuses")
@@ -380,8 +381,8 @@ func TestLocalListWriteStoreFails(t *testing.T) {
 				t.Errorf("first store refused: changed %v, err %v; want FAILURE", changed, err)
 			}
 			l.mustHold(t, "first store refused", a, b)
-			if l.srv.MatterDataVersion() != version {
-				t.Error("the version moved though nothing was stored")
+			if told != 0 || l.srv.MatterDataVersion() != version {
+				t.Errorf("nothing was stored: %d reports, version %d (was %d)", told, l.srv.MatterDataVersion(), version)
 			}
 
 			ctx, cancel := context.WithCancel(byNode())
@@ -397,14 +398,11 @@ func TestLocalListWriteStoreFails(t *testing.T) {
 				t.Errorf("second store refused: changed %v, err %v; want FAILURE", changed, err)
 			}
 			l.mustHold(t, "second store refused", a, b)
-			if told != 0 {
-				t.Errorf("%d reports of writes that changed nothing", told)
-			}
-			if l.srv.MatterDataVersion() == version {
-				t.Error("the version stayed though the first fabric's list was stored and put back")
+			if told != 1 || l.srv.MatterDataVersion() == version {
+				t.Errorf("the first fabric's list was stored and put back: %d reports, version %d (was %d); want one and another", told, l.srv.MatterDataVersion(), version)
 			}
 
-			st.writes = 0
+			st.writes, told = 0, 0
 			st.refuse = func(n int, _ datatype.FabricIndex) error {
 				if n > 1 {
 					return refusal

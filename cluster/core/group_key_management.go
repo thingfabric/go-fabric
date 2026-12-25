@@ -918,21 +918,21 @@ func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.Gr
 		}
 		byFabric[fabric] = groupKeyMappings(fabric, written[fabric])
 	}
-	changed, err := g.commitLocalMap(ctx, attr, byFabric)
-	if changed {
+	stored, err := g.commitLocalMap(ctx, attr, byFabric)
+	if stored {
 		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), groupKeyMgmtAttrGroupKeyMap)
 	}
-	if err != nil || !changed {
+	if err != nil || !stored {
 		return nil, err
 	}
 	return []datatype.AttributeID{groupKeyMgmtAttrGroupKeyMap}, nil
 }
 
 // commitLocalMap is writeLocalMap's comparison and store under writeMu;
-// changed reports that a list it stored stands; the version moves whenever one
-// was stored ([storeLocalChanges]). The group state of every fabric the write was to
+// stored reports that it stored a list, which moves the version and is
+// reported ([storeLocalChanges]). The group state of every fabric the write was to
 // change is loaded again, whatever became of its list.
-func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, byFabric map[datatype.FabricIndex][]store.GroupKeyMapping) (changed bool, err error) {
+func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, byFabric map[datatype.FabricIndex][]store.GroupKeyMapping) (stored bool, err error) {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
 	parts, err := localParts(ctx, g.store, attr, byFabric)
@@ -958,7 +958,7 @@ func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, by
 	for _, c := range changes {
 		g.syncGroups(context.WithoutCancel(ctx), c.fabric)
 	}
-	return len(standing) > 0, err
+	return stored, err
 }
 
 // sameGroupKeyMap reports whether the written list is the held one entry
