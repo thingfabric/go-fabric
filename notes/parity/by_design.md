@@ -900,6 +900,22 @@ AES-CMAC. Those cases are `left` rows of the test register, and
 speaks uses AES-CCM-128 with these parameters (Core § 3.6) and none uses
 CMAC, so a configurable mode would add attack surface without a caller.
 
+### BD-Matter-MessageCodec-EncoderRefusesDiscardedDestination — the encoder refuses a destination every receiver discards
+
+matter.js's `encodePacketHeader` checks the group rule alone
+(`packages/protocol/src/codec/MessageCodec.ts:492-499` at `effbe2151`). Its flags
+follow from the ids present (`:501-505`), and both destination fields are
+written when both are there (`:513-514`): a unicast header with both ids would go
+out with the reserved DSIZ 0b11 (Core §4.4.1.2), one with a group id as a unicast
+message to a group. Its decoder refuses both (`:220-223`, `:233-235`), and so does
+connectedhomeip's (`src/transport/raw/MessageHeader.cpp:197-201`, `:212-217` at
+`043d5633`). `Header.MarshalPacket` (`transport/message/packet.go`) refuses them
+with `ErrReservedDestSize` and `ErrUnicastGroupDestination`. Whether a caller in
+matter.js builds such a header was not established (unverified).
+
+By design: only a sender's own mistake gets there, and it surfaces at the sender
+instead of as a packet nobody reads.
+
 ### BD-Matter-MessageCodec-PrivacyWithExtensions — a header with the privacy flag and message extensions is decoded (caught up at the db021da0 lift)
 
 Until the pin lift of 2026-11-06 an *Ahead of matter.js* row: matter.js at
@@ -1299,6 +1315,7 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | D-9 | The matter.js model at `db021da0` (Matter 1.6.1) has no cluster 0x0024 (Schedules): none of the 135 clusters of `parity/schema.json` carries the id | The wire stub that stood for it (`SchedulesServer` in cluster/wire's schedules.go) was never mounted and was removed in issue 682; nothing in this module serves the cluster. Until 2026-11-13 this cell cited `internal/model/custom/climate/matter.go:190-199` as if it were this module's: that is the reference host's (OpenCCU-Loom's) climate projection, which does not mount the server either | Schedules Cluster ist pre-publication/draft/dropped. Apple Home's HAP service mapper rejectet Endpoint-Clusters, die nicht in matter.js stehen, mit `HAPErrorDomain Code=24`. Code bleibt für spätere Re-Aktivierung erhalten. |
 | chip-tool C6 / F3 Voll-Wildcard | matter.js / chip-tool akzeptiert `(cluster=0xFFFFFFFF, attr=0xFFFFFFFF, ep=0xFFFF)` | `bridge/subscribe.go` + `endpoint/dispatcher.go` emittieren ~3000 Reports problemlos | chip-tool exit=1 bei Voll-Wildcard ohne Bridge-side-Fehler. Vermutet UDP-fragment- oder chip-tool-internes Buffer-Limit gegen unsere Bridge-Größe. Workaround: Cluster-spezifische Wildcards (`(cluster=0x001D, attr=*, ep=*)` oder `(cluster=*, attr=*, ep=0)`) — die laufen sauber. Kein Bridge-Fix möglich; Drift ist commissioner-side. |
 | BD-matterjs-server-Camera-CodecsNamedOnce | matterjs-server `packages/ws-controller/src/camera/CameraStreamManager.ts:2049-2050` at `0bd06f22` — one codec for every rate-distortion point | `controller/camera/manager_session.go` `resolveVideo` — each codec once | Entry of the same name: the refusal of a session start lists the camera's codecs without repeats, as the video search does on both sides. |
+| BD-matterjs-server-Camera-CodecDecimalBound | matterjs-server `packages/ws-controller/src/camera/wireNames.ts:72` at `0bd06f22` — any run of digits is a codec number | `controller/camera/wire_names.go` `byNameOrDecimal` — a decimal up to 255 | Entry of the same name: the codecs are enum8. |
 | BD-matterjs-server-Camera-SDPLinesByRFC8866 | matterjs-server `packages/ws-controller/src/camera/sdpConstraints.ts:363-364` at `0bd06f22` — a direction is matched by its first letters | `controller/camera/sdp_reader.go` — the lines of an SDP text by RFC 8866 | Entry of the same name: only malformed lines are read otherwise, and none of them opens a stream or sends audio. |
 | L3-PFAD-7 | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` — `Fabrics`/`NOCs` attributes backed by in-memory fabric state | `cluster/core/operational_credentials.go` — live-reads from SQLite store on every attribute access | Avoids stale-read races when a second commissioner modifies the fabric list concurrently. Functionally equivalent: the spec requires the attribute to reflect the current fabric list; reading from the authoritative store (not a cache) guarantees freshness without an explicit invalidation mechanism. |
 | L4-PFAD-1 | `packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts:93-126` at `db91886c` — the commissionable device type is inferred when the application sets none: the first device type of a simple-class endpoint below RootNode, BridgedNode or Aggregator; sent as `DT` and `_T<id>` (`CommissionableMdnsAdvertisement.ts:48`, `:87`) | `mdns/service.go` sends the `DeviceTypeID` it is given (`:791`, `:847`); `node` infers it as matter.js while the host sets none (`node/commissionable_device_type.go:40-66`) | No divergence. Until then this row read "hardcoded to `0x000E` (Aggregator)", which the code never did: the default was RootNode. What is left is `BD-Matter-CommissionableDeviceType-RootNodeWithoutApplicationEndpoint`. |
@@ -4690,6 +4707,20 @@ which this entry recorded until 2026-12-22, are as matter.js at `effbe2151`.
 
 By design: the module changes when matter.js does.
 
+### BD-Matter-DCL-RevocationCacheHour — a CRL lookup unused for an hour is made again, where matter.js can serve it for up to two
+
+matter.js expires the revocation cache on a periodic timer whose period is the
+expiration, one hour (`DclCertificateService.ts:362-367`,
+`packages/general/src/util/Cache.ts:36-40`, `:153-156` at `effbe2151`), and `get`
+serves and renews a cached lookup of any age (`:207-211`): a lookup lives one to
+two hours past its last use. `revocationCache.get`
+(`controller/dcl/revocation.go`) drops every lookup unused for the hour before it
+answers. The cost is at most one more fetch per authority.
+
+By design: the read decides, no timer runs, and a lookup is never older than
+matter.js's. Pinned by `controller/dcl:TestRevocationPAISignedCRL` and
+`TestRevocationCacheExpiresUnaskedAuthorities`.
+
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
 `DclCertificateService.ts:1964-1989` (at `db91886c`) parses a CRL's `nextUpdate` and never
@@ -5304,7 +5335,7 @@ By design. A JavaScript shift artefact, not a protocol rule.
 
 `peer.ConnectOptions.ConnectionTimeout`: 0 is the default, a negative
 value is forever. matter.js maps `Infinity` to no timeout and anything at
-or below 0 to `Instant` (`peer/Peer.ts:466-475`); the one case that
+or below 0 to `Instant` (`packages/protocol/src/peer/Peer.ts:457-466` at `effbe2151`); the one case that
 asserts an instant timeout is `missing`.
 
 By design. Go's zero value is the unset marker; an instant timeout is a
@@ -6797,7 +6828,12 @@ at `6170af84` (`ReadAttribute` :59, the unconfigured nulls :65-92,
 `RoutingRole` :104-145, the tables :184-293, the counts :325-571, the dataset
 attributes :577-689), with the record translated as matter.js's
 `thread-br-client` `translation.ts` does. ThreadVersion comes from the record,
-else from the configuration; BorderRouterName is the host's.
+else from the configuration; BorderRouterName is the host's. A child's role comes
+from its record's Mode: not rx-on-when-idle is SleepyEndDevice, not a full Thread
+device EndDevice, otherwise Reed. connectedhomeip asks its own stack whether it is
+router-eligible (`DirectThreadNetworkDiagnosticsProvider.cpp:129-137` at
+`043d5633`); the record has no such field, so a full Thread device attached as a
+child counts as router-eligible, and so does a child whose record has no Mode.
 
 ### BD-Thread-NetComm-ThreadVariant — the Thread variant of NetworkCommissioning follows connectedhomeip; the kit does not mount it
 
@@ -8118,6 +8154,22 @@ device). Mirrored: matter.js decides the wire shape (order of authority
 `controller/ble:TestNobleBleChannelAttMtuSettle` (an ATT_MTU of 247 offers
 244, `channel_parity_matterjs_test.go:131`). Retire when matter.js's
 central sends the ATT_MTU.
+
+### BD-chip-Read-ListIndexWithoutAttribute — a read path with a ListIndex and no attribute is the wildcard, where chip refuses the request
+
+Core §10.6.2.4 has no form for a path with a ListIndex and without an attribute,
+and names no status for one. matter.js reads no ListIndex on a read
+(`packages/protocol/src/action/server/AttributeReadResponse.ts` at `effbe2151`
+has none) and takes a path without endpoint, cluster or attribute as a
+wildcard (`:88-92`); this module does the same (`im/read.go`).
+connectedhomeip is stricter: its path parser answers INVALID_ACTION for a
+ListIndex beside a wildcard attribute
+(`src/app/MessageDef/AttributePathIB.cpp:263-268` at `043d5633`), which fails the
+whole read (`src/app/ReadHandler.cpp:523`).
+
+By design: matter.js models the input, no certification case for it was found
+(the YAML suites were searched by name, not read: unverified), and no conforming
+controller sends it. Upstream finding [UC-19](../upstream/README.md).
 
 ### BD-Matter-Read-RepeatedPathsDropped — a repeated AttributePathIB of a Read or Subscribe is read once
 
@@ -10630,6 +10682,16 @@ The camera provider boundary counts a Matter string field's bound in UTF-8 bytes
 ### BD-matterjs-server-Camera-CodecsNamedOnce — the refusal of a session start names each codec of the camera once
 
 A session start without a common video codec is refused with an `IncompatibleError` whose `Device` holds each of the camera's codecs once, in the order of the camera's rate-distortion points (`controller/camera/manager_session.go` `resolveVideo`, `controller/camera/state.go` `codecs`). On this path matterjs-server hands its codec choice one entry for every point, so a codec with several points is repeated in the error's `device` (`packages/ws-controller/src/camera/CameraStreamManager.ts:2049-2050` at `0bd06f22`); its video search, for the same field, leaves the repeats out (`packages/ws-controller/src/camera/CameraStreamManager.ts:1109-1112` at `0bd06f22`). The codec chosen is the same. Reason: the field lists what the camera can do, and every other refusal lists it without repeats. Pinned by `controller/camera:TestStartNamesEachCodecOnce`. Row in *Production deviations*.
+
+### BD-matterjs-server-Camera-CodecDecimalBound — a decimal codec name above 255 is refused
+
+matterjs-server's `imageCodecByName` turns any run of digits into a number
+(`packages/ws-controller/src/camera/wireNames.ts:72` at `0bd06f22`), so "256" is a
+codec there. `controller/camera.ImageCodecByName` refuses it, as the video and
+audio readers do (`byNameOrDecimal`, `controller/camera/wire_names.go`). Reason: the
+codec enumerations are enum8, so no camera can be asked for such a value. Pinned by
+the wire name cases of `controller/camera/wire_names_parity_matterjsserver_test.go`.
+Row in *Production deviations*.
 
 ### BD-matterjs-server-Camera-SDPLinesByRFC8866 — an offer's malformed lines are read by RFC 8866
 

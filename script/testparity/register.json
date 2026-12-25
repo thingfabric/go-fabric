@@ -1626,7 +1626,7 @@
         {
           "it": "recovers a following top-level term after partial optionality",
           "class": "js-runtime-only",
-          "reason": "error recovery of matter.js's model parser for its validation report; the module's conformance parser (internal/chipdm, reading chip's XML) refuses the text"
+          "reason": "error recovery of matter.js's model parser for its validation report; the module's conformance parser (internal/chipdm, which reads the snapshot's conformance text) refuses the text"
         },
         {
           "it": "is obsolete but not disallowed",

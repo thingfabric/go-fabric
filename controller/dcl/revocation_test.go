@@ -84,8 +84,8 @@ func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" +
 // TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is not
 // delegated) revokes the DAC serial it lists, under the PAI's name; another
 // serial or issuer name is not revoked. The lookup is cached and lives an hour
-// past its last use; matter.js's cache takes the same hour (Hours(1),
-// DclCertificateService.ts:362-367 at effbe2151).
+// past its last use, where matter.js's lives up to two
+// (BD-Matter-DCL-RevocationCacheHour).
 func TestRevocationPAISignedCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)

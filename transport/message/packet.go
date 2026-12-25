@@ -34,9 +34,9 @@ var (
 //     destination group id and the source node id and no destination node
 //     id (:492-499, [ErrGroupHeader]);
 //   - a unicast header naming a destination group id is refused
-//     ([ErrUnicastGroupDestination]): matter.js cannot build one, and its
-//     decoder (MessageCodec.ts:233-235 at effbe2151) and chip's
-//     (MessageHeader.cpp:212-217 at 043d5633) discard it;
+//     ([ErrUnicastGroupDestination]). matter.js's encodePacketHeader does
+//     not check this (MessageCodec.ts:492-515); its decoder (:233-235) and
+//     chip's (MessageHeader.cpp:212-217 at 043d5633) discard such a header;
 //   - MessageCodec.ts:500-515 — the fields go out in the fixed order of the Message
 //     Header (Core §4.4.1), the destination last.
 //
@@ -44,10 +44,12 @@ var (
 // with it for a header built in memory, and every sender goes through
 // MarshalPacket.
 func (h Header) MarshalPacket() ([]byte, error) {
-	// The reserved DSIZ 0b11 has no destination field and every receiver
-	// discards it ([UnmarshalHeader]; matter.js MessageCodec.ts:220-223
-	// at effbe2151, chip MessageHeader.cpp:197-200); matter.js cannot
-	// build one, its flags follow from the fields present.
+	// The reserved DSIZ 0b11 is refused: every receiver discards it
+	// ([UnmarshalHeader]; matter.js MessageCodec.ts:220-223 at effbe2151,
+	// chip MessageHeader.cpp:197-201 at 043d5633). matter.js's encoder would
+	// write it: it sets both flags and writes both fields of a header that
+	// carries both ids (MessageCodec.ts:501-505, :513-514).
+	// BD-Matter-MessageCodec-EncoderRefusesDiscardedDestination.
 	if h.DestSize > DestGroup {
 		return nil, fmt.Errorf("%w: 0b%02b", ErrReservedDestSize, h.DestSize)
 	}
