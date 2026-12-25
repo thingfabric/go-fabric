@@ -90,6 +90,36 @@ func TestSustainedForgetsASubscriptionClosedAtOnce(t *testing.T) {
 	})
 }
 
+// TestSustainedLossIsToldBeforeAMissedCheckIn: while a subscription holds a
+// registered peer's wakefulness no Check-In is missed, so one that was due
+// meanwhile is missed when the loss releases the hold. Whoever is told then
+// finds the subscription lost, and the host has been told so: with the
+// subscription still active the peer would count as connected.
+func TestSustainedLossIsToldBeforeAMissedCheckIn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newICDRig(t, nil)
+		w := litWakefulness(r.fake)
+		type seen struct{ active, told bool }
+		var got []seen
+		w.OnCheckInMissed(func() { got = append(got, seen{r.sub.Active(), r.dips()}) })
+		r.start(fixed(w), nil)
+		w.NoteActive()
+		r.wantActive(true)
+		r.advance(2 * time.Hour) // the Check-In is due, the hold keeps it from being missed
+		if len(got) != 0 {
+			t.Fatalf("%d Check-Ins missed under the subscription's hold, want none", len(got))
+		}
+		r.resetEmissions()
+		r.lose()
+		settle()
+		if want := []seen{{active: false, told: true}}; !slices.Equal(got, want) {
+			t.Errorf("at the missed Check-In %+v, want %+v", got, want)
+		}
+		r.wantActive(false)
+	})
+}
+
 // TestSustainedAttemptRequests: what each attempt asks. The first goes out as
 // asked. RefreshRequest rewrites every later one: a retry's from the attempt
 // before it, the one after a loss from the request as asked. A network the

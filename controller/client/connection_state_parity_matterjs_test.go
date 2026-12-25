@@ -28,6 +28,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -247,7 +248,11 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 			p.settleAutoRegistration(t)
 			p.advance(t, time.Minute) // the peer is asleep
 			mark, missed, unresponsive := log.mark(), &counter{}, &counter{}
-			p.icd().OnCheckInMissed(missed.inc)
+			var activeAtMiss atomic.Bool
+			p.icd().OnCheckInMissed(func(ctx context.Context) {
+				activeAtMiss.Store(p.node.SubscriptionActive())
+				missed.inc(ctx)
+			})
 			addr, _ := p.node.PeerAddress()
 			peer := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(addr)
 			peer.OnEstablishmentUnresponsive(func() { unresponsive.inc(context.Background()) })
@@ -267,7 +272,16 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 			if missed.get() != 1 || unresponsive.get() != 0 {
 				t.Fatalf("%d missed, %d unresponsive establishments; want one and none", missed.get(), unresponsive.get())
 			}
-			if got, held := log.since(mark), len(peer.Sessions()) > 0; got[len(got)-1] != client.WaitingForDeviceDiscovery || held == lost ||
+			// A miss that finds the subscription active would leave the node
+			// Connected.
+			if activeAtMiss.Load() {
+				t.Error("the subscription was active when its Check-In was missed")
+			}
+			p.eventually(t, "the WaitingForDeviceDiscovery transition in the log", func() bool {
+				got := log.since(mark)
+				return len(got) > 0 && got[len(got)-1] == client.WaitingForDeviceDiscovery
+			})
+			if got, held := log.since(mark), len(peer.Sessions()) > 0; len(got) == 0 || got[len(got)-1] != client.WaitingForDeviceDiscovery || held == lost ||
 				lost && !slices.Equal(got, []client.ConnectionState{client.Reconnecting, client.WaitingForDeviceDiscovery}) {
 				t.Errorf("transitions %v with a session: %v; want WaitingForDeviceDiscovery last, after Reconnecting when the session was lost", got, held)
 			}

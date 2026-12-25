@@ -306,6 +306,7 @@ func (r *sustainRun) run(ctx context.Context) {
 			inner.Close()
 		}
 		r.sub.setActive(false)
+		r.endHold()
 		close(r.st.finished)
 	}()
 	for state := sustainPhase(r.starting); ctx.Err() == nil; {
@@ -431,11 +432,19 @@ func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
 		}
 		inner := r.forget()
 		if modeChanged {
+			r.endHold()
 			inner.Close()
 			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_recreating", r.nodeID(), slog.String("reason", "ICD operating mode change"))
 			return r.recreating
 		}
+		// The subscription is inactive before its hold on the wakefulness ends,
+		// so a Check-In found overdue then leaves the peer waiting for its
+		// discovery. matter.js ends in the same state without fixing the order
+		// (SustainedSubscription.ts:287-293 at effbe2151, #run; IcdClient.ts:800-814):
+		// by a count of its promise hops, not by a run, it reports the
+		// subscription not live first.
 		r.sub.setActive(false)
+		r.endHold()
 		r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", r.nodeID())
 		if !lasted && !requiresAwait(r.sub.wakefulness()) {
 			r.pause(ctx, r.losses, slog.String("reason", "subscription lost early"))
@@ -509,18 +518,24 @@ func (r *sustainRun) subscribe(ctx context.Context, req SubscribeRequest) (close
 }
 
 // forget takes the underlying subscription out of the sustained one, with its
-// id and its hold on the peer's wakefulness, and returns it. That happens in
-// the run's next step, not in the Closed callback of the underlying one: a
-// goroutine that polls ID, MaxInterval or Active may see it for that long, and
-// until ActiveChanged returns when that is running.
+// id, and returns it. That happens in the run's next step, not in the Closed
+// callback of the underlying one: a goroutine that polls ID, MaxInterval or
+// Active may see it for that long, and until ActiveChanged returns when that
+// is running.
 func (r *sustainRun) forget() *Subscription {
 	inner := r.st.current()
 	r.record(nil, NoSubscription)
+	return inner
+}
+
+// endHold ends the subscription's hold on the peer's wakefulness. A Check-In
+// that was due under it is missed now, and whoever is told judges the peer by
+// the subscription: a lost one is set inactive before.
+func (r *sustainRun) endHold() {
 	if r.releaseHold != nil {
 		r.releaseHold()
 		r.releaseHold = nil
 	}
-	return inner
 }
 
 func (r *sustainRun) record(inner *Subscription, id uint32) {
