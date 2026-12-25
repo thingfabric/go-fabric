@@ -39,7 +39,7 @@ func (refusingCT) ReportColorTemperatureNow()                                 {}
 // host has applied the level by then and keeps it; matter.js's error in
 // the pre-commit rolls the level back with the transaction
 // (handleError and errorRollback in #createPreCommitExecutor,
-// Tx.ts:620-717).
+// Tx.ts:620-717); BD-Matter-LevelControl-CouplingRefusalKeepsLevel.
 func TestCouplingErrorsReachTheCommand(t *testing.T) {
 	t.Run("the switch off at the minimum", func(t *testing.T) {
 		o := refusingOnOff{&notifyingOnOff{on: true}}

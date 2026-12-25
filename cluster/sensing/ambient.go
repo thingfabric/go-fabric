@@ -88,9 +88,11 @@ type AmbientContextConfig struct {
 	// SetHoldTimeLimits does (AmbientContextSensingCluster.cpp:458-486).
 	HoldTimeLimits *def.HoldTimeLimitsStruct
 	// HoldTime is the value the host persisted; nil starts at
-	// HoldTimeLimits.HoldTimeDefault. A value outside the limits falls back
-	// to the default, as chip's Startup replaces a stored value its
-	// SetHoldTime refuses (AmbientContextSensingCluster.cpp:74-85).
+	// HoldTimeLimits.HoldTimeDefault, and so does a value outside the limits:
+	// chip keeps its start value when SetHoldTime refuses the stored one
+	// (AmbientContextSensingCluster.cpp:74-85, :440-443). chip's start value is
+	// a configured hold time held to the limits (:56); here it is
+	// HoldTimeDefault.
 	HoldTime *uint16
 	// ObjectCountConfig is the value the host persisted (OC & OI); nil is
 	// chip's {IdentifiedObject, Unknown, threshold 5}

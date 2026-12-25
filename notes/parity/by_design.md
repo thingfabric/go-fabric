@@ -344,6 +344,11 @@ speed-oriented write into one `fan.Settings` before the host sees it:
   INVALID_IN_STATE under a TODO for the ConstraintError
   (`FanControlCluster.cpp:394-398`); the deprecated On maps to High and
   Smart to Auto or High, as connectedhomeip does (`FanControlCluster.cpp:401-411`).
+- A RockSetting or WindSetting bit outside RockSupport or WindSupport is
+  CONSTRAINT_ERROR, as App Cluster §4.4.6.9 and §4.4.6.11 have it and
+  connectedhomeip answers (`FanControlCluster.cpp:484-491`, `:501-508` at
+  `043d5633`); matter.js has the constraint as `"desc"`
+  (`fan-control.element.ts:58`, `:65` at `effbe2151`) and does not check it.
 - Step goes to a host `Stepper` when there is one; otherwise the server
   steps one unit of SpeedSetting (MultiSpeed) or one rung of the
   sequence's speed modes, honouring Wrap and LowestOff; an Increase from
@@ -4463,6 +4468,25 @@ By design (ADR 0020). The controller sends through its own socket;
 the narrower ACL is what the group needs; a device before Matter 1.5 has
 no Groupcast.
 
+### BD-Matter-LevelControl-CouplingRefusalKeepsLevel — a coupling that refuses leaves the level the device has
+
+matter.js couples OnOff and the colour temperature when the transaction of a
+level change commits (`preCommit: () => this.#coupleOnCommit(coupling)`,
+`LevelControlServer.ts:820`; `#coupleOnCommit` `:722-736`, `#turnOffAtMinLevel`
+`:744-757` at `effbe2151`): a participant that throws rolls the transaction back
+(`Tx.ts:620-717`), so the level reads its old value and the command fails. Here
+the level is a call of the host's port (`Server.applyLevel` in
+`cluster/levelcontrol/transitions.go`, the ramp in `native.go`), made before
+the coupling is asked. A refused switch-off or colour temperature is the answer
+of the command that applied the level at once, as in matter.js, and
+CurrentLevel stays at the level the device took: after a refused
+MoveToLevelWithOnOff to the minimum it reads the minimum with OnOff still true.
+
+By design: the device has moved; a second command to take it back can fail as
+well, and the old level would misstate it. The same reason as
+`BD-Matter-OnOff-SceneHooksNoRollback` and `BD-Matter-Server-NoCallerTransaction`.
+Pinned by `cluster/levelcontrol:TestCouplingErrorsReachTheCommand`.
+
 ### BD-Matter-LevelControl-NativeSource — the native-ramp source switches the device with its ramp, off when the level arrives, and couples no colour temperature
 
 matter.js's `LevelControlServer` runs the ramp itself and, for a
@@ -4484,7 +4508,10 @@ hear OnOff before the level, as from matter.js's order. The Off logic runs
 when the level reaches the minimum, without a further call — at once for a
 ramp without duration, on the device's change notification, and at the
 latest when the ramp is due to end, reported or not (v0.5.2, v0.5.3,
-#129, #131); a later command cancels the pending switch-off. It reports
+#129, #131); a later command cancels the pending switch-off. A reported level
+below the minimum counts as the minimum: matter.js compares for equality
+(`LevelControlServer.ts:745`), on a CurrentLevel it cropped itself (`:261-264`), and
+the device's report has passed no crop. The source reports
 RemainingTime 0 and couples no colour temperature (the engine's
 `Transitions.ColorTemperature` has no hand-off counterpart). The plain
 Stop is gated by ExecuteIfOff and StopWithOnOff is not
@@ -5514,9 +5541,10 @@ to 20 on a Listener without Sender alone (`GroupcastCluster.cpp:431-435` at
 `043d5633`), and one with both features has no bound (`:436-440`).
 `Groupcast.validateJoin` (`cluster/core/groupcast.go`), whose server has both
 features (`BD-Matter-Groupcast-RootFeatureSet`), answers CONSTRAINT_ERROR
-after the Administer check of a key or UseAuxiliaryACL, which stands before the
-endpoints in both references (`GroupcastServer.ts:253-256`,
-`GroupcastCluster.cpp:415`), and before the endpoint ids and the key set.
+after the Administer check of a key or UseAuxiliaryACL, where matter.js has it
+(`GroupcastServer.ts:253-256`, before the endpoints), and before the endpoint
+ids and the key set. chip asks for Administer there for UseAuxiliaryACL alone
+(`:415-416`) and for a key when it stores it (`:512`, `:652`).
 Pinned by `TestGroupcastJoinGroupParityMatterJS`.
 
 ### BD-Matter-Groupcast-RootFeatureSet — the Groupcast server carries Listener, Sender and PerGroup

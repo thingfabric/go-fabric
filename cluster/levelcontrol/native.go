@@ -611,10 +611,11 @@ func (n *NativeSource) settleOff(ctx context.Context) {
 // (LevelControlServer.ts:744-757 at effbe2151): once the level is at the minimum, the
 // switch-off p owes is paid — off, if the device is still on.
 func (n *NativeSource) settle(ctx context.Context, p *pendingOff) error {
-	// At or below the minimum: matter.js decides the switch-off with
-	// cropValueRange(target, minLevel, maxLevel) <= minLevel
-	// (LevelControlServer.ts couple), and a dimmer whose only knob is its
-	// level reports 0 for "off", below a Lighting server's MinLevel of 1.
+	// At or below the minimum: matter.js compares for equality
+	// (LevelControlServer.ts:745 at effbe2151) on a CurrentLevel it cropped
+	// itself (:261-264); this is the device's own report, and a dimmer whose
+	// only knob is its level reports 0 for "off", below a Lighting server's
+	// MinLevel of 1.
 	if level, known := n.dev.Level(ctx); !known || level > n.minLevel {
 		return nil
 	}
