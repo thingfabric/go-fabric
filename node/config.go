@@ -22,6 +22,7 @@ import (
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -1100,13 +1101,12 @@ var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 // (main.go:112-117 at b4ea1f96^).
 const setupPasscodeMax = 99999998
 
-// Fabric-table bounds: Matter §11.18.5.3 limits SupportedFabrics to 1..254
-// (matter.js: "FabricBuilder uses 254 as max",
-// OperationalCredentialsServer.ts:87); the facade's default is 5.
-const (
-	maxSupportedFabrics     = 254
-	defaultSupportedFabrics = 5
-)
+// defaultSupportedFabrics is the facade's default of SupportedFabrics.
+const defaultSupportedFabrics = 5
+
+// supportedFabricsRange is the constraint of SupportedFabrics, 5 to 254 (Core
+// §11.18.5; operational-credentials.element.ts:38-41 at effbe2151).
+var supportedFabricsRange = opcredsdef.Definition.Attribute(opcredsdef.AttrSupportedFabrics).Constraint
 
 // maxDeviceNameBytes bounds the commissionable record's `DN` key, the
 // advertised device name (mdns.CommissionableServiceConfig.DeviceName:
@@ -1229,8 +1229,8 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.BasicInformation.constraintErrors()...)
 	errs = append(errs, c.advertisementErrors()...)
 	errs = append(errs, c.tlsLevelErrors()...)
-	if f := c.Limits.SupportedFabrics; f > maxSupportedFabrics {
-		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d exceeds %d", f, maxSupportedFabrics))
+	if f, r := int64(c.Limits.SupportedFabrics), supportedFabricsRange; f != 0 && (f < r.Min.Int || f > r.Max.Int) {
+		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d is not within %s", f, r.Text))
 	}
 	errs = append(errs, c.Limits.validate()...)
 	errs = append(errs, sessionsErrors(c.Sessions)...)

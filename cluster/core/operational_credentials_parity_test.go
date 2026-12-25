@@ -47,6 +47,20 @@ func newFabricForTest(seed byte) mstore.FabricRecord {
 	}
 }
 
+// addFabrics fills s with n fabrics of newFabricForTest, to leave the table of
+// a server without room.
+func addFabrics(ctx context.Context, t *testing.T, s interface {
+	AddFabric(ctx context.Context, rec mstore.FabricRecord, reserved ...datatype.FabricIndex) (datatype.FabricIndex, error)
+}, n int,
+) {
+	t.Helper()
+	for i := range n {
+		if _, err := s.AddFabric(ctx, newFabricForTest(byte(i+1))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // makeP256Fixture returns a deterministic P-256 public key, uncompressed,
 // 65 bytes. The bytes do not need to lie on the curve for store-layer tests.
 func makeP256Fixture(seed byte) []byte {
@@ -907,10 +921,8 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Run("a full table before an invalid CaseAdminSubject", func(t *testing.T) {
 		t.Parallel()
 		s := newFakeStore()
-		if _, err := s.AddFabric(ctx, newFabricForTest(1)); err != nil {
-			t.Fatal(err)
-		}
-		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: s, SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
+		addFabrics(ctx, t, s, 5)
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: s, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 		if err != nil {
 			t.Fatal(err)
 		}

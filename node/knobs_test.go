@@ -44,7 +44,7 @@ func paseSession(t *testing.T, n *node.Node) *bridgetest.Session {
 }
 
 // TestSupportedFabrics: OperationalCredentials SupportedFabrics is the
-// configured value, 5 when unset; 255 is refused by Validate.
+// configured value, 5 when unset; one outside 5 to 254 is refused by Validate.
 func TestSupportedFabrics(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -68,9 +68,11 @@ func TestSupportedFabrics(t *testing.T) {
 		})
 	}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Limits.SupportedFabrics = 255
-	if err := cfg.Validate(); !errors.Is(err, node.ErrInvalidConfig) {
-		t.Errorf("Validate with SupportedFabrics 255 = %v, want ErrInvalidConfig", err)
+	for _, n := range []uint8{1, 4, 255} {
+		cfg.Limits.SupportedFabrics = n
+		if err := cfg.Validate(); !errors.Is(err, node.ErrInvalidConfig) {
+			t.Errorf("Validate with SupportedFabrics %d = %v, want ErrInvalidConfig", n, err)
+		}
 	}
 }
 

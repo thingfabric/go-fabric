@@ -18,7 +18,7 @@ import (
 // existed; [Config.Validate] refuses a value outside the field's bound.
 type Limits struct {
 	// SupportedFabrics is OperationalCredentials' SupportedFabrics, the
-	// number of fabrics the node admits (Matter §11.18.5.3: 1 to 254); 0
+	// number of fabrics the node admits (Core §11.18.5: 5 to 254); 0
 	// is 5, the facade's value before it was configurable. matter.js
 	// defaults it to 254 when unset (OperationalCredentialsServer.ts:
 	// 86-90 at effbe2151, initialize), which cluster/core does too; the

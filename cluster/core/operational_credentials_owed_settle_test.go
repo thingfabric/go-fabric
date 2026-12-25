@@ -77,22 +77,23 @@ func TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord(t *testing.T) {
 func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name      string
-		supported uint8
-		sameRoot  bool
+		name     string
+		others   int // the other fabrics of a table of five
+		sameRoot bool
 	}{
-		{name: "the same root and fabric id", supported: 5, sameRoot: true},
-		{name: "a full table", supported: 1, sameRoot: false},
+		{name: "the same root and fabric id", others: 0, sameRoot: true},
+		{name: "a full table", others: 4, sameRoot: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 			inner := restartStores["memstore"](t)
 			st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: tc.supported, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
+			addFabrics(ctx, t, inner, tc.others)
 			rootRaw, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 			st.fail.Store(true)
 			oc.OnFailSafeExpiry(ctx, idx) // the removal fails: owed
@@ -122,8 +123,8 @@ func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 			if nr, _ := nocAnswerOf(resp); err != nil || nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the commissioner's retried AddNOC: %+v, %v; want OK — its checks ran over the fabric the owed removal settles", resp, err)
 			}
-			if fabrics, _ := inner.ListFabrics(ctx); len(fabrics) != 1 {
-				t.Fatalf("%d fabrics after the retried AddNOC, want 1", len(fabrics))
+			if fabrics, _ := inner.ListFabrics(ctx); len(fabrics) != tc.others+1 {
+				t.Fatalf("%d fabrics after the retried AddNOC, want %d", len(fabrics), tc.others+1)
 			}
 		})
 	}

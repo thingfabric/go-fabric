@@ -35,6 +35,8 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 		{"a pointer to an MDNS variant", func(c *node.Config) { c.Network.MDNS = &node.MDNSOff{} }, true},
 		{"MDNSOff", func(c *node.Config) { c.Network.MDNS = node.MDNSOff{} }, false},
 		{"the node's own advertiser with MDNS", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: "host"} }, false},
+		{"Limits.SupportedFabrics below the bound", func(c *node.Config) { c.Limits.SupportedFabrics = 4 }, true},
+		{"Limits.SupportedFabrics at the lower bound", func(c *node.Config) { c.Limits.SupportedFabrics = 5 }, false},
 		{"Limits.SupportedFabrics above the bound", func(c *node.Config) { c.Limits.SupportedFabrics = 255 }, true},
 		{"Limits.MaxPathsPerInvoke alone", func(c *node.Config) { c.Limits.MaxPathsPerInvoke = 3 }, false},
 		{"ProductDescription.Name of 32 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 32) }, false},

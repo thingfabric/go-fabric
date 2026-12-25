@@ -15,6 +15,7 @@ pseudo-version of `main`.
 - `client/interaction`: an invoke with `InvokeOptions.TimedOff` joins the batch, as in matter.js, and the batch goes out untimed; it was sent at once on its own. `NoBatch` sends it at once.
 - `controller/client`: a registered ICD that misses its Check-In is `WaitingForDeviceDiscovery`, as in matter.js, until the next session with it; it stayed `Reconnecting`. `Node.ConnectionState`, `ConnectionStateChanged` and the diagnostics that count waiting nodes show it.
 - `im/subscription`, `node`: the close of a session reports no change of its subscriptions, as in matter.js: `subscription.Manager.OnSessionSubscriptionsChanged` and `node.Observers.OnSubscriptionsChanged` no longer run for it. `Observers.OnSessionClosed` follows with a count of 0. **Migration:** a host that updated its view of a session in `OnSubscriptionsChanged` alone takes the end from `OnSessionClosed`.
+- `node`, `cluster/core`: `Limits.SupportedFabrics` and `core.OpcredsConfig.SupportedFabrics` below 5 are refused, by `Config.Validate` and `core.NewOperationalCredentials`, which refuses 255 too: the attribute's constraint is 5 to 254 (Core §11.18.5). **Migration:** a host that set 1 to 4 sets 5, or leaves the field at 0 for the default.
 - `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
 
 ### Fixed

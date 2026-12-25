@@ -478,8 +478,8 @@ type OpcredsConfig struct {
 	// bytes, the Label constraint).
 	InitialFabricLabel string
 	// SupportedFabrics is the maximum number of fabrics the bridge
-	// admits. Mirrors matter.js's default 254 when unset; legal
-	// range per Matter §11.18.5.3 is 1..254.
+	// admits, within the attribute's constraint, 5 to 254 (Core §11.18.5);
+	// another value is refused. Unset it is 254, matter.js's default.
 	SupportedFabrics uint8
 	// DACSigner signs with the bridge's Device Attestation Certificate
 	// key: the AttestationResponse and the CSRResponse signatures. Its
@@ -590,11 +590,14 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	if len(cfg.InitialFabricLabel) > 32 {
 		return nil, fmt.Errorf("core: OperationalCredentials InitialFabricLabel %q exceeds 32 bytes", cfg.InitialFabricLabel)
 	}
+	if b := opcredsdef.Definition.Attribute(opcredsAttrSupportedFabrics).Constraint; cfg.SupportedFabrics != 0 && (int64(cfg.SupportedFabrics) < b.Min.Int || int64(cfg.SupportedFabrics) > b.Max.Int) {
+		return nil, fmt.Errorf("core: OperationalCredentials SupportedFabrics %d is not within %s", cfg.SupportedFabrics, b.Text)
+	}
 	if cfg.SupportedFabrics == 0 {
 		// Mirrors matter.js packages/node/src/behaviors/
 		// operational-credentials/OperationalCredentialsServer.ts:88 —
 		// when no SupportedFabrics is configured, advertise the spec
-		// maximum (254). The previous "floor 5" was a non-spec invention; one
+		// maximum (254): one
 		// ecosystem can take more than one fabric (Apple and Samsung
 		// SmartThings each add a management fabric, matter.js
 		// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-36 at

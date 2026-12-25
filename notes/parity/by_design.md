@@ -3308,7 +3308,7 @@ unset, the FabricBuilder's maximum (`OperationalCredentialsServer.ts:85-89`).
 `defaultSupportedFabrics`) passes 5 when `Config.SupportedFabrics` is 0, the
 value the reference daemon has advertised and the fixture runs were made
 with. A host that wants matter.js's number sets `SupportedFabrics: 254`;
-values above 254 are refused. A different SupportedFabrics is a different
+values outside the attribute's constraint, 5 to 254, are refused. A different SupportedFabrics is a different
 device, not a different behaviour: AddNOC answers TableFull at the limit
 either way.
 
