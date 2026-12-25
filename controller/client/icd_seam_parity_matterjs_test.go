@@ -31,6 +31,7 @@ import (
 type icdCommands struct {
 	mu                             sync.Mutex
 	registrations, unregistrations int
+	stayActives                    int
 	refuse                         bool
 }
 
@@ -100,7 +101,16 @@ func (s *icdCommandSpan) SetAttributes(attrs ...slog.Attr) {
 		s.c.registrations++
 	case icddef.CmdUnregisterClient:
 		s.c.unregistrations++
+	case icddef.CmdStayActiveRequest:
+		s.c.stayActives++
 	}
+}
+
+// stayActiveRequests is the number of StayActiveRequests the device ran.
+func (c *icdCommands) stayActiveRequests() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stayActives
 }
 
 func (*icdCommandSpan) AddEvent(string, ...slog.Attr) {}

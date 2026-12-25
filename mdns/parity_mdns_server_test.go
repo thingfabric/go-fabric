@@ -8,128 +8,17 @@
 // go-fabric mapping:
 //   The wire-level cases of MdnsServerTest.ts run against the
 //   [Responder]'s answer engine in responder_server_parity_matterjs_test.go.
-//   This file keeps the structural anchors on the [Advertiser] contract
-//   (the record is in the Active set, an unknown name is not, the record
-//   content the builders produce) that hold for every advertiser, [Noop]
-//   included.
+//   This file holds the record content the builders produce.
 
 package mdns_test
 
 import (
-	"context"
 	"net"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
-
-// ─── Server responds to standard queries ─────────────────────────────────────
-
-// TestParityMdnsServer_RespondsToANYQuery: after Publish, Active lists one
-// service. The Advertiser interface has no wire form, so no query is
-// answered here; matter.js's case "server responds to an ANY query with
-// different Query messageTypes (Query)" (MdnsServerTest.ts:109 at effbe2151)
-// is ported in responder_server_parity_matterjs_test.go.
-func TestParityMdnsServer_RespondsToANYQuery(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-
-	adv := mdns.NewNoop()
-	svc := buildMdnsParityTestService(t, 0x01)
-
-	if err := adv.Publish(ctx, svc); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-	if len(adv.Active()) != 1 {
-		t.Fatalf("Active() after Publish: len=%d, want 1", len(adv.Active()))
-	}
-}
-
-// ─── Unknown names and host names ────────────────────────────────────────────
-
-// TestParityMdnsServer_NoResponseForUnknownName: after a Publish, Active
-// does not list UNKNOWN-INSTANCE, a name not published. The answer engine's side,
-// matter.js's case "does not respond to queries for names we do not serve"
-// (MdnsServerTest.ts:1343 at effbe2151), is ported in
-// responder_server_parity_matterjs_test.go.
-func TestParityMdnsServer_NoResponseForUnknownName(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	adv := mdns.NewNoop()
-
-	svc := buildMdnsParityTestService(t, 0x02)
-	if err := adv.Publish(ctx, svc); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-
-	// The active set does not contain a name that was not published.
-	active := adv.Active()
-	for _, a := range active {
-		if a.InstanceName == "UNKNOWN-INSTANCE" {
-			t.Error("unexpected UNKNOWN-INSTANCE found in Active()")
-		}
-	}
-}
-
-// TestParityMdnsServer_RespondsToHostARecordByHostname: the service in
-// Active carries a host name. The query for it, matter.js's case "responds
-// to A-record host name even though it differs from the service qname"
-// (MdnsServerTest.ts:1373 at effbe2151), is ported in
-// responder_server_parity_matterjs_test.go.
-func TestParityMdnsServer_RespondsToHostARecordByHostname(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	adv := mdns.NewNoop()
-
-	svc := buildMdnsParityTestService(t, 0x03)
-	if err := adv.Publish(ctx, svc); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-
-	active := adv.Active()
-	if len(active) != 1 {
-		t.Fatalf("Active() len=%d, want 1", len(active))
-	}
-	if active[0].HostName == "" {
-		t.Error("HostName must be non-empty for A-record lookup")
-	}
-}
-
-// TestParityMdnsServer_RecordsGeneratorReplacement: after a service is
-// withdrawn and another published, Active lists the new name alone. The
-// queries for both names, matter.js's case "picks up new names after the
-// records generator is replaced" (MdnsServerTest.ts:1558 at effbe2151), are
-// ported in responder_server_parity_matterjs_test.go.
-func TestParityMdnsServer_RecordsGeneratorReplacement(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	adv := mdns.NewNoop()
-
-	old := buildMdnsParityTestService(t, 0x04)
-	if err := adv.Publish(ctx, old); err != nil {
-		t.Fatalf("Publish old: %v", err)
-	}
-
-	// Withdraw the old record and publish a new one with a different name.
-	if err := adv.Withdraw(ctx, old.InstanceName, old.ServiceType); err != nil {
-		t.Fatalf("Withdraw old: %v", err)
-	}
-
-	newSvc := buildMdnsParityTestService(t, 0x05)
-	if err := adv.Publish(ctx, newSvc); err != nil {
-		t.Fatalf("Publish new: %v", err)
-	}
-
-	active := adv.Active()
-	if len(active) != 1 {
-		t.Fatalf("Active() len=%d, want 1 (old replaced by new)", len(active))
-	}
-	// Old name must no longer be in the active set.
-	if active[0].InstanceName == old.InstanceName {
-		t.Errorf("old instance name still in Active() after replacement")
-	}
-}
 
 // ─── Commissionable TXT-schema lock ──────────────────────────────────────────
 

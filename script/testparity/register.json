@@ -9708,10 +9708,6 @@
       "path": "packages/protocol/test/mdns/MdnsServerTest.ts",
       "status": "partial",
       "go": [
-        "mdns:TestParityMdnsServer_RespondsToANYQuery",
-        "mdns:TestParityMdnsServer_NoResponseForUnknownName",
-        "mdns:TestParityMdnsServer_RespondsToHostARecordByHostname",
-        "mdns:TestParityMdnsServer_RecordsGeneratorReplacement",
         "mdns:TestMdnsServerRespondsToStandardQueries",
         "mdns:TestMdnsServerCacheFlushBit",
         "mdns:TestMdnsServerAnswerSuppression",

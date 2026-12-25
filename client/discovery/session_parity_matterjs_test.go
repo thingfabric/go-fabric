@@ -22,8 +22,10 @@ package discovery_test
 // DiscoveryTransportsTest.ts.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -554,9 +556,13 @@ func TestDiscoveryCancelParity(t *testing.T) {
 			clk := newClock()
 			broken := newFixed()
 			broken.fail(errors.New("BLE did not start"))
-			s := discovery.FindAll(context.Background(), []discovery.Transport{broken, newFixed()}, discovery.SessionOptions{Timeout: 5 * time.Second, Clock: clk}, nil)
+			var log bytes.Buffer
+			s := discovery.FindAll(context.Background(), []discovery.Transport{broken, newFixed()}, discovery.SessionOptions{Timeout: 5 * time.Second, Clock: clk, Logger: debugLog(&log)}, nil)
 			if found, err := outcome(t, s, clk); err != nil || len(found) != 0 {
 				t.Fatalf("%v, %v; want nothing found and no error", found, err)
+			}
+			if out := log.String(); strings.Count(out, "level=WARN msg=matter.controller.discovery.scanner_failed") != 1 || !strings.Contains(out, "BLE did not start") {
+				t.Errorf("the failed scanner is not logged once with its error:\n%s", out)
 			}
 		})
 	})
@@ -752,14 +758,25 @@ func TestDiscoveryErrorParity(t *testing.T) {
 			// By meaning: the same device reported twice and unusable twice
 			// is one unusable device whose error is the outcome.
 			clk := newClock()
+			var log bytes.Buffer
 			s := discovery.FindInstance(context.Background(), []discovery.Transport{newFixed(deviceA, deviceA)}, discovery.SessionOptions{
-				Timeout: 5 * time.Second, Clock: clk, Prepare: func(context.Context, discovery.Candidate) error { return unusable },
+				Timeout: 5 * time.Second, Clock: clk, Logger: debugLog(&log), Prepare: func(context.Context, discovery.Candidate) error { return unusable },
 			})
 			if _, err := outcome(t, s, clk); !errors.Is(err, unusable) {
 				t.Fatalf("err %v", err)
 			}
+			out := log.String()
+			if warned, repeats := strings.Count(out, "level=WARN msg=matter.controller.discovery.device_unusable"), strings.Count(out, "level=DEBUG msg=matter.controller.discovery.device_still_unusable"); warned != 1 || repeats != 1 {
+				t.Errorf("%d warnings and %d repeats at debug, want one each:\n%s", warned, repeats, out)
+			}
 		})
 	})
+}
+
+// debugLog writes every record to w. A session's goroutine writes it, and
+// outcome returns once the session is done.
+func debugLog(w io.Writer) *slog.Logger {
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelDebug}))
 }
 
 func TestDiscoveryTransportsParity(t *testing.T) {

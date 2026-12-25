@@ -371,10 +371,8 @@ func TestClientNodeInteractionIcdParity(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
-		// matter.js counts the device's StayActiveRequests and expects none
-		// (CountingDslsIcdServer, ClientNodeInteractionIcdTest.ts:292-328);
-		// this case shows only that the call ends with the context's error
-		// and the device wakes.
+		// ClientNodeInteractionIcdTest.ts:292-328; the device's tracer counts
+		// the StayActiveRequests (CountingDslsIcdServer there).
 		t.Run("abandons a held command when its acting context aborts, so the device never receives it", func(t *testing.T) {
 			p := registeredLITPair(t)
 			p.silence(true)
@@ -394,6 +392,16 @@ func TestClientNodeInteractionIcdParity(t *testing.T) {
 			p.advance(t, time.Second)
 			if p.device().ICD().Active() != true {
 				t.Fatal("the device is not active after its wake")
+			}
+			if n := p.commands.stayActiveRequests(); n != 0 {
+				t.Fatalf("the device ran %d StayActiveRequests, want none", n)
+			}
+			// The count sees one that is not abandoned.
+			if err := p.do(t, func(ctx context.Context) error { _, err := p.icd().StayActive(ctx, time.Second); return err }); err != nil {
+				t.Fatal(err)
+			}
+			if n := p.commands.stayActiveRequests(); n != 1 {
+				t.Fatalf("the device ran %d StayActiveRequests, want the one sent", n)
 			}
 		})
 	})
