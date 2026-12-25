@@ -4,11 +4,14 @@
 package interaction_test
 
 import (
+	"encoding/hex"
 	"encoding/json"
+	"os"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -68,4 +71,44 @@ func entriesOf(sent im.WriteRequest) []spec.Node {
 		}
 	}
 	return out
+}
+
+// TestWriteFabricScopedListParityMatterJS: an ACL whose entries name a
+// FabricIndex goes out as the bytes matter.js's write encoding makes of it
+// (im/testdata/im-wire-fixtures.json, write_req_fabric_scoped_list).
+func TestWriteFabricScopedListParityMatterJS(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../im/testdata/im-wire-fixtures.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records []struct{ Label, BytesHex string }
+	if err := json.Unmarshal(raw, &records); err != nil {
+		t.Fatal(err)
+	}
+	want := ""
+	for _, r := range records {
+		if r.Label == "write_req_fabric_scoped_list" {
+			want = r.BytesHex
+		}
+	}
+	cluster, endpoint := datatype.ClusterID(6), datatype.EndpointNumber(1)
+	acl := spec.List[acldef.AccessControlEntryStruct]{
+		{
+			Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeCase,
+			Subjects: spec.ValueOf([]uint64{0x1122}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](),
+		},
+		{
+			Privilege: acldef.AccessControlEntryPrivilegeOperate, AuthMode: acldef.AccessControlEntryAuthModeCase,
+			Subjects: spec.ValueOf([]uint64{0x3344}),
+			Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{
+				Cluster: spec.ValueOf(cluster), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.NullOf[datatype.DeviceTypeID](),
+			}}),
+			FabricIndex: 3,
+		},
+	}
+	_, payload, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(0, acldef.ClusterID, acldef.AttrAcl), Value: acl}}, interaction.WriteOptions{})
+	if got := hex.EncodeToString(payload); got != want {
+		t.Errorf("sent %s\nwant %s", got, want)
+	}
 }
