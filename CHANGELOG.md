@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `controller/dcl`: the signer of a revocation list is held to the certificate rules of its role, as in matter.js. A signer that a PAA or a PAI delegated is accepted without basic constraints, which it may omit; its list was ignored, and a certificate it revoked passed attestation. A PAI that signs its own list, or that delegated the signer, has to meet the PAI profile (path length 0, `keyCertSign` and `cRLSign`, both extensions critical); a list under a PAI that does not is ignored.
+
 ## [0.47.0] — 2026-12-24
 
 After v0.46.0, a minor release with breaks in one package. `controller/link` covers the whole life of a link between a switch and the devices it controls: list, plan, create, repair and remove, also when a node has left the fabric or sleeps. Its changed names are under *Changed* with their migration; a host that does not use the package changes nothing. The store schema stays 13.

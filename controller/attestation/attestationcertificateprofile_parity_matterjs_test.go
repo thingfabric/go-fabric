@@ -222,7 +222,7 @@ func TestProfileAcceptViolation(t *testing.T) {
 			if _, err := parseAttCert(c.der, c.kind, true); err != nil {
 				t.Fatalf("%s: %v", c.kind, err)
 			}
-			if e, err := readEncoding(c.der); err != nil || e.isCA || e.pathLen != nil {
+			if e, err := readEncoding(c.der); err != nil || e.IsCA || e.PathLen != nil {
 				t.Fatalf("%s: encoding %+v (%v)", c.kind, e, err)
 			}
 		}
@@ -250,7 +250,7 @@ func TestProfileAcceptViolation(t *testing.T) {
 			t.Fatal(err)
 		}
 		enc, err := readEncoding(noBC)
-		if err != nil || enc.isCA || enc.pathLen != nil {
+		if err != nil || enc.IsCA || enc.PathLen != nil {
 			t.Fatalf("encoding %+v (%v)", enc, err)
 		}
 	})
@@ -271,22 +271,22 @@ func TestProfileParser(t *testing.T) {
 	}
 	t.Run("keeps the version field", func(t *testing.T) {
 		t.Parallel()
-		if v := enc(t, validDAC).version; v.Int64() != 2 {
+		if v := enc(t, validDAC).Version; v.Int64() != 2 {
 			t.Fatalf("version %v", v)
 		}
-		if v := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_cert_version_v2").DACCert)).version; v.Int64() != 1 {
+		if v := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_cert_version_v2").DACCert)).Version; v.Int64() != 1 {
 			t.Fatalf("version %v", v)
 		}
 	})
 	t.Run("keeps which interpreted extensions are present and critical", func(t *testing.T) {
 		t.Parallel()
 		want := []extensionEncoding{
-			{extBasicConstraints, true}, {extKeyUsage, true}, {extSubjectKeyID, false}, {extAuthorityKeyID, false},
+			{Name: extBasicConstraints, Critical: true}, {Name: extKeyUsage, Critical: true}, {Name: extSubjectKeyID}, {Name: extAuthorityKeyID},
 		}
-		if got := enc(t, validDAC).extensions; !slices.Equal(got, want) {
+		if got := enc(t, validDAC).Extensions; !slices.Equal(got, want) {
 			t.Fatalf("extensions %v, want %v", got, want)
 		}
-		if e := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_ext_key_usage_critical_wrong").DACCert)); e.critical(extKeyUsage) {
+		if e := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_ext_key_usage_critical_wrong").DACCert)); e.Critical(extKeyUsage) {
 			t.Fatal("keyUsage read as critical")
 		}
 	})
@@ -300,7 +300,7 @@ func TestProfileParser(t *testing.T) {
 			t.Fatalf("%d occurrences", c)
 		}
 		der := unhex(t, strings.Replace(h, criticalKeyUsage, "0603551d0f010100", 1))
-		if e := enc(t, der); e.critical(extKeyUsage) {
+		if e := enc(t, der); e.Critical(extKeyUsage) {
 			t.Fatal("explicit FALSE read as critical")
 		}
 	})
@@ -333,14 +333,14 @@ func TestProfileParser(t *testing.T) {
 	t.Run("reads pathLen when cA is omitted", func(t *testing.T) {
 		t.Parallel()
 		e := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_ext_basic_ca_missing").DACCert))
-		if e.isCA || e.pathLen == nil || e.pathLen.Sign() != 0 {
-			t.Fatalf("basic constraints cA %v pathLen %v", e.isCA, e.pathLen)
+		if e.IsCA || e.PathLen == nil || e.PathLen.Sign() != 0 {
+			t.Fatalf("basic constraints cA %v pathLen %v", e.IsCA, e.PathLen)
 		}
 	})
 	t.Run("reads an absent basic constraints extension as not a CA and records it as absent", func(t *testing.T) {
 		t.Parallel()
 		e := enc(t, unhex(t, chipVectorNamed(t, "struct_dac_ext_basic_missing").DACCert))
-		if e.isCA || e.pathLen != nil || slices.Contains(e.names(), extBasicConstraints) {
+		if e.IsCA || e.PathLen != nil || e.Has(extBasicConstraints) {
 			t.Fatalf("encoding %+v", e)
 		}
 	})
@@ -348,8 +348,8 @@ func TestProfileParser(t *testing.T) {
 		t.Parallel()
 		// A CA with pathLen 256: a parser that keeps one byte takes it for 0.
 		pai := withExtensionValue(t, validPAI, basicConstraintsOID, "30070101ff02020100")
-		if e := enc(t, pai); !e.isCA || e.pathLen.Int64() != 256 {
-			t.Fatalf("basic constraints cA %v pathLen %v", e.isCA, e.pathLen)
+		if e := enc(t, pai); !e.IsCA || e.PathLen.Int64() != 256 {
+			t.Fatalf("basic constraints cA %v pathLen %v", e.IsCA, e.PathLen)
 		}
 		expectRefusal(t, pai, kindPAI, profileRule(`pathLen has to be 0 and is 256`))
 	})
@@ -358,8 +358,8 @@ func TestProfileParser(t *testing.T) {
 		// Beside digitalSignature the last named bit, decipherOnly, and one
 		// past it.
 		e := enc(t, withExtensionValue(t, validDAC, keyUsageOID, "03030680c0"))
-		if e.keyUsage == nil || *e.keyUsage != 0x0301 {
-			t.Fatalf("key usage %v", e.keyUsage)
+		if e.KeyUsage == nil || *e.KeyUsage != 0x0301 {
+			t.Fatalf("key usage %v", e.KeyUsage)
 		}
 	})
 	t.Run("parses a certificate with an extension it carries twice", func(t *testing.T) {
@@ -367,8 +367,8 @@ func TestProfileParser(t *testing.T) {
 		der := editExtensions(t, validDAC, func(exts *[]derNode) {
 			*exts = append(*exts, (*exts)[extensionNamed(t, *exts, keyUsageOID)])
 		})
-		if e := enc(t, der); e.count(extKeyUsage) != 2 {
-			t.Fatalf("%d keyUsage extensions", e.count(extKeyUsage))
+		if e := enc(t, der); e.Count(extKeyUsage) != 2 {
+			t.Fatalf("%d keyUsage extensions", e.Count(extKeyUsage))
 		}
 	})
 }
@@ -558,11 +558,11 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 			t.Fatalf("parse: %v", err)
 		}
 		got := ids{-1, -1}
-		if c.vendorID != nil {
-			got.vid = int(*c.vendorID)
+		if c.VendorID != nil {
+			got.vid = int(*c.VendorID)
 		}
-		if c.productID != nil {
-			got.pid = int(*c.productID)
+		if c.ProductID != nil {
+			got.pid = int(*c.ProductID)
 		}
 		return got
 	}

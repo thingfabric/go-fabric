@@ -166,7 +166,7 @@ func TestPqcAttestationCertificatesAnnexHExamples(t *testing.T) {
 		if err != nil {
 			return
 		}
-		if _, err := P256Key(dac.x509); err == nil {
+		if _, err := P256Key(dac.X509); err == nil {
 			t.Fatal("a DAC with a key of algorithm 1.2.3.4 was accepted")
 		}
 	})
@@ -198,7 +198,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 			e[6] = pqcSPKI(t, pqcOIDUnknown, pqcOIDPrime256v1, key)
 		})
 		c := certificatesParse(t, der, true)
-		if _, err := P256Key(c.x509); err == nil {
+		if _, err := P256Key(c.X509); err == nil {
 			t.Fatal("P256Key accepted a key of algorithm 1.2.3.4")
 		}
 	})
@@ -214,7 +214,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 		if err != nil {
 			return
 		}
-		if _, err := P256Key(c.x509); err == nil {
+		if _, err := P256Key(c.X509); err == nil {
 			t.Fatal("P256Key accepted a key on secp384r1")
 		}
 	})
@@ -228,7 +228,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 		}
 		der := pqcResign(t, pai, paaKey, func(e [][]byte) { e[2] = sha384 })
 		c := certificatesParse(t, der, true)
-		if err := VerifySignedBy(c.x509, &paaKey.PublicKey); err == nil || !strings.Contains(err.Error(), "ecdsa-with-SHA256") {
+		if err := VerifySignedBy(c.X509, &paaKey.PublicKey); err == nil || !strings.Contains(err.Error(), "ecdsa-with-SHA256") {
 			t.Fatalf("VerifySignedBy = %v, want the unsupported signature algorithm", err)
 		}
 	})

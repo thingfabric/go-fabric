@@ -63,17 +63,17 @@ func certificatesID[T ~uint16](t *testing.T, what string, got *T, want T) {
 func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 	t.Run("parses fallback VendorID and ProductID from a DAC commonName", func(t *testing.T) {
 		dac := certificatesParse(t, certificatesDER(t, certificatesNukiDAC), true)
-		certificatesID(t, "vendorId", dac.vendorID, 0x135d)
-		certificatesID(t, "productId", dac.productID, 0x00a1)
+		certificatesID(t, "vendorId", dac.VendorID, 0x135d)
+		certificatesID(t, "productId", dac.ProductID, 0x00a1)
 	})
 	t.Run("parses fallback VendorID from a PAI commonName", func(t *testing.T) {
 		pai := certificatesParse(t, certificatesDER(t, certificatesNukiPAI), true)
-		certificatesID(t, "vendorId", pai.vendorID, 0x135d)
+		certificatesID(t, "vendorId", pai.VendorID, 0x135d)
 	})
 	t.Run("parses fallback VendorID from a DAC issuer commonName", func(t *testing.T) {
 		// CertificatesTest.ts:345-350 at effbe2151: dac.cert.issuer.vendorId.
 		dac := certificatesParse(t, certificatesDER(t, certificatesNukiDAC), true)
-		vid, pid, err := IssuerMatterIDs(dac.x509)
+		vid, pid, err := IssuerMatterIDs(dac.X509)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,14 +157,14 @@ func TestCertificatesPaaFromAsn1(t *testing.T) {
 	} {
 		t.Run(c.it, func(t *testing.T) {
 			paa := certificatesParse(t, c.der, false)
-			if got := paa.x509.Subject.CommonName; got != c.cn {
+			if got := paa.X509.Subject.CommonName; got != c.cn {
 				t.Errorf("commonName = %q, want %q", got, c.cn)
 			}
-			if got := strings.ToUpper(hex.EncodeToString(paa.x509.SubjectKeyId)); got != c.skid {
+			if got := strings.ToUpper(hex.EncodeToString(paa.X509.SubjectKeyId)); got != c.skid {
 				t.Errorf("subjectKeyIdentifier = %s, want %s", got, c.skid)
 			}
 			if c.vid != nil {
-				certificatesID(t, "vendorId", paa.vendorID, *c.vid)
+				certificatesID(t, "vendorId", paa.VendorID, *c.vid)
 			}
 		})
 	}

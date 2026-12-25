@@ -235,26 +235,41 @@ func TestRevocationRejectedPoints(t *testing.T) {
 		}},
 		{"CRL signed by another key (step 8)", "the CRL's signature does not verify", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, skid: x.pki.pai.skid()}, &x.pki.paa)
+			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, pathLen0: true, skid: x.pki.pai.skid()}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
 		{"CRL of another authority key (step 7.1)", "CRL states the authority key", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true}, &x.pki.paa)
+			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, pathLen0: true}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
-		{"signer without cRLSign (RFC 5280 §6.3.3(f))", "may not sign CRLs", func(t *testing.T, x *revocationFixture) {
+		{"delegated signer without cRLSign (RFC 5280 §6.3.3(f))", "may not sign CRLs", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			weak := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, usage: x509.KeyUsageCertSign, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
+			weak := mint(t, certSpec{cn: "PAI CRL signer", usage: x509.KeyUsageDigitalSignature}, &x.pki.pai)
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
-			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, weak, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
+			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, weak, &x.pki.pai, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
-		{"PAI under an untrusted PAA (step 5)", "CRL signer certificate is unusable", func(t *testing.T, x *revocationFixture) {
+		{"PAI without a path length signing for itself", "pathLen has to be 0", func(t *testing.T, x *revocationFixture) {
+			t.Helper()
+			long := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
+			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
+			x.f.bytes("/crl/x", crl)
+			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, long, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
+		}},
+		{"delegator without a path length", "pathLen has to be 0", func(t *testing.T, x *revocationFixture) {
+			t.Helper()
+			long := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
+			signer := mint(t, certSpec{cn: "PAI CRL signer", usage: x509.KeyUsageCRLSign}, &x.pki.pai)
+			crl := signCRL(t, signer, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
+			x.f.bytes("/crl/x", crl)
+			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, signer, &long, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
+		}},
+		{"PAI under an untrusted PAA (step 5)", "Certificate not found", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			rogue := newTestPKI(t)
 			crl := signCRL(t, rogue.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
@@ -276,7 +291,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			t.Helper()
 			key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			id := keyID(&key.PublicKey)
-			self := mint(t, certSpec{cn: "Self", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, key: key, skid: id, akid: id}, nil)
+			self := mint(t, certSpec{cn: "Self", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, pathLen0: true, key: key, skid: id, akid: id}, nil)
 			crl := signCRL(t, self, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			p := revocationPoint(x.pki.pai, self, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl)

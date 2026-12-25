@@ -72,7 +72,6 @@ cluster/specserver/dotted_bound_internal_test.go	matter.js	packages/node/test/no
 cluster/switch/sources.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/switch/typed.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 contract/keystore.go	connectedhomeip	src/crypto/OperationalKeystore.h
-controller/attestation/cert.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 controller/attestation/doc.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
 controller/attestation/keyid.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
 controller/attestation/store.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
@@ -155,6 +154,7 @@ groups/sender.go	matter.js	packages/protocol/src/session/GroupSession.ts
 icd/doc.go	matter.js	packages/protocol/src/icd/index.ts
 im/subscription/manager.go	connectedhomeip	src/app/InteractionModelEngine.cpp
 internal/aclrule/aclrule.go	connectedhomeip	src/access/AccessControl.cpp
+internal/attestcert/cert.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 internal/attestids/attestids.go	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts
 internal/chipdm/levels.go	matter.js	support/codegen/src/chipdm
 internal/chipdm/levels_acknowledged.go	matter.js	support/codegen/src/chipdm

@@ -4,7 +4,7 @@
 package dcl
 
 // The X.509 side of the trust store lives in internal/dclcert, which the
-// offline snapshot shares: matter.js Paa.fromAsn1, Pai.fromAsn1,
+// offline snapshot shares: matter.js Paa.fromAsn1,
 // Certificate.parseAsn1Certificate and Pem.asDer. This file names the
 // store's kinds and maps them onto it.
 
@@ -25,12 +25,9 @@ const (
 	KindCDSigner Kind = "CDSigner"
 )
 
-// trustCert is a parsed trust-store or CRL signer certificate.
+// trustCert is a parsed trust-store certificate; a CRL signer is an
+// attestcert.Cert, parsed by its role.
 type trustCert = dclcert.Cert
-
-// parseCert is dclcert.Parse: Certificate.parseAsn1Certificate with
-// requiredExtensions, authorityKeyIdentifier required unless paa.
-func parseCert(der []byte, paa bool) (*trustCert, error) { return dclcert.Parse(der, paa) }
 
 // parseTrustStoreCertificate is DclCertificateService.ts:57-61: a PAA as
 // Paa.fromAsn1, a CD signer as Certificate.parseAsn1Certificate with the

@@ -7,9 +7,9 @@ import (
 	"crypto/ecdsa"
 	"crypto/mldsa"
 	"crypto/x509"
-	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/internal/attestcert"
 	"thingfabric.dev/go-fabric/internal/forward"
 )
 
@@ -31,15 +31,10 @@ import (
 // and stay ECDSA P-256. In matter.js, too, only Paa/Pai/Dac.fromAsn1 admit
 // ML-DSA (postQuantum, AttestationCertificates.ts:50-63).
 
-// maxPQCDERCertificateSize is matter.js MAX_PQC_DER_CERTIFICATE_SIZE
-// (kinds/common.ts:19), the size limit of an ML-DSA attestation
-// certificate.
-const maxPQCDERCertificateSize = 10240
-
 // ErrMLDSAAttestationDisabled is not a verdict on the certificate: it has
 // ML-DSA in it, and this build has PQC Phase 1 off. Mirrors matter.js
 // MlDsaAttestationDisabledError (AttestationCertificates.ts:23-28).
-var ErrMLDSAAttestationDisabled = errors.New("attestation: no ML-DSA in attestation certificates while PQC Phase 1 is off")
+var ErrMLDSAAttestationDisabled = attestcert.ErrMLDSADisabled
 
 // KeyAlgorithm is a certificate key's algorithm — matter.js
 // CertificateKeyAlgorithm (CertificateSignature.ts:32-38).
@@ -77,13 +72,6 @@ func KeyAlgorithmOf(c *x509.Certificate) (KeyAlgorithm, error) {
 		}
 	}
 	return "", fmt.Errorf("attestation: a %v key, want EC P-256 or ML-DSA (44, 65)", c.PublicKeyAlgorithm)
-}
-
-// usesMLDSA reports whether c carries an ML-DSA key or signature — the
-// check of parseAttestationCertificate (AttestationCertificates.ts:56-61).
-func usesMLDSA(c *x509.Certificate) bool {
-	return c.PublicKeyAlgorithm == x509.MLDSA || c.SignatureAlgorithm == x509.MLDSA44 ||
-		c.SignatureAlgorithm == x509.MLDSA65 || c.SignatureAlgorithm == x509.MLDSA87
 }
 
 // VerifyIssuedBy verifies c's signature with the key of its issuer —

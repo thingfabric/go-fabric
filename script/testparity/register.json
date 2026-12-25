@@ -9260,15 +9260,9 @@
         "ignores an ML-DSA CRL signed with another key",
         "ignores an ML-DSA CRL whose algorithm identifier carries parameters",
         "accepts a CRL from an ML-DSA signer the approved PAA delegated",
-        "ignores an EC-signed CRL from an ML-DSA signer",
-        "accepts a PAA-delegated signer without basic constraints",
-        "accepts a signer a PAI delegated without basic constraints",
-        "ignores a PAA-delegated signer whose PAA may not sign certificates",
-        "ignores a PAA-delegated signer whose VendorID is malformed",
-        "ignores a PAI signer whose VendorID is malformed",
-        "ignores a PAI signing its own CRL that violates the PAI profile"
+        "ignores an EC-signed CRL from an ML-DSA signer"
       ],
-      "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases but the six listed are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
+      "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
       "snapshotSha": "2ce0bbd5c9d5e5d3409ed3d596ce23a3e607c269"
     },
     {

@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/attestcert"
 )
 
 // The CRL revocation check of DclCertificateService.isRevoked
@@ -490,7 +491,7 @@ func (c *revocationCache) downloadCRL(ctx context.Context, dataURL string, dataF
 // validated CRL signer and the Name of the authority whose revocations its CRL
 // speaks for.
 type crlAuthority struct {
-	signer *trustCert
+	signer *attestcert.Cert
 	name   []byte
 }
 
@@ -572,24 +573,32 @@ func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) 
 func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
 	entrySKID := normalizeKeyID(p.IssuerSubjectKeyID)
 
-	// Step 2.
-	signerDER, err := pemToDER(p.CRLSignerCertificate)
-	if err != nil {
-		return crlAuthority{}, err
-	}
-	signer, err := parseCert(signerDER, p.IsPAA)
-	if err != nil {
-		return crlAuthority{}, err
-	}
-	var delegator *trustCert
+	// Step 2. The delegator is a PAI and held to the PAI profile, as is a
+	// PAI that signs for itself. A signer of a PAA entry, or one with a
+	// delegator, may be a delegate, which is no CA: it needs its key usage
+	// and key identifiers alone, and without basic constraints it reads as no
+	// CA (DclCertificateService.ts:1750-1756 at effbe2151).
+	var delegator *attestcert.Cert
 	if p.CRLSignerDelegator != "" {
 		der, err := pemToDER(p.CRLSignerDelegator)
 		if err != nil {
 			return crlAuthority{}, err
 		}
-		if delegator, err = parseCert(der, false); err != nil {
+		if delegator, err = attestcert.Parse(der, attestcert.KindPAI, false); err != nil {
 			return crlAuthority{}, err
 		}
+	}
+	signerDER, err := pemToDER(p.CRLSignerCertificate)
+	if err != nil {
+		return crlAuthority{}, err
+	}
+	signerKind := attestcert.KindPAI
+	if p.IsPAA {
+		signerKind = attestcert.KindPAA
+	}
+	signer, err := attestcert.Parse(signerDER, signerKind, p.IsPAA || delegator != nil)
+	if err != nil {
+		return crlAuthority{}, err
 	}
 	selfSigned := sameName(signer.X509.RawSubject, signer.X509.RawIssuer) && signsItself(signer)
 	if err := checkSignerForm(p, signer, delegator, selfSigned); err != nil {
@@ -608,7 +617,7 @@ func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, 
 // checkSignerForm is the part of #anchorCrlSigner at
 // DclCertificateService.ts:1760-1785: the signer forms of §11.23.11.6 and the
 // vendor and product of §6.2.4.1 steps 3-4.
-func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSigned bool) error {
+func checkSignerForm(p dcl.RevocationPoint, signer, delegator *attestcert.Cert, selfSigned bool) error {
 	// RFC 5280 §6.3.3(f), then the CA flag by form (§11.23.11.6).
 	if signer.X509.KeyUsage&x509.KeyUsageCRLSign == 0 {
 		return rejected("CRL signer may not sign CRLs, its key usage has no cRLSign")
@@ -622,9 +631,6 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSi
 			return rejected("delegated CRL signer is a CA")
 		}
 		return rejected("CRL signer without a delegator is no CA, so neither PAA nor PAI")
-	}
-	if delegator != nil && !delegator.X509.IsCA {
-		return rejected("CRLSignerDelegator is not a PAI")
 	}
 	// Steps 3.1 and 4.1; only a PAA may lack the VendorID.
 	vidHolder := signer
@@ -645,7 +651,7 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSi
 // crlAuthorityOf finds whose certificates the CRL may revoke (§6.2.4.1 steps 5
 // and 9; DclCertificateService.ts:1787-1820). A PAA signing for itself must be
 // the approved one byte for byte.
-func (c *revocationCache) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCert, signerDER []byte, delegator *trustCert, selfSigned bool) (*trustCert, error) {
+func (c *revocationCache) crlAuthorityOf(p dcl.RevocationPoint, signer *attestcert.Cert, signerDER []byte, delegator *attestcert.Cert, selfSigned bool) (*attestcert.Cert, error) {
 	switch {
 	case p.IsPAA && selfSigned:
 		approved, err := c.trustedPAADER(hexUpper(signer.X509.SubjectKeyId))
@@ -692,12 +698,12 @@ func (c *revocationCache) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCer
 }
 
 // trustedPAA is Paa.fromAsn1 of #trustedPaaDer.
-func (c *revocationCache) trustedPAA(skid string) (*trustCert, error) {
+func (c *revocationCache) trustedPAA(skid string) (*attestcert.Cert, error) {
 	der, err := c.trustedPAADER(skid)
 	if err != nil {
 		return nil, err
 	}
-	return parseCert(der, true)
+	return attestcert.Parse(der, attestcert.KindPAA, false)
 }
 
 func idText(id *datatype.VendorID) string {
@@ -708,7 +714,7 @@ func idText(id *datatype.VendorID) string {
 }
 
 // signsItself is #signsItself (DclCertificateService.ts:1831-1838).
-func signsItself(c *trustCert) bool {
+func signsItself(c *attestcert.Cert) bool {
 	key, err := attestation.P256Key(c.X509)
 	return err == nil && attestation.VerifySignedBy(c.X509, key) == nil
 }
@@ -730,7 +736,7 @@ func (c *revocationCache) trustedPAADER(skid string) ([]byte, error) {
 // assertIssuedBy rejects a pair of certificates that does not chain: by key
 // usage, by name or by signature (#assertIssuedBy,
 // DclCertificateService.ts:1849-1862).
-func assertIssuedBy(subject, issuer *trustCert) error {
+func assertIssuedBy(subject, issuer *attestcert.Cert) error {
 	// RFC 5280 §6.1.4(n).
 	if issuer.X509.KeyUsage&x509.KeyUsageCertSign == 0 {
 		return rejected("an issuer above the CRL signer may not sign certificates, its key usage has no keyCertSign")

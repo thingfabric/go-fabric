@@ -36,7 +36,7 @@ func TestCdSignersCSAKeys(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			skid := c.x509.SubjectKeyId
+			skid := c.X509.SubjectKeyId
 			known, ok := KnownCDSigner(skid)
 			if !ok || known.IsTestSigner {
 				t.Fatalf("known = %+v %v", known, ok)

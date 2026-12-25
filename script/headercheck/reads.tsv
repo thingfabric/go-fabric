@@ -1048,14 +1048,12 @@ contract/wifi.go	c5d2b3c057c3	mirrors behaviour	connectedhomeip	src/include/plat
 controller/advertise.go	c6f7ddc92b79	mirrors behaviour	matter.js	packages/protocol/src/advertisement/ServiceDescription.ts	whole	-
 controller/attestation/cd.go	57e94d9452d2	parallel structure	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	passages	-
 controller/attestation/cdsigners.go	3b3815fbdfbe	mirrors behaviour	matter.js	packages/protocol/src/certificate/CdSigners.ts	whole	the domain divides the matter so: the signers' table and its lookups
-controller/attestation/cert.go	be329e5a479e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
 controller/attestation/check.go	dbe645afa266	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	whole	-
 controller/attestation/chipvectors_test.go	250a1125cfe0	ported test	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	passages	-
 controller/attestation/doc.go	c6370ce78749	mirrors behaviour	-	-	whole	-
 controller/attestation/nocsr.go	fb1cf3a31f36	parallel structure	matter.js	packages/protocol/src/certificate/NocsrValidator.ts	whole	-
 controller/attestation/policy.go	f646794a4e4a	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	passages	-
 controller/attestation/pqc.go	620986d54f4e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/CertificateSignature.ts	whole	-
-controller/attestation/profile.go	2011e82e49fd	parallel structure	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	passages	-
 controller/attestation/store.go	370296c83a62	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	passages	-
 controller/attestation/trust.go	a965c4cf8acb	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/attestation/trust_facts_test.go	c395079e917d	own	-	-	whole	-
@@ -1785,6 +1783,8 @@ im/write_parity_test.go	8062638caf0d	ported test	connectedhomeip	src/app/tests/T
 im/write_version_check_test.go	b76cc2ab16e1	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	passages	-
 internal/aclrule/aclrule.go	042ad0db2802	mirrors behaviour	connectedhomeip	src/access/AccessControl.cpp	whole	-
 internal/aclsubject/aclsubject.go	4c1f9ad92c36	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	-
+internal/attestcert/cert.go	be329e5a479e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
+internal/attestcert/profile.go	2011e82e49fd	parallel structure	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	passages	-
 internal/attestids/attestids.go	2581ce9c7de8	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
 internal/attestids/dn_value_tags_parity_matterjs_test.go	fe6e0acee6f8	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	-
 internal/bridgeseam/bridgeseam.go	9d001913fa8b	own	-	-	passages	-

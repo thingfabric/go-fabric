@@ -222,6 +222,7 @@ var floors = []packageFloor{
 	// gate that fails on a good day teaches people to re-run it.
 	{pkg: "thingfabric.dev/go-fabric/im/subscription", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/attestids", min: 99},
+	{pkg: "thingfabric.dev/go-fabric/internal/attestcert", min: 83, why: "the malformed encodings of the DER reader are held by the profile vectors in controller/attestation"},
 	{pkg: "thingfabric.dev/go-fabric/internal/deepcopy", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/der", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/diagrecord", min: 89, why: "the capture handler and the report keeper the controller and the node share; what Environment's interface walk covers depends on the host"},
