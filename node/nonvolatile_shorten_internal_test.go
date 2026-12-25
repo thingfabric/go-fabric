@@ -120,7 +120,7 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 		}
 	})
 
-	t.Run("a fabric-scoped list with an entry of no fabric", func(t *testing.T) {
+	t.Run("a fabric-sensitive list with an entry of no fabric", func(t *testing.T) {
 		t.Parallel()
 		a := padef.Definition.Attribute(padef.AttrCurrentConnections)
 		for _, index := range []uint64{1, 0} {
