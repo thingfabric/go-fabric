@@ -85,7 +85,7 @@ const (
 // that the leg does not run: it moves the DUT between two access points on
 // distinct networks and has the TH re-associate its own Wi-Fi with them
 // (each TestStep, TC_CNET_4_11_provisional.py:1056-1109, connect_wifi_linux :406; on
-// Linux setup_class removes the LAN default route, :1018-1040, at
+// Linux setup_class removes the LAN default route, :1017-1028, at
 // 043d5633), BLE covers only its step 0, and chip's wpa_supplicant mock has
 // one network (matter/testing/linux/wifi.py:896, :489); chip runs it in
 // Cirque with two APs (test_metadata.yaml:46-48). Running it would measure

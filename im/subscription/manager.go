@@ -768,7 +768,8 @@ func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID
 // shutdown's flush is silent too (BD-Matter-Subscription-SilentShutdownFlush). What is silent is decided when
 // the change is told, by the session the subscription is on then, and ends
 // with the flush: nothing is left on a session that stays or on a
-// subscription that moved.
+// subscription that moved. A change between the flush and the session's
+// close is told (BD-Matter-Subscription-ChangeBetweenFlushAndClose).
 func (m *Manager) flush(ctx context.Context, covers func(fabric datatype.FabricIndex, session datatype.SessionID) bool) {
 	f := &farewell{covers: covers}
 	m.mu.Lock()

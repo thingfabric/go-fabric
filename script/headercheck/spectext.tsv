@@ -4547,7 +4547,7 @@ im/subscription/failed_update_test.go	ec2794524119	0
 im/subscription/flush_session_test.go	57d05e2bced8	0
 im/subscription/handler_parity_test.go	e66973788766	0
 im/subscription/keepalive_interval_test.go	969fc7a4e4d3	0
-im/subscription/manager.go	09b3d0261d8e	0
+im/subscription/manager.go	603bf5e552a6	0
 im/subscription/manager_test.go	dcf63c49e1e6	0
 im/subscription/mark_dirty_closed_test.go	96f55fb53f0d	0
 im/subscription/min_interval_parity_matterjs_test.go	952c7e67f136	0
@@ -4641,7 +4641,7 @@ internal/chipdm/snapshot.go	541506bff0fd	0
 internal/chipdm/source.go	2d02ecb463e0	0
 internal/chipdm/support_test.go	4ddc87fd9836	0
 internal/chiptool/accessory_test.go	e017030f4945	0
-internal/chiptool/blecases_test.go	0545d9437c0c	0
+internal/chiptool/blecases_test.go	c12e20012d80	0
 internal/chiptool/blewifi_test.go	39dac2e249eb	0
 internal/chiptool/bridge_test.go	5c5cd0088d51	0
 internal/chiptool/certifiability_doc_test.go	ec3732d87d14	0
@@ -5337,7 +5337,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	3a2411a006fe	0
 node/window_salt_internal_test.go	52f4b92216e1	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	43b26e784455	0
+notes/parity/by_design.md	7dfbf2997a57	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
