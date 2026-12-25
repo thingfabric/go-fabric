@@ -280,6 +280,7 @@ is reconciled onto matter.js. A conflict on a security path is never a row here 
 | BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
 | BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
 | BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
+| BD-Spec-Groupcast-JoinEndpointLimit | `packages/model/src/standard/elements/groupcast.element.ts:66` at `effbe2151`: the constraint of JoinGroup's Endpoints is `"desc"`; `packages/node/src/behaviors/groupcast/GroupcastServer.ts:244-268`: `joinGroup` checks each endpoint's id and the empty list, not the number of endpoints (the row closes when `joinGroup` refuses more than 20) | `src/python_testing/TC_GC_2_2.py:85`, `:350-367` at `043d5633` | Core §11.27.7.1 |
 
 ---
 
@@ -5474,6 +5475,25 @@ second-newest for both as initiator (`:641-671`): the key the peer used
 for the destination identifier is the key it salts with (§4.14.2.5,
 §4.14.2.6.1). The deviation is the salt's key only; the candidate set and
 the current-key rule are matter.js's.
+
+### BD-Spec-Groupcast-JoinEndpointLimit — a JoinGroup with more than 20 endpoints is refused
+
+*Spec over matter.js* (ADR 0037). Core §11.27.7.1 bounds the Endpoints of a
+JoinGroup for a Listener: at least one, at most 20; only a join as a Sender
+alone has none. `TC_GC_2_2.py` step 12 (`:85`, `:350-367` at `043d5633`) sends
+one endpoint more than a DUT with over 20 has and expects
+CONSTRAINT_ERROR, whatever the DUT's features. matter.js carries the
+constraint as `"desc"` (`groupcast.element.ts:66` at `effbe2151`) and counts
+nothing (`GroupcastServer.ts:244-268`); no ecosystem adaptation is in play, and
+it is no security path. connectedhomeip is not the source: it holds the list
+to 20 on a Listener without Sender alone (`GroupcastCluster.cpp:431-435` at
+`043d5633`), and one with both features has no bound (`:436-440`).
+`Groupcast.validateJoin` (`cluster/core/groupcast.go`), whose server has both
+features (`BD-Matter-Groupcast-RootFeatureSet`), answers CONSTRAINT_ERROR
+after the Administer check of a key or UseAuxiliaryACL, which stands before the
+endpoints in both references (`GroupcastServer.ts:253-256`,
+`GroupcastCluster.cpp:415`), and before the endpoint ids and the key set.
+Pinned by `TestGroupcastJoinGroupParityMatterJS`.
 
 ### BD-Matter-Groupcast-RootFeatureSet — the Groupcast server carries Listener, Sender and PerGroup
 

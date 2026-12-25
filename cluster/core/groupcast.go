@@ -66,12 +66,12 @@ const (
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
 	groupcastLeaveMaxEndpoints = 20
 	// groupcastJoinMaxEndpoints is JoinGroup.Endpoints' "desc" constraint
-	// (groupcast.element.ts:66 at effbe2151), which matter.js does not model.
+	// (groupcast.element.ts:66 at effbe2151), which matter.js does not model:
+	// at most 20 for a Listener (Core §11.27.7.1), as TC-GC-2.2 step 12 expects
+	// of one with Sender too (BD-Spec-Groupcast-JoinEndpointLimit).
 	// chip holds the list to kMaxCommandEndpoints, 20, on a server with
-	// Listener and without Sender (GroupcastCluster.cpp:431-435 at the
-	// harness pin: ConstraintError before the key set is looked up); this
-	// server, which has both features, holds it too, as TC-GC-2.2 step 12
-	// expects of any Listener.
+	// Listener and without Sender alone (GroupcastCluster.cpp:431-435 at the
+	// harness pin: ConstraintError before the key set is looked up).
 	groupcastJoinMaxEndpoints = 20
 
 	// GroupcastTestingEnum values.
@@ -602,7 +602,9 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 // validateJoin applies the model constraints and the request checks of
 // JoinGroup in matter.js's order: GroupId and KeySetId "min 1", Key "16",
 // the MulticastAddrPolicyEnum values, then the GroupId range, Administer
-// for a key or UseAuxiliaryAcl and the endpoint ids. An empty endpoint
+// for a key or UseAuxiliaryAcl and the endpoint ids; the number of endpoints,
+// which matter.js does not check (BD-Spec-Groupcast-JoinEndpointLimit), stands
+// before their ids. An empty endpoint
 // list is legal: with the Sender feature it joins the group sender-only
 // (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender).
 func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
@@ -615,13 +617,13 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 	if req.GroupID > groupcastMaxGroupID {
 		return groupcastErr(contract.StatusConstraintError, "Invalid group ID")
 	}
-	if len(req.Endpoints) > groupcastJoinMaxEndpoints {
-		return groupcastErr(contract.StatusConstraintError, "JoinGroup: Endpoints lists more than %d endpoints", groupcastJoinMaxEndpoints)
-	}
 	if req.Key != nil || req.UseAuxiliaryACL != nil {
 		if err := g.requireAdmin(ctx); err != nil {
 			return err
 		}
+	}
+	if len(req.Endpoints) > groupcastJoinMaxEndpoints {
+		return groupcastErr(contract.StatusConstraintError, "JoinGroup: Endpoints lists more than %d endpoints", groupcastJoinMaxEndpoints)
 	}
 	for _, ep := range req.Endpoints {
 		if ep == 0 || ep > 0xFFFE {
