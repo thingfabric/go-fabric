@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13056,
+  "entry_points": 13060,
   "initializers": 431,
   "entry_packages": [
     ".",
@@ -347,9 +347,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30181,
-    "reachable": 22921,
-    "whitelisted": 7244,
+    "total_exported": 30186,
+    "reachable": 22922,
+    "whitelisted": 7248,
     "unreachable": 16
   },
   "by_package": [
@@ -447,7 +447,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 731,
+      "line": 735,
       "kind": "method"
     },
     {
@@ -27526,14 +27526,14 @@
       "identifier": "TestMissedCheckInOvertaken",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/checkin_missed_internal_test.go",
-      "line": 62
+      "line": 96
     },
     {
       "package": "controller/client",
       "identifier": "TestMissedCheckInTakesNoLockOfTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/checkin_missed_internal_test.go",
-      "line": 36
+      "line": 77
     },
     {
       "package": "controller/client",
@@ -34285,6 +34285,13 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestEveryFabricScopedAttributeIsStamped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/stampable_definitions_test.go",
+      "line": 22
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestEveryReadOnlyAttributeOfTheSnapshotIsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/write_read_only_parity_matterjs_test.go",
@@ -40340,24 +40347,38 @@
     },
     {
       "package": "im/subscription",
+      "identifier": "TestSessionSubscriptionsChangedAfterAMoveBesideTheFlush",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/subscription/session_changed_test.go",
+      "line": 169
+    },
+    {
+      "package": "im/subscription",
       "identifier": "TestSessionSubscriptionsChangedHook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/session_changed_test.go",
-      "line": 23
+      "line": 24
     },
     {
       "package": "im/subscription",
       "identifier": "TestSessionSubscriptionsChangedHookOnRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/session_changed_test.go",
-      "line": 65
+      "line": 66
     },
     {
       "package": "im/subscription",
       "identifier": "TestSessionSubscriptionsChangedSilentFromTheFarewell",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/session_changed_test.go",
-      "line": 85
+      "line": 88
+    },
+    {
+      "package": "im/subscription",
+      "identifier": "TestSessionSubscriptionsChangedToldAfterTheFlush",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/subscription/session_changed_test.go",
+      "line": 146
     },
     {
       "package": "im/subscription",
@@ -43907,6 +43928,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/ota_provider_fabric_internal_test.go",
       "line": 39
+    },
+    {
+      "package": "node",
+      "identifier": "TestFabricThatStaysHasItsSubscriptionsToldAgain",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/fabric_stays_internal_test.go",
+      "line": 23
     },
     {
       "package": "node",

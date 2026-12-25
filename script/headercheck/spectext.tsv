@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	743e022e0438	0
+CHANGELOG.md	b72bacb993bc	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -1216,7 +1216,7 @@ cluster/core/access_control_generated_form_test.go	9c43306306bb	0
 cluster/core/access_control_group_subject_parity_matterjs_test.go	c003ad103985	0
 cluster/core/access_control_held_r5_test.go	6e399ebdaf10	0
 cluster/core/access_control_load_warn_internal_test.go	7681bd9246ce	0
-cluster/core/access_control_local.go	1f0c8a466426	0
+cluster/core/access_control_local.go	2e2de825dd99	0
 cluster/core/access_control_parity_test.go	9ff1db2e0582	0
 cluster/core/access_control_partial_write_test.go	dfe2f8a7cff7	0
 cluster/core/access_control_r4_test.go	f977c912ac0e	0
@@ -1319,7 +1319,7 @@ cluster/core/fabric_source_test.go	7796e81fffb0	0
 cluster/core/fabric_state.go	55cede5ce5e1	0
 cluster/core/fabric_state_test.go	a19360c68202	0
 cluster/core/fabricless_session_read_test.go	485789b5ad8f	0
-cluster/core/facade_seam.go	b664b4ec16d6	0
+cluster/core/facade_seam.go	55cb7e725156	0
 cluster/core/facade_seam_internal_test.go	625481fd212f	0
 cluster/core/failsafe.go	e5493ffb7257	0
 cluster/core/failsafe_context.go	621388f2cdac	0
@@ -1373,7 +1373,7 @@ cluster/core/gkm_request_helper_test.go	0ac2f98553da	0
 cluster/core/gkm_retry_internal_test.go	413f2c4be19d	0
 cluster/core/gkm_stale_groups_test.go	357f8a42dcbf	0
 cluster/core/global_attributes_test.go	a061676bc2b1	0
-cluster/core/group_key_management.go	83de0fe88caa	0
+cluster/core/group_key_management.go	e7be28f37ef5	0
 cluster/core/group_key_management_failure_test.go	f968e1645ca1	0
 cluster/core/group_key_management_held_r5_test.go	4302d87d1f1b	0
 cluster/core/group_key_management_parity_matterjs_test.go	02c31159ca39	0
@@ -1423,8 +1423,8 @@ cluster/core/invoke_session_key_test.go	305734f889b9	0
 cluster/core/limits.go	452598b01355	0
 cluster/core/limits_c5a_test.go	023673810c10	0
 cluster/core/limits_test.go	58d797e53781	0
-cluster/core/local_list.go	4156708638fd	0
-cluster/core/local_list_test.go	00a800058626	0
+cluster/core/local_list.go	dfdc016ee5d6	0
+cluster/core/local_list_test.go	ac9a097e17b6	0
 cluster/core/localization_configuration.go	a31e731e18a3	0
 cluster/core/localization_configuration_server_parity_matterjs_test.go	fb9c232954c9	0
 cluster/core/localization_test.go	c5adb121b82d	0
@@ -1478,7 +1478,7 @@ cluster/core/opcreds_requests.go	afced8001326	0
 cluster/core/opcreds_responses.go	2be2a3418f7c	0
 cluster/core/opcreds_settle_report_test.go	074457c08cfb	0
 cluster/core/opcreds_wire_identity_test.go	921c5c70df94	0
-cluster/core/operational_credentials.go	e53b351e9d1a	0
+cluster/core/operational_credentials.go	8edc37e3a161	0
 cluster/core/operational_credentials_addnoc_length_cap_test.go	1fa7c664f95a	0
 cluster/core/operational_credentials_addnoc_rollback_test.go	05517496dc4a	0
 cluster/core/operational_credentials_csr_test.go	c5024a3031c4	0
@@ -2982,7 +2982,7 @@ controller/camera/provider_arguments_parity_matterjsserver_test.go	5399e111bfb7	
 controller/camera/provider_route.go	16f59aa55cfc	0
 controller/camera/provider_route_internal_test.go	26b3a0aef934	0
 controller/camera/provider_sessions.go	adb7d589ced9	0
-controller/camera/provider_sessions_parity_matterjsserver_test.go	c075e281975c	0
+controller/camera/provider_sessions_parity_matterjsserver_test.go	adc82c0092d7	0
 controller/camera/raw_report_internal_test.go	af91f9277886	0
 controller/camera/registry.go	644b1cfda878	0
 controller/camera/registry_after_close_internal_test.go	1f866f1c9725	0
@@ -3025,7 +3025,7 @@ controller/client/capability_minima_internal_test.go	8c6c3e415a92	0
 controller/client/capability_minima_parity_matterjs_test.go	ad0ed677a981	0
 controller/client/case_connection_timeout_parity_matterjs_test.go	e5bcfb701dc2	0
 controller/client/certificate_update_parity_matterjs_test.go	2e56f9c704a9	0
-controller/client/checkin_missed_internal_test.go	4ec79177260e	0
+controller/client/checkin_missed_internal_test.go	f539217bb268	0
 controller/client/checkin_routing_parity_matterjs_test.go	6afb9551a9db	0
 controller/client/client_alive_order_parity_matterjs_test.go	5546ce71e042	0
 controller/client/client_attestation_parity_matterjs_test.go	30465674d42b	0
@@ -3952,7 +3952,7 @@ docs/matterjs-comparison.md	c6ef75cc413a	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	44058bcccc2e	0
 docs/reference/provenance.md	85f2f44a792e	0
-docs/reference/software-map.md	60539bee8679	0
+docs/reference/software-map.md	6b4019392bb3	0
 docs/reference/spec-levels.md	aba4738699fa	0
 docs/requirements.in	6217f02d828d	0
 docs/roadmap.md	0b564ba32ba5	0
@@ -4095,6 +4095,7 @@ endpoint/sqlitestore/race_on_test.go	cb729395a395	0
 endpoint/sqlitestore/schema.sql	194775f6e886	0
 endpoint/sqlitestore/sqlitestore.go	8caa18871b27	0
 endpoint/sqlitestore/sqlitestore_test.go	dd3ff9ca15fe	0
+endpoint/stampable_definitions_test.go	3e715a7b5e6d	0
 endpoint/stored_acl_decision_test.go	919fa3d0b46d	0
 endpoint/surface.go	7fff121445e2	0
 endpoint/surface_test.go	dbd914759377	0
@@ -4546,7 +4547,7 @@ im/subscription/failed_update_test.go	ec2794524119	0
 im/subscription/flush_session_test.go	57d05e2bced8	0
 im/subscription/handler_parity_test.go	e66973788766	0
 im/subscription/keepalive_interval_test.go	969fc7a4e4d3	0
-im/subscription/manager.go	deff635af77d	0
+im/subscription/manager.go	09b3d0261d8e	0
 im/subscription/manager_test.go	dcf63c49e1e6	0
 im/subscription/mark_dirty_closed_test.go	96f55fb53f0d	0
 im/subscription/min_interval_parity_matterjs_test.go	952c7e67f136	0
@@ -4564,11 +4565,11 @@ im/subscription/report_sender.go	9fe152408566	0
 im/subscription/report_sender_test.go	64ed82e9e49a	0
 im/subscription/seam.go	f908cb0c60f9	0
 im/subscription/server_subscription_parity_matterjs_test.go	8253ed0f2b9a	0
-im/subscription/session_changed_test.go	29deb2f3c289	0
+im/subscription/session_changed_test.go	ac953421fa8b	0
 im/subscription/slow_report_parity_matterjs_test.go	5e8d57c5730a	0
 im/subscription/snapshot_test.go	e4c7151bef02	0
 im/subscription/start_once_test.go	52848b7bd2aa	0
-im/subscription/subscription.go	1f4908a97cb8	0
+im/subscription/subscription.go	1b3074f89211	0
 im/subscription/subscription_test.go	3e3845b4df9e	0
 im/subscription/supersession_parity_matterjs_test.go	ed89e93d5306	0
 im/suppress_response.go	fa48b97d1633	0
@@ -4640,7 +4641,7 @@ internal/chipdm/snapshot.go	541506bff0fd	0
 internal/chipdm/source.go	2d02ecb463e0	0
 internal/chipdm/support_test.go	4ddc87fd9836	0
 internal/chiptool/accessory_test.go	e017030f4945	0
-internal/chiptool/blecases_test.go	34c92079cc33	0
+internal/chiptool/blecases_test.go	0545d9437c0c	0
 internal/chiptool/blewifi_test.go	39dac2e249eb	0
 internal/chiptool/bridge_test.go	5c5cd0088d51	0
 internal/chiptool/certifiability_doc_test.go	ec3732d87d14	0
@@ -4751,7 +4752,7 @@ internal/diagrecord/startup_probe.go	d69dc722477b	0
 internal/diagrecord/startup_test.go	e6ae8b3e85e4	0
 internal/exchangeseam/exchangeseam.go	8948ae12d059	0
 internal/fabrictestseam/fabrictestseam.go	cc9723537dc4	0
-internal/facadeseam/facadeseam.go	6581e58af9e8	0
+internal/facadeseam/facadeseam.go	3a76e6ee0018	0
 internal/failsafetest/failsafetest.go	aa9084f9d204	0
 internal/failsafetest/failsafetest_test.go	c39f4971cba1	0
 internal/forward/forward.go	274ec097802a	0
@@ -5088,6 +5089,7 @@ node/fabric_sensitive_parity_matterjs_test.go	c6f0af6807fa	0
 node/fabric_state.go	8e9cb46e2ec1	0
 node/fabric_state_reconcile_internal_test.go	9d517a05baca	0
 node/fabric_state_test.go	dbf83460be39	0
+node/fabric_stays_internal_test.go	1cf52ad1297b	0
 node/fabric_update_reload_failed_test.go	e0d2edd2b099	0
 node/facade.go	e942d934c346	0
 node/facade_c5a9_test.go	ac91e1aafff9	0
@@ -5130,7 +5132,7 @@ node/identify_type_test.go	67432ec87461	0
 node/initiator_record_parameters_internal_test.go	bc5479175889	0
 node/inspect.go	2d186552f9f9	0
 node/inspect_test.go	1fc68594e849	0
-node/interaction_protocol_parity_matterjs_test.go	0f19add88c23	0
+node/interaction_protocol_parity_matterjs_test.go	b88128b37ecb	0
 node/issue87_test.go	5c176ea3fe2e	0
 node/issue89_internal_test.go	ff290a2fb78d	0
 node/jointfabric.go	81ab64182db3	0
@@ -5252,7 +5254,7 @@ node/server_node_parity_matterjs_test.go	517ab2af5530	0
 node/server_subscription_lit_parity_matterjs_test.go	c823cbd2b68f	0
 node/server_subscription_parity_matterjs_test.go	0bb27c1bc10d	0
 node/session_close_order_internal_test.go	68d744fe849d	0
-node/session_events.go	93e4448d1370	0
+node/session_events.go	283e27b80052	0
 node/session_events_parity_matterjs_test.go	084129352f14	0
 node/session_events_race_internal_test.go	59d9d1a9dc67	0
 node/session_intervals_internal_test.go	cc63aa4d4fd5	0
@@ -5335,7 +5337,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	3a2411a006fe	0
 node/window_salt_internal_test.go	52f4b92216e1	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	8fa701340655	0
+notes/parity/by_design.md	43b26e784455	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5349,7 +5351,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	eba51084f9f5	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	286174ce7d7a	0
+notes/parity/matter_behaviour_findings.md	57960597736a	0
 notes/parity/matter_behaviour_findings_closed.md	bfa1f333ed97	0
 notes/parity/matterjs_tests.md	f8a0722cb8f6	0
 notes/parity/matterjsserver_tests.md	99e91f06c513	0
