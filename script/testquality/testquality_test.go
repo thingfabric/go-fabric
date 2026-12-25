@@ -158,7 +158,6 @@ var environmentSkips = map[string]int{
 
 	// A checkout or tool that is not there: matter.js, connectedhomeip,
 	// chip-tool, git, node, and MATTERJS_DIR for the ahead-of register.
-	"conformance/chiptool_smoke_test.go:TestChipToolPairingOnNetworkLong":                                          1,
 	"controller/attestation/pqcannexhcertificates_parity_matterjs_test.go:TestPqcAnnexHCertificatesParityMatterJS": 1, // the three fail in make pinned-examples-check
 	"secure/mattercert/certificates_pinned_parity_matterjs_test.go:TestCertificatesPinnedSetParityMatterJS":        1,
 	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,

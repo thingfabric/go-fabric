@@ -125,7 +125,9 @@ func TestParityMatterJS_Spake2_Vectors(t *testing.T) {
 		"ietf_draft01_shared_secret_and_verifiers": testSharedSecretAndVerifiers,
 		"pase_leading_zero_w0_pbkdf":               testPBKDF,
 		"pase_successful_process_pbkdf":            testPBKDF,
-		"pase_successful_process_verifier":         testComputeYAndVerifier,
+		// Its hBX depends on the context the vector does not carry:
+		// TestPasePairingSpake2Process runs the case through the Verifier.
+		"pase_successful_process_verifier": testComputeY,
 	}
 	// Every vector names a case and every case has its vector: a renamed
 	// label or an emptied file fails here instead of dropping a security
@@ -288,56 +290,6 @@ func testPBKDF(t *testing.T, v matterJSVector) {
 	gotL := marshalUncompressed(t, vc.L)
 	if hex.EncodeToString(gotL) != hex.EncodeToString(wantL) {
 		t.Errorf("L mismatch\n got=%x\nwant=%x", gotL, wantL)
-	}
-}
-
-// testComputeYAndVerifier verifies Y = y·G + w0·N for the pinned (w0, y)
-// of "do special successful pase process" (computeY,
-// PasePairingTest.ts:305-310). The vector's hBX is read and not compared
-// here: it depends on the context, SHA-256(SPAKE_CONTEXT || requestPayload
-// || responsePayload), which the vector does not carry.
-// TestPasePairingSpake2Process holds hBX under that context.
-func testComputeYAndVerifier(t *testing.T, v matterJSVector) {
-	t.Helper()
-	w0 := mustBigInt(t, v.Input["w0"])
-	Lbytes := mustHex(t, v.Input["L"])
-	y := mustBigInt(t, v.Input["y"])
-	X := mustHex(t, v.Input["X"])
-	wantY := mustHex(t, v.Expected["Y"])
-	wantHBX := mustHex(t, v.Expected["hBX"])
-
-	// Decode L.
-	lPt := mustSetBytes(t, Lbytes)
-
-	// Y = y·G + w0·N.
-	gotY := nistec.NewP256Point().Add(scalarMultBase(t, y), mustScalarMult(t, nPoint, w0)).Bytes()
-
-	if hex.EncodeToString(gotY) != hex.EncodeToString(wantY) {
-		t.Errorf("Y mismatch\n got=%x\nwant=%x", gotY, wantY)
-	}
-
-	// Z = y·(X - w0·M), V = y·L  (verifier side).
-	xPt, err := unmarshalAndValidate(X)
-	if err != nil {
-		t.Fatalf("unmarshal X: %v", err)
-	}
-	negW0M := nistec.NewP256Point().Negate(mustScalarMult(t, mPoint, w0))
-	xMinusW0M := nistec.NewP256Point().Add(xPt, negW0M)
-	zMarshal := mustScalarMult(t, xMinusW0M, y).Bytes()
-	vMarshal := mustScalarMult(t, lPt, y).Bytes()
-
-	// hBX is HMAC(kcB, X), and kcB comes out of the transcript, which
-	// holds the context: the hash of [SPAKE_CONTEXT, requestPayload,
-	// responsePayload] in the matter.js test. The vector carries no
-	// such hash, so Z, V and the expected hBX are computed or read and
-	// not compared; TestPasePairingSpake2Process compares hBX.
-	_ = zMarshal
-	_ = vMarshal
-	_ = wantHBX
-
-	// Y is pure curve arithmetic — no context dependency.
-	if hex.EncodeToString(gotY) != hex.EncodeToString(wantY) {
-		t.Errorf("Y (post-check) mismatch\n got=%x\nwant=%x", gotY, wantY)
 	}
 }
 

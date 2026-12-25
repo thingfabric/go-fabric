@@ -1581,7 +1581,6 @@ does not test. They count as passes in `go test`; this list is where they are re
 | --- | --- | --- |
 | `im:TestMessengerParity_ReportDataSuppressResponseFlag` | matter.js InteractionClientMessengerTest.ts:299 | The close/status-ack ordering is Promise sequencing; the encoding of the flags is held by im:TestReportDataOmitsEmptyReportArrays. |
 | `im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute` | matter.js AttributePathValidator | The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read. |
-| `store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable` | chip src/credentials/tests/TestFabricTable.cpp:1804 | Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once. |
 | `store:TestParityChip_FabricLabel_TooLongFails` | chip src/credentials/tests/TestFabricTable.cpp:2474-2478 | The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store. |
 
 ## Planned

@@ -2782,7 +2782,6 @@ cluster/wire/helpers_test.go	bd1c188deee4	0
 cluster/wire/host_wording_test.go	917b7b48f762	0
 cluster/wire/parity_matterjs_test.go	5a932b0ab0de	0
 cluster/wire/spec_parity_matterjs_test.go	98384abbc399	0
-conformance/chiptool_smoke_test.go	6b95a00da590	0
 conformance/doc.go	d3e099217506	0
 conformance/hexutil_test.go	e6748f2c6151	0
 conformance/load_test.go	c42e3cc1c9d3	0

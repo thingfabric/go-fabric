@@ -2,10 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package conformance houses the Matter conformance suite for
-// go-fabric — golden-vector regression tests, load tests, and the
-// chip-tool subprocess smoke harness.
+// go-fabric — golden-vector regression tests and load tests.
 //
-// Three layers:
+// Two layers:
 //
 //   - **Golden vectors** (vectors.go + *_vectors_test.go): fixed
 //     byte-arrays the bridge must round-trip. These act as
@@ -18,11 +17,7 @@
 //     Run nightly; failure indicates an O(n^2) regression worth
 //     investigating before release.
 //
-//   - **chip-tool smoke** (chiptool_smoke_test.go, build-tagged
-//     `chiptool`): launches `chip-tool pairing onnetwork-long` as a
-//     subprocess and verifies the bridge accepts the commissioning
-//     flow end-to-end. Requires chip-tool installed; skipped on
-//     systems without it.
+// The runs against chip-tool are internal/chiptool's.
 //
 // The HA Matter Server / Apple Home / Google Home smoke tests are
 // manual — they require dedicated hardware (an iOS / Android device,

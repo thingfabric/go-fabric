@@ -12210,11 +12210,6 @@
       "reason": "The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read."
     },
     {
-      "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:1804",
-      "reason": "Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once."
-    },
-    {
       "test": "store:TestParityChip_FabricLabel_TooLongFails",
       "source": "chip src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "reason": "The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store."
