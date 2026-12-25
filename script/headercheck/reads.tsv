@@ -566,7 +566,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	a37eb4a01651	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
+cluster/core/general_diagnostics.go	4bb8410d8551	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -1175,7 +1175,7 @@ controller/client/json_compat_test.go	6905dd5111ea	mirrors behaviour	-	-	passage
 controller/client/json_value_of_test.go	f0caa5488b5a	mirrors behaviour	-	-	passages	-
 controller/client/known.go	33db8683f5d0	own	-	-	whole	-
 controller/client/label.go	5daa7cd8fdf7	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
-controller/client/network.go	6b4973a44f26	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	passages	a passage only, NetworkClient.ts:131-298,374-398; the rest of the file is own; NetworkClient.ts: two rules of the source and an observer of its own
+controller/client/network.go	f343fe396e13	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	passages	a passage only, NetworkClient.ts:131-298,374-398; the rest of the file is own; NetworkClient.ts: two rules of the source and an observer of its own
 controller/client/node.go	019c1f87fa15	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	whole	-
 controller/client/node_disable_race_test.go	9e6f2cc6ac76	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	passages	-
 controller/client/observers.go	13f13c062a8d	mirrors behaviour	matter.js	packages/node/src/node/client/ClientStructureEvents.ts	whole	-
@@ -2074,7 +2074,7 @@ node/security_established_r5_internal_test.go	ebb35287bdd0	own	-	-	whole	-
 node/served.go	62dc92eb4640	mirrors behaviour	matter.js	packages/protocol/src/action/server/AccessControl.ts	whole	-
 node/server_node_attestation_parity_matterjs_test.go	5c63e6798dca	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
 node/server_node_orphaned_fabric_parity_matterjs_test.go	c10ed13dc290	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
-node/session_events.go	5e2f1a226214	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
+node/session_events.go	e5e7d18d41cf	parallel structure	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
 node/session_events_parity_matterjs_test.go	e35bb7f49b30	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 node/sessions.go	89216215d35a	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
 node/setindex.go	f51c6b6eaddc	own	-	-	whole	-

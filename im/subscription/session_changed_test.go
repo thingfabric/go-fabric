@@ -15,8 +15,8 @@ import (
 // when a subscription is added on it and when one is closed on it, until it is
 // stopped (matter.js SessionManager subscriptionsChanged,
 // SessionManager.ts:315-325 at effbe2151; observed in
-// SessionsBehavior.ts:55, :76-95), and says nothing for the session's own
-// close: matter.js stays silent for a session that is closing
+// SessionsBehavior's #subscriptionsChanged, SessionsBehavior.ts:76-95), and says
+// nothing for the session's own close: matter.js stays silent for a session that is closing
 // (session.isClosing, SessionManager.ts:317-319).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()

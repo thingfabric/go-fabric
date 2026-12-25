@@ -5,7 +5,7 @@
 File: `packages/node/src/behaviors/zone-management/ZoneManagementServer.ts`.
 
 - **Verdict:** still present at `effbe2151` and HEAD (file unchanged).
-- **Evidence:** `createOrUpdateTrigger` refuses a zone whose use is not Motion
+- **Evidence:** `createOrUpdateTrigger` takes Motion zones only
   (`:158-161`). `updateTwoDCartesianZone` (`:109-121`) checks the zone's owner,
   its type, the Focus feature and the vertices, then replaces the zone, its use
   included; it does not look at the triggers. A Motion zone with a trigger can

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behavior/system/sessions/SessionsBehavior.ts (matter.js) — pin lifts are followed function by function.
+
 package node
 
 import (
@@ -120,7 +122,8 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 // ([thingfabric.dev/go-fabric/im/subscription.Manager.CloseSession], which
 // reports no change of its own).
 // matter.js converts the closed session at that moment too, after its
-// subscriptions left it (SessionsBehavior.ts:73, NodeSession.ts:489-506).
+// subscriptions left it (#convertToExposedSession, SessionsBehavior.ts:73;
+// closeSubscriptions(), NodeSession.ts:490-506 at effbe2151).
 func (e *sessionEvents) recounted(info SessionInfo) SessionInfo {
 	if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
 		ids := n.subscriptionIDs()[info.ID]

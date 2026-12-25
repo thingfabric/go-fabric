@@ -336,6 +336,7 @@ node/groupcast_server_parity_matterjs_test.go	matter.js	packages/node/test/behav
 node/label_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/user-label/UserLabelServerTest.ts	order
 node/operational_credentials_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/operational-credentials/OperationalCredentialsServerTest.ts	order
 node/reported_session_parameters_parity_matterjs_test.go	matter.js	packages/node/test/node/ReportedSessionParametersTest.ts	order
+node/session_events.go	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	order
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	order
 schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	order
 script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	names

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13066,
+  "entry_points": 13068,
   "initializers": 431,
   "entry_packages": [
     ".",
@@ -447,7 +447,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 729,
+      "line": 732,
       "kind": "method"
     },
     {
@@ -14422,21 +14422,21 @@
       "identifier": "AccessControl.BeginAuxiliaryBatch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 66
+      "line": 57
     },
     {
       "package": "cluster/core",
       "identifier": "AccessControl.EndAuxiliaryBatch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 67
+      "line": 58
     },
     {
       "package": "cluster/core",
       "identifier": "AccessControl.RegisterAuxiliaryProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 27
+      "line": 18
     },
     {
       "package": "cluster/core",
@@ -14471,7 +14471,7 @@
       "identifier": "Descriptor.SetPartsListProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 99
+      "line": 90
     },
     {
       "package": "cluster/core",
@@ -14580,24 +14580,17 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "GeneralDiagnostics.UpTimeFrom",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/export_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/core",
       "identifier": "GroupKeyManagement.CheckGroupKeyMapping",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 43
+      "line": 34
     },
     {
       "package": "cluster/core",
       "identifier": "GroupKeyManagement.StaleGroupFabrics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 71
+      "line": 62
     },
     {
       "package": "cluster/core",
@@ -14618,7 +14611,7 @@
       "identifier": "OperationalCredentials.CSRKeyPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 33
+      "line": 24
     },
     {
       "package": "cluster/core",
@@ -14639,14 +14632,14 @@
       "identifier": "OperationalCredentials.FailCSRBuild",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 58
+      "line": 49
     },
     {
       "package": "cluster/core",
       "identifier": "OperationalCredentials.NOCLockFree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 49
+      "line": 40
     },
     {
       "package": "cluster/core",
@@ -14674,14 +14667,14 @@
       "identifier": "PendingSceneChanges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 83
+      "line": 74
     },
     {
       "package": "cluster/core",
       "identifier": "SceneTable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_test.go",
-      "line": 90
+      "line": 81
     },
     {
       "package": "cluster/core",
@@ -17110,7 +17103,7 @@
       "identifier": "TestAddCancelsPendingRemoval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 816
+      "line": 843
     },
     {
       "package": "cluster/jointfabric",
@@ -17397,14 +17390,14 @@
       "identifier": "TestDatastoreValidatesBeforeItChanges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 463
+      "line": 468
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestEditACL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1398
+      "line": 1425
     },
     {
       "package": "cluster/jointfabric",
@@ -17474,7 +17467,7 @@
       "identifier": "TestFailedSyncIsRecordedAndRetried",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 512
+      "line": 520
     },
     {
       "package": "cluster/jointfabric",
@@ -17488,7 +17481,7 @@
       "identifier": "TestFullQueueIsBusy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1053
+      "line": 1080
     },
     {
       "package": "cluster/jointfabric",
@@ -17502,7 +17495,7 @@
       "identifier": "TestGroupWaitsForItsKeySet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 897
+      "line": 924
     },
     {
       "package": "cluster/jointfabric",
@@ -17551,7 +17544,7 @@
       "identifier": "TestKeySetUpdatedDuringItsWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 930
+      "line": 957
     },
     {
       "package": "cluster/jointfabric",
@@ -17607,7 +17600,7 @@
       "identifier": "TestReAddDuringRemovalRunsAfterIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 856
+      "line": 883
     },
     {
       "package": "cluster/jointfabric",
@@ -17649,7 +17642,7 @@
       "identifier": "TestRefreshAdoptsWhatTheNodeHas",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 687
+      "line": 714
     },
     {
       "package": "cluster/jointfabric",
@@ -17670,7 +17663,7 @@
       "identifier": "TestRefreshBlamesAWriteOnTheOnlyNewEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 574
+      "line": 582
     },
     {
       "package": "cluster/jointfabric",
@@ -17684,7 +17677,7 @@
       "identifier": "TestRefreshDropsRefusedEntries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 546
+      "line": 554
     },
     {
       "package": "cluster/jointfabric",
@@ -17740,21 +17733,28 @@
       "identifier": "TestRefreshOfAnUpdateTheNodeRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1275
+      "line": 1302
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefreshReleasesTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 669
+      "line": 696
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestRefreshReleasesTheNodeWhenAFetchFails",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/datastore_sync_chip_test.go",
+      "line": 678
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefreshRunsItsLaterStagesAfterAFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 641
+      "line": 649
     },
     {
       "package": "cluster/jointfabric",
@@ -17768,35 +17768,35 @@
       "identifier": "TestRefreshStampsTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1351
+      "line": 1378
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefreshSyncsOnlyItsNodesKeySets",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 986
+      "line": 1013
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefreshWithAFullACLList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 776
+      "line": 803
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefusedRefreshWriteSyncsEachNewEntryAlone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 619
+      "line": 627
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestRefusedRemovalIsRemovedWhenFoundAgain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 717
+      "line": 744
     },
     {
       "package": "cluster/jointfabric",
@@ -17817,7 +17817,7 @@
       "identifier": "TestRemovalSurvivesARestart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1370
+      "line": 1397
     },
     {
       "package": "cluster/jointfabric",
@@ -17880,7 +17880,7 @@
       "identifier": "TestSyncsOfDifferentNodesRunSideBySide",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1098
+      "line": 1125
     },
     {
       "package": "cluster/jointfabric",
@@ -17894,14 +17894,14 @@
       "identifier": "TestUpdateGroupKeySetChangeSendsRemovalOfOldKeySet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 432
+      "line": 437
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestUpdateGroupLeavesEntryBeingRemoved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1173
+      "line": 1200
     },
     {
       "package": "cluster/jointfabric",
@@ -17915,14 +17915,14 @@
       "identifier": "TestUpdateGroupRejectsReservedCat",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 387
+      "line": 392
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestUpdateGroupRewritesTheGroupsSubjects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1130
+      "line": 1157
     },
     {
       "package": "cluster/jointfabric",
@@ -17950,7 +17950,7 @@
       "identifier": "TestUpdateGroupWithoutRoomToSplit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1192
+      "line": 1219
     },
     {
       "package": "cluster/jointfabric",
@@ -17964,7 +17964,7 @@
       "identifier": "TestUpdatesReplaceWhatTheNodeHolds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1216
+      "line": 1243
     },
     {
       "package": "cluster/jointfabric",
@@ -17978,7 +17978,7 @@
       "identifier": "TestWipeDropsTheQueues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_sync_chip_test.go",
-      "line": 1314
+      "line": 1341
     },
     {
       "package": "cluster/levelcontrol",
@@ -40364,7 +40364,7 @@
       "identifier": "TestSessionSubscriptionsChangedHookOnRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/session_changed_test.go",
-      "line": 52
+      "line": 63
     },
     {
       "package": "im/subscription",
@@ -40861,7 +40861,7 @@
       "identifier": "TestLongExercisedPaths",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 88
+      "line": 89
     },
     {
       "package": "internal/chiptool",
@@ -41043,14 +41043,14 @@
       "identifier": "TestWorkflowLongOnBasePathScoped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 212
+      "line": 213
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseReleaseShapePathScoped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 435
+      "line": 436
     },
     {
       "package": "internal/chiptool",
@@ -42562,7 +42562,7 @@
       "identifier": "Advertiser",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/config.go",
-      "line": 40
+      "line": 41
     },
     {
       "package": "node",
@@ -42919,7 +42919,7 @@
       "identifier": "Groups",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/config.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "node",
@@ -44221,7 +44221,7 @@
       "identifier": "TestSessionCloseRunsSubscriptionsThenBridgeThenEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_close_order_internal_test.go",
-      "line": 37
+      "line": 51
     },
     {
       "package": "node",

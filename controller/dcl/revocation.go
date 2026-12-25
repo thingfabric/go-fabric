@@ -43,8 +43,9 @@ import (
 // revocationCacheExpiry is the cache's expiration, Hours(1)
 // (DclCertificateService.ts:362-367). Here a lookup lives an hour past its last
 // use. matter.js's periodic expiry
-// (packages/general/src/util/Cache.ts:36-40, :153-156) lets it live up to two,
-// and its get renews one of any age (:207-211).
+// (periodicTimer, packages/general/src/util/Cache.ts:36-40; expire(),
+// :153-156) lets it live up to two, and its get renews one of any age
+// (timestamps.set(), Cache.ts:207-211).
 // BD-Matter-DCL-RevocationCacheHour.
 const revocationCacheExpiry = time.Hour
 

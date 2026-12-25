@@ -330,9 +330,9 @@ func channelPage0Mask(v thread.DatasetView) []byte {
 // disabled Unspecified, detached Unassigned, router Router, leader Leader. A
 // child is a SleepyEndDevice when its record's Mode is not rx-on-when-idle, an
 // EndDevice when it is not a full Thread device, otherwise Reed. chip asks its
-// own stack for the router eligibility (:129-137); the record has no such
-// field, so a full Thread device counts as eligible, and so does a child
-// without a Mode (BD-Thread-TND-FromBorderRouter).
+// own stack, otThreadIsRouterEligible(), for the router eligibility (:129-137);
+// the record has no such field, so a full Thread device counts as eligible, and
+// so does a child without a Mode (BD-Thread-TND-FromBorderRouter).
 func routingRole(d thread.NodeDiagnostics) tnd.RoutingRoleEnum {
 	switch d.Role {
 	case thread.RoleDisabled:

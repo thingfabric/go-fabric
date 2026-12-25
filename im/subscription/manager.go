@@ -189,8 +189,8 @@ func (m *Manager) eventSourceOf() EventSource {
 // ([Manager.CloseSession]) — with the session's id, outside the
 // manager's lock; stop ends that. matter.js's SessionManager raises
 // subscriptionsChanged for both and stays silent for a closing session
-// (packages/protocol/src/session/SessionManager.ts:315-325, :317-319 and
-// :327-330, at effbe2151), which SessionsBehavior observes
+// (packages/protocol/src/session/SessionManager.ts:315-325; isClosing, :317-319;
+// subscriptions.deleted.off(), :327-330, at effbe2151), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
 // :76-95).
 func (m *Manager) OnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) (stop func()) {

@@ -902,7 +902,7 @@ func groupKeyMappings(fabric datatype.FabricIndex, list []gkmdef.GroupKeyMapStru
 // authorizeWrite) and checks its list with the rules of a remote actor's but the
 // Groupcast refusal, which is for a remote actor alone
 // (GroupKeyManagementServer.ts:344-400, #validateGroupKeyMap; the refusal's
-// condition :346).
+// condition, hasRemoteActor(), :346).
 func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.GroupKeyMapStruct) ([]datatype.AttributeID, error) {
 	const attr = "GroupKeyManagement.GroupKeyMap"
 	written, err := localEntries(attr, list, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex })

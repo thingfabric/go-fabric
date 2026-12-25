@@ -48,8 +48,9 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // timed invoke even with zero options: matter.js's isBatchable reads the
 // timedRequest Invoke() inferred from the model (ClientInteraction.ts:219,
 // Invoke.ts:140-143). A TimedOff command is batched, unless it has a
-// TimedTimeout, which makes it timed: `timed: false` leaves timedRequest false
-// (Invoke.ts:118, :140-143), and the batch goes out untimed ([Interaction.executeBatch]).
+// TimedTimeout, which makes it timed (`timedRequest`, Invoke.ts:118): the model
+// adds nothing to it with `timed: false` (`cmdData.timed`, Invoke.ts:140-143), and
+// the batch goes out untimed ([Interaction.executeBatch]).
 func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
 	return path.Endpoint != 0 && !opts.NoBatch && !opts.SuppressResponse &&
 		!opts.timedFor(im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&

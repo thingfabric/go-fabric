@@ -854,8 +854,8 @@ func (p *Peer) Close(ctx context.Context) {
 	// handshake returned as the context ended) is owned by nobody — the
 	// closed peer declined to adopt it — so the sweep runs again once the
 	// workers are done. The second sweep is this module's own: matter.js
-	// Peer.close closes the peer's sessions once (Peer.ts:547-549 at
-	// effbe2151) and then awaits its workers (:551).
+	// Peer.close calls initiateClose() on the peer's sessions once
+	// (Peer.ts:547-549 at effbe2151) and then awaits `#workers` (:551).
 	for _, s := range mgr.SessionsFor(p.address) {
 		mgr.CloseSession(ctx, s)
 	}

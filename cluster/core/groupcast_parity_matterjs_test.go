@@ -344,7 +344,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 			t.Errorf("key at Manage: %v, want UnsupportedAccess", st)
 		}
 		// Before the endpoints are looked at, as in matter.js
-		// (GroupcastServer.ts:253-263 at effbe2151).
+		// (#requireAdmin, GroupcastServer.ts:253-263 at effbe2151).
 		if _, st := f.invoke(manage, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: twentyOneEndpoints(), KeySetId: 1, Key: new(testKey)}); st != contract.StatusUnsupportedAccess {
 			t.Errorf("21 endpoints and a key at Manage: %v, want UnsupportedAccess", st)
 		}

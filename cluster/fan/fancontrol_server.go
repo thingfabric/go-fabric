@@ -345,11 +345,13 @@ func storedForm(attrID datatype.AttributeID, v any) any {
 }
 
 // supported refuses a RockSetting or WindSetting its Support bitmap does not
-// cover with CONSTRAINT_ERROR (fan-control.resource.ts:162-164, :186-188), as
-// chip's SetRockSetting and SetWindSetting do (FanControlCluster.cpp:484-491,
-// :501-508 at 043d5633); matter.js's server does not check it.
-// Picking the lowest bit of a combination the device cannot run (:166-168)
-// needs to know which it runs, so the host does that.
+// cover with CONSTRAINT_ERROR (RockSupport, fan-control.resource.ts:162-164;
+// WindSupport, :186-188), as
+// chip's SetRockSetting (FanControlCluster.cpp:484-491 at 043d5633) and
+// SetWindSetting (:501-508) do; matter.js's server does not check it.
+// Picking the lowest bit of a combination the device cannot run
+// (RockSetting, fan-control.resource.ts:166-168) needs to know which it runs,
+// so the host does that.
 func supported(attrID datatype.AttributeID, setting, support uint8) error {
 	if setting&^support == 0 {
 		return nil

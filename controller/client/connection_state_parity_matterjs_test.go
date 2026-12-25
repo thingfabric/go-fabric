@@ -266,7 +266,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 			t.Errorf("transitions %v, want Reconnecting, WaitingForDeviceDiscovery", got)
 		}
 		// The session the Check-In of the peer leads to ends it
-		// (NetworkClient.ts:414-417).
+		// (#onSessionEstablished, NetworkClient.ts:414-417).
 		p.silence(false)
 		p.wakeDevice(t)
 		p.eventually(t, "Connected", func() bool { return p.state() == client.Connected })

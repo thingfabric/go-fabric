@@ -280,7 +280,7 @@ is reconciled onto matter.js. A conflict on a security path is never a row here 
 | BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
 | BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
 | BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
-| BD-Spec-Groupcast-JoinEndpointLimit | `packages/model/src/standard/elements/groupcast.element.ts:66` at `effbe2151`: the constraint of JoinGroup's Endpoints is `"desc"`; `packages/node/src/behaviors/groupcast/GroupcastServer.ts:244-268`: `joinGroup` checks each endpoint's id and the empty list, not the number of endpoints (the row closes when `joinGroup` refuses more than 20) | `src/python_testing/TC_GC_2_2.py:85`, `:350-367` at `043d5633` | Core §11.27.7.1 |
+| BD-Spec-Groupcast-JoinEndpointLimit | `packages/model/src/standard/elements/groupcast.element.ts:66` at `effbe2151` (`name: "Endpoints"`): the constraint of JoinGroup's list is `"desc"`; `packages/node/src/behaviors/groupcast/GroupcastServer.ts:244-268`: `joinGroup` checks each endpoint's id and the empty list, not the number of endpoints (the row closes when `joinGroup` refuses more than 20) | `src/python_testing/TC_GC_2_2.py:85` (`TestStep`), `:350-367` (`exceeding_endpoint`) at `043d5633` | Core §11.27.7.1 |
 
 ---
 
@@ -346,9 +346,10 @@ speed-oriented write into one `fan.Settings` before the host sees it:
   Smart to Auto or High, as connectedhomeip does (`FanControlCluster.cpp:401-411`).
 - A RockSetting or WindSetting bit outside RockSupport or WindSupport is
   CONSTRAINT_ERROR, as App Cluster §4.4.6.9 and §4.4.6.11 have it and
-  connectedhomeip answers (`FanControlCluster.cpp:484-491`, `:501-508` at
-  `043d5633`); matter.js has the constraint as `"desc"`
-  (`fan-control.element.ts:58`, `:65` at `effbe2151`) and does not check it.
+  connectedhomeip answers (`SetRockSetting` and `SetWindSetting`,
+  `FanControlCluster.cpp:484-491`; `rawSupport`, `:501-508`, at `043d5633`); matter.js has the
+  constraint of both as `"desc"`
+  (`RockBitmap`, `fan-control.element.ts:58`; `WindBitmap`, `:65`, at `effbe2151`) and does not check it.
 - Step goes to a host `Stepper` when there is one; otherwise the server
   steps one unit of SpeedSetting (MultiSpeed) or one rung of the
   sequence's speed modes, honouring Wrap and LowestOff; an Increase from
@@ -903,13 +904,14 @@ CMAC, so a configurable mode would add attack surface without a caller.
 ### BD-Matter-MessageCodec-EncoderRefusesDiscardedDestination — the encoder refuses a destination every receiver discards
 
 matter.js's `encodePacketHeader` checks the group rule alone
-(`packages/protocol/src/codec/MessageCodec.ts:492-499` at `effbe2151`). Its flags
-follow from the ids present (`:501-505`), and both destination fields are
-written when both are there (`:513-514`): a unicast header with both ids would go
+(`packages/protocol/src/codec/MessageCodec.ts:492-499` at `effbe2151`). Its `flags`
+follow from the ids present (`:501-505`), and it writes both ids when both are
+there (`destNodeId` and `destGroupId`, `:513-514`): a unicast header with both ids would go
 out with the reserved DSIZ 0b11 (Core §4.4.1.2), one with a group id as a unicast
-message to a group. Its decoder refuses both (`:220-223`, `:233-235`), and so does
-connectedhomeip's (`src/transport/raw/MessageHeader.cpp:197-201`, `:212-217` at
-`043d5633`). `Header.MarshalPacket` (`transport/message/packet.go`) refuses them
+message to a group. Its decoder refuses both (`hasDestNodeId`, `:220-223`; `hasDestGroupId`,
+`:233-235`), and so does connectedhomeip's (`kDestinationNodeIdPresent`,
+`src/transport/raw/MessageHeader.cpp:197-201`; `kDestinationGroupIdPresent`,
+`:212-217`, at `043d5633`). `Header.MarshalPacket` (`transport/message/packet.go`) refuses them
 with `ErrReservedDestSize` and `ErrUnicastGroupDestination`. Whether a caller in
 matter.js builds such a header was not established (unverified).
 
@@ -2667,7 +2669,7 @@ entry says of it is unverified.
 A chip cluster asks its delegate for a Status and may answer another one:
 ClosureDimension answers FAILURE for every result but Success, of SetTarget
 (`src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:562`
-at `043d5633`) and of Step (`:663`). Which other chip clusters do so was not
+at `043d5633`) and of Step (`HandleStep`, `:663`). Which other chip clusters do so was not
 read. Here one rule holds for every port (`docs/guides/ports.md`): an error that
 names a status, a `contract.StatusError` or an `im.StatusCodeError`, answers
 it, any other error answers FAILURE (`specserver.CarriesStatus`). matter.js has
@@ -4491,7 +4493,7 @@ matter.js couples OnOff and the colour temperature when the transaction of a
 level change commits (`preCommit: () => this.#coupleOnCommit(coupling)`,
 `LevelControlServer.ts:820`; `#coupleOnCommit` `:722-736`, `#turnOffAtMinLevel`
 `:744-757` at `effbe2151`): a participant that throws rolls the transaction back
-(`Tx.ts:620-717`), so the level reads its old value and the command fails. Here
+(`errorRollback`, `Tx.ts:620-717`), so the level reads its old value and the command fails. Here
 the level is a call of the host's port (`Server.applyLevel` in
 `cluster/levelcontrol/transitions.go`, the ramp in `native.go`), made before
 the coupling is asked. A refused switch-off or colour temperature is the answer
@@ -4527,7 +4529,7 @@ ramp without duration, on the device's change notification, and at the
 latest when the ramp is due to end, reported or not (v0.5.2, v0.5.3,
 #129, #131); a later command cancels the pending switch-off. A reported level
 below the minimum counts as the minimum: matter.js compares for equality
-(`LevelControlServer.ts:745`), on a CurrentLevel it cropped itself (`:261-264`), and
+(`LevelControlServer.ts:745`), on a `currentLevel` it cropped itself (`cropValueRange`, `:261-264`), and
 the device's report has passed no crop. The source reports
 RemainingTime 0 and couples no colour temperature (the engine's
 `Transitions.ColorTemperature` has no hand-off counterpart). The plain
@@ -4710,9 +4712,9 @@ By design: the module changes when matter.js does.
 ### BD-Matter-DCL-RevocationCacheHour — a CRL lookup unused for an hour is made again, where matter.js can serve it for up to two
 
 matter.js expires the revocation cache on a periodic timer whose period is the
-expiration, one hour (`DclCertificateService.ts:362-367`,
-`packages/general/src/util/Cache.ts:36-40`, `:153-156` at `effbe2151`), and `get`
-serves and renews a cached lookup of any age (`:207-211`): a lookup lives one to
+expiration, one hour (`#revocationCache`, `DclCertificateService.ts:362-367`;
+`periodicTimer`, `packages/general/src/util/Cache.ts:36-40`; `expire`, `:153-156`, at `effbe2151`), and `get`
+serves a cached lookup of any age and renews its `timestamps` (`:207-211`): a lookup lives one to
 two hours past its last use. `revocationCache.get`
 (`controller/dcl/revocation.go`) drops every lookup unused for the hour before it
 answers. The cost is at most one more fetch per authority.
@@ -5562,20 +5564,21 @@ the current-key rule are matter.js's.
 
 *Spec over matter.js* (ADR 0037). Core §11.27.7.1 bounds the Endpoints of a
 JoinGroup for a Listener: at least one, at most 20; only a join as a Sender
-alone has none. `TC_GC_2_2.py` step 12 (`:85`, `:350-367` at `043d5633`) sends
+alone has none. `TC_GC_2_2.py` step 12 (`TestStep`, `:85`; `exceeding_endpoint`, `:350-367` at `043d5633`) sends
 one endpoint more than a DUT with over 20 has and expects
 CONSTRAINT_ERROR, whatever the DUT's features. matter.js carries the
-constraint as `"desc"` (`groupcast.element.ts:66` at `effbe2151`) and counts
-nothing (`GroupcastServer.ts:244-268`); no ecosystem adaptation is in play, and
+constraint of `Endpoints` as `"desc"` (`groupcast.element.ts:66` at `effbe2151`) and
+`joinGroup` counts nothing (`GroupcastServer.ts:244-268`); no ecosystem adaptation is in play, and
 it is no security path. connectedhomeip is not the source: it holds the list
-to 20 on a Listener without Sender alone (`GroupcastCluster.cpp:431-435` at
-`043d5633`), and one with both features has no bound (`:436-440`).
+to 20 (`kMaxCommandEndpoints`) on a Listener without Sender alone (`GroupcastCluster.cpp:431-435` at
+`043d5633`), and one with both features has no bound of `endpoint_count` (`:436-440`).
 `Groupcast.validateJoin` (`cluster/core/groupcast.go`), whose server has both
 features (`BD-Matter-Groupcast-RootFeatureSet`), answers CONSTRAINT_ERROR
 after the Administer check of a key or UseAuxiliaryACL, where matter.js has it
 (`GroupcastServer.ts:253-256`, before the endpoints), and before the endpoint
 ids and the key set. chip asks for Administer there for UseAuxiliaryACL alone
-(`:415-416`) and for a key when it stores it (`:512`, `:652`).
+(`HasAdminPrivileges`, `GroupcastCluster.cpp:415-416`) and for a key when it stores it
+(`SetKeySet`, `GroupcastCluster.cpp:512`; `HasAdminPrivileges`, `:652`).
 Pinned by `TestGroupcastJoinGroupParityMatterJS`.
 
 ### BD-Matter-Groupcast-RootFeatureSet — the Groupcast server carries Listener, Sender and PerGroup
@@ -6831,7 +6834,7 @@ attributes :577-689), with the record translated as matter.js's
 else from the configuration; BorderRouterName is the host's. A child's role comes
 from its record's Mode: not rx-on-when-idle is SleepyEndDevice, not a full Thread
 device EndDevice, otherwise Reed. connectedhomeip asks its own stack whether it is
-router-eligible (`DirectThreadNetworkDiagnosticsProvider.cpp:129-137` at
+router-eligible (`otThreadIsRouterEligible`, `DirectThreadNetworkDiagnosticsProvider.cpp:129-137` at
 `043d5633`); the record has no such field, so a full Thread device attached as a
 child counts as router-eligible, and so does a child whose record has no Mode.
 
@@ -7294,7 +7297,7 @@ What is this module's own:
   ended, a command's run after its answer. A host's method returns a failed
   sync as `ErrSync`, with the entry recorded as chip records it: CommitFailed,
   the node's status, the removal intent. In chip the method is the command's body and returns
-  CHIP_NO_ERROR there (`TestJointFabricDatastore.cpp:1387-1403`, `:1430-1447`);
+  CHIP_NO_ERROR there (`RemoveACLFromNode`, `TestJointFabricDatastore.cpp:1387-1403`; `AddACLToNode`, `:1430-1447`);
   the command here answers SUCCESS likewise. An operation that ends early
   because its context ended leaves the entries Pending or DeletePending, not
   CommitFailed: the node refused nothing.
@@ -8165,7 +8168,7 @@ wildcard (`:88-92`); this module does the same (`im/read.go`).
 connectedhomeip is stricter: its path parser answers INVALID_ACTION for a
 ListIndex beside a wildcard attribute
 (`src/app/MessageDef/AttributePathIB.cpp:263-268` at `043d5633`), which fails the
-whole read (`src/app/ReadHandler.cpp:523`).
+whole read (`ParsePath`, `src/app/ReadHandler.cpp:523`).
 
 By design: matter.js models the input, no certification case for it was found
 (the YAML suites were searched by name, not read: unverified), and no conforming
@@ -10057,7 +10060,7 @@ matter.js validates the Acl attribute only for a write by a remote actor: `#vali
 
 ### BD-Matter-ACL-LocalWriteValidates — a list the node writes is checked entry by entry, and stored for all fabrics or none
 
-matter.js lets a local actor write a fabric-scoped list as the list of all fabrics (`authorizeWrite`, `packages/protocol/src/action/server/AccessControl.ts:359-361` at `effbe2151`). Of Acl its server checks only that no entry has an AuxiliaryType (`#validateAccessControlListChanges`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:149-156`), of Extension its server checks nothing (`#validateAccessControlExtensionChanges`, `:343-346`), of GroupKeyMap what it checks for a peer except the Groupcast refusal (`#validateGroupKeyMap`, `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:344-400`, the refusal's condition `:346`). Whether the constraints of the model bind a local write there was not read (unverified). Here a write of the three with `contract.InternalSubject` is the list of all fabrics too, with these differences:
+matter.js lets a local actor write a fabric-scoped list as the list of all fabrics (`authorizeWrite`, `packages/protocol/src/action/server/AccessControl.ts:359-361` at `effbe2151`). Of Acl its server checks only that no entry has an AuxiliaryType (`#validateAccessControlListChanges`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:149-156`), of Extension its server checks nothing (`#validateAccessControlExtensionChanges`, `:343-346`), of GroupKeyMap what it checks for a peer except the Groupcast refusal (`#validateGroupKeyMap`, `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:344-400`, the refusal's condition, `hasRemoteActor`, `:346`). Whether the constraints of the model bind a local write there was not read (unverified). Here a write of the three with `contract.InternalSubject` is the list of all fabrics too, with these differences:
 
 - Every entry of Acl and Extension meets the rules a controller's entry meets (BD-Matter-ACL-EnsureEntryValidates has the reason). A fabric has one Extension entry at most, also for the node, because the store keeps one per fabric. The number of Acl entries per fabric is not held against the node, as in matter.js.
 - An entry without a valid FabricIndex is refused with CONSTRAINT_ERROR and one of a fabric the store does not list with UNSUPPORTED_ACCESS: nobody could read or remove it.
