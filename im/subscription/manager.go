@@ -186,7 +186,8 @@ func (m *Manager) eventSourceOf() EventSource {
 // OnSessionSubscriptionsChanged registers fn, called after a
 // session's set of subscriptions changed — a subscription added on it, or
 // one closed on it, except by the close of the session itself
-// ([Manager.CloseSession]) — with the session's id, outside the
+// ([Manager.CloseSession]) or during the flush before that close
+// ([Manager.FlushSession], [Manager.FlushFabric]) — with the session's id, outside the
 // manager's lock; stop ends that. matter.js's SessionManager raises
 // subscriptionsChanged for both and stays silent for a closing session
 // (packages/protocol/src/session/SessionManager.ts:315-325; isClosing, :317-319;
@@ -242,7 +243,9 @@ type State interface {
 func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 	for _, sub := range victims {
 		endSubscription(sub, terminated)
-		m.tellSessionChanged(sub.sessionID)
+		if !sub.leavesWithSession() {
+			m.tellSessionChanged(sub.sessionID)
+		}
 	}
 }
 
@@ -729,7 +732,16 @@ func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID
 
 // flush reports what every open, primed subscription selected by match
 // owes, one report each, and waits for the reports.
+//
+// The selected subscriptions close with their sessions right after: from here
+// on their end is told to no [Manager.OnSessionSubscriptionsChanged] listener,
+// as matter.js marks the session closing before it flushes.
 func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
+	for _, sub := range m.snapshot() {
+		if match(sub) {
+			sub.leaveWithSession()
+		}
+	}
 	send := m.reportSender()
 	if send == nil {
 		m.logNoSenderOnce("flush")

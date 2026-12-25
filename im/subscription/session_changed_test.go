@@ -4,8 +4,10 @@
 package subscription
 
 import (
+	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -70,5 +72,53 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	}
 	if want := []uint16{0x4242}; !slices.Equal(seen, want) {
 		t.Fatalf("hook saw %v after Restore, want %v", seen, want)
+	}
+}
+
+// TestSessionSubscriptionsChangedSilentFromTheFarewell: a subscription that a
+// failed report of its session's farewell flush ends is not told either.
+// matter.js marks the session closing before the flush (closing emitted before
+// the shutdown logic, packages/protocol/src/session/Session.ts:311, :313 at
+// effbe2151), and a closing session's changes are silent (SessionManager.ts:317-319,
+// :327-330). One that a newer session took over before it ended is told on that
+// one.
+func TestSessionSubscriptionsChangedSilentFromTheFarewell(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		flush func(m *Manager)
+		moves bool
+		want  []uint16
+	}{
+		"session":               {func(m *Manager) { m.FlushSession(t.Context(), 5) }, false, nil},
+		"fabric":                {func(m *Manager) { m.FlushFabric(t.Context(), 1, 0) }, false, nil},
+		"a newer session takes": {func(m *Manager) { m.FlushSession(t.Context(), 5) }, true, []uint16{5, 6, 6}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := newTestManager(Config{})
+			sub, err := m.Subscribe(SubscribeArgs{
+				FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
+				AttributePaths: []im.ConcreteAttributePath{{}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sub.EndPriming(time.Now())
+			m.SetReportSender(func(_ context.Context, sub *Subscription, _ Report) {
+				if tc.moves {
+					m.MoveSession(5, 6)
+				}
+				if err := m.Release(sub.ID); err != nil {
+					t.Error(err)
+				}
+			})
+			var seen []uint16
+			m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
+			m.OnAttributeChanged(im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, Cluster: 6, HasAttribute: true})
+			tc.flush(m)
+			if !sub.IsClosed() || !slices.Equal(seen, tc.want) {
+				t.Errorf("hook saw %v (subscription closed: %v), want %v", seen, sub.IsClosed(), tc.want)
+			}
+		})
 	}
 }
