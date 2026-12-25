@@ -4064,6 +4064,7 @@
         "cluster/core:TestGenDiag_UpTimeMonotonicallyNonDecreasing",
         "node:TestOperationalHoursSurviveARestart",
         "cluster/core:TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep",
+        "cluster/core:TestGeneralDiagnosticsOperationalTimeCountsAcrossABackwardWallClockStep",
         "cluster/core:TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart",
         "cluster/core:TestGeneralDiagnosticsTotalOperationalHoursNonNegativeOnABackwardStep",
         "cluster/core:TestGeneralDiagnosticsUpTimeNonNegativeOnABackwardStep",
@@ -4071,11 +4072,10 @@
         "cluster/core:TestGeneralDiagnosticsGoesOfflineCleanlyOnABackwardStep"
       ],
       "missing": [
-        "keeps the operational time counted across a backward wall-clock step",
         "increments rebootCount once per reboot and keeps it across reboots",
         "keeps totalOperationalHours across a reboot"
       ],
-      "reason": "UpTime across forward and backward steps, its high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device. Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the operational time across a wall-clock-only step; clocktest.Fake.StepWall is MockTime.stepWallClock; the case is not ported.",
+      "reason": "UpTime across forward and backward steps, the operational time across a backward step, UpTime's high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device; clocktest.Fake.StepWall is MockTime.stepWallClock.",
       "snapshotSha": "874aa320fce0728d471fb1735ae2e91049456e57"
     },
     {

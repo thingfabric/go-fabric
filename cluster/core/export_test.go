@@ -7,18 +7,9 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"slices"
-	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// UpTimeFrom exposes upTimeFrom to the external parity tests: UpTime from
-// an elapsed monotonic and an elapsed wall-clock time, given directly
-// where matter.js's test steps the wall clock alone
-// (MockTime.stepWallClock).
-func (g *GeneralDiagnostics) UpTimeFrom(mono, wall time.Duration) time.Duration {
-	return g.upTimeFrom(mono, wall)
-}
 
 // RegisterAuxiliaryProvider exposes registerAuxiliaryProvider to the
 // external parity tests, which emit provider entries the node's one
