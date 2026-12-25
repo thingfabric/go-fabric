@@ -334,7 +334,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | FAN | 13 | 10 | 0 | 0 | 0 | 3 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
+| I | 5 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LVL | 10 | 9 | 0 | 0 | 0 | 1 | 0 | 0 |
 | LWM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WASHERCTRL | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -402,7 +402,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **924** | **685** | **0** | **0** | **0** | **133** | **106** | **0** |
+| **all** | **924** | **685** | **0** | **0** | **0** | **133** | **105** | **0** |
 
 ### Cases not run
 
@@ -556,7 +556,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | G/2.2 | (c) harness | TC-G-2.2 step 7a (the Groups revision 4 path) writes MaxGroupsPerFabric+1 GroupKeyMap entries and expects Success; chip's own GroupDataProviderImpl::SetGroupKeyAt refuses the entry beyond MaxGroupsPerFabric at the image commit (src/credentials/GroupDataProviderImpl.cpp:1713, CHIP_ERROR_INVALID_LIST_LENGTH), as does matter.js GroupKeyManagementServer #validateGroupKeyMap (ResourceExhausted) and this module |
 | G/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | GRPKEY/5.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| I/2.4 | (c) harness | TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts) |
 | IDM/10.7 | (c) harness | TC_IDM_10_7.py asks an operator to hold the DUT's NFC interface to an NFC reader (:39) and reads the tag through that reader (:56); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader |
 | IDM/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | IDM/6.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
