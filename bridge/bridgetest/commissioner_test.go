@@ -300,6 +300,40 @@ func TestPASESession(t *testing.T) {
 	}
 }
 
+// TestOperationsEndWithTheirContext: a read, a write, an invoke and a
+// subscription whose context has ended report the context's error, not a closed
+// session, and the session goes on working.
+func TestOperationsEndWithTheirContext(t *testing.T) {
+	t.Parallel()
+	n := startNode(t, nil, filepath.Join(t.TempDir(), "node.db"))
+	s, err := bridgetest.Dial(t, n.Bridge().LocalAddr(), options()).PASE(t.Context())
+	if err != nil {
+		t.Fatalf("PASE: %v", err)
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	nodeLabel := path(0, 0x0028, 0x0005)
+	for name, run := range map[string]func() error{
+		"read": func() error { _, err := s.Read(ended, nodeLabel); return err },
+		"write": func() error {
+			_, err := s.Write(ended, nodeLabel, func(e *tlv.Encoder, tag tlv.Tag) { e.PutUTF8(tag, "x") })
+			return err
+		},
+		"invoke": func() error {
+			_, err := s.Invoke(ended, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00}, nil)
+			return err
+		},
+		"subscribe": func() error { _, err := s.Subscribe(ended, 0, 30, nodeLabel); return err },
+	} {
+		if err := run(); !errors.Is(err, context.Canceled) || errors.Is(err, bridgetest.ErrSessionClosed) {
+			t.Errorf("%s with an ended context = %v, want context.Canceled alone", name, err)
+		}
+	}
+	if v, _ := mustRead(t, s, nodeLabel).Value(0, 0x0028, 0x0005); v.String != "device" {
+		t.Errorf("NodeLabel after them = %q", v.String)
+	}
+}
+
 // TestControllerIdentities: the fabric's own identity is ControllerNodeID's
 // with the fabric's CATs, another controller's is minted once, both carry
 // the fabric's ids and the operational IPK, and ResolveSigma1Destination
