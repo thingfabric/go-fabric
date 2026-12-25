@@ -420,7 +420,7 @@ func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 	if err != nil {
 		return fmt.Errorf("%w: %T: %w", im.ErrUnencodableValue, v, err)
 	}
-	withoutFabricIndex(n).EncodeTLV(enc, tag)
+	withoutFabricIndex(n, func(tlv.Element) bool { return true }).EncodeTLV(enc, tag)
 	return nil
 }
 
@@ -446,17 +446,31 @@ func onlyElement(v Encodable) (Node, error) {
 	return n, nil
 }
 
-// withoutFabricIndex is n without the field 254 of any structure in it.
-func withoutFabricIndex(n Node) Node {
+// DropWrittenFabricIndex is n, a value a client wrote to a fabric-scoped
+// attribute, without the FabricIndex (field 254) of any structure in it: the
+// receiving side of [EncodeWritten]. The field is the server's to set (Core
+// §7.19.1.9) and a client may give any, so the value goes on without one, which
+// decodes to index 0, no fabric ([BindFabricIndex]), until the dispatcher sets
+// the accessing fabric. A field of another type than an unsigned integer
+// stays, and the decoder refuses it.
+func DropWrittenFabricIndex(n Node) Node {
+	return withoutFabricIndex(n, func(el tlv.Element) bool {
+		return el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8
+	})
+}
+
+// withoutFabricIndex is n without the field 254 of any structure in it that
+// drop takes.
+func withoutFabricIndex(n Node, drop func(tlv.Element) bool) Node {
 	if !n.El.IsContainer {
 		return n
 	}
 	kids := make([]Node, 0, len(n.Children))
 	for _, c := range n.Children {
-		if n.El.Type == tlv.TypeStructure && c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) {
+		if n.El.Type == tlv.TypeStructure && c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) && drop(c.El) {
 			continue
 		}
-		kids = append(kids, withoutFabricIndex(c))
+		kids = append(kids, withoutFabricIndex(c, drop))
 	}
 	n.Children = kids
 	return n

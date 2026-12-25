@@ -20,7 +20,8 @@ pseudo-version of `main`.
 
 - **Break:** `cluster/spec`: `spec.EncodeElement` is `spec.EncodeWritten`, and it leaves out the `FabricIndex` (field 254) of every structure in the value, at any depth. **Migration:** a caller that encodes the value of a write renames the call; one that needs the value as it is calls its `EncodeTLV`.
 - `cluster/spec`: a generated fabric-scoped struct decodes without its `FabricIndex`, to index 0, no fabric; it was an error. An index that is there is still 1 to 254, and an event's is mandatory. `spec.BindFabricIndex` is the field spec, `spec.RequireFabricIndex` the check for an entry that was reported or stored. `Cluster.Decoded` and `spec.DecodeAttribute` return such an entry with index 0. **Migration:** a decoder of a host's own fabric-scoped struct that binds field 254 as mandatory binds it with `spec.BindFabricIndex`; a write is refused otherwise, because the bridge no longer puts a stand-in index into the entry.
-- `bridge`: the `FabricIndex` a peer writes into an entry is dropped whatever unsigned integer it is, and the entry gets the writer's fabric. One of another type refuses the write.
+- `bridge`, `client/interaction`: the `FabricIndex` a peer writes into a fabric-scoped value is dropped from every structure of it, whatever unsigned integer it is (`spec.DropWrittenFabricIndex`), and an entry gets the writer's fabric. One of another type refuses the write.
+- **Break:** `cluster/core`: `core.DecodeDefaultOTAProvidersWrite` is gone. A written DefaultOTAProviders is decoded by its generated definition as every other list is, and a value of another type ends the write interaction with FAILURE, as in matter.js; it was CONSTRAINT_ERROR on its path. **Migration:** a caller decodes the value with `spec.DecodeAttribute`.
 
 ### Added
 

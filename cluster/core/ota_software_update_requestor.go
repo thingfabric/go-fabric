@@ -35,7 +35,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // OTASoftwareUpdateRequestor is the OTA Software Update Requestor (0x002A)
@@ -1335,65 +1334,3 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 	}
 	return err
 }
-
-// DecodeDefaultOTAProvidersWrite decodes a written DefaultOTAProviders
-// value — the list, or for a list-append write (item) one entry, as a
-// one-element list. An entry's FabricIndex is 0, no fabric, until the server
-// sets the accessing one: a client leaves the field of a fabric-scoped struct
-// out of a write, and the index one gives is not taken.
-// el is the value's opener, already consumed from dec. The bridge's write
-// decoder calls it.
-func DecodeDefaultOTAProvidersWrite(dec *tlv.Decoder, el tlv.Element, item bool) (any, error) {
-	n, err := spec.ReadContainer(dec, el)
-	if err != nil {
-		return nil, err
-	}
-	entries := []spec.Node{n}
-	if !item {
-		if el.Type != tlv.TypeArray {
-			return badOtaValue{}, nil
-		}
-		entries = n.Children
-	}
-	out := spec.List[otadef.ProviderLocation]{}
-	for _, e := range entries {
-		if e.El.Type != tlv.TypeStructure {
-			return badOtaValue{}, nil
-		}
-		var p otadef.ProviderLocation
-		seen := map[uint32]bool{}
-		for _, f := range e.Children {
-			if f.El.Tag.Kind != tlv.TagKindContext {
-				continue
-			}
-			isUint := f.El.Type >= tlv.TypeUnsignedInt1 && f.El.Type <= tlv.TypeUnsignedInt8
-			switch f.El.Tag.Number {
-			case 1:
-				if !isUint {
-					return badOtaValue{}, nil
-				}
-				p.ProviderNodeId = datatype.NodeID(f.El.Uint)
-			case 2:
-				if !isUint || f.El.Uint > 0xFFFF {
-					return badOtaValue{}, nil
-				}
-				p.Endpoint = datatype.EndpointNumber(f.El.Uint)
-			case 254:
-				// Whatever fabric the client names, the server sets its own.
-				if !isUint {
-					return badOtaValue{}, nil
-				}
-			}
-			seen[f.El.Tag.Number] = true
-		}
-		if !seen[1] || !seen[2] {
-			return badOtaValue{}, nil
-		}
-		out = append(out, p)
-	}
-	return out, nil
-}
-
-// badOtaValue is a written value that is no ProviderLocation list; the
-// write answers CONSTRAINT_ERROR.
-type badOtaValue struct{}
