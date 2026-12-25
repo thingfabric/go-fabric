@@ -5995,16 +5995,6 @@ device awake.
 
 matter.js steps the ICDCounter once per client, as the argument of a send it awaits, and stores each step (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:433-439`, `:544-546` at `effbe2151`): the message that wakes the device can be served while the counter still steps. connectedhomeip advances it once per wake, whatever the number of clients, before the message goes on (`src/app/icd/server/ICDManager.cpp:226-235`, `:551-554`, `src/messaging/ExchangeContext.cpp:600`, `:624` at `043d5633`). This module takes one step per client, as matter.js does, but all of them as the wake begins and before the first send, and writes the store once per pass (`cluster/core:ICDManagement.stepCounter`, `coverCounter`). So the waking message reads the counter the pass ends with, each Check-In has a value of its own, and the receive path waits for no store. No Check-In goes out before the store has its value or a restart is sure to skip it, and with a store that keeps refusing the counter stays within the 1000 a restart skips (`stepCounter`); there the wake takes no step until a write succeeds. Pinned by `cluster/core:TestICDWakeStepsTheCounterBeforeTheMessage` and `TestICDCounterStaysWhereARestartResumes`.
 
-### BD-Matter-ICD-FakeClockSingleReading — the fake clock has one reading, so matter.js's separate wall-clock steps are not ported
-
-matter.js's MockTime can advance the wall clock apart from the monotonic
-timers, and two cases each in `IcdModeTest` and `IcdPeerWakefulnessTest`
-step them separately. `clock/clocktest/fake.go:71` has one `Now` for both,
-by ADR 0028's clock ownership rule. The four cases are listed in the
-findings register; the behaviour they check (a wall-clock jump does not
-move a timer) is held by construction here, since no timer reads the wall
-clock.
-
 ### BD-Matter-WindowCovering-LiftAlone — the self-held WindowCovering server serves Lift without PositionAwareLift, as matter.js does
 
 matter.js's `WindowCoveringServer` serves every feature selection; with

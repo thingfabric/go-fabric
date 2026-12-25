@@ -3,14 +3,9 @@
 
 // A port of matter.js packages/node/test/behaviors/icd-management/IcdModeTest.ts
 // at effbe2151: the device's idle/active machine on a fake clock
-// (MockTime.advance is Fake.Advance). The two "wall-clock steps" cases are
-// skipped: the machine takes its deadlines from Clock.Now, whose time.Time
-// on the system clock carries the monotonic reading a wall step does not
-// move, while the Now of clocktest.Fake carries none, so Fake.StepWall
-// (MockTime.stepWallClock) would move the deadlines here alone.
-// "with a clock that advances on every read" wraps the fake in
-// a clock whose every Now is a microsecond later, as the case redefines
-// Time.nowUs.
+// (MockTime.advance is Fake.Advance, MockTime.stepWallClock Fake.StepWall).
+// "with a clock that advances on every read" wraps the fake in a clock whose
+// every reading is a microsecond later, as the case redefines Time.nowUs.
 package icd_test
 
 import (
@@ -66,6 +61,11 @@ type tickingClock struct{ *clocktest.Fake }
 func (c tickingClock) Now() time.Time {
 	c.Set(c.Fake.Now().Add(time.Microsecond))
 	return c.Fake.Now()
+}
+
+func (c tickingClock) Monotonic() time.Duration {
+	c.Set(c.Fake.Now().Add(time.Microsecond))
+	return c.Fake.Monotonic()
 }
 
 func TestIcdModeState(t *testing.T) {
@@ -172,14 +172,37 @@ func TestIcdModeState(t *testing.T) {
 	})
 	t.Run("wall-clock steps", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{
-			"keeps the active deadline and promise across a forward step",
-			"keeps the active deadline and promise across a backward step",
-		} {
-			t.Run(name, func(t *testing.T) {
-				t.Skip("MockTime.stepWallClock: ModeState reads Clock.Now; clocktest.Fake's Now has no monotonic reading, which the system clock's time.Time carries and a wall-clock step does not move")
-			})
-		}
+		t.Run("keeps the active deadline and promise across a forward step", func(t *testing.T) {
+			t.Parallel()
+			fake := clocktest.New(modeEpoch)
+			s, ev := makeState(fake)
+			s.Start()
+			fake.StepWall(time.Hour)
+			if got := s.RequestActive(time.Second); got != 2*time.Second {
+				t.Fatalf("promised %v, want 2s", got)
+			}
+			s.NoteActivity()
+			fake.Advance(1500 * time.Millisecond)
+			ev.want(t, "active")
+			fake.Advance(500 * time.Millisecond)
+			ev.want(t, "active", "may-idle")
+		})
+		t.Run("keeps the active deadline and promise across a backward step", func(t *testing.T) {
+			t.Parallel()
+			fake := clocktest.New(modeEpoch)
+			s, ev := makeState(fake)
+			s.Start()
+			fake.StepWall(-time.Hour)
+			if got := s.RequestActive(time.Second); got != 2*time.Second {
+				t.Fatalf("promised %v, want 2s", got)
+			}
+			fake.Advance(1500 * time.Millisecond)
+			s.NoteActivity()
+			fake.Advance(900 * time.Millisecond)
+			ev.want(t, "active")
+			fake.Advance(100 * time.Millisecond)
+			ev.want(t, "active", "may-idle")
+		})
 	})
 	t.Run("with a clock that advances on every read", func(t *testing.T) {
 		t.Parallel()

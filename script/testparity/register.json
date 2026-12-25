@@ -4245,15 +4245,11 @@
     },
     {
       "path": "packages/node/test/behaviors/icd-management/IcdModeTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "icd:TestIcdModeState"
       ],
-      "missing": [
-        "keeps the active deadline and promise across a forward step",
-        "keeps the active deadline and promise across a backward step"
-      ],
-      "reason": "The machine on the fake clock: start, the may-enter-idle signal without a transition, the forced idle, the two wakes, the window that is never shortened, stop, the promise from one clock reading and in whole milliseconds (icd/mode_parity_matterjs_test.go). Missing: the two wall-clock steps — the machine reads Clock.Now, which on the system clock carries the monotonic reading a wall step does not move, while clocktest.Fake's Now follows StepWall.",
+      "reason": "The machine on the fake clock, whole (icd/mode_parity_matterjs_test.go).",
       "snapshotSha": "7b99feb752196c8cda93148580223886a42c2b95"
     },
     {
@@ -9844,7 +9840,7 @@
     {
       "path": "packages/protocol/test/mdns/MdnsServerTransportTest.ts",
       "status": "ported",
-      "reason": "Ported on the fake wire, whose failure rule is the test network's refused multicast (reach failed), its IPv4-failing multicast on an interface with IPv6 (reach some) and a send with no usable family (reach none): the goodbye retry of #4844 (the failed goodbye with the next publication, the retry without a further publication, its end once peers dropped the records or the goodbyes left, no retry for an announcement, the 1 s doubling to 1 min gaps, one schedule for two failures, a retry with only the goodbyes, none after close, a fresh schedule after an earlier one ended, records whose announcement or goodbye left on IPv6 only) and, with issue 440, the notice once per outage (Info, matter.js's notice), the deferred answer of the one-second rule, the per-datagram reach of a split announcement and of a split unicast answer, the state a waiting retry keeps past the interface's 15 minutes (checked at 15 min 30 s: matter.js's check at 16 min 5 s relies on the drift of its 100 ms steps), no goodbye for records sent on no usable family, an address the interface gained (the record cache read again after 15 minutes) and the multicast answer to a QU query after a goodbye that left on IPv6 only. Two cases run in two variants; the variants \"an interface without an address\" of the next-publication case and \"peers dropped the records\" of the fresh-schedule case have no port.",
+      "reason": "Ported on the fake wire, whose failure rule is the test network's refused multicast (reach failed), its IPv4-failing multicast on an interface with IPv6 (reach some) and a send with no usable family (reach none): the goodbye retry of #4844 (the failed goodbye with the next publication, the retry without a further publication, its end once peers dropped the records or the goodbyes left, no retry for an announcement, the 1 s doubling to 1 min gaps, one schedule for two failures, a retry with only the goodbyes, none after close, a fresh schedule after an earlier one ended, records whose announcement or goodbye left on IPv6 only) and, with issue 440, the notice once per outage (Info, matter.js's notice), the deferred answer of the one-second rule, the per-datagram reach of a split announcement and of a split unicast answer, the state a waiting retry keeps past the interface's 15 minutes (checked at 15 min 30 s: matter.js's check at 16 min 5 s relies on the drift of its 100 ms steps), no goodbye for records sent on no usable family, an address the interface gained (the record cache read again after 15 minutes) and the multicast answer to a QU query after a goodbye that left on IPv6 only.",
       "snapshotSha": "4663aa6f30574b7b7dcb524ef94a9f8a19be13c0",
       "go": [
         "mdns:TestMdnsServerTransport",

@@ -282,6 +282,10 @@ func TestParityMatterJSChoices(t *testing.T) {
 	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{"A choice needs exactly 1 of the component device types Light, Plug; 0 are met"}) {
 		t.Errorf("empty composer = %v", d)
 	}
+
+	gatedPlug := f.add("gatedPlug", root, composer4ID).state(gate)
+	f.add("plug4", gatedPlug, plugID).server(6, "LT")
+	wantKinds(t, f.check(l, gatedPlug))
 }
 
 // "lets a tolerated member fill an at-least choice and does not judge a

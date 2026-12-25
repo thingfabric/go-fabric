@@ -169,7 +169,7 @@ Found by the port of `packages/node/test/node` (PR #168,
 Device side:
 
 - **A write path without cluster or attribute is answered per path.**
-  `im/write.go:292-298` appends an AttributeStatus of INVALID_ACTION for
+  `im/write.go:549-551` appends an AttributeStatus of INVALID_ACTION for
   the path and goes on; matter.js and chip refuse the whole interaction
   with a StatusResponse of INVALID_ACTION
   (`action/server/AttributeWriteResponse.ts:285-292`, `:312-319`; chip

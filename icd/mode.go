@@ -75,7 +75,7 @@ type ModeState struct {
 	mu          sync.Mutex
 	mode        Mode
 	running     bool
-	activeUntil time.Time // zero: no window
+	activeUntil time.Duration // the [clock.MonotonicOf] reading the window ends at
 	timer       clock.Timer
 	gen         uint64 // the armed window's generation; a stale timer fire checks it
 }
@@ -105,7 +105,7 @@ func (s *ModeState) Start() {
 		return
 	}
 	s.running = true
-	s.enterActiveLocked(s.opts.ActiveModeDuration, s.clock.Now())
+	s.enterActiveLocked(s.opts.ActiveModeDuration, clock.MonotonicOf(s.clock))
 	s.mu.Unlock()
 	s.call(s.opts.OnActiveEntered)
 }
@@ -133,7 +133,7 @@ func (s *ModeState) NoteActivity() {
 		s.mu.Unlock()
 		return
 	}
-	now := s.clock.Now()
+	now := clock.MonotonicOf(s.clock)
 	woke := s.mode == ModeIdle
 	if woke {
 		s.enterActiveLocked(s.opts.ActiveModeThreshold, now)
@@ -155,7 +155,7 @@ func (s *ModeState) RequestActive(d time.Duration) time.Duration {
 		s.mu.Unlock()
 		return 0
 	}
-	now := s.clock.Now() // one reading: the promise and the window share it
+	now := clock.MonotonicOf(s.clock) // one reading: the promise and the window share it
 	woke := s.mode == ModeIdle
 	if woke {
 		s.enterActiveLocked(d, now)
@@ -186,25 +186,25 @@ func (s *ModeState) EnterIdle() {
 
 // remainingLocked is the active window left at now, never negative
 // (IcdMode.ts:124-126, #remainingActive).
-func (s *ModeState) remainingLocked(now time.Time) time.Duration {
-	return max(s.activeUntil.Sub(now), 0)
+func (s *ModeState) remainingLocked(now time.Duration) time.Duration {
+	return max(s.activeUntil-now, 0)
 }
 
 // enterActiveLocked enters active mode for at least max(ActiveModeDuration,
 // forAtLeast) from now; the caller reports OnActiveEntered after unlocking
 // (IcdMode.ts:128-133, #enterActive).
-func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Time) {
+func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Duration) {
 	s.mode = ModeActive
-	s.activeUntil = time.Time{} // so that the call below starts from now
+	s.activeUntil = -1 // so that the call below starts from now
 	s.scheduleActiveForLocked(max(s.opts.ActiveModeDuration, forAtLeast), now)
 }
 
 // scheduleActiveForLocked sets activeUntil and its timer; a call that would
 // bring the end forward changes nothing (IcdMode.ts:136-146,
 // #scheduleActiveFor).
-func (s *ModeState) scheduleActiveForLocked(fromNow time.Duration, now time.Time) {
-	candidate := now.Add(fromNow)
-	if !s.activeUntil.IsZero() && !candidate.After(s.activeUntil) {
+func (s *ModeState) scheduleActiveForLocked(fromNow time.Duration, now time.Duration) {
+	candidate := now + fromNow
+	if candidate <= s.activeUntil {
 		return
 	}
 	s.activeUntil = candidate
