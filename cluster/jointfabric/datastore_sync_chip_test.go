@@ -34,12 +34,13 @@ const (
 
 // The port's calls that change a node, as the member nodes name them.
 const (
-	callGroup    = "SyncEndpointGroupID"
-	callKeySet   = "SyncNodeKeySet"
-	callKeys     = "SyncGroupKeySet"
-	callBindings = "SyncBindings"
-	callBinding  = "SyncEndpointBindings"
-	callACLs     = "SyncACLs"
+	callGroup     = "SyncEndpointGroupID"
+	callKeySet    = "SyncNodeKeySet"
+	callKeys      = "SyncGroupKeySet"
+	callBindings  = "SyncBindings"
+	callBinding   = "SyncEndpointBindings"
+	callACLs      = "SyncACLs"
+	callFetchACLs = "FetchACLList"
 )
 
 // memberCall is one call that reached a node; removal is an entry's.
@@ -259,6 +260,10 @@ func (m *members) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id uint
 func (m *members) FetchACLList(_ context.Context, n datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := m.refuse[callFetchACLs]; err != nil {
+		delete(m.refuse, callFetchACLs)
+		return nil, err
+	}
 	out := make([]dsdef.DatastoreACLEntryStruct, len(m.node(n).acl))
 	for i, v := range m.node(n).acl {
 		out[i].AclEntry = v.encode()
@@ -509,6 +514,9 @@ func TestDatastoreValidatesBeforeItChanges(t *testing.T) {
 // FailedAclAddRecordsCommitFailed (:1430), the timeout of the single-entry sync of
 // SyncTimeoutAndBusyRecordMatchingFailureCode (:1451; its BUSY and its failing
 // list write are not run) and RefreshRetriesRecoverableCommitFailedAcl (:1343).
+// The entries are recorded as there; the host's method returns the failed sync
+// as ErrSync, where chip's RemoveACLFromNode (:1396) and AddACLToNode (:1442),
+// the bodies of the commands, return CHIP_NO_ERROR.
 func TestFailedSyncIsRecordedAndRetried(t *testing.T) {
 	d, m := newMembers(t)
 	ctx := t.Context()
@@ -660,6 +668,25 @@ func TestRefreshRunsItsLaterStagesAfterAFailure(t *testing.T) {
 	mustOK(t, d.RefreshNode(ctx, 123))
 	if st := m.nodeState(123); st != stateCommitted || len(d.EndpointGroupIDList()) != 1 {
 		t.Errorf("node is %v, memberships %+v", st, d.EndpointGroupIDList())
+	}
+}
+
+// TestRefreshReleasesTheNodeWhenAFetchFails is
+// RefreshReleasesGuardOnFetchFailure (TestJointFabricDatastore.cpp:1827 at
+// 043d5633): a refresh whose ACL cannot be read leaves the node Pending, and the
+// next one runs. chip's case leaves out what the first call returns.
+func TestRefreshReleasesTheNodeWhenAFetchFails(t *testing.T) {
+	d, m := newMembers(t)
+	m.refuseNext(callFetchACLs, contract.StatusTimeout)
+	if err := d.RefreshNode(t.Context(), 123); !errors.Is(err, ErrSync) {
+		t.Errorf("refresh = %v, want ErrSync", err)
+	}
+	if st := m.nodeState(123); st != statePending {
+		t.Errorf("the node is %v after the failed fetch, want Pending", st)
+	}
+	mustOK(t, d.RefreshNode(t.Context(), 123))
+	if st := m.nodeState(123); st != stateCommitted {
+		t.Errorf("the node is %v after the next refresh, want Committed", st)
 	}
 }
 

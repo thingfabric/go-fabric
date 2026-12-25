@@ -7203,7 +7203,11 @@ name) and `datastore_rules_test.go` (the rules of `TC_JFDS_2_2…2_5`).
 What is this module's own:
 
 - The syncs are synchronous port calls: a host's method returns when they
-  ended, a command's run after its answer. An operation that ends early
+  ended, a command's run after its answer. A host's method returns a failed
+  sync as `ErrSync`, with the entry recorded as chip records it: CommitFailed,
+  the node's status, the removal intent. In chip the method is the command's body and returns
+  CHIP_NO_ERROR there (`TestJointFabricDatastore.cpp:1387-1403`, `:1430-1447`);
+  the command here answers SUCCESS likewise. An operation that ends early
   because its context ended leaves the entries Pending or DeletePending, not
   CommitFailed: the node refused nothing.
 - The tables persist as one record per server, the removal intents,
