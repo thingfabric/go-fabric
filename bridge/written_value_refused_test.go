@@ -90,7 +90,8 @@ func TestContainerWrittenToAScalarIsRefused(t *testing.T) {
 // TestAccessControlWritesDecodeThroughTheirDefinitions:
 // AccessControl.ACL, .Extension and GroupKeyManagement.GroupKeyMap
 // decode through their generated definitions: a well-formed list decodes
-// to the cluster's types; an over-wide integer, a mistyped
+// to the cluster's types, each entry of no fabric until the dispatcher sets
+// the writer's; an over-wide integer, a mistyped
 // field and a list element that is not a struct are refused whole —
 // never cut to width, read as 0 or dropped.
 func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
@@ -129,7 +130,7 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 
 	good := writeValueOf(t, acl, list(func(enc *tlv.Encoder) { entry(enc, 5, okSubject, okTarget) }))
 	cl := datatype.ClusterID(6)
-	want := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1122}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.ValueOf(cl), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}}), FabricIndex: 1}}
+	want := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x1122}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{{Cluster: spec.ValueOf(cl), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}})}}
 	if !reflect.DeepEqual(good.Value, want) {
 		t.Errorf("a well-formed ACL decoded to %#v, want %#v", good.Value, want)
 	}
@@ -189,7 +190,7 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 		enc.PutUint(tlv.ContextTag(2), 7)
 		_ = enc.EndContainer()
 	}))
-	if want := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0101, GroupKeySetId: 7, FabricIndex: 1}}; !reflect.DeepEqual(gkmOK.Value, want) {
+	if want := []gkmdef.GroupKeyMapStruct{{GroupId: 0x0101, GroupKeySetId: 7}}; !reflect.DeepEqual(gkmOK.Value, want) {
 		t.Errorf("a well-formed GroupKeyMap decoded to %#v, want %#v", gkmOK.Value, want)
 	}
 }

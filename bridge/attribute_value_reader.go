@@ -6,6 +6,7 @@ package bridge
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -44,8 +45,7 @@ import (
 // such appends (Matter §10.6.4.3.1).
 func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if path.Cluster == otadef.ClusterID && path.Attribute == otadef.AttrDefaultOtaProviders && el.IsContainer {
-		// Its own decoder: it takes an entry without its FabricIndex, and
-		// answers a wrong type CONSTRAINT_ERROR.
+		// Its own decoder: it answers a wrong type CONSTRAINT_ERROR.
 		v, err := mattercore.DecodeDefaultOTAProvidersWrite(dec, el, path.ListAppend)
 		return im.AttributeValue{Value: v}, err
 	}
@@ -242,7 +242,7 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 		n = spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: []spec.Node{n}}
 	}
 	if attr.Access.Fabric == spec.FabricScoped {
-		stampFabricPlaceholder(&n)
+		dropWrittenFabricIndex(&n)
 	}
 	decoded, refused := attr.Decode(n)
 	if refused != nil {
@@ -314,31 +314,24 @@ func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValu
 	}
 }
 
-// stampFabricPlaceholder sets the FabricIndex field (context tag 254) of
-// every struct in a fabric-scoped list write to 1 before the generated
-// decoder judges it. A writer's fabric index is noise the server replaces
-// with the accessing fabric — matter.js AttributeWriteResponse.ts:477-484
-// (#decodeWithSchema injects it into the decoded value) — but the
-// generated decoder requires 1..254, so a client that encodes 0 (the
-// generated encoders do) would be refused at the codec.
-func stampFabricPlaceholder(n *spec.Node) {
-	fabricTag := tlv.ContextTag(254)
-	placeholder := spec.Node{El: tlv.Element{Tag: fabricTag, Type: tlv.TypeUnsignedInt1, Uint: 1}}
+// dropWrittenFabricIndex takes the FabricIndex (field 254) a client gave out
+// of every struct of a fabric-scoped list write. The value is the server's to
+// set (Core §7.19.1.9), and a client may give any: an entry goes on without
+// one, which the generated decoder takes for no fabric
+// ([spec.BindFabricIndex]), until the dispatcher sets the accessing fabric
+// (endpoint.TopologyDispatcher.WriteAuthorized), as matter.js injects it into
+// the decoded value (AttributeWriteResponse.ts:477-484 at effbe2151,
+// #decodeWithSchema). A field of another type than an unsigned integer stays,
+// and the decoder refuses it.
+func dropWrittenFabricIndex(n *spec.Node) {
 	for i := range n.Children {
 		entry := &n.Children[i]
-		if !entry.El.IsContainer {
+		if entry.El.Type != tlv.TypeStructure {
 			continue
 		}
-		found := false
-		for j := range entry.Children {
-			if entry.Children[j].El.Tag == fabricTag {
-				entry.Children[j] = placeholder
-				found = true
-			}
-		}
-		if !found {
-			entry.Children = append(entry.Children, placeholder)
-		}
+		entry.Children = slices.DeleteFunc(entry.Children, func(c spec.Node) bool {
+			return c.El.Tag == tlv.ContextTag(254) && c.El.Type >= tlv.TypeUnsignedInt1 && c.El.Type <= tlv.TypeUnsignedInt8
+		})
 	}
 }
 

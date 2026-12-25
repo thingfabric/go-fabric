@@ -1338,8 +1338,9 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 
 // DecodeDefaultOTAProvidersWrite decodes a written DefaultOTAProviders
 // value — the list, or for a list-append write (item) one entry, as a
-// one-element list. FabricIndex may be absent: a client leaves the field of
-// a fabric-scoped struct out of a write, and the server sets it.
+// one-element list. An entry's FabricIndex is 0, no fabric, until the server
+// sets the accessing one: a client leaves the field of a fabric-scoped struct
+// out of a write, and the index one gives is not taken.
 // el is the value's opener, already consumed from dec. The bridge's write
 // decoder calls it.
 func DecodeDefaultOTAProvidersWrite(dec *tlv.Decoder, el tlv.Element, item bool) (any, error) {
@@ -1378,10 +1379,10 @@ func DecodeDefaultOTAProvidersWrite(dec *tlv.Decoder, el tlv.Element, item bool)
 				}
 				p.Endpoint = datatype.EndpointNumber(f.El.Uint)
 			case 254:
-				if !isUint || f.El.Uint > 0xFF {
+				// Whatever fabric the client names, the server sets its own.
+				if !isUint {
 					return badOtaValue{}, nil
 				}
-				p.FabricIndex = datatype.FabricIndex(f.El.Uint)
 			}
 			seen[f.El.Tag.Number] = true
 		}
