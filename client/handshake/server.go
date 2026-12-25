@@ -293,18 +293,26 @@ func (c *CASEServer) Serve(x *exchange.Exchange, first *exchange.Message) {
 	if c.ctx.Err() != nil || x.ConsiderClosed() || x.HasUnackedMessage() {
 		return
 	}
-	var code mrp.SecureChannelStatusCode
-	switch {
-	case errors.Is(err, sigma.ErrNoSharedTrustRoots):
-		code = mrp.SecureChannelStatusNoSharedTrustRoots
-	case causedByPeerStatusOrUnresponsive(err):
+	code, tell := caseFailureReport(err)
+	if !tell {
 		return
-	default:
-		code = mrp.SecureChannelStatusInvalidParam
 	}
 	if serr := c.sendStatus(c.ctx, x, mrp.GeneralStatusFailure, code); serr != nil {
 		c.log.Debug("matter.controller.case_server.status_failed", slog.Any("err", serr))
 	}
+}
+
+// caseFailureReport is the code the initiator gets for a handshake that failed
+// with err; tell is false when it gets none (CaseServer.ts:90-96 at
+// effbe2151).
+func caseFailureReport(err error) (code mrp.SecureChannelStatusCode, tell bool) {
+	switch {
+	case errors.Is(err, sigma.ErrNoSharedTrustRoots):
+		return mrp.SecureChannelStatusNoSharedTrustRoots, true
+	case causedByPeerStatusOrUnresponsive(err):
+		return 0, false
+	}
+	return mrp.SecureChannelStatusInvalidParam, true
 }
 
 // causedByPeerStatusOrUnresponsive is CaseServer.ts:94's (at effbe2151)

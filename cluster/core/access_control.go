@@ -357,11 +357,12 @@ var (
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
 // fabric's removal ([AccessControl.MatterDropFabric]) that takes the
-// fabric's Acl rows or its Extension entry out of the attributes advances
-// the DataVersion once and tells the listeners of the attributes that
-// shrank, after its locks are released; no AccessControlEntryChanged or
-// AccessControlExtensionChanged event is emitted for it. A controller's
-// write is reported by the bridge itself.
+// fabric's Acl rows or its Extension entry out of the attributes, and a write
+// by the node itself ([AccessControl.MatterWrite]), advance the DataVersion
+// once and tell the listeners of the attributes that moved, after the locks
+// are released; no AccessControlEntryChanged or AccessControlExtensionChanged
+// event is emitted for them. A controller's write is reported by the bridge
+// itself.
 //
 // cb gets the context of the change: the drop's own (MatterDropFabric's
 // ctx), without its cancellation.
@@ -749,26 +750,19 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 	return spec.Errorf(contract.StatusUnsupportedAccess, "core: AccessControl: %s write for fabric %d, which no longer exists", attr, fabric)
 }
 
-// writeFabric resolves the accessing fabric of a write to the
-// fabric-scoped ACL or Extension list. An IM write uses the request's
-// fabric, stamped by bridge/receive.go from the inbound session; a write
-// without an accessing fabric (a PASE session before AddNOC) is refused
-// with UnsupportedAccess, and the entries' own FabricIndex is never
-// consulted for it. A local write — MatterWrite without a request
-// context, matter.js setStateOf — uses the fabric its entries carry
-// (entryFabric), and is refused without one. Mirrors chip src/app/WriteHandler.cpp:804-810 at 043d5633
-// (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing fabric,
-// Core §8.7.3.2) and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:358-365
+// writeFabric is the accessing fabric of a request's write to the
+// fabric-scoped ACL or Extension list, stamped by bridge/receive.go from the
+// inbound session. A write without one — a PASE session before AddNOC, or a
+// ctx nobody stated a subject on — is refused with UnsupportedAccess, and the
+// entries' own FabricIndex is never consulted for it. Mirrors chip
+// src/app/WriteHandler.cpp:804-810 at 043d5633 (UNSUPPORTED_ACCESS for a
+// fabric-scoped list without an accessing fabric, Core §8.7.3.2) and matter.js
+// packages/protocol/src/action/server/AccessControl.ts:363-365
 // (authorizeWrite: "Permission denied: No accessing fabric",
-// Status.UnsupportedAccess); Binding.MatterWrite does the same.
-func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabric datatype.FabricIndex) (datatype.FabricIndex, error) {
-	// The accessing fabric is a peer's only: a subject that is neither a
-	// peer nor the node itself has none (contract.Subject.FabricView).
-	fabric, _, request := contract.SubjectOf(ctx).FabricView()
-	if !request {
-		fabric = entryFabric
-	}
+// Status.UnsupportedAccess). A write by the node itself, which :359-361 of
+// authorizeWrite lets through, does not come here ([AccessControl.writeLocal]).
+func (a *AccessControl) writeFabric(ctx context.Context, attr string) (datatype.FabricIndex, error) {
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return 0, spec.Errorf(contract.StatusUnsupportedAccess, "core: AccessControl: %s", attr+" is fabric-scoped; the write has no accessing fabric")
 	}
@@ -777,8 +771,9 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 
 // MatterWrite handles writes to the cluster's writable attributes: ACL
 // (0x0000) and Extension (0x0001), each a fabric-scoped list the write
-// replaces for the accessing fabric (writeFabric); any other attribute
-// is refused. Observed with Apple Home (docs/matter-ecosystem-observations.md):
+// replaces for the accessing fabric (writeFabric), or as a whole when the
+// node itself writes it, on a ctx with [contract.InternalSubject]
+// (writeLocal); any other attribute is refused. Observed with Apple Home (docs/matter-ecosystem-observations.md):
 // it writes the ACL after CommissioningComplete to add its HomePod / Apple TV
 // controllers as Administer subjects; without a working write path the write
 // timed out after 10 s and the fabric was removed with RemoveFabric. An
@@ -787,57 +782,55 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // :414-432 at effbe2151) — and to the model's 128 bytes of Data
 // (access-control.element.ts:206).
 //
+// A write by the node itself takes the list as the node reads it, the
+// entries of every fabric, and replaces each fabric's part by the entries
+// under its FabricIndex; a fabric the list does not name loses its entries.
+// Each entry meets the checks a controller's entry meets, but the number of
+// ACL entries per fabric is not held against the node. Every fabric's part is
+// checked before the first is stored, and a store that fails leaves every
+// fabric what it held, unless it refuses the former list of one too: that
+// fabric keeps the written list, and the error names it. An entry of a fabric
+// the store no longer lists is refused; a read has the Extension of such a
+// fabric until [AccessControl.MatterDropFabric] ran, so a list read in between
+// is refused when it is written back. A write by the node emits no event, and
+// [AccessControl.OnAttributeChange] reports it. A host that reads the list,
+// changes it and writes it back undoes what a controller, or the AddNOC of
+// a new fabric, wrote in between; to add an entry, [AccessControl.EnsureEntry]
+// reads and stores in one step.
+//
 // It names the written attribute when it stored a list —
 // the accessing fabric's ACL or Extension list differed from the one it
-// held. A list equal to the held one is not stored, fires no change event
+// held, or any fabric's for the node. A list equal to the held one is not stored, fires no change event
 // and leaves the server's own version (matter.js Datasource.ts:1672-1673,
 // :1692-1708 at effbe2151); the read, the comparison and the store hold
 // writeMu, so a concurrent write is never undone under an unchanged verdict.
 func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	switch attrID {
-	case acldef.AttrAcl:
+	local := contract.SubjectOf(ctx).IsInternal()
+	switch {
+	case attrID == acldef.AttrAcl && local:
+		return a.writeLocalACL(ctx, value)
+	case attrID == acldef.AttrAcl:
 		return a.writeACL(ctx, value)
-	case acldef.AttrExtension:
+	case attrID == acldef.AttrExtension && local:
+		return a.writeLocalExtension(ctx, value)
+	case attrID == acldef.AttrExtension:
 		return a.writeExtension(ctx, value)
 	}
 	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: AccessControl attribute 0x%04X is read-only", attrID)
 }
 
-// writeACL is the ACL (0x0000) write, in four steps: the written list is
+// writeACL is a request's ACL (0x0000) write, in four steps: the written list is
 // validated ([AccessControl.validateACLEntries]), staged under the
 // accessing fabric ([stageACL]), committed to the store under writeMu
 // ([AccessControl.commitACL]) and announced ([AccessControl.queueACLEvents]).
 func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.AttributeID, error) {
-	written, ok := value.([]acldef.AccessControlEntryStruct)
-	if !ok {
-		return nil, fmt.Errorf("%w: ACL write: value type %T not []acldef.AccessControlEntryStruct", errAccessControlInvalidValue, value)
-	}
-	var entryFabric datatype.FabricIndex
-	if len(written) > 0 {
-		entryFabric = written[0].FabricIndex
-	}
-	fabric, err := a.writeFabric(ctx, "ACL", entryFabric)
+	fabric, err := a.writeFabric(ctx, "ACL")
 	if err != nil {
 		return nil, err
 	}
-	// An auxiliary entry is synthesised, never written. Mirrors
-	// matter.js AccessControlServer #validateAccessControlListChanges
-	// (AccessControlServer.ts:149-152 at effbe2151). No status is laid
-	// down for it. FAILURE is also what connectedhomeip comes to at 043d5633:
-	// it hands the field to the entry's SetAuxiliaryType (AclStorage.cpp:284-289),
-	// which its delegates do not implement (src/access/AccessControl.h:98).
-	for i, e := range written {
-		if e.AuxiliaryType != nil {
-			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
-		}
-	}
-	// The checks below read each written entry as the store keeps it
-	// (aclRecord): a null or an empty subject or target list is nil —
-	// both match every subject or target — and a target's null field a
-	// nil pointer.
-	entries := make([]store.ACLEntry, len(written))
-	for i, e := range written {
-		entries[i] = aclRecord(e)
+	entries, err := writtenACL(value)
+	if err != nil {
+		return nil, err
 	}
 	if err := a.validateACLEntries(entries); err != nil {
 		return nil, err
@@ -857,6 +850,35 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 		return nil, err
 	}
 	return []datatype.AttributeID{acldef.AttrAcl}, nil
+}
+
+// writtenACL is the list an ACL write brings, each entry as the store keeps
+// it, under the FabricIndex it carries.
+func writtenACL(value any) ([]store.ACLEntry, error) {
+	written, ok := value.([]acldef.AccessControlEntryStruct)
+	if !ok {
+		return nil, fmt.Errorf("%w: ACL write: value type %T not []acldef.AccessControlEntryStruct", errAccessControlInvalidValue, value)
+	}
+	// An auxiliary entry is synthesised, never written. Mirrors
+	// matter.js AccessControlServer #validateAccessControlListChanges
+	// (AccessControlServer.ts:149-152 at effbe2151). No status is laid
+	// down for it. FAILURE is also what connectedhomeip comes to at 043d5633:
+	// it hands the field to the entry's SetAuxiliaryType (AclStorage.cpp:284-289),
+	// which its delegates do not implement (src/access/AccessControl.h:98).
+	for i, e := range written {
+		if e.AuxiliaryType != nil {
+			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
+		}
+	}
+	// The checks read each written entry as the store keeps it
+	// (aclRecord): a null or an empty subject or target list is nil —
+	// both match every subject or target — and a target's null field a
+	// nil pointer.
+	entries := make([]store.ACLEntry, len(written))
+	for i, e := range written {
+		entries[i] = aclRecord(e)
+	}
+	return entries, nil
 }
 
 // validateACLEntries is the ACL write's validation of the written entries.
@@ -1005,11 +1027,14 @@ func validateACLTargets(i int, e store.ACLEntry) error {
 func stageACL(entries []store.ACLEntry, fabric datatype.FabricIndex) []store.ACLEntry {
 	// Per spec §9.10.5 every ACL entry is fabric-scoped — we must
 	// stamp the caller's fabric on every entry before persisting.
+	// The position has 16 bits: a request's list ends at
+	// accessControlEntriesPerFabricLimit, and the node's own, which has no
+	// limit, comes from its host's code and is far below.
 	out := make([]store.ACLEntry, 0, len(entries))
 	for i, e := range entries {
 		rec := e
 		rec.FabricIndex = fabric
-		rec.Position = uint16(i) //nolint:gosec // i bounded by accessControlEntriesPerFabricLimit; see #20
+		rec.Position = uint16(i) //nolint:gosec // see above: no list reaches 65536 entries for a fabric
 		out = append(out, rec)
 	}
 	return out
@@ -1142,7 +1167,7 @@ func (a *AccessControl) queueEvent(ctx context.Context, emitter contract.EventEm
 	})
 }
 
-// writeExtension is the Extension (0x0001) write, in the ACL write's four
+// writeExtension is a request's Extension (0x0001) write, in the ACL write's four
 // steps: validation ([validateExtensionEntries]), staging under the
 // accessing fabric ([stageExtension]), the commit under writeMu
 // ([AccessControl.commitExtension]) and the event
@@ -1156,7 +1181,7 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 	if !ok {
 		return nil, fmt.Errorf("%w: Extension write: value type %T not []acldef.AccessControlExtensionStruct", errAccessControlInvalidValue, value)
 	}
-	fabric, err := a.writeFabric(ctx, "Extension", 0)
+	fabric, err := a.writeFabric(ctx, "Extension")
 	if err != nil {
 		return nil, err
 	}
@@ -1182,12 +1207,11 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 }
 
 // validateExtensionEntries is the Extension write's validation of the
-// written entries.
+// entries written for one fabric.
 func validateExtensionEntries(entries []acldef.AccessControlExtensionStruct) error {
-	// Every entry this write stores is re-stamped to the writer's own
-	// fabric below (a write reaches no other fabric's list), so more
-	// than one entry in a single write always means
-	// more than one entry for that fabric. Mirrors matter.js
+	// entries are one fabric's: every entry a request's write stores is
+	// re-stamped to the writer's own fabric, and the node's list is
+	// validated fabric by fabric. Mirrors matter.js
 	// AccessControlServer.ts:343-361 at effbe2151
 	// (#validateAccessControlExtensionChanges): a fabric may hold at
 	// most one AccessControlExtensionStruct.
@@ -1238,26 +1262,13 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 	if err := a.fabricGone(ctx, fabric, "Extension"); err != nil {
 		return c, false, err
 	}
-	loadErr := a.heldOf(fabric).extLoadErr
-	if loadErr != nil {
-		// The stored Extension of the fabric could not be read: it is
-		// read again now, and a write that would replace a value nobody
-		// saw is refused.
-		loadErr = a.loadExtension(ctx, fabric)
-		if loadErr != nil {
-			// FAILURE is the write's status, whatever the store's
-			// error carries: storeFailure keeps a host status in it
-			// from the wire on this security path.
-			return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %w", fabric, storeFailure(loadErr))
-		}
+	oldExtensions, err := a.heldExtension(ctx, fabric)
+	if err != nil {
+		// FAILURE is the write's status, whatever the store's
+		// error carries: storeFailure keeps a host status in it
+		// from the wire on this security path.
+		return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: fabric %d: %w", fabric, storeFailure(err))
 	}
-	// A removed fabric's setting still stored at this index is cleared
-	// before the write compares with memory: an equal (empty) write
-	// stores nothing, and would leave it to the next start.
-	if err := a.settleOwedClear(ctx, fabric); err != nil {
-		return c, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.Extension write: %w", storeFailure(err))
-	}
-	oldExtensions := a.heldOf(fabric).extension
 	if slices.EqualFunc(oldExtensions, stamped, sameExtension) {
 		return c, false, nil
 	}
@@ -1272,6 +1283,26 @@ func (a *AccessControl) commitExtension(ctx context.Context, fabric datatype.Fab
 	a.mu.Unlock()
 	a.dataVersion.Bump()
 	return extensionCommit{oldExtensions: oldExtensions, emitter: emitter, endpoint: endpoint}, true, nil
+}
+
+// heldExtension is the Extension fabric holds, which a write compares with
+// its own. The caller holds writeMu.
+func (a *AccessControl) heldExtension(ctx context.Context, fabric datatype.FabricIndex) ([]acldef.AccessControlExtensionStruct, error) {
+	if a.heldOf(fabric).extLoadErr != nil {
+		// The stored Extension of the fabric could not be read: it is
+		// read again now, and a write that would replace a value nobody
+		// saw is refused.
+		if err := a.loadExtension(ctx, fabric); err != nil {
+			return nil, fmt.Errorf("the stored Extension could not be read: %w", err)
+		}
+	}
+	// A removed fabric's setting still stored at this index is cleared
+	// before the write compares with memory: an equal (empty) write
+	// stores nothing, and would leave it to the next start.
+	if err := a.settleOwedClear(ctx, fabric); err != nil {
+		return nil, err
+	}
+	return a.heldOf(fabric).extension, nil
 }
 
 // queueExtensionEvent queues the AccessControlExtensionChanged event of

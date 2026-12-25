@@ -4,10 +4,7 @@
 package im
 
 import (
-	"context"
 	"testing"
-
-	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -205,30 +202,5 @@ func TestUnmarshalWriteRequestTLV_SingleWrite(t *testing.T) {
 	w := req.Writes[0]
 	if w.Path != path {
 		t.Errorf("path: got %+v, want %+v", w.Path, path)
-	}
-}
-
-// TestHandleWriteRequest_ACLChecker: HandleWrite answers one write of the
-// node itself with one response. No ACL takes part.
-func TestHandleWriteRequest_ACLChecker(t *testing.T) {
-	t.Parallel()
-	d := &fakeDispatcher{
-		writeStat: contract.StatusSuccess,
-	}
-	req := WriteRequest{
-		Writes: []AttributeWrite{
-			{
-				Path: ConcreteAttributePath{
-					Endpoint: 1, HasEndpoint: true,
-					Cluster: 0x0006, HasCluster: true,
-					Attribute: 0x0000, HasAttribute: true,
-				},
-				Value: AttributeValue{Value: true},
-			},
-		},
-	}
-	resp := HandleWrite(context.Background(), d, contract.InternalSubject(), req).Response
-	if len(resp.Responses) != 1 {
-		t.Fatalf("Responses: got %d, want 1", len(resp.Responses))
 	}
 }

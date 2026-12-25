@@ -280,6 +280,7 @@ is reconciled onto matter.js. A conflict on a security path is never a row here 
 | BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
 | BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
 | BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
+| BD-Spec-Groupcast-JoinEndpointLimit | `packages/model/src/standard/elements/groupcast.element.ts:66` at `effbe2151` (`name: "Endpoints"`): the constraint of JoinGroup's list is `"desc"`; `packages/node/src/behaviors/groupcast/GroupcastServer.ts:243-268`: `joinGroup` checks each endpoint's id and the empty list, not the number of endpoints (the row closes when `joinGroup` refuses more than 20) | `src/python_testing/TC_GC_2_2.py:85` (`TestStep`), `:350-367` (`exceeding_endpoint`) at `043d5633` | Core §11.27.7.1 |
 
 ---
 
@@ -343,6 +344,12 @@ speed-oriented write into one `fan.Settings` before the host sees it:
   INVALID_IN_STATE under a TODO for the ConstraintError
   (`FanControlCluster.cpp:394-398`); the deprecated On maps to High and
   Smart to Auto or High, as connectedhomeip does (`FanControlCluster.cpp:401-411`).
+- A RockSetting or WindSetting bit outside RockSupport or WindSupport is
+  CONSTRAINT_ERROR, as App Cluster §4.4.6.9 and §4.4.6.11 have it and
+  connectedhomeip answers (`SetRockSetting` and `SetWindSetting`,
+  `FanControlCluster.cpp:484-491`; `rawSupport`, `:501-508`, at `043d5633`); matter.js has the
+  constraint of both as `"desc"`
+  (`RockBitmap`, `fan-control.element.ts:58`; `WindBitmap`, `:65`, at `effbe2151`) and does not check it.
 - Step goes to a host `Stepper` when there is one; otherwise the server
   steps one unit of SpeedSetting (MultiSpeed) or one rung of the
   sequence's speed modes, honouring Wrap and LowestOff; an Increase from
@@ -894,6 +901,23 @@ AES-CMAC. Those cases are `left` rows of the test register, and
 speaks uses AES-CCM-128 with these parameters (Core § 3.6) and none uses
 CMAC, so a configurable mode would add attack surface without a caller.
 
+### BD-Matter-MessageCodec-EncoderRefusesDiscardedDestination — the encoder refuses a destination every receiver discards
+
+matter.js's `encodePacketHeader` checks the group rule alone
+(`packages/protocol/src/codec/MessageCodec.ts:492-499` at `effbe2151`). Its `flags`
+follow from the ids present (`:501-505`), and it writes both ids when both are
+there (`destNodeId` and `destGroupId`, `:513-514`): a unicast header with both ids would go
+out with the reserved DSIZ 0b11 (Core §4.4.1.2), one with a group id as a unicast
+message to a group. Its decoder refuses both (`hasDestNodeId`, `:220-223`; `hasDestGroupId`,
+`:233-235`), and so does connectedhomeip's (`kDestinationNodeIdPresent`,
+`src/transport/raw/MessageHeader.cpp:197-201`; `kDestinationGroupIdPresent`,
+`:212-217`, at `043d5633`). `Header.MarshalPacket` (`transport/message/packet.go`) refuses them
+with `ErrReservedDestSize` and `ErrUnicastGroupDestination`. Whether a caller in
+matter.js builds such a header was not established (unverified).
+
+By design: only a sender's own mistake gets there, and it surfaces at the sender
+instead of as a packet nobody reads.
+
 ### BD-Matter-MessageCodec-PrivacyWithExtensions — a header with the privacy flag and message extensions is decoded (caught up at the db021da0 lift)
 
 Until the pin lift of 2026-11-06 an *Ahead of matter.js* row: matter.js at
@@ -1239,7 +1263,7 @@ The `reachability` kind goes ahead of both references as well. Neither keeps a p
 
 The `composition` and `command` kinds go ahead of both references too. Neither keeps a record of a composition change's delivery: both report a Descriptor change through the running subscriptions and raise no ConfigurationVersion for it (§A.1); the node records each reassembly's change, per fabric whether a subscription acknowledged a report carrying a PartsList or a wildcard subscription primed it after the change, and the requests that named an added or a removed endpoint (a wildcard subscriber needs no request, so "delivered, unused" and "stale use" are stated as likely). Neither keeps which layer created a command's or a write's status: matter.js answers an unhandled error FAILURE (`packages/protocol/src/action/server/CommandInvokeResponse.ts:512`, `:519-520` at db91886c), so the number alone does not name its source; the node marks the origin where the status is created (`internal/pairsignal.Trace` through the request's context: the im gates, the endpoint dispatcher, the bridge's timed gate) and times the cluster server with the host port behind it. The window for "accepted, not applied / reverted" is built from timers both references use — the 2 s processing allowance (connectedhomeip `src/app/InteractionModelTimeout.h:27` at 6170af84, matter.js `packages/protocol/src/protocol/MRP.ts:55` at db91886c), the subscription's MinIntervalFloor and an MRP round each way (connectedhomeip `src/transport/Session.cpp:76-79`) — the ack leg at the idle interval the controller stated for the request's session, the receipt leg at this node's active interval (chip takes the ack leg from the peer's advertised intervals and the receipt leg from its own active interval, `src/transport/SecureSession.h:165-173`, `:185-195`), and the controller's budget for an answer with the ack leg at this node's advertised idle interval and the receipt leg at the active interval the controller stated (`src/messaging/ReliableMessageProtocolConfig.cpp:145-152`); the per-command target values (On, Off, Toggle, MoveToLevel, MoveToLevelWithOnOff, a written scalar) the restart at the first change, the end of a watch by a newer request on the same attribute (applied or superseded), and reading and watching a target only on a server that holds its state (`contract.AttributeChangeNotifier`, every change it reports judged) are this module's own. Payloads keep field names, size and a keyed hash; every `isSecret` field is redacted before it is kept (matter.js `packages/model/src/logic/SecretRedaction.ts:13-37`, at any depth `:62-73`, at db91886c). These halves retire when either reference records a composition change's delivery or a status's origin.
 
-The `ota` and `camera` kinds go ahead of both references in the same way. Neither keeps a record of an update attempt: matter.js answers `NotAvailable` for no stored candidate, a product mismatch and a missing consent alike, and its requestor's `DownloadError` after a BDX failure carries `bytesDownloaded` 0 whatever was received, because the wrapper copies only the code (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:994-1002` at `db91886c`); chip's camera app reports no ICE failure and cleans up a session whose peer connection reported no state within 30 s with a log line only (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:40`, `:1408-1420` at `6170af84`). This module records per update attempt the provider's reason beside each answer, the ledger lookups, the BDX transfers with blocks, bytes, idle time and the StatusReport, the applies and the requestor's transitions — the requestor's download attempts with the bytes the session counted — and per camera stream session the request as a summary, the typed failure, the signals and the end; ICE and media come from the host's section. Two deliberate departures from matter.js ride with it: the provider never logs the update token, which matter.js logs in hex at info (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:210-214`, `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1925-1927`, `packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:132-135` at `db91886c`; chip logs its length, `src/app/clusters/ota-requestor/DefaultOTARequestor.cpp:79` at `6170af84`), and the report keeps the token's size and a 4-byte fingerprint only; and no SDP, ICE credential or candidate line is recorded; chip logs SDPs and candidate lines whole (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:98`, `examples/camera-controller/webrtc-manager/WebRTCManager.cpp:501-515` at `6170af84`, §C). Reason: an update or a stream that fails on a device nobody can attach a debugger to is explained only by what the provider decided and what the wire carried, recorded where it happened. A third departure is in the command recorder: its payload summaries redact, beside the fields matter.js marks `isSecret`, a module-side list (`bridge/diagsecret.go`) of fields matter.js leaves unmarked — the OTA `UpdateToken` (`packages/model/src/standard/elements/ota-software-update-provider.element.ts:51`, `:63`, `:78` at `db91886c`) and the OTA metadata fields, the WebRTC `Sdp` (`packages/model/src/standard/elements/web-rtc-transport-provider.element.ts:83`, `:137`) and an ICE server's `Username` (`packages/model/src/standard/elements/web-rtc-transport-definitions.element.ts:39`, beside `Credential` marked at `:40`), a push transport's `UserDefined` metadata. It applies to the recorded summaries only; the wire and the module's logs are unchanged. Reason: a full report is handed to a person helping, and it never holds a credential.
+The `ota` and `camera` kinds go ahead of both references in the same way. Neither keeps a record of an update attempt: matter.js answers `NotAvailable` for no stored candidate, a product mismatch and a missing consent alike; its requestor's `DownloadError` after a failed BDX download carries the bytes the BDX session transferred (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1022-1025`, `bytesTransferred`; `#emitDownloadErrorEvent`, `:937`, at `effbe2151`); chip's camera app reports no ICE failure and cleans up a session whose peer connection reported no state within 30 s with a log line only (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:40`, `:1408-1420` at `6170af84`). This module records per update attempt the provider's reason beside each answer, the ledger lookups, the BDX transfers with blocks, bytes, idle time and the StatusReport, the applies and the requestor's transitions — the requestor's download attempts with the bytes the session counted — and per camera stream session the request as a summary, the typed failure, the signals and the end; ICE and media come from the host's section. Two deliberate departures from matter.js ride with it: the provider never logs the update token, which matter.js logs in hex at info (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:210-214`, `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1925-1927`, `packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:132-135` at `db91886c`; chip logs its length, `src/app/clusters/ota-requestor/DefaultOTARequestor.cpp:79` at `6170af84`), and the report keeps the token's size and a 4-byte fingerprint only; and no SDP, ICE credential or candidate line is recorded; chip logs SDPs and candidate lines whole (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:98`, `examples/camera-controller/webrtc-manager/WebRTCManager.cpp:501-515` at `6170af84`, §C). Reason: an update or a stream that fails on a device nobody can attach a debugger to is explained only by what the provider decided and what the wire carried, recorded where it happened. A third departure is in the command recorder: its payload summaries redact, beside the fields matter.js marks `isSecret`, a module-side list (`bridge/diagsecret.go`) of fields matter.js leaves unmarked — the OTA `UpdateToken` (`packages/model/src/standard/elements/ota-software-update-provider.element.ts:51`, `:63`, `:78` at `db91886c`) and the OTA metadata fields, the WebRTC `Sdp` (`packages/model/src/standard/elements/web-rtc-transport-provider.element.ts:83`, `:137`) and an ICE server's `Username` (`packages/model/src/standard/elements/web-rtc-transport-definitions.element.ts:39`, beside `Credential` marked at `:40`), a push transport's `UserDefined` metadata. It applies to the recorded summaries only; the wire and the module's logs are unchanged. Reason: a full report is handed to a person helping, and it never holds a credential.
 
 The `startup` kind goes ahead of both references: neither has a start self-test, and most of what goes wrong at a start is a log-only degradation in both (§1.11 — no IPv6, a refused multicast join, an mDNS start that failed, a name another device claims, a wrong clock). The node records every start step from `New` to the end of `Start` with its outcome and duration, the responder's per-interface joins, the bound socket, each stored fabric that did not load, the attestation material and the clock against a floor; a failed start's report travels on its error. The bind error classes follow matter.js (`packages/nodejs/src/net/NodeJsUdpSocket.ts:51-65`), the lock holder's pid in the refusal matter.js's lock (`packages/nodejs/src/fs/lock-utils.ts:138-140`; the lock itself diverges, entry `BD-Matter-StoreInstanceLock`), the clock floor connectedhomeip's Last Known Good Time (`src/credentials/LastKnownGoodTime.cpp:88-121`, register row `BD-Matter-StartupClockFloor`); the name-conflict self-query, which ignores an answer equal to the node's own record, is ours alone (§1.5, §4).
 
@@ -1277,7 +1301,7 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 |---|---|---|---|
 | L4-1 | `packages/model/src/standard/elements/root-node-device.element.ts` — Revision 4 | `cmd/openccu-loom/daemon_matter.go::buildRootClusters` → `{DeviceType: 0x0016, Revision: matterschema.DeviceTypeRevisions[0x0016]}` (= 4, `schema/devicetypes.go:23`) | **Status (2026-06): RESOLVED — no longer a divergence.** Die frühere Apple-Home-Bypass-Hardcodierung auf Revision 3 ist entfernt; die RootNode-Revision wird jetzt aus der generierten Schema-Tabelle (matter.js HEAD = 4) gezogen. Hardcodiertes `Revision: 3` driftete hinter matter.js zurück und löste in Apple's HAP-Mapper `Unable to find HAP service type for deviceType 22` aus. |
 | L3-PFAD-1 | `packages/protocol/src/fabric/Fabric.ts` — FabricBuilder `#label = ""` | `cluster/core/operational_credentials.go` AddNOC — `Label: o.initialFabricLabel` | **Status (2026-10): RESOLVED — no longer a divergence.** A new fabric starts with the empty Label matter.js gives it (TC-OPCREDS-3.7 reads it after commissioning). The former built-in non-empty default, an Apple-Home workaround, is now the host's choice through `OpcredsConfig.InitialFabricLabel`. |
-| L3-PFAD-2 | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts:97-116` — reactTo emitter für Reachable | `cluster/core/basic_information.go:279` returns `true, true` hardcoded | Root-Endpoint ist der Bridge-Daemon selbst; während daemon läuft ist die Bridge per definitionem reachable. Kein ReachableChanged-Event nötig. |
+| L3-PFAD-2 | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts:97-116` at `effbe2151` — reacts to a Reachable the device set and emits ReachableChanged; sets none itself | `cluster/core/basic_information.go`, `case basicInfoAttrReachable` — the constant true | The root endpoint is the node itself: while it runs and answers the read it is reachable. The value never changes, so no ReachableChanged event is emitted. |
 | L3-PFAD-3 | `BasicInformationServer.ts:110-127` — StartUp/ShutDown/Leave events emittiert | `cluster/core/basic_information.go::EmitStartUp` / `EmitShutDown` / `EmitLeave` (+ `SetMatterEventEmitter`) | **Status (2026-06): RESOLVED — implementiert und verdrahtet.** Die früher als deferred markierten Optional-Events (`conformance: "O"`) sind jetzt vollständig vorhanden: Event-Konstanten (0x0000–0x0002), Payload-Typen (`StartUpEvent`/`ShutDownEvent`/`LeaveEvent`) und Emitter. Produktiv aufgerufen aus `cmd/openccu-loom/daemon_north.go:252` (EmitShutDown), `daemon_matter.go:538` (EmitLeave bei RemoveFabric) und `daemon_matter.go:2607,2632` (EmitStartUp). |
 | L3-PFAD-4 | `GeneralCommissioningServer.ts:50` `this.state.breadcrumb = 0` in `initialize()` | `cluster/core/general_commissioning.go:138` — Go struct zero-value | Funktional äquivalent (Go zero = 0); idiomatisch in Go. |
 | L3-PFAD-5 | `NetworkCommissioningServer.ts` — ScanNetworks per WiFi/Thread feature | `cluster/core/network_commissioning.go:183` — rejectet mit UnsupportedCommand | Bridge ist Ethernet-only. Per Matter §11.9 ist ScanNetworks nicht mandatory für ETH; UnsupportedCommand ist spec-konform. |
@@ -1293,6 +1317,7 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | D-9 | The matter.js model at `db021da0` (Matter 1.6.1) has no cluster 0x0024 (Schedules): none of the 135 clusters of `parity/schema.json` carries the id | The wire stub that stood for it (`SchedulesServer` in cluster/wire's schedules.go) was never mounted and was removed in issue 682; nothing in this module serves the cluster. Until 2026-11-13 this cell cited `internal/model/custom/climate/matter.go:190-199` as if it were this module's: that is the reference host's (OpenCCU-Loom's) climate projection, which does not mount the server either | Schedules Cluster ist pre-publication/draft/dropped. Apple Home's HAP service mapper rejectet Endpoint-Clusters, die nicht in matter.js stehen, mit `HAPErrorDomain Code=24`. Code bleibt für spätere Re-Aktivierung erhalten. |
 | chip-tool C6 / F3 Voll-Wildcard | matter.js / chip-tool akzeptiert `(cluster=0xFFFFFFFF, attr=0xFFFFFFFF, ep=0xFFFF)` | `bridge/subscribe.go` + `endpoint/dispatcher.go` emittieren ~3000 Reports problemlos | chip-tool exit=1 bei Voll-Wildcard ohne Bridge-side-Fehler. Vermutet UDP-fragment- oder chip-tool-internes Buffer-Limit gegen unsere Bridge-Größe. Workaround: Cluster-spezifische Wildcards (`(cluster=0x001D, attr=*, ep=*)` oder `(cluster=*, attr=*, ep=0)`) — die laufen sauber. Kein Bridge-Fix möglich; Drift ist commissioner-side. |
 | BD-matterjs-server-Camera-CodecsNamedOnce | matterjs-server `packages/ws-controller/src/camera/CameraStreamManager.ts:2049-2050` at `0bd06f22` — one codec for every rate-distortion point | `controller/camera/manager_session.go` `resolveVideo` — each codec once | Entry of the same name: the refusal of a session start lists the camera's codecs without repeats, as the video search does on both sides. |
+| BD-matterjs-server-Camera-CodecDecimalBound | matterjs-server `packages/ws-controller/src/camera/wireNames.ts:72` at `0bd06f22` — any run of digits is a codec number | `controller/camera/wire_names.go` `byNameOrDecimal` — a decimal up to 255 | Entry of the same name: the codecs are enum8. |
 | BD-matterjs-server-Camera-SDPLinesByRFC8866 | matterjs-server `packages/ws-controller/src/camera/sdpConstraints.ts:363-364` at `0bd06f22` — a direction is matched by its first letters | `controller/camera/sdp_reader.go` — the lines of an SDP text by RFC 8866 | Entry of the same name: only malformed lines are read otherwise, and none of them opens a stream or sends audio. |
 | L3-PFAD-7 | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` — `Fabrics`/`NOCs` attributes backed by in-memory fabric state | `cluster/core/operational_credentials.go` — live-reads from SQLite store on every attribute access | Avoids stale-read races when a second commissioner modifies the fabric list concurrently. Functionally equivalent: the spec requires the attribute to reflect the current fabric list; reading from the authoritative store (not a cache) guarantees freshness without an explicit invalidation mechanism. |
 | L4-PFAD-1 | `packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts:93-126` at `db91886c` — the commissionable device type is inferred when the application sets none: the first device type of a simple-class endpoint below RootNode, BridgedNode or Aggregator; sent as `DT` and `_T<id>` (`CommissionableMdnsAdvertisement.ts:48`, `:87`) | `mdns/service.go` sends the `DeviceTypeID` it is given (`:791`, `:847`); `node` infers it as matter.js while the host sets none (`node/commissionable_device_type.go:40-66`) | No divergence. Until then this row read "hardcoded to `0x000E` (Aggregator)", which the code never did: the default was RootNode. What is left is `BD-Matter-CommissionableDeviceType-RootNodeWithoutApplicationEndpoint`. |
@@ -1300,7 +1325,6 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | L5-Apple-Width | `packages/types/src/tlv/TlvCodec.ts::encodeTlv` — SubscriptionID and DataVersion encoded as `TypeUnsignedInt` with magnitude-driven byte width (1/2/4 bytes) | `tlv/encode.go::PutUint32` — always encodes as explicit 4-byte unsigned integer | Apple MTRDevice rejected the magnitude-driven 1-byte encoding of SubscriptionID values below 256, causing Subscribe-Initial to be dropped with no error. The 4-byte explicit form is valid per Matter Core Spec §A.7.1 (`UInt32` tag) and accepted by all tested commissioners (Apple Home, chip-tool). Verified via pair-debug session. |
 | L3-FQ64-Decoder | `packages/types/src/tlv/TlvCodec.ts:174-175` at `effbe2151` — `case TagControl.FullyQualified64` reads profile and id as two `uint32` | `tlv/decode.go:133-140` — `case TagKindFullyQualified8` reads vendor and profile as `uint16`, the tag number as `uint32`: the same eight bytes | **Closed** (2026-12-22): both decode the form; no divergence left. |
 | L3-ContainerTypeValidation | `chip src/lib/core/TLVWriter.cpp:685-688`, `:695-697` at `6170af84` — the writer returns `CHIP_ERROR_INVALID_TLV_TAG` for a context tag outside Structure / List and for an anonymous tag in a container other than none / Array / List | `tlv/encode.go::writeControlAndTag` (`:554-577`) checks one rule, a context tag inside an Array (it panics), and writes the other combinations; `internal/valueenc/valueenc.go:175-176` judges every value encoder's element by `tlv.Validate` (`tlv/decode.go:299-360`) and refuses a violation as `ErrMalformed` | The writer stays permissive but for the Array check, so codec tests can build malformed fixtures for the decoder's rejection path (`tlv/encode.go:579-586`). A host's `EncodeTLV` behind `contract/` is not hand-typed module code, so on the bridge's and the client stack's report and invoke paths each value encoder's element is checked by `tlv.Validate` before it reaches a message, and a violation costs that path a FAILURE; chip's writer would not have written such an element. Not checked: a direct `MarshalTLV` or `EncodeReportData` caller, and an invoke response that is already `Encoded` (`internal/reportchunk/invoke.go:57-59`). |
-| L3-ImplicitProfile-Decode | `packages/types/src/tlv/TlvCodec.ts:169-171` — `case TagControl.ImplicitProfile16: case TagControl.ImplicitProfile32: throw new UnexpectedDataError("Implicit profile tag … cannot be resolved")` (`NotImplementedError` until e21a1e72, #4514: the tag is now malformed peer data, so a message carrying one is rejected) | `tlv/decode.go::readTag` — silently decodes ImplicitProfile tags as raw `Tag{Kind, Number}` without profile resolution | go-fabric acts only as a TLV responder (never as an initiator that would need to generate ImplicitProfile tags); no incoming IM message in a standard commissioning or subscription exchange uses ImplicitProfile tags. Profile resolution (chip's `ImplicitProfileId` pattern) is deferred until a code path that needs it materialises. matter.js throws; go-fabric decodes without error and without resolution — both are non-breaking divergences from chip's conditional resolution. |
 
 | L7-D03 | matter.js `MdnsServer.ts:621` — MAC-derived hostname `<12hexUC>0000.local`; chip `ServiceNaming.cpp:96-107` `MakeHostName` from MAC/EUI-64 | `mdns/service.go::defaultHostName` — the first up, multicast-capable interface's MAC plus `0000`, as matter.js does (TC-SC-4.3); without a usable MAC a stable 16-hex-digit name hashed from the OS host name. **On macOS** the `Responder` keeps the OS host name in place of a builder-defaulted one when the system resolver answers `<name>.local` **for this host** (an address of a local interface) within 1 s (`hostNamePolicy.keptHostName`); the verdict is taken at Publish without an override, re-taken on every interface change and a moved name published on every interface (matter.js `MdnsServer.ts:40-43`, `:321-339` at db91886c), and not kept while no interface has addresses and a hardware address; otherwise the MAC-derived name with the module's own A/AAAA, matter.js's behaviour on every platform (`MdnsServer.ts:80` `hostnameFor`, `:608-610` `hostnameForMac` at db91886c) | The macOS exception is the divergence: there mDNSResponder owns the host's A/AAAA records, and a separately published name lost its address records, so Apple Home tore the fabric down after CommissioningComplete (`mdns/responder.go` Publish, `ownsHost`: the address records of the OS host name, and of the `Responder.HostName` override, are left to the OS responder and neither announced nor answered). The exception is conditional because mDNSResponder serves only the Bonjour LocalHostName, which a conflict rename moves off the kernel host name (`Lisa` vs `Lisa-3`, measured 2026-11-08, issue 465): deferring to a name nobody answers left a controller without an address for the node; the remaining window is between a rename by mDNSResponder and the next interface change, when the module still defers to a name nobody answers. A product certifies on its own platform; a macOS-hosted product sets `Config.HostName` to a MAC-derived name it publishes addresses for. Drift L7-D03 (LOW, macOS only). |
 | BD-Matter-UniqueID-Stable | matter.js `BasicInformationServer.createUniqueId()` — 32-char random persisted with Quality "FN" so the value survives bridge restarts | `node/persist.go::uniqueID` pins the root UniqueID in the store (`store.SettingUniqueID`): derived once by `core.DeriveUniqueID` — SHA-256 over a zero salt slot, vendor, product, the configured label and the serial number (`cluster/core/basic_information.go`) — and read back on every later boot; a bridged endpoint's UniqueID is the one its host states (`endpoint.Spec.BridgedBasicInformation`, as matter.js keeps a uniqueId its state holds, `BridgedDeviceBasicInformationServer.ts:39-43` at `effbe2151`), else `endpoint/materialize.go::uniqueIDSalted` over `endpoint.Config.UniqueIDSalt`, all zero by default, and the endpoint's source key. | go-fabric produces a stable UniqueID across restarts by default. Rotation is opt-in per node, `node.Config.RotateUniqueIDs`, a development aid for the workflow where pair-iteration has corrupted Apple's HMHome state: the node draws 16 random bytes at `node.New` (`node/persist.go::uniqueIDRotationSalt`, `node/node.go:356`), serves its root UniqueID as `rotatedUniqueID(salt, derived)` without reading or writing the pin (`node/persist.go:320-322`), and hands the salt to its assembler as `endpoint.Config.UniqueIDSalt` (`node/node.go:391`). Audit drift L1-D19 (in `audit_runs/2026-05-18_resolution_status.md`) is a **false positive**: it assumes the salt rotates unconditionally, but the default zero salt means a production node's UniqueID is stable. `node.Config.RotateUniqueIDs`' documentation (`node/config.go:67-80`) spells out the contract; no code change required. |
@@ -1771,30 +1795,17 @@ a schema-level declaration for clients building provisioned devices, not a manda
 emit the attribute when not provisioned. By-design for v1.0; emit when Apple requests it via PICS
 test DT.S.A0018.
 
-**L1-D06 — GeneralDiagnostics.BootReason attribute omitted (by-design).**
-chip `src/app/clusters/general-diagnostics-server/` serves BootReason (0x0004)
-as a mandatory attribute. matter.js `packages/model/src/standard/elements/
-general-diagnostics.element.ts:46` lists BootReason as optional (conformance "O").
-go-fabric deliberately omits the attribute and surfaces BootReason exclusively
-via the §11.12.8.4 BootReason *event* (emitted on Subscribe-Initial via
-`EmitBootReason()`), which Apple parses into `estimated start time forward to ...`.
-No Apple cache-drop observed for EP0:0x33:0x0004 across 21 pair syslogs — Apple
-does not request the attribute when the event is present. The matter.js spec-sample
-`examples/device-bridge-onoff` also omits the attribute. Code path:
-`cluster/core/general_diagnostics.go:234-235` (`case
-gendiagAttrBootReason: return nil, false`). By-design for v1.1; implement if a
-future Matter-certification test (PICS DT.S.A0004) requires it.
+**L1-D06 — GeneralDiagnostics.BootReason attribute not served.**
+BootReason (0x0004) is optional in matter.js
+(`packages/model/src/standard/elements/general-diagnostics.element.ts:33` at `effbe2151`) and in
+connectedhomeip (`src/app/clusters/general-diagnostics-server/GeneralDiagnosticsCluster.h:44-46`,
+`OptionalAttributeSet`, at `043d5633`). The module does not serve it (`cluster/core/general_diagnostics.go`, `case
+gendiagAttrBootReason`) and reports the boot reason with the BootReason event (id 0x03, Core
+§11.12.8.4), emitted at node start (`EmitBootReason`). TC-DGGEN-2.1 reads the attribute only under
+PICS `DGGEN.S.A0004` (`src/app/tests/suites/certification/Test_TC_DGGEN_2_1.yaml:373-376`).
 
 **L10-D09, L10-D11** — the granted MaxInterval without a random part, and the one
 engine ticker: stated above, under *L10 — Subscribe lifecycle*.
-
-**L4-D07 — Lenient timedFlag=false + pending TimedRequest (by-design).**
-chip `src/app/WriteHandler.cpp:669-673` rejects with `TimedRequestMismatch` when a
-non-timed write arrives on an exchange with a pending TimedRequest. matter.js is
-silent on this combination. go-fabric `bridge/receive.go:613-617`
-proceeds leniently (clears deadline, continues). Apple's commissioner issues timed
-writes correctly for all operations requiring them; no Apple write path triggers
-this branch. Matches matter.js semantics. Lenient path is correct for Apple pairing.
 
 **L5-NEW-D02 — Sigma1 Marshal omits initiator-side `initiatorSessionParams` (PFAD-ASYMMETRIE, by-design).**
 matter.js `packages/protocol/src/session/case/CaseClient.ts` (Sigma1 initiator)
@@ -1920,11 +1931,11 @@ implementation wave.
 
 **Go path:** `im/write.go` — `HandleWrite` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.
 
-**matter.js:** `AttributeWriteResponse` authorizes every AttributeDataIB of a WriteRequest against the ACL as it stands when that element is processed. A chunked ACL write — a REPLACE-ALL followed by ListIndex=null appends — whose replace drops the writer's own Administer entry therefore loses every append to UnsupportedAccess. matter.js excludes TC-ACL-2.6 and 2.8, which do exactly that, as testing "the CHIP implementation" (`support/chip-testing/test/core/ACL.test.ts`).
+**matter.js:** authorizes every AttributeDataIB (`#authorize` with `AccessLevel.View`, `AttributeWriteResponse.ts:222`, and with `limits.writeLevel`, `AttributeWriteResponse.ts:244`), but applies a remote ACL write to its access check when the interaction ends (`#handleFabricAclUpdate` with `#delayAclUpdateFor`, `AccessControlServer.ts:584-592`; `#handleInteractionEnd`, `AccessControlServer.ts:554-559` at `effbe2151`): in its own case the append after a refused entry succeeds with an ACL that grants View (`CHUNKED_ARRAY_WRITE_RESPONSE`, `InteractionProtocolTest.ts:773-812`). When the end falls in a chunked write of several messages was not verified. matter.js excludes TC-ACL-2.6 and 2.8, chunked writes whose replace drops the writer's own Administer entry, as testing "the CHIP implementation" (`"ACL/2.6/*"`, `support/chip-testing/test/core/ACL.test.ts:12-15`); whether they would fail there was not verified.
 
-**Go:** chip `WriteHandler::CheckWriteAccess` — the ACL is checked once per path: a data element for the attribute the previous element of the same Write interaction was written to successfully is not re-authorized. The interaction spans the WriteRequest messages of a chunked write (one `im.WriteTransaction` per exchange, as chip's WriteHandler lives for the interaction). A different attribute, or a new interaction, is authorized afresh.
+**Go:** chip `WriteHandler::CheckWriteAccess` — the ACL is checked once per path: a data element for the attribute the previous element of the same Write interaction was written to successfully is not re-authorized. The interaction spans the WriteRequest messages of a chunked write (one `im.WriteTransaction` per exchange, as chip's WriteHandler lives for the interaction). A different attribute, or a new interaction, is authorized afresh; so is the element after a refused one, by the ACL written so far (`mLastSuccessfullyWrittenPath`, `WriteHandler.cpp:909` at 043d5633), stricter than matter.js there.
 
-**Rationale:** TC-ACL-2.6 and 2.8 are certification cases (ADR 0011), and a device on the chip behaviour passes them; an administrator rewriting the ACL in chunks is how chip controllers write a long ACL. The relaxation never extends a grant beyond the attribute the subject was already authorized to write in the same interaction.
+**Rationale:** TC-ACL-2.6 and 2.8 are certification cases (ADR 0011), and a device on the chip behaviour passes them; an administrator rewriting the ACL in chunks is how chip controllers write a long ACL. The rule never extends a grant beyond the attribute the subject was already authorized to write in the same interaction.
 
 ---
 
@@ -1998,15 +2009,13 @@ implementation wave.
 
 ---
 
-### BD-mDNS-SAT-AlwaysEmitted — SAT key always emitted on commissionable record
+### BD-mDNS-SAT-AlwaysEmitted — SII, SAI and SAT always emitted on both mDNS records
 
-**matter.js reference:** `packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:187-208` (at `db91886c`; `MdnsBroadcaster.ts` is gone) — matter.js omits SII, SAI and SAT at their defaults, with one exception: an ICD advertises SAI, and a SIT ICD SII, whatever the value (`:192-205`). Always emitting covers that rule too.
+**References:** matter.js leaves a key at its default out, except that an ICD advertises SAI, and a SIT ICD SII, whatever the value (`packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:187-208`, `#txtValues`, at `effbe2151`). connectedhomeip writes SII, SAI and SAT whenever the advertiser has a local MRP configuration, SII not for an ICD advertising LIT (`src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp:239-288`, from `GetLocalMRPConfig`, the LIT exception `GetICDModeToAdvertise`, `:243-246`, at `043d5633`).
 
-**Go path:** `mdns/service.go::BuildCommissionableService` — always emits SAT.
+**Go path:** `mdns/service.go`, `BuildOperationalService` and `BuildCommissionableService`: the three keys on both records, at their defaults too. `OmitSessionIdleInterval` leaves SII out for a LIT ICD, as connectedhomeip does (`GetICDModeToAdvertise`, `Advertiser_ImplMinimalMdns.cpp:243-246`); matter.js leaves it out for a LIT ICD only when `idleInterval` is the default or unset (`MdnsAdvertisement.ts:194-199`).
 
-**Rationale:** Matter §4.3.1.6 lists SAT as a mandatory TXT key on the commissionable `_matterc._udp` record. The parity test `TestParityMdnsServer_CommissionableTXTSchemaLock` enforces this. Always emitting SAT (even at the spec-default 4000 ms) is the correct, spec-conformant behaviour; a conditional gate would violate §4.3.1.6 and break chip-tool and Apple Home commissioning flows that depend on SAT being present. The audit suggestion to gate it as "only if non-default" would constitute a spec regression and is intentionally not applied.
-
-The same reasoning covers the sibling MRP keys **SII and SAI** on both the operational and commissionable records: matter.js `MdnsAdvertisement.ts:187-208` (at `db91886c`) omits each key when its value equals `SessionIntervals.defaults` (SII unless the node is a SIT ICD, SAI unless it is an ICD), but chip — the certified reference stack — emits SII/SAI/SAT whenever a value is configured (it only skips when the MRP config is entirely unset / ICD-LIT, `src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp:228-244` at `6170af84`), matching go-fabric's always-emit. Because chip (the interop-tested stack) sides with always-emitting-when-configured over matter.js's default-equality optimisation, the always-emit choice is the more conservative, interop-safe one and is applied uniformly to SII, SAI and SAT.
+**Rationale:** the three keys are optional (Core §4.3.4), so a record with or without them conforms. Written always, they give a reader the node's values without relying on its own defaults, and the records look as a configured connectedhomeip node's do. `TestParityMdnsServer_CommissionableTXTSchemaLock` holds the key set.
 
 ---
 
@@ -2429,8 +2438,14 @@ therefore follows connectedhomeip's `BooleanStateConfigurationCluster`
 (harness pin 043d5633; each rule cites its line in the Go source): the
 SupportedSensitivityLevels clamp, the DefaultSensitivityLevel and
 CurrentSensitivityLevel caps, SuppressAlarm refused without the
-VisualAlarm or AudibleAlarm feature, a `Delegate` refusal answered as
-FAILURE, and EnableDisableAlarm / SuppressAlarm as chip handles them. The
+VisualAlarm or AudibleAlarm feature, and EnableDisableAlarm / SuppressAlarm
+as chip handles them. A `Delegate` refusal answers the status it names, else
+FAILURE (`BD-chip-HostRefusal-NamedStatus`). The SensorFault event goes out
+when it is selected, by FAULTEV or by `Config.Events` ("FAULTEV, O"), as every
+event of a server here; chip has no selection of events and emits it at every
+call (`BooleanStateConfigurationCluster.cpp:306-308`). `Server.State` keeps the
+fault also where the SensorFault attribute is not served, where chip's member
+stays as it was (`:310-318`); nothing on the wire shows that. The
 chip-tool family BOOLCFG passes (#45). Retire when matter.js's server gains
 these rules; then re-derive from it.
 
@@ -2633,6 +2648,23 @@ passcode and no key.
 As of 2026-11-14, matterjs-server at `0bd06f22` was not read again; what this
 entry says of it is unverified.
 
+### BD-chip-HostRefusal-NamedStatus — the status a host's refusal names is the answer, where a chip cluster answers FAILURE
+
+A chip cluster asks its delegate for a Status and may answer another one:
+ClosureDimension answers FAILURE for every result but Success, of SetTarget
+(`src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:562`
+at `043d5633`) and of Step (`HandleStep`, `:663`). Which other chip clusters do so was not
+read. Here one rule holds for every port (`docs/guides/ports.md`): an error that
+names a status, a `contract.StatusError` or an `im.StatusCodeError`, answers
+it, any other error answers FAILURE (`specserver.CarriesStatus`). matter.js has
+no logic in the server read for it (`ClosureDimensionServer.ts`, the empty
+subclass). A host that returns a plain error is answered as chip's is; one that
+names BUSY or INVALID_IN_STATE is heard.
+
+By design: one contract for the host's errors, and a controller learns why the
+device refused. Pinned for the closure by
+`cluster/closure:TestHandlerStatusPassesThrough`.
+
 ### BD-chip-ClosureDimension-RulesInServer — the command rules are connectedhomeip's; the feature check is matter.js's stricter one
 
 matter.js's `ClosureDimensionServer` is empty; `cluster/closure/
@@ -2641,7 +2673,8 @@ connectedhomeip's `ClosureDimensionCluster.cpp` at the pin. The feature
 conformance is the model's, i.e. matter.js's, and is stricter than chip in
 one place: with Positioning it requires exactly one of Translation,
 Rotation and Modulation (`[PS].b`), where chip's server accepts at most
-one. Family CLDIM passes (#46). The daemon's ClosurePanel shares
+one. A status the handler's refusal names is answered
+(`BD-chip-HostRefusal-NamedStatus`). Family CLDIM passes (#46). The daemon's ClosurePanel shares
 `BD-Matter-ClosureWithoutTagList`. Three of chip's outcomes are kept though they break a module guarantee. SetTarget rounds the Position to the Resolution grid after the 100.00 % check and does not bound the result (`src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:496-505` at `6170af84`); with a Resolution that does not divide 10000 a Position near the top rounds above it, the handler runs (`:555`) and `SetTargetState` refuses (`:343-350`), FAILURE (`:557`). Step clamps only (`:607-653`) and never grids the target, so a StepValue, current Position or ceiling off the Resolution grid makes `SetTargetState` refuse after the handler (`:656`, `:659`, grid check `:347-350`). Step's LimitRange clamp binds one bound per direction (`:632-646`). `cluster/closure` documents all three on `DimensionHandler` and `DimensionConfig`; a Resolution that divides 10000 and a StepValue on its grid avoid the first two while the reported CurrentState Position stays on the grid: chip's `SetCurrentState` (`:223-324`) does not check Resolution, where `SetTargetState` does (`:346-350`), so an off-grid current Position is accepted and a Step from it lands off the grid unless the clamp to 0, 100.00 % or LimitRange (`:634-646`) puts the target on a bound that is on the grid (measured with Resolution 100, StepValue 1000, current 1234, kept as `TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler`).
 
 ### BD-chip-SoilMeasurement-PullRefusal — a reading outside the limits is dropped at read time rather than refused at set time
@@ -3308,7 +3341,7 @@ unset, the FabricBuilder's maximum (`OperationalCredentialsServer.ts:85-89`).
 `defaultSupportedFabrics`) passes 5 when `Config.SupportedFabrics` is 0, the
 value the reference daemon has advertised and the fixture runs were made
 with. A host that wants matter.js's number sets `SupportedFabrics: 254`;
-values above 254 are refused. A different SupportedFabrics is a different
+values outside the attribute's constraint, 5 to 254, are refused. A different SupportedFabrics is a different
 device, not a different behaviour: AddNOC answers TableFull at the limit
 either way.
 
@@ -4438,6 +4471,25 @@ By design (ADR 0020). The controller sends through its own socket;
 the narrower ACL is what the group needs; a device before Matter 1.5 has
 no Groupcast.
 
+### BD-Matter-LevelControl-CouplingRefusalKeepsLevel — a coupling that refuses leaves the level the device has
+
+matter.js couples OnOff and the colour temperature when the transaction of a
+level change commits (`preCommit: () => this.#coupleOnCommit(coupling)`,
+`LevelControlServer.ts:820`; `#coupleOnCommit` `:722-736`, `#turnOffAtMinLevel`
+`:744-757` at `effbe2151`): a participant that throws rolls the transaction back
+(`errorRollback`, `Tx.ts:620-717`), so the level reads its old value and the command fails. Here
+the level is a call of the host's port (`Server.applyLevel` in
+`cluster/levelcontrol/transitions.go`, the ramp in `native.go`), made before
+the coupling is asked. A refused switch-off or colour temperature is the answer
+of the command that applied the level at once, as in matter.js, and
+CurrentLevel stays at the level the device took: after a refused
+MoveToLevelWithOnOff to the minimum it reads the minimum with OnOff still true.
+
+By design: the device has moved; a second command to take it back can fail as
+well, and the old level would misstate it. The same reason as
+`BD-Matter-OnOff-SceneHooksNoRollback` and `BD-Matter-Server-NoCallerTransaction`.
+Pinned by `cluster/levelcontrol:TestCouplingErrorsReachTheCommand`.
+
 ### BD-Matter-LevelControl-NativeSource — the native-ramp source switches the device with its ramp, off when the level arrives, and couples no colour temperature
 
 matter.js's `LevelControlServer` runs the ramp itself and, for a
@@ -4459,7 +4511,10 @@ hear OnOff before the level, as from matter.js's order. The Off logic runs
 when the level reaches the minimum, without a further call — at once for a
 ramp without duration, on the device's change notification, and at the
 latest when the ramp is due to end, reported or not (v0.5.2, v0.5.3,
-#129, #131); a later command cancels the pending switch-off. It reports
+#129, #131); a later command cancels the pending switch-off. A reported level
+below the minimum counts as the minimum: matter.js compares for equality
+(`LevelControlServer.ts:745`), on a `currentLevel` it cropped itself (`cropValueRange`, `:261-264`), and
+the device's report has passed no crop. The source reports
 RemainingTime 0 and couples no colour temperature (the engine's
 `Transitions.ColorTemperature` has no hand-off counterpart). The plain
 Stop is gated by ExecuteIfOff and StopWithOnOff is not
@@ -4637,6 +4692,20 @@ failure's DownloadError (`OtaSoftwareUpdateRequestorServer.ts:937`,
 which this entry recorded until 2026-12-22, are as matter.js at `effbe2151`.
 
 By design: the module changes when matter.js does.
+
+### BD-Matter-DCL-RevocationCacheHour — a CRL lookup unused for an hour is made again, where matter.js can serve it for up to two
+
+matter.js expires the revocation cache on a periodic timer whose period is the
+expiration, one hour (`#revocationCache`, `DclCertificateService.ts:362-367`;
+`periodicTimer`, `packages/general/src/util/Cache.ts:36-40`; `expire`, `:153-156`, at `effbe2151`), and `get`
+serves a cached lookup of any age and renews its `timestamps` (`:207-211`): a lookup lives one to
+two hours past its last use. `revocationCache.get`
+(`controller/dcl/revocation.go`) drops every lookup unused for the hour before it
+answers. The cost is at most one more fetch per authority.
+
+By design: the read decides, no timer runs, and a lookup is never older than
+matter.js's. Pinned by `controller/dcl:TestRevocationPAISignedCRL` and
+`TestRevocationCacheExpiresUnaskedAuthorities`.
 
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
@@ -5169,7 +5238,7 @@ TLV carries (the X.520 gap closed after PR #164).
 ### BD-Matter-Attestation-ProfileOnCryptoX509 — the DAC and PAI profile is read beside crypto/x509, which refuses more
 
 The DAC and PAI profile is matter.js's (`kinds/AttestationCertificates.ts:92-196`
-at `db021da0`), read from the DER by `controller/attestation/profile.go`
+at `db021da0`), read from the DER by `internal/attestcert/profile.go`
 beside `crypto/x509`, which parses the rest. `crypto/x509` refuses a
 certificate that carries any extension twice and a critical flag that is
 not DER (`0x00`/`0xFF`); matter.js parses both (`Certificate.ts:390-397`
@@ -5182,6 +5251,9 @@ non-DER critical flag is `CertificateUnparseable` here. The commissioner's
 DAC key after a policy accepted a failed attestation is read by
 `crypto/x509` too (`controller/commissioner/flow.go` `dacKeyOf`), the
 `acceptProfileViolation` read of `ControllerCommissioningFlow.ts` (#431).
+The same holds for the signer of a revocation list that a PAA or a PAI
+delegated (`controller/dcl/revocation.go` `anchorCRLSigner`): one that
+`crypto/x509` refuses is no signer here, and its list is ignored.
 
 `crypto/x509` also decides what a DN value is before the vendor and
 product id are read from it: matter.js reads an attribute's value
@@ -5249,7 +5321,7 @@ By design. A JavaScript shift artefact, not a protocol rule.
 
 `peer.ConnectOptions.ConnectionTimeout`: 0 is the default, a negative
 value is forever. matter.js maps `Infinity` to no timeout and anything at
-or below 0 to `Instant` (`peer/Peer.ts:466-475`); the one case that
+or below 0 to `Instant` (`packages/protocol/src/peer/Peer.ts:457-466` at `effbe2151`); the one case that
 asserts an instant timeout is `missing`.
 
 By design. Go's zero value is the unset marker; an instant timeout is a
@@ -5471,6 +5543,29 @@ second-newest for both as initiator (`:641-671`): the key the peer used
 for the destination identifier is the key it salts with (§4.14.2.5,
 §4.14.2.6.1). The deviation is the salt's key only; the candidate set and
 the current-key rule are matter.js's.
+
+### BD-Spec-Groupcast-JoinEndpointLimit — a JoinGroup with more than 20 endpoints is refused
+
+*Spec over matter.js* (ADR 0037). Core §11.27.7.1 bounds the Endpoints of a
+JoinGroup for a Listener: at least one, at most 20; only a join as a Sender
+alone has none. `TC_GC_2_2.py` step 12 (`TestStep`, `:85`; `exceeding_endpoint`, `:350-367` at `043d5633`) sends
+one endpoint more than a DUT with over 20 has and expects
+CONSTRAINT_ERROR, whatever the DUT's features; the added endpoint is one
+the DUT does not have (`exceeding_endpoint`, `:353-356`), so the number is checked before the
+endpoints are looked up. matter.js carries the
+constraint of `Endpoints` as `"desc"` (`groupcast.element.ts:66` at `effbe2151`) and
+`joinGroup` counts nothing (`GroupcastServer.ts:243-268`); no ecosystem adaptation is in play, and
+it is no security path. connectedhomeip is not the source: it holds the list
+to 20 (`kMaxCommandEndpoints`) on a Listener without Sender alone (`GroupcastCluster.cpp:431-435` at
+`043d5633`), and one with both features has no bound of `endpoint_count` (`:436-440`).
+`Groupcast.validateJoin` (`cluster/core/groupcast.go`), whose server has both
+features (`BD-Matter-Groupcast-RootFeatureSet`), answers CONSTRAINT_ERROR
+after the Administer check of a key or UseAuxiliaryACL, where matter.js has it
+(`GroupcastServer.ts:253-256`, before the endpoints), and before the endpoint
+ids and the key set. chip asks for Administer there for UseAuxiliaryACL alone
+(`HasAdminPrivileges`, `GroupcastCluster.cpp:415-416`) and for a key when it stores it
+(`SetKeySet`, `GroupcastCluster.cpp:512`; `HasAdminPrivileges`, `:652`).
+Pinned by `TestGroupcastJoinGroupParityMatterJS`.
 
 ### BD-Matter-Groupcast-RootFeatureSet — the Groupcast server carries Listener, Sender and PerGroup
 
@@ -5883,16 +5978,6 @@ device awake.
 ### BD-Matter-ICD-CheckInStepsTakenAtOnce — a wake's Check-Ins take their counter steps together, before the waking message, and are stored once
 
 matter.js steps the ICDCounter once per client, as the argument of a send it awaits, and stores each step (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:433-439`, `:544-546` at `effbe2151`): the message that wakes the device can be served while the counter still steps. connectedhomeip advances it once per wake, whatever the number of clients, before the message goes on (`src/app/icd/server/ICDManager.cpp:226-235`, `:551-554`, `src/messaging/ExchangeContext.cpp:600`, `:624` at `043d5633`). This module takes one step per client, as matter.js does, but all of them as the wake begins and before the first send, and writes the store once per pass (`cluster/core:ICDManagement.stepCounter`, `coverCounter`). So the waking message reads the counter the pass ends with, each Check-In has a value of its own, and the receive path waits for no store. No Check-In goes out before the store has its value or a restart is sure to skip it, and with a store that keeps refusing the counter stays within the 1000 a restart skips (`stepCounter`); there the wake takes no step until a write succeeds. Pinned by `cluster/core:TestICDWakeStepsTheCounterBeforeTheMessage` and `TestICDCounterStaysWhereARestartResumes`.
-
-### BD-Matter-ICD-FakeClockSingleReading — the fake clock has one reading, so matter.js's separate wall-clock steps are not ported
-
-matter.js's MockTime can advance the wall clock apart from the monotonic
-timers, and two cases each in `IcdModeTest` and `IcdPeerWakefulnessTest`
-step them separately. `clock/clocktest/fake.go:71` has one `Now` for both,
-by ADR 0028's clock ownership rule. The four cases are listed in the
-findings register; the behaviour they check (a wall-clock jump does not
-move a timer) is held by construction here, since no timer reads the wall
-clock.
 
 ### BD-Matter-WindowCovering-LiftAlone — the self-held WindowCovering server serves Lift without PositionAwareLift, as matter.js does
 
@@ -6722,7 +6807,12 @@ at `6170af84` (`ReadAttribute` :59, the unconfigured nulls :65-92,
 `RoutingRole` :104-145, the tables :184-293, the counts :325-571, the dataset
 attributes :577-689), with the record translated as matter.js's
 `thread-br-client` `translation.ts` does. ThreadVersion comes from the record,
-else from the configuration; BorderRouterName is the host's.
+else from the configuration; BorderRouterName is the host's. A child's role comes
+from its record's Mode: not rx-on-when-idle is SleepyEndDevice, not a full Thread
+device EndDevice, otherwise Reed. connectedhomeip asks its own stack whether it is
+router-eligible (`otThreadIsRouterEligible`, `DirectThreadNetworkDiagnosticsProvider.cpp:129-137` at
+`043d5633`); the record has no such field, so a full Thread device attached as a
+child counts as router-eligible, and so does a child whose record has no Mode.
 
 ### BD-Thread-NetComm-ThreadVariant — the Thread variant of NetworkCommissioning follows connectedhomeip; the kit does not mount it
 
@@ -7180,7 +7270,11 @@ name) and `datastore_rules_test.go` (the rules of `TC_JFDS_2_2…2_5`).
 What is this module's own:
 
 - The syncs are synchronous port calls: a host's method returns when they
-  ended, a command's run after its answer. An operation that ends early
+  ended, a command's run after its answer. A host's method returns a failed
+  sync as `ErrSync`, with the entry recorded as chip records it: CommitFailed,
+  the node's status, the removal intent. In chip the method is the command's body and returns
+  CHIP_NO_ERROR there (`RemoveACLFromNode`, `TestJointFabricDatastore.cpp:1387-1403`; `AddACLToNode`, `:1430-1447`);
+  the command here answers SUCCESS likewise. An operation that ends early
   because its context ended leaves the entries Pending or DeletePending, not
   CommitFailed: the node refused nothing.
 - The tables persist as one record per server, the removal intents,
@@ -8039,6 +8133,22 @@ device). Mirrored: matter.js decides the wire shape (order of authority
 `controller/ble:TestNobleBleChannelAttMtuSettle` (an ATT_MTU of 247 offers
 244, `channel_parity_matterjs_test.go:131`). Retire when matter.js's
 central sends the ATT_MTU.
+
+### BD-chip-Read-ListIndexWithoutAttribute — a read path with a ListIndex and no attribute is the wildcard, where chip refuses the request
+
+Core §10.6.2.4 has no form for a path with a ListIndex and without an attribute,
+and names no status for one. matter.js reads no ListIndex on a read
+(`packages/protocol/src/action/server/AttributeReadResponse.ts` at `effbe2151`
+has none) and takes a path without endpoint, cluster or attribute as a
+wildcard (`:88-92`); this module does the same (`im/read.go`).
+connectedhomeip is stricter: its path parser answers INVALID_ACTION for a
+ListIndex beside a wildcard attribute
+(`src/app/MessageDef/AttributePathIB.cpp:263-268` at `043d5633`), which fails the
+whole read (`ParsePath`, `src/app/ReadHandler.cpp:523`).
+
+By design: matter.js models the input, no certification case for it was found
+(the YAML suites were searched by name, not read: unverified), and no conforming
+controller sends it. Upstream finding [UC-19](../upstream/README.md).
 
 ### BD-Matter-Read-RepeatedPathsDropped — a repeated AttributePathIB of a Read or Subscribe is read once
 
@@ -9924,6 +10034,17 @@ When its node comes online, matter.js gives every fabric whose ACL holds no entr
 
 matter.js validates the Acl attribute only for a write by a remote actor: `#validateAccessControlListChanges` returns at `:154` when the context has none, before its checks (`packages/node/src/behaviors/access-control/AccessControlServer.ts:176-267` at `effbe2151`), so an entry the node adds itself is stored as it is. `core.AccessControl.EnsureEntry` applies to the entry what a controller's write applies to each of its entries: privilege, auth mode (PASE refused), Group with Administer, subjects (a CAT of version 0 refused), targets, and the number of subjects and targets. Why: a list with an entry the write refuses cannot be written back by the administrator that reads it, and the caller is a host's program, which gets an error it can act on. AccessControlEntriesPerFabric is not applied, as in matter.js: the node's own Operate entry for a served WebRTC requestor or OTA provider is stored also as the fifth of a fabric that uses its four. Who sees it: an embedder that calls EnsureEntry with an invalid entry; the module's own caller (`node/local_acl.go`) passes none. Pinned by `TestAccessControlEnsureEntryRefusesAnInvalidEntry` and `TestAccessControlEnsureEntryPastTheFabricsLimit` (`cluster/core`).
 
+### BD-Matter-ACL-LocalWriteValidates — a list the node writes is checked entry by entry, and stored for all fabrics or none
+
+matter.js lets a local actor write a fabric-scoped list as the list of all fabrics (`authorizeWrite`, `packages/protocol/src/action/server/AccessControl.ts:359-361` at `effbe2151`). Of Acl its server checks only that no entry has an AuxiliaryType (`#validateAccessControlListChanges`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:149-156`), of Extension its server checks nothing (`#validateAccessControlExtensionChanges`, `:343-346`), of GroupKeyMap what it checks for a peer except the Groupcast refusal (`#validateGroupKeyMap`, `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:344-400`, the refusal's condition, `hasRemoteActor`, `:346`). Whether the constraints of the model bind a local write there was not read (unverified). Here a write of the three with `contract.InternalSubject` is the list of all fabrics too, with these differences:
+
+- Every entry of Acl and Extension meets the rules a controller's entry meets (BD-Matter-ACL-EnsureEntryValidates has the reason). A fabric has one Extension entry at most, also for the node, because the store keeps one per fabric. The number of Acl entries per fabric is not held against the node, as in matter.js.
+- An entry without a valid FabricIndex is refused with CONSTRAINT_ERROR and one of a fabric the store does not list with UNSUPPORTED_ACCESS: nobody could read or remove it.
+- The part of a fabric whose AddNOC is not committed belongs to the commissioning. A list that leaves the fabric out leaves its entries, and one that changes them is refused with UNSUPPORTED_ACCESS.
+- The store replaces the list of one fabric at a time. When it refuses one, the fabrics stored before get back what they held, and the write answers FAILURE. A fabric whose list the store does not take back keeps the written one, which the error names and the server reports.
+
+A write with a context that has no subject is refused: the node states itself. Who sees it: a host that writes one of the lists itself; no peer. Pinned by the `TestLocalListWrite…` tests of `cluster/core`.
+
 ### BD-Matter-ACL-CATVersionZero — an ACL entry with a CASE Authenticated Tag of version 0 matches nobody
 
 matter.js's subject match compares identifier and version and has no rule for version 0 (`packages/protocol/src/interaction/subjectMatches.ts:18-31` at `effbe2151`): an entry with a tag of version 0 would grant every holder of the tag's identifier. Its write refuses such an entry (`AccessControlServer.ts:207-209`), so the match never meets one that came over the network. connectedhomeip requires the entry's version to be above 0 in the match itself (`src/lib/core/CASEAuthTag.h:193` at `043d5633`), and `internal/aclrule` does the same: the tag is invalid, and an entry that reached the store by another way than the write must not grant. No difference to matter.js is visible to a peer there. The suppression of ICD Check-Ins asks the same question of a registration's monitored subject, and matter.js answers it with the same function (`packages/protocol/src/icd/IcdCheckInSuppression.ts:24-36`): a monitored tag of version 0 counts as covered by any subscriber that holds the tag's identifier, and the client gets no Check-In. Here both decide with one match (`internal/aclsubject`), so such a tag is covered by nobody and the Check-In is sent. Who sees it: a client that registered the invalid tag as its monitored subject; it hears from the device more often, never less. Whether RegisterClient refuses such a subject was not read (unverified). Pinned by `TestCovers` (`internal/aclsubject`), `TestCASEGrant`'s case "CAT entry of version 0" (`internal/aclrule`) and `TestMonitoredTagVersions` (`icd`).
@@ -10205,7 +10326,7 @@ matter.js judges the chain at the DAC's notBefore (its step 3b, `packages/protoc
 
 ### BD-chip-Attestation-CDRootIsNoPAA — the CSA CD root in a trust store is not a PAA, as connectedhomeip
 
-The CSA's "Matter Certification and Testing CA" signs the signers of Certification Declarations, not the intermediates of device manufacturers. connectedhomeip refuses it as the PAA of an attestation chain: after the trust store returned a certificate for the PAI's authority key identifier, and before its vendor id or the chain is read, that certificate's DER is compared with the CD root's (`src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:273-276`, `:625-630` at `043d5633`), and the result is `kPaaNotFound`, that of a lookup that found nothing (`:614`). matter.js takes whatever root the store returns (`packages/protocol/src/certificate/DeviceAttestationValidator.ts:370-378` at `effbe2151`); it knows the CD root for the check of CD signers only (`CSA_CD_ROOT_SKID`, `packages/protocol/src/certificate/CdSigners.ts:11-12`). `controller/attestation.Validate` refuses it at the same place with `PaaNotTrusted`, the check of a root that is not in the store. The comparison is on the public key, which the module holds for the CD signers. That is stricter than connectedhomeip's: a certificate the CSA issues anew for the same key is refused too, and no PAA shares that key. The case is not hypothetical: the production ledger lists this certificate among its PAAs, so the embedded snapshot (`controller/dcl/snapshot/data/paa/97E469D0C50414C26FC701F77E947739098DF6A5.der`, the bytes of connectedhomeip's `gCdRootCert`) and a store filled from the DCL hold it, and before this check a chain under it was judged as one under a PAA. An intermediate for such a chain exists as well: the five CD signing certificates the root issued are CA certificates with path length 0 that may sign certificates, which is what the PAI profile asks for (`controller/attestation/profile.go`, `controller/attestation/testdata/chip-commissioner-dut/vectors.json`). A device certificate below one takes the private key of a CD signer or of the root, which the CSA alone holds, so no existing device was judged wrongly. Who sees it: a controller given an attestation chain that names the CD root. Pinned by `controller/attestation:TestCSACDRootIsNoPAA` and `TestSnapshotPAAsButTheCDRoot`. Register row above; the row closes when matter.js refuses the CD root as a PAA.
+The CSA's "Matter Certification and Testing CA" signs the signers of Certification Declarations, not the intermediates of device manufacturers. connectedhomeip refuses it as the PAA of an attestation chain: after the trust store returned a certificate for the PAI's authority key identifier, and before its vendor id or the chain is read, that certificate's DER is compared with the CD root's (`src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:273-276`, `:625-630` at `043d5633`), and the result is `kPaaNotFound`, that of a lookup that found nothing (`:614`). matter.js takes whatever root the store returns (`packages/protocol/src/certificate/DeviceAttestationValidator.ts:370-378` at `effbe2151`); it knows the CD root for the check of CD signers only (`CSA_CD_ROOT_SKID`, `packages/protocol/src/certificate/CdSigners.ts:11-12`). `controller/attestation.Validate` refuses it at the same place with `PaaNotTrusted`, the check of a root that is not in the store. The comparison is on the public key, which the module holds for the CD signers. That is stricter than connectedhomeip's: a certificate the CSA issues anew for the same key is refused too, and no PAA shares that key. The case is not hypothetical: the production ledger lists this certificate among its PAAs, so the embedded snapshot (`controller/dcl/snapshot/data/paa/97E469D0C50414C26FC701F77E947739098DF6A5.der`, the bytes of connectedhomeip's `gCdRootCert`) and a store filled from the DCL hold it, and before this check a chain under it was judged as one under a PAA. An intermediate for such a chain exists as well: the five CD signing certificates the root issued are CA certificates with path length 0 that may sign certificates, which is what the PAI profile asks for (`internal/attestcert/profile.go`, `controller/attestation/testdata/chip-commissioner-dut/vectors.json`). A device certificate below one takes the private key of a CD signer or of the root, which the CSA alone holds, so no existing device was judged wrongly. Who sees it: a controller given an attestation chain that names the CD root. Pinned by `controller/attestation:TestCSACDRootIsNoPAA` and `TestSnapshotPAAsButTheCDRoot`. Register row above; the row closes when matter.js refuses the CD root as a PAA.
 
 ### BD-chip-Commissioner-PasscodeMismatchEndsTheAddress — a wrong passcode ends one address, and a holding attempt stops the scheduler for at most one delay
 
@@ -10471,6 +10592,14 @@ A local SetUser Modify that is refused for an undefined or feature-disallowed Us
 
 matter.js's `ServerSubscription.close(flushViaSession)` (`packages/node/src/node/server/ServerSubscription.ts:788-789` at `db91886c`) takes the session to flush on as an argument; its one production caller, `NodeSession.closeSubscriptions` (`packages/protocol/src/session/NodeSession.ts:383-395`), passes the closing session itself (`:386`) for the members of its own set, and a subscription is in the set of the session it reports on (`ServerSubscription.ts:425`, `#follow` `:820-834`). `Manager.FlushSession` / `FlushFabric` (`im/subscription/manager.go`) select by `CurrentSessionID()` and take no session argument: a per-call session would let a subscriber's data, read under its ACL identity, go out on another session (F-b25ed960-43). Locked by `im/subscription:TestFlushSessionFollowsAMovedSubscription`; ServerSubscriptionTest.ts "flushes on the session it is given when it closes (characterization)" is left.
 
+### BD-Matter-Subscription-SilentShutdownFlush — the flush of a shutdown tells no change of a session's subscriptions
+
+At shutdown matter.js ends a session's subscriptions before the session is closing: `closeAllSessions` awaits `closeSubscriptionsForShutdown` (`packages/protocol/src/session/SessionManager.ts:1200` at `effbe2151`) and only then `initiateForceClose` (`:1205`), so each subscription raises an event (`subscriptionsChanged`, `:316-322`). For a leaving fabric and a rollover close the session is closing first and the changes are silent. Here every flush before a close is silent, the shutdown's too (`im/subscription/manager.go` `flush`, `Bridge.flushSubscriptionsForShutdown`). Reason: the node is going away and the closed event of each session follows with a count of 0, so a host that hears it misses nothing; one rule holds for every flush. Whether matter.js's SessionsBehavior still reacts at that moment was not verified. Pinned by `im/subscription:TestSessionSubscriptionsChangedSilentFromTheFarewell`.
+
+### BD-Matter-Subscription-ChangeBetweenFlushAndClose — a change between the flush and the close of a session is told
+
+In matter.js the session is `closing` before the flush, and the flush closes its subscriptions (`#closing.emit`, `Session.ts:311`; `closeSubscriptions`, `NodeSession.ts:383-395` at `effbe2151`), so nothing is told until the closed event. Here the silence lasts as long as the flush (`im/subscription/manager.go` `flush`): a subscription that ends or begins on the session after it and before the session closes — RemoveFabric's own session stays until its response is out — is told, with the count that holds then, and the closed event with 0 follows. Reason: a silence tied to the flush cannot outlive a removal that fails, and a host hears one true change more at most per subscription.
+
 ### BD-Matter-ICD-CheckInAddressLastActive — the Check-In goes to the address of the session the client sent on last, not the session added last
 
 matter.js's Check-In sender resolves the peer's cached `operationalAddress` (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:362-365` at `db91886c`), which is set when a session is added and on that session's `networkAddressChanged` (`packages/protocol/src/peer/Peer.ts:141-164`) and on adoption (`PeerSet.ts:116-124`, `:317-318`), not at each receive. `Bridge.PeerSessionAddress` (`bridge/icd.go`) takes the UDP session the client was active on last, as `livePeerLink` chooses. Among held UDP sessions the two differ when an older session A (address X) and a newer session B (address Y) are held and the client then sends on A from the unchanged X: matter.js sends the Check-In to Y, this module to X. Two more differences, both older than this entry: a TCP session added last — matter.js sets a `tcp` address with the mDNS port (`Peer.ts:150-158`) and its sender picks the TCP interface for it (`IcdManagementServer.ts:367-370`), where `PeerSessionAddress` skips every session without a UDP address and returns an older UDP session's address or none; and no session held — matter.js keeps the cached address (the session's `closing` handler removes the session and does not clear it, `Peer.ts:168-174`), where this module resolves the address over DNS-SD (`node/icd.go`). Reason: the session the client last used is the address it last proved reachable at. Guard: `bridge:TestPeerSessionAddressIsTheNewestSessions`.
@@ -10540,6 +10669,16 @@ The camera provider boundary counts a Matter string field's bound in UTF-8 bytes
 ### BD-matterjs-server-Camera-CodecsNamedOnce — the refusal of a session start names each codec of the camera once
 
 A session start without a common video codec is refused with an `IncompatibleError` whose `Device` holds each of the camera's codecs once, in the order of the camera's rate-distortion points (`controller/camera/manager_session.go` `resolveVideo`, `controller/camera/state.go` `codecs`). On this path matterjs-server hands its codec choice one entry for every point, so a codec with several points is repeated in the error's `device` (`packages/ws-controller/src/camera/CameraStreamManager.ts:2049-2050` at `0bd06f22`); its video search, for the same field, leaves the repeats out (`packages/ws-controller/src/camera/CameraStreamManager.ts:1109-1112` at `0bd06f22`). The codec chosen is the same. Reason: the field lists what the camera can do, and every other refusal lists it without repeats. Pinned by `controller/camera:TestStartNamesEachCodecOnce`. Row in *Production deviations*.
+
+### BD-matterjs-server-Camera-CodecDecimalBound — a decimal codec name above 255 is refused
+
+matterjs-server's `imageCodecByName` turns any run of digits into a number
+(`packages/ws-controller/src/camera/wireNames.ts:72` at `0bd06f22`), so "256" is a
+codec there. `controller/camera.ImageCodecByName` refuses it, as the video and
+audio readers do (`byNameOrDecimal`, `controller/camera/wire_names.go`). Reason: the
+codec enumerations are enum8, so no camera can be asked for such a value. Pinned by
+the wire name cases of `controller/camera/wire_names_parity_matterjsserver_test.go`.
+Row in *Production deviations*.
 
 ### BD-matterjs-server-Camera-SDPLinesByRFC8866 — an offer's malformed lines are read by RFC 8866
 

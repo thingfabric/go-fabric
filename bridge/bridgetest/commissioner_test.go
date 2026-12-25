@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridgetest_test
 
@@ -16,7 +16,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -271,10 +270,8 @@ func TestCommissionerAcceptsReestablishment(t *testing.T) {
 	resumed.Close()
 }
 
-// TestPASESession: a PASE session reads over the commissioning window, a
-// subscription on it is refused — matter.js's client subscribes only to a
-// peer with a peer address (ClientInteraction.ts:1039-1042 at effbe2151) —
-// and a closed one answers ErrSessionClosed.
+// TestPASESession: a PASE session reads and subscribes over the commissioning
+// window, and a closed one answers ErrSessionClosed.
 func TestPASESession(t *testing.T) {
 	t.Parallel()
 	n := startNode(t, nil, filepath.Join(t.TempDir(), "node.db"))
@@ -289,13 +286,51 @@ func TestPASESession(t *testing.T) {
 	if v, _ := mustRead(t, s, path(0, 0x0028, 0x0005)).Value(0, 0x0028, 0x0005); v.String != "device" {
 		t.Errorf("NodeLabel over PASE = %q", v.String)
 	}
-	if _, err := s.Subscribe(ctx, 0, 30, path(0, 0x0028, 0x0005)); !errors.Is(err, interaction.ErrUncommissioned) {
-		t.Errorf("Subscribe over PASE = %v, want interaction.ErrUncommissioned", err)
+	sub, err := s.Subscribe(ctx, 0, 30, path(0, 0x0028, 0x0005))
+	if err != nil {
+		t.Fatalf("Subscribe over PASE: %v", err)
+	}
+	if v, _ := sub.Priming.Value(0, 0x0028, 0x0005); v.String != "device" {
+		t.Errorf("NodeLabel in the priming report over PASE = %q", v.String)
 	}
 	s.Close()
 	s.Close()
 	if _, err := s.Read(ctx, path(0, 0x0028, 0x0005)); !errors.Is(err, bridgetest.ErrSessionClosed) {
 		t.Errorf("read on a closed PASE session = %v", err)
+	}
+}
+
+// TestOperationsEndWithTheirContext: a read, a write, an invoke and a
+// subscription whose context has ended report the context's error, not a closed
+// session, and the session goes on working.
+func TestOperationsEndWithTheirContext(t *testing.T) {
+	t.Parallel()
+	n := startNode(t, nil, filepath.Join(t.TempDir(), "node.db"))
+	s, err := bridgetest.Dial(t, n.Bridge().LocalAddr(), options()).PASE(t.Context())
+	if err != nil {
+		t.Fatalf("PASE: %v", err)
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	nodeLabel := path(0, 0x0028, 0x0005)
+	for name, run := range map[string]func() error{
+		"read": func() error { _, err := s.Read(ended, nodeLabel); return err },
+		"write": func() error {
+			_, err := s.Write(ended, nodeLabel, func(e *tlv.Encoder, tag tlv.Tag) { e.PutUTF8(tag, "x") })
+			return err
+		},
+		"invoke": func() error {
+			_, err := s.Invoke(ended, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00}, nil)
+			return err
+		},
+		"subscribe": func() error { _, err := s.Subscribe(ended, 0, 30, nodeLabel); return err },
+	} {
+		if err := run(); !errors.Is(err, context.Canceled) || errors.Is(err, bridgetest.ErrSessionClosed) {
+			t.Errorf("%s with an ended context = %v, want context.Canceled alone", name, err)
+		}
+	}
+	if v, _ := mustRead(t, s, nodeLabel).Value(0, 0x0028, 0x0005); v.String != "device" {
+		t.Errorf("NodeLabel after them = %q", v.String)
 	}
 }
 

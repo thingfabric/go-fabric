@@ -550,10 +550,11 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := newRowStore(memstore.New())
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	addFabrics(ctx, t, st, 4)
 	commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc)
 	oc.ClearPendingState()
@@ -564,8 +565,8 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	if err == nil && nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC with an unreadable fabric list answered OK: %+v", resp)
 	}
-	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 {
-		t.Fatalf("%d fabrics in a table of one; want 1", len(fabrics))
+	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 5 {
+		t.Fatalf("%d fabrics in a table of five; want 5", len(fabrics))
 	}
 }
 

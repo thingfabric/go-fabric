@@ -49,6 +49,48 @@ func sessionManagerClosing(m *Manager, id uint16) bool {
 
 func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 	t.Parallel()
+	t.Run("next number is increasing", func(t *testing.T) {
+		t.Parallel()
+		m := NewManager()
+		first, err := m.AllocateStake()
+		if err == nil && first.ID == 0xFFFF {
+			// As in matter.js: step over the wrap.
+			first, err = m.AllocateStake()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if second, err := m.AllocateStake(); err != nil || second.ID != first.ID+1 {
+			t.Fatalf("next = %d, %v; want %d", second.ID, err, first.ID+1)
+		}
+	})
+
+	t.Run("verify that id is 1 after being 0xffff", func(t *testing.T) {
+		t.Parallel()
+		m := NewManager()
+		next := func() datatype.SessionID {
+			t.Helper()
+			stake, err := m.AllocateStake()
+			if err != nil {
+				t.Fatal(err)
+			}
+			// matter.js's allocation reserves nothing.
+			m.ReleaseStake(stake)
+			return stake.ID
+		}
+		if first := next(); first != 0xFFFF {
+			for range 0xFFFE - first {
+				next() // up to the one before the wrap
+			}
+			if id := next(); id != 0xFFFF {
+				t.Fatalf("the id after 0xFFFE = %#x, want 0xFFFF", id)
+			}
+		}
+		if id := next(); id != 1 {
+			t.Fatalf("the id after 0xFFFF = %#x, want 1", id)
+		}
+	})
+
 	t.Run("verify that existing session ids are skipped", func(t *testing.T) {
 		t.Parallel()
 		m := NewManager()
@@ -78,6 +120,16 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 			if gotStake, err := m.AllocateStake(); err != nil || gotStake.ID != datatype.SessionID(want) {
 				t.Fatalf("AllocateStake = %d, %v; want %d", gotStake.ID, err, want)
 			}
+		}
+		// The start at 0 costs the walk no id: with every other id taken it
+		// still finds the last one.
+		m = NewManager()
+		m.nextID = 0
+		for n := range datatype.SessionID(SessionIDSpace - 1) {
+			m.sessions[n+1] = &Entry{sessionID: n + 1}
+		}
+		if stake, err := m.AllocateStake(); err != nil || stake.ID != SessionIDSpace {
+			t.Fatalf("AllocateStake with one id free = %d, %v; want %d", stake.ID, err, SessionIDSpace)
 		}
 	})
 }

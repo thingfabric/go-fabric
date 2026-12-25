@@ -71,7 +71,7 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 		}
 	})
 
-	t.Run("filter_true_fabricIndex_zero_is_pase_path", func(t *testing.T) {
+	t.Run("filter_true_fabricIndex_zero", func(t *testing.T) {
 		t.Parallel()
 		// A CASE subject with the filter set and no fabric: the context
 		// carries both values unchanged. [contract.Subject.FabricView]

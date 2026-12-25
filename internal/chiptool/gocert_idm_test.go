@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -30,7 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
 	"thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/spec/userlabel"
@@ -54,8 +55,10 @@ func init() {
 }
 
 // faultInjectionCluster is chip's test-only FaultInjection cluster, served
-// by an nlfaultinject build only (TC-IDM-1.3.test.ts:57-63).
-const faultInjectionCluster datatype.ClusterID = 0xFFF1FC03
+// by an nlfaultinject build only (TC-IDM-1.3.test.ts:57-63); its id stands above
+// `FAULT_INJECTION_CLUSTER` in chip's fault-injection-cluster.xml:30-31 at
+// 043d5633.
+const faultInjectionCluster datatype.ClusterID = 0xFFF1FC06
 
 // caseIDM11 mirrors TC-IDM-1.1: the TH invokes OnOff on and off; the DUT
 // answers each with Success and acts on the path it was sent.
@@ -117,9 +120,9 @@ func caseIDM13() goCertCase {
 				return errors.New("the daemon serves FaultInjection: the fault steps can run, port them")
 			}
 		}
-		return goSkip("(b) not supported: the TH's deliberately wrong answers are armed through chip's FaultInjection " +
-			"cluster (0xFFF1FC03, an nlfaultinject build only, TC-IDM-1.3.test.ts:57-63), which the reference daemon " +
-			"does not serve (its root ServerList checked)")
+		return goSkip("(b) not supported: the TH's deliberately wrong answers are armed through chip's FaultInjection "+
+			"cluster (0x%X, an nlfaultinject build only, TC-IDM-1.3.test.ts:57-63), which the reference daemon "+
+			"does not serve (its root ServerList checked)", uint32(faultInjectionCluster))
 	}
 	return goCertCase{
 		tc: "TC-IDM-1.3", line: 127, pics: []string{"MCORE.IDM.C.InvokeRequest.BatchCommands"}, at: "OO.S",
@@ -303,10 +306,8 @@ func caseIDM21() goCertCase {
 				at: "LVL.S", need: "LVL.S.A0000", run: typed(levelcontrol.ClusterID, levelcontrol.AttrCurrentLevel, isUnsigned, "unsigned integer"),
 			},
 			{
-				// The TS reads PressureMeasurement.MeasuredValue (TC-IDM-2.1.test.ts:500-502);
-				// here the temperature sensor's MeasuredValue, an int16 as well.
 				n: "12", line: 495, title: "read an attribute of data type signed integer", pics: "MCORE.IDM.C.ReadRequest.Attribute.DataType_SignedInteger",
-				at: "TMP.S", need: "TMP.S.A0000", run: typed(temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue, isSigned, "signed integer"),
+				at: "PRS.S", need: "PRS.S.A0000", run: typed(pressuremeasurement.ClusterID, pressuremeasurement.AttrMeasuredValue, isSigned, "signed integer"),
 			},
 			{
 				n: "13", line: 521, title: "read an attribute of data type floating point", pics: "MCORE.IDM.C.ReadRequest.Attribute.DataType_FloatingPoint",
@@ -455,10 +456,8 @@ func caseIDM31() goCertCase {
 				need: "BINFO.S.A0005", run: writeBack(basicinfo.ClusterID, basicinfo.AttrNodeLabel, spec.String("node"), `"node"`),
 			},
 			{
-				// The TS writes LevelControl.OnOffTransitionTime (TC-IDM-3.1.test.ts:327-329);
-				// here StartUpCurrentLevel, another writable unsigned integer of the cluster.
 				n: "5", line: 322, title: "write an attribute of data type unsigned integer", pics: "MCORE.IDM.C.WriteRequest.Attribute.DataType_UnsignedInteger",
-				at: "LVL.S.A4000", need: "LVL.S.A4000", run: writeBack(levelcontrol.ClusterID, levelcontrol.AttrStartUpCurrentLevel, spec.Uint8(1), "1"),
+				at: "LVL.S.A0010", need: "LVL.S.A0010", run: writeBack(levelcontrol.ClusterID, levelcontrol.AttrOnOffTransitionTime, spec.Uint16(1), "1"),
 			},
 			{
 				n: "6", line: 338, title: "write an attribute of data type signed integer", pics: "MCORE.IDM.C.WriteRequest.Attribute.DataType_SignedInteger",
@@ -627,10 +626,29 @@ func (th *goTH) subscribeOne(n *client.Node, minFloor, maxCeiling time.Duration,
 	return sub, reports, nil
 }
 
+// checkEachModifies refuses values of which one is what the attribute has when
+// it is written: such a write is no change, and its report never comes. primed
+// is the value of the priming report.
+func checkEachModifies(primed string, want []string) error {
+	for i, w := range want {
+		if w == primed {
+			return fmt.Errorf("value %d, %s, is what the attribute has already: writing it changes nothing to report", i+1, w)
+		}
+		primed = w
+	}
+	return nil
+}
+
+// reportedSince tells whether one of the reports after the first mark ones
+// carried want.
+func reportedSince(seen []string, mark int, want string) bool {
+	return slices.Contains(seen[mark:], want)
+}
+
 // subscribeAndModify is tc-idm-4.1-support.ts:102 subscribeAndModify:
-// subscribe, write each value, and hold the DUT to a report of each value. A
-// value reported before meets the wait at once, so a value written twice is
-// not shown to be reported twice.
+// subscribe, write each value, and hold the DUT to a report of each value
+// that arrived after its write began. The next write waits for that report,
+// so that the interval's floor does not join two of them.
 func (th *goTH) subscribeAndModify(n *client.Node, p im.ConcreteAttributePath, values []spec.Encodable, want []string) error {
 	sub, reports, err := th.subscribeOne(n, idm41MinFloor, idm41MaxCeiling, p)
 	if err != nil {
@@ -638,13 +656,19 @@ func (th *goTH) subscribeAndModify(n *client.Node, p im.ConcreteAttributePath, v
 	}
 	defer sub.Close()
 	r := reports[p]
+	if primed := r.values(); len(primed) > 0 {
+		if err := checkEachModifies(primed[len(primed)-1], want); err != nil {
+			return fmt.Errorf("%s: %w", describePath(p), err)
+		}
+	}
 	for i, v := range values {
+		mark := len(r.values())
 		if err := th.write(n, p, v, client.WriteOptions{}); err != nil {
 			return err
 		}
-		ok := waitFor(th.ctx, idm41ReportWait, func() bool { return slices.Contains(r.values(), want[i]) })
+		ok := waitFor(th.ctx, idm41ReportWait, func() bool { return reportedSince(r.values(), mark, want[i]) })
 		if !ok {
-			return fmt.Errorf("no report of %s = %s within %s of the write; reports %v", describePath(p), want[i], idm41ReportWait, r.values())
+			return fmt.Errorf("no report of %s = %s within %s of the write; reports since then %v", describePath(p), want[i], idm41ReportWait, r.values()[mark:])
 		}
 	}
 	th.note("subscription %d on %s (MaxInterval %s) reported %v", sub.ID(), describePath(p), sub.MaxInterval(), r.values())
@@ -695,10 +719,8 @@ func caseIDM41() goCertCase {
 			},
 			{
 				n: "5", line: 234, title: "subscription to an unsigned integer attribute, modified", pics: "MCORE.IDM.C.SubscribeRequest.Attribute.DataType_UnsignedInteger",
-				// OnOffTransitionTime in the TS (TC-IDM-4.1.test.ts:241-243); StartUpCurrentLevel
-				// here, as in TC-IDM-3.1 step 5.
-				at: "LVL.S.A4000", need: "LVL.S.A4000",
-				run: modify(levelcontrol.ClusterID, levelcontrol.AttrStartUpCurrentLevel, []spec.Encodable{spec.Uint8(1), spec.Uint8(2), spec.Uint8(3)}, []string{"1", "2", "3"}),
+				at: "LVL.S.A0010", need: "LVL.S.A0010",
+				run: modify(levelcontrol.ClusterID, levelcontrol.AttrOnOffTransitionTime, []spec.Encodable{spec.Uint16(1), spec.Uint16(2), spec.Uint16(3)}, []string{"1", "2", "3"}),
 			},
 			{
 				n: "6", line: 254, title: "subscription to a signed integer attribute, modified", pics: "MCORE.IDM.C.SubscribeRequest.Attribute.DataType_Integer",
@@ -1021,4 +1043,22 @@ func idm31WriteLongList(th *goTH, n *client.Node) error {
 	}
 	th.note("wrote %d entries of %d bytes to %s in %d WriteRequest messages: Success, reads back", len(entries), len(unitTestingLongOctetStringEntry), describePath(p), chunks)
 	return nil
+}
+
+// TestSubscribeAndModifyAttribution: a value reported before its write does not
+// count for it, and a value the attribute has already is no modification.
+func TestSubscribeAndModifyAttribution(t *testing.T) {
+	seen := []string{"false", "true", "false"}
+	if reportedSince(seen, 3, "true") {
+		t.Error("the report of the first write counts for the third")
+	}
+	if !reportedSince([]string{"false", "true", "false", "true"}, 3, "true") {
+		t.Error("the third write's own report does not count")
+	}
+	if err := checkEachModifies("false", []string{"true", "false", "true"}); err != nil {
+		t.Error(err)
+	}
+	if checkEachModifies("true", []string{"true"}) == nil || checkEachModifies("1", []string{"2", "2"}) == nil {
+		t.Error("a write of the value the attribute has passes for a modification")
+	}
 }

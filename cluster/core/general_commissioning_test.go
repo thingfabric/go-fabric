@@ -974,26 +974,31 @@ func TestArmOnPaseSession_ArmsWhenNotAlreadyArmed(t *testing.T) {
 	}
 }
 
-// TestArmOnPaseSession_DoesNotOverwriteExistingArm: ArmOnPaseSession
-// leaves a fail-safe armed that ArmFailSafeFor armed for a PASE session (armOnPaseSession re-arms such a
-// window to 60 s from now; the length is not asserted here).
-func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
+// TestArmOnPaseSession_ReArmsTheWindowOfNoFabric: ArmOnPaseSession re-arms a
+// fail-safe that ArmFailSafeFor armed for no fabric to 60 s from now.
+func TestArmOnPaseSession_ReArmsTheWindowOfNoFabric(t *testing.T) {
 	t.Parallel()
+	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds:  900,
 		MaxCumulativeFailsafeSeconds: 900,
+		Clock:                        clk,
 	})
 	ctx := context.Background()
-	// Explicitly arm with 900 s.
 	if err := gc.Ctl().ArmFailSafeFor(ctx, 900, 0); err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
-	// The auto-arm re-arms the window the host armed.
-	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
-	// It stays armed.
-	if !gc.FailSafeArmed() {
-		t.Fatal("FailSafe should remain armed after ArmOnPaseSession")
+	if err := gc.Ctl().ArmOnPaseSession(ctx, 0); err != nil {
+		t.Fatalf("ArmOnPaseSession: %v", err)
+	}
+	clk.StepWall(59 * time.Second)
+	if _, armed := gc.FailSafeFabric(); !armed {
+		t.Fatal("not armed 59 s after ArmOnPaseSession")
+	}
+	clk.StepWall(time.Second)
+	if _, armed := gc.FailSafeFabric(); armed {
+		t.Fatal("still armed 60 s after ArmOnPaseSession")
 	}
 }
 

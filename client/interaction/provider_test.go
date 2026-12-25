@@ -31,9 +31,10 @@ import (
 // TestSessionProvider: the session-bound provider
 // (DedicatedChannelExchangeProvider, ExchangeProvider.ts:123-165) reports
 // reachable and the maximum response time of the session; an exchange on a
-// closed session fails. A session without a fabric has no peer address here;
-// matter.js gives it one with FabricIndex.NO_FABRIC (peerAddress,
-// NodeSession.ts:509-514).
+// closed session fails. Every secure session has a peer address (peerAddress,
+// ExchangeProvider.ts:160-164), a PASE session one without a fabric
+// (NodeSession.ts:509-514, FabricIndex.NO_FABRIC); a handshake's unsecured
+// session has none.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -41,8 +42,11 @@ func TestSessionProvider(t *testing.T) {
 	if addr, ok := p.PeerAddress(); !ok || addr != (exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}) {
 		t.Fatalf("peer address %+v, %v", addr, ok)
 	}
-	if _, ok := interaction.SessionProvider(s.mgr, paseLike(t, s)).PeerAddress(); ok {
-		t.Fatal("a session without a fabric index has a peer address")
+	if addr, ok := interaction.SessionProvider(s.mgr, paseLike(t, s)).PeerAddress(); !ok || addr != (exchange.PeerAddress{}) {
+		t.Fatalf("peer address of a PASE session %+v, %v; want one without a fabric", addr, ok)
+	}
+	if addr, ok := interaction.SessionProvider(s.mgr, unsecured(t, s)).PeerAddress(); ok {
+		t.Fatalf("an unsecured session has the peer address %+v", addr)
 	}
 	if !p.VerifyReachability(context.Background()) {
 		t.Fatal("base provider answers")
@@ -78,6 +82,16 @@ func paseLike(t *testing.T, s *scripted) *exchange.Session {
 		t.Fatal(err)
 	}
 	return ps
+}
+
+// unsecured is the session of a handshake on s's manager.
+func unsecured(t *testing.T, s *scripted) *exchange.Session {
+	t.Helper()
+	us, err := s.mgr.NewUnsecuredSession(route.FromUDPAddr(peerAddr), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return us
 }
 
 // fakeMDNS is an mDNS socket that sends nowhere and receives nothing.

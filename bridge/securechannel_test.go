@@ -13,12 +13,14 @@ package bridge
 import (
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/memnet"
 
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -700,83 +702,84 @@ func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 
-// TestHandleCase_SigmaRejectSendsStatusReport verifies what handleCase
-// returns for a Sigma1 its handler refuses. Nobody listens at
-// loopbackSrc()'s address, so the StatusReport of a rejection is not
-// observed; the subtests hold that:
-//  1. dispatchSecureChannel returns the original error, the quiet ones
-//     (ErrSessionState, ErrCaseHandlerMissing) included.
-//  2. A handler that rejected the Sigma1 was called exactly once.
-func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
+// scPeer is a peer of the bridge b that sends its Secure Channel messages and
+// reads what comes back.
+type scPeer struct {
+	b    *Bridge
+	conn *memnet.Conn
+}
+
+// send hands proto and payload to the bridge as a message of the peer. reply is
+// the first message the bridge sends back, nil when none comes within ten
+// seconds of the bubble's clock.
+func (p scPeer) send(t *testing.T, proto message.ProtocolHeader, payload []byte) (reply []byte, err error) {
+	t.Helper()
+	err = p.b.dispatchSecureChannel(inbound{src: routeOf(p.conn.UDPAddr()), hdr: scHdr(), proto: proto}, payload)
+	_ = p.conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	buf := make([]byte, 1500)
+	n, _, readErr := p.conn.ReadFromUDP(buf)
+	if readErr != nil {
+		if !errors.Is(readErr, os.ErrDeadlineExceeded) {
+			t.Fatal(readErr)
+		}
+		return nil, err
+	}
+	return buf[:n], err
+}
+
+// wantReport checks that reply is a FAILURE StatusReport of code; want nil that
+// there is no reply.
+func wantReport(t *testing.T, reply []byte, want *mrp.SecureChannelStatusCode) {
+	t.Helper()
+	switch {
+	case want == nil && reply != nil:
+		t.Errorf("the bridge answered %x, want nothing sent", reply)
+	case want != nil && reply == nil:
+		t.Errorf("nothing sent, want a StatusReport 0x%04X", *want)
+	case want != nil:
+		if general, code := decodeStatusReportCodes(t, reply); general != mrp.GeneralStatusFailure || code != *want {
+			t.Errorf("StatusReport general 0x%04X code 0x%04X, want FAILURE 0x%04X", general, code, *want)
+		}
+	}
+}
+
+// TestHandleCase_SigmaRejectStatusReport: a Sigma1 its handler refuses is
+// answered with the StatusReport of the refusal, but for a state refusal and
+// a missing handler, which are not answered. dispatchSecureChannel returns the
+// handler's error either way, and the handler is called once.
+func TestHandleCase_SigmaRejectStatusReport(t *testing.T) {
 	t.Parallel()
-
-	t.Run("genuine_error_returns_original_error", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			b := newStartedBridge(t)
-			wantErr := errors.New("sigma: bogus decode failure")
-			h := &errorCaseHandler{err: wantErr}
-			b.attachSharedCaseHandler(h)
-			proto := scProto(mrp.SCOpcodeSigma1, 42, false, 0)
-			err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
-			if !errors.Is(err, wantErr) {
-				t.Errorf("want original error %v, got %v", wantErr, err)
-			}
-			if got := h.calls.Load(); got != 1 {
-				t.Errorf("handler calls: want 1, got %d", got)
-			}
+	bogus := errors.New("sigma: bogus decode failure")
+	for name, c := range map[string]struct {
+		refusal error // nil: no handler wired
+		want    error
+		report  *mrp.SecureChannelStatusCode
+	}{
+		"genuine error":                   {bogus, bogus, new(mrp.SecureChannelStatusInvalidParam)},
+		"invalid point":                   {fmt.Errorf("wrap: %w", sigma.ErrInvalidPoint), sigma.ErrInvalidPoint, new(mrp.SecureChannelStatusInvalidParam)},
+		"no shared trust roots":           {fmt.Errorf("wrap: %w", sigma.ErrNoSharedTrustRoots), sigma.ErrNoSharedTrustRoots, new(mrp.SecureChannelStatusNoSharedTrustRoots)},
+		"state refusal is not answered":   {fmt.Errorf("wrap: %w", sigma.ErrSessionState), sigma.ErrSessionState, nil},
+		"missing handler is not answered": {nil, ErrCaseHandlerMissing, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				h := &errorCaseHandler{err: c.refusal}
+				if c.refusal != nil {
+					b.attachSharedCaseHandler(h)
+				}
+				reply, err := scPeer{b, memPeer(t, nw)}.send(t, scProto(mrp.SCOpcodeSigma1, 42, false, 0), []byte{0x01})
+				if !errors.Is(err, c.want) {
+					t.Errorf("err %v, want %v", err, c.want)
+				}
+				if got := h.calls.Load(); c.refusal != nil && got != 1 {
+					t.Errorf("handler calls: want 1, got %d", got)
+				}
+				wantReport(t, reply, c.report)
+			})
 		})
-	})
-
-	t.Run("session_state_error_no_status_report", func(t *testing.T) {
-		// ErrSessionState (replay) — dispatchSecureChannel returns the
-		// error. That the StatusReport send path is skipped is not
-		// observed here.
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			b := newStartedBridge(t)
-			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrSessionState)}
-			b.attachSharedCaseHandler(h)
-			proto := scProto(mrp.SCOpcodeSigma1, 43, false, 0)
-			err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
-			if !errors.Is(err, sigma.ErrSessionState) {
-				t.Errorf("want ErrSessionState-wrapped error, got %v", err)
-			}
-		})
-	})
-
-	t.Run("missing_handler_no_status_report", func(t *testing.T) {
-		// ErrCaseHandlerMissing — default noop path.
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			b := newStartedBridge(t) // no handler wired
-			proto := scProto(mrp.SCOpcodeSigma1, 44, false, 0)
-			err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
-			if !errors.Is(err, ErrCaseHandlerMissing) {
-				t.Errorf("want ErrCaseHandlerMissing, got %v", err)
-			}
-		})
-	})
-
-	t.Run("invalid_point_uses_invalid_parameter_code", func(t *testing.T) {
-		// ErrInvalidPoint maps to SecureChannelStatusInvalidParam. Nobody
-		// receives the report; we only verify the error is propagated and
-		// the handler was invoked.
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			b := newStartedBridge(t)
-			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrInvalidPoint)}
-			b.attachSharedCaseHandler(h)
-			proto := scProto(mrp.SCOpcodeSigma1, 45, false, 0)
-			err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
-			if !errors.Is(err, sigma.ErrInvalidPoint) {
-				t.Errorf("want ErrInvalidPoint-wrapped error, got %v", err)
-			}
-			if got := h.calls.Load(); got != 1 {
-				t.Errorf("handler calls: want 1, got %d", got)
-			}
-		})
-	})
+	}
 }
 
 // ─── PASE StatusReport on error paths ───────────────────────────────────────
@@ -803,41 +806,40 @@ func (h *errorPaseHandler) ProcessPake3(_ []byte) (mrp.HandshakeReply, error) {
 }
 
 // TestHandlePase_ErrorPath_InvokesStatusReport verifies that a genuine PASE
-// handler error (not ErrPaseHandlerMissing, not spake2.ErrSessionState)
-// is propagated and the handler was called once. Nobody listens at the
-// source address, so the StatusReport of the refusal is not observed.
+// handler error (not ErrPaseHandlerMissing) is returned, that the handler was
+// called once, and that the commissioner gets a StatusReport InvalidParameter.
 func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		genericErr := errors.New("test: pase handler generic error")
 		h := &errorPaseHandler{err: genericErr}
 		b.attachSharedPaseHandler(h)
 
-		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 99, false, 0)
-		err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
+		reply, err := scPeer{b, memPeer(t, nw)}.send(t, scProto(mrp.SCOpcodePBKDFParamRequest, 99, false, 0), []byte{0x01})
 		if !errors.Is(err, genericErr) {
 			t.Errorf("want genericErr, got %v", err)
 		}
 		if got := h.calls.Load(); got != 1 {
 			t.Errorf("handler calls: want 1, got %d", got)
 		}
+		wantReport(t, reply, new(mrp.SecureChannelStatusInvalidParam))
 	})
 }
 
 // TestHandlePase_MissingHandler_NoStatusReport verifies that dispatch
-// returns ErrPaseHandlerMissing when the acceptor made no handler. That no
-// StatusReport is sent for it is not observed here.
+// returns ErrPaseHandlerMissing when the acceptor made no handler, and that
+// nothing is sent for it.
 func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return nil })
-		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0)
-		err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, []byte{0x01})
+		reply, err := scPeer{b, memPeer(t, nw)}.send(t, scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0), []byte{0x01})
 		if !errors.Is(err, ErrPaseHandlerMissing) {
 			t.Errorf("want ErrPaseHandlerMissing, got %v", err)
 		}
+		wantReport(t, reply, nil)
 	})
 }
 

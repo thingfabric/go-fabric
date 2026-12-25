@@ -442,7 +442,7 @@ type testPKI struct {
 func newTestPKI(t *testing.T) testPKI {
 	t.Helper()
 	paa := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
-	pai := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, serial: 0x2002}, &paa)
+	pai := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, pathLen0: true, serial: 0x2002}, &paa)
 	dac := mint(t, certSpec{cn: "Test DAC", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), usage: x509.KeyUsageDigitalSignature, serial: 0xC0FFEE}, &pai)
 	return testPKI{paa: paa, pai: pai, dac: dac}
 }

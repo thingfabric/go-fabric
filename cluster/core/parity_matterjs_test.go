@@ -69,9 +69,9 @@ func loadMatterSchemaT(t *testing.T) *matterSchema {
 	return &s
 }
 
-func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
+func clusterByName(s *matterSchema, name string) (matterCluster, bool) {
 	for _, c := range s.Clusters {
-		if c.ID == id {
+		if c.Name == name {
 			return c, true
 		}
 	}
@@ -100,14 +100,13 @@ func mandatoryAttrIDs(c matterCluster) []uint32 {
 	return out
 }
 
-// parityCase holds a cluster's in-tree constants: the ID its snapshot
-// entry is looked up by, and the attributes compared with that entry.
-// jsID is written from the same constant as codeClusterID, not from
-// matter.js. The revision a server answers
+// parityCase holds the name a cluster's snapshot entry is looked up by and
+// the in-tree constants compared with that entry: the cluster's ID and its
+// attributes. The revision a server answers
 // is read off the constructed server by node's
 // TestServedClusterRevisionAndFeatureMap.
 type parityCase struct {
-	jsID             uint32
+	name             string // matter.js's
 	codeClusterID    datatype.ClusterID
 	codeAttrIDs      []datatype.AttributeID // attribute IDs implemented in MatterRead
 	skipMandatoryIDs []uint32               // matter.js IDs we explicitly do not expose
@@ -121,7 +120,7 @@ type parityCase struct {
 func parityCases() []parityCase {
 	return []parityCase{
 		{
-			jsID:          uint32(basicInfoClusterID), // 0x0028
+			name:          "BasicInformation", // 0x0028
 			codeClusterID: basicInfoClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				basicInfoAttrDataModelRevision, basicInfoAttrVendorName, basicInfoAttrVendorID,
@@ -137,7 +136,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(bridgedBasicInfoClusterID), // 0x0039
+			name:          "BridgedDeviceBasicInformation", // 0x0039
 			codeClusterID: bridgedBasicInfoClusterID,
 			// ConfigurationVersion (0x0018) is optional
 			// (bridged-device-basic-information.element.ts:48, conformance
@@ -156,7 +155,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(descriptorClusterID), // 0x001D
+			name:          "Descriptor", // 0x001D
 			codeClusterID: descriptorClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				descriptorAttrDeviceTypeList, descriptorAttrServerList,
@@ -171,7 +170,7 @@ func parityCases() []parityCase {
 			rationale: "Descriptor.TagList — served only with the TAGLIST feature.",
 		},
 		{
-			jsID:          uint32(gencommClusterID), // 0x0030
+			name:          "GeneralCommissioning", // 0x0030
 			codeClusterID: gencommClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				gencommAttrBreadcrumb, gencommAttrBasicCommissioningInfo,
@@ -180,7 +179,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(opcredsClusterID), // 0x003E
+			name:          "OperationalCredentials", // 0x003E
 			codeClusterID: opcredsClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				opcredsAttrNOCs, opcredsAttrFabrics, opcredsAttrSupportedFabrics,
@@ -189,7 +188,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(acldef.ClusterID), // 0x001F
+			name:          "AccessControl", // 0x001F
 			codeClusterID: acldef.ClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				acldef.AttrAcl, acldef.AttrExtension,
@@ -200,7 +199,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(GroupcastClusterID), // 0x0065
+			name:          "Groupcast", // 0x0065
 			codeClusterID: GroupcastClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
@@ -208,14 +207,14 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(identifyClusterID), // 0x0003
+			name:          "Identify", // 0x0003
 			codeClusterID: identifyClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				identifyAttrTime, identifyAttrType,
 			},
 		},
 		{
-			jsID:          uint32(groupKeyMgmtClusterID), // 0x003F
+			name:          "GroupKeyManagement", // 0x003F
 			codeClusterID: groupKeyMgmtClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				groupKeyMgmtAttrGroupKeyMap, groupKeyMgmtAttrGroupTable,
@@ -223,7 +222,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(netcommClusterID), // 0x0031
+			name:          "NetworkCommissioning", // 0x0031
 			codeClusterID: netcommClusterID,
 			// ScanMaxTimeSeconds (0x0002) and ConnectMaxTimeSeconds (0x0003) have
 			// conformance "WI | TH": the Ethernet server leaves them out, the
@@ -235,7 +234,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(gendiagClusterID), // 0x0033
+			name:          "GeneralDiagnostics", // 0x0033
 			codeClusterID: gendiagClusterID,
 			// TotalOperationalHours (0x0003), BootReason (0x0004) and fault
 			// list attrs (0x0005–0x0007) are conformance "O" in matter.js HEAD;
@@ -252,13 +251,13 @@ func parityCases() []parityCase {
 			// exposes no readable attributes beyond the globals (FeatureMap +
 			// ClusterRevision). Without codeAttrIDs the attribute tests skip
 			// the case; its cluster ID is still looked up in the snapshot.
-			jsID:             uint32(diaglogsClusterID), // 0x0032
+			name:             "DiagnosticLogs", // 0x0032
 			codeClusterID:    diaglogsClusterID,
 			skipMandatoryIDs: []uint32{},
 			rationale:        "DiagnosticLogs has no cluster-specific mandatory attributes; all are commands only.",
 		},
 		{
-			jsID:          uint32(timeSyncClusterID), // 0x0038
+			name:          "TimeSynchronization", // 0x0038
 			codeClusterID: timeSyncClusterID,
 			// All other attrs (TimeSource, TrustedTimeSource, DefaultNtp, etc.)
 			// are conformance "O", "TSC", "NTPC", "TZ" or "NTPS" — feature-conditional.
@@ -267,7 +266,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(icddef.ClusterID), // 0x0046
+			name:          "IcdManagement", // 0x0046
 			codeClusterID: icddef.ClusterID,
 			// All other attrs (RegisteredClients, IcdCounter, etc.) are
 			// conformance "CIP", "UAT", "LITS" or "desc" — conditional.
@@ -276,7 +275,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(otaRequestorClusterID), // 0x002A — matter.js HEAD ota-software-update-requestor.element.ts:20
+			name:          "OtaSoftwareUpdateRequestor", // 0x002A — matter.js HEAD ota-software-update-requestor.element.ts:20
 			codeClusterID: otaRequestorClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				otaRequestorAttrDefaultOTAProviders, otaRequestorAttrUpdatePossible,
@@ -284,7 +283,7 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(bindingClusterID), // 0x001E
+			name:          "Binding", // 0x001E
 			codeClusterID: bindingClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				bindingAttrBinding,
@@ -293,23 +292,22 @@ func parityCases() []parityCase {
 	}
 }
 
-// TestParityMatterJS_ClusterIDs asserts that the snapshot has a cluster
-// under each ID of parityCases. It does not compare names: a subtest is
-// named by the snapshot's. The revision is read off the constructed
+// TestParityMatterJS_ClusterIDs asserts that each cluster of parityCases has
+// the ID the snapshot gives the cluster of that name. The revision is read off the constructed
 // servers by node's TestServedClusterRevisionAndFeatureMap.
 func TestParityMatterJS_ClusterIDs(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
 	for _, p := range parityCases() {
-		js, ok := clusterByID(schema, p.jsID)
+		js, ok := clusterByName(schema, p.name)
 		if !ok {
-			t.Errorf("matter-schema snapshot has no cluster 0x%04X — refresh the snapshot or remove the case", p.jsID)
+			t.Errorf("matter-schema snapshot has no cluster %s — refresh the snapshot or remove the case", p.name)
 			continue
 		}
 		t.Run(js.Name, func(t *testing.T) {
 			t.Parallel()
-			if p.codeClusterID != datatype.ClusterID(p.jsID) {
-				t.Errorf("code cluster ID 0x%04X != matter.js 0x%04X", p.codeClusterID, p.jsID)
+			if p.codeClusterID != datatype.ClusterID(js.ID) {
+				t.Errorf("code cluster ID 0x%04X != matter.js 0x%04X", p.codeClusterID, js.ID)
 			}
 		})
 	}
@@ -322,7 +320,7 @@ func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
 	for _, p := range parityCases() {
-		js, ok := clusterByID(schema, p.jsID)
+		js, ok := clusterByName(schema, p.name)
 		if !ok {
 			continue // reported by TestParityMatterJS_ClusterIDs
 		}
@@ -372,7 +370,7 @@ func TestParityMatterJS_NoSpuriousAttributes(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
 	for _, p := range parityCases() {
-		js, ok := clusterByID(schema, p.jsID)
+		js, ok := clusterByName(schema, p.name)
 		if !ok || len(p.codeAttrIDs) == 0 {
 			continue
 		}

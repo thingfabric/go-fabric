@@ -61,6 +61,14 @@ func (c *gkmSyncCase) writeMap(fabric datatype.FabricIndex, entries ...gkmdef.Gr
 	return err
 }
 
+// writeLocal is a write of the node itself: the list of every fabric.
+func (c *gkmSyncCase) writeLocal(entries ...gkmdef.GroupKeyMapStruct) {
+	c.t.Helper()
+	if _, err := c.gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gkmdef.AttrGroupKeyMap, entries); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
 func (c *gkmSyncCase) mapped(fabric datatype.FabricIndex, group datatype.GroupID) bool {
 	c.t.Helper()
 	ok, err := c.mgr.HasKeyMapping(context.Background(), fabric, group)
@@ -87,7 +95,8 @@ func gkmEntry(group datatype.GroupID, keySet uint16) gkmdef.GroupKeyMapStruct {
 // FabricGroups sync cases of matter.js
 // packages/node/test/behaviors/group-key-management/GroupKeyManagementServerTest.ts
 // that have a Go form. matter.js's local state write of groupKeyMap is
-// MatterWrite here, in the fabric's context, and fabric.groups'
+// MatterWrite here, as the node itself where the case is about a local write
+// and in the fabric's context elsewhere, and fabric.groups'
 // groupKeyIdMap is the group state's HasKeyMapping (HasUsableKey when the
 // mapped key set must be installed). A sequence matter.js runs in one
 // transaction is a sequence of commands.
@@ -99,15 +108,13 @@ func TestParityMatterJS_GroupKeyManagementSync(t *testing.T) {
 		t.Parallel()
 		c := newGKMSyncCase(t, 1)
 		c.keySetWrite(1, 1)
-		if err := c.writeMap(1, gkmEntry(g, 1)); err != nil {
-			t.Fatal(err)
-		}
+		entry := gkmEntry(g, 1)
+		entry.FabricIndex = 1
+		c.writeLocal(entry)
 		if !c.mapped(1, g) {
 			t.Fatal("group 0x0101 not mapped after the write")
 		}
-		if err := c.writeMap(1); err != nil {
-			t.Fatal(err)
-		}
+		c.writeLocal()
 		if c.mapped(1, g) {
 			t.Error("group 0x0101 still mapped after the write that removed its entry")
 		}
@@ -116,14 +123,13 @@ func TestParityMatterJS_GroupKeyManagementSync(t *testing.T) {
 	t.Run("keeps the operational key map of a fabric whose entries a local write keeps", func(t *testing.T) {
 		t.Parallel()
 		c := newGKMSyncCase(t, 2)
-		for _, f := range []datatype.FabricIndex{1, 2} {
-			if err := c.writeMap(f, gkmEntry(g, 1)); err != nil {
-				t.Fatalf("fabric %d: %v", f, err)
-			}
+		ofFabric1, ofFabric2 := gkmEntry(g, 1), gkmEntry(g, 1)
+		ofFabric1.FabricIndex, ofFabric2.FabricIndex = 1, 2
+		c.writeLocal(ofFabric1, ofFabric2)
+		if !c.mapped(1, g) || !c.mapped(2, g) {
+			t.Fatal("a fabric does not map the group after the write of both entries")
 		}
-		if err := c.writeMap(2); err != nil {
-			t.Fatal(err)
-		}
+		c.writeLocal(ofFabric1)
 		if !c.mapped(1, g) {
 			t.Error("fabric 1 lost its mapping when fabric 2's entry was removed")
 		}

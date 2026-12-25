@@ -356,12 +356,11 @@ func TestManualCode_KnownVectors(t *testing.T) {
 // 4. Verhoeff check digit correctness (indirect via ManualCode)
 // ----------------------------------------------------------------------------
 
-// TestManualCode_VerhoeffSelfCheck verifies that the 11th digit is the
-// same on a second call and that two passcodes one apart give different
-// codes.
+// TestManualCode_VerhoeffSelfCheck verifies that the 11th digit checks the
+// ten before it: the code decodes, and one with any single digit changed, the
+// check digit included, is refused for its check digit.
 func TestManualCode_VerhoeffSelfCheck(t *testing.T) {
 	t.Parallel()
-	// Generate a valid 11-digit code, then mutate digit 5 (middle position).
 	mc, err := ManualCode(0xABC, 55555557)
 	if err != nil {
 		t.Fatalf("ManualCode: %v", err)
@@ -369,29 +368,15 @@ func TestManualCode_VerhoeffSelfCheck(t *testing.T) {
 	if len(mc) != 11 {
 		t.Fatalf("ManualCode length = %d, want 11", len(mc))
 	}
-
-	// The check digit is the 11th character.
-	checkDigit := mc[10]
-
-	// Mutate digit at position 5 (0-indexed: 4) by incrementing it mod 10.
-	mutated := []byte(mc[:10])
-	mutated[4] = '0' + (mutated[4]-'0'+1)%10
-
-	// The mutated prefix is not checked: the test only holds that the
-	// check digit is stable.
-	mc2, _ := ManualCode(0xABC, 55555557)
-	if mc2[10] != checkDigit {
-		t.Errorf("Verhoeff check digit is not stable: first=%c, second=%c", checkDigit, mc2[10])
+	if _, err := DecodeManualCode(mc); err != nil {
+		t.Fatalf("DecodeManualCode(%s): %v", mc, err)
 	}
-
-	// Two passcodes that differ in one digit give different codes.
-	mc3, err3 := ManualCode(0xABC, 55555556)
-	if err3 != nil {
-		t.Fatalf("ManualCode variant: %v", err3)
-	}
-	// 55555557 and 55555556 differ, so the codes do.
-	if mc3 == mc {
-		t.Error("two different passcodes produced identical 11-digit codes")
+	for i := range mc {
+		mutated := []byte(mc)
+		mutated[i] = '0' + (mutated[i]-'0'+1)%10
+		if _, err := DecodeManualCode(string(mutated)); err == nil || !strings.Contains(err.Error(), "Invalid checksum") {
+			t.Errorf("digit %d changed, %s: %v, want an invalid checksum", i, mutated, err)
+		}
 	}
 }
 

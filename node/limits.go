@@ -14,12 +14,11 @@ import (
 // Limits are the capacity limits a host may set: the ones matter.js keeps
 // configurable. Every other limit of the node is a constant, listed with its
 // value on the limits page (docs/guides/limits.md). A zero field is the
-// default its comment names, the value the node had before the field
-// existed; [Config.Validate] refuses a value outside the field's bound.
+// default its comment names; [Config.Validate] refuses a value outside the field's bound.
 type Limits struct {
 	// SupportedFabrics is OperationalCredentials' SupportedFabrics, the
-	// number of fabrics the node admits (Matter §11.18.5.3: 1 to 254); 0
-	// is 5, the facade's value before it was configurable. matter.js
+	// number of fabrics the node admits (Core §11.18.5: 5 to 254); 0
+	// is 5. matter.js
 	// defaults it to 254 when unset (OperationalCredentialsServer.ts:
 	// 86-90 at effbe2151, initialize), which cluster/core does too; the
 	// facade keeps 5.

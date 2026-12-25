@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/datatype"
@@ -234,19 +235,28 @@ func TestWindowCoveringServer_DownOrClose(t *testing.T) {
 	}
 }
 
-// TestWindowCoveringServer_StopMotion verifies that StopMotion on a cover
-// at rest is accepted and leaves OperationalStatus at 0.
+// TestWindowCoveringServer_StopMotion verifies that StopMotion on a
+// travelling cover brings OperationalStatus back to 0.
 func TestWindowCoveringServer_StopMotion(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(cover.New(cover.Config{}))
-	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdStopMotion, nil)
-	if err != nil {
+	srv := mustServer(cover.New(cover.Config{MoveStep: time.Hour}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	status := func() uint8 {
+		v, _ := srv.MatterRead(ctx, wcdef.AttrOperationalStatus)
+		got, _ := v.(uint8)
+		return got
+	}
+	if _, err := srv.MatterInvoke(ctx, wcdef.CmdDownOrClose, nil); err != nil {
+		t.Fatalf("DownOrClose: %v", err)
+	}
+	if status() == 0 {
+		t.Fatal("OperationalStatus = 0 while the cover closes")
+	}
+	if _, err := srv.MatterInvoke(ctx, wcdef.CmdStopMotion, nil); err != nil {
 		t.Fatalf("StopMotion: %v", err)
 	}
-
-	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus)
-	if got, _ := v.(uint8); got != 0 {
+	if got := status(); got != 0 {
 		t.Errorf("after StopMotion: OperationalStatus = %d, want 0", got)
 	}
 }

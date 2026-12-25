@@ -91,7 +91,6 @@ cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-managem
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	order
 cluster/core/network_commissioning_thread_test.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	order
 cluster/core/operational_credentials.go	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	names
-cluster/core/operational_credentials_parity_test.go	matter.js	packages/protocol/test/fabric/FabricManagerTest.ts	order
 cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	names, order
 cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names, order
 cluster/core/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	names
@@ -179,8 +178,6 @@ controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/p
 controller/attestation/chipvectors_test.go	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	order
 controller/attestation/deviceattestationvalidatorchipcd_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorChipCdTest.ts	order
 controller/attestation/nocsrvalidator_parity_matterjs_test.go	matter.js	packages/protocol/test/certificate/NocsrValidatorTest.ts	order
-controller/attestation/profile.go	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	order
-controller/attestation/profile.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	order
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	names, order
 controller/ble/channel_parity_matterjs_test.go	matter.js	packages/nodejs-ble/test/NobleBleChannelTest.ts	order
 controller/ble/scanner.go	matter.js	packages/protocol/src/common/BleScanner.ts	order
@@ -233,7 +230,6 @@ controller/client/client_node_parity_matterjs_internal_test.go	matter.js	package
 controller/client/icd.go	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	names, bodies, order
 controller/client/icd_hold_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/icd/IcdMultiAdminErrorTest.ts	bodies
 controller/client/interact.go	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts	order
-controller/client/network.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	order
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	matter.js	packages/node/test/behavior/system/commissioning/RemoteDescriptorTest.ts	bodies
 controller/client/scope.go	matter.js	packages/protocol/src/action/client/ReadScope.ts	order
 controller/client/structure.go	matter.js	packages/node/src/node/client/ClientStructure.ts	names, bodies, order
@@ -309,6 +305,8 @@ im/read_parity_test.go	connectedhomeip	src/app/tests/TestReadInteraction.cpp	ord
 im/subscription/subscription.go	matter.js	packages/node/src/node/server/ServerSubscription.ts	order
 im/volatile_event_store_parity_matterjs_test.go	matter.js	packages/protocol/test/events/VolatileEventStoreTest.ts	order
 im/write_parity_test.go	connectedhomeip	src/app/tests/TestWriteInteraction.cpp	order
+internal/attestcert/profile.go	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	order
+internal/attestcert/profile.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	order
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/load-data-model.ts	names, bodies, order
 internal/chipdm/chipxml.go	matter.js	support/codegen/src/chipdm/translate-conformance.ts	names, order
 internal/chipdm/compare.go	matter.js	support/codegen/src/chipdm/compare.ts	names, bodies, order
@@ -327,7 +325,6 @@ internal/chiptool/gocert_tcp_test.go	matter.js	support/chip-testing/test/cert/tc
 mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
-mdns/parity_mdns_server_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
 mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 node/binding_integration_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingIntegrationTest.ts	order
 node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	order
@@ -336,6 +333,7 @@ node/groupcast_server_parity_matterjs_test.go	matter.js	packages/node/test/behav
 node/label_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/user-label/UserLabelServerTest.ts	order
 node/operational_credentials_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/operational-credentials/OperationalCredentialsServerTest.ts	order
 node/reported_session_parameters_parity_matterjs_test.go	matter.js	packages/node/test/node/ReportedSessionParametersTest.ts	order
+node/session_events.go	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	order
 notes/parity/matter/extract-conformance-cases.js	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	order
 schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	order
 script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	names

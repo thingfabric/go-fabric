@@ -95,6 +95,10 @@ type OperationalCredentials struct {
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
 	facadeOwedFabricEvent func(ctx context.Context, hooks, ack func(context.Context))
+	// facadeFabricStays is the node facade's answer to a removal that failed
+	// after the fabric was told to be leaving (tellFabricStays,
+	// internal/facadeseam).
+	facadeFabricStays func(fabricIndex datatype.FabricIndex)
 	// adminEntryInstalled are the callbacks of the default Administer
 	// entry AddNOC installed ([OperationalCredentials.OnAdminEntryInstalled]).
 	adminEntryInstalled observe.Listeners[contract.ACLEntry]
@@ -368,11 +372,10 @@ type StoreFacade interface {
 	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
 	AddFabric(ctx context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error)
 	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
-	// UpdateFabricNodeID follows an UpdateNOC whose new NOC carries a
-	// different operational NodeID; the fabric row must track it so
-	// destinationID resolution and the mDNS instance name stay in sync
-	// with the installed certificate (matter.js Fabric.ts:588-605 at
-	// effbe2151, updateOperationalCert).
+	// UpdateFabricNodeID sets the fabric row's node id alone:
+	// restoreUpdateNOC uses it to put back the node id an UpdateNOC
+	// replaced. UpdateNOC itself writes the node id with
+	// UpdateFabricCredentials.
 	UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error
 	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	UpsertIdentity(ctx context.Context, rec store.IdentityRecord) error
@@ -478,8 +481,8 @@ type OpcredsConfig struct {
 	// bytes, the Label constraint).
 	InitialFabricLabel string
 	// SupportedFabrics is the maximum number of fabrics the bridge
-	// admits. Mirrors matter.js's default 254 when unset; legal
-	// range per Matter §11.18.5.3 is 1..254.
+	// admits, within the attribute's constraint, 5 to 254 (Core §11.18.5);
+	// another value is refused. Unset it is 254, matter.js's default.
 	SupportedFabrics uint8
 	// DACSigner signs with the bridge's Device Attestation Certificate
 	// key: the AttestationResponse and the CSRResponse signatures. Its
@@ -590,11 +593,14 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	if len(cfg.InitialFabricLabel) > 32 {
 		return nil, fmt.Errorf("core: OperationalCredentials InitialFabricLabel %q exceeds 32 bytes", cfg.InitialFabricLabel)
 	}
+	if b := opcredsdef.Definition.Attribute(opcredsAttrSupportedFabrics).Constraint; cfg.SupportedFabrics != 0 && (int64(cfg.SupportedFabrics) < b.Min.Int || int64(cfg.SupportedFabrics) > b.Max.Int) {
+		return nil, fmt.Errorf("core: OperationalCredentials SupportedFabrics %d is not within %s", cfg.SupportedFabrics, b.Text)
+	}
 	if cfg.SupportedFabrics == 0 {
 		// Mirrors matter.js packages/node/src/behaviors/
-		// operational-credentials/OperationalCredentialsServer.ts:88 —
+		// operational-credentials/OperationalCredentialsServer.ts:88-89 —
 		// when no SupportedFabrics is configured, advertise the spec
-		// maximum (254). The previous "floor 5" was a non-spec invention; one
+		// maximum (254): one
 		// ecosystem can take more than one fabric (Apple and Samsung
 		// SmartThings each add a management fabric, matter.js
 		// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-36 at
@@ -2924,6 +2930,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 			o.logger().ErrorContext(ctx, "matter.opcreds.remove_fabric.store_failed",
 				slog.Int("fabric_index", int(fabricIndex)),
 				slog.Any("err", err))
+			o.tellFabricStays(fabricIndex)
 		}
 		return err
 	}

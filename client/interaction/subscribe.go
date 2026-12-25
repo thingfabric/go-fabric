@@ -42,9 +42,10 @@ var (
 	// ErrNoSubscriptions is a Subscribe on an interaction without a
 	// registry (Config.Subscriptions).
 	ErrNoSubscriptions = errors.New("interaction: no subscription registry")
-	// ErrUncommissioned is a Subscribe to a peer without a peer address —
-	// refused by matter.js too (ClientInteraction.ts:1039-1042 at effbe2151).
-	ErrUncommissioned = errors.New("interaction: a peer without a fabric takes no subscription")
+	// ErrUncommissioned is a Subscribe on an unsecured session, whose peer has
+	// no address ([Provider.PeerAddress]) — refused by matter.js too
+	// (ClientInteraction.ts:1039-1042 at effbe2151).
+	ErrUncommissioned = errors.New("interaction: a peer without an address takes no subscription")
 )
 
 // SubscribeRequest is a subscription: what is asked of the peer, and who is

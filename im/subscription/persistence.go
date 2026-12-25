@@ -134,7 +134,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 	m.admitLocked(sub)
 	m.mu.Unlock()
 	// The session carries a subscription now, as after Subscribe.
-	m.tellSessionChanged(sessionID)
+	m.tellSessionChanged(p.FabricIndex, sessionID)
 
 	m.logger.Debug(
 		"im.subscription.restored",

@@ -112,7 +112,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 // reaches Sigma3. The per-exchange CASE adapter is dropped by node's
 // reaper at the latest (caseAdapterTTL, node/security.go: at least 60 s),
 // and once it is gone nothing can claim the placeholder — without
-// reclamation every aborted Sigma1 burns one of the 65534 session-id
+// reclamation every aborted Sigma1 burns one of the 65535 session-id
 // slots for the lifetime of the daemon.
 func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	t.Parallel()
@@ -166,9 +166,9 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	m := NewManager()
 
 	base := time.Hour
-	const maxID = uint16(0xFFFE)
 	m.mu.Lock()
-	for id := uint16(1); id <= maxID; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		// id 7 is the oldest placeholder; every other slot is younger.
 		age := base
 		if id == 7 {
@@ -193,7 +193,7 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	if stake.ID != 7 {
 		t.Fatalf("AllocateStake = %d, want 7 (the oldest placeholder)", stake.ID)
 	}
-	if n := m.Active(); n != int(maxID) {
-		t.Errorf("Active() = %d, want %d — the evicted slot was not reused", n, maxID)
+	if n := m.Active(); n != SessionIDSpace {
+		t.Errorf("Active() = %d, want %d — the evicted slot was not reused", n, SessionIDSpace)
 	}
 }

@@ -272,9 +272,12 @@ type DoorLockServer struct {
 
 	// Internal (DoorLockServer.ts:1581-1588).
 	wrongCodeCount int
-	lockoutEndsAt  time.Time
-	autoRelock     *serverTimer
-	expiryTimers   map[uint16]*serverTimer
+	// lockoutEndsAt is the clock.MonotonicOf reading the lockout ends at,
+	// meant while lockoutSet.
+	lockoutEndsAt time.Duration
+	lockoutSet    bool
+	autoRelock    *serverTimer
+	expiryTimers  map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
 	// MatterClose waits for.
@@ -1217,7 +1220,8 @@ func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockd
 		s.wrongCodeCount++
 		if s.wrongCodeCount >= int(limit) {
 			s.wrongCodeCount = 0
-			s.lockoutEndsAt = s.clock.Now().Add(time.Duration(disable) * time.Second)
+			s.lockoutEndsAt = clock.MonotonicOf(s.clock) + time.Duration(disable)*time.Second
+			s.lockoutSet = true
 			s.queue = append(s.queue, queuedEvent{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: lockdef.AlarmCodeWrongCodeEntryLimit}})
 		}
 	}
@@ -1225,11 +1229,11 @@ func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockd
 	return spec.Errorf(contract.StatusFailure, "lock: %s", message)
 }
 
-// isLockedOutLocked mirrors matter.js DoorLockServer.ts:1192-1195. The
-// deadline is read with the clock's monotonic reading where it has one
-// (time.Time comparison), as matter.js measures it on Time.nowUs.
+// isLockedOutLocked mirrors matter.js DoorLockServer.ts:1192-1195:
+// the lockout is measured on the monotonic clock (there Time.nowUs), so a
+// step of the wall clock neither ends nor extends it.
 func (s *DoorLockServer) isLockedOutLocked() bool {
-	return !s.lockoutEndsAt.IsZero() && s.clock.Now().Before(s.lockoutEndsAt)
+	return s.lockoutSet && clock.MonotonicOf(s.clock) < s.lockoutEndsAt
 }
 
 // operatingMode returns OperatingMode.

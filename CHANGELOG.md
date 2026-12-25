@@ -10,6 +10,30 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `client/interaction`: an invoke with `InvokeOptions.TimedOff` joins the batch, as in matter.js, and the batch goes out untimed; it was sent at once on its own. `NoBatch` sends it at once.
+- `controller/client`: a registered ICD that misses its Check-In is `WaitingForDeviceDiscovery`, as in matter.js, until a session with it is established; it stayed `Reconnecting`. `Node.ConnectionState`, `ConnectionStateChanged` and the diagnostics that count waiting nodes show it.
+- `im/subscription`, `node`: the close of a session reports no change of its subscriptions, as in matter.js: `subscription.Manager.OnSessionSubscriptionsChanged` and `node.Observers.OnSubscriptionsChanged` no longer run for it, nor for a change while the flush before the close runs. At shutdown that flush is silent too, where matter.js still tells. When a fabric could not be removed after its flush, `node.Observers.OnSubscriptionsChanged` runs for its sessions whose subscriptions changed meanwhile. `Observers.OnSessionClosed` follows with a count of 0. **Migration:** a host that updated its view of a session in `OnSubscriptionsChanged` alone takes the end from `OnSessionClosed`.
+- `node`, `cluster/core`: `Limits.SupportedFabrics` and `core.OpcredsConfig.SupportedFabrics` below 5 are refused, by `Config.Validate` and `core.NewOperationalCredentials`, which refuses 255 too: the attribute's constraint is 5 to 254 (Core §11.18.5). **Migration:** a host that set 1 to 4 sets 5, or leaves the field at 0 for the default.
+- `secure/operational`: `operational.SessionIDSpace` and `SessionTableOccupancy.Capacity` are 65535 (were 65534), with the session id 0xFFFF now handed out. A host that reads the constant changes nothing.
+
+### Added
+
+- `cluster/boolcfg`: `Config.Events` selects the optional SensorFault event without the FaultEvents feature ("FAULTEV, O").
+
+### Fixed
+
+- `icd`: `ModeState` measures the active window on the monotonic clock (`Clock.Monotonic`), as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock changed what was left of the window. Nothing changes with the default clock.
+- `cluster/core`: the operational time and `UpTime` of GeneralDiagnostics count on the monotonic clock (`Clock.Monotonic`), as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock backward lost operational time and held `UpTime`. Nothing changes with the default clock.
+- `controller/dcl`: the signer of a revocation list is held to the certificate rules of its role, as in matter.js. A signer that a PAA or a PAI delegated is accepted without basic constraints, as matter.js accepts it: an absent extension reads as no CA, which a delegate is. Its list was ignored, and a certificate it revoked passed attestation. A PAI that signs its own list, or that delegated the signer, has to meet the PAI profile (path length 0, `keyCertSign` and `cRLSign`, both extensions critical); a list under a PAI that does not is ignored.
+- `client/interaction`: a PASE session takes a subscription, as in matter.js; `Subscribe` refused it with `ErrUncommissioned`, which is left for an unsecured session. The peer address of a PASE session (`Provider.PeerAddress`) has no fabric and is the same for every one, so `ReplaceSubscriptions` and `CloseSubscriptions` on one reach the subscriptions of the others in the registry; a report is matched by peer address and subscription id, so one that arrives on a PASE session feeds the subscription of another PASE session with that id. `fabrictest`'s and `bridge/bridgetest`'s PASE sessions subscribe too.
+- `clock/clocktest`: `Fake.Next` names the deadline as `Now` will read it, also after `StepWall`. After a step forward `fabrictest`'s `Site.Run` and `Site.Eventually` no longer moved the clock, and a wait on a timer did not end.
+- `cluster/lock`: the lockout after too many wrong codes is measured on the monotonic clock, as in matter.js: with a host's own `Clock` whose `Now` carries no monotonic part, a step of the wall clock forward ended it early. Nothing changes with the default clock.
+- `cluster/core`: a JoinGroup with a key or UseAuxiliaryACL from a peer without Administer answers UNSUPPORTED_ACCESS also when it names more than 20 endpoints, as in matter.js; it answered CONSTRAINT_ERROR.
+- `secure/operational`: session ids run from 1 to 0xFFFF, as in matter.js; 0xFFFF was never handed out.
+- `cluster/core`: a write of Acl, Extension or GroupKeyMap by the node itself (`MatterWrite` with `contract.InternalSubject()`) is the list of all fabrics, as in matter.js. Each entry stays on the fabric its FabricIndex names, and a fabric the list leaves out loses its entries. Acl put every entry on the fabric of the first one, so a host that read the list, appended to it and wrote it back moved the entries of one fabric to another; Extension and GroupKeyMap refused the node. The list is stored for all fabrics or for none, unless the store refuses to take a former list back too (the error names the fabric that keeps the written one), and no AccessControl change event is emitted. The Acl limit of entries per fabric does not hold for the node. **Migration:** a host that wrote the Acl of one fabric this way writes the list of all of them, or adds an entry with `AccessControl.EnsureEntry`; a write with a context that has no subject stays refused.
+
 ## [0.47.0] — 2026-12-24
 
 After v0.46.0, a minor release with breaks in one package. `controller/link` covers the whole life of a link between a switch and the devices it controls: list, plan, create, repair and remove, also when a node has left the fabric or sleeps. Its changed names are under *Changed* with their migration; a host that does not use the package changes nothing. The store schema stays 13.

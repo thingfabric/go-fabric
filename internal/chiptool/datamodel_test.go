@@ -163,21 +163,6 @@ func deviceTypeForbids(t *testing.T, deviceType, cluster uint32) bool {
 	return deviceTypeRequirements[deviceType][cluster] == "X"
 }
 
-// knownDivergences are sweep findings by the id of their record. Each that
-// occurs is reported as a skip naming the record, never dropped silently; a
-// row that no longer occurs is not reported.
-var knownDivergences = map[string]string{
-	// The commands of a ScenesManagement server that accepts none. The
-	// module's server accepts them (ADR 0012, which retired the record).
-	"0x0062/command-missing/0x00": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x01": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x02": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x03": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x04": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x05": "BD-Matter-P2-D18",
-	"0x0062/command-missing/0x06": "BD-Matter-P2-D18",
-}
-
 // testDataModelSweep is the sweep leg of TestChipToolSuite.
 func testDataModelSweep(t *testing.T, f *fixture) {
 	t.Helper()
@@ -491,13 +476,6 @@ func checkCluster(t *testing.T, f *fixture, epID uint16, spec *schemaCluster, wi
 		verdict := evalConformance(c.Conformance, features)
 		switch {
 		case verdict == confMandatory && !acc[c.ID]:
-			if id, ok := knownDivergences[fmt.Sprintf("0x%04X/command-missing/0x%02X", spec.ID, c.ID)]; ok {
-				t.Run(fmt.Sprintf("divergence/%s-%s", id, c.Name), func(t *testing.T) {
-					t.Skipf("command %s (0x%02X) is mandatory and not accepted: a recorded divergence, %s in notes/parity/by_design.md",
-						c.Name, c.ID, id)
-				})
-				continue
-			}
 			t.Errorf("command %s (0x%02X) has conformance %q, mandatory under FeatureMap 0x%X; AcceptedCommandList lacks it",
 				c.Name, c.ID, c.Conformance, fm)
 		case verdict == confDisallowed && acc[c.ID]:

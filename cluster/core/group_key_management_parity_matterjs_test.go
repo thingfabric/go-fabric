@@ -162,11 +162,8 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // fabric (a PASE session before AddNOC has none) answers UnsupportedAccess and
 // stores nothing — whatever FabricIndex the entries carry. Parity: chip
 // src/app/WriteHandler.cpp:804-810 at 043d5633 and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:358-365 at effbe2151
-// (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess). A
-// local write (contract.InternalSubject) has no fabric and is refused too;
-// that is the module's own, matter.js lets a local actor write
-// (AccessControl.ts:359-361, hasLocalActor).
+// packages/protocol/src/action/server/AccessControl.ts:363-365 at effbe2151
+// (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess).
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
@@ -204,21 +201,6 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(noFabric, 0x0000, list); return err }()); got != contract.StatusUnsupportedAccess {
 				t.Errorf("GroupKeyMap write %+v without accessing fabric: status %v, want UnsupportedAccess", list, got)
 			}
-		}
-		if n := mappings(t, fs); n != 0 {
-			t.Errorf("%d mappings stored, want 0", n)
-		}
-	})
-
-	t.Run("a local write without any fabric", func(t *testing.T) {
-		t.Parallel()
-		fs := newFakeStore()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
-		if got := gkmStatus(t, func() error {
-			_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, []gkmdef.GroupKeyMapStruct{})
-			return err
-		}()); got != contract.StatusUnsupportedAccess {
-			t.Errorf("local GroupKeyMap write without a fabric: status %v, want UnsupportedAccess", got)
 		}
 		if n := mappings(t, fs); n != 0 {
 			t.Errorf("%d mappings stored, want 0", n)

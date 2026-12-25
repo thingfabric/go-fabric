@@ -551,7 +551,7 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 		HostName:     host,
 		Addresses:    append([]net.IP(nil), cfg.Addresses...),
 		TXT:          txt,
-		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.2.5 + matter.js
+		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.2.3 + matter.js
 		// MdnsConsts.ts:34-35 at effbe2151: a browse for it lists the nodes of
 		// one fabric. The name is the COMPRESSED FABRIC ID, NOT the NodeID.
 		Subtypes:          []string{"_I" + strings.ToUpper(hex.EncodeToString(cfg.CompressedFabricID[:]))},
@@ -573,7 +573,7 @@ type CommissionableServiceConfig struct {
 	VendorID datatype.VendorID
 	// ProductID is the vendor-assigned product identifier.
 	ProductID uint16
-	// CommissioningMode per Matter §4.3.1.6 (`CM` TXT key):
+	// CommissioningMode per Matter §4.3.1.7 (`CM` TXT key):
 	//   0 = not in commissioning mode (should never appear on this
 	//       service — the service is only emitted while open),
 	//   1 = standard commissioning,
@@ -599,7 +599,7 @@ type CommissionableServiceConfig struct {
 	Hints              PairingHints
 	PairingInstruction string
 	// RotatingID is the optional Rotating Device Identifier (Matter
-	// §4.3.1.6 `RI` TXT key). When non-empty, emitted verbatim so
+	// §4.3.1.10 `RI` TXT key). When non-empty, emitted verbatim so
 	// controllers that use the rotating ID for "already added?"
 	// checks can correlate devices. chip Advertiser_ImplMinimalMdns.cpp:890-892
 	// at 043d5633 emits RI only when the platform supplies it; go-fabric does
@@ -607,7 +607,7 @@ type CommissionableServiceConfig struct {
 	// at effbe2151); it has the field for a discovered device (Scanner.ts:47).
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given
-	// operating-mode value per Matter §4.3.1.6. matter.js
+	// operating-mode value per Matter §4.3.4. matter.js
 	// MdnsAdvertisement.ts:217-219 at effbe2151; chip TxtFields.cpp:311-312 at
 	// 043d5633.
 	ICD *uint8
@@ -618,7 +618,7 @@ type CommissionableServiceConfig struct {
 	Addresses []net.IP
 	// SessionIdleInterval / SessionActiveInterval are the MRP tuning
 	// hints added to the commissioning TXT record in Matter 1.4
-	// (`SII` / `SAI` keys per §4.3.1.6 and matter.js
+	// (`SII` / `SAI` keys per §4.3.4 and matter.js
 	// packages/protocol/src/session/SessionIntervals.ts). Zero
 	// triggers the defaults, SII=500 ms and SAI=300 ms.
 	SessionIdleInterval   uint32
@@ -631,7 +631,7 @@ type CommissionableServiceConfig struct {
 }
 
 // PairingHints is the pairing hint bitmap of the commissionable record's `PH`
-// key (Matter §4.3.1.6): bits 0 to 22, each saying what a user can do to have
+// key (Matter §4.3.1.11): bits 0 to 22, each saying what a user can do to have
 // the device commissionable. matter.js models all 23 bits
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts, the last
 // at PairingHintBitmap.ts:145 at effbe2151). connectedhomeip keeps the hint in 16 bits

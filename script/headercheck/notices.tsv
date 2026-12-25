@@ -453,7 +453,6 @@ connectedhomeip	src/python_testing/TC_CNET_4_11_provisional.py	2025 Project CHIP
 connectedhomeip	src/python_testing/TC_CNET_4_2.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CNET_4_22.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_CNET_4_23.py	2026 Project CHIP Authors
-connectedhomeip	src/python_testing/TC_CNET_4_28.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_COMMTR_3_1.py	2025 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_COMPRO_2_6.py	2026 Project CHIP Authors
 connectedhomeip	src/python_testing/TC_DA_1_10.py	2026 Project CHIP Authors

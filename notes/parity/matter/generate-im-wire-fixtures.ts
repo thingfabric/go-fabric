@@ -8,13 +8,8 @@
 //   node "$GO_FABRIC"/notes/parity/matter/generate-im-wire-fixtures.ts \
 //       > "$GO_FABRIC"/im/testdata/im-wire-fixtures.json
 //
-// Or from the go-fabric repo root:
-//   cd /Users/markus/Documents/GitHub/matter.js && \
-//     node "$GO_FABRIC"/notes/parity/matter/generate-im-wire-fixtures.ts \
-//     > "$GO_FABRIC"/im/testdata/im-wire-fixtures.json
-//
 // The generated im-wire-fixtures.json is committed to the repo. The Go test
-// at internal/north/matter/im/parity_wire_fixtures_test.go loads it via
+// at im/wire_fixtures_parity_test.go loads it via
 // go:embed and asserts that each Go MarshalTLV call produces the same bytes.
 //
 // Notes on by-design divergences documented in notes/parity/by_design.md:

@@ -8,10 +8,11 @@
 // Certificate.parseAsn1Certificate (packages/protocol/src/certificate/
 // kinds/AttestationCertificates.ts:83-89, :207-214
 // (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read
-// of a trust-store, CRL signer or CD signer certificate, on crypto/x509,
-// and Pem.asDer for the PEM the ledger returns. The subject's ids, the
-// P-256 key and the signature check are controller/attestation's
-// (MatterIDs, P256Key, VerifySignedBy).
+// of a trust-store certificate, a PAA or a CD signer, on crypto/x509,
+// and Pem.asDer for the PEM the ledger returns. The subject's ids are
+// internal/attestcert's, whose Parse holds a CRL signer to its role; the
+// P-256 key and the signature check are controller/attestation's (P256Key,
+// VerifySignedBy).
 //
 // It is module-internal: the helpers serve the module's own store,
 // snapshot and maintainer tool, not an embedder.
@@ -25,8 +26,8 @@ import (
 	"fmt"
 	"strings"
 
-	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/attestcert"
 )
 
 // MaxDERSize is MAX_DER_CERTIFICATE_SIZE (kinds/common.ts:13),
@@ -34,7 +35,7 @@ import (
 // without ML-DSA (Certificate.ts:672-677, :811-816).
 const MaxDERSize = 600
 
-// Cert is a parsed trust-store or CRL signer certificate.
+// Cert is a parsed trust-store certificate.
 type Cert struct {
 	X509      *x509.Certificate
 	VendorID  *datatype.VendorID
@@ -45,7 +46,7 @@ type Cert struct {
 // the size limit, the DER parse and basicConstraints, keyUsage,
 // subjectKeyIdentifier and — unless paa — authorityKeyIdentifier
 // (Certificate.ts:431-433, :589-593), then the subject's Matter vendor and
-// product id (attestation.MatterIDs; Certificate.ts:341-353, :377-381 at
+// product id (attestcert.MatterIDsOfRaw; Certificate.ts:341-353, :377-381 at
 // effbe2151).
 func Parse(der []byte, paa bool) (*Cert, error) {
 	if len(der) > MaxDERSize {
@@ -59,7 +60,7 @@ func Parse(der []byte, paa bool) (*Cert, error) {
 		return nil, errors.New("dcl: Missing required extensions in certificate")
 	}
 	t := &Cert{X509: c}
-	if t.VendorID, t.ProductID, err = attestation.MatterIDs(c); err != nil {
+	if t.VendorID, t.ProductID, err = attestcert.MatterIDsOfRaw(c.RawSubject); err != nil {
 		return nil, err
 	}
 	return t, nil

@@ -186,12 +186,12 @@
   },
   {
     "label": "implicit2_id_1234_uint8_42",
-    "description": "ImplicitTag(0x1234) PutUint(_, 42) → control=0x84, id uint16 LE (0x1234), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2 — see docs/parity/by_design.md.",
+    "description": "ImplicitTag(0x1234) PutUint(_, 42) → control=0x84, id uint16 LE (0x1234), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2.",
     "bytesHex": "8434122a"
   },
   {
     "label": "implicit4_id_12345678_uint8_42",
-    "description": "ImplicitTag(0x12345678) PutUint(_, 42) → control=0xA4, id uint32 LE (0x12345678), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2 — see docs/parity/by_design.md.",
+    "description": "ImplicitTag(0x12345678) PutUint(_, 42) → control=0xA4, id uint32 LE (0x12345678), value 0x2A. matter.js encoder does not emit (TlvCodec.writeTag has no ImplicitProfile branch); spec-derived bytes per Matter Core §A.7.2.",
     "bytesHex": "a4785634122a"
   },
   {

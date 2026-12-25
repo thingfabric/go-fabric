@@ -805,9 +805,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // acknowledgement: nothing is sent, and that message is not dropped — it
 // goes on being retransmitted until the peer acknowledges it or its
 // retransmissions are spent ([Bridge.sendHandshakeFailureReport]); the
-// failing message's own acknowledgement is left to the ACK pump. Before,
-// the unacknowledged messages were dropped and the report sent as a
-// reliable message.
+// failing message's own acknowledgement is left to the ACK pump.
 //
 // A failing message that does not acknowledge the waiting reply is refused on receive over UDP
 // and never reaches the handshake, and one that acknowledges it clears it first; the guard
@@ -1151,7 +1149,7 @@ func (b *Bridge) answerEstablished(m handshakeRequest, stage caseStage, res step
 // src/messaging/ExchangeContext.cpp:111-114 at 043d5633), and releasing the pairing session
 // afterwards aborts the exchange only while it still waits on a response
 // (src/protocols/secure_channel/PairingSession.cpp:285-290,
-// src/messaging/ExchangeHolder.h:122-139). Earlier the report was sent without the R flag, once.
+// src/messaging/ExchangeHolder.h:122-139).
 func (b *Bridge) sendHandshakeFailureReport(rx inbound, body []byte, peer *handshakePeerTiming) error {
 	key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
 	if b.handshakeReplyUnacknowledged(key) {

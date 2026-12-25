@@ -32,7 +32,7 @@ import (
 //
 // Concurrency: every method is safe for concurrent use. Sessions are
 // keyed by Matter session-id (uint16); the manager picks fresh IDs
-// from the unused space of [1, 0xFFFE] and reuses the slot when a
+// from the unused space of [1, 0xFFFF] and reuses the slot when a
 // session closes. ID 0 is reserved by Matter for unsecured traffic.
 type Manager struct {
 	// clock is the session table's time source (see [Manager.SetClock]);
@@ -246,7 +246,7 @@ const SessionIdleTimeout = 5 * time.Minute
 // Our CASE responder stakes the id it announces in Sigma2, so an aborted
 // handshake leaves an id behind and something has to reclaim it —
 // otherwise a peer that opens exchanges and never answers Sigma2 walks
-// the daemon through all 65534 slots and every later CASE handshake,
+// the daemon through all 65535 slots and every later CASE handshake,
 // legitimate ones included, is refused until a restart.
 //
 // The value must outlive every window in which the staked id can still
@@ -261,9 +261,10 @@ const SessionIdleTimeout = 5 * time.Minute
 const PlaceholderIDTTL = 20 * time.Minute
 
 // SessionIDSpace is the number of session ids the allocator can hand
-// out: [1, 0xFFFE]. Id 0 is reserved by Matter for unsecured traffic and
-// the allocator never issues 0xFFFF.
-const SessionIDSpace = 0xFFFE
+// out: [1, 0xFFFF], every id but 0, which Matter reserves for unsecured
+// traffic. Mirrors matter.js packages/protocol/src/session/
+// SessionManager.ts:200 at effbe2151 (ID_SPACE_UPPER_BOUND).
+const SessionIDSpace = 0xFFFF
 
 // Entry pairs a [channel.Session] with its operational metadata.
 type Entry struct {
@@ -633,7 +634,7 @@ func (e *Entry) setFabricIndex(v datatype.FabricIndex) {
 
 // Errors.
 var (
-	// ErrSessionExhausted is returned when [1, 0xFFFE] is fully
+	// ErrSessionExhausted is returned when [1, 0xFFFF] is fully
 	// occupied — pathological case, the bridge would never reach it
 	// in practice.
 	ErrSessionExhausted = errors.New("operational: session id space exhausted")
@@ -670,7 +671,7 @@ func NewManager() *Manager {
 	}
 }
 
-// randomInitialSessionID picks a random starting point in [1, 0xFFFE]
+// randomInitialSessionID picks a random starting point in [1, 0xFFFF]
 // for the session-id allocator. Mirrors matter.js
 // packages/protocol/src/session/SessionManager.ts:306 at effbe2151
 // (`(crypto.randomUint16 % ID_SPACE_UPPER_BOUND) + 1`). Starting at a random
@@ -682,10 +683,9 @@ func randomInitialSessionID() datatype.SessionID {
 	var b [2]byte
 	_, _ = rand.Read(b[:]) // never an error: crypto/rand ends the program without entropy
 	v := uint16(b[0])<<8 | uint16(b[1])
-	// Map onto the allocator's valid range [1, 0xFFFE]; id 0 is
-	// reserved by Matter for unsecured traffic and 0xFFFF is out of
-	// range for allocateIDLocked.
-	return datatype.SessionID(v%0xFFFE + 1)
+	// Map onto the allocator's valid range [1, 0xFFFF]; id 0 is
+	// reserved by Matter for unsecured traffic.
+	return datatype.SessionID(v%SessionIDSpace + 1)
 }
 
 // Stake is a session id [Manager.AllocateStake] reserved for one
@@ -1763,7 +1763,7 @@ func GenerateResumptionID() ([]byte, error) {
 	return out, err
 }
 
-// allocateIDLocked walks 1..0xFFFE for the next free session id. The
+// allocateIDLocked walks 1..0xFFFF for the next free session id. The
 // caller must hold m.mu in write mode.
 //
 // When every id is taken it reclaims the oldest placeholder — an id
@@ -1778,18 +1778,14 @@ func GenerateResumptionID() ([]byte, error) {
 // [ErrSessionExhausted]; see notes/parity/by_design.md
 // BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly.
 func (m *Manager) allocateIDLocked() (datatype.SessionID, error) {
-	const maxID = datatype.SessionID(SessionIDSpace)
-	// The table holds ids 1..maxID only, so below that size an id is free
-	// and the walk finds it; at that size there is none to find, and the
-	// walk is skipped.
-	if len(m.sessions) < int(maxID) {
-		for range maxID {
-			id := m.nextID
-			m.nextID++
-			if m.nextID == 0 || m.nextID > maxID {
-				m.nextID = 1
-			}
-			if _, in := m.sessions[id]; !in && id != 0 {
+	// The table holds ids 1..SessionIDSpace only, so below that size an id
+	// is free and the walk finds it; at that size there is none to find, and
+	// the walk is skipped.
+	if len(m.sessions) < SessionIDSpace {
+		for range SessionIDSpace {
+			id := max(m.nextID, 1)
+			m.nextID = id%SessionIDSpace + 1
+			if _, in := m.sessions[id]; !in {
 				return id, nil
 			}
 		}

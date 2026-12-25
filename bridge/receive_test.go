@@ -347,18 +347,19 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // route into the Common-vendor PASE/IM handlers just because the low bits
 // match. Mirrors matter.js MessageCodec.ts:468-469 at effbe2151, which
 // keys dispatch on the full 32-bit (vendorId*0x10000 + protocolId)
-// identifier. The PASE handler sees no Pake1 of the forged frame; no
-// PBKDFParamRequest began its handshake, so that alone would keep it away
-// too, and ErrUnknownProtocol is what shows the rejection.
+// identifier. The pairing the forged frame names waits for its Pake1, so
+// without the check the PASE handler would get it.
 func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		h := &recordingPaseHandler{}
 		b.attachSharedPaseHandler(h)
+		beginPase(t, b, scKey(1))
 
 		hdr := buildHeader(0, 10)
 		proto := headerBytes(message.ProtocolHeader{
+			Initiator:   true,
 			HasVendorID: true,
 			VendorID:    0xFFF1,
 			ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel

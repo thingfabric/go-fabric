@@ -81,13 +81,11 @@ const (
 // leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
 // the Ethernet one, F02, do not apply to a Wi-Fi node), except
-// TC_CNET_4_28.py, which needs the per-device credentials 4.25 to 4.27 and
-// 4.29 skip themselves for, and
 // TC_CNET_4_11_provisional.py, a (c) harness row of docs/certifiability.md
 // that the leg does not run: it moves the DUT between two access points on
 // distinct networks and has the TH re-associate its own Wi-Fi with them
-// (each TestStep, TC_CNET_4_11_provisional.py:1056-1108, connect_wifi_linux :406; on
-// Linux setup_class removes the LAN default route, :1018-1040, at
+// (each TestStep, TC_CNET_4_11_provisional.py:1056-1109, connect_wifi_linux :406; on
+// Linux setup_class removes the LAN default route, :1017-1028, at
 // 043d5633), BLE covers only its step 0, and chip's wpa_supplicant mock has
 // one network (matter/testing/linux/wifi.py:896, :489); chip runs it in
 // Cirque with two APs (test_metadata.yaml:46-48). Running it would measure
@@ -117,6 +115,7 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.25", script: "TC_CNET_4_25.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.26", script: "TC_CNET_4_26.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.27", script: "TC_CNET_4_27.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
+	{id: "TC-CNET-4.28", script: "TC_CNET_4_28.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.29", script: "TC_CNET_4_29.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 }
 

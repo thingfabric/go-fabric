@@ -61,6 +61,12 @@ type Config struct {
 	// served with VIS or AUD) and SensorFault ("O"). Every other id is
 	// ignored.
 	Attributes []datatype.AttributeID
+	// Events lists the optional events the server emits beyond the
+	// selection's mandatory ones: SensorFault without
+	// FAULTEV ("FAULTEV, O"). An event the cluster does not have, or one the
+	// features do not allow (AlarmsStateChanged without VIS and AUD), is
+	// [ErrInvalidConfig], where Attributes ignores an id it cannot serve.
+	Events []datatype.EventID
 	// SupportedSensitivityLevels is fixed (SENSLVL); clamped into
 	// [MinSupportedSensitivityLevels, MaxSupportedSensitivityLevels] as
 	// chip clamps it (.cpp:85-86).
@@ -147,6 +153,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	var opts specserver.Selection
 	opts.Features = features
+	opts.Events = cfg.Events
 	if slices.Contains(cfg.Attributes, def.AttrDefaultSensitivityLevel) && cfg.Features&def.FeatureSensitivityLevel != 0 {
 		opts.Attributes = append(opts.Attributes, def.AttrDefaultSensitivityLevel)
 	}
@@ -184,7 +191,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	srv, err := specserver.New(def.Definition, opts, specserver.Config{Handlers: handlers, Sink: sensitivitySink{s}})
 	if err != nil {
-		return nil, fmt.Errorf("boolcfg: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	none, noFault := def.AlarmModeBitmap(0), def.SensorFaultBitmap(0)
@@ -566,9 +573,11 @@ func (s *Server) ClearAllAlarms(ctx context.Context) {
 }
 
 // SetSensorFault records a sensor fault (chip GenerateSensorFault,
-// .cpp:302-319): the SensorFault event is emitted on every call when the
-// event is in the EventList, and the SensorFault attribute, when served,
-// changes with it. ctx is the host's, entered as
+// .cpp:302-319): the SensorFault event is emitted on every call when it is
+// selected, by FAULTEV or by [Config].Events, and the SensorFault attribute,
+// when served, changes with it. chip has no selection of events and emits it in
+// any case (.cpp:306-308). [Server.State] has the fault also where the
+// attribute is not served. ctx is the host's, entered as
 // [Server.SetCurrentSensitivityLevel] enters it.
 func (s *Server) SetSensorFault(ctx context.Context, fault def.SensorFaultBitmap) {
 	ctx = hostcall.Enter(ctx)

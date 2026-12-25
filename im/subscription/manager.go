@@ -136,7 +136,7 @@ type Manager struct {
 	// seconds; zero for a node that is no such ICD.
 	icdIdleMax atomic.Uint32
 
-	// mu guards byID, sender, eventSource and nextID.
+	// mu guards byID, sender, eventSource, nextID and farewells.
 	mu     sync.RWMutex
 	byID   map[uint32]*Subscription
 	nextID uint32
@@ -146,6 +146,9 @@ type Manager struct {
 	// sessionChanged hears of a change of one session's subscription
 	// set: a subscription added to it or closed on it.
 	sessionChanged observe.Listeners[datatype.SessionID]
+	// farewells are the flushes under way before sessions close
+	// ([Manager.flush]), each from its begin to its end.
+	farewells map[*farewell]struct{}
 
 	// ticker is the engine's, nil before it runs ([Manager.wake]).
 	ticker atomic.Pointer[restticker.Ticker]
@@ -185,20 +188,42 @@ func (m *Manager) eventSourceOf() EventSource {
 
 // OnSessionSubscriptionsChanged registers fn, called after a
 // session's set of subscriptions changed — a subscription added on it, or
-// one closed on it by any close path — with the session's id, outside the
+// one closed on it, except by the close of the session itself
+// ([Manager.CloseSession]) or during the flush before that close
+// ([Manager.FlushSession], [Manager.FlushFabric]) — with the session's id, outside the
 // manager's lock; stop ends that. matter.js's SessionManager raises
-// subscriptionsChanged for both
-// (packages/protocol/src/session/SessionManager.ts:315-325 at
-// effbe2151), which SessionsBehavior observes
+// subscriptionsChanged for both and stays silent for a closing session
+// (packages/protocol/src/session/SessionManager.ts:315-325; isClosing, :317-319;
+// subscriptions.deleted.off(), :327-330, at effbe2151), which SessionsBehavior observes
 // (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
-// :76-95).
+// :76-95). The flush of a shutdown is silent here and told there
+// ([Manager.flush]).
+//
+// The silence lasts as long as the flush. Whoever flushes a session and then
+// keeps it, because its fabric could not be removed, reads its subscriptions
+// again ([Manager.CountBySession]); the node facade does.
 func (m *Manager) OnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) (stop func()) {
 	return m.sessionChanged.Add(fn)
 }
 
-// tellSessionChanged tells the listeners that sessionID's subscriptions
-// changed. Called without m.mu.
-func (m *Manager) tellSessionChanged(sessionID datatype.SessionID) {
+// farewell is a flush before sessions close: covers reports whether a session
+// of a fabric is one of them.
+type farewell struct {
+	covers func(fabric datatype.FabricIndex, session datatype.SessionID) bool
+}
+
+// tellSessionChanged tells the listeners that the subscriptions of sessionID,
+// a session of fabric, changed, unless the session is flushed right now to be
+// closed. Called without m.mu.
+func (m *Manager) tellSessionChanged(fabric datatype.FabricIndex, sessionID datatype.SessionID) {
+	m.mu.RLock()
+	for f := range m.farewells {
+		if f.covers(fabric, sessionID) {
+			m.mu.RUnlock()
+			return
+		}
+	}
+	m.mu.RUnlock()
 	m.sessionChanged.Emit(m.logger, "im.subscription.session_listener_panic", "session_subscriptions_changed", sessionID)
 }
 
@@ -240,11 +265,16 @@ type State interface {
 // ([State.Ended]).
 func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 	for _, sub := range victims {
-		sub.close()
-		if sub.State != nil {
-			sub.State.Ended(sub, terminated)
-		}
-		m.tellSessionChanged(sub.sessionID)
+		endSubscription(sub, terminated)
+		m.tellSessionChanged(sub.FabricIndex, sub.CurrentSessionID())
+	}
+}
+
+// endSubscription ends a victim without telling its session's listeners.
+func endSubscription(sub *Subscription, terminated bool) {
+	sub.close()
+	if sub.State != nil {
+		sub.State.Ended(sub, terminated)
 	}
 }
 
@@ -273,10 +303,11 @@ func NewManager(cfg Config, logger *slog.Logger) *Manager {
 		logger = slog.Default()
 	}
 	return &Manager{
-		cfg:      cfg,
-		logger:   logger,
-		inflight: inflight.Of(cfg.Clock),
-		byID:     make(map[uint32]*Subscription),
+		cfg:       cfg,
+		logger:    logger,
+		inflight:  inflight.Of(cfg.Clock),
+		byID:      make(map[uint32]*Subscription),
+		farewells: make(map[*farewell]struct{}),
 		// SubscriptionId is a uint32 carried on every ReportData chunk
 		// and on the SubscribeResponse. matter.js starts at a random uint32
 		// (packages/node/src/node/server/InteractionServer.ts:190 at
@@ -442,7 +473,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	m.admitLocked(sub)
 	m.mu.Unlock()
 	m.finishClose(evicted, true)
-	m.tellSessionChanged(req.SessionID)
+	m.tellSessionChanged(req.FabricIndex, req.SessionID)
 
 	m.logger.Debug(
 		"im.subscription.added",
@@ -570,7 +601,8 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 // terminated: a session that went away (peer close, idle reap, shutdown)
 // says nothing about whether the peer still wants them, so a persisted
 // record survives (matter.js SubscriptionsServer keeps a cancelled but
-// not terminated subscription).
+// not terminated subscription). The [Manager.OnSessionSubscriptionsChanged]
+// listeners are not told: the session ends with them, and its own close says so.
 func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 	m.closeSession(sessionID, false)
 }
@@ -602,8 +634,10 @@ func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 	}
 	m.mu.Lock()
 	var moved []uint32
+	var fabric datatype.FabricIndex // one subscriber's sessions: one fabric
 	for id, sub := range m.byID {
 		if sub.sessionID == olderID {
+			fabric = sub.FabricIndex
 			sub.moveTo(newerID)
 			moved = append(moved, id)
 		}
@@ -613,8 +647,8 @@ func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 		return nil
 	}
 	slices.Sort(moved)
-	m.tellSessionChanged(olderID)
-	m.tellSessionChanged(newerID)
+	m.tellSessionChanged(fabric, olderID)
+	m.tellSessionChanged(fabric, newerID)
 	m.logger.Debug("im.subscription.session_moved",
 		slog.Int("from_session_id", int(olderID)),
 		slog.Int("to_session_id", int(newerID)),
@@ -631,8 +665,9 @@ func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
 }
 
 func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
-	victims := m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID })
-	m.finishClose(victims, terminated)
+	for _, sub := range m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID }) {
+		endSubscription(sub, terminated)
+	}
 }
 
 // ClosePeer terminates every subscription owned by the (fabric, peer)
@@ -697,8 +732,8 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // sessions right after, when the fabric is removed. In that window only
 // an ongoing report can go out, and none waits for its answer.
 func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
-	m.flush(ctx, func(sub *Subscription) bool {
-		return sub.FabricIndex == fabricIndex && sub.CurrentSessionID() != exceptSessionID
+	m.flush(ctx, func(fabric datatype.FabricIndex, session datatype.SessionID) bool {
+		return fabric == fabricIndex && session != exceptSessionID
 	})
 }
 
@@ -716,12 +751,35 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // into the newer session's set (ServerSubscription.ts:820-834 at
 // effbe2151).
 func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID) {
-	m.flush(ctx, func(sub *Subscription) bool { return sub.CurrentSessionID() == sessionID })
+	m.flush(ctx, func(_ datatype.FabricIndex, session datatype.SessionID) bool { return session == sessionID })
 }
 
-// flush reports what every open, primed subscription selected by match
-// owes, one report each, and waits for the reports.
-func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
+// flush reports what every open, primed subscription on a session covers
+// selects owes, one report each, and waits for the reports.
+//
+// The sessions close right after, so while the flush runs no change of their
+// subscriptions is told to a [Manager.OnSessionSubscriptionsChanged]
+// listener. So does matter.js for a leaving fabric (initiateClose,
+// Fabric.ts:459-463 at effbe2151) and a rollover close (initiateClose,
+// NodeSession.ts:476-481): `#closing.emit` (Session.ts:311) comes before the
+// shutdownLogic that flushes (:313). At shutdown it flushes first
+// (closeSubscriptionsForShutdown, SessionManager.ts:1200, before
+// initiateForceClose, :1205) and tells each subscription's end; here the
+// shutdown's flush is silent too (BD-Matter-Subscription-SilentShutdownFlush). What is silent is decided when
+// the change is told, by the session the subscription is on then, and ends
+// with the flush: nothing is left on a session that stays or on a
+// subscription that moved. A change between the flush and the session's
+// close is told (BD-Matter-Subscription-ChangeBetweenFlushAndClose).
+func (m *Manager) flush(ctx context.Context, covers func(fabric datatype.FabricIndex, session datatype.SessionID) bool) {
+	f := &farewell{covers: covers}
+	m.mu.Lock()
+	m.farewells[f] = struct{}{}
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.farewells, f)
+		m.mu.Unlock()
+	}()
 	send := m.reportSender()
 	if send == nil {
 		m.logNoSenderOnce("flush")
@@ -730,7 +788,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 	now := m.cfg.Clock.Now()
 	var wg sync.WaitGroup
 	for _, sub := range m.snapshot() {
-		if !match(sub) || sub.IsClosed() || sub.isPriming() {
+		if !covers(sub.FabricIndex, sub.CurrentSessionID()) || sub.IsClosed() || sub.isPriming() {
 			continue
 		}
 		failed := sub.failedRequeueCount()
@@ -772,9 +830,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 // engine is sending at that moment drained the queues before the data
 // the flush owes arrived, so the flush waits for it to finish instead of
 // skipping the subscription; it gives up when sub closes or ctx ends.
-// It wakes when the report ends ([Subscription.endReport]) — it polled
-// the flag every millisecond, some ten thousand wake-ups for a report
-// that waits out its answer.
+// It wakes when the report ends ([Subscription.endReport]).
 //
 // waited reports whether a report was in flight when the claim began.
 func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, waited bool) {

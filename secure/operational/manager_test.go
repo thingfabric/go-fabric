@@ -578,13 +578,13 @@ func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 
 // TestManager_AllocateID_WrapAround: ten AllocateStake / ReleaseStake
 // cycles on a fresh manager each hand out an id other than 0. The wrap of
-// nextID past 0xFFFE is not reached here; TestAllocateIDLocked_WrapAround
+// nextID past 0xFFFF is not reached here; TestAllocateIDLocked_WrapAround
 // (internal_test.go) holds it.
 func TestManager_AllocateID_WrapAround(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
 
-	// Reaching the wrap from outside the package would take 0xFFFD
+	// Reaching the wrap from outside the package would take 0xFFFF
 	// allocations, so this test only runs a few cycles.
 	for range 10 {
 		stake, err := m.AllocateStake()

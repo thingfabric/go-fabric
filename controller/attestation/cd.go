@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/attestcert"
 	"thingfabric.dev/go-fabric/internal/der"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -66,25 +67,6 @@ type declaration struct {
 // identifier octet (class | constructed | number).
 type derNode = der.Node
 
-// attestationDERMaxNodes bounds the nodes one decode builds: half the
-// largest input the package parses, an ML-DSA attestation certificate of
-// maxPQCDERCertificateSize bytes — every element spends at least two
-// bytes, so no input within that size reaches it.
-const attestationDERMaxNodes = maxPQCDERCertificateSize / 2
-
-// attestationDecoder is the one bounded DER decoder of the package
-// (internal/der): DER as encoding/asn1 reads it (der.Strict, the rules
-// this package read with before), no deeper than der.DefaultMaxDepth
-// levels — a certificate or a Certification Declaration nests far less —
-// and at most attestationDERMaxNodes nodes.
-var attestationDecoder = der.Decoder{Rules: der.Strict, MaxDepth: der.DefaultMaxDepth, MaxNodes: attestationDERMaxNodes}
-
-// decodeDER decodes one DER element and, for a constructed one, its
-// children.
-func decodeDER(b []byte) (derNode, error) {
-	return attestationDecoder.Decode(b)
-}
-
 // cdFormatError keeps two failures of a CD apart: one that decodes and is not
 // as Matter Core §6.3.1 wants it, this error, and one that does not decode.
 // The validator reports the first as CertificationDeclarationFormatInvalid,
@@ -115,9 +97,11 @@ var (
 
 // The DER identifier octets of the CMS walk.
 const (
-	derOIDTag      = 0x06
-	derSequenceTag = 0x30
-	derSetTag      = 0x31
+	derIntegerTag     = 0x02
+	derOctetStringTag = 0x04
+	derOIDTag         = 0x06
+	derSequenceTag    = 0x30
+	derSetTag         = 0x31
 )
 
 // requireOID is requireOid (CertificationDeclaration.ts:66-71 at effbe2151).
@@ -166,7 +150,7 @@ func requireVersion(n *derNode, want byte, rule string) error {
 // CertificationDeclaration.parse (CertificationDeclaration.ts:108-206 at
 // effbe2151).
 func parseDeclaration(b []byte) (*declaration, error) {
-	contentInfo, err := decodeDER(b)
+	contentInfo, err := attestcert.DecodeDER(b)
 	if err != nil {
 		return nil, err
 	}

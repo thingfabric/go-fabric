@@ -104,7 +104,8 @@ func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 	}
 	base := time.Now()
 	m.mu.Lock()
-	for id := uint16(1); id <= SessionIDSpace; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		m.sessions[datatype.SessionID(id)] = &Entry{
 			sessionID: datatype.SessionID(id), fabricIndex: 1, session: sess,
 			lastActivity: base, lastActivityMono: time.Duration(id) * time.Second, createdAt: base,

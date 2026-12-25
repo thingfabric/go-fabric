@@ -605,7 +605,7 @@ A rejection matches `commissioner.ErrAttestationRejected` through
 `errors.Is`, besides `commissioner.ErrCommissioning`, so a host tells a
 refused device from a network failure.
 
-*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `controller/attestation/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
+*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `internal/attestcert/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
 
 ## The registry and the device view
 

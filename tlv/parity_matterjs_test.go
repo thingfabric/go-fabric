@@ -19,9 +19,8 @@ import (
 // which takes the smallest width that fits; the register row is
 // L5-Apple-Width in notes/parity/by_design.md.
 //
-// notes/parity/matter/generate-tlv-wire-fixtures.ts writes a part of the
-// fixtures (notes/parity/matter/README.md has the command); the others
-// stand in the JSON file only.
+// notes/parity/matter/generate-tlv-wire-fixtures.ts writes the file
+// (notes/parity/matter/README.md has the command).
 
 //go:embed testdata/tlv-wire-fixtures.json
 var tlvFixturesJSON []byte

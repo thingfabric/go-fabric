@@ -261,39 +261,6 @@ func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 	}
 }
 
-// TestReadParity_ChunkingSessionNotRequired mirrors chip
-// src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
-//
-// In chip, oversized responses are chunked into multiple ReportData
-// messages. This module splits them in internal/reportchunk (TestSplit), and
-// the bridge sends them (TestReadResponseIsGeneratedChunkByChunk); nothing
-// in this package does.
-func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
-	t.Skip("FixMe: chunking is not in this package; it is covered by TestSplit in internal/reportchunk and TestReadResponseIsGeneratedChunkByChunk in bridge")
-}
-
-// TestReadParity_PerChunkStatusResponseWait documents the per-chunk StatusResponse invariant.
-//
-// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp
-// TestReadChunking (line 2047).
-//
-// Matter Core Spec §10.2.3 requires the server to wait for a
-// StatusResponse(Success) from the client after each non-final ReportData
-// chunk (i.e. every ReportData with MoreChunkedMessages=true). chip's
-// ReadHandler::SendReportData expects a response to every report of a
-// subscription and, for a read, to every chunk that has more to follow, and
-// then waits in AwaitingReportResponse (ReadHandler.cpp:333-344).
-//
-// The invariant: a chunk that announces more chunks always asks for a
-// response, its SuppressResponse is false; the final chunk of a read has it
-// true. TestSplit in internal/reportchunk asserts it, and
-// TestReadResponseIsGeneratedChunkByChunk in bridge the wait.
-func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
-	// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp:2047
-	// (TestReadChunking) + Matter Core Spec §10.2.3 per-chunk ack requirement.
-	t.Skip("FixMe: chunking is not in this package; the flags per chunk are covered by TestSplit in internal/reportchunk, the wait by TestReadResponseIsGeneratedChunkByChunk in bridge")
-}
-
 // ─── ValidateReadPaths ────────────────────────────────────────────────────────
 
 // TestValidateReadPaths_WildcardCluster_NonGlobalAttribute mirrors

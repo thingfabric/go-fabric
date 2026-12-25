@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/attestcert"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -128,17 +129,17 @@ func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
 func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]Finding) (Result, error) {
 	// Step 1: the certificates. With both malformed the error is the PAI's, as
 	// from chip (DeviceAttestationValidator.ts:302-304 at effbe2151).
-	pai, err := parsePeerCertificate(kindPAI, data.PAI)
+	pai, err := parsePeerCertificate(attestcert.KindPAI, data.PAI)
 	if err != nil {
 		return Result{}, err
 	}
-	dac, err := parsePeerCertificate(kindDAC, data.DAC)
+	dac, err := parsePeerCertificate(attestcert.KindDAC, data.DAC)
 	if err != nil {
 		return Result{}, err
 	}
-	// parseAttCert admits only an EC P-256 DAC key (the Dac constructor,
+	// attestcert.Parse admits only an EC P-256 DAC key (the Dac constructor,
 	// kinds/AttestationCertificates.ts:235-247 at effbe2151).
-	dacPublicKey, err := P256Key(dac.x509)
+	dacPublicKey, err := P256Key(dac.X509)
 	if err != nil {
 		return Result{}, err
 	}
@@ -146,8 +147,8 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// == The response itself, with or without a store (DeviceAttestationValidator.ts:306) ===
 
 	// Step 4 (local part): DAC vendorId = PAI vendorId (DAV:308-314).
-	if !sameID(dac.vendorID, pai.vendorID) {
-		return Result{}, fail(VendorIDMismatch, fmt.Sprintf("the DAC is for vendor %s, its PAI for %s", idHex(dac.vendorID), idHex(pai.vendorID)))
+	if !sameID(dac.VendorID, pai.VendorID) {
+		return Result{}, fail(VendorIDMismatch, fmt.Sprintf("the DAC is for vendor %s, its PAI for %s", idHex(dac.VendorID), idHex(pai.VendorID)))
 	}
 
 	// AttestationElements no longer than RESP_MAX, before they are decoded
@@ -188,7 +189,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	if isUnchecked(store) {
 		store = nil
 	}
-	var paa *attCert
+	var paa *attestcert.Cert
 	testPAA := false
 	if store == nil {
 		// DAV:359-366 at effbe2151.
@@ -258,21 +259,21 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 // ProductID ([DacFormatInvalid]), a PAI ProductID that is not the DAC's
 // ([CertificateChainInvalid]), and — with a clock — a DAC whose notAfter
 // lies before now ([CertificateExpired]; a notAfter of 0 is none).
-func deviceCertificateFindings(clk clock.Clock, dac, pai *attCert) []Finding {
+func deviceCertificateFindings(clk clock.Clock, dac, pai *attestcert.Cert) []Finding {
 	var out []Finding
-	if dac.productID == nil {
+	if dac.ProductID == nil {
 		out = append(out, Finding{Level: LevelError, Check: DacFormatInvalid, Message: "DAC carries no ProductID"})
-	} else if pai.productID != nil && *pai.productID != *dac.productID {
+	} else if pai.ProductID != nil && *pai.ProductID != *dac.ProductID {
 		out = append(out, Finding{
 			Level: LevelError, Check: CertificateChainInvalid,
-			Message: fmt.Sprintf("PAI productId %s does not match DAC productId %s", idHex(pai.productID), idHex(dac.productID)),
+			Message: fmt.Sprintf("PAI productId %s does not match DAC productId %s", idHex(pai.ProductID), idHex(dac.ProductID)),
 		})
 	}
-	if clk != nil && dac.notAfter != 0 {
-		if now := clk.Now(); now.Unix()-matterEpochOffset > dac.notAfter {
+	if clk != nil && dac.NotAfter != 0 {
+		if now := clk.Now(); now.Unix()-attestcert.MatterEpochOffset > dac.NotAfter {
 			out = append(out, Finding{
 				Level: LevelError, Check: CertificateExpired,
-				Message: fmt.Sprintf("DAC notAfter (%d) is before the current time (%d)", dac.notAfter, now.Unix()-matterEpochOffset),
+				Message: fmt.Sprintf("DAC notAfter (%d) is before the current time (%d)", dac.NotAfter, now.Unix()-attestcert.MatterEpochOffset),
 			})
 		}
 	}
@@ -285,12 +286,12 @@ func deviceCertificateFindings(clk clock.Clock, dac, pai *attCert) []Finding {
 // with an [Error], as one that holds no root for the PAI. matter.js has no
 // such check; connectedhomeip has it at this place, right after its lookup
 // (DefaultDeviceAttestationVerifier.cpp:625-630 at 043d5633, kPaaNotFound).
-func parsePAA(meta PAA, paiAkid []byte) (*attCert, error) {
-	paa, err := parseAttCert(meta.DER, kindPAA, false)
+func parsePAA(meta PAA, paiAkid []byte) (*attestcert.Cert, error) {
+	paa, err := attestcert.Parse(meta.DER, attestcert.KindPAA, false)
 	if err != nil {
 		return nil, fmt.Errorf("attestation: trust store PAA: %w", err)
 	}
-	if isCSACDRoot(paa.x509) {
+	if isCSACDRoot(paa.X509) {
 		return nil, fail(PaaNotTrusted, "PAA in the trust store is the root of the CD signers, which issues no PAI (authority key identifier "+hex.EncodeToString(paiAkid)+")")
 	}
 	return paa, nil
@@ -299,10 +300,10 @@ func parsePAA(meta PAA, paiAkid []byte) (*attCert, error) {
 // checkChain is the store branch, DAV:367-499: the PAA, the chain, the
 // validity at the DAC's notBefore, the PAA vendor id, revocation. It
 // returns the PAA and whether the store holds it as not production.
-func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings *[]Finding) (*attCert, bool, error) {
+func checkChain(ctx context.Context, store PAAStore, dac, pai *attestcert.Cert, findings *[]Finding) (*attestcert.Cert, bool, error) {
 	// Step 2: the PAA by the PAI's authority key identifier, test roots
 	// considered (DAV:368-376).
-	paiAkid := pai.x509.AuthorityKeyId
+	paiAkid := pai.X509.AuthorityKeyId
 	meta, ok := store.PAA(ctx, paiAkid)
 	if !ok {
 		if err := ctx.Err(); err != nil {
@@ -324,7 +325,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	}
 	// Step 2b: the root fetched after the DAC's notBefore (DAV:388-401).
 	if !meta.FetchedAt.IsZero() {
-		dacNotBefore := time.Unix(dac.notBefore+matterEpochOffset, 0)
+		dacNotBefore := time.Unix(dac.NotBefore+attestcert.MatterEpochOffset, 0)
 		if meta.FetchedAt.After(dacNotBefore) {
 			*findings = append(*findings, Finding{
 				Level: LevelInfo, Check: PaaTrustStoreTimeMismatch,
@@ -339,15 +340,15 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	// The PAA key is read inside matter.js's try (DAV:407-414), so a key
 	// it cannot use fails the chain as the signature does. The key and the
 	// signature are EC P-256 or, with PQC Phase 1, ML-DSA (pqc.go).
-	paaAlgorithm, err := KeyAlgorithmOf(paa.x509)
+	paaAlgorithm, err := KeyAlgorithmOf(paa.X509)
 	if err == nil {
-		err = VerifyIssuedBy(pai.x509, paa.x509)
+		err = VerifyIssuedBy(pai.X509, paa.X509)
 	}
 	if err != nil {
 		return nil, false, fail(CertificateChainInvalid, "PAI signature verification failed: "+err.Error())
 	}
 	// Reading the PAI key apart from the DAC check (DAV:416-421).
-	paiAlgorithm, err := KeyAlgorithmOf(pai.x509)
+	paiAlgorithm, err := KeyAlgorithmOf(pai.X509)
 	if err != nil {
 		return nil, false, &Error{Check: CertificateUnparseable, Message: "The PAI's public key does not parse: " + err.Error(), Err: err}
 	}
@@ -357,35 +358,35 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 		return nil, false, fail(CertificateChainInvalid, fmt.Sprintf("The PAI has a %s key, more than the %s key above it can vouch for", paiAlgorithm, paaAlgorithm))
 	}
 	// The DAC's signature by the PAI (DAV:431-438).
-	if err := VerifyIssuedBy(dac.x509, pai.x509); err != nil {
+	if err := VerifyIssuedBy(dac.X509, pai.X509); err != nil {
 		return nil, false, fail(CertificateChainInvalid, "DAC signature verification failed: "+err.Error())
 	}
 
 	// Step 3b: validity at the DAC's notBefore; notAfter 0 is none
 	// (DAV:440-466).
-	nb := dac.notBefore
+	nb := dac.NotBefore
 	switch {
-	case nb < pai.notBefore:
-		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) earlier than its PAI (%d)", nb, pai.notBefore))
-	case pai.notAfter != 0 && nb > pai.notAfter:
-		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) when its PAI has ended (%d)", nb, pai.notAfter))
-	case nb < paa.notBefore:
-		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) earlier than its PAA (%d)", nb, paa.notBefore))
-	case paa.notAfter != 0 && nb > paa.notAfter:
-		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) when its PAA has ended (%d)", nb, paa.notAfter))
+	case nb < pai.NotBefore:
+		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) earlier than its PAI (%d)", nb, pai.NotBefore))
+	case pai.NotAfter != 0 && nb > pai.NotAfter:
+		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) when its PAI has ended (%d)", nb, pai.NotAfter))
+	case nb < paa.NotBefore:
+		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) earlier than its PAA (%d)", nb, paa.NotBefore))
+	case paa.NotAfter != 0 && nb > paa.NotAfter:
+		return nil, false, fail(CertificateExpired, fmt.Sprintf("The DAC begins (%d) when its PAA has ended (%d)", nb, paa.NotAfter))
 	}
 
 	// Step 4 (DCL part): a PAA vendor id, when present, is the PAI's
 	// (DAV:468-475).
-	if paa.vendorID != nil && !sameID(paa.vendorID, pai.vendorID) {
-		return nil, false, fail(VendorIDMismatch, fmt.Sprintf("The PAA is for vendor %s alone, the PAI for %s", idHex(paa.vendorID), idHex(pai.vendorID)))
+	if paa.VendorID != nil && !sameID(paa.VendorID, pai.VendorID) {
+		return nil, false, fail(VendorIDMismatch, fmt.Sprintf("The PAA is for vendor %s alone, the PAI for %s", idHex(paa.VendorID), idHex(pai.VendorID)))
 	}
 
 	// Step 5: revocation of the DAC, then the PAI, keyed by (AKID, serial,
 	// issuer DN) (DAV:477-498). A store with no revocation information
 	// says so by embedding NoRevocationCheck. "Not revoked" counts only
 	// from a lookup ctx did not end, whatever the store answered.
-	revoked, err := store.IsRevoked(ctx, dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), dac.x509.RawIssuer)
+	revoked, err := store.IsRevoked(ctx, dac.X509.AuthorityKeyId, serialBytes(dac.X509.SerialNumber), dac.X509.RawIssuer)
 	if err == nil && !revoked {
 		err = ctx.Err()
 	}
@@ -395,7 +396,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 	if revoked {
 		return nil, false, fail(CertificateRevoked, "The DAC is revoked")
 	}
-	revoked, err = store.IsRevoked(ctx, paiAkid, serialBytes(pai.x509.SerialNumber), pai.x509.RawIssuer)
+	revoked, err = store.IsRevoked(ctx, paiAkid, serialBytes(pai.X509.SerialNumber), pai.X509.RawIssuer)
 	if err == nil && !revoked {
 		err = ctx.Err()
 	}
@@ -410,7 +411,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 
 // checkDeclaration is Step 9, the CD's fields (DeviceAttestationValidator.ts
 // :535-683 at effbe2151).
-func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *attCert, findings *[]Finding) error {
+func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *attestcert.Cert, findings *[]Finding) error {
 	// Three refusals before the ids are looked at: a format_version other than
 	// 1 (Matter Core §6.3.1); a certification_type without a meaning, where
 	// the specification asks for no refusal and chip has one; and an official
@@ -465,33 +466,33 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	if hasOriginVID {
 		// Both: against the dac_origin values (DAV:607-634).
 		switch {
-		case !sameID(dac.vendorID, cd.dacOriginVendorID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for vendor %s, the CD's dac_origin_vendor_id is %s", idHex(dac.vendorID), idHex(cd.dacOriginVendorID)))
-		case !sameID(pai.vendorID, cd.dacOriginVendorID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for vendor %s, the CD's dac_origin_vendor_id is %s", idHex(pai.vendorID), idHex(cd.dacOriginVendorID)))
-		case dac.productID != nil && *dac.productID != *cd.dacOriginProductID:
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for product %s, the CD's dac_origin_product_id is %s", idHex(dac.productID), idHex(cd.dacOriginProductID)))
-		case pai.productID != nil && *pai.productID != *cd.dacOriginProductID:
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for product %s, the CD's dac_origin_product_id is %s", idHex(pai.productID), idHex(cd.dacOriginProductID)))
+		case !sameID(dac.VendorID, cd.dacOriginVendorID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for vendor %s, the CD's dac_origin_vendor_id is %s", idHex(dac.VendorID), idHex(cd.dacOriginVendorID)))
+		case !sameID(pai.VendorID, cd.dacOriginVendorID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for vendor %s, the CD's dac_origin_vendor_id is %s", idHex(pai.VendorID), idHex(cd.dacOriginVendorID)))
+		case dac.ProductID != nil && *dac.ProductID != *cd.dacOriginProductID:
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for product %s, the CD's dac_origin_product_id is %s", idHex(dac.ProductID), idHex(cd.dacOriginProductID)))
+		case pai.ProductID != nil && *pai.ProductID != *cd.dacOriginProductID:
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for product %s, the CD's dac_origin_product_id is %s", idHex(pai.ProductID), idHex(cd.dacOriginProductID)))
 		}
 	} else {
 		// Neither: against vendor_id and product_id_array (DAV:635-662).
 		switch {
-		case !sameID(dac.vendorID, &cd.vendorID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for vendor %s, the CD's vendor_id is %s", idHex(dac.vendorID), idHex(&cd.vendorID)))
-		case !sameID(pai.vendorID, &cd.vendorID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for vendor %s, the CD's vendor_id is %s", idHex(pai.vendorID), idHex(&cd.vendorID)))
-		case dac.productID != nil && !slices.Contains(cd.productIDs, *dac.productID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for product %s, the CD's product_id_array is %s", idHex(dac.productID), idList(cd.productIDs)))
-		case pai.productID != nil && !slices.Contains(cd.productIDs, *pai.productID):
-			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for product %s, the CD's product_id_array is %s", idHex(pai.productID), idList(cd.productIDs)))
+		case !sameID(dac.VendorID, &cd.vendorID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for vendor %s, the CD's vendor_id is %s", idHex(dac.VendorID), idHex(&cd.vendorID)))
+		case !sameID(pai.VendorID, &cd.vendorID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for vendor %s, the CD's vendor_id is %s", idHex(pai.VendorID), idHex(&cd.vendorID)))
+		case dac.ProductID != nil && !slices.Contains(cd.productIDs, *dac.ProductID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The DAC is for product %s, the CD's product_id_array is %s", idHex(dac.ProductID), idList(cd.productIDs)))
+		case pai.ProductID != nil && !slices.Contains(cd.productIDs, *pai.ProductID):
+			return fail(CertificationDeclarationFieldMismatch, fmt.Sprintf("The PAI is for product %s, the CD's product_id_array is %s", idHex(pai.ProductID), idList(cd.productIDs)))
 		}
 	}
 
 	// authorized_paa_list, which needs the PAA (DAV:665-683).
 	if cd.authorizedPAAList != nil {
 		if paa != nil {
-			ski := paa.x509.SubjectKeyId
+			ski := paa.X509.SubjectKeyId
 			if !slices.ContainsFunc(cd.authorizedPAAList, func(e []byte) bool { return bytes.Equal(e, ski) }) {
 				return fail(CertificationDeclarationFieldMismatch, "The CD's authorized_paa_list does not have this PAA")
 			}
@@ -506,17 +507,17 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 // effbe2151: an empty certificate, or one that does not parse, is
 // CertificateUnparseable; one that parses but breaks its profile is
 // DacFormatInvalid or PaiFormatInvalid.
-func parsePeerCertificate(kind certKind, der []byte) (*attCert, error) {
+func parsePeerCertificate(kind attestcert.Kind, der []byte) (*attestcert.Cert, error) {
 	if len(der) == 0 {
 		return nil, fail(CertificateUnparseable, "Device returned an empty "+kind.String()+" certificate")
 	}
-	c, err := parseAttCert(der, kind, false)
+	c, err := attestcert.Parse(der, kind, false)
 	switch {
 	case err == nil:
 		return c, nil
-	case isProfileError(err):
+	case attestcert.IsProfileError(err):
 		check := PaiFormatInvalid
-		if kind == kindDAC {
+		if kind == attestcert.KindDAC {
 			check = DacFormatInvalid
 		}
 		return nil, &Error{Check: check, Message: fmt.Sprintf("The %s does not have the %s certificate profile: %v", kind, kind, err), Err: err}

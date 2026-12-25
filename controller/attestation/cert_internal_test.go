@@ -73,7 +73,7 @@ func TestCertificateRules(t *testing.T) {
 	}
 	c := selfSigned(t, full, elliptic.P256())
 	a, err := parseAttCert(c.Raw, kindPAI, true)
-	if err != nil || a.vendorID == nil || *a.vendorID != 0xFFF1 || a.productID == nil || *a.productID != 0x8001 || a.notAfter != 0 {
+	if err != nil || a.VendorID == nil || *a.VendorID != 0xFFF1 || a.ProductID == nil || *a.ProductID != 0x8001 || a.NotAfter != 0 {
 		t.Fatalf("parsed %+v (%v)", a, err)
 	}
 	if _, err := P256Key(c); err != nil {

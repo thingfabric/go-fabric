@@ -42,27 +42,22 @@ func TestPaseAdapter_PBKDFParamsMissing(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_NilVerifierProcessPake1Errors — a Pake1 without a
-// PBKDFParamRequest before it is an error, on an adapter whose factory
-// returns no verifier; the step order refuses it before the factory is asked.
+// TestPaseAdapter_NilVerifierProcessPake1Errors — a Pake1 the pairing takes
+// next, on an adapter whose factory returns no verifier, is refused and ends
+// the pairing.
 func TestPaseAdapter_NilVerifierProcessPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)
-	_, err := a.ProcessPake1([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessPake1 with nil verifier")
+	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+	if _, err := a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// TestPaseAdapter_NilVerifierProcessPake3Errors — a Pake3 without a Pake1
-// before it is an error, on an adapter whose factory returns no verifier;
-// the step order refuses it before a verifier is needed.
-func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
-	t.Parallel()
-	a := newPaseAdapterOn(nil)
-	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessPake3 with nil verifier")
+	reply, err := a.ProcessPake1(testPake1(t))
+	if err == nil || !strings.Contains(err.Error(), "Verifier returned none") || reply.Payload != nil {
+		t.Fatalf("reply opcode %#x, err %v; want no reply and an error naming the missing verifier", reply.Opcode, err)
+	}
+	if a.stage != paseAwaitRequest {
+		t.Errorf("stage %d after the refusal, want none", a.stage)
 	}
 }
 
@@ -314,13 +309,13 @@ func TestPaseAdapter_CallbackErrorWrapped(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_NoCallbackOnDecodeError — a malformed Pake3 that comes
-// before any Pake1 must RETURN an error (so handlePase counts the
-// brute-force attempt) and must NOT invoke the session callback. The step
-// order refuses it; its payload is not decoded.
+// TestPaseAdapter_NoCallbackOnDecodeError — a malformed Pake3 after a Pake1
+// that was answered must RETURN an error (so handlePase counts the
+// brute-force attempt) and must NOT invoke the session callback.
 func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 	t.Parallel()
-	a := newPaseAdapterOn(newTestVerifier(t))
+	a := newPaseAdapterWithVerifier(t)
+	paseHandshakeToPake3(t, a)
 	var called atomic.Bool
 	a.setOnEstablished(func(PaseEstablished) error {
 		called.Store(true)
@@ -329,6 +324,9 @@ func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 	opcode, body, err := replyParts(a.ProcessPake3([]byte{0xFF})) // malformed
 	if err == nil {
 		t.Fatal("malformed Pake3 must return an error so handlePase counts the brute-force attempt")
+	}
+	if !strings.Contains(err.Error(), "Pake3 decode") {
+		t.Fatalf("err = %v, want the decode error", err)
 	}
 	if opcode != 0 || body != nil {
 		t.Fatalf("malformed Pake3 returned opcode=0x%02X body_len=%d; want (0, nil)", opcode, len(body))

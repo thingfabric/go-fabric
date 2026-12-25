@@ -8,13 +8,7 @@ package dcl
 // (Matter Core §6.2.4.1) — signer forms, vendor and product, the CRL
 // checks, the authority name, partitions and retrying. Not ported:
 // describe("ML-DSA"), DclCrlAuthenticationTest.ts:821-885, whose cases turn
-// on the forward feature pqc-phase-1; the signers delegated "without basic
-// constraints", by the PAA, DclCrlAuthenticationTest.ts:297-301, and "a PAI
-// delegated", DclCrlAuthenticationTest.ts:398-406; the PAA of a signer that
-// "may not sign certificates", DclCrlAuthenticationTest.ts:303-314; the PAI
-// "signing its own CRL that violates the PAI profile",
-// DclCrlAuthenticationTest.ts:370-373; and the two signers "whose VendorID is
-// malformed", DclCrlAuthenticationTest.ts:461-475.
+// on the forward feature pqc-phase-1.
 //
 // The Go surface is CertificateStore.IsRevoked over the shared fakeDCL
 // (loopback, as the package's other revocation tests): a matter.js
@@ -56,6 +50,8 @@ const (
 type dclCrlIDs struct {
 	vid *datatype.VendorID
 	pid *uint16
+	// vidText states the vendor id as this text instead of vid.
+	vidText string
 }
 
 // dclCrlTLV is one DER TLV.
@@ -103,8 +99,12 @@ func dclCrlName(cn string, ids dclCrlIDs, printable bool) []byte {
 		tag = derPrintableString
 	}
 	rdns := [][]byte{dclCrlAttr("550403", cn, tag)}
-	if ids.vid != nil {
-		rdns = append(rdns, dclCrlAttr("2b0601040182a27c0201", fmt.Sprintf("%04X", *ids.vid), derUTF8String))
+	vidText := ids.vidText
+	if vidText == "" && ids.vid != nil {
+		vidText = fmt.Sprintf("%04X", *ids.vid)
+	}
+	if vidText != "" {
+		rdns = append(rdns, dclCrlAttr("2b0601040182a27c0201", vidText, derUTF8String))
 	}
 	if ids.pid != nil {
 		rdns = append(rdns, dclCrlAttr("2b0601040182a27c0202", fmt.Sprintf("%04X", *ids.pid), derUTF8String))
@@ -141,10 +141,13 @@ type dclCrlIssueOptions struct {
 	key, signingKey    *ecdsa.PrivateKey
 	vid                *datatype.VendorID
 	pid                *uint16
+	vidText            string // vendorIdText
 	withoutCRLSign     bool
 	withoutKeyCertSign bool
 	issuerName         string
 	serial             int64
+
+	withoutBasicConstraints bool
 }
 
 // dclCrlIssue is issue() (DclCrlAuthenticationTest.ts:63-128 at effbe2151): an
@@ -156,7 +159,7 @@ func dclCrlIssue(t *testing.T, name string, o dclCrlIssueOptions) dclCrlIssued {
 		key, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	}
 	skid := keyID(&key.PublicKey)
-	ids := dclCrlIDs{o.vid, o.pid}
+	ids := dclCrlIDs{vid: o.vid, pid: o.pid, vidText: o.vidText}
 	issuerName, issuerIDs, akid, signKey := name, ids, skid, key
 	if o.issuer != nil {
 		issuerName, issuerIDs, akid, signKey = o.issuer.name, o.issuer.ids, o.issuer.skid, o.issuer.key
@@ -193,7 +196,7 @@ func dclCrlIssue(t *testing.T, name string, o dclCrlIssueOptions) dclCrlIssued {
 		NotBefore:             time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC),
 		NotAfter:              time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC),
 		KeyUsage:              usage,
-		BasicConstraintsValid: true,
+		BasicConstraintsValid: !o.withoutBasicConstraints,
 		IsCA:                  o.ca,
 		SubjectKeyId:          skid,
 		SignatureAlgorithm:    x509.ECDSAWithSHA256,
@@ -513,6 +516,17 @@ func TestDclCrlAuthenticationSignerForms(t *testing.T) {
 		delegate := dclCrlIssue(t, "PAA CRL signer", dclCrlIssueOptions{issuer: &paa, issuerName: "Not the PAA"})
 		dclCrlWant(t, dclCrlRevoked(t, paa.skid, []dclCrlPoint{{signer: delegate.der, isPAA: true, crl: by(t, delegate)}}, dclCrlPAA(paa.der)), false)
 	})
+	t.Run("accepts a PAA-delegated signer without basic constraints", func(t *testing.T) {
+		t.Parallel()
+		delegate := dclCrlIssue(t, "PAA CRL signer", dclCrlIssueOptions{issuer: &paa, withoutBasicConstraints: true})
+		dclCrlWant(t, dclCrlRevoked(t, paa.skid, []dclCrlPoint{{signer: delegate.der, isPAA: true, crl: by(t, delegate)}}, dclCrlPAA(paa.der)), true)
+	})
+	t.Run("ignores a PAA-delegated signer whose PAA may not sign certificates", func(t *testing.T) {
+		t.Parallel()
+		restricted := dclCrlIssue(t, "Restricted PAA", dclCrlIssueOptions{ca: true, withoutKeyCertSign: true})
+		delegate := dclCrlIssue(t, "PAA CRL signer", dclCrlIssueOptions{issuer: &restricted})
+		dclCrlWant(t, dclCrlRevoked(t, restricted.skid, []dclCrlPoint{{signer: delegate.der, isPAA: true, crl: by(t, delegate)}}, dclCrlPAA(restricted.der)), false)
+	})
 	t.Run("accepts a PAA-delegated signer that shares its PAA's name", func(t *testing.T) {
 		t.Parallel()
 		delegate := dclCrlIssue(t, paa.name, dclCrlIssueOptions{issuer: &paa})
@@ -552,6 +566,11 @@ func TestDclCrlAuthenticationSignerForms(t *testing.T) {
 		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: vid})
 		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, crl: by(t, pai)}}, dclCrlPAA(paa.der)), true)
 	})
+	t.Run("ignores a PAI signing its own CRL that violates the PAI profile", func(t *testing.T) {
+		t.Parallel()
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: vid, withoutKeyCertSign: true})
+		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, crl: by(t, pai)}}, dclCrlPAA(paa.der)), false)
+	})
 	t.Run("ignores a PAI that does not chain to an approved PAA", func(t *testing.T) {
 		t.Parallel()
 		strangerPAA := dclCrlIssue(t, "Stranger PAA", dclCrlIssueOptions{ca: true})
@@ -568,6 +587,12 @@ func TestDclCrlAuthenticationSignerForms(t *testing.T) {
 		t.Parallel()
 		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: vid})
 		delegate := dclCrlIssue(t, "PAI CRL signer", dclCrlIssueOptions{issuer: &pai})
+		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: delegate.der, delegator: pai.der, crl: by(t, delegate)}}, dclCrlPAA(paa.der)), true)
+	})
+	t.Run("accepts a signer a PAI delegated without basic constraints", func(t *testing.T) {
+		t.Parallel()
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vid: vid})
+		delegate := dclCrlIssue(t, "PAI CRL signer", dclCrlIssueOptions{issuer: &pai, withoutBasicConstraints: true})
 		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: delegate.der, delegator: pai.der, crl: by(t, delegate)}}, dclCrlPAA(paa.der)), true)
 	})
 	t.Run("ignores a PAI-delegated signer given without its delegator", func(t *testing.T) {
@@ -614,6 +639,16 @@ func TestDclCrlAuthenticationVendorAndProduct(t *testing.T) {
 		t.Parallel()
 		vendorPAA := dclCrlIssue(t, "Vendor PAA", dclCrlIssueOptions{ca: true, vid: new(datatype.VendorID(0xFFF2))})
 		dclCrlWant(t, dclCrlRevoked(t, vendorPAA.skid, []dclCrlPoint{{signer: vendorPAA.der, isPAA: true, vid: u16(0xFFF1), crl: by(t, vendorPAA)}}, dclCrlPAA(vendorPAA.der)), false)
+	})
+	t.Run("ignores a PAA-delegated signer whose VendorID is malformed", func(t *testing.T) {
+		t.Parallel()
+		delegate := dclCrlIssue(t, "PAA CRL signer", dclCrlIssueOptions{issuer: &paa, vidText: "fff1"})
+		dclCrlWant(t, dclCrlRevoked(t, paa.skid, []dclCrlPoint{{signer: delegate.der, isPAA: true, vid: u16(0xFFF1), crl: by(t, delegate)}}, dclCrlPAA(paa.der)), false)
+	})
+	t.Run("ignores a PAI signer whose VendorID is malformed", func(t *testing.T) {
+		t.Parallel()
+		pai := dclCrlIssue(t, "Test PAI", dclCrlIssueOptions{issuer: &paa, ca: true, vidText: "fff1"})
+		dclCrlWant(t, dclCrlRevoked(t, pai.skid, []dclCrlPoint{{signer: pai.der, vid: u16(0xFFF1), crl: by(t, pai)}}, dclCrlPAA(paa.der)), false)
 	})
 	t.Run("ignores a PAI without a VendorID", func(t *testing.T) {
 		t.Parallel()
@@ -999,8 +1034,8 @@ func dclCrlDelegatedMLDSASigner(t *testing.T, paa dclCrlIssued) (der, crl []byte
 // effbe2151): the port admits no ML-DSA (PQC Phase 1), as matter.js with its
 // forward features off. Both refuse the signer at step 2: matter.js's
 // Paa.fromAsn1 raises MlDsaAttestationDisabledError
-// (AttestationCertificates.ts:50-63, :83-89), the port's parseCert its
-// 600-byte limit, which no ML-DSA certificate fits.
+// (AttestationCertificates.ts:50-63, :83-89), the port's
+// attestcert.Parse its ErrMLDSADisabled.
 func TestDclCrlAuthenticationMLDSAForwardFeaturesOff(t *testing.T) {
 	t.Parallel()
 	paa := dclCrlIssue(t, "Test PAA", dclCrlIssueOptions{ca: true})

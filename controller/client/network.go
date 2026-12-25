@@ -479,9 +479,10 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.statuses.Deliver(false)
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
-	// stopped: no default subscription is established on it. Mirrors
-	// matter.js NetworkClient.ts:114-132 (each sync re-reads the node's
-	// runtime).
+	// stopped: no default subscription is established on it. The check after
+	// the read is this module's own; matter.js's #syncAutoSubscribe looks at
+	// the node's runtime once, before the read (NetworkClient.ts:131-134 at
+	// effbe2151).
 	n.mu.Lock()
 	if !n.started || n.closing {
 		n.mu.Unlock()
@@ -647,11 +648,14 @@ func (n *Node) SubscriptionActive() bool {
 }
 
 // observePeer binds the peer's signals (NetworkClient.ts:85-88 at
-// effbe2151): an unresponsive establishment sets the likely-offline latch
+// effbe2151): an unresponsive establishment and a missed Check-In of a
+// registered ICD (checkInMissed, :100-107) set the likely-offline latch
 // (:404-407), a new session clears it (:414-417), a deleted session and a
 // change of the peer's operational service recompute the connection state —
 // the service's addresses decide whether the peer has any address to try
-// (:87-88, :390-392).
+// (#recomputeConnectionState, :87-88; hasAnyAddress(), :390-392). A node has its
+// ICD client before it starts, so the missed Check-In is bound for each;
+// matter.js binds it when the node starts with IcdClient installed (:101-106).
 func (n *Node) observePeer() func() {
 	p := n.peer()
 	if p == nil {
@@ -667,6 +671,7 @@ func (n *Node) observePeer() func() {
 		}()
 	}
 	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.sessionsAdded.Add(1)
 		n.mu.Lock()
 		n.likelyOffline = false
 		n.mu.Unlock()
@@ -679,12 +684,46 @@ func (n *Node) observePeer() func() {
 		n.mu.Unlock()
 		n.recompute()
 	})
+	stopMissed := n.observeCheckInMissed(ctx)
 	return func() {
 		stopAdded()
 		stopDeleted()
 		stopUnresponsive()
+		stopMissed()
 		cancel()
 	}
+}
+
+// observeCheckInMissed binds the missed Check-In of the node's ICD client for
+// the time run lasts.
+//
+// The reaction has a goroutine of its own and takes n.mu there only: a
+// Check-In can be found missed while the ICD client commits a registration
+// (ICDClient.feed), under a lock that is never waited for by a holder of n.mu
+// or by a ConnectionStateChanged hook this way. matter.js runs the reaction at
+// once, so what happened after the miss counts more: a session added since then
+// has cleared the latch, and one that ended with run belongs to the node before
+// its Stop. A session that was there before the miss does not: the peer kept
+// silent on it.
+func (n *Node) observeCheckInMissed(run context.Context) (stop func()) {
+	if n.icd == nil {
+		return func() {}
+	}
+	return n.icd.OnCheckInMissed(func(context.Context) {
+		added := n.sessionsAdded.Load()
+		go n.checkInMissed(run, added)
+	})
+}
+
+// checkInMissed sets the likely-offline latch for a Check-In missed when the
+// peer had been given added sessions, during run.
+func (n *Node) checkInMissed(run context.Context, added uint64) {
+	n.mu.Lock()
+	if run.Err() == nil && n.started && n.sessionsAdded.Load() == added {
+		n.likelyOffline = true
+	}
+	n.mu.Unlock()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not the run's ctx
 }
 
 // hasAnyAddress reports whether the peer has anything to try: a session,
@@ -703,8 +742,8 @@ func hasAnyAddress(p *peer.Peer) bool {
 // recompute sets the connection state from the liveness signals —
 // NetworkClient.#recomputeConnectionState (NetworkClient.ts:374-398 at
 // effbe2151): an active subscription with a session of the peer is
-// Connected (:383-385), a disabled or stopped node Disconnected
-// (:386-389), the latch or a peer without any address to try
+// Connected (:382-384), a disabled or stopped node Disconnected
+// (:385-389), the latch or a peer without any address to try
 // WaitingForDeviceDiscovery (:390-392), anything else Reconnecting; a
 // transition calls ConnectionStateChanged (ClientNodeLifecycle.ts:101-107).
 //
@@ -748,7 +787,7 @@ func (n *Node) recompute() {
 	n.states.Deliver(false)
 }
 
-// connectionStateFor is the decision of NetworkClient.ts:383-396 at
+// connectionStateFor is the decision of NetworkClient.ts:382-396 at
 // effbe2151; waiting is the latch or a peer without any address.
 func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionState {
 	switch {

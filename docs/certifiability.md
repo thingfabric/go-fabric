@@ -334,7 +334,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | FAN | 13 | 10 | 0 | 0 | 0 | 3 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
+| I | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LVL | 10 | 9 | 0 | 0 | 0 | 1 | 0 | 0 |
 | LWM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WASHERCTRL | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -402,7 +402,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **924** | **685** | **0** | **0** | **0** | **133** | **106** | **0** |
+| **all** | **924** | **686** | **0** | **0** | **0** | **133** | **105** | **0** |
 
 ### Cases not run
 
@@ -556,7 +556,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | G/2.2 | (c) harness | TC-G-2.2 step 7a (the Groups revision 4 path) writes MaxGroupsPerFabric+1 GroupKeyMap entries and expects Success; chip's own GroupDataProviderImpl::SetGroupKeyAt refuses the entry beyond MaxGroupsPerFabric at the image commit (src/credentials/GroupDataProviderImpl.cpp:1713, CHIP_ERROR_INVALID_LIST_LENGTH), as does matter.js GroupKeyManagementServer #validateGroupKeyMap (ResourceExhausted) and this module |
 | G/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | GRPKEY/5.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| I/2.4 | (c) harness | TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts) |
 | IDM/10.7 | (c) harness | TC_IDM_10_7.py asks an operator to hold the DUT's NFC interface to an NFC reader (:39) and reads the tag through that reader (:56); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader |
 | IDM/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | IDM/6.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -1066,8 +1065,13 @@ built without it (matter.js `support/chip/support/install-chip-python` sets
 `_ChipDeviceCtrl.so` has no BlueZ code and no `pychip_ble_adapter_list_new`).
 The PICS are the light's own, generated over BLE first (`gen_pics.py`). A
 case that does not pass runs once more against chip's `all-clusters-app-ble`
-under the same mocks, the control. At the harness pin the Wi-Fi CNET cases
-are the only Python cases that commission over BLE:
+under the same mocks, the control. At the harness pin the Python cases that
+name a BLE commissioning method are the Wi-Fi CNET cases (TC-CNET-4.1, 4.4,
+4.9, 4.15, 4.23: `ble-wifi`), the Thread CNET cases (TC-CNET-4.2, 4.10, 4.22:
+`ble-thread`) and TC-COMPRO-2.6, which can commission in the test over
+`ble-wifi`. This leg runs the Wi-Fi ones; the files of the table's other cases
+name no BLE method. The Thread ones need a Thread radio, which the module does
+not drive, and TC-COMPRO-2.6 is not in this leg:
 
 | Case | Over BLE onto Wi-Fi | Evidence |
 | --- | --- | --- |
@@ -1077,7 +1081,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
 | TC-CNET-4.23 | passes | run 50886669957 (2026-12-21); the two runs before it failed on the light and on the control alike, because the leg commissioned before the case did, and the leg now leaves the commissioning to the case. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
-| TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
+| TC-CNET-4.25, 4.26, 4.27, 4.28, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
 | TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 
 The leg is not a required check; the release gate includes it. Until the

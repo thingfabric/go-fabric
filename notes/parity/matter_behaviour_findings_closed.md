@@ -1180,7 +1180,7 @@ Moved here from the open register by W10 (2026-12-07); text verbatim, the closin
   alone and stays `missing`; its UpTime twin runs on a package seam
   (`core.UpTimeFrom`) instead of the clock.
   Fix: a monotonic reading on `clock.Clock` and `clocktest.Fake`.
-  **Closed (B3, E21):** `clock.Clock` has `Monotonic()`, `clock.System` reads the monotonic component of `time.Now` and `clocktest.Fake` advances it apart from the wall clock (`StepWall`, `clock/clocktest/fake.go`). The two matter.js cases the bullet names stay `missing` in `script/testparity/register.json` until they are ported; their port no longer waits on the clock.
+  **Closed (B3, E21):** `clock.Clock` has `Monotonic()`, `clock.System` reads the monotonic component of `time.Now` and `clocktest.Fake` advances it apart from the wall clock (`StepWall`, `clock/clocktest/fake.go`). The two matter.js cases the bullet names are ported (`cluster/lock/doorlockserver_lockout_parity_matterjs_test.go`, `cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go`).
 - **ColorControl `MatterQuiesce` leaves the quieter's pending-report
   timers.** `cluster/light/colorcontrol_transitions.go` stops the engine
   only; the LevelControl fix of PR #170 (`MatterQuiesce` drops the held

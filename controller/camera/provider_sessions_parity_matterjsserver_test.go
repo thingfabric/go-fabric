@@ -312,10 +312,11 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 			t.Errorf("reports = %q", got)
 		}
 	})
-	t.Run("ignores other attributes of the provider and the same attribute id of another cluster", func(t *testing.T) {
-		// The service compares CurrentSessions alone at a batch end; the
-		// fixture carries no other attribute, so what is shown is that an
-		// unchanged list reports nothing.
+	// matterjs-server is told of each attribute and ignores the others
+	// ("ignores other attributes of the provider and the same attribute id
+	// of another cluster"); the service here reads CurrentSessions at a
+	// batch end and is told of none.
+	t.Run("reports nothing at a batch end with an unchanged CurrentSessions", func(t *testing.T) {
 		f := newPSFixture()
 		f.pastFirstBatch()
 		f.batch()
@@ -451,11 +452,12 @@ func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 			t.Errorf("session %d", resp.sessionID)
 		}
 		calls := f.callsNow()
-		if len(calls) != 1 || !strings.HasPrefix(calls[0], "provideOffer:5/1:") || !strings.Contains(calls[0], "OriginatingEndpointId:0x") {
+		if len(calls) != 1 || !strings.HasPrefix(calls[0], "provideOffer:5/1:") {
 			t.Fatalf("calls = %q", calls)
 		}
-		sent := f.svc.ps
-		_ = sent
+		if sent, ok := f.sent[0].(wpdef.ProvideOfferRequest); !ok || sent.OriginatingEndpointId == nil || *sent.OriginatingEndpointId != 3 {
+			t.Errorf("sent %+v, want originating endpoint 3", f.sent[0])
+		}
 		got := make([][3]int, 0, 1)
 		for _, s := range f.sessions() {
 			got = append(got, [3]int{int(s.Id), int(s.PeerEndpointId), int(s.FabricIndex)})

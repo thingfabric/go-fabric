@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behavior/system/sessions/SessionsBehavior.ts (matter.js) — pin lifts are followed function by function.
+
 package node
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -99,6 +103,7 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 	}
 	e.mu.Unlock()
 	if closedMeanwhile {
+		last = e.recounted(last)
 		e.reachClosed(last)
 		e.emit("session_closed", last, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 	}
@@ -112,6 +117,22 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 	}
 	_, err := n.sec.sessions.Get(id)
 	return err == nil
+}
+
+// recounted is info with the subscriptions its session has now: none once it
+// closed, whose subscriptions end before the close is reported
+// ([thingfabric.dev/go-fabric/im/subscription.Manager.CloseSession], which
+// reports no change of its own).
+// matter.js converts the closed session at that moment too, after its
+// subscriptions left it (#convertToExposedSession, SessionsBehavior.ts:73;
+// closeSubscriptions(), NodeSession.ts:498, before the session leaves the
+// manager's registeredSessions, NodeSession.ts:503, at effbe2151).
+func (e *sessionEvents) recounted(info SessionInfo) SessionInfo {
+	if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
+		ids := n.subscriptionIDs()[info.ID]
+		info.Subscriptions, info.SubscriptionIDs = len(ids), ids
+	}
+	return info
 }
 
 // closed reports an announced session's close with its last state
@@ -130,6 +151,7 @@ func (e *sessionEvents) closed(id datatype.SessionID) {
 	if !ok {
 		return
 	}
+	info = e.recounted(info)
 	e.reachClosed(info)
 	e.emit("session_closed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 }
@@ -145,9 +167,8 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 	}
 	if now, live := e.info(id); live {
 		info = now
-	} else if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
-		ids := n.subscriptionIDs()[id]
-		info.Subscriptions, info.SubscriptionIDs = len(ids), ids
+	} else {
+		info = e.recounted(info)
 	}
 	e.mu.Lock()
 	if _, still := e.known[id]; still {
@@ -158,6 +179,27 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 		n.pairRec.subscribed(uint8(info.FabricIndex))
 	}
 	e.emit("subscriptions_changed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSubscriptionsChanged })
+}
+
+// fabricStays reports the subscription changes of the announced sessions of
+// fabricIndex that the flush of the leaving fabric kept silent
+// ([thingfabric.dev/go-fabric/im/subscription.Manager.OnSessionSubscriptionsChanged]):
+// the store refused to remove the fabric, so no close of the sessions tells
+// them.
+func (e *sessionEvents) fabricStays(fabricIndex datatype.FabricIndex) {
+	e.mu.Lock()
+	told := map[datatype.SessionID][]uint32{}
+	for id := range e.known {
+		if info := e.known[id]; info.FabricIndex == fabricIndex {
+			told[id] = slices.Sorted(slices.Values(info.SubscriptionIDs))
+		}
+	}
+	e.mu.Unlock()
+	for _, id := range slices.Sorted(maps.Keys(told)) {
+		if now, live := e.info(id); live && !slices.Equal(slices.Sorted(slices.Values(now.SubscriptionIDs)), told[id]) {
+			e.subscriptionsChanged(id)
+		}
+	}
 }
 
 // emit runs every observer's hook for event, after the facade's own

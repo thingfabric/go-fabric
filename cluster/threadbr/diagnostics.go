@@ -327,10 +327,12 @@ func channelPage0Mask(v thread.DatasetView) []byte {
 
 // routingRole maps the border router's role as
 // DirectThreadNetworkDiagnosticsProvider.cpp:104-145 maps otDeviceRole:
-// disabled Unspecified, detached Unassigned, router Router, leader Leader; a
-// child is a REED as a router-eligible FTD, an EndDevice when its record says
-// it is not a full Thread device, a SleepyEndDevice when it is not
-// rx-on-when-idle.
+// disabled Unspecified, detached Unassigned, router Router, leader Leader. A
+// child is a SleepyEndDevice when its record's Mode is not rx-on-when-idle, an
+// EndDevice when it is not a full Thread device, otherwise Reed. chip asks its
+// own stack, otThreadIsRouterEligible(), for the router eligibility (:129-137);
+// the record has no such field, so a full Thread device counts as eligible, and
+// so does a child without a Mode (BD-Thread-TND-FromBorderRouter).
 func routingRole(d thread.NodeDiagnostics) tnd.RoutingRoleEnum {
 	switch d.Role {
 	case thread.RoleDisabled:

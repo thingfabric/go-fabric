@@ -44,7 +44,7 @@ import (
 // was added to its Set or list (packages/node/src/node/integration/
 // ProtocolService.ts:167, :191, :220; :241, :262, :288; :433-435, :524).
 // matter.js emits the request's paths one after the other, a producer each
-// (AttributeReadResponse.ts:88-100 at effbe2151) — so two paths are no longer
+// (AttributeReadResponse.ts:88-100 at effbe2151) — so two paths are not
 // merged into one sorted run: the second path's reports follow the first's.
 //
 // Mirrors matter.js ServerSubscription.ts:649-742 at effbe2151
@@ -717,9 +717,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// itself, which is what brings the public Matter.framework's MTRDevice to
 	// `InitialSubscriptionEstablished`
 	// (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3402-3414 at 043d5633).
-	// An extra ReportData after it is a regular subscription update; in run 18
-	// of this project's Apple Home pairing runs it appeared to disturb the
-	// pairing (the run's log is not in the repository).
+	// An extra ReportData after it is a regular subscription update.
 
 	// Stamp lastReport=now on the freshly-created subscription so the
 	// engine treats the initial-report flush + primer as the first

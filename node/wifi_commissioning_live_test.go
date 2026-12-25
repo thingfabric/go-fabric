@@ -172,9 +172,10 @@ func (a *joinReannouncer) joins() int {
 
 // TestLiveWiFiJoinReannounces: a successful join announces the node's
 // DNS-SD records — the ConnectNetwork command's (commissioning over IP)
-// once, and the rejoin of the committed network at the next Start once —
-// and a failed join does not (matter.js
-// DummyWifiNetworkCommissioningServer.ts:132-133 at effbe2151).
+// once (as matter.js's example server does,
+// DummyWifiNetworkCommissioningServer.ts:132-133 at effbe2151), and the rejoin
+// of the committed network at the next Start once — and a failed join does
+// not.
 func TestLiveWiFiJoinReannounces(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

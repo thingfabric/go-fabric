@@ -57,9 +57,7 @@ func (h logRecorder) at(level slog.Level) []string {
 // with no usable family, the interface state a waiting retry keeps, and
 // the addresses an interface gains (InterfaceResponder.ts #transmit,
 // #sendFailed, #multicastMissed, #holdBack, #sendDeferred, prune; the
-// record cache's 15 minutes). Not ported are two loop variants: the failure
-// "an interface without an address" (MdnsServerTransportTest.ts:214) and the
-// end "peers dropped the records" (MdnsServerTransportTest.ts:435).
+// record cache's 15 minutes).
 func TestMdnsServerTransportNotices(t *testing.T) {
 	t.Parallel()
 	controller := &net.UDPAddr{IP: net.ParseIP("192.168.200.2"), Port: 5353}

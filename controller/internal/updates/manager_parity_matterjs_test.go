@@ -207,10 +207,7 @@ func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 // (SoftwareUpdateManager.ts:1729-1731) and #onSoftwareVersionChanged
 // (:1035-1089), at effbe2151. The suppression is recorded as the
 // admission of a restart query records it (provider.go AdmitQuery); that
-// half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity. The
-// first row's update still waits for its apply, where a startUp fails
-// nothing either way: the row shows the suppression consumed, not that it
-// kept a failure away.
+// half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity.
 func TestManagerSuppressNextStartUpParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -219,7 +216,7 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 		session, suppress uint16
 		wantFailed        int
 	}{
-		{"matching session suppresses", mattercore.OTAUpdateWaitForApply, 42, 42, 0},
+		{"matching session suppresses", mattercore.OTAUpdateApplying, 42, 42, 0},
 		{"different session does not suppress", mattercore.OTAUpdateApplying, 77, 999, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

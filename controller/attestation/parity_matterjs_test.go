@@ -11,9 +11,7 @@ import (
 
 // TestParityChecks: the DeviceAttestationCheck values of matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:32-107 at
-// effbe2151, in declaration order, without AttestationElementsTooLong
-// (DeviceAttestationValidator.ts:77), which the list below leaves out, and
-// without the deprecated CdSignerVerificationSkipped (:95-96), which
+// effbe2151, in declaration order, without the deprecated CdSignerVerificationSkipped (:95-96), which
 // matter.js no longer emits.
 func TestParityChecks(t *testing.T) {
 	t.Parallel()
@@ -24,7 +22,7 @@ func TestParityChecks(t *testing.T) {
 		attestation.CertificateRevoked, attestation.FirmwareInfoMismatch, attestation.CertificationTypeProvisional,
 		attestation.CertificationTypeTest, attestation.CertificateIDNotVerified, attestation.CertificateUnparseable,
 		attestation.DacFormatInvalid, attestation.PaiFormatInvalid,
-		attestation.AttestationElementsUnparseable, attestation.CertificationDeclarationUnparseable,
+		attestation.AttestationElementsUnparseable, attestation.AttestationElementsTooLong, attestation.CertificationDeclarationUnparseable,
 		attestation.CertificationDeclarationFormatInvalid, attestation.CdSignerUnknown,
 		attestation.OfficialCdSignedByTestSigner, attestation.PaaTrustStoreTimeMismatch,
 		attestation.DclServiceUnavailable, attestation.TrustedAsTestCertificate, attestation.ValidationError,
@@ -35,7 +33,7 @@ func TestParityChecks(t *testing.T) {
 		"CertificationDeclarationFieldMismatch", "CertificateRevoked", "FirmwareInfoMismatch",
 		"CertificationTypeProvisional", "CertificationTypeTest", "CertificateIdNotVerified",
 		"CertificateUnparseable", "DacFormatInvalid", "PaiFormatInvalid",
-		"AttestationElementsUnparseable", "CertificationDeclarationUnparseable",
+		"AttestationElementsUnparseable", "AttestationElementsTooLong", "CertificationDeclarationUnparseable",
 		"CertificationDeclarationFormatInvalid", "CdSignerUnknown", "OfficialCdSignedByTestSigner",
 		"PaaTrustStoreTimeMismatch", "DclServiceUnavailable",
 		"TrustedAsTestCertificate", "ValidationError",

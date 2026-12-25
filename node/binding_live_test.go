@@ -441,23 +441,15 @@ func TestLiveBinding(t *testing.T) {
 	writeBinding := func(entries ...datatype.NodeID) {
 		t.Helper()
 		list := make(spec.List[bindingdef.TargetStruct], 0, len(entries))
-		local := make([]bindingdef.TargetStruct, 0, len(entries))
 		for _, id := range entries {
 			node, ep, cl := id, targets[id].ep, onoffdef.ClusterID
 			list = append(list, bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl})
-			local = append(local, bindingdef.TargetStruct{Node: new(id), Endpoint: new(ep), Cluster: new(cl)})
 		}
 		st, err := commissioned[bindDUT].Write(ctx, []interaction.WriteRequest{{
 			Path: attrPath(switchEP, bindingdef.ClusterID, bindingdef.AttrBinding), Value: list,
 		}}, interaction.WriteOptions{DisableListChunking: true})
-		if err == nil && st.Err() == nil {
-			return
-		}
-		// A write the wire refuses is logged, and the entries are written
-		// on the DUT itself, on the session's fabric.
-		t.Logf("Binding write over the wire: %v %v; writing it locally", st, err)
-		if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, local); err != nil {
-			t.Fatal(err)
+		if err != nil || st.Err() != nil {
+			t.Fatalf("Binding write: %+v %v", st, err)
 		}
 	}
 	writeBinding(bindTH2, bindTH3)

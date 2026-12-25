@@ -9,7 +9,6 @@ package handshake
 // off the cited TypeScript, not computed by the code under test.
 
 import (
-	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -49,20 +48,19 @@ func TestParityCASEServerStatusCodes(t *testing.T) {
 // ChannelStatusResponseError (the peer's StatusReport) or a
 // PeerUnresponsiveError (PeerMessageMissingError extends it) → none;
 // anything else (UnexpectedDataError of a malformed Sigma1, a fabric id
-// mismatch, a bad signature) → InvalidParam. The switch below repeats the
-// responder's; the test holds how the errors are told apart, not what is
-// sent.
+// mismatch, a bad signature) → InvalidParam. That Serve sends the report is
+// TestCASEServerUnknownFabric's and TestCASEServerBadSigma3's.
 func TestParityCASEServerErrorReport(t *testing.T) {
 	t.Parallel()
 	report := func(err error) string {
-		switch {
-		case errors.Is(err, sigma.ErrNoSharedTrustRoots):
-			return "NoSharedTrustRoots"
-		case causedByPeerStatusOrUnresponsive(err):
+		code, tell := caseFailureReport(err)
+		if !tell {
 			return "none"
-		default:
-			return "InvalidParam"
 		}
+		return map[mrp.SecureChannelStatusCode]string{
+			mrp.SecureChannelStatusNoSharedTrustRoots: "NoSharedTrustRoots",
+			mrp.SecureChannelStatusInvalidParam:       "InvalidParam",
+		}[code]
 	}
 	for _, c := range []struct {
 		name string

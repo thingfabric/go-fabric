@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"strings"
 
+	"thingfabric.dev/go-fabric/internal/attestcert"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -145,11 +146,11 @@ func IsTestCDSigner(skid []byte) bool {
 // not asked, nor is chip's X.509 profile of the chain. Mirrors
 // CdSigners.verifyCertificate (CdSigners.ts:90-136 at effbe2151).
 func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
-	c, err := parseAttCert(der, kindCDSigner, false)
+	c, err := attestcert.Parse(der, attestcert.KindCDSigner, false)
 	if err != nil {
 		return nil, err
 	}
-	x := c.x509
+	x := c.X509
 	switch {
 	case !bytes.Equal(x.SubjectKeyId, skid):
 		return nil, fmt.Errorf("attestation: the certificate is that of key %x, asked for was %x", x.SubjectKeyId, skid)
@@ -157,7 +158,7 @@ func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 		return nil, errors.New("attestation: the CSA's CD root signs certificates, not declarations")
 	case !bytes.Equal(x.AuthorityKeyId, csaCDRootSKID):
 		return nil, fmt.Errorf("attestation: the issuer's key is %x, a CD signer's is the CSA's CD root %x", x.AuthorityKeyId, csaCDRootSKID)
-	case c.notBefore < csaCDRootNotBefore || c.notBefore > csaCDRootNotAfter:
+	case c.NotBefore < csaCDRootNotBefore || c.NotBefore > csaCDRootNotAfter:
 		return nil, errors.New("attestation: the CSA's CD root was not valid when the certificate began to be")
 	}
 	if err := VerifySignedBy(x, p256Point(csaCDRootPublicKey)); err != nil {

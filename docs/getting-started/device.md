@@ -193,7 +193,7 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
 - `Health.Interval` and `Network.InterfaceCheck` are not below 1 s when
   positive (`Health.Interval` not negative; a negative `InterfaceCheck` turns
   the check off);
-- `Limits.SupportedFabrics` is at most 254;
+- `Limits.SupportedFabrics` is 5 to 254, when set;
 - the advertised device name (`ProductDescription.Name`, else
   `BasicInformation.NodeLabel`) is at most 32 bytes, and `Network.MDNS`'s
   settings are not combined with an own `Advertiser`;

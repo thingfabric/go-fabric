@@ -38,15 +38,18 @@ import (
 // supplies its faults ([GeneralDiagnosticsConfig].Faults); UpTime and
 // TotalOperationalHours come from a monotonic clock.
 type GeneralDiagnostics struct {
-	// mu guards clock, startTime, rebootCount, baseOperationalTime,
+	// mu guards clock, startTime, startMono, rebootCount, baseOperationalTime,
 	// deviceLoad, endpoint and emitter. opMu is taken after it.
 	mu sync.RWMutex
 
 	// log is [GeneralDiagnosticsConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
-	clock      clock.Clock
+	clock clock.Clock
+	// startTime and startMono are the wall clock and the monotonic clock
+	// ([clock.Clock]) when the server was made.
 	startTime  time.Time
+	startMono  time.Duration
 	bootReason gendiagdef.BootReasonEnum
 
 	// The persisted counters ([GeneralDiagnosticsConfig].RebootCount and
@@ -91,13 +94,14 @@ type GeneralDiagnostics struct {
 	noDataModelTest bool
 
 	// opSession is the operational time this process counted up to the
-	// checkpoint opLast, both guarded by opMu (taken after mu). Mirrors
+	// checkpoint opLast, a monotonic reading, both guarded by opMu (taken
+	// after mu). Mirrors
 	// matter.js GeneralDiagnosticsServer.ts totalOperationalHoursCounter and
 	// lastTotalOperationalHoursCounterUpdateTime (:459-467 at effbe2151): what was
 	// counted stays counted when the clock steps back.
 	opMu      sync.Mutex
 	opSession time.Duration
-	opLast    time.Time
+	opLast    time.Duration
 
 	// utcClock is the node's TimeSynchronization UTC time; nil when the
 	// node has no TimeSynchronization cluster
@@ -379,8 +383,8 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 		},
 	}
 	g.log.Store(cfg.Logger)
-	g.startTime = g.clock.Now()
-	g.opLast = g.startTime
+	g.startTime, g.startMono = g.clock.Now(), g.clock.Monotonic()
+	g.opLast = g.startMono
 	g.ifWatch = netwatch.New(g.currentClock, g.interfaceSnapshot, g.interfacesChanged)
 	switch {
 	case cfg.InterfaceCheckInterval < 0:
@@ -403,7 +407,7 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 func (g *GeneralDiagnostics) UpTimeSeconds() uint64 {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return uint64(elapsedSince(g.startTime, g.clock.Now()).Seconds())
+	return uint64(elapsedSince(g.startMono, g.clock.Monotonic()).Seconds())
 }
 
 // TotalOperationalTime is the node's operational time: the persisted base
@@ -453,13 +457,13 @@ func (g *GeneralDiagnostics) CheckDataModelTest(maxPathsPerInvoke uint16, logger
 	return nil
 }
 
-// elapsedSince is the time from start to end, floored at zero: a backward
-// clock step would otherwise lower the operational time below what was
+// elapsedSince is the time between two monotonic readings, floored at zero: a
+// clock of a host that goes back would otherwise lower the operational time below what was
 // persisted (and wrap the uint32 TotalOperationalHours and the uint64
 // SystemTimeMs). Mirrors matter.js GeneralDiagnosticsServer.ts elapsedSince
 // (:87-95 at effbe2151).
-func elapsedSince(start, end time.Time) time.Duration {
-	return max(end.Sub(start), 0)
+func elapsedSince(start, end time.Duration) time.Duration {
+	return max(end-start, 0)
 }
 
 // operationalSession folds the time elapsed since the last checkpoint into
@@ -469,7 +473,7 @@ func elapsedSince(start, end time.Time) time.Duration {
 func (g *GeneralDiagnostics) operationalSession() time.Duration {
 	g.opMu.Lock()
 	defer g.opMu.Unlock()
-	now := g.clock.Now()
+	now := g.clock.Monotonic()
 	g.opSession += elapsedSince(g.opLast, now)
 	g.opLast = now
 	return g.opSession
@@ -526,14 +530,12 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// GeneralDiagnosticsServer.ts totalOperationalHours getter).
 		total := g.baseOperationalTime + g.operationalSession()
 		return uint32(total / time.Hour), true //nolint:gosec // 2^32 hours is ~490,000 years
-	// BootReason / ActiveHardwareFaults / ActiveRadioFaults /
-	// ActiveNetworkFaults are OPTIONAL on GeneralDiagnostics. matter.js's
-	// `examples/device-bridge-onoff` sample does NOT emit these four, and in 21
-	// logged pairings Apple Home did not ask for the BootReason attribute
-	// (notes/parity/by_design.md, L1-D06). That empty fault lists keep it from
-	// storing the cluster is assumed. BootReason still surfaces via the
-	// §11.12.8.4 BootReason event (id 0x0000) on Subscribe-Initial. The
-	// attribute itself is not needed when the event flows.
+	// BootReason (0x0004) is optional (general-diagnostics.element.ts:33 at
+	// effbe2151) and not served; the boot reason goes out as the BootReason
+	// event (id 0x03, Core §11.12.8.4; :90), emitted when the node starts
+	// ([GeneralDiagnostics.EmitBootReason]), as matter.js emits it when the
+	// node goes online (#online, GeneralDiagnosticsServer.ts:414-420).
+	// notes/parity/by_design.md, L1-D06.
 	case gendiagAttrBootReason:
 		return nil, false
 	case gendiagAttrActiveHardwareFaults, gendiagAttrActiveRadioFaults, gendiagAttrActiveNetworkFaults:
@@ -625,14 +627,15 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // upTime is the node's System Time, the time since the node came up, which
 // UpTime and TimeSnapshot's SystemTimeMs both read. Mirrors matter.js
 // GeneralDiagnosticsServer.ts systemTime (:61-85 at effbe2151): the larger of the
-// elapsed time on the monotonic clock and on the wall clock — Go's
-// monotonic reading, like Time.nowUs, stops while the host is suspended,
+// elapsed time on the monotonic clock and on the wall clock — the clock's
+// Monotonic, like Time.nowUs, may stop while the host is suspended,
 // and the wall clock folds the suspend back in — never below the highest
 // value already reported, so setting the wall clock back does not lower it,
 // and never negative.
 func (g *GeneralDiagnostics) upTime() time.Duration {
-	now := g.clock.Now()
-	return g.upTimeFrom(now.Sub(g.startTime), now.Round(0).Sub(g.startTime.Round(0)))
+	// Round(0) drops Go's own monotonic reading, which Sub would take instead
+	// of the wall clock's.
+	return g.upTimeFrom(g.clock.Monotonic()-g.startMono, g.clock.Now().Round(0).Sub(g.startTime.Round(0)))
 }
 
 // upTimeFrom folds the elapsed monotonic and wall-clock times into UpTime
@@ -913,7 +916,7 @@ func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // EmitBootReason fires the Matter §11.12.8.4 BootReason event (id
-// 0x0000, priority Critical) via the wired [contract.EventEmitter].
+// 0x03, priority Critical) via the wired [contract.EventEmitter].
 // No-op when the emitter has not been wired yet — the daemon calls this
 // once at startup after topology assembly. Mirrors matter.js
 // packages/node/src/behaviors/general-diagnostics/

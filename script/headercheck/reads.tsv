@@ -377,7 +377,7 @@ client/interaction/invoke_batch.go	4d9f2406d5a0	mirrors behaviour	matter.js	pack
 client/interaction/invoke_batch_parity_matterjs_test.go	41fa83a2ac31	ported test	matter.js	packages/protocol/test/action/client/ClientInteractionInvokeTest.ts	passages	-
 client/interaction/invoke_batcher.go	08f3588f7a41	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/probe.go	8c32c1b4dc1f	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
-client/interaction/provider.go	9fc0fdcc528c	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits is the module's own
+client/interaction/provider.go	242621299a13	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits is the module's own
 client/interaction/read.go	cd8c17021054	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/register_race_internal_test.go	f021e9d57a4b	own	-	-	whole	-
 client/interaction/report.go	bb163c223996	parallel structure	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
@@ -566,7 +566,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	a37eb4a01651	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
+cluster/core/general_diagnostics.go	4bb8410d8551	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -1048,14 +1048,12 @@ contract/wifi.go	c5d2b3c057c3	mirrors behaviour	connectedhomeip	src/include/plat
 controller/advertise.go	c6f7ddc92b79	mirrors behaviour	matter.js	packages/protocol/src/advertisement/ServiceDescription.ts	whole	-
 controller/attestation/cd.go	57e94d9452d2	parallel structure	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts	passages	-
 controller/attestation/cdsigners.go	3b3815fbdfbe	mirrors behaviour	matter.js	packages/protocol/src/certificate/CdSigners.ts	whole	the domain divides the matter so: the signers' table and its lookups
-controller/attestation/cert.go	be329e5a479e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
 controller/attestation/check.go	dbe645afa266	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	whole	-
 controller/attestation/chipvectors_test.go	250a1125cfe0	ported test	matter.js	packages/protocol/test/certificate/AttestationCertificateProfileTest.ts	passages	-
 controller/attestation/doc.go	c6370ce78749	mirrors behaviour	-	-	whole	-
 controller/attestation/nocsr.go	fb1cf3a31f36	parallel structure	matter.js	packages/protocol/src/certificate/NocsrValidator.ts	whole	-
 controller/attestation/policy.go	f646794a4e4a	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	passages	-
 controller/attestation/pqc.go	620986d54f4e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/CertificateSignature.ts	whole	-
-controller/attestation/profile.go	2011e82e49fd	parallel structure	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	passages	-
 controller/attestation/store.go	370296c83a62	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	passages	-
 controller/attestation/trust.go	a965c4cf8acb	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/attestation/trust_facts_test.go	c395079e917d	own	-	-	whole	-
@@ -1177,7 +1175,7 @@ controller/client/json_compat_test.go	6905dd5111ea	mirrors behaviour	-	-	passage
 controller/client/json_value_of_test.go	f0caa5488b5a	mirrors behaviour	-	-	passages	-
 controller/client/known.go	33db8683f5d0	own	-	-	whole	-
 controller/client/label.go	5daa7cd8fdf7	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
-controller/client/network.go	6b4973a44f26	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	passages	a passage only, NetworkClient.ts:131-298,374-398; the rest of the file is own; NetworkClient.ts: two rules of the source and an observer of its own
+controller/client/network.go	f343fe396e13	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	passages	a passage only, NetworkClient.ts:131-298,374-398; the rest of the file is own; NetworkClient.ts: two rules of the source and an observer of its own
 controller/client/node.go	019c1f87fa15	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	whole	-
 controller/client/node_disable_race_test.go	9e6f2cc6ac76	mirrors behaviour	matter.js	packages/node/src/node/ClientNode.ts	passages	-
 controller/client/observers.go	13f13c062a8d	mirrors behaviour	matter.js	packages/node/src/node/client/ClientStructureEvents.ts	whole	-
@@ -1785,6 +1783,8 @@ im/write_parity_test.go	8062638caf0d	ported test	connectedhomeip	src/app/tests/T
 im/write_version_check_test.go	b76cc2ab16e1	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	passages	-
 internal/aclrule/aclrule.go	042ad0db2802	mirrors behaviour	connectedhomeip	src/access/AccessControl.cpp	whole	-
 internal/aclsubject/aclsubject.go	4c1f9ad92c36	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	-
+internal/attestcert/cert.go	be329e5a479e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
+internal/attestcert/profile.go	2011e82e49fd	parallel structure	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts	passages	-
 internal/attestids/attestids.go	2581ce9c7de8	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
 internal/attestids/dn_value_tags_parity_matterjs_test.go	fe6e0acee6f8	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	-
 internal/bridgeseam/bridgeseam.go	9d001913fa8b	own	-	-	passages	-
@@ -2074,7 +2074,7 @@ node/security_established_r5_internal_test.go	ebb35287bdd0	own	-	-	whole	-
 node/served.go	62dc92eb4640	mirrors behaviour	matter.js	packages/protocol/src/action/server/AccessControl.ts	whole	-
 node/server_node_attestation_parity_matterjs_test.go	5c63e6798dca	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
 node/server_node_orphaned_fabric_parity_matterjs_test.go	c10ed13dc290	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
-node/session_events.go	5e2f1a226214	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
+node/session_events.go	e5e7d18d41cf	parallel structure	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
 node/session_events_parity_matterjs_test.go	e35bb7f49b30	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 node/sessions.go	89216215d35a	mirrors behaviour	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	whole	-
 node/setindex.go	f51c6b6eaddc	own	-	-	whole	-
@@ -2256,7 +2256,7 @@ secure/mattercert/der.go	56d906f1a4fe	mirrors behaviour	matter.js	packages/proto
 secure/mattercert/der_codec_parity_matterjs_test.go	56f4fbcfcc08	ported test	matter.js	packages/general/test/codec/DerCodecTest.ts	passages	-
 secure/mattercert/der_edges_test.go	13050f334404	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/dn.go	ff7460a2295b	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
-secure/mattercert/dn_rules_pin_db021da0_test.go	1d7bbee7d1f3	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+secure/mattercert/dn_rules_test.go	1d7bbee7d1f3	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/dn_standard_test.go	6785ab06a87d	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/doc.go	d9656e438d97	own	-	-	whole	-
 secure/mattercert/encode.go	8d65fb9e816f	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	passages	-

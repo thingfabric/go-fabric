@@ -1053,12 +1053,7 @@ var chipFamilies = []family{
 			"2.2": {classHarness, "TC-FLW-2.2 has an operator change the measured value between two reads (a UserPrompt under FLW.M.FlowChange); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in", false},
 		},
 	},
-	{
-		name: "I", deviceType: dtOnOffLight,
-		exclude: map[string]gap{
-			"2.4": {classHarness, "TC-I-2.4 checks the reports of IdentifyTime against its Q quality (TC_I_2_4.py at 043d5633); no run of it against this module is on record, while matter.js runs it (test/app-slow/I.test.ts)", false},
-		},
-	},
+	{name: "I", deviceType: dtOnOffLight},
 	{name: "LVL", deviceType: dtColorTempLight},
 	{name: "LWM", deviceType: dtLaundryWasher},
 	{name: "WASHERCTRL", deviceType: dtLaundryWasher},

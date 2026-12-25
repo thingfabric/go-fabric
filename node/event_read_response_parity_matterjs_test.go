@@ -23,7 +23,7 @@
 //
 // The Go root serves ReachableChanged (BasicInformation's Reachable is
 // served), so the non-existent event is GeneralDiagnostics'
-// HardwareFaultChange, absent on both roots.
+// HardwareFaultChange, which a root without a fault source does not emit.
 package node_test
 
 import (

@@ -204,8 +204,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 	// with): the commissioning fails, no fabric stays, the device stays up
 	// and commissionable. matter.js also awaits a commissioning
 	// announcement (adSpy.announced, FailsafeCommissioningTest.ts:324-334);
-	// the subtest asserts the commissionable record instead and is named
-	// for it.
+	// the subtest waits for it and asserts the commissionable record too.
 	t.Run("recovers cleanly and stays commissionable when initial ACL creation fails during addNOC", func(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)
@@ -233,7 +232,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		if !creds.failed() || !strings.Contains(err.Error(), "addNoc") || !strings.Contains(err.Error(), "ACL entry") || strings.Contains(err.Error(), "simulated ACL transaction failure") {
 			t.Fatalf("commissioning: %v, want AddNOC refused for the initial ACL", err)
 		}
-		if err := site.Settle(ctx); err != nil {
+		if err := site.Eventually(ctx, "the commissionable re-announcement", func() bool { return spy.announced() > 0 }); err != nil {
 			t.Fatal(err)
 		}
 		if n := fabrics(t, u); n != 0 || !u.Device.Running() || !spy.commissionable() {

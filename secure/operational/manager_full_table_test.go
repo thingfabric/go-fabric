@@ -13,7 +13,7 @@ import (
 // TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk: at a full
 // id space an allocation reclaims the oldest staked id
 // (BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly) from a queue, without
-// walking the 65534-entry table under the manager's write lock (two walks
+// walking the 65535-entry table under the manager's write lock (two walks
 // per allocation, about 0.5 ms each, measured).
 func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.T) {
 	t.Parallel()

@@ -12,7 +12,7 @@ package mattercert_test
 // ValidateVVSC checks both, on the decoded certificate (DecodeVVSC) and on
 // a certificate changed after decoding. matter.js's "refuses a second
 // matter-vvs-id" is the decoder's repeated-attribute rule
-// (TestDecodeDNRulesPinDB021da0).
+// (TestDecodeDNRules).
 
 import (
 	"errors"

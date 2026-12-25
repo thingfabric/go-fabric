@@ -31,8 +31,7 @@ func icdTestClient(t *testing.T, st Store, table *icd.PeerTable) *ICDClient {
 
 // TestICDClientCloseRefusesNewWork: once close returned, no operation
 // starts on the client — its doc says it waits for the operations, so none
-// may begin after the wait. Before, startLocked started the operation's
-// goroutine after close, an Add after Wait.
+// may begin after the wait.
 func TestICDClientCloseRefusesNewWork(t *testing.T) {
 	t.Parallel()
 	c := icdTestClient(t, &MemoryStore{}, nil)

@@ -1623,8 +1623,6 @@ controller/attestation/keyid.go	3a380fb50d8044bc
 controller/attestation/nocsr.go	18d9d00c13404304
 controller/attestation/pqc_parity_matterjs_test.go	061e5cea90ef6266
 controller/attestation/pqc_parity_matterjs_test.go	716d5c5cb0ae08ac
-controller/attestation/profile.go	692e484dc1f6c6dc
-controller/attestation/profile.go	a37bc8041a489895
 controller/attestation/staticstore_test.go	c51147779649806e
 controller/attestation/store.go	29377483b0bea712
 controller/attestation/store.go	6f3ce5b78ac74fbc
@@ -3129,6 +3127,8 @@ internal/aclrule/session.go	09f19640b445505e
 internal/aclrule/session.go	7dea109a9cf8e35a
 internal/aclrule/session.go	ef02047cafc76167
 internal/aclsubject/aclsubject.go	17bfc95db01fe960
+internal/attestcert/profile.go	692e484dc1f6c6dc
+internal/attestcert/profile.go	a37bc8041a489895
 internal/attestids/attestids.go	b707235bb9bef5c8
 internal/chipdm/acknowledged.go	c52d4ad2daef2905
 internal/chipdm/chipxml.go	04425b69df2226aa

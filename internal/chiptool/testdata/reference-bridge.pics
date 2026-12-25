@@ -147,7 +147,7 @@ MCORE.FS=0
 MCORE.UI.FACTORYRESET=0
 MCORE.DT_SW_COMP=0
 
-# --- Device attestation (examples/reference-bridge/wiring.go) ---------------
+# --- Device attestation (examples/reference-bridge/attestation.go) ------------
 # Test DAC chain and a test Certification Declaration without dac_origin
 # fields or firmware information.
 MCORE.DA.CERTDECL_ORIGIN_VENDORID=0

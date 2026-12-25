@@ -1626,7 +1626,7 @@
         {
           "it": "recovers a following top-level term after partial optionality",
           "class": "js-runtime-only",
-          "reason": "error recovery of matter.js's model parser for its validation report; the module's conformance parser (internal/chipdm, reading chip's XML) refuses the text"
+          "reason": "error recovery of matter.js's model parser for its validation report; the module's conformance parser (internal/chipdm, which reads the snapshot's conformance text) refuses the text"
         },
         {
           "it": "is obsolete but not disallowed",
@@ -3435,15 +3435,12 @@
     },
     {
       "path": "packages/node/test/behavior/system/network/ConnectionStateTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/client:TestConnectionStateParityMatterJS",
         "controller/client:TestConnectionStateWithoutAddressParity"
       ],
-      "missing": [
-        "transitions to WaitingForDeviceDiscovery when a registered ICD misses its check-in"
-      ],
-      "reason": "Ten cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). Missing, controller-side: the IcdClient's checkInMissed (ClientNode's ICD client); Register candidate. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity).",
+      "reason": "Eleven cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). The missed Check-In is one of a registered LIT device that went silent, on the site's clock. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity).",
       "snapshotSha": "83f5ea26601b2afee3b43f36a446375aae88d6b2"
     },
     {
@@ -3567,7 +3564,7 @@
         "bridge:TestCommissioningWindow_OpenWindow_DurationTooLong_ReturnsInvalid",
         "bridge:TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand",
         "cluster/core:TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE",
-        "cluster/core:TestAdmComm_OpenWindow_PinDB021da0Cases",
+        "cluster/core:TestAdmComm_OpenWindow_CommandGates",
         "bridge:TestCommandFieldsReader_OpenCommissioningWindow",
         "cluster/core:TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand",
         "bridge:TestCommissioningWindow_OpenWindow_Twice_ReturnsBusy",
@@ -3988,7 +3985,7 @@
     },
     {
       "path": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/lock:TestDoorLockServerParity",
         "cluster/lock:TestDoorLockServerScheduleRestrictedAccessParity",
@@ -4004,10 +4001,7 @@
         "cluster/lock:TestDoorLockServerLockUserChangeParity",
         "cluster/lock:TestDoorLockServerFaceCredentialParity"
       ],
-      "missing": [
-        "measures the lockout on the monotonic clock"
-      ],
-      "reason": "70 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the monotonic-lockout case steps MockTime's wall clock apart from its timers; the server compares Clock.Now readings, monotonic under clock.System, and clocktest.Fake's Now follows StepWall, so the lockout would end early on it. Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
+      "reason": "71 of 71 cases ported onto a commissioned fabrictest pair, one Go file per describe (cluster/lock/doorlockserver_*_parity_matterjs_test.go). The file names no face credential; the server serves FACE (DoorLockServer.ts:86-98), four SetCredential cases of describe(\"DoorLockServer\") run once more with the Face type (doorlockserver_face_parity_matterjs_test.go). Pin lift b25ed960: the three request-validation cases of #5012 are ported (doorlockserver_server_parity_matterjs_test.go, doorlockserver_schedulerestricted_parity_matterjs_test.go); the gate's refusal before a host handler is held by cluster/lock request_gate_test.go. Pin lift b25ed960: \"refuses to store a user type Matter does not define\" calls the server's MatterInvoke directly, as matter.js calls the local agent, and asserts the store's refusal (CONSTRAINT_ERROR, \"does not define the enum value 99\", nothing stored); the wire answer (INVALID_COMMAND through the dispatcher's gate) stays asserted.",
       "snapshotSha": "978448f0403d2851b727a867901fe956f70a8d64"
     },
     {
@@ -4070,6 +4064,7 @@
         "cluster/core:TestGenDiag_UpTimeMonotonicallyNonDecreasing",
         "node:TestOperationalHoursSurviveARestart",
         "cluster/core:TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep",
+        "cluster/core:TestGeneralDiagnosticsOperationalTimeCountsAcrossABackwardWallClockStep",
         "cluster/core:TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart",
         "cluster/core:TestGeneralDiagnosticsTotalOperationalHoursNonNegativeOnABackwardStep",
         "cluster/core:TestGeneralDiagnosticsUpTimeNonNegativeOnABackwardStep",
@@ -4077,11 +4072,10 @@
         "cluster/core:TestGeneralDiagnosticsGoesOfflineCleanlyOnABackwardStep"
       ],
       "missing": [
-        "keeps the operational time counted across a backward wall-clock step",
         "increments rebootCount once per reboot and keeps it across reboots",
         "keeps totalOperationalHours across a reboot"
       ],
-      "reason": "UpTime across forward and backward steps, its high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device. Missing, M4: findings entry \"clock.Clock has no monotonic reading\": the operational time across a wall-clock-only step; clocktest.Fake.StepWall is MockTime.stepWallClock; the case is not ported.",
+      "reason": "UpTime across forward and backward steps, the operational time across a backward step, UpTime's high-water reset across a restart, the non-negative counters and the clean offline transition on a backward step and the integer persisted counter are ported on a fabrictest device; clocktest.Fake.StepWall is MockTime.stepWallClock.",
       "snapshotSha": "874aa320fce0728d471fb1735ae2e91049456e57"
     },
     {
@@ -4251,15 +4245,11 @@
     },
     {
       "path": "packages/node/test/behaviors/icd-management/IcdModeTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "icd:TestIcdModeState"
       ],
-      "missing": [
-        "keeps the active deadline and promise across a forward step",
-        "keeps the active deadline and promise across a backward step"
-      ],
-      "reason": "The machine on the fake clock: start, the may-enter-idle signal without a transition, the forced idle, the two wakes, the window that is never shortened, stop, the promise from one clock reading and in whole milliseconds (icd/mode_parity_matterjs_test.go). Missing: the two wall-clock steps — the machine reads Clock.Now, which on the system clock carries the monotonic reading a wall step does not move, while clocktest.Fake's Now follows StepWall.",
+      "reason": "The machine on the fake clock, whole (icd/mode_parity_matterjs_test.go).",
       "snapshotSha": "7b99feb752196c8cda93148580223886a42c2b95"
     },
     {
@@ -8714,7 +8704,7 @@
         "secure/mattercert:TestDecodeRefusesADNThatIsNotAList",
         "secure/mattercert:TestDecodeDN_NonContextTagInIssuer",
         "secure/mattercert:TestDecodeDN_UnknownContainerInIssuer",
-        "secure/mattercert:TestDecodeDNRulesPinDB021da0"
+        "secure/mattercert:TestDecodeDNRules"
       ],
       "missing": [
         "for CATs between other attributes",
@@ -8818,7 +8808,7 @@
         "secure/mattercert:TestVerify_NOCViaICAC",
         "secure/mattercert:TestVerify_NOCDirectFromRoot",
         "secure/mattercert:TestVerify_StructuralPredicates",
-        "secure/mattercert:TestDecodeDNRulesPinDB021da0",
+        "secure/mattercert:TestDecodeDNRules",
         "secure/mattercert:TestDERDistinguishedNameEdges",
         "secure/mattercert:TestVerifierConstructionAndExtractionRefusals",
         "cluster/core:TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID",
@@ -9260,15 +9250,9 @@
         "ignores an ML-DSA CRL signed with another key",
         "ignores an ML-DSA CRL whose algorithm identifier carries parameters",
         "accepts a CRL from an ML-DSA signer the approved PAA delegated",
-        "ignores an EC-signed CRL from an ML-DSA signer",
-        "accepts a PAA-delegated signer without basic constraints",
-        "accepts a signer a PAI delegated without basic constraints",
-        "ignores a PAA-delegated signer whose PAA may not sign certificates",
-        "ignores a PAA-delegated signer whose VendorID is malformed",
-        "ignores a PAI signer whose VendorID is malformed",
-        "ignores a PAI signing its own CRL that violates the PAI profile"
+        "ignores an EC-signed CRL from an ML-DSA signer"
       ],
-      "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases but the six listed are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
+      "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
       "snapshotSha": "2ce0bbd5c9d5e5d3409ed3d596ce23a3e607c269"
     },
     {
@@ -9424,19 +9408,12 @@
       "path": "packages/protocol/test/fabric/FabricManagerTest.ts",
       "status": "partial",
       "go": [
-        "cluster/core:TestParityFabricManager_AddFabricNotPersistedDirectly",
-        "cluster/core:TestParityFabricManager_PersistAndRestore",
-        "cluster/core:TestParityFabricManager_RemoveFabric",
-        "cluster/core:TestParityFabricManager_AllocateIndexInitially",
-        "cluster/core:TestParityFabricManager_AllocateIndexAfterAdd",
-        "cluster/core:TestParityFabricManager_AllocateIndexMonotonicAfterRemove",
-        "cluster/core:TestParityFabricManager_AllocateIndexSkipsAfterMultiRemove",
         "cluster/core:TestFabricManagerReplacingFabrics",
+        "store:TestFabricManagerAddPersistRemove",
         "store:TestFabricManagerDetermineNextFabricIndex",
         "store:TestFabric_AddExhausted"
       ],
       "missing": [
-        "adding a fabric with same index twice throws error",
         "forwards the events of a replaced and restored fabric once and those of a replaced object never",
         "releases the ICD state only when the fabric in the table is deleted",
         "releases the ICD state when the fabrics are cleared",
@@ -9484,7 +9461,7 @@
           "reason": "a stored label over 32 bytes has no Go subject: the module's label setters bound the label in bytes (cluster/core/operational_credentials.go InitialFabricLabel and UpdateFabricLabel) before matter.js did, BD-chip-FabricLabelBytes; that no other path stores a longer label was not measured"
         }
       ],
-      "reason": "Adding, persistence, removal, all eight index-allocation cases on the SQLite fabric table, and the UpdateNOC replacement keeping group and ACL state, keeping group changes across the fail-safe restore and refusing another root are ported; the event forwarding between replaced Fabric objects has no Go counterpart (a Go fabric is a store row), this module holds no ICD client registrations, and UpdateNOC carries no IPK, so a replacement with another IPK cannot be expressed. The table-full case is store.AddFabric's (TestFabric_AddExhausted); no test adds a fabric twice at one explicit index. Pin lift b25ed960: a stored label over 32 bytes shortened at load (#4995) is left: the fabric table bounded labels in bytes before matter.js did (BD-chip-FabricLabelBytes), so the load-time cut has no stored subject.",
+      "reason": "Adding, a second fabric at one index, persistence, removal and all eight index-allocation cases on the SQLite fabric table, and the UpdateNOC replacement keeping group and ACL state, keeping group changes across the fail-safe restore and refusing another root are ported; the event forwarding between replaced Fabric objects has no Go counterpart (a Go fabric is a store row), this module holds no ICD client registrations, and UpdateNOC carries no IPK, so a replacement with another IPK cannot be expressed. The table-full case is store.AddFabric's (TestFabric_AddExhausted). Pin lift b25ed960: a stored label over 32 bytes shortened at load (#4995) is left: the fabric table bounded labels in bytes before matter.js did (BD-chip-FabricLabelBytes), so the load-time cut has no stored subject.",
       "snapshotSha": "cc956c2491bcc44b885290b52099f6f19ef9a856"
     },
     {
@@ -9731,10 +9708,6 @@
       "path": "packages/protocol/test/mdns/MdnsServerTest.ts",
       "status": "partial",
       "go": [
-        "mdns:TestParityMdnsServer_RespondsToANYQuery",
-        "mdns:TestParityMdnsServer_NoResponseForUnknownName",
-        "mdns:TestParityMdnsServer_RespondsToHostARecordByHostname",
-        "mdns:TestParityMdnsServer_RecordsGeneratorReplacement",
         "mdns:TestMdnsServerRespondsToStandardQueries",
         "mdns:TestMdnsServerCacheFlushBit",
         "mdns:TestMdnsServerAnswerSuppression",
@@ -9863,7 +9836,7 @@
     {
       "path": "packages/protocol/test/mdns/MdnsServerTransportTest.ts",
       "status": "ported",
-      "reason": "Ported on the fake wire, whose failure rule is the test network's refused multicast (reach failed), its IPv4-failing multicast on an interface with IPv6 (reach some) and a send with no usable family (reach none): the goodbye retry of #4844 (the failed goodbye with the next publication, the retry without a further publication, its end once peers dropped the records or the goodbyes left, no retry for an announcement, the 1 s doubling to 1 min gaps, one schedule for two failures, a retry with only the goodbyes, none after close, a fresh schedule after an earlier one ended, records whose announcement or goodbye left on IPv6 only) and, with issue 440, the notice once per outage (Info, matter.js's notice), the deferred answer of the one-second rule, the per-datagram reach of a split announcement and of a split unicast answer, the state a waiting retry keeps past the interface's 15 minutes (checked at 15 min 30 s: matter.js's check at 16 min 5 s relies on the drift of its 100 ms steps), no goodbye for records sent on no usable family, an address the interface gained (the record cache read again after 15 minutes) and the multicast answer to a QU query after a goodbye that left on IPv6 only. Two cases run in two variants; the variants \"an interface without an address\" of the next-publication case and \"peers dropped the records\" of the fresh-schedule case have no port.",
+      "reason": "Ported on the fake wire, whose failure rule is the test network's refused multicast (reach failed), its IPv4-failing multicast on an interface with IPv6 (reach some) and a send with no usable family (reach none): the goodbye retry of #4844 (the failed goodbye with the next publication, the retry without a further publication, its end once peers dropped the records or the goodbyes left, no retry for an announcement, the 1 s doubling to 1 min gaps, one schedule for two failures, a retry with only the goodbyes, none after close, a fresh schedule after an earlier one ended, records whose announcement or goodbye left on IPv6 only) and, with issue 440, the notice once per outage (Info, matter.js's notice), the deferred answer of the one-second rule, the per-datagram reach of a split announcement and of a split unicast answer, the state a waiting retry keeps past the interface's 15 minutes (checked at 15 min 30 s: matter.js's check at 16 min 5 s relies on the drift of its 100 ms steps), no goodbye for records sent on no usable family, an address the interface gained (the record cache read again after 15 minutes) and the multicast answer to a QU query after a goodbye that left on IPv6 only.",
       "snapshotSha": "4663aa6f30574b7b7dcb524ef94a9f8a19be13c0",
       "go": [
         "mdns:TestMdnsServerTransport",
@@ -10514,7 +10487,7 @@
         "client/exchange:TestSessionManagerSessionsRegisteredSince",
         "secure/operational:TestSessionManagerPeerLossByRegistrationOrder"
       ],
-      "reason": "Session-id allocation (skip, seed 0), the per-peer cap and the initiator sessions it spares, the group data counter and reception-state cases, the accepted local parameters and their merge are ported; the session pick by activity and the wall-clock steps run on the clock's monotonic reading (client/peer:TestNewestSessionActivityParityMatterJS, secure/operational:TestSessionManagerWallClockSteps). Left: placeholder-only reuse (by design), subscriptions and log origins, the Lifetime and legacy-counter cases and values a Go field cannot carry. The peer-shutdown case after a backward clock step runs on the registration cut, Manager.ClosePeerLostBefore (issue 682): handlePeerShutdown and handlePeerLoss both run #handlePeerLoss; the shutdown cause adds keepSubscriptions, which leaves the subscriptions the peer holds on the sessions to end when the sessions close (SessionManager.ts:712-714 at db91886c), and its callers are client-side (Peers.ts:913, :947, RebootResubscribeArmer.ts:158), so the trigger has no device-side subject. Pin lift b25ed960 (#4882): the supersession of a peer's older sessions is ported on the device table (secure/operational:TestSessionManagerSupersession; the PASE check covers the older session too, a Go PASE session carries a peer node id), sessionsRegisteredSince on the controller's (client/exchange:TestSessionManagerSessionsRegisteredSince); the establishing state is ported on the controller's exchange.Manager (client/exchange:TestSessionManagerEstablishing, the observer being the per-peer cap; \"finds an establishing session only once it is established\" by meaning in client/handshake, OnSession at the establishment; \"neither counts nor evicts an establishing session for the per-peer cap\" with it); on the device side's table too (secure/operational:TestSessionManagerEstablishing, the CASE responder of bridge/node), with the per-peer cap run at establishment over established sessions, and peer loss by registration order (client/exchange:TestSessionManagerPeerLossByRegistrationOrder). Pin lift b25ed960: peer loss by registration order (describe :1128-1240) on the device table too: secure/operational:TestSessionManagerPeerLossByRegistrationOrder (5 it; handlePeerShutdown and sessionsRegisteredSince by meaning on Manager.ClosePeerLostBefore with the kept session's position). Not ported: :1208, the deprecated asOf timestamp given to peer shutdown (packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c), which the module does not offer since issue 682 removed ClosePeerLostSince (by_design BD-Matter-PeerLoss-NoAsOfForm).",
+      "reason": "Session-id allocation (increasing, 1 after 0xFFFF, skip, seed 0), the per-peer cap and the initiator sessions it spares, the group data counter and reception-state cases, the accepted local parameters and their merge are ported; the session pick by activity and the wall-clock steps run on the clock's monotonic reading (client/peer:TestNewestSessionActivityParityMatterJS, secure/operational:TestSessionManagerWallClockSteps). Left: placeholder-only reuse (by design), subscriptions and log origins, the Lifetime and legacy-counter cases and values a Go field cannot carry. The peer-shutdown case after a backward clock step runs on the registration cut, Manager.ClosePeerLostBefore (issue 682): handlePeerShutdown and handlePeerLoss both run #handlePeerLoss; the shutdown cause adds keepSubscriptions, which leaves the subscriptions the peer holds on the sessions to end when the sessions close (SessionManager.ts:712-714 at db91886c), and its callers are client-side (Peers.ts:913, :947, RebootResubscribeArmer.ts:158), so the trigger has no device-side subject. Pin lift b25ed960 (#4882): the supersession of a peer's older sessions is ported on the device table (secure/operational:TestSessionManagerSupersession; the PASE check covers the older session too, a Go PASE session carries a peer node id), sessionsRegisteredSince on the controller's (client/exchange:TestSessionManagerSessionsRegisteredSince); the establishing state is ported on the controller's exchange.Manager (client/exchange:TestSessionManagerEstablishing, the observer being the per-peer cap; \"finds an establishing session only once it is established\" by meaning in client/handshake, OnSession at the establishment; \"neither counts nor evicts an establishing session for the per-peer cap\" with it); on the device side's table too (secure/operational:TestSessionManagerEstablishing, the CASE responder of bridge/node), with the per-peer cap run at establishment over established sessions, and peer loss by registration order (client/exchange:TestSessionManagerPeerLossByRegistrationOrder). Pin lift b25ed960: peer loss by registration order (describe :1128-1240) on the device table too: secure/operational:TestSessionManagerPeerLossByRegistrationOrder (5 it; handlePeerShutdown and sessionsRegisteredSince by meaning on Manager.ClosePeerLostBefore with the kept session's position). Not ported: :1208, the deprecated asOf timestamp given to peer shutdown (packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c), which the module does not offer since issue 682 removed ClosePeerLostSince (by_design BD-Matter-PeerLoss-NoAsOfForm).",
       "snapshotSha": "a2f189858045a968dbb38c27baf6a0438ed50cdf",
       "left": [
         {
@@ -12227,16 +12200,6 @@
   ],
   "skips": [
     {
-      "test": "im/subscription:TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:524-533",
-      "reason": "Held elsewhere: im/subscription:TestChangesDuringAReportInFlightLeaveInOneNextReport and im/subscription:TestSlowReportParityMatterJS."
-    },
-    {
-      "test": "im/subscription:TestHandlerParity_SKIP_SendUpdateRetryCount",
-      "source": "matter.js packages/node/src/node/server/ServerSubscription.ts:578-609",
-      "reason": "The send-error retry count lives in the layer that sends the report, above the engine's Reporter callback; held there by bridge:TestUndeliveredReportIsOneFailedUpdateParity and bridge:TestFailedReportRetriesTheSameDataParity."
-    },
-    {
       "test": "im:TestMessengerParity_ReportDataSuppressResponseFlag",
       "source": "matter.js InteractionClientMessengerTest.ts:299",
       "reason": "The close/status-ack ordering is Promise sequencing; the encoding of the flags is held by im:TestReportDataOmitsEmptyReportArrays."
@@ -12245,21 +12208,6 @@
       "test": "im:TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute",
       "source": "matter.js AttributePathValidator",
       "reason": "The TLV decoder accepts the path and nothing after it refuses it; matter.js reads no list index on a read."
-    },
-    {
-      "test": "im:TestReadParity_ChunkingSessionNotRequired",
-      "source": "chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking)",
-      "reason": "The im package splits no report; held by internal/reportchunk:TestSplit and bridge:TestReadResponseIsGeneratedChunkByChunk."
-    },
-    {
-      "test": "im:TestReadParity_PerChunkStatusResponseWait",
-      "source": "chip src/app/tests/TestReadInteraction.cpp (derived invariant)",
-      "reason": "The per-chunk StatusResponse wait is the bridge's, held by bridge:TestReadResponseIsGeneratedChunkByChunk."
-    },
-    {
-      "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:1804",
-      "reason": "Not ported. The store's counterpart of chip's staged fabric is FabricRecord.Pending with CommitFabric and RollbackFabric, held by store:TestPendingFabricsSurviveReopen; the row itself is durable at once."
     },
     {
       "test": "store:TestParityChip_FabricLabel_TooLongFails",

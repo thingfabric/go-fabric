@@ -40,7 +40,8 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 	const leastRecent = uint16(42)
 	base := time.Now()
 	m.mu.Lock()
-	for id := uint16(1); id <= SessionIDSpace; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		mono := 10 * time.Second
 		if id == leastRecent {
 			mono = time.Second
@@ -97,7 +98,8 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 	)
 	base := time.Now()
 	m.mu.Lock()
-	for id := uint16(1); id <= SessionIDSpace; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		fabric, mono := uint8(1), 10*time.Second
 		if id <= 10 {
 			fabric = 2

@@ -751,9 +751,9 @@ func TestBuildCommissionableService_EmptyHostName_UsesDefault(t *testing.T) {
 	}
 }
 
-// TestEnsureTrailingDot_Via_SubtypeHelpers: the FQDN of a service with a
+// TestServiceFQDNEndsInADot: the FQDN of a service with a
 // domain and a subtype ends in a dot.
-func TestEnsureTrailingDot_Via_SubtypeHelpers(t *testing.T) {
+func TestServiceFQDNEndsInADot(t *testing.T) {
 	t.Parallel()
 	// The domain has no dot of its own.
 	svc := mdns.Service{

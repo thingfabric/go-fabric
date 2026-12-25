@@ -88,7 +88,9 @@ func wireValueByName[E ~uint8](names map[E]string, name string) (E, bool) {
 // byNameOrDecimal is wireValueByName, then the decimal spelling wireName
 // reports for a value without a name, as imageCodecByName does in
 // matterjs-server packages/ws-controller/src/camera/wireNames.ts:68-73 at
-// 0bd06f2.
+// 0bd06f2. imageCodecByName() takes any run of digits (:72); here a decimal above
+// 255 is refused, since the codecs are enum8
+// (BD-matterjs-server-Camera-CodecDecimalBound).
 func byNameOrDecimal[E ~uint8](names map[E]string, name string) (E, bool) {
 	if v, ok := wireValueByName(names, name); ok {
 		return v, true

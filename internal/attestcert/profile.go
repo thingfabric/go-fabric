@@ -5,7 +5,7 @@
 
 // Structure: parallel to packages/protocol/src/certificate/kinds/Certificate.ts (matter.js) — pin lifts are followed function by function.
 
-package attestation
+package attestcert
 
 // The DAC and PAI certificate profile (Matter Core §6.2.2.3, §6.2.2.4) as
 // matter.js enforces it: what the DER of a certificate states beyond its
@@ -25,64 +25,67 @@ import (
 	"math/big"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/internal/der"
 )
 
-// certKind is the attestation certificate a DER is parsed as.
-type certKind uint8
+// Kind is the attestation certificate a DER is parsed as.
+type Kind uint8
 
+// The kinds.
 const (
-	kindPAA certKind = iota
-	kindPAI
-	kindDAC
-	// kindCDSigner is a CD signer certificate (cdsigners.go), which
+	KindPAA Kind = iota
+	KindPAI
+	KindDAC
+	// KindCDSigner is a CD signer certificate, which
 	// CdSigners.verifyCertificate parses with all of
 	// Certificate.REQUIRED_EXTENSIONS (CdSigners.ts:104-105 at effbe2151).
-	kindCDSigner
+	KindCDSigner
 )
 
-func (k certKind) String() string {
+func (k Kind) String() string {
 	switch k {
-	case kindPAI:
+	case KindPAI:
 		return "PAI"
-	case kindDAC:
+	case KindDAC:
 		return "DAC"
-	case kindCDSigner:
+	case KindCDSigner:
 		return "CD signer"
 	default:
 		return "PAA"
 	}
 }
 
-// profileError is matter.js CertificateProfileError: the certificate parses
+// ProfileError is matter.js CertificateProfileError: the certificate parses
 // but breaks the X.509 profile of its kind. The validator reports it as
 // DacFormatInvalid or PaiFormatInvalid (DeviceAttestationValidator.ts:
 // 160-194 at effbe2151).
-type profileError struct{ msg string }
+type ProfileError struct{ msg string }
 
-func (e *profileError) Error() string { return e.msg }
+func (e *ProfileError) Error() string { return e.msg }
 
 func profileErrorf(format string, args ...any) error {
-	return &profileError{msg: fmt.Sprintf(format, args...)}
+	return &ProfileError{msg: fmt.Sprintf(format, args...)}
 }
 
 // The interpreted extensions, by name as MatterCertificate.ExtensionName
 // spells them (Certificate.ts:465-484 at effbe2151).
 const (
-	extBasicConstraints = "basicConstraints"
-	extKeyUsage         = "keyUsage"
-	extExtendedKeyUsage = "extendedKeyUsage"
-	extSubjectKeyID     = "subjectKeyIdentifier"
-	extAuthorityKeyID   = "authorityKeyIdentifier"
+	ExtBasicConstraints = "basicConstraints"
+	ExtKeyUsage         = "keyUsage"
+	ExtExtendedKeyUsage = "extendedKeyUsage"
+	ExtSubjectKeyID     = "subjectKeyIdentifier"
+	ExtAuthorityKeyID   = "authorityKeyIdentifier"
 )
 
 // interpretedExtensions maps an extension OID's content octets to its name:
 // 2.5.29.19, .15, .37, .14 and .35.
 var interpretedExtensions = map[string]string{
-	"\x55\x1d\x13": extBasicConstraints,
-	"\x55\x1d\x0f": extKeyUsage,
-	"\x55\x1d\x25": extExtendedKeyUsage,
-	"\x55\x1d\x0e": extSubjectKeyID,
-	"\x55\x1d\x23": extAuthorityKeyID,
+	"\x55\x1d\x13": ExtBasicConstraints,
+	"\x55\x1d\x0f": ExtKeyUsage,
+	"\x55\x1d\x25": ExtExtendedKeyUsage,
+	"\x55\x1d\x0e": ExtSubjectKeyID,
+	"\x55\x1d\x23": ExtAuthorityKeyID,
 }
 
 // The DER identifier octets the encoding reader tests.
@@ -92,30 +95,30 @@ const (
 	derOctetStringTag = 0x04
 )
 
-// extensionEncoding is one interpreted extension as the DER carries it.
-type extensionEncoding struct {
-	name     string
-	critical bool
+// ExtensionEncoding is one interpreted extension as the DER carries it.
+type ExtensionEncoding struct {
+	Name     string
+	Critical bool
 }
 
-// certEncoding is MatterCertificate.Encoding (kinds/definitions/base.ts:
+// Encoding is MatterCertificate.Encoding (kinds/definitions/base.ts:
 // 88-104 at effbe2151) with the basic constraints values
 // (Certificate.ts:496-513 at effbe2151).
-type certEncoding struct {
-	// version is as encoded, so v3 is 2; 0 stands for none.
-	version *big.Int
-	// extensions are the interpreted extensions in encoding order,
+type Encoding struct {
+	// Version is as encoded, so v3 is 2; 0 stands for none.
+	Version *big.Int
+	// Extensions are the interpreted extensions in encoding order,
 	// duplicates included.
-	extensions []extensionEncoding
-	// keyUsage is keyUsageBits of the extension, nil without one.
-	keyUsage *uint32
+	Extensions []ExtensionEncoding
+	// KeyUsage is keyUsageBits of the extension, nil without one.
+	KeyUsage *uint32
 	// keyUsageBytes is the key usage's length without the count of unused
 	// bits; at 0 matter.js's keyUsage value is undefined.
 	keyUsageBytes int
-	// isCA and pathLen are the last basic constraints extension's values;
+	// IsCA and PathLen are the last basic constraints extension's values;
 	// without one, not a CA.
-	isCA    bool
-	pathLen *big.Int
+	IsCA    bool
+	PathLen *big.Int
 	// skid and akid are the key identifiers as matter.js reads them
 	// (Certificate.ts:573-585 at effbe2151), nil when it reads none; the
 	// encoding reader keeps them because crypto/x509 reads no extension of
@@ -123,63 +126,63 @@ type certEncoding struct {
 	skid, akid []byte
 }
 
-// has reports whether the DER carries the extension.
-func (e *certEncoding) has(name string) bool {
-	return slices.ContainsFunc(e.extensions, func(x extensionEncoding) bool { return x.name == name })
+// Has reports whether the DER carries the extension.
+func (e *Encoding) Has(name string) bool {
+	return slices.ContainsFunc(e.Extensions, func(x ExtensionEncoding) bool { return x.Name == name })
 }
 
-// count is how often the DER carries the extension.
-func (e *certEncoding) count(name string) int {
+// Count is how often the DER carries the extension.
+func (e *Encoding) Count(name string) int {
 	n := 0
-	for _, x := range e.extensions {
-		if x.name == name {
+	for _, x := range e.Extensions {
+		if x.Name == name {
 			n++
 		}
 	}
 	return n
 }
 
-// critical reports whether the first instance of the extension is marked
+// Critical reports whether the first instance of the extension is marked
 // critical — extensions.find(...)?.critical (AttestationCertificates.ts:
 // 130-139 at effbe2151).
-func (e *certEncoding) critical(name string) bool {
-	for _, x := range e.extensions {
-		if x.name == name {
-			return x.critical
+func (e *Encoding) Critical(name string) bool {
+	for _, x := range e.Extensions {
+		if x.Name == name {
+			return x.Critical
 		}
 	}
 	return false
 }
 
 // isV3 reports a version field of 2 (an X.509 v3 certificate).
-func (e *certEncoding) isV3() bool { return e.version != nil && e.version.Cmp(big.NewInt(2)) == 0 }
+func (e *Encoding) isV3() bool { return e.Version != nil && e.Version.Cmp(big.NewInt(2)) == 0 }
 
-// readEncoding reads a certificate's encoding — the version
+// ReadEncoding reads a certificate's encoding — the version
 // parseAsn1Certificate reads (Certificate.ts:667-706 at effbe2151) and parseExtensions
 // (:431-596 at effbe2151): an extension it does not interpret is skipped
 // whatever its encoding, an interpreted one needs its value OCTET STRING,
 // a critical flag or cA is a one-byte BOOLEAN, a pathLen an INTEGER with
 // content.
-func readEncoding(der []byte) (certEncoding, error) {
-	cert, err := decodeDER(der)
+func ReadEncoding(raw []byte) (Encoding, error) {
+	cert, err := DecodeDER(raw)
 	if err != nil {
-		return certEncoding{}, err
+		return Encoding{}, err
 	}
 	if len(cert.Elements) < 1 {
-		return certEncoding{}, errors.New("attestation: invalid certificate structure")
+		return Encoding{}, errors.New("attestation: invalid certificate structure")
 	}
 	tbs := cert.Elements[0].Elements
 	if len(tbs) < 7 {
-		return certEncoding{}, errors.New("attestation: invalid TBSCertificate structure")
+		return Encoding{}, errors.New("attestation: invalid TBSCertificate structure")
 	}
-	enc := certEncoding{version: new(big.Int)}
+	enc := Encoding{Version: new(big.Int)}
 	idx := 0
 	if tbs[0].Tag == 0xa0 {
 		if len(tbs[0].Elements) == 0 || tbs[0].Elements[0].Tag != derIntegerTag {
-			return certEncoding{}, errors.New("attestation: invalid certificate version structure")
+			return Encoding{}, errors.New("attestation: invalid certificate version structure")
 		}
-		if enc.version, err = derUnsignedInteger(tbs[0].Elements[0], "Certificate version"); err != nil {
-			return certEncoding{}, err
+		if enc.Version, err = derUnsignedInteger(tbs[0].Elements[0], "Certificate version"); err != nil {
+			return Encoding{}, err
 		}
 		idx++
 	}
@@ -187,11 +190,11 @@ func readEncoding(der []byte) (certEncoding, error) {
 	// then the extensions [3] (Certificate.ts:708-792 at effbe2151).
 	idx += 6
 	if idx >= len(tbs) || tbs[idx].Tag != 0xa3 || len(tbs[idx].Elements) == 0 {
-		return certEncoding{}, errors.New("attestation: missing required extensions in certificate")
+		return Encoding{}, errors.New("attestation: missing required extensions in certificate")
 	}
 	for _, ext := range tbs[idx].Elements[0].Elements {
 		if err := enc.readExtension(ext); err != nil {
-			return certEncoding{}, err
+			return Encoding{}, err
 		}
 	}
 	return enc, nil
@@ -199,7 +202,7 @@ func readEncoding(der []byte) (certEncoding, error) {
 
 // readExtension is one pass of parseExtensions' loop (Certificate.ts:
 // 450-586 at effbe2151).
-func (e *certEncoding) readExtension(ext derNode) error {
+func (e *Encoding) readExtension(ext der.Node) error {
 	if len(ext.Elements) < 2 {
 		return nil
 	}
@@ -220,13 +223,13 @@ func (e *certEncoding) readExtension(ext derNode) error {
 	if value.Tag != derOctetStringTag {
 		return fmt.Errorf("attestation: extension %x has no value", oid)
 	}
-	e.extensions = append(e.extensions, extensionEncoding{name: name, critical: critical})
-	node, err := decodeDER(value.Bytes)
+	e.Extensions = append(e.Extensions, ExtensionEncoding{Name: name, Critical: critical})
+	node, err := DecodeDER(value.Bytes)
 	if err != nil {
 		return err
 	}
 	switch name {
-	case extBasicConstraints:
+	case ExtBasicConstraints:
 		// BasicConstraints (RFC 5280 §4.2.1.9). A pathLen is kept even beside
 		// a cA that is left out.
 		isCA, i := false, 0
@@ -242,18 +245,18 @@ func (e *certEncoding) readExtension(ext derNode) error {
 				return err
 			}
 		}
-		e.isCA, e.pathLen = isCA, pathLen
-	case extKeyUsage:
+		e.IsCA, e.PathLen = isCA, pathLen
+	case ExtKeyUsage:
 		// The BIT STRING's content without its padding byte.
 		bits := node.Bytes
 		if len(bits) > 0 {
 			bits = bits[1:]
 		}
 		v := keyUsageBits(bits)
-		e.keyUsage, e.keyUsageBytes = &v, len(bits)
-	case extSubjectKeyID:
+		e.KeyUsage, e.keyUsageBytes = &v, len(bits)
+	case ExtSubjectKeyID:
 		e.skid = append([]byte{}, node.Bytes...)
-	case extAuthorityKeyID:
+	case ExtAuthorityKeyID:
 		if len(node.Elements) > 0 {
 			e.akid = append([]byte{}, node.Elements[0].Bytes...)
 		}
@@ -263,7 +266,7 @@ func (e *certEncoding) readExtension(ext derNode) error {
 
 // derBoolean is Certificate.ts:390-397 at effbe2151: exactly one content
 // byte, any non-zero value true.
-func derBoolean(n derNode, field string) (bool, error) {
+func derBoolean(n der.Node, field string) (bool, error) {
 	if len(n.Bytes) != 1 {
 		return false, fmt.Errorf("attestation: %s is a BOOLEAN of %d bytes", field, len(n.Bytes))
 	}
@@ -272,7 +275,7 @@ func derBoolean(n derNode, field string) (bool, error) {
 
 // derUnsignedInteger is Certificate.ts:399-406 at effbe2151: the content
 // bytes as an unsigned big-endian number; none is an error.
-func derUnsignedInteger(n derNode, field string) (*big.Int, error) {
+func derUnsignedInteger(n der.Node, field string) (*big.Int, error) {
 	if len(n.Bytes) == 0 {
 		return nil, fmt.Errorf("attestation: %s is an INTEGER without content", field)
 	}
@@ -301,16 +304,16 @@ func keyUsageBits(bitString []byte) uint32 {
 // leave basic constraints out, whose absence is a profile violation
 // (DAC_PAI_REQUIRED_EXTENSIONS, AttestationCertificates.ts:65-73 at
 // effbe2151).
-func requiredExtensions(kind certKind, acceptProfileViolation bool) []string {
+func requiredExtensions(kind Kind, acceptProfileViolation bool) []string {
 	switch {
-	case kind == kindPAA && acceptProfileViolation:
-		return []string{extKeyUsage, extSubjectKeyID}
-	case kind == kindPAA:
-		return []string{extBasicConstraints, extKeyUsage, extSubjectKeyID}
-	case kind == kindCDSigner:
-		return []string{extBasicConstraints, extKeyUsage, extSubjectKeyID, extAuthorityKeyID}
+	case kind == KindPAA && acceptProfileViolation:
+		return []string{ExtKeyUsage, ExtSubjectKeyID}
+	case kind == KindPAA:
+		return []string{ExtBasicConstraints, ExtKeyUsage, ExtSubjectKeyID}
+	case kind == KindCDSigner:
+		return []string{ExtBasicConstraints, ExtKeyUsage, ExtSubjectKeyID, ExtAuthorityKeyID}
 	default:
-		return []string{extKeyUsage, extSubjectKeyID, extAuthorityKeyID}
+		return []string{ExtKeyUsage, ExtSubjectKeyID, ExtAuthorityKeyID}
 	}
 }
 
@@ -318,16 +321,16 @@ func requiredExtensions(kind certKind, acceptProfileViolation bool) []string {
 // parseExtensions (Certificate.ts:431-596 at effbe2151): an extension is
 // missing unless the DER carries it and its value reads — a key usage
 // BIT STRING with content, a key identifier.
-func checkRequiredExtensions(kind certKind, acceptProfileViolation bool, enc *certEncoding) error {
+func checkRequiredExtensions(kind Kind, acceptProfileViolation bool, enc *Encoding) error {
 	var missing []string
 	for _, name := range requiredExtensions(kind, acceptProfileViolation) {
-		ok := enc.has(name)
+		ok := enc.Has(name)
 		switch name {
-		case extKeyUsage:
+		case ExtKeyUsage:
 			ok = ok && enc.keyUsageBytes > 0
-		case extSubjectKeyID:
+		case ExtSubjectKeyID:
 			ok = ok && enc.skid != nil
-		case extAuthorityKeyID:
+		case ExtAuthorityKeyID:
 			ok = ok && enc.akid != nil
 		}
 		if !ok {
@@ -343,33 +346,33 @@ func checkRequiredExtensions(kind certKind, acceptProfileViolation bool, enc *ce
 // singleExtensions are those of which a DAC or PAI has one or none, never two,
 // by the CHIP SDK's check (DAC_PAI_SINGLE_EXTENSIONS,
 // AttestationCertificates.ts:92-98 at effbe2151).
-var singleExtensions = []string{extBasicConstraints, extKeyUsage, extSubjectKeyID, extAuthorityKeyID}
+var singleExtensions = []string{ExtBasicConstraints, ExtKeyUsage, ExtSubjectKeyID, ExtAuthorityKeyID}
 
 // hasDuplicateSingleExtension reports whether the DER carries one of the
 // single extensions twice.
-func (e *certEncoding) hasDuplicateSingleExtension() bool {
-	return slices.ContainsFunc(singleExtensions, func(name string) bool { return e.count(name) > 1 })
+func (e *Encoding) hasDuplicateSingleExtension() bool {
+	return slices.ContainsFunc(singleExtensions, func(name string) bool { return e.Count(name) > 1 })
 }
 
 // assertCommonProfile is AttestationCertificates.ts:107-140 at effbe2151:
 // version 2 (v3), no single extension twice, basic constraints present
 // and critical, key usage critical.
-func assertCommonProfile(kind certKind, enc *certEncoding) error {
-	if enc.version.Cmp(big.NewInt(2)) != 0 {
-		return profileErrorf("%s is no X.509 v3 certificate, its version field (v3 is 2) reads %s", kind, enc.version)
+func assertCommonProfile(kind Kind, enc *Encoding) error {
+	if enc.Version.Cmp(big.NewInt(2)) != 0 {
+		return profileErrorf("%s is no X.509 v3 certificate, its version field (v3 is 2) reads %s", kind, enc.Version)
 	}
 	for _, name := range singleExtensions {
-		if enc.count(name) > 1 {
+		if enc.Count(name) > 1 {
 			return profileErrorf("%s carries more than one %s extension", kind, name)
 		}
 	}
-	if !enc.has(extBasicConstraints) {
+	if !enc.Has(ExtBasicConstraints) {
 		return profileErrorf("%s without basic constraints", kind)
 	}
-	if !enc.critical(extBasicConstraints) {
+	if !enc.Critical(ExtBasicConstraints) {
 		return profileErrorf("%s with basic constraints that are not critical", kind)
 	}
-	if !enc.critical(extKeyUsage) {
+	if !enc.Critical(ExtKeyUsage) {
 		return profileErrorf("%s with a key usage that is not critical", kind)
 	}
 	return nil
@@ -378,17 +381,17 @@ func assertCommonProfile(kind certKind, enc *certEncoding) error {
 // assertPaiProfile is AttestationCertificates.ts:142-168 at effbe2151: cA
 // TRUE, pathLen 0, key usage keyCertSign and cRLSign with digitalSignature
 // optional and no other bit (0x0060 or 0x0061).
-func assertPaiProfile(enc *certEncoding) error {
-	if err := assertCommonProfile(kindPAI, enc); err != nil {
+func assertPaiProfile(enc *Encoding) error {
+	if err := assertCommonProfile(KindPAI, enc); err != nil {
 		return err
 	}
-	if !enc.isCA {
+	if !enc.IsCA {
 		return profileErrorf("the PAI is no CA certificate (cA)")
 	}
-	if enc.pathLen == nil || enc.pathLen.Sign() != 0 {
-		return profileErrorf("the PAI's pathLen has to be 0 and is %s", pathLenText(enc.pathLen))
+	if enc.PathLen == nil || enc.PathLen.Sign() != 0 {
+		return profileErrorf("the PAI's pathLen has to be 0 and is %s", pathLenText(enc.PathLen))
 	}
-	if ku := enc.keyUsage; ku == nil || (*ku != 0x0060 && *ku != 0x0061) {
+	if ku := enc.KeyUsage; ku == nil || (*ku != 0x0060 && *ku != 0x0061) {
 		return profileErrorf("the PAI's key usage is not keyCertSign and cRLSign, with or without digitalSignature")
 	}
 	return nil
@@ -397,17 +400,17 @@ func assertPaiProfile(enc *certEncoding) error {
 // assertDacProfile is AttestationCertificates.ts:170-196 at effbe2151: cA
 // FALSE, no pathLen (RFC 5280 §4.2.1.9 allows none without cA, and the
 // CHIP SDK refuses one), key usage digitalSignature only.
-func assertDacProfile(enc *certEncoding) error {
-	if err := assertCommonProfile(kindDAC, enc); err != nil {
+func assertDacProfile(enc *Encoding) error {
+	if err := assertCommonProfile(KindDAC, enc); err != nil {
 		return err
 	}
-	if enc.isCA {
+	if enc.IsCA {
 		return profileErrorf("the DAC is a CA certificate (cA)")
 	}
-	if enc.pathLen != nil {
-		return profileErrorf("the DAC states a pathLen, %s", enc.pathLen)
+	if enc.PathLen != nil {
+		return profileErrorf("the DAC states a pathLen, %s", enc.PathLen)
 	}
-	if ku := enc.keyUsage; ku == nil || *ku != 0x0001 {
+	if ku := enc.KeyUsage; ku == nil || *ku != 0x0001 {
 		return profileErrorf("the DAC's key usage is not digitalSignature alone")
 	}
 	return nil
@@ -421,17 +424,8 @@ func pathLenText(p *big.Int) string {
 	return p.String()
 }
 
-// isProfileError reports whether err is a profile violation.
-func isProfileError(err error) bool {
-	var pe *profileError
+// IsProfileError reports whether err is a profile violation.
+func IsProfileError(err error) bool {
+	var pe *ProfileError
 	return errors.As(err, &pe)
-}
-
-// names are the interpreted extensions' names in encoding order.
-func (e *certEncoding) names() []string {
-	out := make([]string, len(e.extensions))
-	for i, x := range e.extensions {
-		out[i] = x.name
-	}
-	return out
 }

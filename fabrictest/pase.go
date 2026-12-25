@@ -28,7 +28,7 @@ import (
 func (c *Controller) PASE(ctx context.Context, d *Device) (*Pair, error) {
 	// One stack for the whole call, read under the lock a Restart takes.
 	c.mu.RLock()
-	com, mgr := c.com, c.stack.Exchanges
+	com, mgr, subs := c.com, c.stack.Exchanges, c.stack.Subscriptions
 	c.mu.RUnlock()
 	s, err := runValue(ctx, c.site, func(ctx context.Context) (*exchange.Session, error) {
 		s, _, err := com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})
@@ -41,6 +41,6 @@ func (c *Controller) PASE(ctx context.Context, d *Device) (*Pair, error) {
 	// its work in the controller's in-flight group as the rest of the
 	// stack's: the site does not move a fake clock while it has work in
 	// hand.
-	ix := interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Logger: c.opts.Logger, Clock: c.site.hostClock(c.group)})
+	ix := interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Subscriptions: subs, Logger: c.opts.Logger, Clock: c.site.hostClock(c.group)})
 	return &Pair{Controller: c, Device: d, interaction: ix, paseSession: s}, nil
 }

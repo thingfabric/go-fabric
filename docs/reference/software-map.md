@@ -111,7 +111,7 @@ flowchart TD
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
-  L0["foundation (31)"]
+  L0["foundation (32)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -132,7 +132,7 @@ flowchart TD
   L6 -->|273| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|84| L0
+  L6 -->|86| L0
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -163,7 +163,7 @@ flowchart TD
 | `ble/esphome/internal/wire` (module `ble/esphome`) | Package wire is the ESPHome native API as far as a Bluetooth proxy client needs it: the protobuf messages, hand-written, the plaintext framing and the Noise framing. |
 | `bridge/bridgetest` | Package bridgetest provides the affordances a test outside package bridge needs to put a \[bridge.Bridge\] into a chosen state without sending anything over the wire — and, in \[Commissioner\], the controller a test needs to reach that state over the wire instead: a commissioner that commissions a device onto a fabric of its own and then reads, writes, invokes and subscribes over CASE. |
 | `cluster/spec/spectest` | Package spectest holds the parity assertions every generated cluster definition, and every server built on one, is checked with: the definition against the matter.js snapshot it was generated from (\[CheckDefinition\]), a server's lists, globals, privileges and read-only writes against the definition's conformance (\[CheckServer\]), and the TLV round trip of generated payloads (\[RoundTrip\] & co). |
-| `conformance` | Package conformance houses the Matter conformance suite for go-fabric — golden-vector regression tests, load tests, and the chip-tool subprocess smoke harness. |
+| `conformance` | Package conformance houses the Matter conformance suite for go-fabric — golden-vector regression tests and load tests. |
 | `controller/ble/bletest` | Package bletest is an in-memory BLE stack for tests: a \[Central\] that implements ble.Central and the \[Peripheral\]s it reaches, each a GATT server of the Matter service whose BTP side is a transport/btp peripheral session. |
 | `endpoint/endpointtest` | Package endpointtest provides the endpoint-level scaffolding a test needs to stand a bridge up: an in-memory \[endpoint.Store\] and a snapshotter over an empty fleet — \[AssertDeviceTypeConformance\], which holds a host's assembled topology to its device types, \[AssertClusterServerContract\], which holds a host's cluster server to the read contract, and \[RunStore\], which holds an \[endpoint.Store\] to its contract. |
 | `examples` | Package examples\_test holds the guard of the three small examples: they teach the facade, so they import nothing below it. |
@@ -259,7 +259,7 @@ flowchart TD
 | `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
-| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
+| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store certificate, a PAA or a CD signer, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
 | `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports. |
@@ -316,7 +316,7 @@ flowchart TD
 | `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts at effbe2151): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
 | `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
-| `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
+| `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]), tells the node of a fabric that stays after it was told to be leaving (\[SetFabricStays\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 | `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
 
 ### model-and-protocol
@@ -544,7 +544,7 @@ flowchart TD
 
 ### foundation
 
-31 packages.
+32 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -553,6 +553,7 @@ flowchart TD
 | `datatype` | Package datatype holds the Matter identifier types: one named Go type per identifier that crosses the Interaction Model, a report or a cluster field — \[ClusterID\], \[AttributeID\], \[CommandID\], \[EventID\], \[EndpointNumber\], \[FabricIndex\], \[NodeID\], \[DeviceTypeID\], \[VendorID\], \[GroupID\], \[FabricID\], \[EventNumber\] and \[DataVersion\] — and one per transport identifier of the message and protocol headers: \[SessionID\], \[ExchangeID\] and \[MessageCounter\]. |
 | `diagreport` | Package diagreport is the diagnostic report: one versioned record per operation (schema \[SchemaID\]), the diagnosis read from it, and its two renderings — the full report a host keeps locally or hands to an assistant, and the public one fit for an issue tracker. |
 | `internal/aclsubject` | Package aclsubject is the match of one access-control subject against a requester: a node id, or a CASE Authenticated Tag (CAT) written as a subject id. |
+| `internal/attestcert` | Package attestcert parses an attestation certificate by its role: a DAC, a PAI, a PAA or a CD signer, each with the extensions and the profile matter.js asks of it (Certificate.parseAsn1Certificate and Paa/Pai/Dac.fromAsn1, packages/protocol/src/certificate/kinds/Certificate.ts and AttestationCertificates.ts at effbe2151), on top of crypto/x509's parser. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
 | `internal/dclguard` | Package dclguard holds what the ledger client in package dcl and the commissioner's downloads in controller/dcl share about the destination guard of a ledger-named download and the bound on an answer: plain values both import, so neither reads them through a seam (the CRL download and the GitHub fallback stayed with the commissioner, the guard with dcl). |

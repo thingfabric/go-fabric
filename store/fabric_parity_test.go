@@ -23,7 +23,8 @@ import (
 	"errors"
 	"testing"
 
-	store "thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ─── TestFabricLookup ─────────────────────────────────────────────────────────
@@ -300,18 +301,70 @@ func TestParityChip_DeleteNonExistentFabric(t *testing.T) {
 	}
 }
 
-// ─── TestAddNocFailSafe (structural only) ────────────────────────────────────
+// ─── TestAddNocFailSafe ──────────────────────────────────────────────────────
 
-// TestParityChip_AddFabric_ChipStagedCommit_NotApplicable is skipped: the
-// case is not ported.
-//
-// It is chip src/credentials/tests/TestFabricTable.cpp:1804
-// (TEST_F "TestAddNocFailSafe"), which reverts one added fabric and
-// commits another. This store writes the row at once and marks one that is not
-// committed yet ([store.FabricRecord].Pending); CommitFabric and
-// RollbackFabric end that state (TestPendingFabricsSurviveReopen).
-func TestParityChip_AddFabric_ChipStagedCommit_NotApplicable(t *testing.T) {
-	t.Skip("FixMe: TestAddNocFailSafe is not ported; the store's counterpart is FabricRecord.Pending with CommitFabric and RollbackFabric")
+// TestParityChip_AddNocFailSafe ports chip
+// src/credentials/tests/TestFabricTable.cpp:1804 at 043d5633 (TEST_F
+// "TestAddNocFailSafe"): an added fabric is listed while it is pending and
+// gone after the revert, and a revert after the next one's commit changes
+// nothing. chip gives the next one the reverted fabric's index; the counter
+// here moves with each allocation and does not go back, as matter.js's
+// #nextFabricIndex (packages/protocol/src/fabric/FabricManager.ts:207-208 at
+// effbe2151). chip counts the storage keys to
+// show that nothing is stored before the commit; this store writes the row at
+// once and marks it ([store.FabricRecord].Pending), so the marks are compared
+// instead. The certificates and the operational key are other tables' tests.
+func TestParityChip_AddNocFailSafe(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s := store.New(openTestDB(t))
+	want := func(when string, fabrics ...store.FabricRecord) {
+		t.Helper()
+		got, err := s.ListFabrics(ctx)
+		if err != nil || len(got) != len(fabrics) {
+			t.Fatalf("%s: %d fabrics (%v), want %d", when, len(got), err, len(fabrics))
+		}
+		for i, f := range fabrics {
+			if g := got[i]; g.FabricIndex != f.FabricIndex || g.FabricID != f.FabricID || g.NodeID != f.NodeID || g.Pending != f.Pending {
+				t.Errorf("%s: fabric %+v, want %+v", when, g, f)
+			}
+		}
+	}
+	add := func(seed byte, fabricID datatype.FabricID, nodeID datatype.NodeID) store.FabricRecord {
+		t.Helper()
+		rec := newFabricRecord(0, seed)
+		rec.FabricID, rec.NodeID, rec.Pending = fabricID, nodeID, store.FabricPendingAdd
+		index, err := s.AddFabric(ctx, rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.FabricIndex = index
+		return rec
+	}
+	want("at the start")
+
+	reverted := add(11, 11, 55)
+	want("fabric 11 pending", reverted)
+	if kind, err := s.RollbackFabric(ctx, reverted.FabricIndex); err != nil || kind != store.FabricPendingAdd {
+		t.Fatalf("the revert ended state %v (%v), want a pending add", kind, err)
+	}
+	want("fabric 11 reverted")
+
+	kept := add(44, 44, 999)
+	if kept.FabricIndex != reverted.FabricIndex+1 {
+		t.Errorf("fabric 44 got index %d, want the one after the reverted %d", kept.FabricIndex, reverted.FabricIndex)
+	}
+	want("fabric 44 pending", kept)
+	if err := s.CommitFabric(ctx, kept.FabricIndex); err != nil {
+		t.Fatal(err)
+	}
+	kept.Pending = store.FabricCommitted
+	want("fabric 44 committed", kept)
+
+	if _, err := s.RollbackFabric(ctx, kept.FabricIndex); err != nil {
+		t.Fatal(err)
+	}
+	want("a revert after the commit", kept)
 }
 
 // ─── TrustedRootCertificates RCAC TLV round-trip ─────────────────────────────

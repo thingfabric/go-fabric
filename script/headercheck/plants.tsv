@@ -36,13 +36,13 @@ comment, its halves swapped	connectedhomeip	60	60
 comment, its halves swapped	matter.js	60	60
 comment, its halves swapped	matterjs-server	44	44
 list taken over	connectedhomeip	43	60
-list taken over	matter.js	51	60
+list taken over	matter.js	52	60
 list taken over	matterjs-server	15	23
 list, names in another case	connectedhomeip	35	60
-list, names in another case	matter.js	51	60
+list, names in another case	matter.js	52	60
 list, names in another case	matterjs-server	15	23
 list, two members swapped	connectedhomeip	43	60
-list, two members swapped	matter.js	50	60
+list, two members swapped	matter.js	51	60
 list, two members swapped	matterjs-server	13	23
 structure, every name another	connectedhomeip	17	60
 structure, every name another	matter.js	39	60

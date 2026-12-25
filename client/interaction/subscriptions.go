@@ -76,7 +76,12 @@ type Subscriptions struct {
 	// is taken inside it.
 	mu     sync.Mutex
 	active ordered.Map[*Subscription, struct{}]
-	// peers are the peer subscriptions by peer and subscription id. A peer
+	// peers are the peer subscriptions by peer and subscription id: a report
+	// goes to the one its session's peer address and its id name, whichever
+	// session of the peer it arrived on. All PASE sessions have one address,
+	// without a fabric, so a report on one of them reaches the subscription of
+	// another with that id, and the same id granted on a second one ends the
+	// first one's subscription. A peer
 	// without one is not in it.
 	peers    ordered.Map[exchange.PeerAddress, *ordered.Map[uint32, *Subscription]]
 	blocked  bool

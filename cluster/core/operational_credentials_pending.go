@@ -132,9 +132,10 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 		if err != nil {
 			return fmt.Errorf("core: OperationalCredentials: read fabric %d: %w", idx, err)
 		}
-		// The release's revertAddNOC: the ACL entries, the group keys and
-		// the fabric; the fabric's VID data is part of its row now. The
-		// removal of the fabric takes the group keys with it, as every row
+		// What the rollback of an AddNOC removes for a marker of an earlier
+		// release: the ACL entries, the group keys and the fabric; the
+		// fabric's VID data is part of its row. The removal of the fabric
+		// takes the group keys with it, as every row
 		// the fabric owns ([store.Fabrics] cascade). A failure of the ACL clear
 		// is logged: the removal that follows takes the ACL rows with it as
 		// well.

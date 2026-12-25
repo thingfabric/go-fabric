@@ -14,7 +14,8 @@
 // the Focus zone without FOCUSZONES, which zone_rules_test.go holds, and
 // UpdateTriggeredMotionZoneToPrivacyRejectedWithInvalidInState
 // (TestZoneManagementCluster.cpp:658-713), a check matter.js's
-// updateTwoDCartesianZone (ZoneManagementServer.ts:109-121) does not make.
+// updateTwoDCartesianZone (ZoneManagementServer.ts:109-121) does not make
+// (notes/upstream/uc-18-zone-update-leaves-trigger.md).
 // TestZoneManagementClusterBackwardsCompatibility.cpp tests the setters of
 // chip's older ZoneMgmtServer class and is left out.
 package camera_test

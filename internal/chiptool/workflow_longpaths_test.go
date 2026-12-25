@@ -63,6 +63,7 @@ func longPathCovers(entry, f string) bool {
 var longOutside = map[string]string{
 	"internal/dclguard/":        "the guard of dcl's ledger HTTP client: no init(), built lazily (dcl's sharedGuard, a sync.OnceValue) on a ledger lookup, which only --dcl enables; the harness never passes --dcl",
 	"controller/":               "the controller of --fabric-sync-sim (examples/reference-bridge/fabric_sync.go), opened with that flag alone, which the harness passes to its variant only (composition_test.go variantFabricSync), never to DGGEN's daemon; its init()s assign the module's test seams and nothing else. The Go-TH leg calls it in the test process, which chiptool-families does not",
+	"internal/attestcert/":      "linked through controller/ only, as above",
 	"internal/commissionbound/": "linked through controller/ only, as above",
 	"internal/controllerseam/":  "linked through controller/ only, as above",
 	"internal/dclcert/":         "linked through controller/ only, as above",

@@ -376,22 +376,27 @@ func TestMdnsServerTransport(t *testing.T) {
 		st, ok := r.linkStates[1]
 		return ok && st.retry != nil && st.retry.waiting
 	}
-	t.Run("sends a goodbye that failed with the next publication", func(t *testing.T) {
-		t.Parallel()
-		r, w, clk := newGoodbyeFixture(t)
-		w.setFail(failAll)
-		withdrawKey(r, "window")
-		w.setFail(nil)
-		broadcastKey(r)
-		clk.Advance(2 * time.Second)
-		goodbyes := goodbyesOf(w.take(), gbWindow)
-		types := make([]string, 0, len(goodbyes))
-		for _, rr := range goodbyes {
-			types = append(types, dns.TypeToString[rr.Header().Rrtype])
-		}
-		sort.Strings(types)
-		expectStrings(t, "goodbyes of window", types, []string{"PTR", "SRV"})
-	})
+	for failure, reach := range map[string]Reach{"a socket error": ReachFailed, "an interface without an address": ReachNone} {
+		t.Run("sends a goodbye that failed for "+failure+" with the next publication", func(t *testing.T) {
+			t.Parallel()
+			r, w, clk := newGoodbyeFixture(t)
+			w.setFail(func(*dns.Msg) Reach { return reach })
+			withdrawKey(r, "window")
+			if got := goodbyesOf(w.take(), gbWindow); len(got) != 0 {
+				t.Fatalf("goodbyes %v left", rrStrings(got))
+			}
+			w.setFail(nil)
+			broadcastKey(r)
+			clk.Advance(2 * time.Second)
+			goodbyes := goodbyesOf(w.take(), gbWindow)
+			types := make([]string, 0, len(goodbyes))
+			for _, rr := range goodbyes {
+				types = append(types, dns.TypeToString[rr.Header().Rrtype])
+			}
+			sort.Strings(types)
+			expectStrings(t, "goodbyes of window", types, []string{"PTR", "SRV"})
+		})
+	}
 
 	t.Run("tries a failed goodbye of the last service again without a further publication", func(t *testing.T) {
 		t.Parallel()
@@ -538,26 +543,31 @@ func TestMdnsServerTransport(t *testing.T) {
 		}
 	})
 
-	t.Run("tries a failed goodbye again after a second once an earlier retry ended", func(t *testing.T) {
-		t.Parallel()
-		r, w, clk := newGoodbyeFixture(t)
-		w.setFail(failAll)
-		withdrawKey(r, "window")
-		clk.Advance(8 * time.Second)
-		w.setFail(nil)
-		clk.Advance(70 * time.Second)
-		if len(goodbyesOf(w.take(), gbWindow)) == 0 {
-			t.Fatal("the first goodbye did not leave")
-		}
-		var tries int
-		w.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
-		withdrawKey(r, "foo")
-		n := tries
-		clk.Advance(1500 * time.Millisecond)
-		if tries != n+1 {
-			t.Errorf("%d attempts within 1.5 s of the withdrawal, want one retry", tries-n)
-		}
-	})
+	for end, failing := range map[string]time.Duration{"the goodbye left": 8 * time.Second, "peers dropped the records": recordTTL*time.Second + 70*time.Second} {
+		t.Run("tries a failed goodbye again after a second once an earlier retry ended because "+end, func(t *testing.T) {
+			t.Parallel()
+			r, w, clk := newGoodbyeFixture(t)
+			w.setFail(failAll)
+			withdrawKey(r, "window")
+			clk.Advance(failing)
+			w.setFail(nil)
+			clk.Advance(70 * time.Second)
+			if left := len(goodbyesOf(w.take(), gbWindow)) > 0; end == "the goodbye left" && !left {
+				t.Fatal("the first goodbye did not leave")
+			}
+			// The peers have foo again (matter.js's case queries it).
+			broadcastKey(r, "foo")
+			clk.Advance(2 * time.Second)
+			var tries int
+			w.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
+			withdrawKey(r, "foo")
+			n := tries
+			clk.Advance(1500 * time.Millisecond)
+			if tries != n+1 {
+				t.Errorf("%d attempts within 1.5 s of the withdrawal, want one retry", tries-n)
+			}
+		})
+	}
 
 	t.Run("says goodbye to records whose announcement left on IPv6 only", func(t *testing.T) {
 		t.Parallel()

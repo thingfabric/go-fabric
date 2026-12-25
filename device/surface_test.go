@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
@@ -434,7 +435,7 @@ func TestSurfaceReportComplete(t *testing.T) {
 }
 
 // TestSurfaceNumberOnceAssembled: the report states no endpoint number
-// before the device has one, and is a copy.
+// before the device has one, the number once a node has it, and is a copy.
 func TestSurfaceNumberOnceAssembled(t *testing.T) {
 	d, err := New(context.Background(), OnOffLightType(), testOptions("light"))
 	if err != nil {
@@ -447,6 +448,14 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 	r.Effective.Endpoints[0].Clusters[0].Attributes[0] = 0xDEAD
 	if d.Surface().Effective.Endpoints[0].Clusters[0].Attributes[0] == 0xDEAD {
 		t.Fatal("Surface returns shared lists")
+	}
+	detach, _, err := deviceseam.Attach(d, newTestHost(map[string]uint16{"test:light": 7}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer detach()
+	if n := d.Surface().Effective.Endpoints[0].Number; n != 7 {
+		t.Fatalf("number %d on the node, want 7", n)
 	}
 }
 

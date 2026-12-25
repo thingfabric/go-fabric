@@ -948,8 +948,7 @@ func (b *Bridge) unsolicitedRequest(rx inbound) bool {
 // exchange.hasTimedInteraction()` → Status.TimedRequestMismatch in both
 // directions (:436-441, :1004-1009); connectedhomeip
 // src/app/TimedHandler.cpp:61-72 at 043d5633 answers Timeout before it
-// looks at the message. The mismatch for a set flag without a window was
-// found by the CHIP Python harness (TC-IDM-1.2 step 8).
+// looks at the message. TC-IDM-1.2 step 8 sends a set flag without a window.
 func (b *Bridge) checkTimedGate(timedFlag bool, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (contract.Status, bool) {
 	status, gated, _ := b.checkTimedGateLate(timedFlag, sessionID, exchangeID)
 	return status, gated

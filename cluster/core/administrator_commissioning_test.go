@@ -713,7 +713,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 	}
 }
 
-// TestAdmComm_OpenWindow_PinDB021da0Cases ports the remaining cases of
+// TestAdmComm_OpenWindow_CommandGates ports the remaining cases of
 // matter.js AdministratorCommissioningServerTest.ts at effbe2151 that the
 // command gates decide: the PAKE parameter bounds by value
 // (AdministratorCommissioningServerTest.ts:309-338, invalidPakeParameters
@@ -729,7 +729,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 // Busy for an enhanced open over an administrator's basic window
 // ("answers Busy while an administrator's basic window is open",
 // AdministratorCommissioningServerTest.ts:342-348).
-func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
+func TestAdmComm_OpenWindow_CommandGates(t *testing.T) {
 	t.Parallel()
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	params := func(verifier, salt int, iterations uint32) admdef.OpenCommissioningWindowRequest {
