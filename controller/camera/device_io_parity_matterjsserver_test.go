@@ -19,7 +19,7 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/MatterCameraDeviceIoTest.ts:28-732 at
+// packages/ws-controller/test/MatterCameraDeviceIoTest.ts:28-721 at
 // 0bd06f2 that need no device: the conversion of the image's AVSM state
 // (toCameraState) and the routing of the controller's invokes. The image
 // reads run on fabrictest in device_fabrictest_internal_test.go.
@@ -291,7 +291,7 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 }
 
 // TestDeviceIOStreamListReadParityMatterjsServer is describe("MatterCameraDeviceIo.invoke
-// (stream list re-read)") (MatterCameraDeviceIoTest.ts:599-732,
+// (stream list re-read)") (MatterCameraDeviceIoTest.ts:599-721,
 // matterjs-server at 0bd06f2).
 func TestDeviceIOStreamListReadParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()

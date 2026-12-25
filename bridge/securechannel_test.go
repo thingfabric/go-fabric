@@ -183,7 +183,8 @@ func TestDispatchSC_StatusReportDropsSilently(t *testing.T) {
 // ─── Handler invocation ───────────────────────────────────────────────────────
 
 // TestDispatchSC_Pake1InvokesHandler verifies that Pake1 dispatched with a
-// wired handler invokes ProcessPake1 exactly once and sends a Pake2 reply.
+// wired handler invokes ProcessPake1 exactly once and returns no error.
+// Nobody listens at the source address: the Pake2 reply is not observed.
 func TestDispatchSC_Pake1InvokesHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -226,7 +227,8 @@ func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 }
 
 // TestDispatchSC_Sigma1InvokesHandler verifies that Sigma1 dispatched with a
-// wired case handler invokes ProcessSigma1 exactly once and sends a Sigma2 reply.
+// wired case handler invokes ProcessSigma1 exactly once and returns no error.
+// Nobody listens at the source address: the Sigma2 reply is not observed.
 func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -248,8 +250,8 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 }
 
 // TestDispatchSC_Sigma1MulticastReplayDropped: of identical Sigma1
-// datagrams that arrive on one exchange, handleCase handles the first and
-// drops the copies with a log line. A Sigma2 for each copy would reach an
+// datagrams that arrive on one exchange, the router hands the first to the
+// handler and drops the copies. A Sigma2 for each copy would reach an
 // initiator that has sent its Sigma3, and connectedhomeip's CASESession fails
 // on a message its state does not expect (CHIP_ERROR_INVALID_MESSAGE_TYPE,
 // src/protocols/secure_channel/CASESession.cpp:2650-2652 at 043d5633).

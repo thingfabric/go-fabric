@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// testVerifier is a stand-in for the M5/M6 NOC chain validator. It
+// testVerifier is a stand-in for the NOC chain validator. It
 // returns the public key encoded into the "noc" field directly — for
 // test purposes the noc bytes ARE the uncompressed public key. The
 // production implementation parses TLV-encoded NOCs and verifies the
@@ -162,9 +162,10 @@ func TestTamperedSigma2EncryptedRejected(t *testing.T) {
 	}
 }
 
-// TestTamperedResponderEphPubKeyRejected — modifying the responder's
-// ephemeral pubkey must invalidate the AAD-bound encrypted2 (the
-// transcript hash diverges) AND yield a different ECDH shared secret.
+// TestTamperedResponderEphPubKeyRejected — a Sigma2 whose responder
+// ephemeral pubkey was modified is refused by the initiator. The test
+// asserts an error and not which check gives it: the key enters the
+// ECDH and the S2K salt, and is read as a curve point first.
 func TestTamperedResponderEphPubKeyRejected(t *testing.T) {
 	ipk := fabricIPK()
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)

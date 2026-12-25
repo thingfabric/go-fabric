@@ -59,8 +59,8 @@ func refusedSigma1s(t *testing.T, ipk [16]byte, dest [32]byte) map[string]struct
 
 // TestRefusedSigma1LeavesTheResponderAsItWas: a Sigma1 that decodes and
 // is refused — no fabric for its destination id, an ephemeral key that is
-// no point — changes nothing of the responder it reaches, through either
-// entry point: the handshake in progress keeps its Sigma2, its keys and
+// no point — changes nothing of the responder it reaches (ProcessSigma1,
+// its result read both ways): the handshake in progress keeps its Sigma2, its keys and
 // its session id, takes no id from the renewer, and its initiator's Sigma3
 // completes it; a finished handshake keeps its session keys and its state,
 // and its Sigma3 retransmission is still accepted. In matter.js the message
@@ -175,7 +175,8 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 // ProcessSigma3 accepts the bytes of the Sigma3 that finished it — its
 // retransmission — and refuses any other with [ErrSessionState], changing
 // nothing: the state, the session keys and the peer stay. A handshake
-// finished by resumption had no Sigma3, so every Sigma3 is refused.
+// finished by resumption had no Sigma3, so every Sigma3 is refused
+// (ProcessSigma3's digest check); that case is not run here.
 func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

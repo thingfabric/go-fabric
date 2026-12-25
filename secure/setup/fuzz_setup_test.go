@@ -37,7 +37,8 @@ func FuzzQRCode(f *testing.F) {
 	add(standardPayload)
 	add(Payload{DiscoveryCaps: DiscoveryOnIP, Discriminator: 0, Passcode: 1})
 	add(Payload{DiscoveryCaps: DiscoveryBLE | DiscoverySoftAP, Discriminator: MaxDiscriminator, Passcode: 99999998})
-	// Deliberately malformed: every field one step past its bit width.
+	// Deliberately malformed: version, flow, discriminator and passcode
+	// each past its bound.
 	add(Payload{Version: 0xFF, CustomFlow: 0xFF, Discriminator: MaxDiscriminator + 1, Passcode: 99999999})
 	f.Add(uint8(0), uint16(0), uint16(0), uint8(0), uint8(0), uint16(0), uint32(0)) // passcode 0 — rejected
 
@@ -85,7 +86,8 @@ func FuzzQRCode(f *testing.F) {
 // overflow shifts the first ten digits and the frozen check digit no
 // longer matches) without re-deriving the Verhoeff tables.
 func FuzzManualCode(f *testing.F) {
-	// The inputs behind TestManualCode_KnownVectors' frozen outputs.
+	// The inputs behind TestManualCode_KnownVectors' frozen outputs, and
+	// the trivial passcode TestManualCode_RefusesTrivialPasscode refuses.
 	f.Add(uint16(0xF00), uint32(20202021))
 	f.Add(uint16(0x123), uint32(12345678))
 	f.Add(uint16(0xFFF), uint32(99999998))

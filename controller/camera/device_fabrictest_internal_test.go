@@ -393,7 +393,9 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 // and ("…missingCameraClusters") (MatterCameraDeviceIoTest.ts:734-909,
 // matterjs-server at 0bd06f2), on a camera and a snapshot camera. Not here:
 // "reports only AV stream management missing when the endpoint carries just
-// the transport provider".
+// the transport provider". The Provider holds no session without a stream,
+// so "reports a session that names no stream either way with empty lists"
+// asserts here only that no session read has a nil list.
 func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")

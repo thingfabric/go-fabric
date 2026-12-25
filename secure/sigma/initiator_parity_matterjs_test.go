@@ -14,8 +14,9 @@ import (
 // Byte parity for the initiator's half of CASE, against the wire captures in
 // matter.js packages/protocol/test/session/secure/CasePairingTest.ts
 // ("generates the right bytes for sigma 3"). In that capture the matter.js
-// node is the responder and its peer the initiator, so every value below is
-// what an initiator produced — exactly the steps [Initiator.ProcessSigma2Bytes]
+// node is the responder and its peer the initiator, so Sigma1, TBE3, its
+// signed data, Sigma3 and the I2R key below are what an initiator produced
+// — exactly the steps [Initiator.ProcessSigma2Bytes]
 // performs: parse Sigma2 as received, salt S3K over the received bytes,
 // build TBE3 + its signed data, seal it, frame Sigma3, derive the I2R key.
 const (
@@ -125,7 +126,8 @@ func TestParityMatterJS_InitiatorSigma3Bytes(t *testing.T) {
 }
 
 // TestParityMatterJS_InitiatorParsesMatterJSSigma1 checks the initiator's
-// Sigma1 shape against a matter.js-produced Sigma1: the five fields the
+// Sigma1 shape against the Sigma1 of the matter.js capture, which the
+// capture's peer sent: the five fields the
 // initiator emits (random, session id, destination id, ephemeral key,
 // session parameters) decode, and re-encoding them yields a Sigma1 the
 // decoder reads back identically.

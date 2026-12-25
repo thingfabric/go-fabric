@@ -127,8 +127,9 @@ func cdSignerCert(t *testing.T) testCert {
 // and serves the test CD signer by key identifier — matter.js's
 // DclCertificateService in DeviceAttestationValidator's place
 // (ControllerCommissioner.ts:718-722 at effbe2151). The PAA is found and the
-// CD's signature verifies; the findings are the test CD's info alone. A ledger
-// without the PAA is PaaNotTrusted.
+// CD's signature verifies; no finding is allowed but the test CD's type, a
+// trust store time mismatch and the test CD signer's
+// TrustedAsTestCertificate. A ledger without the PAA is PaaNotTrusted.
 func TestCommissionWithDCLStore(t *testing.T) {
 	f := newFakeDCL(t)
 	paa := testCert{der: secattestation.TestPAANoVIDCert}

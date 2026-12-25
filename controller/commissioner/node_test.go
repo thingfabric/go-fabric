@@ -224,8 +224,8 @@ func udpAddrs(d discovery.Device) []*net.UDPAddr {
 // CommissioningComplete closed the failsafe, a Read over CASE works; a
 // second commissioning into the same fabric is refused by AddNOC
 // (FabricConflict) and disarms the failsafe; a wrong passcode drops the
-// device; FinalizeCommissioning stops the flow before
-// CommissioningComplete.
+// device; a node id that is a peer already is refused (ErrNodeIDConflict).
+// FinalizeCommissioning is TestFinalizeCommissioning's.
 func TestCommissionTheNode(t *testing.T) {
 	t.Parallel()
 	n, addr := startNode(t, nil, "127.0.0.1:0")

@@ -43,7 +43,10 @@
 // #delayAclUpdateFor, #applyDelayedAclUpdateFor). "applies an overridden
 // extension access check to a fabric commissioned after startup" — the Go
 // server has no overridable extensionEntryAccessCheck
-// (AccessControlServer.ts:439-447 at effbe2151).
+// (AccessControlServer.ts:439-447 at effbe2151). At effbe2151 the file
+// has one case more, "lets a subclass of a derived type override the
+// extension methods and call super" (AccessControlAuxiliaryTest.ts:381-399):
+// a compile-time check of the TypeScript types, not ported.
 package core_test
 
 import (
@@ -174,6 +177,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // The Go access check evaluates the provider's entry unsplit, which grants
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
+
 // wireAuthModeGroup is AccessControlEntryAuthModeEnum Group (3) on the
 // wire; datatype.AuthModeGroup is another constant, so the expectation
 // names the wire value rather than converting the port value (#713).

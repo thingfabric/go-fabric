@@ -431,12 +431,10 @@ func TestGencomm_ArmFailSafe_DisarmUnarmedDoesNotFireHook(t *testing.T) {
 	}
 }
 
-// TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook covers the
-// post-construction setter the daemon uses to replace the bootstrap
-// window-revoke hook with the production hook that also calls
-// OpCreds.ClearPendingState. The original config hook is invoked once
-// during NewGeneralCommissioning bootstrap; the override must be the
-// one that fires at expiry time.
+// TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook covers a
+// fabric expiry hook set after construction (the tests' own setter,
+// SetOnFailSafeExpiredForTest) over a role that was built with one: the
+// later hook is the one that fires at expiry, the first one stays silent.
 func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const fabricIndex = uint8(5)
@@ -976,9 +974,10 @@ func TestArmOnPaseSession_ArmsWhenNotAlreadyArmed(t *testing.T) {
 	}
 }
 
-// TestArmOnPaseSession_DoesNotOverwriteExistingArm verifies
-// that ArmOnPaseSession is a no-op when the fail-safe is
-// already armed by an explicit ArmFailSafe command from the commissioner.
+// TestArmOnPaseSession_DoesNotOverwriteExistingArm verifies that the
+// fail-safe is still armed after ArmOnPaseSession met one that
+// ArmFailSafeFor armed for a PASE session (armOnPaseSession re-arms such a
+// window to 60 s from now; the length is not asserted here).
 func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
@@ -991,11 +990,11 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	if err := gc.Ctl().ArmFailSafeFor(ctx, 900, 0); err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
-	// AutoArm must not overwrite the existing 900-s window.
+	// The auto-arm re-arms the window the host armed.
 	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
-	// Fail-safe must still be armed (unchanged).
+	// The fail-safe is still armed.
 	if !gc.FailSafeArmed() {
-		t.Fatal("FailSafe should remain armed after ArmOnPaseSession no-op")
+		t.Fatal("FailSafe should remain armed after ArmOnPaseSession")
 	}
 }
 

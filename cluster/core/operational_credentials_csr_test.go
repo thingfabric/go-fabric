@@ -116,15 +116,15 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	// (NOCSRElements || knownChallenge). If the challenge was not bound
 	// into the signed digest, ecdsa.Verify returns false.
 	if !ecdsa.Verify(&dacKey.PublicKey, digest, r, s) {
-		t.Error("ADR-0013 D#7: AttestationSignature does not verify against " +
+		t.Error("AttestationSignature does not verify against " +
 			"SHA-256(NOCSRElements || AttestationChallenge); " +
 			"challenge was not bound into the CSR signature")
 	}
 }
 
 // TestCSRRequest_AttestationChallenge_NilDACKey verifies that a nil DAC key
-// (test-stub path) produces a 64-byte all-zero stub signature that does NOT
-// verify.
+// (test-stub path) answers CSRRequest with a 64-byte signature
+// (signAttestationPayload's zero stub).
 func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 	t.Parallel()
 
@@ -197,7 +197,7 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 	s := new(big.Int).SetBytes(sig[32:])
 
 	if !ecdsa.Verify(&dacKey.PublicKey, digest, r, s) {
-		t.Error("ADR-0013 D#7 defensive-copy: signature does not verify against snapshot challenge; " +
+		t.Error("defensive-copy: signature does not verify against snapshot challenge; " +
 			"WithInvokeAttestationChallenge did not copy the slice")
 	}
 }

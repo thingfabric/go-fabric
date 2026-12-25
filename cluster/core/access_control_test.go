@@ -281,7 +281,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 // operational-node-ID upper bound used to validate a CASE-AuthMode ACL
 // subject. The correct maximum is 0xFFFF_FFEF_FFFF_FFFF; anything above
 // it falls into the reserved ranges (CAT 0xFFFF_FFFD.., Temporary-Local
-// 0xFFFF_FFFE.., Group 0xFFFF_FFFF_FFFF_FF00..) and must NOT be accepted
+// 0xFFFF_FFFE.., Group 0xFFFF_FFFF_FFFF_0000..) and must NOT be accepted
 // as a plain operational subject. A byte-transposed bound of
 // 0xFFFF_FFFF_FFFF_FFEF would swallow the whole reserved space and
 // accept a Group Node ID as a CASE subject.
@@ -488,9 +488,13 @@ func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 // fabric's new list — Added where the old list had no entry, Changed where
 // it had one — each carrying the new entry, then one Removed per old entry
 // past the new list's end, last first, carrying the old entry. A CASE
-// actor is named by AdminNodeID, a PASE one by AdminPasscodeID 0. Mirrors
-// matter.js AccessControlServer.ts #handleAccessControlListChange and
-// #adminDataFromSession; TC-ACL-2.5, 2.6 and 2.9 read the events back.
+// actor is named by AdminNodeID, a PASE one by AdminPasscodeID 0. The
+// order and the change types mirror matter.js AccessControlServer.ts
+// #handleAccessControlListChange, the PASE answer its
+// #adminDataFromSession; over CASE that function names the fabric's
+// rootNodeId, this module the request's CASE subject (by_design
+// BD-Matter-AuxiliaryAccessAdminNode). TC-ACL-2.6 and 2.9 read the events
+// back.
 func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 	t.Parallel()
 

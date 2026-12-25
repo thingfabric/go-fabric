@@ -68,31 +68,31 @@ func TestOpcreds_MinReadPrivilege_NOCsRequiresAdminister(t *testing.T) {
 	}
 }
 
-// TestOpcreds_MinReadPrivilege_OtherAttributesAreView asserts that every
-// OperationalCredentials attribute other than NOCs stays at the default
-// View (1) privilege.
+// TestOpcreds_MinReadPrivilege_OtherAttributesAreView asserts that
+// Fabrics (0x0001), SupportedFabrics (0x0002) and TrustedRootCertificates
+// (0x0004) stay at the default View (1) privilege.
 func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
 		if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
-			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
+			t.Errorf("read privilege of attribute 0x%04X = %d, want 1 (View)", attrID, got)
 		}
 	}
 }
 
-// TestOpcreds_MinReadPrivilege_NilReceiver asserts that MinReadPrivilege is
-// a pure attrID switch that never dereferences its receiver, so it also
-// works on a nil *OperationalCredentials — no server construction required
-// to determine the read-privilege table.
+// TestOpcreds_MinReadPrivilege_NilReceiver asserts that MatterDescribe
+// never dereferences its receiver, so the read-privilege table is also
+// there on a nil *OperationalCredentials — no server construction
+// required to determine it.
 func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 	t.Parallel()
 	var oc *core.OperationalCredentials
 	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
-		t.Fatalf("MinReadPrivilege(NOCs) on nil receiver = %d, want 5", got)
+		t.Fatalf("read privilege of NOCs on nil receiver = %d, want 5", got)
 	}
 	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
-		t.Fatalf("MinReadPrivilege(Fabrics) on nil receiver = %d, want 1", got)
+		t.Fatalf("read privilege of Fabrics on nil receiver = %d, want 1", got)
 	}
 }
 
@@ -763,8 +763,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 
 // TestRemoveFabric_FiresCleanupCallbacks verifies that after
 // RemoveFabric (a) the onFabricRemoved hook fires with the correct
-// fabricIndex and (b) in-memory pending commissioning state that belongs
-// to the removed fabric is cleared.
+// fabricIndex and (b) CommissionedFabrics reads 0.
 func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -957,8 +956,8 @@ func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 }
 
 // TestOpcreds_MatterAttributes_IncludesGlobals verifies that the description's Attributes()
-// includes all four global attributes so they are included in wildcard subscribe
-// enumerations.
+// includes the three global lists the server serves (0xFFF8, 0xFFF9, 0xFFFB),
+// so they are included in wildcard subscribe enumerations.
 func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1107,8 +1106,8 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	}
 }
 
-// TestOpcreds_MatterDataVersion verifies MatterDataVersion returns the
-// current counter value (seeded at construction and bumped on mutations).
+// TestOpcreds_MatterDataVersion calls MatterDataVersion; it asserts
+// nothing about the value.
 func TestOpcreds_MatterDataVersion(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
@@ -1271,8 +1270,8 @@ func TestOpcreds_OnFabricUpdatedNoOp(t *testing.T) {
 	oc.OnFabricUpdated(nil)
 }
 
-// TestOpcreds_SetFailSafeNoOp verifies SetFailSafe accepts
-// a non-nil function and nil without panicking.
+// TestOpcreds_SetFailSafeNoOp verifies that the fail-safe control can be
+// replaced twice (ReplaceFailSafeForTest) without panicking.
 func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)

@@ -95,8 +95,11 @@ func TestParityStepTable(t *testing.T) {
 	}
 }
 
-// TestParityErrorClassification: which errors disarm the failsafe and how
-// they leave the flow (ControllerCommissioningFlow.ts:456-494), and the kinds of ControllerCommissioningFlow.ts:239-270.
+// TestParityErrorClassification: which errors count as a commissioning
+// failure and which as a status error (causedBy,
+// ControllerCommissioningFlow.ts:468) — what the flow does with each is
+// TestFlowErrorClasses' — and kinds of ControllerCommissioningFlow.ts:239-270
+// (the three network kinds are not among them).
 func TestParityErrorClassification(t *testing.T) {
 	t.Parallel()
 	status := &interaction.StatusError{Status: 1}

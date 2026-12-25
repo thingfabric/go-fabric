@@ -541,7 +541,7 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 }
 
 // TestSessionStreamsRecordedOffersParityMatterjsServer is describe("recorded
-// offers") (WebRtcSessionStreamsTest.ts:763-877, matterjs-server at
+// offers") (WebRtcSessionStreamsTest.ts:763-876, matterjs-server at
 // 0bd06f2).
 func TestSessionStreamsRecordedOffersParityMatterjsServer(t *testing.T) {
 	newOffer := ssNew(func(r *wpdef.ProvideOfferRequest) { r.Sdp = "v=0" })

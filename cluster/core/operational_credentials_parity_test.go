@@ -832,13 +832,16 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 	}
 }
 
-// TestParityOpcreds_AddNOCChecksInMatterJSOrder pins the order of AddNOC's
-// refusals, so a request that fails more than one check gets the status of
-// the first: no trusted root (InvalidNOC), the CSR of another session or
-// none (MissingCsr), a CSR for UpdateNOC (ConstraintError), a full table
-// (TableFull), then building the fabric — CaseAdminSubject
-// (InvalidAdminSubject), the NOC's CASE Authenticated Tags (InvalidNOC),
-// the NOC's public key (InvalidPublicKey), the chain (InvalidNOC).
+// TestParityOpcreds_AddNOCChecksInMatterJSOrder pins steps of the order of
+// AddNOC's refusals, so a request that fails more than one check gets the
+// status of the first. matter.js's order: no trusted root (InvalidNOC), the
+// CSR of another session or none (MissingCsr), a CSR for UpdateNOC
+// (ConstraintError), a full table (TableFull), then building the fabric —
+// CaseAdminSubject (InvalidAdminSubject), the NOC's CASE Authenticated Tags
+// (InvalidNOC), the NOC's public key (InvalidPublicKey), the chain
+// (InvalidNOC). The subtests hold five pairs of it: the root before the
+// missing CSR and before the CSR for UpdateNOC, the full table before the
+// CaseAdminSubject, the tags before the key, the key before the chain.
 //
 // Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),

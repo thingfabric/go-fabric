@@ -7,10 +7,13 @@ package dcl
 // effbe2151: the DCL trust store's fetch, persistence, lookups, deletion,
 // updates, test-certificate policy, CD signers and revocation checks. The
 // other "initialization" cases and the default update interval are in
-// certstore_test.go, the "DclCertificateService seed" cases in
-// controller/dcl/snapshot. Not ported are "leaves no update timer running
-// when closed during the startup fetch" and "fetches GitHub certs by default
-// when test certs enabled": GitHub is opt-in here (BD-Matter-DCL-OptIn).
+// certstore_test.go, but "skips test certificates when option is disabled":
+// its two checks of the call log are made here, in "GitHub option has no
+// effect when fetchTestCertificates is false". The "DclCertificateService
+// seed" cases are in controller/dcl/snapshot. Not ported are "leaves no
+// update timer running when closed during the startup fetch" and "fetches
+// GitHub certs by default when test certs enabled": GitHub is opt-in here
+// (BD-Matter-DCL-OptIn).
 
 import (
 	"bytes"
@@ -1078,14 +1081,18 @@ func TestDclCertificateServiceAddCertificate(t *testing.T) {
 	})
 }
 
-// TestDclCertificateServiceLookupCdSigner ports describe("lookupCdSigner"),
-// "addCertificate as CD signer" and "getOrFetchCdSigner"
-// (DclCertificateServiceTest.ts:1580-1903 at effbe2151) on CDSigner and
+// TestDclCertificateServiceLookupCdSigner ports describe("lookupCdSigner")
+// and "addCertificate as CD signer"
+// (DclCertificateServiceTest.ts:1580-1886 at effbe2151) on CDSigner and
 // AddCertificate. The Matter test CD signer, which lookupCdSigner returns
 // marked, is the validator's here (attestation.KnownCDSigner): CDSigner
 // has no isTestSigner to carry, so it leaves that key identifier alone. The
 // stored-DER-unreadable and seed cases have no counterpart here: the Go store
-// keeps the DER in its index, and a seed is controller/dcl/snapshot's.
+// keeps the DER in its index, and a seed is controller/dcl/snapshot's. The
+// case of describe("getOrFetchCdSigner"),
+// DclCertificateServiceTest.ts:1888-1903, has no subtest and no method of
+// its own: its lookups of a built-in key and of an unknown one are the
+// first and fourth subtests', on a store with a ledger.
 func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 	t.Parallel()
 	const unknownSKID = "DEADBEEFDEADBEEFDEADBEEFDEADBEEFDEADBEEF"

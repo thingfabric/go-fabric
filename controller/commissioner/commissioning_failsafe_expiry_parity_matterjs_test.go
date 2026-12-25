@@ -370,7 +370,8 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 // not awaited, and the failure returns at once. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1163 at
 // effbe2151 (#expireFailsafe: the timer stopped, the returns of :1157 and
-// :1158-1161 before `await this.#periodicArm`).
+// :1158-1161 before `await this.#periodicArm`); matter.js leaves the
+// request in flight unawaited, the cancel of it is this module's.
 func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

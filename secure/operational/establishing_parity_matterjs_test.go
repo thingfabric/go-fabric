@@ -144,7 +144,8 @@ func TestSessionManagerEstablishing(t *testing.T) {
 			t.Fatal("the session whose handshake failed is listed")
 		}
 		// sessions.deleted never fires for it: DeviceAdvertiser does not
-		// react (DeviceAdvertiser.ts:132-138 at effbe2151).
+		// react (its observer, the one with the hasSessionForPeer check,
+		// DeviceAdvertiser.ts:132-162 at effbe2151).
 		if reannounced != 0 {
 			t.Fatalf("the close of a session that never established reannounced %d times", reannounced)
 		}

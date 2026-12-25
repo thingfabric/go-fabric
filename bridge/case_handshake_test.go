@@ -360,7 +360,7 @@ func (f *fakeResumptionStore) GetByID(id []byte) (*sigma.ResumptionRecord, error
 // buildResumeSigma1 builds a TLV-encoded Sigma1 wire frame carrying
 // the optional resume fields (tags 6+7) so the responder takes the
 // fast Sigma2_Resume branch. Mirrors the construction in
-// sigma/resume_test.go::buildValidSigma1WithResume but stays in
+// secure/sigma/resume_test.go::buildValidSigma1WithResume but stays in
 // package bridge by reusing exported KDF building blocks
 // (crypto/hkdf, aesccm) instead of the sigma package's unexported
 // helpers.

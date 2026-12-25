@@ -61,7 +61,8 @@ func nocChain(t *testing.T, tweakICAC, tweakNOC func(*verifyTestCertOpts)) (v *m
 
 // TestVerify_StructuralPredicates pins the predicates a
 // cryptographically valid chain must still satisfy — the ones matter.js
-// Noc.ts / Icac.ts enforce. The first case is the one with teeth:
+// Noc.ts / Icac.ts enforce. The fabric id case (the second row, after
+// the control) is the one with teeth:
 // without it an ICAC issued for fabric A signing a NOC for fabric B
 // under the same root would open a session on B.
 func TestVerify_StructuralPredicates(t *testing.T) {
@@ -82,13 +83,15 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"NOC flagged as CA", nil, func(o *verifyTestCertOpts) { o.extIsCA, o.extKeyUsage, o.extEKU = &bTrue, ku(0x0001), []uint8{1, 2} }, mattercert.ErrMalformed},
 		{"NOC without digitalSignature keyUsage", nil, func(o *verifyTestCertOpts) { o.extKeyUsage = ku(0x0060) }, mattercert.ErrMalformed},
 		{"NOC without serverAuth/clientAuth EKU", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{3} }, mattercert.ErrMalformed},
-		// Pin db021da0: Noc.ts:148-154 requires serverAuth (CHIP's rule); clientAuth
-		// alone does not pass.
+		// Pin db021da0: Noc.ts:148-156 (extendedKeyUsage, KEY_PURPOSE_SERVER_AUTH)
+		// requires serverAuth (CHIP's rule); clientAuth alone does not pass.
 		{"NOC with clientAuth only", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{2} }, mattercert.ErrMalformed},
 		{"NOC with serverAuth only is allowed", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{1} }, nil},
 		{"NOC with serverAuth and further key purposes is allowed", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{1, 2, 3} }, nil},
-		// Pin db021da0: the DN limits — no matter-vvs-id in a NOC or ICAC (Noc.ts:109-111, Icac.ts:93-95),
-		// at most five RDNs (OperationalBase.ts:92-97), a single-valued field once (DistinguishedName.ts:261-283).
+		// Pin db021da0: the DN limits — no matter-vvs-id in a NOC or ICAC (vvsId,
+		// Noc.ts:109-112; vvsId, Icac.ts:93-96), at most five RDNs (MAX_RDNS,
+		// OperationalBase.ts:92-97). A single-valued field given twice (repeated,
+		// DistinguishedName.ts:261-283) has no case in this table.
 		{"NOC carrying a matter-vvs-id", nil, func(o *verifyTestCertOpts) { v := uint64(7); o.subjectVVSID = &v }, mattercert.ErrMalformed},
 		{"ICAC carrying a matter-vvs-id", func(o *verifyTestCertOpts) { v := uint64(7); o.subjectVVSID = &v }, nil, mattercert.ErrMalformed},
 		{"NOC subject with six RDNs", nil, func(o *verifyTestCertOpts) { o.subjectExtraRDNs = 4 }, mattercert.ErrMalformed},
@@ -148,8 +151,9 @@ func TestVerify_CapsTLVSize(t *testing.T) {
 	}
 }
 
-// TestVerify_ShapePredicateThatFires holds each NOC / ICAC
-// shape predicate on its own: every case changes one property of an
+// TestVerify_ShapePredicateThatFires holds three NOC / ICAC shape
+// predicates on their own ("NOC must not be a CA", "ICAC must be a CA",
+// "cert is not an ICAC"): every case changes one property of an
 // otherwise valid chain and names the predicate that must refuse it, so a
 // case cannot pass on a neighbouring check that rejects with the same
 // sentinel. The ICAC position is IsICA's — an ICAC id and no node id

@@ -104,9 +104,11 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 	return b
 }
 
-// TestDecodeRefusesAFieldOfAnotherTypeOrWidth: every member of the
-// certificate's TLV form is read with its type and its width. An integer
-// member carried as a string or a container, an integer wider than its
+// TestDecodeRefusesAFieldOfAnotherTypeOrWidth: the members of the
+// certificate's TLV form that the table names are read with their type and
+// width (the serial number and the signature are not in it). An integer
+// member carried as a string, an octet string or a signed integer, an
+// integer wider than its
 // field, an octet-string member of another type, the extensions as
 // anything but a list, a basic-constraints that is not a structure, an
 // extended-key-usage that is not an array and an extension other than a

@@ -143,11 +143,12 @@ func TestParityMatterJS_CasePairing_Sigma2_KeyMaterial(t *testing.T) {
 }
 
 // TestParityMatterJS_CasePairing_Sigma2_TamperedEncryptedRejected verifies
-// that any bit flip in Encrypted2 returns ErrUnauthenticated on the initiator
-// side. Pins the AES-CCM tag-verification path.
+// that Encrypted2 with its first byte flipped returns ErrUnauthenticated on
+// the initiator side. Pins the AES-CCM tag-verification path.
 //
-// Source-Origin: derived invariant; covers the AES-CCM decrypt path exercised
-// at matter.js packages/protocol/test/session/secure/CasePairingTest.ts:58
+// Source-Origin: derived invariant; the initiator opens what the case
+// "generates the right bytes for sigma 2" seals at
+// matter.js packages/protocol/test/session/secure/CasePairingTest.ts:58
 // (`const encrypted = crypto.encrypt(sigma2Key, encryptedDataPlain, ...)`).
 func TestParityMatterJS_CasePairing_Sigma2_TamperedEncryptedRejected(t *testing.T) {
 	t.Parallel()
@@ -205,8 +206,8 @@ func TestParityMatterJS_CasePairing_Sigma3_TamperedRejected(t *testing.T) {
 }
 
 // TestParityMatterJS_CasePairing_DestinationID_Deterministic verifies that
-// ComputeDestinationID is deterministic and fabric-scoped. Changing any input
-// must produce a distinct output.
+// ComputeDestinationID is deterministic and fabric-scoped: another fabric id
+// must produce a distinct output. The other inputs are not varied.
 //
 // Source-Origin: derived invariant from
 // matter.js packages/protocol/src/fabric/Fabric.ts destinationIdsFor /
@@ -261,9 +262,9 @@ func TestParityMatterJS_CasePairing_Sigma1_BadEphPoint(t *testing.T) {
 }
 
 // TestParityMatterJS_CasePairing_IPKDivergence verifies that peers with
-// different IPKs fail with ErrUnauthenticated. Locks the "IPK prefixes every
-// CASE HKDF salt" invariant: with another IPK the initiator derives another
-// S2K and cannot open Encrypted2.
+// different IPKs fail with ErrUnauthenticated. Locks that the IPK starts
+// sigma2Salt: with another IPK the initiator derives another S2K and
+// cannot open Encrypted2.
 //
 // Source-Origin: derived invariant from the sigma2Salt construction in
 // matter.js packages/protocol/src/session/case/CaseServer.ts:253-258
@@ -392,8 +393,10 @@ func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 // IPK vector from CasePairingTest.ts line 17 and asserts the resulting I2RKey
 // is non-zero. Guards against silent HKDF derivation failures.
 //
-// Mirrors matter.js packages/protocol/test/session/secure/CasePairingTest.ts:17
-// (case "generates the right bytes for sigma 2", ipk vector `0c677d9b...`).
+// The IPK is that of matter.js
+// packages/protocol/test/session/secure/CasePairingTest.ts:17 (case
+// "generates the right bytes for sigma 2", ipk vector `0c677d9b...`); no
+// other vector of the case is used and none of its bytes is compared.
 func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 	t.Parallel()
 	var ipk [16]byte
@@ -464,7 +467,8 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 		t.Errorf("I2RKey mismatch after session-params exchange\n init=%x\n resp=%x", ik.I2RKey, rk.I2RKey)
 	}
 
-	// When no session params are set, field 5 must be absent.
+	// When no session params are set, field 5 is absent or carries no
+	// interval.
 	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xCCCC, 9, ipk), verifier, 0x700)
 	responder2 := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xDDDD, 9, ipk), Verifier: verifier, SessionID: 0x800})
 	s1b, _ := initiator2.GenerateSigma1()

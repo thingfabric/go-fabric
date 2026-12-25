@@ -131,8 +131,9 @@ func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 
 // TestBridge_SingleActivePASE verifies the single-active-PASE claim:
 // while one exchange holds the slot a different exchange is refused, the
-// same exchange re-claims (retransmit), release frees it, and an expired
-// claim is reclaimable. Mirrors matter.js PaseServer.ts:82-88.
+// same exchange re-claims (retransmit), and release frees it. The expiry
+// of a claim is TestPASEClaimHeldUntilItsTimeoutPasses's. Mirrors matter.js
+// PaseServer.ts:82-88 (a pairing in progress refuses a new exchange).
 func TestBridge_SingleActivePASE(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

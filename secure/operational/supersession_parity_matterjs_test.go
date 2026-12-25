@@ -24,8 +24,8 @@ const (
 )
 
 // supersessionLog records the hook's calls: for each older session id the
-// newer session ids that superseded it, in order, and every event (as
-// "superseded <id>" / "closing <id>") in the order it fired.
+// newer session ids that superseded it, in order, and one event per call
+// ("superseded"; a test adds "closing" for a close) in the order it fired.
 type supersessionLog struct {
 	mu     sync.Mutex
 	newer  map[uint16][]uint16

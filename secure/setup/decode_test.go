@@ -11,9 +11,10 @@ import (
 	"testing"
 )
 
-// The vectors below are copied from matter.js
-// packages/types/test/schema/PairingCodeSchemaTest.ts, but for the TLV tail
-// of TestQRCode_RoundTripWithTLVTail; each cites its line at effbe2151.
+// The vectors below that cite a line are copied from matter.js
+// packages/types/test/schema/PairingCodeSchemaTest.ts at effbe2151, the TLV
+// tail of TestQRCode_RoundTripWithTLVTail apart; the others are this
+// module's own.
 
 // qrVector is PairingCodeSchemaTest.ts:27-40 (QR_CODE, QR_CODE_DATA).
 var qrVector = Payload{
@@ -317,8 +318,9 @@ func TestDecodeManualCode_Rejects(t *testing.T) {
 
 func TestDecode_EveryInvalidPasscode(t *testing.T) {
 	t.Parallel()
-	// PairingCodeSchema.ts:160-162 (INVALID_PASSCODES) — every one, through
-	// both decoders. ManualCode/QRCode refuse them as matter.js's encoder
+	// PairingCodeSchema.ts:160-162 (INVALID_PASSCODES) — every one but 0
+	// through IsValidPasscode, and all of those but 99999999 through both
+	// decoders. ManualCode/QRCode refuse them as matter.js's encoder
 	// does, so the codes are built without the encoder's check.
 	for _, pc := range []uint32{11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321} {
 		if IsValidPasscode(pc) {

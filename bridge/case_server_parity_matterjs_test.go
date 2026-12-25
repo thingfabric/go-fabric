@@ -19,7 +19,7 @@ import (
 // matter.js packages/protocol/test/session/secure/CaseServerTest.ts
 // "keeps the default timing for a Sigma1 it rejects" (at effbe2151): a
 // Sigma1 stating idle/active 0xffffffff whose destination names no fabric
-// of this node is refused with NoSharedTrustRoots, and the StatusReport
+// of this node is refused with a StatusReport, and the StatusReport
 // refusing it is paced by the default MRP timing, not by the intervals the
 // refused Sigma1 stated.
 func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
@@ -81,10 +81,11 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 // TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged ports
 // matter.js packages/node/test/node/PasePairingTimeoutTest.ts "frees the
 // pairing after the timeout when the initiator never acknowledges the
-// response" (at effbe2151): a PBKDFParamRequest stating idle/active
-// 0xffffffff whose initiator then goes silent holds the PASE slot no
-// longer than the pairing timeout (60 s), and the unacknowledged
-// PBKDFParamResponse it left does not outlive that timeout either. The
+// response" (at effbe2151), whose first PBKDFParamRequest states
+// idle/active 0xffffffff; the request here states no intervals. A
+// pairing whose initiator goes silent holds the PASE slot no
+// longer than the pairing timeout (60 s), and the lifetime of an
+// unacknowledged handshake reply is that timeout. The
 // bridge reaches matter.js's outcome without its timer: the claim expires
 // by comparison ([pasePairingTimeout]) and the unsecured reply's lifetime
 // is the same bound ([unsecuredEntryLifetime]).

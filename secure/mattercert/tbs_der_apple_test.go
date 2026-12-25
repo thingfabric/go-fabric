@@ -58,6 +58,6 @@ func TestTBSToDER_AppleHomePairing(t *testing.T) {
 	s := new(big.Int).SetBytes(c.Signature[32:])
 
 	if !ecdsa.Verify(rootKey, hash[:], r, s) {
-		t.Fatalf("ecdsa.Verify rejected Apple NOC against persisted root — TBS-DER mismatch")
+		t.Fatalf("ecdsa.Verify rejected the NOC against its root key — TBS-DER mismatch")
 	}
 }

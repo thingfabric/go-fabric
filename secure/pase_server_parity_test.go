@@ -92,7 +92,7 @@ func TestParityMatterJS_PasePairing_SuccessfulProcess_PBKDF(t *testing.T) {
 	)
 	gotL := make([]byte, 65)
 	gotL[0] = 0x04
-	//nolint:staticcheck // SA1019: see TestParityMatterJS_PasePairing_SuccessfulProcess — matter.js wire-vector comparison.
+	//nolint:staticcheck // SA1019: see TestParityMatterJS_PasePairing_LeadingZeroW0_PBKDF — matter.js wire-vector comparison.
 	copy(gotL[1+32-len(vc.L.X.Bytes()):33], vc.L.X.Bytes())
 	//nolint:staticcheck // SA1019: see above — Y component.
 	copy(gotL[33+32-len(vc.L.Y.Bytes()):65], vc.L.Y.Bytes())

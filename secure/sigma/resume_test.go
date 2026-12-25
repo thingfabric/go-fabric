@@ -407,11 +407,10 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 	}
 }
 
-// stubFabricIndexResolver implements [IdentityResolver] for exercising the resume path's optional
-// fabric-lookup branch. ResolveSigma1Destination always misses — the
-// resume path never calls it (there is no DestinationID on a resuming
-// Sigma1), so it stands in only to satisfy the [IdentityResolver]
-// embedding [FabricIndexResolver] extends.
+// stubFabricIndexResolver implements [IdentityResolver] for exercising the
+// resume path's fabric lookup ([IdentityResolver.ResolveFabricIndex]): it
+// knows one fabric index, and answers every Sigma1 destination with that
+// fabric's identity.
 type stubFabricIndexResolver struct {
 	identity    *Identity
 	verifier    PeerVerifier
@@ -436,11 +435,10 @@ func (s stubFabricIndexResolver) ResolveFabricIndex(fabricIndex datatype.FabricI
 }
 
 // TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric verifies
-// that when the wired [IdentityResolver] also implements
-// [FabricIndexResolver], tryResume looks up the identity by the
-// resumption record's FabricIndex (not the responder's
-// constructor-time baseline identity) and the resumed session reports
-// that fabric via SessionIdentity.
+// that with an [IdentityResolver] wired, tryResume looks up the identity
+// by the resumption record's FabricIndex through ResolveFabricIndex (not
+// the responder's constructor-time baseline identity) and the resumed
+// session reports that fabric via SessionIdentity.
 func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 
@@ -485,7 +483,7 @@ func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 }
 
 // TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma verifies
-// that a FabricIndexResolver miss (the record names a fabric that no
+// that a ResolveFabricIndex miss (the record names a fabric that no
 // longer has an installed identity) makes the whole resume attempt
 // fall through to Full Sigma, exactly like an unknown resumption id.
 func TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma(t *testing.T) {
@@ -543,10 +541,10 @@ func (s oneIdentityResolver) ResolveFabricIndex(index datatype.FabricIndex) (*Id
 
 func (oneIdentityResolver) CommitResolution() {}
 
-// TestResumptionSaltUsesLocalResumptionID pins the session-key derivation
-// during Sigma2_Resume against a fixed input vector, locking the salt
-// construction at Matter §4.14.2.6 / matter.js's secureSessionSalt,
-// CaseServer.ts:184:
+// TestResumptionSaltUsesLocalResumptionID runs the session-key derivation
+// of a Sigma2_Resume on fixed inputs of its own, with the salt of
+// Matter §4.14.2.6 / matter.js's secureSessionSalt,
+// CaseServer.ts:185:
 //
 //	secureSessionSalt = initiatorRandom ‖ peerResumptionId
 //
@@ -554,13 +552,15 @@ func (oneIdentityResolver) CommitResolution() {}
 // (the sigma2ResumeMIC key) which uses the FRESHLY-generated local ID.
 // The session-key derivation (HKDFInfoSessionResumptionKeys) uses the
 // PEER's ID (the one carried in Sigma1 tag 6), matching both matter.js
-// and chip (mResumeResumptionId, CASESession.cpp:654-667). This test
-// verifies the derived key bytes are stable across refactors.
+// and chip (mResumeResumptionId, CASESession.cpp:654-667). The test
+// calls hkdfDerive itself, not tryResume, and compares no expected bytes:
+// it holds that the material is 48 bytes, not all zero, and that another
+// resumption id in the salt gives other material.
 func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 	t.Parallel()
 
 	// Fixed inputs of this test's own, run through the derivation of
-	// matter.js's #resume (secureSessionSalt, CaseServer.ts:184).
+	// matter.js's #resume (secureSessionSalt, CaseServer.ts:185).
 	// All values are deterministic so the test is self-contained.
 	sharedSecret := make([]byte, 32)
 	for i := range sharedSecret {
@@ -636,7 +636,9 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 // question that cannot be settled without a live controller: reusing the
 // id risks conflating the peer's old message counters with the new
 // session, renewing it burns an id per MRP retransmit of the resume
-// Sigma1. Today the responder reuses it. The resumption step's
+// Sigma1. The responder keeps the id it holds, and takes a fresh one only
+// when it has none or an earlier handshake on it finished ([ResumeInfo]).
+// The resumption step's
 // [Established.Resume] ([ResumeInfo]) is what makes that choice visible in an operator report instead of only in the
 // source, so the two ids and the resumption ids it carries are the
 // contract — not an incidental detail.

@@ -150,8 +150,8 @@ const (
 
 // TestPqcAttestationCertificatesAnnexHExamples is the traditional part of
 // the describe "Annex H examples" (PqcAttestationCertificatesTest.ts:69).
-// matter.js runs it with PQC Phase 1 enabled; Go parses attestation
-// certificates as traditional ones only, which these cases need.
+// matter.js runs it with PQC Phase 1 enabled; here it is off, and
+// parseAttCert then takes traditional certificates only.
 func TestPqcAttestationCertificatesAnnexHExamples(t *testing.T) {
 	t.Run("rejects a DAC key of an unsupported algorithm", func(t *testing.T) {
 		pai, paaKey := pqcTraditionalPAI(t)

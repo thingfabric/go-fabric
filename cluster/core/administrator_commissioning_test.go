@@ -372,7 +372,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
 	}
 	if got := ctrl.capturedParams.AdminFabricIndex; got != 7 {
-		t.Errorf("AdminFabricIndex = %d, want 7 (from FabricFilterFromContext)", got)
+		t.Errorf("AdminFabricIndex = %d, want 7 (from the request's subject)", got)
 	}
 }
 
@@ -715,13 +715,20 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 
 // TestAdmComm_OpenWindow_PinDB021da0Cases ports the remaining cases of
 // matter.js AdministratorCommissioningServerTest.ts at effbe2151 that the
-// command gates decide: the PAKE parameter bounds by value (:306-340 —
+// command gates decide: the PAKE parameter bounds by value
+// (AdministratorCommissioningServerTest.ts:309-338, invalidPakeParameters
+// and validPakeParameters —
 // verifier 96 and 98 bytes, iterations 999 and 100001, salt 15 and 33
 // bytes refused, the valid boundary pairs accepted), a session without
-// fabric that armed the fail-safe (:412-418, PAKEParameterError before
-// Busy), no window opened on such a session and the next one accepted
-// (:420-430), and Busy for an enhanced open over an administrator's basic
-// window (:342-350).
+// fabric that armed the fail-safe ("answers PAKEParameterError on a
+// session without fabric that armed the fail-safe",
+// AdministratorCommissioningServerTest.ts:412-418, PAKEParameterError
+// before Busy), no window opened on such a session and the next one
+// accepted ("opens no window on a session without fabric and accepts the
+// next window", AdministratorCommissioningServerTest.ts:420-429), and
+// Busy for an enhanced open over an administrator's basic window
+// ("answers Busy while an administrator's basic window is open",
+// AdministratorCommissioningServerTest.ts:342-348).
 func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	t.Parallel()
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})

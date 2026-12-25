@@ -175,10 +175,7 @@ func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
 // event 0x0001) at priority Info, with ChangeType derived from the
 // per-fabric list-length delta — mirroring
 // TestAccessControl_ACLWriteEmitsEntryChanged for the sibling
-// AccessControlEntryChanged event. Before this fix the event was
-// declared in the description's Events() but never emitted (the write path itself
-// was unreachable — see TestAccessControl_Extension_Write_TooLarge's
-// history).
+// AccessControlEntryChanged event.
 func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	t.Parallel()
 
@@ -219,8 +216,8 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		acldef.ChangeTypeChanged,
 		acldef.ChangeTypeRemoved,
 	}
-	// LatestValue is the entry written, or for a removal the entry removed
-	// (the selection of the entry by change type was held by nothing).
+	// LatestValue is the entry written, or for a removal the entry
+	// removed: the change type selects the entry.
 	wantLatest := [][]byte{data, other, other}
 	if len(got) != len(wantChangeTypes) {
 		t.Fatalf("expected %d emitted events, got %d", len(wantChangeTypes), len(got))

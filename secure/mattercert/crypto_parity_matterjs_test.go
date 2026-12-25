@@ -12,7 +12,7 @@ import (
 )
 
 // TestEcdsaSignatureDERParityMatterJS mirrors
-// packages/general/test/crypto/EcdsaSignatureTest.ts:27-38 at effbe2151
+// packages/general/test/crypto/EcdsaSignatureTest.ts:27-39 at effbe2151
 // ("round-trips through DER encoding", "rejects malformed DER input"): a
 // certificate's DER ECDSA-Sig-Value reads back as the 64-byte r ‖ s it
 // encodes (derECDSASignature), and bytes that are no DER signature are

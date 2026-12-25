@@ -132,9 +132,8 @@ func TestRoundTripBlockBoundaries(t *testing.T) {
 
 // --- Tamper / authentication ---
 
-// TestOpenRejectsTamperedCiphertext flips one byte and expects auth
-// failure — the constant-time tag compare must reject without
-// returning the corrupted plaintext.
+// TestOpenRejectsTamperedCiphertext flips one ciphertext byte and expects
+// ErrAuthFailed. What Open returns beside the error is not looked at.
 func TestOpenRejectsTamperedCiphertext(t *testing.T) {
 	c := mustNew(t, k128())
 	plain := []byte("important matter message")
@@ -324,7 +323,9 @@ func TestNIST_RFC3610_Vector1_RoundTrip(t *testing.T) {
 }
 
 // TestNIST_RFC3610_TamperedVectors verifies authentication-failure detection
-// on RFC 3610 inputs — the tag check must catch a single-byte flip.
+// with the key and nonce of RFC 3610 §8 Test Vector #1 and a plaintext of
+// its own, without associated data — the tag check must catch a
+// single-byte flip.
 func TestNIST_RFC3610_TamperedVectors(t *testing.T) {
 	key := []byte{
 		0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7,

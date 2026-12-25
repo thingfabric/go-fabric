@@ -577,8 +577,8 @@ func sliceDPrivacyState(p privacyState) *cameraState {
 	})
 }
 
-// The device features and privacy cases (CameraStreamManagerTest.ts:8257-8794,
-// matterjs-server at 0bd06f2).
+// The cases of describe("device features and privacy")
+// (CameraStreamManagerTest.ts:8257-8793, matterjs-server at 0bd06f2).
 func TestSliceDDeviceFeaturesAndPrivacyParityMatterjsServer(t *testing.T) {
 	audioOnlyManager := func() (*manager, *sliceDIO) {
 		m, io, _ := sliceDManager(sliceDAudioOnlyState(), func(_ *fakeIO, r *recordedInvoke) (any, error) {
@@ -1270,8 +1270,9 @@ func sliceDAnswerSnapshotWith5(r *recordedInvoke) (any, error) {
 	return nil, nil
 }
 
-// The allocate-answered-with-an-existing-stream cases
-// (CameraStreamManagerTest.ts:9210-9516, matterjs-server at 0bd06f2).
+// The cases of describe("CameraStreamManager allocate answered with an
+// existing stream") (CameraStreamManagerTest.ts:9210-9512, matterjs-server at
+// 0bd06f2).
 func TestSliceDAllocateAnsweredWithExistingStreamParityMatterjsServer(t *testing.T) {
 	t.Run("reports a video stream another controller holds as adopted, with the range the camera narrowed it to", func(t *testing.T) {
 		wider := sliceDWider()

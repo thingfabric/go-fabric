@@ -200,7 +200,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("sets the configured label on the default fabric", func(t *testing.T) {
 		t.Parallel()
-		// FabricAuthorityTest.ts:97-99.
+		// fabric.setLabel in defaultFabric, FabricAuthority.ts:96-98.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)

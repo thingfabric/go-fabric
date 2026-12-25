@@ -287,7 +287,8 @@ func TestValidateRCAC_PathLenAbsent(t *testing.T) {
 }
 
 // TestValidateRCAC_PathLenZero verifies that PathLenConstraint=0 is
-// accepted. chip CHIPCert.cpp:1138 only checks `<= 1`, so PathLen=0
+// accepted. chip CHIPCert.cpp:1138-1141 (mPathLenConstraint under
+// kPathLenConstraintPresent) only checks `<= 1`, so PathLen=0
 // is in range. Rare but legal — represents a root that has explicitly
 // disallowed intermediate signing.
 func TestValidateRCAC_PathLenZero(t *testing.T) {
@@ -398,11 +399,12 @@ func TestValidateRCAC_RejectsWhenSignedNotBeforeDiffersFromCert(t *testing.T) {
 	}
 }
 
-// fixedP256RCACKey returns a deterministic (non-random) P-256 key derived
-// from a fixed seed reader, so the whole fixture — key, timestamp, and
-// signature inputs — is reproducible across runs without crypto/rand. It
-// uses ecdsa.GenerateKey rather than assigning the raw PublicKey
-// coordinates, which is deprecated since Go 1.26.
+// fixedP256RCACKey returns a P-256 key from ecdsa.GenerateKey, which it
+// hands a fixed seed reader. Since Go 1.26 GenerateKey ignores the reader
+// (unless GODEBUG=cryptocustomrand=1 is set) and draws from the secure
+// source, so the key differs from run to run; of the fixture only the
+// timestamp is fixed. It uses ecdsa.GenerateKey rather than assigning the
+// raw PublicKey coordinates, which is deprecated since Go 1.26.
 func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 	t.Helper()
 	seed := bytes.Repeat([]byte{
@@ -417,8 +419,8 @@ func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 }
 
 // TestValidateRCAC_FixedVectorSelfSignatureVerifies locks the "sign
-// and verify the identical DER" invariant with a fully deterministic
-// key and timestamp (no ecdsa.GenerateKey, no wall clock): the RCAC's
+// and verify the identical DER" invariant with a fixed timestamp (no
+// wall clock; the key is fixedP256RCACKey's and differs per run): the RCAC's
 // self-signature must verify when the TBS-DER that gets hashed is the
 // TBS-DER that was actually signed.
 //

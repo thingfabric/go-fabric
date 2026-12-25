@@ -48,7 +48,7 @@ func certificatesDecodeDER(t *testing.T, der []byte) *Certificate {
 }
 
 // TestCertificatesParseFromASN1ParityMatterJS ports "parse root / intermediate /
-// operational certificate from ASN.1" (CertificatesTest.ts:125-187 at
+// operational certificate from ASN.1" (CertificatesTest.ts:125-186 at
 // effbe2151): fromAsn1(fromTlv(TLV).asSignedDer()) is the same certificate
 // (here: encodes to the fixture TLV again), asUnsignedDer is the set's
 // ASN1 fixture, and the DER-parsed certificate verifies in its chain.

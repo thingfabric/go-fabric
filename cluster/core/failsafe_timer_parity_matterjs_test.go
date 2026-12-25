@@ -3,9 +3,13 @@
 
 package core_test
 
-// A port of matter.js packages/protocol/test/common/FailsafeTimerTest.ts at
-// effbe2151: the fail-safe's expiry on a re-arm with 0, on the cumulative
-// limit and its absence after completion.
+// A port of three of the five cases of matter.js
+// packages/protocol/test/common/FailsafeTimerTest.ts at effbe2151: the
+// fail-safe's expiry on a re-arm with 0, on the cumulative limit and its
+// absence after completion. "Expiry callback is called when failsafe
+// expires" (FailsafeTimerTest.ts:17-24) and "Expiry callback is called
+// when failsafe expires after being rearmed (extended)"
+// (FailsafeTimerTest.ts:26-42) are not ported here.
 //
 // matter.js tests the FailsafeTimer class; the Go fail-safe lives in the
 // General Commissioning server, so the cases drive it through ArmFailSafe

@@ -172,9 +172,10 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 	t.Run("over PASE, nothing awaiting an ack: after the response", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			// A connection carries no MRP (matter.js
-			// MessageExchange.ts:1182-1190 at effbe2151): the exchange closes
-			// with the response, and the session with it.
+			// Nothing waits for an acknowledgement, as over a connection:
+			// matter.js closes such an exchange directly (the branches on
+			// `#sentMessageToAck === undefined`, MessageExchange.ts:1182-1190
+			// at effbe2151), and the session with it.
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, false)
 			assertOneCloseSession(t, r.peer.read(t), r.peerSID)
@@ -255,7 +256,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 	t.Run("a timed window holds the close until it elapses", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			// (c): a TimedRequest's window is an exchange in flight until its
+			// A TimedRequest's window is an exchange in flight until its
 			// Write or Invoke comes or the window elapses.
 			fake := clocktest.New(time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC))
 			dev, w, sid, peerSID, peer := revokePASEDeviceWith(t, func(br *Bridge, _ *operational.Manager) {
@@ -356,7 +357,8 @@ func TestRevokeDeferredCloseClosesOnlyTheNamedSession(t *testing.T) {
 
 // TestRevokeMarksASessionOnce: two revokes that both name a PASE session —
 // a RevokeCommissioning and the attempt cap, listed before either marked
-// it — defer its close once: one deferred close, one count, one cap timer.
+// it — defer its close once: the second marks nothing, the count is one,
+// and one CloseSession goes out when the close runs.
 func TestRevokeMarksASessionOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

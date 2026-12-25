@@ -43,8 +43,9 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	}
 
 	// The same frame, re-labelled on the way: a Source Node ID that is
-	// not alice's. The AAD is the in-memory header (Raw nil), so only
-	// the nonce derivation can tell the two apart.
+	// not alice's. The AAD is the in-memory header (Raw nil) as it
+	// encodes, so the label changes the AAD and the tag fails whichever
+	// id the nonce takes.
 	relabelled := hdr
 	relabelled.HasSourceNodeID = true
 	relabelled.SourceNodeID = 0xDEAD_BEEF_0000_0001

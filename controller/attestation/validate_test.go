@@ -167,7 +167,7 @@ func (r revokingStore) IsRevoked(_ context.Context, _, serial, issuer []byte) (b
 	return bytes.Equal(serial, r.serial), r.err
 }
 
-// TestHardFailures: every hard failure of DAV on a tampered input.
+// TestHardFailures: hard failures of DAV, each on a tampered input.
 func TestHardFailures(t *testing.T) {
 	t.Parallel()
 	otherKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

@@ -120,8 +120,9 @@ func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 // first (#assertServable, DeviceCertification.ts:75-78) and the product
 // after, so an oversized ML-DSA chain is refused for its size whatever
 // the product says — here LoadChainFiles, then [ValidateProduct]. The
-// second case is #validateCertification (:107-140) on a chain that fits:
-// a DAC whose product id is not the product's is refused.
+// second case is #validateCertification (DeviceCertification.ts:107-145)
+// on a chain that fits: a DAC whose product or vendor id is not the
+// product's is refused.
 func TestPqcAttestationCertificatesDeviceCertificationProduct(t *testing.T) {
 	t.Run("refuses a chain it cannot serve without segmented responses", func(t *testing.T) {
 		dac, pai, dacKey := pqcChain(t)

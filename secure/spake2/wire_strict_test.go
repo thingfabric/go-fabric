@@ -76,7 +76,8 @@ func encodeWire(t *testing.T, asList bool, members ...wireMember) []byte {
 // TestPASEDecodersAreStrictAboutShape holds the shape checks of the PASE
 // decoders a device runs on what a commissioner sends — PBKDFParamRequest,
 // Pake1, Pake3 — and of Pake2 and PBKDFParamResponse: the top level must
-// be a structure (a list with the same members is refused); a context
+// be a structure (a list with the same members is refused, shown for all but
+// PBKDFParamResponse); a context
 // member of a tag the message does not declare is skipped rather than
 // merged into a field; and a member whose tag is not context-specific —
 // anonymous, common-profile or fully-qualified, numbered like a field or not,
@@ -128,8 +129,8 @@ func TestPASEDecodersAreStrictAboutShape(t *testing.T) {
 		{"PBKDFParamRequest without PasscodeID and HasPBKDFParameters", request, false, []wireMember{random, session}, false},
 	}
 
-	// Every tag form other than context-specific, at every declared
-	// position.
+	// Every tag form other than context-specific, before and after the
+	// declared members.
 	pbkdfParams := func(nested ...wireMember) wireMember {
 		return wireMember{tag: ctx(4), structure: true, nested: nested}
 	}

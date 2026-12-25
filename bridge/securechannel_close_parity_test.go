@@ -157,7 +157,7 @@ func closeSessionStatusReportBody() []byte {
 }
 
 // TestAttachSessionRegistry_OwnsTheRegistry: the attach gives the registry
-// everything the bridge does for its sessions, a detach takes it back. It
+// everything the bridge does for its sessions. It
 // mirrors matter.js ExchangeManager.ts:767 at effbe2151 observing
 // session.gracefulClose at session-add time.
 func TestAttachSessionRegistry_OwnsTheRegistry(t *testing.T) {
@@ -321,9 +321,10 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 	})
 }
 
-// TestResolveSessionPeerAddr_FallbackChain verifies the address
-// resolution order: the SC-learned record wins, then the subscription
-// routing target, then the owed-ack exchange table, and an unknown
+// TestResolveSessionPeerAddr_FallbackChain verifies the sources of a
+// session's address, each on a session of its own: the SC-learned
+// record, the subscription routing target and the owed-ack exchange
+// table; an unknown
 // session resolves to nil (the sender skips — best-effort like the
 // try/catch in matter.js #sendCloseSession, ExchangeManager.ts:790-800
 // at effbe2151).
@@ -668,12 +669,13 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 	})
 }
 
-// TestTickOutboundReliable_RetransmitEvent: each re-sent message of a
+// TestTickOutboundReliable_RetransmitEvent: a re-sent message of a
 // secure session with a fabric starts matter.js's "retransmit" event for
-// that fabric's operational service — once per fabric and tick, however
-// many of its sessions retransmitted; a session without a resolvable
-// fabric starts none (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172
-// at effbe2151).
+// that fabric's operational service; a session without a resolvable
+// fabric starts none (the sessions.retry observer,
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172 at
+// effbe2151, which runs at every retry). The bridge starts it once per
+// fabric and tick, however many of its sessions retransmitted.
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

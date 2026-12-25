@@ -86,9 +86,8 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix pins that an
-// ACL read is filtered by the fabric filter of the IM context, not by a
-// locally stamped fabric: the reading fabric sees its own entries, and
-// the list is not empty for it.
+// ACL read under the fabric filter of the IM context is not empty for
+// the reading fabric. Whose entries the list holds is not asserted here.
 //
 // The attribute is fabric-scoped in the model (matter.js
 // packages/model/src/standard/elements/access-control.element.ts:31,
@@ -105,7 +104,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	// Fabric 2 CASE context — must only see fabric-2 entries.
+	// Fabric 2 CASE context, fabric-filtered.
 	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx2, 0x0000)
 	if !ok {
@@ -225,7 +224,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Administer */), Subjects: spec.ValueOf([]uint64{1} /* Group — forbidden with Administer */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
+	badEntry := []acldef.AccessControlEntryStruct{{Privilege: 5 /* Administer */, AuthMode: acldef.AccessControlEntryAuthModeEnum(3 /* Group — forbidden with Administer */), Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != contract.StatusConstraintError {

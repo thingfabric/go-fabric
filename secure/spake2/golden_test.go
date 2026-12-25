@@ -15,20 +15,21 @@ import (
 //
 //   - PBKDF2(passcode, salt, iter) → (w0, w1)
 //   - L = w1 · G
-//   - The full Pake1 → Pake2 chain when (w0, w1, x, y) are pinned —
-//     in particular X, Y, Z, V, kcA, kcB, ke, cA, cB.
+//   - The Pake1 → Pake2 chain when (w0, w1, x, y) are pinned: X, Y, cB
+//     and ke are compared; Z, V, kcA, kcB and cA enter them and are not
+//     compared themselves.
 //
-// A drift in any constant or formula breaks one of these snapshots.
-// Regeneration (after a deliberate spec bump) is by editing the
-// expected hex strings inline; the inputs themselves are stable per
-// the Matter §3.10 reference values.
+// A drift in a constant or formula these values depend on breaks one of
+// the snapshots. Regeneration (after a deliberate spec bump) is by
+// editing the expected hex strings inline; the inputs are this test's
+// own choice, not values of the specification.
 //
 // Test inputs (all bytes-stable; do not change without bumping the
 // recorded outputs in lockstep):
 //
 //   passcode   = 20202021 (the passcode test devices use)
 //   salt       = "SPAKE2P Key Salt" (16 bytes)
-//   iterations = 1000 (Matter §3.10 minimum)
+//   iterations = 1000 (Matter §3.9 minimum)
 //   context    = MatterContext = "CHIP PAKE V1 Commissioning"
 //   idA / idB  = empty (Matter §3.10.3)
 //   x          = 0x11111111... (32 bytes)  — prover scalar override
@@ -89,14 +90,14 @@ func TestGolden_VerifierContextDerivesL(t *testing.T) {
 
 // TestGolden_DeterministicPake1Pake2 — with x and y pinned to fixed
 // 32-byte scalars, the prover/verifier handshake produces the
-// recorded (X, Y, Z, V, ke, cA, cB) bytes. End-to-end snapshot that
+// recorded (X, Y, cB, ke) bytes. End-to-end snapshot that
 // catches drift in M/N constants, the transcript hash construction,
 // the HKDF key schedule, or the HMAC tag formula.
 func TestGolden_DeterministicPake1Pake2(t *testing.T) {
 	// Override the package-level random source with a script that
 	// returns the prover's x first, then the verifier's y. The
-	// PASE flow consumes randomScalar exactly twice per side — once
-	// per Pake* — so this two-shot script is sufficient.
+	// PASE flow consumes randomScalar exactly once per side — the
+	// prover for X, the verifier for Y — so this two-shot script is sufficient.
 	const xHex = "1111111111111111111111111111111111111111111111111111111111111111"
 	const yHex = "2222222222222222222222222222222222222222222222222222222222222222"
 	scripted := []*big.Int{mustHexInt(t, xHex), mustHexInt(t, yHex)}

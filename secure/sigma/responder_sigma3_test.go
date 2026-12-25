@@ -142,8 +142,8 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 // teardown half: a Sigma3 that does not authenticate ends the
 // handshake, so a second Sigma3 cannot be verified against the same
 // Sigma2. matter.js reads exactly one Sigma3 per exchange and lets the
-// first failure end it (CaseServer.ts:275-309); only a fresh Sigma1
-// restarts the responder.
+// first failure end it (readSigma3 to verifyEcdsa, CaseServer.ts:283-317);
+// only a fresh Sigma1 restarts the responder.
 func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()

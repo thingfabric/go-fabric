@@ -495,7 +495,10 @@ func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 // secure/attestation's TestProductIDsAcceptMalformed (DeviceCertification.ts
 // :116-120 at effbe2151); "cuts a commonName with invalid UTF-8 at byte 64
 // of the received bytes" is not ported: crypto/x509 refuses a UTF8String DN
-// value that is not UTF-8, so that DAC does not parse here.
+// value that is not UTF-8, so that DAC does not parse here. "starts a
+// device whose own DAC has a malformed VendorID"
+// (AttestationCertificateProfileTest.ts:610-624) is secure/attestation's
+// TestValidateProductOverAMalformedVendorID.
 func TestProfileVendorProductIDInTheDN(t *testing.T) {
 	t.Parallel()
 	validDAC, validPAI := validProfilePair(t)

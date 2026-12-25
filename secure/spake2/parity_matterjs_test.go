@@ -261,7 +261,7 @@ func testSharedSecretAndVerifiers(t *testing.T, v matterJSVector) {
 // Mirrors matter.js PasePairingTest.ts:211-219 (computeW0L) and
 // PasePairingTest.ts:264-272 (computeW0L of the second case).
 // The passcode 20202021 is encoded as a 4-byte little-endian uint32
-// (hex "614e3401") per Matter §3.10.
+// (hex "25423401") per Matter §3.10.
 func testPBKDF(t *testing.T, v matterJSVector) {
 	t.Helper()
 	salt := mustHex(t, v.Input["salt"])
