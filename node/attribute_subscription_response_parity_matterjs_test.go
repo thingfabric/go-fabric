@@ -136,8 +136,8 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	t.Helper()
 	site := quietSite(t)
 	// The generated LevelControl server, whose five attributes the host
-	// sets as matter.js's test sets the behavior's state — the kit's
-	// self-held default derives RemainingTime from its transition.
+	// sets itself — the kit's self-held default derives RemainingTime from
+	// its transition.
 	lvl, err := specserver.New(levelcontrol.Definition, specserver.Selection{
 		Features:   uint32(levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting),
 		Attributes: []datatype.AttributeID{levelcontrol.AttrMinLevel, levelcontrol.AttrMaxLevel},

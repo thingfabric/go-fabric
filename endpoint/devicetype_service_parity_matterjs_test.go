@@ -315,7 +315,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	})
 
 	// DeviceTypeConformanceServiceTest.ts:376-407: both lights in the refusal, the first first, nothing
-	// recorded, each refused again.
+	// recorded, the next pass refused again.
 	t.Run("throws the first refused endpoint carrying the others and logs none", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()

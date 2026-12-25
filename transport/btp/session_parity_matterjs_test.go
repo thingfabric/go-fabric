@@ -254,8 +254,10 @@ func TestBtpSessionSendAckTimeout(t *testing.T) {
 	var handled, written []byte
 	f.message = func(b []byte) error {
 		handled = b
-		// matter.js arms a 5 s mock timer that sends a reply; the send-ack
-		// timer (5 s) fires first, at the same instant.
+		// matter.js creates a 5 s mock timer that would send a reply and never
+		// starts it (MockTime.getTimer, BtpSessionHandlerTest.ts:420-422);
+		// here it runs, and the send-ack timer (5 s) fires first, at the
+		// same instant.
 		f.clock.AfterFunc(SendAckTimeout, func() { _ = f.s.Send(unhex(t, "090807060504030201")) })
 		return nil
 	}

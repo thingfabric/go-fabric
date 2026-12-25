@@ -17,7 +17,8 @@ package mrp
 // less and one more than the window (:334-355 and their counterparts in the
 // other states), the jumps across the wrap (:647, :971), every counter of the
 // window once (:357, :687-700, :1019-1029) and the states constructed with a
-// counter (:365, :702-719, :1031).
+// counter (:227-257, "no duplicate is detected on first message higher than
+// start"; :365, :702-719, :1031).
 
 import (
 	"testing"
@@ -68,7 +69,8 @@ func mrsDup(t *testing.T, w *Window, cs ...uint32) {
 	}
 }
 
-// mrsShared are the cases the three states share verbatim.
+// mrsShared are the cases the three states share; only the bitmap after the
+// first two counters differs (firstBitmap).
 func mrsShared(t *testing.T, newWindow func() *Window, firstBitmap uint32) {
 	t.Helper()
 	t.Run("state gets initialized by first counter value", func(t *testing.T) {

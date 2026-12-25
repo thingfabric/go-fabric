@@ -50,8 +50,8 @@ func TestCompareAttributeIDsOnOffIsMatterJSsOrder(t *testing.T) {
 }
 
 // TestCompareAttributeIDsFollowsTheSnapshotOrder holds every cluster of
-// the snapshot to its attributeOrder: sorting the ids from any start
-// order gives that order.
+// the snapshot to its attributeOrder: sorting the ids from the reversed and
+// from the ascending order gives that order.
 func TestCompareAttributeIDsFollowsTheSnapshotOrder(t *testing.T) {
 	t.Parallel()
 	var snap struct {

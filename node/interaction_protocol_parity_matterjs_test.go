@@ -10,9 +10,11 @@
 // endpoint 1 is the Aggregator (the mock has none), so the mock's
 // "unsupported endpoint" paths address a number no endpoint has here,
 // and data versions are seeded at random (the mock's are 0x80808081), so
-// the version cases read the version first. The cases that need a mocked
-// command server, a group or more than one message on one exchange are in
-// bridge:TestInteractionProtocolBridgeParityMatterJS.
+// the version cases read the version first. Invoke cases that need a
+// mocked command server or a group message are in
+// bridge:TestInteractionProtocolBridgeParityMatterJS; the register
+// (script/testparity/register.json) names the tests of the others and the
+// cases not ported.
 package node_test
 
 import (
@@ -257,7 +259,8 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	})
 
 	// InteractionProtocolTest.ts:2065-2083 and :2165-2182: a write inside a timed interaction
-	// succeeds.
+	// succeeds. The second case sends all of WRITE_REQUEST and checks its
+	// refused paths too; here both write NodeLabel alone.
 	for _, name := range []string{
 		"write values and return errors on invalid values timed interaction required by attribute success",
 		"write values and return errors on invalid values in timed interaction",

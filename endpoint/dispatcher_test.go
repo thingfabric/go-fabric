@@ -248,7 +248,8 @@ func TestRead_UnknownCluster(t *testing.T) {
 	}
 }
 
-// TestRead_AttributeNotImplemented verifies that readOK=false maps to StatusUnsupportedAttribute.
+// TestRead_AttributeNotImplemented verifies that a read of an attribute the
+// server does not list answers StatusUnsupportedAttribute.
 func TestRead_AttributeNotImplemented(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
@@ -287,7 +288,8 @@ func TestRead_NullValueSurfaces(t *testing.T) {
 // Read wildcards
 // =============================================================================
 
-// TestRead_WildcardEndpointFansOut verifies that HasEndpoint=false returns one result per endpoint.
+// TestRead_WildcardEndpointFansOut verifies that HasEndpoint=false returns
+// one result per endpoint that has the cluster.
 func TestRead_WildcardEndpointFansOut(t *testing.T) {
 	t.Parallel()
 	srv1 := &fakeServerFull{id: 0x0006, readVal: uint8(0), readOK: true}
@@ -664,8 +666,8 @@ func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 	}
 }
 
-// TestWrite_UnknownAttributeMaps verifies that a typed
-// UNSUPPORTED_ATTRIBUTE error answers StatusUnsupportedAttribute.
+// TestWrite_UnknownAttributeMaps verifies that a write to an attribute the
+// server does not list answers StatusUnsupportedAttribute.
 func TestWrite_UnknownAttributeMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(contract.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
@@ -712,8 +714,10 @@ func TestWrite_GenericErrorMapsToFailure(t *testing.T) {
 // Invoke status mapping
 // =============================================================================
 
-// TestInvoke_SuccessAndUnknownCommand is table-driven across success, UnsupportedCommand (two variants),
-// ConstraintError, and generic Failure; also locks endpoint/cluster resolution rules in sub-tests.
+// TestInvoke_SuccessAndUnknownCommand is table-driven across success, the
+// typed UnsupportedCommand and ConstraintError, and Failure for an error that
+// carries no status, whatever its wording; it also locks the endpoint and
+// cluster resolution rules.
 func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	t.Parallel()
 
@@ -1080,7 +1084,7 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 // TestReadOneListedWithoutValueFails: a listed attribute that is not a
 // global and whose server answers (nil, false) is a failed read — FAILURE
 // — on a request and without one; an attribute the description leaves out
-// stays UNSUPPORTED_ATTRIBUTE, unread.
+// stays UNSUPPORTED_ATTRIBUTE.
 func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
@@ -1322,10 +1326,10 @@ func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	}
 }
 
-// TestCurrentDataVersion_BridgedIgnoresInstanceTracker verifies the
-// instance-embedded version of a bridged server is NOT consulted —
-// bridged servers are rebuilt per dispatch, so their embedded tracker
-// carries a fresh random per materialisation and must be bypassed.
+// TestCurrentDataVersion_BridgedIgnoresInstanceTracker verifies that a
+// cluster of a bridged endpoint has a version other than 0 that stays the
+// same across calls. The version is the endpoint's: a bridged server may be
+// rebuilt per dispatch, and a tracker of its own would start anew each time.
 func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 	t.Parallel()
 	srv := &dvServer{id: 0x0006, ver: 7}

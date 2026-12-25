@@ -23,6 +23,11 @@
 // TestCommissioningWindow_OpenWindow_Twice_ReturnsBusy,
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen and
 // TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed.
+// They hold less than matter.js's cases in three places: the 48 h of an
+// uncommissioned node's window are not run out, the fail-safe over CASE is
+// refused with an administrator's window open, not the node's own, and after
+// the revoke the window status alone is read, not the administrator's fabric
+// and vendor.
 //
 // The case of an administrator's basic window (openBasicCommissioningWindow,
 // CommissioningWindowLifetimeTest.ts:157-175) is in
@@ -237,8 +242,9 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 			reopens int
 		)
 		p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
-			// The window's onClose: the first close opens the next window
-			// (endCommissioning, then allowBasicCommissioning).
+			// The window's onClose: the first close opens the next window.
+			// matter.js's callback calls endCommissioning before that, this
+			// one does not.
 			cfg.Observers.OnWindowTransition = func(_ context.Context, s node.WindowSnapshot) {
 				mu.Lock()
 				armed := dev != nil

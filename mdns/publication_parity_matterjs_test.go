@@ -37,7 +37,7 @@ const (
 )
 
 // gbServiceRecords is the test's serviceRecords: the type pointer, the SRV
-// and the shared host address, each 120 s.
+// and the shared host address, each with the given TTL (120 s there).
 func gbServiceRecords(qname string, ttl uint32) []dns.RR {
 	return []dns.RR{
 		withTTL(ptrRR(gbDummy, qname), ttl),

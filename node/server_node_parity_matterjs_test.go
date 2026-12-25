@@ -166,8 +166,8 @@ func TestServerNodeParity(t *testing.T) {
 		if n := fabrics(); n != 1 {
 			t.Fatalf("%d commissioned fabrics after AddNOC, want 1", n)
 		}
-		// The fail-safe the commissioner armed: the device's own
-		// FailSafeExpiryLengthSeconds (900 s), where matter.js's helper arms
+		// Past the fail-safe the commissioner armed, at most the device's
+		// MaxCumulativeFailsafeSeconds (900 s); matter.js's helper arms
 		// FAILSAFE_LENGTH_S (60 s).
 		if err := site.Step(ctx, 16*time.Minute); err != nil {
 			t.Fatal(err)
@@ -367,7 +367,8 @@ func TestServerNodeParity(t *testing.T) {
 			servers = append(servers, c.El.Uint)
 		}
 		// matter.js: [3, 4, 6, 98, 29]; the bridged light adds
-		// BridgedDeviceBasicInformation (57).
+		// BridgedDeviceBasicInformation (57). The pump matter.js puts beside
+		// the light (`PumpDevice`, ServerNodeTest.ts:1687-1695) is not ported.
 		for _, want := range []uint64{3, 4, 6, 98, 29, 57} {
 			if !slices.Contains(servers, want) {
 				t.Fatalf("light ServerList %v lacks %d", servers, want)

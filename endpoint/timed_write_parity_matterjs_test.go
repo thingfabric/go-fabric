@@ -9,8 +9,9 @@ package endpoint
 // timed interaction answers NeedsTimedInteraction after the writability
 // verdict and the access check (:238-254); a wildcard write skips the
 // attribute silently (:350-352); inside a timed interaction it is applied.
-// chip WriteHandler.cpp:797-801 at 043d5633 answers the same. No attribute
-// of the snapshot at the pin carries the quality (schema/timed_gen.go
+// connectedhomeip answers a concrete write the same (NeedsTimedInteraction,
+// src/app/WriteHandler.cpp:797-801 at 043d5633). No attribute of the
+// snapshot at the pin carries the quality (schema/timed_gen.go
 // timedWritePaths is empty), so the test marks OnOff.OnTime (0x4001,
 // writable) timed through the dispatcher's timedWrite field.
 

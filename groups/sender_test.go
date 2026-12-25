@@ -91,8 +91,8 @@ func senderSetup(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 }
 
 // TestSenderKeySelection pins the current-key rules of Groups.currentKeyForId
-// and KeySets.currentKeyForId (Groups.ts:130-141, KeySets.ts:108-135) and the
-// order SessionManager.groupSessionForAddress fails in
+// and KeySets.currentKeyForId (Groups.ts:130-141, KeySets.ts:108-135) and what
+// SessionManager.groupSessionForAddress fails on
 // (SessionManager.ts:854-886).
 func TestSenderKeySelection(t *testing.T) {
 	t.Parallel()
@@ -102,8 +102,8 @@ func TestSenderKeySelection(t *testing.T) {
 	k := func(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
 	m, st, _ := senderSetup(t)
-	// Slot order decides, not start order: slot 1 is in the future, slot 2
-	// started most recently of the started ones, slot 0 earliest.
+	// Slot 1 starts in the future; of the started ones slot 2 is the last and
+	// the newest.
 	st.putKeySet(1, store.GroupKeySet{
 		GroupKeySetID: 5, EpochKey0: k(1), EpochStart0: 10, EpochKey1: k(2), EpochStart1: nowUs + 1,
 		EpochKey2: k(3), EpochStart2: nowUs,

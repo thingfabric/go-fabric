@@ -28,12 +28,14 @@ import (
 
 // ─── TestFabricLookup ─────────────────────────────────────────────────────────
 
-// TestParityChip_FabricLookup_ByExplicitIndex verifies that GetFabric returns
-// the correct record when addressed by its explicit fabric_index, and that
-// index 0 is never a valid lookup key (kUndefinedFabricIndex in chip).
+// TestParityChip_FabricLookup_ByExplicitIndex verifies that GetFabric finds
+// each of two fabrics by its fabric_index, and that index 0 is never a valid
+// lookup key (kUndefinedFabricIndex in chip).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2537
-// (TEST_F "TestFabricLookup").
+// The index-0 case is the one of chip
+// src/credentials/tests/TestFabricTable.cpp:2537-2573 at 043d5633 (TEST_F
+// "TestFabricLookup"); chip finds its two fabrics by root public key and
+// fabric id, not by index.
 func TestParityChip_FabricLookup_ByExplicitIndex(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -76,13 +78,13 @@ func TestParityChip_FabricLookup_ByExplicitIndex(t *testing.T) {
 // ─── ShouldFailSetFabricIndexWithInvalidIndex ────────────────────────────────
 
 // TestParityChip_AddFabric_IndexZeroAutoAssigns verifies that passing
-// FabricIndex==0 to AddFabric triggers auto-allocation.
-// In chip, SetFabricIndexForNextAddition(kUndefinedFabricIndex) returns
-// CHIP_ERROR_INVALID_FABRIC_INDEX; in go-fabric, FabricIndex==0 is the
-// caller's signal for "assign me the next free slot".
+// FabricIndex==0 to AddFabric triggers auto-allocation: 0 is the caller's
+// signal for "assign me the next free slot".
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2575
-// (TEST_F "ShouldFailSetFabricIndexWithInvalidIndex").
+// chip has no such signal: SetFabricIndexForNextAddition refuses
+// kUndefinedFabricIndex with CHIP_ERROR_INVALID_FABRIC_INDEX
+// (src/credentials/tests/TestFabricTable.cpp:2575-2583 at 043d5633, TEST_F
+// "ShouldFailSetFabricIndexWithInvalidIndex").
 func TestParityChip_AddFabric_IndexZeroAutoAssigns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -191,16 +193,13 @@ func TestParityChip_FabricLabel_SetAndGet(t *testing.T) {
 	}
 }
 
-// TestParityChip_FabricLabel_TooLongFails verifies that a label > 32 bytes
-// is rejected. In chip, SetFabricLabel returns CHIP_ERROR_INVALID_ARGUMENT
-// for labels longer than kFabricLabelMaxLengthInBytes (32).
-//
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2474-2478 at 043d5633
-// (part of TEST_F "TestFabricLabelChange").
-//
-// go-fabric gap: label-length enforcement lives in the
-// OperationalCredentials cluster handler (handleUpdateFabricLabel), not in
-// the store layer. The store itself stores any-length strings.
+// TestParityChip_FabricLabel_TooLongFails is skipped: the store takes a label
+// of any length; the limit of 32 bytes is held by the OperationalCredentials
+// cluster handler (handleUpdateFabricLabel). chip's SetFabricLabel returns
+// CHIP_ERROR_INVALID_ARGUMENT for a label longer than
+// kFabricLabelMaxLengthInBytes (32)
+// (src/credentials/tests/TestFabricTable.cpp:2474-2478 at 043d5633, part of
+// TEST_F "TestFabricLabelChange").
 func TestParityChip_FabricLabel_TooLongFails(t *testing.T) {
 	t.Skip("FixMe: go-fabric gap — label-length enforcement is in OperationalCredentials cluster, not store layer")
 }
@@ -260,12 +259,11 @@ func TestParityChip_Persistence_RoundTrip(t *testing.T) {
 // ─── DeleteFabricCallsDelegate ────────────────────────────────────────────────
 
 // TestParityChip_DeleteFabricCallsDelegate verifies that RemoveFabric removes
-// the row and the fabric is no longer retrievable (the "delegate" in chip
-// is the callback; go-fabric's equivalent is verified in the cluster layer
-// tests — here we verify only the store-level deletion contract).
-//
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3213
-// (TEST_F "DeleteFabricCallsDelegate").
+// a stored fabric, which is then no longer retrievable. chip's case of that
+// name (src/credentials/tests/TestFabricTable.cpp:3213-3254 at 043d5633)
+// deletes a fabric that was never committed and checks the delegate's
+// callbacks; the store has no callback, the cluster's OnFabricRemoved hook is
+// tested in cluster/core.
 func TestParityChip_DeleteFabricCallsDelegate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -343,7 +341,7 @@ func TestParityChip_TrustedRootCerts_FullRCACTLV_RoundTrip(t *testing.T) {
 	// stripping, no re-encoding as bare public key.
 	rcacTLV := make([]byte, 65)
 	rcacTLV[0] = 0x15 // TLV structure control byte (Matter Certificate TLV)
-	rcacTLV[1] = 0x30 // context tag 0 (SerialNumber field in Matter cert)
+	rcacTLV[1] = 0x30 // octet string with a context tag (its control byte)
 	for i := 2; i < 65; i++ {
 		rcacTLV[i] = byte(i) // deterministic fill, detects byte-reorder bugs
 	}

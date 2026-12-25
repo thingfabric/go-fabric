@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The ratchet tests in this file check the COMMITTED drift.json and
-// summary.md: that they parse, agree with each other, and that the number of
-// drifted citations sits exactly on its ratchet. Like the reachability
-// inventory's tests they do not re-run the check — that needs the matter.js
-// clone; `make cite-check` and the cite-check CI job regenerate the
+// The ratchet tests in this file check the COMMITTED artefacts, drift.json,
+// summary.md and the other files with a ratchet below: that they parse, agree
+// with each other, and that each count sits exactly on its ratchet. Like the
+// reachability inventory's tests they do not re-run the check — that needs the
+// matter.js clone; `make cite-check` and the cite-check CI job regenerate the
 // artefacts and fail when they moved. The other tests run the collector and
-// the checker against testdata/sample.go.txt and an in-memory tree.
+// the checker against testdata/sample.go.txt and an in-memory tree, or
+// against modules and git repositories they write to a temporary directory.
 package main
 
 import (
@@ -609,10 +610,10 @@ func TestCitecheckRegistersOnRatchet(t *testing.T) {
 }
 
 // TestCitecheckRegisters runs the tool over a module with one register:
-// a citation that resolves leaves no row, one beyond the file's end and
-// one of a file the tree lacks are rows of registers.json — in a
-// paragraph that wraps, a table row, a list item and a fenced block —
-// and none of them is a hard error of the run or a citation of summary.md.
+// a citation that resolves leaves no row, in a paragraph that wraps too;
+// one beyond the file's end (a table row, a fenced block) and one of a file
+// the tree lacks (a list item) are rows of registers.json; and none of them
+// is a hard error of the run or a citation of summary.md.
 func TestCitecheckRegisters(t *testing.T) {
 	// Spelt in pieces, as in TestCitecheckSecondTree.
 	const ts = ".t" + "s"

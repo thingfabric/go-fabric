@@ -92,9 +92,9 @@ func makeXA(i int) string { return fmt.Sprintf("%016X", 0xAA00000000000000+uint6
 // packages/thread-br-client/test/BorderRouterRegistryTest.ts at effbe2151 by
 // meaning, for the fields this registry keeps: TXT parsing, the TREL
 // fallback, merging, the meshcop precedence, source loss, expiry,
-// eviction and the events. The cases of the addresses, the ports, the TXT
-// fields this registry does not keep, and of start and stop have no subject
-// here (the package doc's "Left out").
+// eviction, the events, and stop as Close. The cases of the addresses, the
+// ports, the TXT fields this registry does not keep, and of start have no
+// subject here (the package doc's "Left out").
 func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 	t.Parallel()
 
@@ -234,8 +234,9 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		if _, ok := r.Get(makeXA(257)); !ok {
 			t.Fatal("the new entry is missing")
 		}
-		// BorderRouterRegistryTest.ts:345-402: the evicted instance is ignored until it goes and
-		// comes back.
+		// BorderRouterRegistryTest.ts:345-402: an evicted instance that is
+		// discovered again is added again. That a mere change does not add it
+		// is this module's own check.
 		evicted := makeXA(0) + "._meshcop._udp.local"
 		stub.discover(t, evicted, txt{"xa": makeXA(0)}, "")
 		if _, ok := r.Get(makeXA(0)); ok {

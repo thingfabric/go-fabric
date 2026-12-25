@@ -11,7 +11,7 @@ import (
 )
 
 // TestDeviceTypeRevisionLookup verifies the DeviceTypeRevision helper returns
-// the expected revisions for the device types the bridge currently advertises.
+// the expected revisions for the root, the Aggregator and a set of bridged types.
 // Mirrors the cases in cluster/core/parity_matterjs_test.go
 // TestParityMatterJS_DeviceTypeRevisions.
 func TestDeviceTypeRevisionLookup(t *testing.T) {
@@ -58,8 +58,8 @@ func TestDeviceTypeRevisionLookup(t *testing.T) {
 	}
 }
 
-// TestSchemaCompleteness verifies the generated maps are non-empty and
-// contain the baseline cluster + device-type count from matter.js HEAD.
+// TestSchemaCompleteness verifies that the generated maps hold at least
+// minClusters clusters and minDeviceTypes device types, each with a revision.
 // A sudden drop here means the snapshot was truncated or the generator broke.
 func TestSchemaCompleteness(t *testing.T) {
 	t.Parallel()

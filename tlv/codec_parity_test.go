@@ -3,16 +3,21 @@
 
 // Package tlv — codec parity tests ported from matter.js at effbe2151.
 //
-// These tests lock the TLV wire-byte output for every primitive type and
-// tag combination against the matter.js reference encoder. Each test
-// cites the source file + case name so drift can be traced back to the
-// TypeScript reference. The test cases are drawn from:
+// These tests lock the TLV wire bytes of the primitive types and of the
+// opening of a structure, an array and a list, with an anonymous or a
+// context tag, against the matter.js reference encoder; the other tag
+// forms are in codec_tags_parity_matterjs_test.go. A test names the
+// matter.js file it follows, and the case where there is one. The test
+// files among them are:
 //
 //   - packages/types/test/tlv/TlvBooleanTest.ts
 //   - packages/types/test/tlv/TlvNumberTest.ts
 //   - packages/types/test/tlv/TlvStringTest.ts
 //   - packages/types/test/tlv/TlvNullableTest.ts
 //   - packages/types/test/tlv/TlvAnyTest.ts
+//   - packages/types/test/tlv/TlvCodecTest.ts
+//   - packages/types/test/tlv/TlvObjectTest.ts
+//   - packages/types/test/tlv/TlvArrayTest.ts
 //
 // Line citations are at effbe2151.
 
@@ -452,9 +457,9 @@ func TestCodecParity_ControlOctet_ListOpen(t *testing.T) {
 
 // --- Round-trip correctness for PutUint width-selection edges ---
 
-// TestCodecParity_UintWidthBoundaries verifies the four width-selection
-// thresholds for unsigned integers match the matter.js TlvCodec rule:
-// use the smallest type that fits the value.
+// TestCodecParity_UintWidthBoundaries verifies the values on both sides of
+// the three width thresholds for unsigned integers against the matter.js
+// TlvCodec rule: use the smallest type that fits the value.
 // Mirrors matter.js getUIntTlvLength, TlvCodec.ts:117-127.
 func TestCodecParity_UintWidthBoundaries(t *testing.T) {
 	t.Parallel()
@@ -555,8 +560,8 @@ func TestCodecParity_NullableInt16_NullWire(t *testing.T) {
 	}
 }
 
-// TestCodecParity_IntWidthBoundaries verifies the four width-selection
-// thresholds for signed integers match matter.js's smallest-fit rule.
+// TestCodecParity_IntWidthBoundaries verifies the choice between the four
+// widths for signed integers against matter.js's smallest-fit rule.
 // Mirrors matter.js getIntTlvLength, TlvCodec.ts:129-151.
 func TestCodecParity_IntWidthBoundaries(t *testing.T) {
 	t.Parallel()

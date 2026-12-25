@@ -23,7 +23,7 @@ import (
 // TestUnchangedWriteKeepsTheDataVersionParity: on a bridged endpoint, whose
 // cluster versions the endpoint keeps, a write that leaves the cluster as
 // it was advances no DataVersion and is recorded as unchanged for the
-// report; a write that changes a value advances it once. matter.js
+// report; a write that changes a value advances it. matter.js
 // advances a datasource's version only for a commit that changed a value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
 // effbe2151, advanceVersion) and holds an equal value — a list deep-equal

@@ -196,8 +196,8 @@ func TestCASEResponderSavesTheRecordOfAnEstablishedSessionOnly(t *testing.T) {
 	})
 	t.Run("keeps a new full CASE session whose SigmaFinished went out but was not acknowledged", func(t *testing.T) {
 		t.Parallel()
-		// The Success's first transmission establishes the session; the
-		// record is saved whatever its acknowledgement does later.
+		// The Success's first transmission establishes the session and saves
+		// the record; the missing acknowledgement itself is not played here.
 		r := newRecordRig(t)
 		id, est := r.full(t)
 		if !est.complete(datatype.SessionID(id), true) {

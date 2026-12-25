@@ -57,7 +57,9 @@ func (h logRecorder) at(level slog.Level) []string {
 // with no usable family, the interface state a waiting retry keeps, and
 // the addresses an interface gains (InterfaceResponder.ts #transmit,
 // #sendFailed, #multicastMissed, #holdBack, #sendDeferred, prune; the
-// record cache's 15 minutes).
+// record cache's 15 minutes). Not ported are two loop variants: the failure
+// "an interface without an address" (MdnsServerTransportTest.ts:214) and the
+// end "peers dropped the records" (MdnsServerTransportTest.ts:435).
 func TestMdnsServerTransportNotices(t *testing.T) {
 	t.Parallel()
 	controller := &net.UDPAddr{IP: net.ParseIP("192.168.200.2"), Port: 5353}
@@ -342,9 +344,9 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 }
 
 // TestReachCombine: a message's reach from its datagrams' — all only when
-// every one reached all, some when one reached anything, failed when the
-// datagrams failed or found no usable family, so records no peer got are
-// not noted as cached.
+// every one reached all, some when one reached anything, failed when none
+// left and one failed, none when no datagram had a usable family, so records
+// no peer got are not noted as cached.
 func TestReachCombine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ a, b, want Reach }{

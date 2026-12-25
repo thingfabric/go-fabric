@@ -238,8 +238,8 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	_, err = camSnapshotPort{c}.SnapshotStreamAllocate(ctx, slow)
 	wantStatus(t, "a 10 fps snapshot stream", err, contract.StatusDynamicConstraintError)
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:647-662 at 043d5633:
-	// encoded pixels from a hardware encoder count against the camera's
-	// one encoder.
+	// a stream of encoded pixels from a hardware encoder is allocated while
+	// the camera's one encoder is free.
 	encoded := csdef.SnapshotStreamStruct{
 		ImageCodec: csdef.ImageCodecJpeg, FrameRate: camSnapshotFrameRate, EncodedPixels: true, HardwareEncoder: true,
 		MinResolution: csdef.VideoResolutionStruct{Width: 1280, Height: 720}, MaxResolution: csdef.VideoResolutionStruct{Width: 1920, Height: 1080},
@@ -460,8 +460,8 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 		t.Fatalf("the re-offer answered session %d, want %d", got, saved)
 	}
 	// The session holds the re-offer's streams, the first of each kind as
-	// the deprecated single id (webrtc-provider-manager.cpp:478-548 at
-	// 043d5633), and counts each once.
+	// the deprecated single id (videoStreamID, audioStreamID,
+	// webrtc-provider-manager.cpp:478-557 at 043d5633), and counts each once.
 	sessions := c.camera.WebRtcTransportProvider().Underlying().(*camera.Provider).Sessions()
 	if len(sessions) != 1 || sessions[0].VideoStreams == nil || !slices.Equal(*sessions[0].VideoStreams, []uint16{video}) ||
 		sessions[0].AudioStreams == nil || !slices.Equal(*sessions[0].AudioStreams, []uint16{audio}) {
@@ -626,8 +626,9 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	wantPush(t, rec, padef.EventPushTransportBegin, 1, 3)
 
 	// A command-triggered transport records only on ManuallyTriggerTransport
-	// while Active (push-av-stream-manager.cpp:482-510 at 043d5633), for
-	// its InitialDuration.
+	// while Active, for its InitialDuration; the camera-app's manager hands
+	// the time control and the trigger to the transport
+	// (push-av-stream-manager.cpp:482-508 at 043d5633).
 	userInitiated := padef.TriggerActivationReasonUserInitiated
 	if err := port.ManuallyTriggerTransport(ctx, 3, userInitiated, nil); err != nil {
 		t.Fatal(err)
@@ -892,8 +893,8 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 }
 
 // TestCameraSimViewportLimits: the camera-app's GetViewportLimits
-// (camera-avsettingsuserlevel-manager.cpp:144-163 at 043d5633) for the
-// stream sizes of AVSUM/2.8.
+// (camera-avsettingsuserlevel-manager.cpp:144-163 at 043d5633) for a 1080p
+// and a 720p stream.
 func TestCameraSimViewportLimits(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

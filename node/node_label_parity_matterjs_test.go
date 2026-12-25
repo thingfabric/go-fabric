@@ -58,8 +58,8 @@ func (c *nodeLabelChanges) snapshot() []contract.Origin {
 // host's Node.SetNodeLabel is reported to a subscribed controller and to
 // Observers.OnAttributeChanged with OriginHostSet, and is persisted — the
 // node restarted on its store serves it; a controller's later write wins
-// and reaches the observers with OriginControllerWrite. matter.js has no
-// test of its own for a host's set: its host assigns
+// and reaches the observers with OriginControllerWrite. No matter.js test
+// is ported here: matter.js's host assigns
 // state.basicInformation.nodeLabel, and the datasource commits, persists
 // and reports it as it does a controller's write
 // (mattercore.BasicInformation.SetNodeLabel cites the lines).

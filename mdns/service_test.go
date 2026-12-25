@@ -189,7 +189,7 @@ func TestService_MarshalTXT_SortedAlphabetically(t *testing.T) {
 
 func TestService_MarshalTXT_CaseInsensitiveOrder(t *testing.T) {
 	t.Parallel()
-	// D, VP, CM, DT — mixed case, check stable sorted output.
+	// Keys out of order: check the sorted output.
 	svc := mdns.Service{
 		TXT: []mdns.TXTRecord{
 			{Key: "VP", Value: "1+2"},
@@ -620,8 +620,8 @@ func TestBuildOperationalService_SII_SAI_Floor(t *testing.T) {
 }
 
 // TestBuildOperationalService_SII_SAI_RespectsCaller verifies that a
-// non-zero caller value is NOT clamped — the floor only applies to
-// zero.
+// non-zero caller value within the bound goes out as set — the default
+// replaces zero only.
 func TestBuildOperationalService_SII_SAI_RespectsCaller(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()
@@ -818,7 +818,7 @@ func TestBuildOperationalService_SAT_Floor(t *testing.T) {
 }
 
 // TestBuildOperationalService_SAT_RespectsCaller verifies a non-zero SAT
-// is not clamped.
+// within its bound goes out as set.
 func TestBuildOperationalService_SAT_RespectsCaller(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()

@@ -59,7 +59,7 @@ func openDB(t *testing.T, path string) *sql.DB {
 	return db
 }
 
-// minimalConfig is the smallest configuration New accepts.
+// minimalConfig is a small configuration New accepts.
 func minimalConfig(db *sql.DB) node.Config {
 	return node.Config{
 		Commissioning: node.Commissioning{Passcode: testPasscode, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
@@ -145,10 +145,10 @@ func uintList(v bridgetest.TLV) []uint64 {
 // that New wires the ports bridge/bridge.go lists: a commissioner
 // completes PASE over UDP (the PASE provider and the node's own
 // commissioning window, the session lookup, the ACK tracker), reads the
-// root and a bridged endpoint through the dispatcher (root and Aggregator
-// clusters, both PartsList providers), then commissions the node and
-// holds a subscription over the CASE session that reports an Aggregator
-// change (the subscription manager, Reassemble). The subscription rides
+// root (its PartsList too) and a bridged endpoint through the dispatcher,
+// then commissions the node and holds a subscription over the CASE session
+// that primes the Aggregator's PartsList and reports its change (the
+// subscription manager, Reassemble). The subscription rides
 // CASE because a controller subscribes only to a commissioned peer
 // (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1039-1042
 // at effbe2151).
@@ -244,7 +244,7 @@ func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 }
 
 // TestStartStopIdempotent: Start twice is one start (matter.js Node.start,
-// Node.ts:114-132), Stop twice one stop, and a stopped node does not
+// Node.ts:114-130), Stop twice one stop, and a stopped node does not
 // start again, where matter.js's does
 // (BD-Matter-Bridge-StartDuringStopRefused).
 func TestStartStopIdempotent(t *testing.T) {
@@ -266,7 +266,7 @@ func TestStartStopIdempotent(t *testing.T) {
 	}
 }
 
-// TestStopWithoutStart releases what New began.
+// TestStopWithoutStart: Stop of a node that never started returns no error.
 func TestStopWithoutStart(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -276,7 +276,8 @@ func TestStopWithoutStart(t *testing.T) {
 }
 
 // TestRunStopsWithTheContext: Run starts the node and stops it when its
-// context ends (matter.js Node.run, Node.ts:183-186).
+// context ends. matter.js's `run` (Node.ts:183-186) starts the node and
+// waits until it is closed; it takes no context.
 func TestRunStopsWithTheContext(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -500,8 +501,9 @@ func TestPairingCodes(t *testing.T) {
 	}
 }
 
-// TestConfigValidate: Config.Validate and New refuse each value out of range
-// and each missing part with ErrInvalidConfig, and accept a minimal Config.
+// TestConfigValidate: Config.Validate and New refuse the values out of range
+// and the missing parts listed with ErrInvalidConfig, and Validate accepts
+// minimalConfig.
 func TestConfigValidate(t *testing.T) {
 	t.Parallel()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
@@ -554,8 +556,8 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 	}
 }
 
-// TestOTARequestorMounted: Config.OTA mounts the requestor and the
-// OtaRequestor device type on the root.
+// TestOTARequestorMounted: Config.OTA mounts the requestor on the root, and
+// the root's DeviceTypeList answers a read.
 func TestOTARequestorMounted(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
@@ -576,7 +578,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // TestStoredNumbersSurviveAbsence: a stored endpoint absent from a
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
-// erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-44
+// erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-61
 // load, :109-130 assignNumber at effbe2151).
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()

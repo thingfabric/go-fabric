@@ -17,8 +17,9 @@
 // matter.js's SEND_DELAY, 50 ms from a change to its report when nothing
 // holds the report off, is the subscription engine's tick in Go, 250 ms
 // (im/subscription Config.TickInterval; the shared ticker is
-// L10-D11 in notes/parity/by_design.md): every window that reads
-// "SEND_DELAY" in matter.js reads sendDelay here. The OnOffLight is a
+// L10-D11 in notes/parity/by_design.md): a window that ends with
+// "SEND_DELAY" in matter.js ends with sendDelay here, and one that starts at
+// SEND_DELAY starts at 0. The OnOffLight is a
 // bridged endpoint below the Aggregator. The random jitter is drawn from
 // math/rand in Go, where matter.js's MockCrypto is constant, so the jitter
 // case asserts the window the jitter may fall in.

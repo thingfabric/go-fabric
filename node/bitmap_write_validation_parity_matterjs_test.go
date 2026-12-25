@@ -48,8 +48,8 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 	}{
 		{"rejects a reserved bit with ConstraintError", liftTilt, 0x10, contract.StatusConstraintError},
 		{"accepts a defined bit", liftTilt, 0x01, contract.StatusSuccess},
-		// The write is taken and ConfigStatus stays as it is: its
-		// LiftMovementReversed bit exists with the Lift feature only.
+		// The write is taken: only ConfigStatus's LiftMovementReversed bit
+		// needs the Lift feature. ConfigStatus itself is not read here.
 		{"accepts the motor direction bit on a covering with no lift", tiltOnly, 0x01, contract.StatusSuccess},
 	} {
 		t.Run(c.name, func(t *testing.T) {

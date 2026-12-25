@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The tests in this file are the guard on the COMMITTED register: the
+// The tests in this file are the guard on the COMMITTED register, beside a
+// few that run the tool's functions on inputs of their own. The guard: the
 // snapshot is the pin's, every snapshot path has exactly one entry, every Go
 // test an entry names exists, a ported or partial mapping was checked against
 // the blob now pinned (an exclusion too), the page is what rendering produces, and the number of

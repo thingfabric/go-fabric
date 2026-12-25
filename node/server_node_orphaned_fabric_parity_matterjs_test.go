@@ -19,7 +19,7 @@ import (
 // Go store cannot hold it in the first place — an area's write for a
 // fabric the store does not have is refused (store.Port, storetest's
 // unknown-fabric-refused) — so the port injects the entry at the store,
-// sees it refused, and holds that the restarted node serves the fabric's
+// sees it refused, and holds that after a restart the store has the fabric's
 // own entry and none of the missing fabric's.
 func TestServerNodeOrphanedFabricDataParityMatterJS(t *testing.T) {
 	t.Parallel()

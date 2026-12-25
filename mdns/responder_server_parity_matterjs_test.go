@@ -536,8 +536,10 @@ func (h levelRecorder) Handle(_ context.Context, r slog.Record) error {
 func (h levelRecorder) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h levelRecorder) WithGroup(string) slog.Handler      { return h }
 
-// The "Close" group (MdnsServerTest.ts:3165-3236): after Close a broadcast sends nothing,
-// and the goodbyes Close sends log nothing above debug.
+// The first case of the "Close" group (MdnsServerTest.ts:3165-3236): after
+// Close a broadcast sends nothing and logs nothing above debug. The second
+// subtest, the goodbyes Close itself sends, is no case of the group; its other
+// two cases are in mdns_server_deferred_parity_matterjs_test.go.
 func TestMdnsServerClose(t *testing.T) {
 	t.Parallel()
 	expectQuiet := func(t *testing.T, levels []slog.Level) {

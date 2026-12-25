@@ -487,7 +487,7 @@ func TestConnectAssociationStates(t *testing.T) {
 }
 
 // TestConnectStateAtTheBound: at the join's bound the interface's State
-// is read once — "completed" is Success, as connectedhomeip's
+// decides — "completed" is Success, as connectedhomeip's
 // OnWiFiConnectTimeout reports a station connected by then; a "completed"
 // signalled without an association before it whose State no longer reads
 // so is not.
@@ -581,7 +581,7 @@ func TestConnectOpenNetwork(t *testing.T) {
 
 // TestConnectNonUTF8SSID: an SSID that is not valid UTF-8 or holds a NUL
 // goes as a byte array (wpa_supplicant writes it as the hex form of its
-// octets); one that is valid UTF-8 stays a string.
+// octets); one that is valid UTF-8 stays a string (TestConnect).
 func TestConnectNonUTF8SSID(t *testing.T) {
 	t.Parallel()
 	for _, ssid := range [][]byte{{0xff, 0xfe, 'a'}, []byte("la\x00b")} {
@@ -1421,11 +1421,11 @@ func TestTheDriverWatchesItsInterfaceOnly(t *testing.T) {
 	}
 }
 
-// TestNetworksLeftBehindAreRemoved: a network whose RemoveNetwork failed —
-// after a failed join, or the one before a successful join — is removed
-// before the next join and at Close while wpa_supplicant still lists it;
-// and a successful join removes the earlier join's network also when it
-// cannot read the CurrentNetwork.
+// TestNetworksLeftBehindAreRemoved: a network whose RemoveNetwork failed
+// after a failed join is removed before the next join and at Close while
+// wpa_supplicant still lists it, but not when its path now names the joined
+// network; and a successful join removes the earlier join's network also
+// when it cannot read the CurrentNetwork.
 func TestNetworksLeftBehindAreRemoved(t *testing.T) {
 	t.Parallel()
 	removes := func(b *fakeBus) []dbus.ObjectPath {
@@ -1562,7 +1562,8 @@ func TestNetworksLeftBehindAreRemoved(t *testing.T) {
 // wpa_supplicant's answer — the join's context ended while the call was in
 // flight, or the bus daemon gave up (NoReply) — may have been carried out.
 // The network it added, with the credential, is removed before the join
-// returns, and one whose removal fails stays owed until Close; an answered
+// returns, or, when the Networks cannot be read then, before the next join or
+// at Close; one whose removal fails stays owed until Close. An answered
 // refusal added nothing, and a network another client added meanwhile is
 // left alone.
 func TestAnAddNetworkNobodyAnsweredIsRemoved(t *testing.T) {

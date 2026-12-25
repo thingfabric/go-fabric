@@ -41,7 +41,7 @@ import (
 var holdTimeLimits = occ.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100, HoldTimeDefault: 50}
 
 // occupancyDevice is OccupancyDevice (DotQualifiedConstraintTest.ts:28-34):
-// PassiveInfrared, PIR, HoldTime 50.
+// PassiveInfrared, PIR, with the given HoldTime (50 there).
 func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, error) {
 	limits := holdTimeLimits
 	return device.NewOccupancySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},

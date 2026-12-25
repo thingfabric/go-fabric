@@ -40,7 +40,7 @@ import (
 // TestNoAttributeReadableBelowItsReadPrivilege), the two servers no
 // device type mounts that hold fabric-scoped lists, Messages and
 // EcosystemInformation, and host servers for the lists no server of the
-// node serves at this composition (scopeStubs) — on a node commissioned
+// node serves at this composition (scopeStubTopology) — on a node commissioned
 // into fabric 1. For every fabric-scoped list attribute whose entry struct
 // has a fabric-sensitive field, and every list whose own access is
 // fabric-sensitive (spectest.FabricSensitiveLists of the generated

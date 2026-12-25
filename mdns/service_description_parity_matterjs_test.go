@@ -26,7 +26,7 @@ func serviceDescriptionTXT(svc mdns.Service) map[string]string {
 // object; Go has no description object between the configuration and the
 // record. The port checks instead that BuildOperationalService carries the
 // same values into the operational record's TXT keys, as matter.js writes
-// them (MdnsAdvertisement.ts:183-208).
+// them (#txtValues, MdnsAdvertisement.ts:187-222).
 func TestServiceDescriptionOperational(t *testing.T) {
 	t.Parallel()
 	const lit, sit uint8 = 1, 0 // IcdManagement.OperatingMode

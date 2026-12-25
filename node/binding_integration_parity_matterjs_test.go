@@ -4,8 +4,9 @@
 // A port of matter.js packages/node/test/behaviors/binding/BindingIntegrationTest.ts
 // (the lines here are those of effbe2151): the group kind of "Binding integration" and the describe
 // "Binding integration, group sends". The client kind written by an
-// administrator and the self-binding are node:TestLiveBinding and
-// binding:TestDormantThenWoken.
+// administrator is node:TestLiveBinding. Of the self-binding
+// binding:TestDormantThenWoken holds its resolution to this node's server; the
+// command to the bound endpoint and the entry's removal are not in it.
 //
 // The describe "kind=client with a default subscription of one attribute"
 // (BindingIntegrationTest.ts:353-510) commissions a switch (OnOffLightSwitchDevice on a root with
@@ -448,8 +449,10 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 				},
 			},
 			// The bounds the bound client node asks by default: floor 0,
-			// ceiling one minute (PhysicalDeviceProperties.ts:13, :24,
-			// :117-129); the Go interaction applies none of its own.
+			// ceiling one minute before the added jitter
+			// (PhysicalDeviceProperties.ts:13, :24; minIntervalFloor and
+			// deviceCeiling are chosen at PhysicalDeviceProperties.ts:116-137);
+			// the Go interaction applies none of its own.
 			MinIntervalFloor:   interaction.Interval(floor),
 			MaxIntervalCeiling: interaction.Interval(ceiling),
 			Updated: func(ctx context.Context, r *interaction.Report) error {

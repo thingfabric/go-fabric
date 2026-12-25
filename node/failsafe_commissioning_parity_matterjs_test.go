@@ -25,8 +25,9 @@
 // (bridge triggerCommissioningReannounce, as matter.js's
 // DeviceAdvertiser does on `sessions.deleted` for a session with `isPase`,
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162 at effbe2151),
-// exactly once in the AddNOC case — the CASE session's close announces
-// nothing (FailsafeCommissioningTest.ts:290-300). The third
+// exactly once after AddNOC (adSpy.count, FailsafeCommissioningTest.ts:290-299).
+// matter.js shows there too that the CASE session's close announces nothing;
+// the port opens no CASE session and does not show it. The third
 // (the device's initial ACL creation failing during AddNOC) wraps the
 // device's credential store (Config.Store's Credentials port) so that the
 // ReplaceACL of the initial entry fails, and asserts the commissionable
@@ -168,8 +169,8 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 			t.Fatalf("%d fabrics, armed %v after AddNOC", n, armed(u))
 		}
 		spy.arm()
-		// The commissioner armed the device's own FailSafeExpiryLengthSeconds,
-		// 900 s (flow.go defaultFailSafe from BasicCommissioningInfo).
+		// The step is longer than MaxCumulativeFailsafeSeconds, 900 s, the most any
+		// arming of the fail-safe can last.
 		if err := site.Step(ctx, 16*time.Minute); err != nil {
 			t.Fatal(err)
 		}
@@ -181,9 +182,10 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		if !spy.commissionable() {
 			t.Fatal("the device is not commissionable after the rollback")
 		}
-		// FailsafeCommissioningTest.ts:290-300: the PASE session's close
-		// during the rollback announced once; the CASE session's close
-		// (fabric.delete) announced nothing — the count is 1, not 2.
+		// FailsafeCommissioningTest.ts:290-299: the PASE session's close
+		// during the rollback announced once. matter.js's count of 1 also
+		// shows that its CASE session's close announced nothing; here no
+		// CASE session is open.
 		if err := site.Eventually(ctx, "the commissionable re-announcement", func() bool { return spy.announced() > 0 }); err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +193,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		if n := spy.announced(); n != 1 {
-			t.Fatalf("%d commissionable announcements after the rollback, want 1 (the CASE close announces nothing)", n)
+			t.Fatalf("%d commissionable announcements after the rollback, want 1", n)
 		}
 	})
 

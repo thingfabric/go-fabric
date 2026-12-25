@@ -32,8 +32,8 @@ func writeOf(p im.ConcreteAttributePath, v any) im.AttributeWrite {
 
 // TestWriteNumericListIndexParity: a write path with a numeric ListIndex
 // ends the interaction with INVALID_ACTION where the value would be
-// written — after the existence, writability, access and DataVersion
-// checks, the elements before it written, nothing written for it
+// written — an absent or a read-only attribute answers its status first —
+// with the elements before it written and nothing written for it
 // (AttributeWriteResponse.ts:426-431 at effbe2151, thrown outside the try of
 // writeValue).
 func TestWriteNumericListIndexParity(t *testing.T) {

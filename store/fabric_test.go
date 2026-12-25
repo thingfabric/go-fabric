@@ -249,12 +249,10 @@ func TestFabric_UpdateLabel(t *testing.T) {
 }
 
 // TestFabric_UpdateNodeID verifies that UpdateFabricNodeID rewrites the
-// NodeID for an existing fabric, leaves every other field untouched, and
-// returns [store.ErrFabricNotFound] for a missing index. UpdateNOC calls
-// this when the commissioner's new NOC carries a different operational
-// NodeID for the same fabric (Matter §11.18.6.9); the stored row must
-// follow so destinationID resolution and the operational mDNS instance
-// name stay in sync with the installed certificate.
+// NodeID for an existing fabric, leaves its fabric id, root public key,
+// vendor id, label and compressed id untouched, and returns
+// [store.ErrFabricNotFound] for a missing index. An UpdateNOC itself writes
+// the node id with UpdateFabricCredentials (Matter §11.18.6.9).
 func TestFabric_UpdateNodeID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -277,7 +275,7 @@ func TestFabric_UpdateNodeID(t *testing.T) {
 	if got.NodeID != datatype.NodeID(newNodeID) {
 		t.Errorf("NodeID=%#016x want %#016x", got.NodeID, newNodeID)
 	}
-	// Every other field must be unchanged.
+	// The fields below must be unchanged.
 	if got.FabricID != rec.FabricID {
 		t.Errorf("FabricID changed: got %d, want unchanged %d", got.FabricID, rec.FabricID)
 	}
@@ -480,8 +478,8 @@ func TestFabric_MonotonicCounter_NoReuseAfterRemove(t *testing.T) {
 	}
 }
 
-// TestFabric_MonotonicCounter_SequentialAllocation verifies that three
-// successive auto-allocated fabrics get distinct, increasing indices.
+// TestFabric_MonotonicCounter_SequentialAllocation verifies that five
+// successive auto-allocated fabrics get distinct indices.
 func TestFabric_MonotonicCounter_SequentialAllocation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -523,7 +521,7 @@ func TestAddFabric_MetadataCounterOutOfRange(t *testing.T) {
 	}
 
 	// AddFabric with auto-assign (index=0) must fall back to the scan path
-	// and return index 1 from an empty table.
+	// and return a valid index.
 	idx, err := s.AddFabric(ctx, newFabricRecord(0, 50))
 	if err != nil {
 		t.Fatalf("AddFabric after corrupt counter: %v", err)

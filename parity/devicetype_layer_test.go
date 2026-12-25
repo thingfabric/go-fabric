@@ -139,8 +139,8 @@ func TestDeviceTypeLayerResolvesEveryRequirement(t *testing.T) {
 }
 
 // OnOffLight (on-off-light.element.ts): OnOff requires LT, Identify the
-// TriggerEffect command, ScenesManagement CopyScene; LevelControl's
-// attributes carry constraints; the GroupcastListenerCond condition
+// TriggerEffect command; LevelControl's CurrentLevel carries a constraint
+// and no conformance; the GroupcastListenerCond condition
 // requirement asserts RootNode's condition on the root.
 func TestDeviceTypeLayerOnOffLight(t *testing.T) {
 	t.Parallel()

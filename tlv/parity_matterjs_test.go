@@ -54,7 +54,7 @@ func mustHex(t *testing.T, s string) []byte {
 }
 
 // encode runs the go-fabric encoder for a single label and returns
-// the wire bytes. The labels are 1:1 with the matter.js fixtures.
+// the wire bytes. The labels are those of testdata/tlv-wire-fixtures.json.
 func encode(t *testing.T, label string) []byte {
 	t.Helper()
 	enc := NewEncoder()
@@ -182,8 +182,8 @@ func encode(t *testing.T, label string) []byte {
 	case "implicit4_id_12345678_uint8_42":
 		enc.PutUint(ImplicitTag(0x12345678), 42)
 
-	// 2-byte-length-prefix UTF-8 strings + nullable sentinels — locks
-	// width-selection at the 256-byte boundary and the bytes of the values
+	// 2-byte-length-prefix UTF-8 strings + nullable sentinels — locks the
+	// 2-byte length of a 300-byte string and the bytes of the values
 	// that a nullable uint{8,16} reserves. matter.js writes a null as the
 	// TLV null and takes the reserved value out of the range
 	// (NullableSchema, TlvNullable.ts:37-52).
@@ -235,8 +235,8 @@ func encode(t *testing.T, label string) []byte {
 }
 
 // TestParityMatterJS_EncoderWireBytes verifies that go-fabric's TLV
-// encoder produces the wire bytes of every fixture. Each fixture is a
-// one-line shape (one element with one tag and one value); together they
+// encoder produces the wire bytes of every fixture. Most fixtures are one
+// element with one tag and one value, a few a container; together they
 // cover the type + width matrix the bridge needs at the IM-encoding
 // boundary.
 func TestParityMatterJS_EncoderWireBytes(t *testing.T) {

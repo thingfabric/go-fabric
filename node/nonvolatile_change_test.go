@@ -299,7 +299,7 @@ func TestNonVolatileForgetReportsAStoreError(t *testing.T) {
 }
 
 // TestNonVolatileChangeOwedWhileTheStoreRefuses: a change the store
-// refuses is written when the node stops, so the restart serves it.
+// refuses is written when the node stops.
 func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
@@ -364,8 +364,8 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 }
 
 // TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto: a host's OnWrite
-// veto that takes its time holds up only the writes of its own attribute,
-// not a nonvolatile write of another endpoint.
+// veto that takes its time does not hold up a nonvolatile write of another
+// endpoint.
 func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -541,7 +541,7 @@ func (s *readCountingStore) GetSetting(ctx context.Context, key store.SettingKey
 
 // TestForgetErasesEveryKeyedRoot: a device forgotten (Aggregator.Forget) and Added again under its key
 // starts from its declaration — the NodeLabel a controller wrote, the scene table, the Binding list, the
-// ConfigurationVersion and the surface stored under the key are erased with its nonvolatile values — and
+// ConfigurationVersion and the surface stored under the key are erased — and
 // the erasure reads none of the keys it deletes: of the forgotten key's settings Forget reads only the
 // endpoint-number reservation that names its parts. matter.js erases the persisted data of an endpoint
 // it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at effbe2151).
@@ -680,8 +680,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 // TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey: the held-value skip
 // of a controller's write does not apply to an owed key — a change the
 // store refused under a key it never held. A write of the value the
-// server holds then stores it, so the restart serves the change and not
-// the declaration.
+// server holds then stores it.
 func TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}

@@ -23,9 +23,9 @@ import (
 // resumes a session established under the replaced NOC. Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:583).
-// The node here holds only the store, an empty CASE identity table and an
-// unstarted bridge, so the hook ends the fabric's (no) sessions after the
-// drop and announces nothing (the identity reload fails).
+// The node here holds only the store, an empty CASE identity table, a groups
+// manager and an unstarted bridge, so the hook ends the fabric's (no) sessions
+// after the drop and announces nothing (the identity reload fails).
 func TestUpdateNOCDropsResumptionRecordsParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -18,7 +18,8 @@
 // GroupKeyManagement, locally with the fabric's administrator; the
 // established and removed observers are the node's Bindings().OnEstablished
 // and OnRemoved; a warning is the manager's warn-level log record, its
-// reason matter.js's message; FabricManager.replaceFabric is UpdateNOC with
+// reason this module's text for matter.js's message (binding/reason.go);
+// FabricManager.replaceFabric is UpdateNOC with
 // the same fabric ID and node ID, committed by CommissioningComplete over a
 // new CASE session (UpdateNOC closes the fabric's sessions, as matter.js
 // Fabric.replaced does — bridge.CloseFabricSessionsAfterUpdate).
@@ -106,7 +107,7 @@ func (l *bqLog) records() []bqRecord {
 }
 
 // reasons are the reason attributes of the binding manager's records at
-// level — matter.js's messages of the BindingManager facility.
+// level, in this module's words (binding/reason.go).
 func (l *bqLog) reasons(level slog.Level) []string {
 	var out []string
 	for _, r := range l.records() {

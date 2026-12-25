@@ -444,9 +444,10 @@ func TestObjectParity_Complex_MinFields_Decode(t *testing.T) {
 // --- Nested containers depth tracking ---
 
 // TestObjectParity_NestedArrayOfStructs locks the depth-balanced traversal of
-// an array containing two structs, matching the matter.js TlvAnyTest generic
-// decoding pattern.
-// Mirrors matter.js packages/types/test/tlv/TlvAnyTest.ts:130 ("decodes and array of structures")
+// an array containing two structs. The stream is the one of matter.js
+// packages/types/test/tlv/TlvAnyTest.ts:130-148 ("decodes and array of
+// structures"), which compares the decoded values; here only the depth and
+// the number of structs are checked.
 func TestObjectParity_NestedArrayOfStructs(t *testing.T) {
 	t.Parallel()
 	wire := buildWire(t, func(e *Encoder) {

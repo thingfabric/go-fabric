@@ -124,7 +124,6 @@ type otaApplied struct {
 // the image's bytes (applyUpdate of InstrumentedOtaRequestorServer,
 // ota-utils.ts:343-363) and runs during, when set — a failure, a slow
 // apply.
-// apply.
 type otaRecApplier struct {
 	mu      sync.Mutex
 	applied []otaApplied

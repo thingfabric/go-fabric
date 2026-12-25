@@ -10,7 +10,7 @@
 // exchange of the given access level; the port reads over the wire from a
 // commissioned fabrictest pair (the access level is fabrictest Pair.Grant).
 // Where matter.js counts on the mock's composition, the Go node's
-// composition differs in two places, each asserted as such:
+// composition differs in two places:
 //
 //   - the root endpoint serves more clusters than MockServerNode's nine
 //     (node/root.go: Localization, Time Format, Unit Localization, Power

@@ -9,7 +9,8 @@
 // matter.js runs a MockSite pair and the controller's
 // OperationalCredentialsClient, or a MockServerNode driven locally with a
 // TestFabric authority's certificates. The port runs fabrictest pairs and
-// sends the commands over the wire — over the pair's CASE session, or over
+// sends the commands over the wire (JoinGroup alone is invoked on the
+// device's Groupcast server) — over the pair's CASE session, or over
 // a PASE session (Controller.PASE) for the certificate checks, which run
 // against an uncommissioned device as createOnline() does — with every
 // certificate issued by the site controller's certificate authority
@@ -27,8 +28,9 @@
 // SetVIDVerificationStatement as a final fabric change" assert the node's fabricsChanged
 // event "1 updated" (CommissioningServer.ts:118-141 via
 // OperationalCredentialsServer.ts:580-583, at effbe2151), which matter.js raises on every
-// persist of a fabric (FabricManager.ts:265-275, persistCallback); the Go node's is
-// Observers.OnFabricUpdated (TestOperationalCredentialsFinalFabricChange).
+// persist that updates a fabric (FabricManager.ts:265-278, persistCallback);
+// the Go node's is Observers.OnFabricUpdated
+// (TestOperationalCredentialsFinalFabricChange).
 package node_test
 
 import (
@@ -592,9 +594,9 @@ const ocUpdateFabricLabel datatype.CommandID = 0x09
 // (OperationalCredentialsServerTest.ts:333-372). matter.js's
 // fabricsChanged(index, "updated") is the host's Observers.OnFabricUpdated
 // (a label or vendor ID change reports the fabric, as persistCallback
-// emits replaced, FabricManager.ts:265-275); its captureLog of errors is the node's records
-// at error level; CommissioningServer's commissioned is the node holding
-// its one fabric.
+// emits replaced, FabricManager.ts:265-278); its captureLog of errors is the
+// node's records at error level; CommissioningServer's commissioned is the
+// node holding its one fabric.
 func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 	holdSite(t)
 	changeFabric := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) node.FabricInfo {

@@ -14,9 +14,10 @@ import (
 // Parity with matter.js's own device type validation tests,
 // packages/model/test/logic/device-types/DeviceTypeConformanceTest.ts at the
 // schema pin: the same synthetic models (fixtureModel,
-// checkCountFixtureModel, perInstanceFixtureModel, baseServersModel), the
-// same trees, the same verdicts — kind, requirement path and detail text —
-// from this module's port of DeviceTypeConformance.check.
+// checkCountFixtureModel, perInstanceFixtureModel, baseServersModel) and
+// trees after its cases, with the same verdicts in kind and requirement path
+// from this module's port of DeviceTypeConformance.check. The detail text is
+// checked in this module's own wording.
 
 const (
 	rootID      = 0x16

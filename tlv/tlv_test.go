@@ -664,7 +664,7 @@ func TestPutUTF8Bounded_OverflowMultibyteTrimsAtRuneBoundary(t *testing.T) {
 // nullable unsigned types).
 
 // TestPutUint8Bounded_SentinelRejected verifies that 0xFF is rejected,
-// as it is the wire sentinel for nullable uint8 fields.
+// as a nullable uint8 reserves it for null.
 func TestPutUint8Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -699,7 +699,7 @@ func TestPutUint8Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint16Bounded_SentinelRejected verifies that 0xFFFF is rejected,
-// as it is the wire sentinel for nullable uint16 fields.
+// as a nullable uint16 reserves it for null.
 func TestPutUint16Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -710,7 +710,7 @@ func TestPutUint16Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint16Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly at the smallest fitting width.
+// correctly in at most two bytes.
 func TestPutUint16Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint16{0, 1, 1000, 0xFFFE} {
@@ -735,7 +735,7 @@ func TestPutUint16Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint32Bounded_SentinelRejected verifies that 0xFFFFFFFF is
-// rejected, as it is the wire sentinel for nullable uint32 fields.
+// rejected, as a nullable uint32 reserves it for null.
 func TestPutUint32Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -746,7 +746,7 @@ func TestPutUint32Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint32Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly and encode at the smallest fitting width.
+// correctly in at most four bytes.
 func TestPutUint32Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint32{0, 1, 1000000, 0xFFFFFFFE} {
@@ -771,7 +771,7 @@ func TestPutUint32Bounded_ValidValues(t *testing.T) {
 }
 
 // TestPutUint64Bounded_SentinelRejected verifies that 0xFFFFFFFFFFFFFFFF
-// is rejected, as it is the wire sentinel for nullable uint64 fields.
+// is rejected, as a nullable uint64 reserves it for null.
 func TestPutUint64Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
 	enc := NewEncoder()
@@ -782,7 +782,7 @@ func TestPutUint64Bounded_SentinelRejected(t *testing.T) {
 }
 
 // TestPutUint64Bounded_ValidValues confirms non-sentinel values round-trip
-// correctly and encode at the smallest fitting width.
+// correctly as an unsigned integer.
 func TestPutUint64Bounded_ValidValues(t *testing.T) {
 	t.Parallel()
 	for _, v := range []uint64{0, 1, 1_000_000_000_000, 0xFFFFFFFFFFFFFFFE} {

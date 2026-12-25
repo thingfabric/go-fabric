@@ -12,7 +12,9 @@
 // fabric commissioned by a second controller. The servers matter.js
 // declares as behaviors are generic specserver servers here (a command
 // handler registered where matter.js overrides a method, the rest left
-// unimplemented); the synthetic TestCluster of the command-validation
+// unimplemented), except the FeatureMap case's OnOff server (onoff.New) and
+// the device-kit light of the Identify, EventList and encoding cases; the
+// synthetic TestCluster of the command-validation
 // cases is a definition registered for the test. What has no Go subject
 // is skipped with its reason: the protocol state read with and without a
 // transaction.

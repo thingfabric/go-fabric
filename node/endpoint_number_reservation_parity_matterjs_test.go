@@ -14,7 +14,10 @@
 // stored number is erased). matter.js's storage re-initialization
 // (`store.initialize()`) is a fabrictest.Device.Restart on the same
 // database. matter.js numbers from 1 and the Aggregator here is 1, so the
-// numbers are compared relative to each other, not as constants.
+// numbers are compared relative to each other, not as constants. The deleted
+// subtree's case differs: matter.js gives the freed number to an endpoint that
+// presets it; a Go host presets none, so the port asserts that the subtree
+// comes back at fresh numbers.
 package node_test
 
 import (
