@@ -12,7 +12,7 @@ import (
 
 // FillTableForTest fills every free session id of m with a live session
 // of fabric that carried a message — a full table, as AllocateStake's
-// eviction needs it, without opening 65534 sessions one by one. drop
+// eviction needs it, without opening 65535 sessions one by one. drop
 // takes the fillers out again without a close, so no close observer
 // sees them.
 func FillTableForTest(t *testing.T, m *Manager, fabric datatype.FabricIndex) (drop func()) {
@@ -25,7 +25,8 @@ func FillTableForTest(t *testing.T, m *Manager, fabric datatype.FabricIndex) (dr
 	now := m.clk().Now()
 	var filled []*Entry
 	m.mu.Lock()
-	for id := datatype.SessionID(1); id <= SessionIDSpace; id++ {
+	for n := range datatype.SessionID(SessionIDSpace) {
+		id := n + 1
 		if _, in := m.sessions[id]; in {
 			continue
 		}

@@ -6,8 +6,8 @@ package operational
 import "testing"
 
 // TestRandomInitialSessionID_InRangeAndVaries asserts the allocator
-// seed is drawn from [1, 0xFFFE] and is not a fixed constant. matter.js
-// seeds at random too, over 1..0xFFFF (SessionManager.ts:306 at
+// seed is drawn from [1, 0xFFFF] and is not a fixed constant, as matter.js
+// seeds (SessionManager.ts:306 at
 // effbe2151, crypto.randomUint16 % ID_SPACE_UPPER_BOUND + 1;
 // ID_SPACE_UPPER_BOUND = 0xffff, SessionManager.ts:200).
 func TestRandomInitialSessionID_InRangeAndVaries(t *testing.T) {
@@ -15,8 +15,8 @@ func TestRandomInitialSessionID_InRangeAndVaries(t *testing.T) {
 	seen := make(map[uint16]bool)
 	for range 256 {
 		id := randomInitialSessionID()
-		if id == 0 || id > 0xFFFE {
-			t.Fatalf("randomInitialSessionID() = %d, want in [1, 0xFFFE]", id)
+		if id == 0 {
+			t.Fatalf("randomInitialSessionID() = %d, want in [1, 0xFFFF]", id)
 		}
 		seen[uint16(id)] = true
 	}
@@ -33,8 +33,8 @@ func TestNewManager_SeedsRandomInitialSessionID(t *testing.T) {
 	seen := make(map[uint16]bool)
 	for range 64 {
 		m := NewManager()
-		if m.nextID == 0 || m.nextID > 0xFFFE {
-			t.Fatalf("NewManager nextID = %d, want in [1, 0xFFFE]", m.nextID)
+		if m.nextID == 0 {
+			t.Fatalf("NewManager nextID = %d, want in [1, 0xFFFF]", m.nextID)
 		}
 		seen[uint16(m.nextID)] = true
 	}

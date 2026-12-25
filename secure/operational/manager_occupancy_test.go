@@ -31,7 +31,7 @@ func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 		t.Fatalf("fresh manager occupancy = %+v, want no live and no reserved ids", empty)
 	}
 	if empty.Capacity != SessionIDSpace {
-		t.Fatalf("Capacity = %d, want %d — the allocator hands out [1, 0xFFFE]", empty.Capacity, SessionIDSpace)
+		t.Fatalf("Capacity = %d, want %d — the allocator hands out [1, 0xFFFF]", empty.Capacity, SessionIDSpace)
 	}
 	if empty.Free() != SessionIDSpace {
 		t.Fatalf("Free() = %d, want the whole space on a fresh manager", empty.Free())

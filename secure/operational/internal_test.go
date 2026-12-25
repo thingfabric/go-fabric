@@ -16,33 +16,32 @@ import (
 )
 
 // TestAllocateIDLocked_WrapAround verifies that allocateIDLocked wraps
-// nextID from 0xFFFF back to 1 (i.e. the `m.nextID == 0 || m.nextID > maxID`
-// branch) by setting nextID to 0xFFFE just before the allocation call.
+// nextID from 0xFFFF back to 1 by setting nextID to 0xFFFF just before the
+// allocation call.
 func TestAllocateIDLocked_WrapAround(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
 		sessions: make(map[datatype.SessionID]*Entry),
-		nextID:   0xFFFE, // next allocation will use 0xFFFE, then increment to 0xFFFF → wrap to 1
+		nextID:   0xFFFF,
 	}
 
-	// First allocation: nextID = 0xFFFE → returned, then incremented to
-	// 0xFFFF which is > maxID (0xFFFE), so nextID wraps to 1.
+	// First allocation: 0xFFFF, the last id, is returned.
 	m.mu.Lock()
 	id1, err := m.allocateIDLocked()
 	m.mu.Unlock()
 	if err != nil {
 		t.Fatalf("first allocateIDLocked: %v", err)
 	}
-	if id1 != 0xFFFE {
-		t.Fatalf("id1 = %d, want 0xFFFE", id1)
+	if id1 != 0xFFFF {
+		t.Fatalf("id1 = %d, want 0xFFFF", id1)
 	}
 	// nextID must have wrapped to 1.
 	if m.nextID != 1 {
 		t.Fatalf("nextID = %d after wrap, want 1", m.nextID)
 	}
 
-	// Second allocation (after wrap): nextID = 1, slot 0xFFFE is now in
+	// Second allocation (after wrap): nextID = 1, slot 0xFFFF is now in
 	// sessions as placeholder, so slot 1 is free and returned.
 	m.sessions[id1] = &Entry{sessionID: id1} // stake a placeholder so the slot is occupied
 	m.mu.Lock()
@@ -57,7 +56,7 @@ func TestAllocateIDLocked_WrapAround(t *testing.T) {
 }
 
 // TestAllocateIDLocked_Exhausted verifies that allocateIDLocked returns
-// ErrSessionExhausted when every slot in [1, 0xFFFE] is occupied.
+// ErrSessionExhausted when every slot in [1, 0xFFFF] is occupied.
 func TestAllocateIDLocked_Exhausted(t *testing.T) {
 	t.Parallel()
 
@@ -67,8 +66,8 @@ func TestAllocateIDLocked_Exhausted(t *testing.T) {
 	}
 
 	// Fill every slot.
-	const maxID = uint16(0xFFFE)
-	for id := uint16(1); id <= maxID; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		m.sessions[datatype.SessionID(id)] = &Entry{sessionID: datatype.SessionID(id)}
 	}
 
@@ -93,8 +92,8 @@ func TestAllocateID_Exhausted(t *testing.T) {
 	}
 
 	// Fill every slot.
-	const maxID = uint16(0xFFFE)
-	for id := uint16(1); id <= maxID; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		m.sessions[datatype.SessionID(id)] = &Entry{sessionID: datatype.SessionID(id)}
 	}
 
@@ -116,8 +115,8 @@ func TestOpenFromSigma_ExhaustedIDSpaceReturnsError(t *testing.T) {
 	}
 
 	// Fill every slot.
-	const maxID = uint16(0xFFFE)
-	for id := uint16(1); id <= maxID; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		m.sessions[datatype.SessionID(id)] = &Entry{sessionID: datatype.SessionID(id)}
 	}
 
@@ -146,8 +145,8 @@ func TestOpenFromPase_ExhaustedIDSpaceReturnsError(t *testing.T) {
 	}
 
 	// Fill every slot.
-	const maxID = uint16(0xFFFE)
-	for id := uint16(1); id <= maxID; id++ {
+	for n := range uint16(SessionIDSpace) {
+		id := n + 1
 		m.sessions[datatype.SessionID(id)] = &Entry{sessionID: datatype.SessionID(id)}
 	}
 
