@@ -116,6 +116,9 @@ type Node struct {
 	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151, set
 	// by an unresponsive establishment and by a missed Check-In.
 	likelyOffline bool
+	// sessionsAdded counts the sessions the bound peer took, each before it
+	// clears the latch ([Node.observeCheckInMissed]).
+	sessionsAdded atomic.Uint64
 	seeded        bool
 	// labelReconciled is NetworkClient's fabricLabelReconciled latch
 	// (NetworkClient.ts:428-433): set by the first SubscriptionAlive after

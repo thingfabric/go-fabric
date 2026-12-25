@@ -670,6 +670,7 @@ func (n *Node) observePeer() func() {
 		}()
 	}
 	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.sessionsAdded.Add(1)
 		n.mu.Lock()
 		n.likelyOffline = false
 		n.mu.Unlock()
@@ -682,19 +683,7 @@ func (n *Node) observePeer() func() {
 		n.mu.Unlock()
 		n.recompute()
 	})
-	stopMissed := func() {}
-	if n.icd != nil {
-		stopMissed = n.icd.OnCheckInMissed(func(context.Context) {
-			n.mu.Lock()
-			n.likelyOffline = true
-			n.mu.Unlock()
-			// On its own goroutine: the Check-In can be found missed while the
-			// ICD client commits a registration (ICDClient.feed), and a
-			// ConnectionStateChanged hook that calls the client would wait for
-			// that commit.
-			go n.recompute()
-		})
-	}
+	stopMissed := n.observeCheckInMissed(ctx)
 	return func() {
 		stopAdded()
 		stopDeleted()
@@ -702,6 +691,38 @@ func (n *Node) observePeer() func() {
 		stopMissed()
 		cancel()
 	}
+}
+
+// observeCheckInMissed binds the missed Check-In of the node's ICD client for
+// the time run lasts.
+//
+// The reaction has a goroutine of its own and takes n.mu there only: a
+// Check-In can be found missed while the ICD client commits a registration
+// (ICDClient.feed), under a lock that is never waited for by a holder of n.mu
+// or by a ConnectionStateChanged hook this way. matter.js runs the reaction at
+// once, so what happened after the miss counts more: a session added since then
+// has cleared the latch, and one that ended with run belongs to the node before
+// its Stop. A session that was there before the miss does not: the peer kept
+// silent on it.
+func (n *Node) observeCheckInMissed(run context.Context) (stop func()) {
+	if n.icd == nil {
+		return func() {}
+	}
+	return n.icd.OnCheckInMissed(func(context.Context) {
+		added := n.sessionsAdded.Load()
+		go n.checkInMissed(run, added) //nolint:contextcheck // connection state is derived: its observers get the node's values
+	})
+}
+
+// checkInMissed sets the likely-offline latch for a Check-In missed when the
+// peer had been given added sessions, during run.
+func (n *Node) checkInMissed(run context.Context, added uint64) {
+	n.mu.Lock()
+	if run.Err() == nil && n.started && n.sessionsAdded.Load() == added {
+		n.likelyOffline = true
+	}
+	n.mu.Unlock()
+	n.recompute()
 }
 
 // hasAnyAddress reports whether the peer has anything to try: a session,
@@ -720,8 +741,8 @@ func hasAnyAddress(p *peer.Peer) bool {
 // recompute sets the connection state from the liveness signals —
 // NetworkClient.#recomputeConnectionState (NetworkClient.ts:374-398 at
 // effbe2151): an active subscription with a session of the peer is
-// Connected (:383-385), a disabled or stopped node Disconnected
-// (:386-389), the latch or a peer without any address to try
+// Connected (:382-384), a disabled or stopped node Disconnected
+// (:385-389), the latch or a peer without any address to try
 // WaitingForDeviceDiscovery (:390-392), anything else Reconnecting; a
 // transition calls ConnectionStateChanged (ClientNodeLifecycle.ts:101-107).
 //
@@ -765,7 +786,7 @@ func (n *Node) recompute() {
 	n.states.Deliver(false)
 }
 
-// connectionStateFor is the decision of NetworkClient.ts:383-396 at
+// connectionStateFor is the decision of NetworkClient.ts:382-396 at
 // effbe2151; waiting is the latch or a peer without any address.
 func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionState {
 	switch {

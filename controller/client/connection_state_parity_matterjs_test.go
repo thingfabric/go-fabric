@@ -236,39 +236,49 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 	// here the device goes silent and the Check-In is missed on the site's
 	// clock. The sustained subscription waits for the sleeping peer, so no
 	// session is attempted and no unresponsive establishment sets the state.
-	t.Run("transitions to WaitingForDeviceDiscovery when a registered ICD misses its check-in", func(t *testing.T) {
-		log := &stateLog{}
-		p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true), forceLIT: true, controller: fabrictest.ControllerOptions{
-			Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{ConnectionStateChanged: log.record}) },
-		}})
-		p.settleAutoRegistration(t)
-		p.advance(t, time.Minute) // the peer is asleep
-		mark, missed, unresponsive := log.mark(), &counter{}, &counter{}
-		p.icd().OnCheckInMissed(missed.inc)
-		addr, _ := p.node.PeerAddress()
-		peer := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(addr)
-		peer.OnEstablishmentUnresponsive(func() { unresponsive.inc(context.Background()) })
+	// With its session lost before, or still there: the miss counts against the
+	// one the peer kept silent on.
+	for name, lost := range map[string]bool{"": true, ", its session still there": false} {
+		t.Run("transitions to WaitingForDeviceDiscovery when a registered ICD misses its check-in"+name, func(t *testing.T) {
+			log := &stateLog{}
+			p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true), forceLIT: true, controller: fabrictest.ControllerOptions{
+				Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{ConnectionStateChanged: log.record}) },
+			}})
+			p.settleAutoRegistration(t)
+			p.advance(t, time.Minute) // the peer is asleep
+			mark, missed, unresponsive := log.mark(), &counter{}, &counter{}
+			p.icd().OnCheckInMissed(missed.inc)
+			addr, _ := p.node.PeerAddress()
+			peer := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(addr)
+			peer.OnEstablishmentUnresponsive(func() { unresponsive.inc(context.Background()) })
 
-		p.silence(true)
-		p.run(t, func(ctx context.Context) error {
-			peer.Disconnect(ctx, context.Canceled)
-			return nil
+			p.silence(true)
+			if lost {
+				p.run(t, func(ctx context.Context) error {
+					peer.Disconnect(ctx, context.Canceled)
+					return nil
+				})
+				p.settle(t)
+				if p.state() != client.Reconnecting || missed.get() != 0 {
+					t.Fatalf("state %v with %d missed after the subscription was lost, want Reconnecting and none", p.state(), missed.get())
+				}
+			}
+			p.advance(t, silentPastWindow)
+			if missed.get() != 1 || unresponsive.get() != 0 {
+				t.Fatalf("%d missed, %d unresponsive establishments; want one and none", missed.get(), unresponsive.get())
+			}
+			if got, held := log.since(mark), len(peer.Sessions()) > 0; got[len(got)-1] != client.WaitingForDeviceDiscovery || held == lost ||
+				lost && !slices.Equal(got, []client.ConnectionState{client.Reconnecting, client.WaitingForDeviceDiscovery}) {
+				t.Errorf("transitions %v with a session: %v; want WaitingForDeviceDiscovery last, after Reconnecting when the session was lost", got, held)
+			}
+			if !lost {
+				return
+			}
+			// The session the Check-In of the peer leads to ends it
+			// (#onSessionEstablished, NetworkClient.ts:414-417).
+			p.silence(false)
+			p.wakeDevice(t)
+			p.eventually(t, "Connected", func() bool { return p.state() == client.Connected })
 		})
-		p.settle(t)
-		if p.state() != client.Reconnecting || missed.get() != 0 {
-			t.Fatalf("state %v with %d missed after the subscription was lost, want Reconnecting and none", p.state(), missed.get())
-		}
-		p.advance(t, silentPastWindow)
-		if missed.get() != 1 || unresponsive.get() != 0 {
-			t.Fatalf("%d missed, %d unresponsive establishments; want one and none", missed.get(), unresponsive.get())
-		}
-		if got := log.since(mark); !slices.Equal(got, []client.ConnectionState{client.Reconnecting, client.WaitingForDeviceDiscovery}) {
-			t.Errorf("transitions %v, want Reconnecting, WaitingForDeviceDiscovery", got)
-		}
-		// The session the Check-In of the peer leads to ends it
-		// (#onSessionEstablished, NetworkClient.ts:414-417).
-		p.silence(false)
-		p.wakeDevice(t)
-		p.eventually(t, "Connected", func() bool { return p.state() == client.Connected })
-	})
+	}
 }
