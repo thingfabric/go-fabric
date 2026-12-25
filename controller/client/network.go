@@ -647,11 +647,14 @@ func (n *Node) SubscriptionActive() bool {
 }
 
 // observePeer binds the peer's signals (NetworkClient.ts:85-88 at
-// effbe2151): an unresponsive establishment sets the likely-offline latch
+// effbe2151): an unresponsive establishment and a missed Check-In of a
+// registered ICD (:100-107) set the likely-offline latch
 // (:404-407), a new session clears it (:414-417), a deleted session and a
 // change of the peer's operational service recompute the connection state —
 // the service's addresses decide whether the peer has any address to try
-// (:87-88, :390-392).
+// (:87-88, :390-392). A node has its ICD client before it starts, so the missed
+// Check-In is bound for each; matter.js binds it when the node starts with the
+// support installed (:101-106).
 func (n *Node) observePeer() func() {
 	p := n.peer()
 	if p == nil {
@@ -679,10 +682,24 @@ func (n *Node) observePeer() func() {
 		n.mu.Unlock()
 		n.recompute()
 	})
+	stopMissed := func() {}
+	if n.icd != nil {
+		stopMissed = n.icd.OnCheckInMissed(func(context.Context) {
+			n.mu.Lock()
+			n.likelyOffline = true
+			n.mu.Unlock()
+			// On its own goroutine: the Check-In can be found missed while the
+			// ICD client commits a registration (ICDClient.feed), and a
+			// ConnectionStateChanged hook that calls the client would wait for
+			// that commit.
+			go n.recompute()
+		})
+	}
 	return func() {
 		stopAdded()
 		stopDeleted()
 		stopUnresponsive()
+		stopMissed()
 		cancel()
 	}
 }

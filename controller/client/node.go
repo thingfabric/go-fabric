@@ -113,7 +113,8 @@ type Node struct {
 	// status, each added under mu with the change it tells: they are told
 	// in the order the status changed, whichever goroutine changed it.
 	statuses outbox.Queue
-	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151.
+	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151, set
+	// by an unresponsive establishment and by a missed Check-In.
 	likelyOffline bool
 	seeded        bool
 	// labelReconciled is NetworkClient's fabricLabelReconciled latch

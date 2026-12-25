@@ -15,8 +15,8 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | status | files |
 | --- | ---: |
-| ported | 192 |
-| partial | 156 |
+| ported | 193 |
+| partial | 155 |
 | planned | 2 |
 | excluded | 302 |
 | total | 652 |
@@ -66,7 +66,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 | [node/test/behavior/system/dcl](#nodetestbehaviorsystemdcl) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behavior/system/events](#nodetestbehaviorsystemevents) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behavior/system/icd](#nodetestbehaviorsystemicd) | 5 | 4 | 1 | 0 | 0 |
-| [node/test/behavior/system/network](#nodetestbehaviorsystemnetwork) | 2 | 1 | 1 | 0 | 0 |
+| [node/test/behavior/system/network](#nodetestbehaviorsystemnetwork) | 2 | 2 | 0 | 0 | 0 |
 | [node/test/behavior/system/remote](#nodetestbehaviorsystemremote) | 3 | 0 | 0 | 0 | 3 |
 | [node/test/behavior/system/sessions](#nodetestbehaviorsystemsessions) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behavior/system/subscriptions](#nodetestbehaviorsystemsubscriptions) | 1 | 0 | 1 | 0 | 0 |
@@ -577,7 +577,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | file | lines | status | Go tests or class | note |
 | --- | ---: | --- | --- | --- |
-| ConnectionStateTest.ts | 281 | partial | `controller/client:TestConnectionStateParityMatterJS`<br>`controller/client:TestConnectionStateWithoutAddressParity` | Ten cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). Missing, controller-side: the IcdClient's checkInMissed (ClientNode's ICD client); Register candidate. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity). Missing: “transitions to WaitingForDeviceDiscovery when a registered ICD misses its check-in”. |
+| ConnectionStateTest.ts | 281 | ported | `controller/client:TestConnectionStateParityMatterJS`<br>`controller/client:TestConnectionStateWithoutAddressParity` | Eleven cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). The missed Check-In is one of a registered LIT device that went silent, on the site's clock. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity). |
 | FabricLabelReconciliationTest.ts | 52 | ported | `controller/client:TestFabricLabelReconciliationParityMatterJS` | Both cases run on the registry's client.Node of a commissioned fabrictest device: the once-per-start reconciliation (Registry.reconcileLabel on the first SubscriptionAlive) re-run by a new start of the node, the controller's label the commissioner fabric's Label (set between a controller restart and the start, as it has no setter), the device's the label its store holds (controller/client/fabric_label_reconciliation_parity_matterjs_test.go). |
 
 ## node/test/behavior/system/remote

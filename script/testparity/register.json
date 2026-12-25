@@ -3435,15 +3435,12 @@
     },
     {
       "path": "packages/node/test/behavior/system/network/ConnectionStateTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/client:TestConnectionStateParityMatterJS",
         "controller/client:TestConnectionStateWithoutAddressParity"
       ],
-      "missing": [
-        "transitions to WaitingForDeviceDiscovery when a registered ICD misses its check-in"
-      ],
-      "reason": "Ten cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). Missing, controller-side: the IcdClient's checkInMissed (ClientNode's ICD client); Register candidate. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity).",
+      "reason": "Eleven cases run on the registry's client.Node of a commissioned fabrictest device: Node.ConnectionState and the ConnectionStateChanged hook every node of the registry gets; the establishment-unresponsive signal fires as in the field, the stopped device leaving the sustained subscription's CASE re-establishment unanswered (the Go peer's signal is not emitted from outside), the session loss is Peer.Disconnect with a cause (controller/client/connection_state_parity_matterjs_test.go). The missed Check-In is one of a registered LIT device that went silent, on the site's clock. Pin lift (#433): a peer with no session, no operational address and no service address reports WaitingForDeviceDiscovery and returns to Reconnecting once DNS-SD finds an address (NetworkClient.ts:390-392, :541-546 at db021da0), on the registry harness with a node stored without an address (controller/client:TestConnectionStateWithoutAddressParity).",
       "snapshotSha": "83f5ea26601b2afee3b43f36a446375aae88d6b2"
     },
     {
