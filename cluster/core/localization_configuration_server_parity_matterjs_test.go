@@ -34,9 +34,10 @@ import (
 // subject. The refused write (:67-75) is
 // TestParityMatterJS_LocalizationConfiguration's. Left: the replacement
 // of a configured or stored locale the
-// list lacks (:101-110, :152-169, :171-186) and the warning that goes
-// with it (:112-118) — the module refuses a configured contradictory
-// locale (BD-Matter-Localization-ConfiguredStartValueRefused); the
+// list lacks (:101-110, :152-169, :171-186) and the case that a first
+// start warns of no such replacement (:112-118) — the module refuses a
+// configured contradictory locale
+// (BD-Matter-Localization-ConfiguredStartValueRefused); the
 // detected locale overridden by a getter (:188-200), a TypeScript class
 // mechanism.
 func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {

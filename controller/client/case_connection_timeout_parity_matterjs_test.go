@@ -6,7 +6,7 @@
 // connection after AddNOC — commissioning fails when it expires and the
 // peer is deleted, and a non-finite budget is refused.
 //
-// matter.js drops the device's Sigma1 at its router; the port drops it on
+// matter.js drops the Sigma1 to the device at its router; the port drops it on
 // fabrictest's network (an unsecured secure-channel message with opcode
 // Sigma1 to the device). matter.js's PeerUnreachableError is
 // *peer.UnreachableError, its ImplementationError the commissioner's

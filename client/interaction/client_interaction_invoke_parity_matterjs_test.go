@@ -13,6 +13,12 @@ package interaction_test
 // their own exchange, unbatched; the batcher's cases are
 // invoke_batcher_parity_matterjs_test.go's. The context stands for both the
 // request's and the session's abort signal.
+//
+// Not ported: "does not synthesize NO_COMMAND_RESPONSE for an unanswered
+// wildcard command (no concrete path)", "passes a stray CommandStatusIB up
+// to the caller (spec submits all status entries)", "sends DelayReportData
+// in its own message" and "refuses a request with DelayReportData before
+// anything is sent" (ClientInteractionInvokeTest.ts:151, :186, :823, :835).
 
 import (
 	"context"

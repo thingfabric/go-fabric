@@ -8,6 +8,9 @@ package mdns
 // MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3163), and the
 // "Close" case of a truncated query (MdnsServerTest.ts:3214-3235), ported by
 // meaning on the goodbye fixture (see mdns_server_goodbye_parity_matterjs_test.go).
+// Two deferral cases of that range have no port: "varies the delay between
+// the packets of one answer" (MdnsServerTest.ts:2762) and "sends a deferred
+// additional record alone in the answer section" (MdnsServerTest.ts:2987).
 
 import (
 	"context"
@@ -655,7 +658,7 @@ func TestMdnsServerCloseWithdrawQuiet(t *testing.T) {
 
 // "keeps no registration whose generator throws" (MdnsServerTest.ts:3650-3666): the
 // responder builds records from a Service, so the counterpart of a failing
-// generator is a Service Publish refuses (Validate, responder.go:292-294):
+// generator is a Service Publish refuses (Validate, responder.go:294-296):
 // nothing is kept and the next broadcast logs nothing above debug.
 func TestMdnsServerRefusedPublishKeepsNothing(t *testing.T) {
 	t.Parallel()

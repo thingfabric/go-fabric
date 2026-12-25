@@ -235,10 +235,10 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 	}
 }
 
-// TestNativeSourceCommands drives every command through the server and
-// checks the one ramp each becomes. Mirrors matter.js
-// LevelControlServer.ts moveToLevelLogic :389-406, moveLogic :456-473,
-// stepLogic :544-559 and stopLogic :585-599 at effbe2151.
+// TestNativeSourceCommands drives the plain commands and StopWithOnOff
+// through the server and checks the ramp or stop each becomes. Mirrors
+// matter.js LevelControlServer.ts moveToLevelLogic :389-406, moveLogic
+// :456-473, stepLogic :544-559 and stopLogic :585-599 at effbe2151.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -315,8 +315,8 @@ func TestNativeSourceCommands(t *testing.T) {
 // TestNativeSourceExecuteIfOff holds the gate to matter.js
 // LevelControlServer.ts:861-863 #optionsAllowExecution at effbe2151: while the device
 // is off, a plain command runs only with ExecuteIfOff in effect (from the
-// attribute or the command's override); the "with On/Off" commands and
-// StopWithOnOff (:571-580) are not gated.
+// attribute or the command's override); StopWithOnOff (:571-580) is not
+// gated.
 func TestNativeSourceExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

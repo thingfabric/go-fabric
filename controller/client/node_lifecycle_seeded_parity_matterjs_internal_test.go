@@ -12,6 +12,8 @@
 // Node.apply. matter.js installs BasicInformation on the unread peer by
 // hand; the port reports its cluster with the root's Descriptor. The
 // commissioned-pair cases are in node_lifecycle_seeded_parity_matterjs_test.go.
+// The two cases of a node built by hand (:372-399) and the one of the
+// lifecycle classes (:627-636) are not ported.
 //
 // Where matter.js also reads an unreported mandatory list as empty
 // (deviceTypeList, partsList), the Go image holds no value; the port

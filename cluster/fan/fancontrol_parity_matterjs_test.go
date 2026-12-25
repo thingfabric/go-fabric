@@ -134,8 +134,9 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_FanControlConstraints holds the numeric constraints
-// of the snapshot against what the server accepts and reports.
+// TestParityMatterJS_FanControlConstraints pins the constraint texts of the
+// snapshot and holds PercentSetting, SpeedSetting and SpeedMax against what
+// the server and its constructor accept.
 func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 	t.Parallel()
 	js := fanSnapshot(t)

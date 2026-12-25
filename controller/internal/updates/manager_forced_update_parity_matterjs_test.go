@@ -365,8 +365,10 @@ func TestManagerForcedUpdateAnnouncesParity(t *testing.T) {
 }
 
 // TestManagerNodeGoneParity: what the manager holds about a node goes with
-// the node, silently, and the queue goes on (#forgetPeer, #dequeueIfGone;
-// SoftwareUpdateManager.ts:312-342, :1342-1353 at effbe2151).
+// the node, without updateDone or updateFailed, and the queue goes on
+// (#forgetPeer, #dequeueIfGone; SoftwareUpdateManager.ts:312-342, :1342-1353
+// at effbe2151). The consent's removal is reported as UpdateConsentChanged,
+// which matter.js does not have.
 func TestManagerNodeGoneParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:6181

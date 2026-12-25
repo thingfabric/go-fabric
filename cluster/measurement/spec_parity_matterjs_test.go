@@ -133,8 +133,9 @@ func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 
 // TestElectricalValuesDecodeThroughTheGeneratedCodecs encodes the
 // Accuracy and CumulativeEnergyImported values the electrical servers
-// report and decodes them with the attribute decoders of matter.js's
-// elements: the wire shape a typed controller reads is the generated one.
+// report and decodes them with the generated decoders (Accuracy with the
+// attribute's, CumulativeEnergyImported with its struct's): the wire shape
+// a typed controller reads is the generated one.
 func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	t.Parallel()
 	f := stubFloatSrc(12.5)

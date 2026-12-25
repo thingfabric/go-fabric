@@ -26,7 +26,7 @@ import (
 var bleWindow = CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001, CommissioningMode: 1}
 
 // newBLEHarness is the connection harness with an in-memory BLE radio as
-// Config.BLE, on clk (nil: the system clock), on the radio for bleWindow.
+// Config.GATT, on clk (nil: the system clock), on the radio for bleWindow.
 func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Peripheral) {
 	t.Helper()
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:01", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
@@ -398,9 +398,10 @@ func TestStartBLENewWindowRestartsSchedule(t *testing.T) {
 	})
 }
 
-// TestWithdrawBLE: the window's end stops only the advertisement
-// (BleAdvertisement.ts:69-71); the service and the central stay, and the
-// next StartBLE advertises again on the same service.
+// TestWithdrawBLE: the window's end stops the advertisement, as matter.js's
+// run ends with stopAdvertising (BleAdvertisement.ts:69-71); the service and
+// a central with a secure session stay, and the next StartBLE advertises
+// again on the same service.
 func TestWithdrawBLE(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

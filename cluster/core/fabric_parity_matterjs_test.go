@@ -82,8 +82,8 @@ func TestFabricSetLabel(t *testing.T) {
 	})
 
 	// FabricTest.ts:140-144 at effbe2151 (matter.js #4995): 11 × "日" is 11 characters
-	// and three times as many bytes in UTF-8. This module counted the label's bytes
-	// already (BD-chip-FabricLabelBytes).
+	// and three times as many bytes in UTF-8. This module counts the label's bytes
+	// (BD-chip-FabricLabelBytes).
 	t.Run("rejects a label of fewer than 32 characters that exceeds 32 bytes", func(t *testing.T) {
 		t.Parallel()
 		got, err := fabricTestSetLabel(t, strings.Repeat("日", 11))

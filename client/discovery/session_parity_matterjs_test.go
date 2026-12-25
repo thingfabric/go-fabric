@@ -11,7 +11,15 @@ package discovery_test
 // scans until the discovery stops (FixedScanner), one that fails on demand
 // (FailingScanner) and a race whose attempts the test supplies
 // (TestDiscovery). The attempts block on channels instead of MockTime; the
-// discovery's timeout and stagger run on a fake clock.
+// discovery's timeout and stagger run on a fake clock. The cases "with a
+// real device" are in cancel_device_parity_matterjs_test.go. Not ported:
+// "rejects with the cancel reason when the node fails to start after the
+// cancel" and "reports settled when first read after the discovery …" of
+// DiscoveryCancelTest.ts, "reports the error of a known node that could not
+// be refreshed" and "reports the error a subclass throws for the found
+// node" of DiscoveryErrorTest.ts, "names every identifier the caller
+// states" and the describe "discovery transport reporting" of
+// DiscoveryTransportsTest.ts.
 
 import (
 	"context"

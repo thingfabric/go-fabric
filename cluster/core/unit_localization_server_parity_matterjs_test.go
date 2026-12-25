@@ -58,8 +58,9 @@ func wantEnum8List[T ~uint8](values ...T) []byte {
 // it has a Go subject. The defaults ("initializes", :52-59) and the refused write
 // (:61-69) are TestParityMatterJS_UnitLocalization's. Left: the
 // replacement of a configured or stored
-// unit the list lacks (:88-100, :153-170) and the warning that goes with
-// it (:102-111) — the module refuses a configured contradictory unit
+// unit the list lacks (:88-100, :153-170) and the case that a first
+// start warns of no such replacement (:102-111) — the module refuses a
+// configured contradictory unit
 // (BD-Matter-Localization-ConfiguredStartValueRefused).
 func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()

@@ -759,9 +759,8 @@ func TestServiceBorderRouters(t *testing.T) {
 
 // TestServiceSnapshotMovesTheGate (go-fabric#676): a node handed out
 // through Snapshot and removed before the debounced rebuild of its
-// addition ran is told as removed at the removal's debounce. A node handed
-// out through Topology does not enter the gate, and the rebuild finds the
-// graph equal to the last one told.
+// addition ran is told as removed at the removal's debounce. Topology, which
+// does not move the gate, is not read here.
 func TestServiceSnapshotMovesTheGate(t *testing.T) {
 	h := newHarness(t, Config{Debounce: 10 * time.Second}, router(1, 1024))
 	h.fake.Advance(10 * time.Second) // nothing pending: the harness emits nothing yet

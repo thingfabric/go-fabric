@@ -30,8 +30,9 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 
 // TestCommandsTakeTheGeneratedRequests pins that an in-process caller may
 // hand over the generated request structs of all eight commands, and the
-// host receives the plain request struct with a null carried over. (The
-// bridge fills in the fields a payload omits before the server sees them,
+// host's port method receives them with a null carried over; the fake host
+// records each as the plain request (levelcontrol.PlainOf). (The bridge fills
+// in the fields a payload omits before the server sees them,
 // notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders.)
 func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	t.Parallel()

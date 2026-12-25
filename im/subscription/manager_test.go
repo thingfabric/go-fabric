@@ -112,7 +112,8 @@ func TestNewManager_ZeroConfig_AppliesDefaults(t *testing.T) {
 
 func TestNewManager_NilLogger_NilReporter(t *testing.T) {
 	t.Parallel()
-	// Both nil: must not panic on construction or basic operations.
+	// No logger, and newManager's sender discards the reports: construction
+	// and Subscribe must not panic.
 	m := newManager(subscription.Config{}, nil)
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
@@ -273,9 +274,12 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // TestSubscribe_EvictAtQuotaEndsTheFabricsOldest: a subscription admitted
 // with EvictAtQuota at its fabric's quota ends the fabric's oldest
 // subscription, terminated, whichever peer holds it, and leaves every other
-// fabric's alone — connectedhomeip's eviction from the requesting fabric
-// (src/app/InteractionModelEngine.cpp:1358-1367, the oldest :1240-1247 at
-// 043d5633).
+// fabric's alone. connectedhomeip evicts from the requesting fabric too
+// (evictAndUpdateResourceUsage, src/app/InteractionModelEngine.cpp:1358-1367
+// at 043d5633), there a subscription over the fabric's share of paths
+// first and the oldest among those of equal usage
+// (GetTransactionStartGeneration, src/app/InteractionModelEngine.cpp:1232-1247
+// at 043d5633).
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
@@ -788,7 +792,7 @@ func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now()
 
-	// Drain initial keep-alive.
+	// Nothing is due at t0; drain the channel in any case.
 	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
@@ -861,7 +865,8 @@ func TestTick_NilReporter_NoPanic(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	// Should not panic even though there is no reporter and MaxInterval elapsed.
+	// Must not panic when MaxInterval elapsed and the sender discards the
+	// report.
 	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(10*time.Second))
 }
 
@@ -1396,8 +1401,8 @@ func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 // TestCloseFabricExcept_PreservesExceptSession verifies that
 // CloseFabricExcept closes every subscription on the target fabric whose
 // SessionID != exceptSessionID while leaving the excepted subscription
-// alive. The per-fabric counter must reflect the surviving subscription
-// (count==1), not 0. This mirrors the UpdateNOC invariant: the invoking
+// alive. The fabric can subscribe again afterwards. This mirrors the
+// UpdateNOC invariant: the invoking
 // session's subscriptions must stay alive so the NOCResponse reaches the
 // wire before the commissioner re-CASEs.
 func TestCloseFabricExcept_PreservesExceptSession(t *testing.T) {
@@ -1465,8 +1470,7 @@ func TestCloseFabricExcept_PreservesExceptSession(t *testing.T) {
 	}
 
 	// Fabric-1 still has one surviving subscription — a fresh subscribe under
-	// the same fabric must succeed (quota allows it), proving the per-fabric
-	// counter was decremented for the closed sub only.
+	// the same fabric must succeed (quota allows it).
 	argsNew := defaultArgs()
 	argsNew.FabricIndex = 1
 	argsNew.SessionID = 20
@@ -1630,7 +1634,7 @@ func TestStart_SlowReportDoesNotStallOthers(t *testing.T) {
 // TestOnAttributeChanged_ChangesOmittedNeverReports: a change to an
 // attribute with matter.js's "C" (changesOmitted) quality — GroupKeyMap here
 // — reaches no subscriber, while a change to an ordinary attribute of the
-// same cluster does (TC-ACE-1.6 step 33).
+// same cluster does (connectedhomeip's TC-ACE-1.6 step 33).
 func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
@@ -1666,8 +1670,9 @@ func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 // TestZeroFloorReportsAChangeRightAfterAReport pins the report timing of a
 // subscription that requests MinIntervalFloor 0: a change made right after
 // its previous report is reported on the next tick, not a second later.
-// matter.js holds a report only until lastUpdateTime + the requested
-// minIntervalFloor (`earliest`, ServerSubscription.ts:470 at effbe2151).
+// matter.js holds a report until lastUpdateTime + the requested
+// minIntervalFloor, or until a running deferral ends if that is later
+// (`earliest`, ServerSubscription.ts:470 at effbe2151).
 func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -1686,7 +1691,7 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	start := time.Now()
 	m.OnAttributeChanged(p)
 	subscriptionseam.Of(m).Tick(context.Background(), start.Add(250*time.Millisecond)) // the previous report
-	m.OnAttributeChanged(p)                                                            // a change 150 ms later
+	m.OnAttributeChanged(p)                                                            // a change after it
 	subscriptionseam.Of(m).Tick(context.Background(), start.Add(500*time.Millisecond)) // the next tick
 	mu.Lock()
 	defer mu.Unlock()

@@ -5,14 +5,16 @@ package im
 
 // A port of matter.js packages/protocol/test/events/NonvolatileEventStoreTest.ts
 // at effbe2151: an event store that persists its events. The Go EventLog
-// persists only its numbering (the ceiling), so the cases about persisted
-// events stay missing; a case whose assertion is the numbering runs on
-// the log as VolatileEventStoreTest's port does (esStart).
+// persists only its numbering (the ceiling). One case runs here, on the
+// log as VolatileEventStoreTest's port does (esStart);
+// script/testparity/register.json names the tests that hold the others
+// about the numbering and the cases that stay missing.
 
 import "testing"
 
-// TestNonvolatileEventStoreClear ports the numbering case of the "clear"
-// group (NonvolatileEventStoreTest.ts:133-143).
+// TestNonvolatileEventStoreClear ports "continues numbering across a
+// restart after events were persisted again" of the "clear" group
+// (NonvolatileEventStoreTest.ts:133-143).
 func TestNonvolatileEventStoreClear(t *testing.T) {
 	t.Parallel()
 	t.Run("continues numbering across a restart after events were persisted again", func(t *testing.T) {

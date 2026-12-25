@@ -185,10 +185,11 @@ func TestHueTransitionsDownwardsWithQuietReports(t *testing.T) {
 	})
 }
 
-// TestRemainingTimeOnStops ports matter.js ColorControlServerTest
+// TestRemainingTimeOnStops ports cases of matter.js ColorControlServerTest
 // "ColorControl stop": StopMoveStep and MoveColor with both rates 0 report
 // RemainingTime 0 once, however many transitions they end; a command that
-// switches the mode reports only the new remaining time.
+// switches the mode reports only the new remaining time. The row of the
+// immediate move is this module's own.
 func TestRemainingTimeOnStops(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -305,10 +306,9 @@ func TestRemainingTimeOfAHueTransition(t *testing.T) {
 
 // TestXYCommands: MoveToColor, MoveColor and StepColor as matter.js runs
 // them on the engine — MoveToColor reads part-way and ends at its target,
-// MoveColor moves at its rates to the bound in their direction, StepColor
-// steps from the current x / y, both step sizes 0 are INVALID_COMMAND
-// before the ExecuteIfOff gate; every value reaches the ColorWriter in the
-// XY mode.
+// which reaches the ColorWriter in the XY mode, MoveColor moves at its rates
+// to the bound in their direction, StepColor steps from the current x / y,
+// both step sizes 0 are INVALID_COMMAND.
 func TestXYCommands(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, ccdef.FeatureXy|ccdef.FeatureColorTemperature, true)
@@ -359,7 +359,8 @@ func TestXYCommands(t *testing.T) {
 }
 
 // TestHueAndSaturationCommands: the hue and saturation commands at once
-// (transitions not managed), with the hue's direction and wrap rules.
+// (transitions not managed), with the hue's wrap on a step, and the statuses
+// of fields out of range.
 func TestHueAndSaturationCommands(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
@@ -457,8 +458,8 @@ func TestEnhancedHueCommands(t *testing.T) {
 }
 
 // TestColorLoopSet: activating keeps the current enhanced hue and starts
-// from the start hue or the current one; a changed time restarts a running
-// loop; deactivating restores the kept hue.
+// from the start hue; a changed time leaves the loop active; deactivating
+// restores the kept hue.
 func TestColorLoopSet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, true)
@@ -527,7 +528,7 @@ func TestColorLoopTimeZeroTurnsOnceASecond(t *testing.T) {
 
 // TestColorModeSwitchConverts: a command of another mode converts the
 // current colour into the new mode's attributes by matter.js's conversions
-// (switchColorMode), and stops what moved in the old mode.
+// (switchColorMode), without a write of its own.
 func TestColorModeSwitchConverts(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
@@ -582,7 +583,7 @@ func TestColorModeSwitchConverts(t *testing.T) {
 }
 
 // TestColorWriterRefusal: a ColorWriter error fails the command and keeps
-// every attribute, the colour mode included.
+// CurrentX and the colour mode.
 func TestColorWriterRefusal(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
@@ -600,9 +601,9 @@ func TestColorWriterRefusal(t *testing.T) {
 	}
 }
 
-// TestNewCommandsExecuteIfOff: every command of the new features runs the
-// ExecuteIfOff gate: off without the option it changes nothing; the
-// override runs it.
+// TestNewCommandsExecuteIfOff: the "move to" commands of hue, saturation and
+// x/y, StepColor and ColorLoopSet run the ExecuteIfOff gate: off without the
+// option they change nothing; the override runs MoveToColor.
 func TestNewCommandsExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	o := &onOff{}
@@ -718,12 +719,13 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 }
 
 // TestRemainingTimeReportsAtCommandTime is steps 36-39 of
-// connectedhomeip's TC-CC-2.2 on the server: MoveToColorTemperature over 10 s, 5 s later another over 15 s.
-// RemainingTime is reported three times — 100 and 150 at the instant of
-// each command, with that value, and 0 at the end — as matter.js
-// Transitions.start / #updateRemainingTime emit it (a command's remaining
-// time of at least a second that differs by more than one from the last
-// reported one). Neither the transition's 100 ms steps nor the colour
+// connectedhomeip's TC-CC-2.2 on the server: MoveToColorTemperature over
+// 10 s, 5 s later another over 15 s. RemainingTime is reported three times —
+// 100 and 150 at the instant of each command, with that value, and 0 at the
+// end — as matter.js Transitions.start / #updateRemainingTime emit it (a
+// command's remaining time of at least a second that differs by more than a
+// second from the last reported one, and after a reported 0 one of more than
+// a second). Neither the transition's 100 ms steps nor the colour
 // temperature's quieter reports move or add a RemainingTime report.
 func TestRemainingTimeReportsAtCommandTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

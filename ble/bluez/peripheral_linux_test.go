@@ -1044,8 +1044,8 @@ func TestPeripheralCentralGoneBeforeItsAcquire(t *testing.T) {
 
 // TestPeripheralFailedUnregisterKeepsTheRegistration: an
 // UnregisterAdvertisement or UnregisterApplication that fails keeps the
-// registration, its objects and the owed unregister; the next Advertise,
-// StopAdvertising or RegisterService retries it before anything else.
+// registration, its objects and the owed unregister; the next Advertise or
+// RegisterService retries it before it registers.
 func TestPeripheralFailedUnregisterKeepsTheRegistration(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	ctx := context.Background()

@@ -70,8 +70,9 @@ func TestAttributeReadResponseWildcardStatusParity(t *testing.T) {
 	}
 
 	// AttributeReadResponseTest.ts:259-285 "reads attributeList global
-	// Attribute full wildcard": a value per cluster, status 0 (endpoint 2
-	// serves the clusters its materialisation adds beside OnOff).
+	// Attribute full wildcard": a value per cluster, status 0. Here no
+	// status, and values of endpoint 2 only, OnOff's among them (it also
+	// serves the clusters its materialisation adds).
 	t.Run("reads attributeList global Attribute full wildcard", func(t *testing.T) {
 		t.Parallel()
 		got := read(t, im.ConcreteAttributePath{Attribute: 0xFFFB, HasAttribute: true})

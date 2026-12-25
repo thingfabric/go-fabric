@@ -347,10 +347,10 @@ func TestImmediate(t *testing.T) {
 	}
 }
 
-// TestBoundsAndNoTarget: a bounded property moves to the bound in the
-// direction of travel when it has no target or its target lies beyond the
-// bound, and a transition already at that bound does not start (matter.js
-// #determineTargetValue and #begin).
+// TestBoundsAndNoTarget: a bounded property moves to the bound when its
+// target lies beyond it, and a transition without a target does not start
+// at the bound in its direction (matter.js #determineTargetValue and
+// #begin).
 func TestBoundsAndNoTarget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 250})
@@ -439,7 +439,7 @@ func TestStopAllLeavesNoTimer(t *testing.T) {
 	})
 }
 
-// TestApplyErrorAborts: a host that refuses a step ends every transition,
+// TestApplyErrorAborts: a host that refuses a step ends the transition,
 // as matter.js aborts on an unhandled error during a step.
 func TestApplyErrorAborts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -570,8 +570,8 @@ func TestConcurrentCommands(t *testing.T) {
 // TestStopFinishAndEdgeCases covers the remaining entry points: Stop ends
 // a transition silently, Finish / FinishAll end it as completed (matter.js
 // Transitions.stop / finish), an unknown current value or a value already
-// at its target starts nothing, and an engine without a RemainingTime
-// report still steps.
+// at its target starts nothing, and an engine without the
+// RemainingTimeChanged and Settled callbacks runs without a panic.
 func TestStopFinishAndEdgeCases(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		props := []transition.Property{{Attribute: attrX, Max: 100}, {Attribute: attrY, Max: 100}, {Attribute: attrHue, Max: 99, Cyclic: true}}
@@ -744,9 +744,10 @@ func TestStartAppliesOneCommandTogether(t *testing.T) {
 // running transition without starting a gradual one — an immediate move,
 // or one already at its target — reports at its conclusion the name's
 // value and then RemainingTime 0 (matter.js Transitions.start,
-// Transitions.ts:150-173, #reportCommandEnd :215-221 at effbe2151; the
-// rule connectedhomeip implements as well, LevelControlCluster.cpp:351,
-// :731-735 at 043d5633).
+// Transitions.ts:150-173, #reportCommandEnd :215-221 at effbe2151).
+// connectedhomeip forces RemainingTime 0 too, but before it sets the new
+// level (StopTransition, LevelControlCluster.cpp:731-735, called at :351
+// ahead of SetCurrentLevel at :388, at 043d5633).
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	for name, next := range map[string]transition.Transition{
 		"immediate":         {Attribute: attrLevel, Target: 50},
@@ -796,8 +797,8 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	})
 }
 
-// TestApplyErrorEndsAsACancel: a step the host refuses ends every
-// transition — Settled for each, RemainingTime 0 reported — so a
+// TestApplyErrorEndsAsACancel: a step the host refuses ends the running
+// transition — Settled called, RemainingTime 0 reported — so a
 // subscriber holds no RemainingTime above 0 for a transition that no
 // longer runs. Ahead of matter.js, whose step error removes the
 // transitions without a report (Transitions.ts:856-868, #remove :447-460

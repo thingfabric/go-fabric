@@ -25,7 +25,7 @@ import (
 // its own: one that names its peer only (sessionFor, OtaTest.ts:2411-2418),
 // or one whose transferredBytes the case sets (OtaTest.ts:2452-2459); the
 // manager's bdxSession seam is that replacement here. The rig queues its
-// entry directly, so each case runs the queue check addUpdateConsent would
+// entry directly, so each BDX case runs the queue check addUpdateConsent would
 // trigger (#triggerQueuedUpdate) itself, which starts the periodic check.
 
 // fakeTransfer is the cases' { peerAddress, transferredBytes, dataLength }.
@@ -298,11 +298,12 @@ func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 }
 
 // TestManagerAppliedUpdateNodeGoneParity ports OtaTest.ts:2361-2372: an
-// applied update whose node goes away as its restart deadline passes —
-// the armer's forced resubscription finds no node, so no subscription
-// after the apply ever reports a version — is kept: neither failed nor
-// dropped (#onSubscribedAfterApply runs only on a resubscription,
-// SoftwareUpdateManager.ts:1098-1118 at effbe2151).
+// applied update whose node goes away as its restart deadline passes, so
+// that no subscription after the apply reports a version, is kept: neither
+// failed nor dropped (#onSubscribedAfterApply runs only on a
+// resubscription, SoftwareUpdateManager.ts:1098-1118 at effbe2151). The rig
+// has no reboot armer and its node stays present: the case here is that
+// nothing is reported while the time passes.
 func TestManagerAppliedUpdateNodeGoneParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

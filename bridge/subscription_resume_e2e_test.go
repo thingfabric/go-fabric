@@ -859,9 +859,9 @@ func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) 
 	})
 }
 
-// TestSubscriptionResumption_UnreachablePeerIsDropped: no initiator, no
-// resolver — or a resolver that never answers — costs the peer its former
-// subscriptions, within the 2 s budget, and nothing else.
+// TestSubscriptionResumption_UnreachablePeerIsDropped: no initiator and no
+// resolver costs the peer its former subscriptions, within the 2 s budget,
+// and nothing else.
 func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		st := newMemSubscriptionStore()

@@ -8,9 +8,9 @@ import "testing"
 // TestConformanceTextParityMatterJS mirrors TEST_DEFINITIONS and
 // TEST_DEFINITIONS2, ConformanceTest.ts:20-87 at effbe2151, each text with
 // testOne's "parses" and "serializes" (testOne, ConformanceTest.ts:89-100):
-// every conformance text matter.js parses, parsed by the module's
-// conformance parser (the one the CHIP data model cross-check reads chip's
-// XML with) and rendered back as matter.js serializes it.
+// every text of the two lists, parsed by the module's conformance parser
+// (the one the CHIP data model cross-check reads the snapshot's device-type
+// requirements with) and rendered back as matter.js serializes it.
 func TestConformanceTextParityMatterJS(t *testing.T) {
 	t.Parallel()
 	same := []string{
@@ -51,7 +51,9 @@ func TestConformanceTextParityMatterJS(t *testing.T) {
 // TestConformanceInvalidParityMatterJS mirrors
 // packages/model/test/aspects/ConformanceTest.ts:106-155 at effbe2151: a
 // text that is not conformance, a range-form choice, mixed choice
-// modifiers and partial optionality are refused.
+// modifiers and partial optionality are refused. matter.js records the
+// error and keeps the "CC" of "[AA] & BB, CC"; the module's parser refuses
+// the whole text.
 func TestConformanceInvalidParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{"%", "O.a2-4", "O.a2+4", "O.a-4", "AB.a2+-", "AB.a2-+", "[AA] & BB", "[AA] | BB", "[AA] & BB, CC"} {

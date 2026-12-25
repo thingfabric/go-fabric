@@ -27,7 +27,9 @@
 // of STANDARD_DEVICE_TYPE_NAMES the module does not commit is a skipped
 // subcase with devicegen's reason; the types the kit does not build as a
 // bridged device (the node's root and Aggregator, BridgedNode,
-// OtaRequestor) are skipped with the fixture table's reason.
+// OtaRequestor) are skipped with the fixture table's reason. Not ported:
+// expectOnlyDeclaredServers (StandardDeviceTypeCorpusTest.ts:417-423), which
+// holds that a type gains no server at runtime.
 package device
 
 import (

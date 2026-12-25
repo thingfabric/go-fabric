@@ -207,7 +207,10 @@ func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 // (SoftwareUpdateManager.ts:1729-1731) and #onSoftwareVersionChanged
 // (:1035-1089), at effbe2151. The suppression is recorded as the
 // admission of a restart query records it (provider.go AdmitQuery); that
-// half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity.
+// half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity. The
+// first row's update still waits for its apply, where a startUp fails
+// nothing either way: the row shows the suppression consumed, not that it
+// kept a failure away.
 func TestManagerSuppressNextStartUpParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

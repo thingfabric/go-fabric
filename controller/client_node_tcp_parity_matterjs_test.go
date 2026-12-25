@@ -395,7 +395,8 @@ func TestLargeMessageReadOverTCP(t *testing.T) {
 	if p.NewestSessionOn(route.TransportTCP) == nil {
 		t.Fatal("no TCP session after a large-message read")
 	}
-	// A plain read keeps to UDP (no TCP preference).
+	// A plain read (no TCP preference) still works beside the TCP session;
+	// which transport carried it is not checked.
 	tp.run(t, func(ctx context.Context) error {
 		var req client.ReadRequest
 		req.Attributes = []client.AttributePath{client.AttributeAt(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)}

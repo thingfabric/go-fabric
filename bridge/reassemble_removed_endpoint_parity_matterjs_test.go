@@ -18,9 +18,9 @@ import (
 )
 
 // TestReassembleRemovingAnEndpointEndsNoSubscription: a Reassemble that
-// removes an endpoint ends no subscription, the paths naming it select
-// nothing from then on, and the subscription's other paths go on being
-// reported. matter.js drops a removed endpoint from the protocol
+// removes an endpoint ends no subscription, and the subscription's other
+// paths go on being reported. matter.js drops a removed endpoint from the
+// protocol
 // collections only (packages/node/src/node/integration/ProtocolService.ts
 // :230-234 at effbe2151, deleteEndpoint, called at :316); a subscription is
 // closed by the peer, its session or its failed updates, never by the

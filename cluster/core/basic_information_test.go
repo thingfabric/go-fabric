@@ -151,8 +151,9 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	b := newValidBasicInfo(t)
 	// Attributes of Matter §11.1.5 the root endpoint always serves: the
 	// mandatory ones, and the optional Reachable (0x11), which this module
-	// serves as the constant true. The optional LocalConfigDisabled (0x10)
-	// is not served.
+	// serves as the constant true. The mandatory ConfigurationVersion (0x18)
+	// is TestBasicInfo_ReadConfigurationVersion's. The optional
+	// LocalConfigDisabled (0x10) is not served.
 	mandatoryIDs := []uint32{
 		0x0000, // DataModelRevision
 		0x0001, // VendorName
@@ -180,8 +181,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		}
 		_ = v
 	}
-	// LocalConfigDisabled must NOT be advertised when unset (matter.js
-	// parity); ConfigurationVersion is mandatory from revision 6.
+	// The optional LocalConfigDisabled is not served.
 	for _, id := range []uint32{0x0010} {
 		if _, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); ok {
 			t.Errorf("MatterRead(0x%04X) returned true; should be unimplemented", id)
@@ -192,8 +192,9 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	t.Parallel()
 	// Contract: optional attributes return (nil, false) when the
-	// Config field is empty/zero — SerialNumber included (no value is
-	// derived) — except ProductLabel, which defaults to the ProductName as matter.js's
+	// Config field is empty/zero — SerialNumber is
+	// TestBasicInfo_SerialNumberFallback's — except ProductLabel, which
+	// defaults to the ProductName as matter.js's
 	// (TestParityMatterJS_BasicInfoServer_InitializeDefaults).
 	optionalIDs := []uint32{
 		0x000B, // ManufacturingDate
@@ -375,8 +376,8 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	if specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
 		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
-	// errBasicInfoUnknown is unexported; verify the error chain contains a non-nil wrapped err.
-	// We can only check that errors.Is doesn't panic and that err is non-nil (already checked).
+	// The wrapped sentinel is TestBasicInfo_WriteReadOnlyAttrSentinelViaIs's;
+	// here the error only has to format.
 	_ = fmt.Sprintf("%v", err) // ensure Stringer doesn't panic
 }
 
@@ -673,7 +674,8 @@ func TestBasicInfo_EmitLeave_NoOpWhenEmitterNil(t *testing.T) {
 }
 
 // TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum pins the
-// constraint "3 to 10000" with default 3 on both fields of
+// minimum and default 3 of the constraint "3 to 10000" on the fields
+// CaseSessionsPerFabric and SubscriptionsPerFabric of
 // CapabilityMinimaStruct (Matter §11.1.4.4).
 //
 // Mirrors matter.js HEAD packages/model/src/standard/elements/
@@ -1165,7 +1167,7 @@ func TestSoftwareVersionFromString(t *testing.T) {
 		{"1.1000.0", 1_999_000}, // component clamp at 999
 		{"dev", 1},
 		{"", 1},
-		{"0.0.0", 1}, // floor: never advertise matter.js's dev default 0
+		{"0.0.0", 1}, // floor: no version string derives 0
 		{" 0.32.1 ", 32_001},
 	}
 	for _, tc := range cases {
@@ -1304,11 +1306,10 @@ func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 }
 
 // TestBasicInfo_PinnedUniqueIDIsAuthoritative pins that a caller which
-// persists the UniqueID keeps it across a change of every derivation
-// input. Without the pin the attribute is only as stable as the config
-// that feeds it: renaming the bridge in the config file (or migrating the
-// derivation) hands controllers a node whose UniqueID moved, which
-// invalidates their cached accessory identity.
+// persists the UniqueID keeps it when the NodeLabel, one of the derivation
+// inputs, changes. Without the pin the attribute is only as stable as the
+// config that feeds it: renaming the bridge in the config file (or
+// migrating the derivation) hands controllers a node whose UniqueID moved.
 func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1331,7 +1332,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 		t.Errorf("UniqueID = %v, want the persisted %q — the attribute is quality F and must not follow the label", got, persisted)
 	}
 	if got, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
-		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID", got)
+		t.Errorf("SerialNumber = %v, want none: it is not derived from UniqueID", got)
 	}
 }
 
@@ -1366,7 +1367,8 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) 
 // TestCapabilityMinimaRev6Defaults pins the four CapabilityMinima fields
 // conformance "Rev >= v6" makes mandatory at the revision this server
 // advertises, defaulted to matter.js's 20 (BasicInformationServer.ts:27-30)
-// unless the host sets them. connectedhomeip's TC-IDM-2.3 reads them.
+// unless the host sets them. connectedhomeip's TC-IDM-2.3 uses
+// two of them, ReadPathsSupported and SubscribePathsSupported.
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(core.BasicInformationConfig{
@@ -1395,8 +1397,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 // BasicInformation does not serve the optional LocalConfigDisabled (matter.js's
 // bridge sample leaves it off the root, basic-information.element.ts:79 at
 // effbe2151, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
-// dispatcher answers it for an unlisted attribute. The arm that accepted
-// and discarded the value was unreachable.
+// dispatcher answers it for an unlisted attribute.
 func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(validBasicInfoConfig())

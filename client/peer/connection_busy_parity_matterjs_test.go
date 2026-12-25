@@ -40,7 +40,7 @@ const busyJitter = 2 * time.Second
 // addrThird is the busy rig's third address of the node host.
 const addrThird = "[fd00::3]:5540"
 
-// busyRig is the rig of PeerConnectionBusyTest.ts's fixture (:91-198): the
+// busyRig is the rig of PeerConnectionBusyTest.ts's fixture (:97-198): the
 // node host's addresses fd00::1 — the proven operational address — and
 // fd00::2 (or ips), attempts staggered by 1 s.
 func busyRig(t *testing.T, ips []string, edits ...func(*Context)) (*rig507, *Peer) {

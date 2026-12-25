@@ -529,7 +529,8 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 }
 
 // TestChipAvStreamReadWrite holds the chip cases that read a value, write
-// others and read them back, each write succeeding.
+// others and read them back; the viewport, volume level and rotation cases
+// also write values that are refused with CONSTRAINT_ERROR.
 func TestChipAvStreamReadWrite(t *testing.T) {
 	cases := []struct {
 		name    string // chip TEST_F

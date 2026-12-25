@@ -119,7 +119,7 @@ func TestNewServerRefusesIncompleteComposition(t *testing.T) {
 // subscription is acknowledged and handed to Updated, a report for no or an
 // unknown subscription is answered InvalidSubscription by it — and a
 // SubscribeRequest or a StatusResponse is answered InvalidAction as without
-// a server. The SubscribeRequest case is a role's without a Subscribe hook,
+// a server. The SubscribeRequest case is a role's without a Serve hook,
 // the controller's, and a named divergence (by_design.md
 // BD-Matter-Controller-NoIMServer): matter.js's InteractionServer serves it.
 func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
@@ -346,9 +346,9 @@ func TestServeReadChunkRefused(t *testing.T) {
 // TestServeRefusals: an undecodable request is answered FAILURE, or the
 // status its decode error carries, and nothing when it is a Write or an
 // Invoke that asks to suppress its response — as the bridge answers it; a
-// read path with a wildcard cluster is InvalidAction; without a Subscribe
-// hook a SubscribeRequest stays with the report-only handler; a nil
-// Dispatcher uninstalls the server.
+// read path with a wildcard cluster is InvalidAction; without a Serve
+// hook a SubscribeRequest stays with the report-only handler; the
+// registry's own handler, registered again, takes the server's place.
 func TestServeRefusals(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -685,8 +685,9 @@ func TestServeInvokeLargeResponse(t *testing.T) {
 
 // TestServeTimed: a TimedRequest is answered Success and the write or
 // invoke it announces runs timed; another message after it is
-// InvalidAction, a request that is not marked timed TimedRequestMismatch; a
-// window that closes without a request ends the exchange.
+// InvalidAction, a request that is not marked timed TimedRequestMismatch;
+// after a window that closed without a request the server still answers a
+// read on another exchange.
 func TestServeTimed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

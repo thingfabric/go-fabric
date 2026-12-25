@@ -24,7 +24,8 @@ import (
 
 // device is a host whose lamp cannot ramp: it applies every level at once
 // and notifies, and it owns the On/Off state the engine couples to. Turning
-// it on applies OnLevel, as an On/Off cluster's switch-on does.
+// it on applies OnLevel, as matter.js's LevelControl does on a switch-on
+// (handleOnOffChange).
 type device struct {
 	mu       sync.Mutex
 	level    uint8
@@ -404,11 +405,11 @@ func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 	})
 }
 
-// TestMoveAndStop is TC-LVL-4.1 / TC-LVL-6.1 (Test_TC_LVL_4_1.yaml,
-// Test_TC_LVL_6_1.yaml): Move up at 5/s from 50 reads ~100 after 10 s; a
-// Stop after 5 s leaves it at 64-86 and RemainingTime at 0; Rate 0 is
-// INVALID_COMMAND and moves nothing (matter.js #assertRateValue); a null
-// Rate with no DefaultMoveRate moves at once.
+// TestMoveAndStop takes from TC-LVL-4.1 (Test_TC_LVL_4_1.yaml) the Move up at
+// 5/s from 50 and from TC-LVL-6.1 (Test_TC_LVL_6_1.yaml) the Stop after 5 s,
+// which leaves the level at 64-86; RemainingTime is then 0, which the case
+// does not read; Rate 0 is INVALID_COMMAND and moves nothing (matter.js
+// #assertRateValue); a null Rate with no DefaultMoveRate moves at once.
 func TestMoveAndStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, true)
@@ -536,7 +537,7 @@ func TestQuieterReportsOfATransition(t *testing.T) {
 // packages/node/test/behaviors/level-control/OnOffCouplingTest.ts: a
 // "with On/Off" move down that reaches the minimum, or a step down that
 // overshoots it, switches the device off; a move down while off stays
-// off; a move up while off switches on at once. LevelControlServerTest.ts
+// off; a move up while off switches on. LevelControlServerTest.ts
 // "transitions to off with correct events": a 4 s MoveToLevelWithOnOff
 // to the minimum turns off only once the level is there.
 func TestOnOffCoupling(t *testing.T) {
@@ -659,13 +660,15 @@ func TestExecuteIfOff(t *testing.T) {
 	})
 }
 
-// TestColorTemperatureCoupling ports matter.js
+// TestColorTemperatureCoupling ports cases of matter.js
 // packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts
 // against this module's ColorControl server (physical range 153-370, whose
 // CoupleColorTempToLevelMinMireds is the physical minimum): the minimum
 // level maps to 370 mireds, 128 to 370 - floor((370-153) * 128 / 254) =
-// 261; without the option nothing couples; every step of a managed
-// transition couples.
+// 261; without the option nothing couples; a managed transition couples while
+// it runs and at its end. The cases of the reports, of several commands in
+// one transaction and of a transaction that holds the colour temperature are
+// not ported here.
 func TestColorTemperatureCoupling(t *testing.T) {
 	newCT := func() *light.ColorControlServer {
 		return mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 300}))

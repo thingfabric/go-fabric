@@ -191,11 +191,15 @@ func unreadableSuppressResponse() []byte {
 	return body
 }
 
-// TestSuppressResponseErrorPathsParityMatterJS ports the remaining cases of
+// TestSuppressResponseErrorPathsParityMatterJS ports further cases of
 // matter.js packages/node/test/endpoint/server/SuppressResponseTest.ts at
-// effbe2151 that need more than one datagram's worth of setup: a seeded
-// timed window, a chunked write, and the requests whose SuppressResponse
-// cannot be read.
+// effbe2151: an expired timed window, a chunked write, a write without
+// SuppressResponse, and the requests whose SuppressResponse cannot be read;
+// each subtest names its case. Among the cases not ported are those on the
+// status log line: "logs a suppressed status with the suppressed mark",
+// "logs a sent status with the outbound mark" and "logs a suppressed
+// failure of an unexpected error" (SuppressResponseTest.ts:345-382), and
+// the absent log line of SuppressResponseTest.ts:384-397.
 func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}

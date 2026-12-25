@@ -275,9 +275,13 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 // "startup reconciliation" (:84-169) over ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints): New repairs a configuration that violates
 // the setpoint rules, preferring the heating side, and refuses one it
-// cannot repair. The server's user limits start at the absolute ones and
-// the deadband is the default 2.0 °C, so the cases that set user limits or
-// another deadband are run on the absolute limits instead.
+// cannot repair. The configuration here sets no user limits, which then start
+// at the absolute ones, and keeps the default deadband of 2.0 °C: the cases
+// that set user limits or another deadband are run on the absolute limits
+// instead. "clears the active preset when it adjusts a setpoint" (:152-168)
+// is not here but in thermostat_behavior_parity_matterjs_test.go. The
+// unordered absolute limits are from "startup limit validation" (:191-200);
+// the heating-only case is this module's.
 func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, s *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {

@@ -39,7 +39,7 @@ import (
 // SetDefaultSubscription; its interceptSubscribe the node's
 // client.InterceptSubscribe seam; its ClientNodeStore record the settings
 // key client.SettingCacheFabricFiltered; a nodeLabel change on the device
-// is an OnOff change of the light.
+// is an OnOff change of the light or a write of NodeLabel by the controller.
 
 // recordingStore wraps the controller's store: it can refuse the record of
 // the cache's fabric filter (refusingRecord, ClientSubscribeTest.ts:633-658)

@@ -284,7 +284,8 @@ func TestWorkflowGateVerdict(t *testing.T) {
 // the events it distinguishes: `long` runs on the nightly run, a dispatch
 // and a release pull request that changes code, never on a release pull
 // request that changes documentation only (long-on-base reads it on the
-// base commit); both commissioning groups run on every pull request.
+// base commit); commissioning-cadmin runs on every event, app-lights-cc on
+// every event but an unlabelled pull request.
 func TestWorkflowGroupsSelection(t *testing.T) {
 	script := runBlockAfter(t, chiptoolWorkflow(t), "- id: groups")
 	for _, tc := range []struct {
@@ -321,11 +322,12 @@ func TestWorkflowGroupsSelection(t *testing.T) {
 
 // TestWorkflowLongOnBaseVerdict runs the long-on-base job's step with a
 // stand-in gh that applies the step's own --jq filters (with jq) to
-// sample API answers: green only when one nightly or dispatched run on the
-// base commit passed every job the pull request takes from there —
-// `certification families (long)` for a documentation-only release pull
-// request, every chip-tool leg, Go-TH group and family group of the
-// release matrix for one in release shape (issue 632). A dispatched run
+// sample API answers. The verdict is `passed` only when nightly or
+// dispatched runs on the base commit passed the jobs the pull request takes
+// from there: `certification families (long)`, judged on its own, and in
+// release shape (issue 632) also every chip-tool leg, Go-TH group and other
+// family group of the release matrix, all in one run. While such a run is in
+// progress the step exits 0 with `pending`. A dispatched run
 // with update_fixtures relaxes the family groups' drift checks and is no
 // such verdict: the event `workflow_dispatch+update` stands for it, its
 // family jobs named as chip-families' name renders them in such a run. A
@@ -412,8 +414,8 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 		{"docs only, a dispatch that names families", "false", []run{{"11", "workflow_dispatch", narrowed, nil}}, 1, ""},
 		{"release shape, a dispatch that names families", "true", []run{{"11", "workflow_dispatch", narrowed, nil}}, 1, ""},
 		// A run cancelled before it ended (the next merge's dispatch)
-		// is no verdict: waited past when another run is going, and
-		// without one the step says main moved on — never a failure.
+		// is no verdict: waited past when another run is going; without
+		// one the step exits 1, says main has moved on and names no failed job.
 		{"docs only, base run cancelled", "false", []run{{"11", "workflow_dispatch+cancelled", nil, long}}, 1, "main has moved on"},
 		{"release shape, base run cancelled", "true", []run{{"11", "workflow_dispatch+cancelled", legs[:3], legs[3:]}}, 1, "Update this release pull request onto main"},
 		{"docs only, cancelled run, then one in progress", "false", []run{{"12", "workflow_dispatch+running", nil, nil}, {"11", "workflow_dispatch+cancelled", nil, long}}, 0, "pending, not failed"},
@@ -569,7 +571,9 @@ func outputValue(out, key string) string {
 // documentation only from it — a release pull request's merge commit
 // changes the CHANGELOG and notes, and the nested release pull request
 // built on it need not pay the full run again — and stops at the first
-// ancestor the base commit changes code from, and at its bound.
+// ancestor the base commit changes code from, and at its bound. The list
+// internal/chiptool/long-exercised-paths.txt, which lets `long` go past code
+// it does not name, is absent here.
 func TestWorkflowLongOnBaseAncestor(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Fatalf("jq, which gh's --jq and the step run, is not on PATH: %v", err)
@@ -679,8 +683,8 @@ func familiesJobName(t *testing.T, wf, group string, update bool) string {
 }
 
 // TestWorkflowLongOnBaseNamesEveryLeg holds the release-shape path to the
-// gate: every job the gate reads on a release pull request but the nested
-// modules' and long-on-base itself steps aside in release shape, and
+// gate: every job the gate reads on a release pull request but `changes`, the
+// nested modules' and long-on-base itself steps aside in release shape, and
 // long-on-base names it by the name it reports under on the base commit —
 // a leg added to the gate without both would be neither run nor read.
 func TestWorkflowLongOnBaseNamesEveryLeg(t *testing.T) {

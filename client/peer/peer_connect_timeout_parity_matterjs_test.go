@@ -49,7 +49,11 @@ func expectUnreachableAfter(t *testing.T, h *harness, res <-chan connectResult, 
 	}
 }
 
-// TestPeerConnectTimeout is the describe "Peer.connect timeout semantics".
+// TestPeerConnectTimeout is the describe "Peer.connect timeout semantics"
+// without two of its five cases: the default is TestParityTimingDefaults',
+// and "normalizes non-positive timeouts to Instant"
+// (PeerConnectTimeoutTest.ts:58-63) has no counterpart, since a
+// ConnectionTimeout of 0 is the default here and a negative one Forever.
 func TestPeerConnectTimeout(t *testing.T) {
 	t.Parallel()
 	t.Run("falls back to defaultConnectionTimeout when abort is provided without connectionTimeout", func(t *testing.T) {

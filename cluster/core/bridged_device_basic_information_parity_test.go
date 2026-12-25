@@ -6,18 +6,12 @@
 //
 // matter.js does not ship a dedicated unit-test file for
 // BridgedDeviceBasicInformationServer in packages/node/test/behaviors/
-// as of HEAD (verified against matter.js HEAD). The parity invariants below are
+// at effbe2151. The parity invariants below are
 // derived directly from:
 //   - packages/model/src/standard/elements/bridged-device-basic-information.element.ts
 //   - packages/node/src/behaviors/bridged-device-basic-information/
 //     BridgedDeviceBasicInformationServer.ts
 //   - packages/node/test/endpoints/BridgeTest.ts (bridge-composition cases)
-//
-// Conversion pattern:
-//   - Each test header cites the matter.js source file + line.
-//   - Cases already fully exercised in bridged_device_basic_information_test.go
-//     are noted but not duplicated; the parity files add the matter.js
-//     citation frame around the invariant.
 
 package core_test
 
@@ -89,7 +83,8 @@ func TestParityMatterJS_BridgedServer_UniqueIDIsMandatory(t *testing.T) {
 // that NewBridgedDeviceBasicInformation rejects an empty UniqueID at
 // construction time. That is this module's own: matter.js creates an id when
 // none is given (BridgedDeviceBasicInformationServer.ts:39-43,
-// createUniqueId), which would be another one after every restart of a host that states none.
+// createUniqueId) and persists it (BridgedDeviceBasicInformationServer.ts:93-95,
+// enableUniqueIdPersistence).
 func TestParityMatterJS_BridgedServer_UniqueIDRejectsEmptyConfig(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
@@ -203,19 +198,16 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged pins the
-// device-type list contract that every bridged endpoint must include
-// BridgedNode (0x0013) as a secondary device type alongside the primary
-// application type.
+// TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged pins
+// that a Descriptor given the device types of a bridged light, the
+// application type and BridgedNode (0x0013), lists BridgedNode.
 //
 // Mirrors matter.js packages/node/test/endpoints/BridgeTest.ts:18-33
 // (expectBridgedLight — descriptor.deviceTypeList includes BridgedNode
 // as a second entry alongside OnOffLight).
 func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	t.Parallel()
-	// Verify the Descriptor cluster's DeviceTypeList for a bridged endpoint
-	// contains BridgedNode (0x0013) per the BridgeTest.ts contract.
-	// We use the Descriptor directly since it stores the device-type list.
+	// The Descriptor directly: it stores the device-type list.
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
 		{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
 		{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)

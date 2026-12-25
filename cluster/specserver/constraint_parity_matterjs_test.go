@@ -16,12 +16,16 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/state/validation/constraintTest.ts at
-// effbe2151, the table groups the existing ports do not hold. matter.js
+// effbe2151, a part of its table groups. Not here: the plain bounds and
+// "max with reference (sibling keyed by id)", the compound constraints, and
+// the groups over named enum values, bitmaps, durations, a struct, and the
+// entries of a list of bitmaps, structs or durations or after a null entry.
+// matter.js
 // validates a record whose "test" field carries the constraint and whose
 // siblings it names; here "Test" is an attribute of a synthetic cluster,
 // its siblings attributes the Siblings resolve, and the bound is the form
-// script/clustergen gives it — a literal, a reference, or matter.js's
-// Constraint.Expression tree as JSON.
+// script/clustergen gives it — a literal, a reference, or a
+// spec.BoundExpr tree.
 
 // constraintCluster is a cluster with the attribute Test of type t and
 // constraint c beside the given sibling attributes, every one a nullable

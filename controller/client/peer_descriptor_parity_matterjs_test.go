@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/PeerDescriptorTest.ts at
-// 862ad75f, the cases over a commissioned pair: the session parameters the
-// controller holds of its peer, kept in the commissioning record and
+// 862ad75f, three of its cases over a commissioned pair: the session
+// parameters the controller holds of its peer, kept in the commissioning
+// record and
 // restored into the protocol peer after a controller restart. matter.js
 // assigns the protocol peer's descriptor fields; the Go descriptor changes
 // only through sessions, DNS-SD and AddKnownPeer, so where a case sets a

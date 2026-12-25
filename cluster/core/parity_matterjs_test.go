@@ -20,8 +20,8 @@ import (
 
 // The tests here compare the clusters of parityCases and a list of
 // device-type revisions with parity/schema.json, the snapshot of
-// matter.js's model at the pinned commit: the cluster ID, the mandatory
-// attributes, no attribute the model lacks.
+// matter.js's model at the pinned commit: a cluster under the ID, the
+// mandatory attributes, no attribute the model lacks.
 //
 // `make generate-matter-schema` regenerates the snapshot from a matter.js
 // checkout; this file reads it through parity.SchemaJSON(). It is checked
@@ -100,9 +100,10 @@ func mandatoryAttrIDs(c matterCluster) []uint32 {
 	return out
 }
 
-// parityCase pairs a cluster's in-tree constants with the matter.js
-// id we are claiming to implement, so the test can assert the ID and the
-// mandatory-attribute coverage in one sweep. The revision a server answers
+// parityCase holds a cluster's in-tree constants: the ID its snapshot
+// entry is looked up by, and the attributes compared with that entry.
+// jsID is written from the same constant as codeClusterID, not from
+// matter.js. The revision a server answers
 // is read off the constructed server by node's
 // TestServedClusterRevisionAndFeatureMap.
 type parityCase struct {
@@ -167,7 +168,7 @@ func parityCases() []parityCase {
 				// (Descriptor.EnableTagList).
 				0x04,
 			},
-			rationale: "Descriptor.TagList — only required for tag-based composition; not used by the bridge.",
+			rationale: "Descriptor.TagList — served only with the TAGLIST feature.",
 		},
 		{
 			jsID:          uint32(gencommClusterID), // 0x0030
@@ -225,7 +226,8 @@ func parityCases() []parityCase {
 			jsID:          uint32(netcommClusterID), // 0x0031
 			codeClusterID: netcommClusterID,
 			// ScanMaxTimeSeconds (0x0002) and ConnectMaxTimeSeconds (0x0003) have
-			// conformance "WI | TH" — feature-conditional; bridge is Ethernet-only.
+			// conformance "WI | TH": the Ethernet server leaves them out, the
+			// Wi-Fi one serves them.
 			codeAttrIDs: []datatype.AttributeID{
 				netcommAttrMaxNetworks, netcommAttrNetworks,
 				netcommAttrInterfaceEnabled,
@@ -249,7 +251,7 @@ func parityCases() []parityCase {
 			// conformance "M" in matter.js HEAD — only commands. The cluster
 			// exposes no readable attributes beyond the globals (FeatureMap +
 			// ClusterRevision). Without codeAttrIDs the attribute tests skip
-			// the case; its cluster ID is still compared.
+			// the case; its cluster ID is still looked up in the snapshot.
 			jsID:             uint32(diaglogsClusterID), // 0x0032
 			codeClusterID:    diaglogsClusterID,
 			skipMandatoryIDs: []uint32{},
@@ -291,10 +293,10 @@ func parityCases() []parityCase {
 	}
 }
 
-// TestParityMatterJS_ClusterIDs asserts the bridge advertises the same
-// cluster ID matter.js HEAD ships in `MatterDefinition`. The revision is
-// read off the constructed servers by node's
-// TestServedClusterRevisionAndFeatureMap.
+// TestParityMatterJS_ClusterIDs asserts that the snapshot has a cluster
+// under each ID of parityCases. It does not compare names: a subtest is
+// named by the snapshot's. The revision is read off the constructed
+// servers by node's TestServedClusterRevisionAndFeatureMap.
 func TestParityMatterJS_ClusterIDs(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
@@ -410,7 +412,7 @@ func TestParityMatterJS_DeviceTypeRevisions(t *testing.T) {
 		name     string
 		revision uint16
 	}{
-		// Root endpoint primary types.
+		// The root's type and the Aggregator's.
 		{0x0016, "RootNode", 5},
 		{0x000E, "Aggregator", 2},
 		// Device types of bridged endpoints.

@@ -110,7 +110,9 @@ func testTarget(version uint32) softwareupdate.Target {
 // TestManagerOfferParity ports the offer rows of updateExistsFor
 // (SoftwareUpdateManager.ts:657-715 at effbe2151): the consented version
 // exactly (:698-699), else the newest candidate when the consent may be
-// delegated (:700, mayDelegateConsentTo :638-647), else nothing.
+// delegated (:700, mayDelegateConsentTo :638-647), else nothing. The offer
+// of a consented version that is stored is in
+// TestManagerStoredImageSelectionParity.
 func TestManagerOfferParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:4859
@@ -232,8 +234,10 @@ func storedFile(version uint32, mode softwareupdate.Mode) string {
 	return fileName(0xFFF1, 0x8001, mode, version)
 }
 
-// TestManagerStoredImageSelectionParity ports the stored-image selection
-// rows of OtaTest (OtaTest.ts at effbe2151): the update check and the
+// TestManagerStoredImageSelectionParity ports four of the stored-image
+// selection rows of OtaTest (OtaTest.ts at effbe2151); the others are in
+// TestManagerQueryAnswerParity, TestManagerLocalImageOverTheLedgerParity
+// and TestOTATransfersAStoredLocalImageParity. The update check and the
 // QueryImage answer select the stored images alike — through
 // findApplicable (DclOtaUpdateService.ts:394-407 at effbe2151), production
 // images only without test images, on equal versions local, test, prod.
@@ -319,9 +323,10 @@ func TestManagerConsentParity(t *testing.T) {
 	})
 }
 
-// TestManagerFailedUpdateParity ports the failed update: its consent and
-// entry stay for 24 hours, without a second report, and leave without an
-// event — FAILED_UPDATE_RETENTION (SoftwareUpdateManager.ts:120-124 at
+// TestManagerFailedUpdateParity ports the failed update: its consent stays
+// for 24 hours and then goes without another failure report (the Go-only
+// UpdateConsentChanged tells of it) —
+// FAILED_UPDATE_RETENTION (SoftwareUpdateManager.ts:120-124 at
 // effbe2151), the failure and its expiry (SoftwareUpdateManager.ts:1142-1214
 // at effbe2151), the contract of the event (SoftwareUpdateManager.ts:2319-2325
 // at effbe2151).
@@ -399,10 +404,12 @@ func TestManagerQueueEndsParity(t *testing.T) {
 	})
 }
 
-// TestManagerScriptedDiscontinueParity: a scripted Discontinue removes
-// the consent of the version the token applies (appliedVersionOf) only
-// when there is one, and the provider answers by its apply table
-// (InProcessControllerAdapter.ts:763-776 at effbe2151).
+// TestManagerScriptedDiscontinueParity: under an unknown token a scripted
+// Discontinue for version 0 leaves the consent in place (appliedVersionOf
+// finds no version), and the provider answers by its apply table, which
+// proceeds for a version above 0
+// (InProcessControllerAdapter.ts:763-776 at effbe2151). The removal under a
+// known token is in TestScriptedApplyUpdate.
 func TestManagerScriptedDiscontinueParity(t *testing.T) {
 	t.Parallel()
 	t.Run("proceeds with a scripted Discontinue under an unknown token for a version above 0", func(t *testing.T) {
@@ -659,8 +666,10 @@ func wantConsentsAndTargets(t *testing.T, r *managerRig, consents, targets []uin
 
 var unknownToken = []byte{1, 2, 3, 4, 5, 6, 7, 8}
 
-// TestManagerApplyOfTheTokenParity ports the apply rows of OtaTest's
-// applyRewritten cases (OtaTest.ts:1777-1960 at effbe2151) on the manager:
+// TestManagerApplyOfTheTokenParity ports four of OtaTest's twelve
+// applyRewritten cases (OtaTest.ts:1777-1960 at effbe2151) on the manager;
+// the provider's table is cluster/core's
+// TestParityMatterJS_OTAProviderApplyTable. Covered here are
 // the apply table (applyUpdate, SoftwareUpdateManager.ts:1913-1972) and the
 // attempt an apply under an unknown token becomes.
 func TestManagerApplyOfTheTokenParity(t *testing.T) {

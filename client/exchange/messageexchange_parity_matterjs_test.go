@@ -430,7 +430,7 @@ func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.
 }
 
 // retransmissionsWithin is MessageExchangeTest.ts:430-485 without the
-// network-profile delay.
+// local margin (localAdditionalMrpDelay).
 func retransmissionsWithin(t *testing.T, protocol uint16, window time.Duration, timing *sessionparams.Parameters) int {
 	t.Helper()
 	e := mxNew(t, false, timing)

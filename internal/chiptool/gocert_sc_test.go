@@ -35,9 +35,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-// The SC cases: matter.js's TC-SC-*.test.ts whose DUT is the commissioner,
-// read mirrored — the reference daemon is the commissionee the Go TH
-// commissions, groups and addresses.
+// The SC cases TC-SC-4.2, 4.8, 5.3 and 6.1, whose DUT in matter.js is the
+// commissioner, read mirrored — the reference daemon is the commissionee the
+// Go TH commissions, groups and addresses.
 
 func init() {
 	for _, c := range []func() goCertCase{caseSC42, caseSC48, caseSC53, caseSC61} {

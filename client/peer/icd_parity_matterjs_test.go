@@ -6,10 +6,10 @@ package peer
 // The peer's part of the port of matter.js
 // packages/node/test/behavior/system/icd/IcdClientTest.ts at effbe2151:
 // "MRP idle interval" (:2657-2690) and "address monitor" (:2693-2762). matter.js
-// drives them on a LIT-operating MockSite pair and reaches into the protocol
-// Peer; the port drives the Go peer directly, its LIT operation and its
-// awaited state the reports the ICD client installs (SetLongIdleTimeOperating,
-// SetICDAwait).
+// drives them on a MockSite pair, a LIT-operating one but in the case of the
+// non-LIT peer, and reaches into the protocol Peer; the port drives the Go
+// peer directly, its LIT operation and its awaited state the reports the ICD
+// client installs (SetLongIdleTimeOperating, SetICDAwait).
 
 import (
 	"context"

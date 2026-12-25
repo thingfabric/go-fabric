@@ -3,7 +3,7 @@
 
 // The datastore's rules as connectedhomeip states them at 043d5633,
 // ported by meaning from src/app/server/tests/TestJointFabricDatastore.cpp
-// at that commit; each test names its case.
+// at that commit; a test that ports a case names it.
 package jointfabric
 
 import (
@@ -506,8 +506,9 @@ func TestDatastoreValidatesBeforeItChanges(t *testing.T) {
 
 // TestFailedSyncIsRecordedAndRetried is FailedAclRemovalRecordsCommitFailedAndKeepsRemovalIntent
 // (TestJointFabricDatastore.cpp:1387), FailedAclRemovalIsRemovedByNextRefresh (:1407),
-// FailedAclAddRecordsCommitFailed (:1430), SyncTimeoutAndBusyRecordMatchingFailureCode
-// (:1451) and RefreshRetriesRecoverableCommitFailedAcl (:1343).
+// FailedAclAddRecordsCommitFailed (:1430), the timeout of the single-entry sync of
+// SyncTimeoutAndBusyRecordMatchingFailureCode (:1451; its BUSY and its failing
+// list write are not run) and RefreshRetriesRecoverableCommitFailedAcl (:1343).
 func TestFailedSyncIsRecordedAndRetried(t *testing.T) {
 	d, m := newMembers(t)
 	ctx := t.Context()
@@ -662,8 +663,9 @@ func TestRefreshRunsItsLaterStagesAfterAFailure(t *testing.T) {
 	}
 }
 
-// TestRefreshReleasesTheNode is RefreshReleasesGuardOnFetchFailure (TestJointFabricDatastore.cpp:1827)
-// and RefreshOfUnknownNodeReleasesGuard (:1861).
+// TestRefreshReleasesTheNode is RefreshReleasesGuardOnSyncStartFailure
+// (TestJointFabricDatastore.cpp:1843), here with the ACL write refused, and
+// RefreshOfUnknownNodeReleasesGuard (:1861).
 func TestRefreshReleasesTheNode(t *testing.T) {
 	d, m := newMembers(t)
 	if err := d.RefreshNode(t.Context(), 999); !errors.Is(err, ErrNotFound) {
@@ -1363,9 +1365,8 @@ func TestRefreshStampsTheNode(t *testing.T) {
 	}
 }
 
-// TestRemovalSurvivesARestart: a removal that failed, a tombstone and a
-// superseded value are in the stored record; a record without them, as
-// earlier builds wrote it, loads.
+// TestRemovalSurvivesARestart: a removal that failed and a superseded value
+// are in the stored record; a record without those fields loads.
 func TestRemovalSurvivesARestart(t *testing.T) {
 	d, m := newMembers(t)
 	m.seedACL(123, 7, aclValue{Privilege: privOperate, AuthMode: authGroup, Subjects: []uint64{10}})
@@ -1392,7 +1393,8 @@ func TestRemovalSurvivesARestart(t *testing.T) {
 }
 
 // TestEditACL is the AclEntryValueEquals and ApplyAclEdit cases
-// (TestJointFabricDatastore.cpp:4475-4682).
+// (TestJointFabricDatastore.cpp:4475-4682), without PrivilegeMatters (:4530);
+// RemoveMatchesNullTargetsAgainstEmpty (:4647) is run as an add.
 func TestEditACL(t *testing.T) {
 	v := func(subjects ...uint64) aclValue {
 		return aclValue{Privilege: privView, AuthMode: authCASE, Subjects: subjects}

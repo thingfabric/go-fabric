@@ -710,8 +710,9 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		}
 	}
 	// A factory-fresh case whose descriptor supplies the onboarding code
-	// (TC-SC-7.1) commissions in its own steps; one without (TC-ACL-2.6)
-	// has the runner commission it in its commissioning step.
+	// uses it in its own steps (TC-SC-7.1 opens PASE and does not commission);
+	// one without (TC-ACL-2.6) has the runner commission it in its
+	// commissioning step.
 	// A case the descriptor marks StartUncommissioned commissions in its
 	// setup_class and is handed the setup code alone; a runner commissioning
 	// first would close the window it opens PASE on (matter.js
@@ -941,9 +942,9 @@ func skipNotApplicable(t *testing.T, c chipCase, id string, ep datatype.Endpoint
 var activePICS *picsSet
 
 // requireIPv6 skips a case that needs IPv6 on the host — group messages
-// (Matter groups are IPv6 multicast, ff05::fa, ff35:…) or AAAA records —
-// when no up, multicast-capable, non-loopback interface has an IPv6
-// address; why says what the case needs it for.
+// (Matter groups are IPv6 multicast, ff05::fa, ff35:…) — when no up,
+// multicast-capable, non-loopback interface has an IPv6 address; why says
+// what the case needs it for.
 // The skip names the interface and the exact command; the suite never
 // changes host network settings itself.
 func requireIPv6(t *testing.T, id, why string) {

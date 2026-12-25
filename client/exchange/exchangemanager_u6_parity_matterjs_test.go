@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151: the unicast cases of the controller's Manager — peer loss
+// at effbe2151: unicast cases of the controller's Manager — peer loss
 // across a wall-clock step, the per-session exchange limit, exchange id
 // allocation, routing apart of same-id exchanges, the manager's close,
 // and the drops that log nothing above debug. Where matter.js captures

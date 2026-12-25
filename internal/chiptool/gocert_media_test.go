@@ -48,7 +48,9 @@ import (
 // payload's value as chip's tv-app — one of the TS's two THs — stores it
 // (connectedhomeip 043d5633 examples/tv-app/tv-common/clusters/…, cited
 // per step) or as the TS file names its effect (AudioOutput, Channel); for
-// Sleep, the daemon's log line; for a command without fields there is no
+// Sleep, the daemon's log line; for the other commands with fields
+// (AccountLogin, ApplicationLauncher, ContentLauncher, SendKey) nothing
+// beyond the response; for a command without fields there is no
 // payload beyond the command itself, which the Go controller sends alone
 // in its request. The read-back goes beyond the TS, which reads no
 // attribute: it holds the daemon's media model to chip's tv-app, and the
@@ -84,7 +86,7 @@ type mediaCommand struct {
 }
 
 // mediaStep is one step of a media client case. Its run is send followed
-// by check (the payload's mirror; nil where the TS names none), or run
+// by check (the payload's mirror; nil where no attribute is read), or run
 // where the step does more than that.
 type mediaStep struct {
 	n     string
@@ -461,9 +463,10 @@ func caseKEYPADINPUT31() goCertCase {
 	const keyCodeUp = 1 // KEY_CODE_UP (TC-KEYPADINPUT-3.1.test.ts:16)
 	return mediaCase("TC-KEYPADINPUT-3.1", 20, "KEYPADINPUT.C", "KEYPADINPUT.S", dtCastingVideoPlayer,
 		// The key has no attribute to land in; chip's tv-app answers
-		// UnsupportedKey for a key it does not handle (
-		// examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp:26-98, the daemon's tvKeys), so the response status 0 is the
-		// daemon's evidence that a navigation key arrived.
+		// UnsupportedKey for a key it does not handle
+		// (examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp:26-98),
+		// as the daemon's tvKeys does, so the response status 0 is the daemon's
+		// evidence that one of the keys it handles arrived.
 		mediaStep{n: "1", line: 24, pics: "KEYPADINPUT.C.C00.Tx", title: "DUT sends SendKey command to TH", send: mediaCommand{
 			cluster: keypadinput.ClusterID, cmd: keypadinput.CmdSendKey, name: "SendKey Up",
 			fields: keypadinput.SendKeyRequest{KeyCode: keyCodeUp}, statusField: true,

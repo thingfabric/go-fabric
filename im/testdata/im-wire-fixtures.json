@@ -483,7 +483,7 @@
   },
   {
     "label": "invoke_req_not_timed_not_suppressed",
-    "description": "InvokeRequest: suppressResponse=false, timedRequest=false, one command — decode-only fixture",
+    "description": "InvokeRequest: suppressResponse=false, timedRequest=false, one command",
     "type": "InvokeRequest",
     "fixture": {
       "suppressResponse": false,
@@ -502,11 +502,11 @@
     },
     "bytesHex": "1528002801360215370024000124010624020018181824ff0c18",
     "byDesignDivergence": true,
-    "byDesignNote": "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test"
+    "byDesignNote": "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity"
   },
   {
     "label": "invoke_req_timed",
-    "description": "InvokeRequest: timedRequest=true (door-lock timed invoke) — decode-only fixture",
+    "description": "InvokeRequest: timedRequest=true (door-lock timed invoke)",
     "type": "InvokeRequest",
     "fixture": {
       "suppressResponse": false,
@@ -525,11 +525,11 @@
     },
     "bytesHex": "152800290136021537002400012501010124020018181824ff0c18",
     "byDesignDivergence": true,
-    "byDesignNote": "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test"
+    "byDesignNote": "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity"
   },
   {
     "label": "invoke_req_suppress_response",
-    "description": "InvokeRequest: suppressResponse=true, timedRequest=false — decode-only fixture",
+    "description": "InvokeRequest: suppressResponse=true, timedRequest=false",
     "type": "InvokeRequest",
     "fixture": {
       "suppressResponse": true,
@@ -548,11 +548,11 @@
     },
     "bytesHex": "1529002801360215370024000024010324020018181824ff0c18",
     "byDesignDivergence": true,
-    "byDesignNote": "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test"
+    "byDesignNote": "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity"
   },
   {
     "label": "invoke_req_empty_requests",
-    "description": "InvokeRequest: no invoke requests — decode-only fixture",
+    "description": "InvokeRequest: no invoke requests",
     "type": "InvokeRequest",
     "fixture": {
       "suppressResponse": false,
@@ -562,7 +562,7 @@
     },
     "bytesHex": "152800280136021824ff0c18",
     "byDesignDivergence": true,
-    "byDesignNote": "InvokeRequest is decode-only in go-fabric (bridge receives, never sends); no MarshalTLV to test"
+    "byDesignNote": "The encoder is held to these bytes by TestInvokeClientRequestParityMatterJS, not by TestIMWireFixtures_MarshalParity"
   },
   {
     "label": "invoke_resp_empty_success",

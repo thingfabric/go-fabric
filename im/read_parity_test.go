@@ -211,7 +211,8 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 // src/app/tests/TestReadInteraction.cpp:2298 (TestProcessSubscribeRequest).
 //
 // A SubscribeRequest with keepSubscriptions=true, minInterval=2,
-// maxInterval=3, and one attribute path round-trips correctly.
+// maxInterval=3, and one attribute path round-trips; of the path the node,
+// the endpoint and the list index are compared.
 func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 	t.Parallel()
 	req := SubscribeRequest{
@@ -343,8 +344,8 @@ func TestValidateReadPaths_WildcardCluster_ConcreteEvent(t *testing.T) {
 }
 
 // TestValidateReadPaths_FullyConcrete_ReturnsSuccess verifies that a fully
-// concrete attribute path (HasCluster=true + HasAttribute=true) is always
-// accepted regardless of attribute ID.
+// concrete attribute path (HasCluster=true + HasAttribute=true) is
+// accepted.
 func TestValidateReadPaths_FullyConcrete_ReturnsSuccess(t *testing.T) {
 	t.Parallel()
 	attrs := []ConcreteAttributePath{
@@ -407,7 +408,8 @@ var _ = errors.New
 type aclDispatcher struct {
 	fakeDispatcher
 	// allowedCluster is the single cluster permitted by this fake ACL.
-	// Any read for a different cluster is denied with UnsupportedAccess.
+	// A fabric's read of a different cluster is denied with
+	// UnsupportedAccess; a subject without a fabric is granted.
 	// Set to 0 to deny all clusters.
 	allowedCluster uint32
 }
@@ -490,14 +492,15 @@ func TestHandleReadRequest_ACL_CASEAllowed(t *testing.T) {
 }
 
 // TestHandleReadRequest_ACL_PASEBypass verifies that PASE sessions
-// (fabricIndex==0, auth mode PASE) bypass the ACL check entirely —
-// commissioning reads must succeed before any ACL entry exists.
+// (fabricIndex==0, auth mode PASE) read the value — commissioning reads
+// must succeed before any ACL entry exists. The fake ACL grants fabric 0
+// itself, so the test does not show whether it is asked.
 func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 	t.Parallel()
 	d := &aclDispatcher{
 		readVal:        AttributeValue{Value: uint8(42)},
 		readStat:       contract.StatusSuccess,
-		allowedCluster: 0, // deny everything under ACL
+		allowedCluster: 0, // deny every cluster to a fabric
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -548,7 +551,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 		t.Errorf("invoke without fabric = %+v, want one UnsupportedAccess status", ir.Responses)
 	}
 
-	// The same requests over PASE keep the commissioning channel's
+	// The same read and write over PASE keep the commissioning channel's
 	// implicit Administer grant (FabricAccessControl.ts:189-191).
 	pase := contract.WithSubject(noFabric, func() contract.Subject {
 		s := contract.SubjectOf(noFabric)

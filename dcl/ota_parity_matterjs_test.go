@@ -6,9 +6,11 @@ package dcl
 // A port of matter.js packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts
 // at effbe2151: the ledger lookup of an applicable update, its compliance
 // record's specification version, the download and the image's
-// verification. The service's image storage is the host's in Go; the cases
-// about stored images (among them find, delete, migration, offline) are not
-// ported.
+// verification. The service's image storage is
+// controller/softwareupdate.Images in Go, and the cases about stored images
+// are ported there; the boolean form of store()
+// (DclOtaUpdateServiceTest.ts:1632) and the "migration" cases
+// (DclOtaUpdateServiceTest.ts:1677) are not ported.
 //
 // The Go surface: checkForUpdate's isProduction is which ledger client
 // OTAVersions carries (true: Client only, false: TestClient only), and
@@ -404,8 +406,9 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 		}
 	}
 
-	// The stored file name (ota/fff1.8000.prod.3) is the host's image
-	// store in Go; the case holds the download and the validation.
+	// The stored file name (ota/fff1.8000.prod.3) is
+	// controller/softwareupdate's image store in Go; the case holds the
+	// download and the validation.
 	t.Run("downloads and validates OTA image successfully", func(t *testing.T) {
 		t.Parallel()
 		img := dclOtaImage(t, 0xfff1, 0x8000, 3)
@@ -511,7 +514,7 @@ func TestDclOtaUpdateServiceIntegration(t *testing.T) {
 		if !ok || u.OTAFileSize != uint64(len(res.Image)) {
 			t.Fatalf("%+v %v", u, ok)
 		}
-		// The stored file name is the host's image store in Go.
+		// The stored file name is controller/softwareupdate's image store.
 		if h, err := dclOtaDownloadUpdate(ctx, o, u.SoftwareVersion); err != nil || h.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", h, err)
 		}

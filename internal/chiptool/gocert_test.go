@@ -221,7 +221,7 @@ const (
 	goSkipped goVerdict = "skipped"
 )
 
-// goStepRecord is one recorded step, as tc-support.ts:105 record keeps it.
+// goStepRecord is one recorded step: its verdict and its evidence or reason.
 type goStepRecord struct {
 	step    goStep
 	verdict goVerdict
@@ -277,8 +277,10 @@ func (c goCertCase) source() string {
 	return c.tc + ".test.ts"
 }
 
-// TestGoCertificationCases runs the Go-TH leg: every registered case,
-// against a fresh reference daemon each, with a fresh Go controller as TH.
+// TestGoCertificationCases runs the Go-TH leg: every registered case, or
+// those GOFABRIC_GOCERT names, each with a fresh Go controller, as the TH or
+// in a roleDUT case as the DUT, and a fresh reference daemon, which a
+// noDaemon case goes without.
 func TestGoCertificationCases(t *testing.T) {
 	ids := make([]string, 0, len(goCertCases))
 	for id := range goCertCases {

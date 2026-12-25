@@ -404,7 +404,7 @@ func TestIcdClientParity(t *testing.T) {
 			}
 		})
 		t.Run("does not auto-register when the fresh operating mode is Sit despite a persisted Lit", func(t *testing.T) {
-			t.Skip("matter.js seeds the client's cache with a stale LIT (seedPeerCache); the Go image has no seam to plant a value the peer did not report, and the fresh read before registering is held by the SIT case above")
+			t.Skip("matter.js seeds the client's cache with a stale LIT (seedPeerCache); the Go image has no seam to plant a value the peer did not report; the SIT case above holds that a SIT answer registers nothing, not that the mode is read afresh")
 		})
 		t.Run("auto-registers on a runtime SIT->LIT flip", func(t *testing.T) {
 			p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true)})

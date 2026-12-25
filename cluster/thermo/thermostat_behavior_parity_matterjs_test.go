@@ -2,9 +2,14 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at effbe2151: the schema defaults, the startup reconciliation of setpoints
-// and limits, the startup limit validation, the runtime limit validation
-// and the AutoMode limit deadband.
+// at effbe2151: the schema defaults, ThermostatRunningMode, the startup
+// reconciliation of setpoints and limits, the startup limit validation, the
+// runtime limit validation and the AutoMode limit deadband. Not here: the six
+// cases of "ControlSequenceOfOperation" (:259-349), whose sequences the Go
+// server never serves (by_design
+// BD-Matter-Thermostat-ControlSequenceFromFeatures), and "SetpointRaiseLower
+// through the interaction layer" (:511-551), which
+// thermostat_request_check_parity_matterjs_test.go ports.
 //
 // matter.js builds a MockServerNode per case (createAutoThermo,
 // ThermostatBehaviorTest.ts:35-54) and writes locally (`device.set({

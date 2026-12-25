@@ -33,9 +33,11 @@ func conditionConfig(condition uint8) filter.Config {
 	}
 }
 
-// TestHepaFilterMonitoringServerParityMatterJS ports the two cases of the
-// describes "HepaFilterMonitoringServer" (HepaFilterMonitoringServerTest.ts:15-64) and
-// "HepaFilterMonitoringServer condition" (HepaFilterMonitoringServerTest.ts:66-94).
+// TestHepaFilterMonitoringServerParityMatterJS ports "properly types
+// state" of the describe "HepaFilterMonitoringServer"
+// (HepaFilterMonitoringServerTest.ts:15-64) and "rejects a condition above
+// 100 percent" of "HepaFilterMonitoringServer condition"
+// (HepaFilterMonitoringServerTest.ts:66-94).
 func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 

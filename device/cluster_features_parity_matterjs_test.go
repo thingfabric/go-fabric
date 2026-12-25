@@ -5,7 +5,10 @@
 // at effbe2151, its "published behaviors" cases (:194-275) on the device
 // kit: which features a cluster's default server serves, which elements a
 // selection leaves out, and that a selection breaking the FeatureMap
-// conformance is refused when the device is built. Of the with()/for()/
+// conformance is refused when the device is built. The case "retain
+// features enabled as a matter.js implementation decision"
+// (ClusterBehaviorFeaturesTest.ts:231-233, GroupsServer's GroupNames) is the
+// GroupsServer row of node's test named below. Of the with()/for()/
 // alter()/enable() cases (:92-192), TypeScript's behavior-type algebra,
 // which the Go kit expresses as a declaration's Features, two have a form
 // here: "drops the default the schema selected" below and "drops all

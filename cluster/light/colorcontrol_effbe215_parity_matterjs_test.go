@@ -81,7 +81,10 @@ func TestColorControlHueMove(t *testing.T) {
 	}
 }
 
-// TestColorControlRateMoves ports describe "ColorControl rate moves".
+// TestColorControlRateMoves ports describe "ColorControl rate moves"; the
+// end time an application states, which "leaves y and the stated end time
+// alone on MoveColor with a rate for x only without managed transitions" also
+// reads, is not covered.
 func TestColorControlRateMoves(t *testing.T) {
 	xy := func(c *light.Config) { c.InitialX, c.InitialY = 20000, 30000 }
 	for _, tc := range []struct {

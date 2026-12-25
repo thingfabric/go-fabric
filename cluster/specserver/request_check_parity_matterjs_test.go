@@ -162,8 +162,9 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 	return r
 }
 
-// TestDoorLockRefusalKindsParityMatterJS: DoorLock's refusal commands
-// answer INVALID_COMMAND for a value over its bound and a missing
+// TestDoorLockRefusalKindsParityMatterJS: SetWeekDaySchedule, one of
+// DoorLock's fifteen refusal commands, answers INVALID_COMMAND for a value
+// over its bound and a missing
 // mandatory field, as matter.js answers the fifteen's validation errors
 // with StatusResponseError("Invalid field value", Status.InvalidCommand)
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
@@ -205,8 +206,8 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // fifteen refusal commands (DoorLockServer.ts:1494-1516 at effbe2151). The decoder
 // passes them (the split: types and constraints at the decoder, conformance and enums at
 // the gate); the server's request gate (Elements.CheckRequest, answered with the
-// command's stated Refusal) refuses them before any handler. A valid request of each
-// command passes.
+// command's stated Refusal) refuses them before any handler. Two of the fifteen are
+// run, SetUser and SetWeekDaySchedule; a valid request of each passes.
 func TestDoorLockRequestGateRefusalKindsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(lockdef.Definition, specserver.Selection{

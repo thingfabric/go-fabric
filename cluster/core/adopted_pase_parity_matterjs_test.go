@@ -28,8 +28,8 @@ func adoptedPASE() contract.Subject {
 	return contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1}
 }
 
-// TestArmFailSafeWhileWindowOpenAsksIsPASE: rule (a) keeps an open
-// commissioning window for the PASE commissioner. The adopted PASE
+// TestArmFailSafeWhileWindowOpenAsksIsPASE: an open commissioning window
+// is the PASE commissioner's. The adopted PASE
 // session arms an unarmed fail-safe while a window is open; a CASE
 // session of the same fabric is BusyWithOtherAdmin.
 func TestArmFailSafeWhileWindowOpenAsksIsPASE(t *testing.T) {

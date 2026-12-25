@@ -9,8 +9,9 @@
 // Conversion pattern:
 //   - Each test cites the matter.js source file + approximate line.
 //   - matter.js's cases on a live endpoint hierarchy (parts added and
-//     removed) are SetPartsList calls here; the same cases on an endpoint
-//     tree are in endpoint/descriptor_server_parity_matterjs_test.go.
+//     removed) are a PartsList given to the Descriptor here, by its
+//     configuration or SetPartsList; the same cases on an endpoint tree are
+//     in endpoint/descriptor_server_parity_matterjs_test.go.
 //   - The type-extension case reads the four attributes of the defaults.
 
 package core_test
@@ -29,9 +30,10 @@ import (
 )
 
 // TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType verifies
-// that NewDescriptor produces defaults with deviceTypeList, partsList,
-// serverList, and clientList — structural parity with matter.js's
-// MutableEndpoint.with(DescriptorServer).defaults shape.
+// that a Descriptor serves deviceTypeList, partsList, serverList and
+// clientList, the four attributes of matter.js's
+// MutableEndpoint.with(DescriptorServer).defaults. The lists are the
+// configuration's here.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:43 (case "properly extends endpoint type").
@@ -245,8 +247,8 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 // DescriptorServerTest.ts:352, :386 (describe "adds parts automatically with
 // indexed grandparent and parent" / "when constructed with full hierarchy
 // (manual ID)").
-// The async MockServerNode construction is collapsed to synchronous
-// SetPartsList calls on two independent Descriptor instances.
+// The live hierarchy is two independent Descriptor instances here, each
+// with its PartsList from the configuration.
 func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) {
 	t.Parallel()
 	// Root (grandparent) descriptor — knows about parent AND child.

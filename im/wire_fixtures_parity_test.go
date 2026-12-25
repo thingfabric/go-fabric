@@ -4,22 +4,18 @@
 // Parity test: verifies that each Go MarshalTLV encoder produces the same wire
 // bytes as the matter.js HEAD reference encoder for the same logical input.
 //
-// Fixture master: notes/parity/matter/im-wire-fixtures.json — what the
-// generator writes, and what notes/parity/matter/README.md documents.
-// Test input:     testdata/im-wire-fixtures.json, an embedded copy of that
-// master. Embedding keeps the test free of any path relative to the repo
-// root, so it survives both a change of working directory and a move of
-// this package within the tree.
-// Generator:      notes/parity/matter/generate-im-wire-fixtures.ts
+// Test input: testdata/im-wire-fixtures.json, embedded, so the test is free
+// of any path relative to the repo root and survives both a change of
+// working directory and a move of this package within the tree.
+// Generator:  notes/parity/matter/generate-im-wire-fixtures.ts
+// (notes/parity/matter/README.md).
 //
 // Regen, from the repo root, with a built matter.js checkout at ../matter.js
 // (the generator resolves @matter/types from there):
 //
 //	root=$(pwd)
 //	(cd ../matter.js && node "$root/notes/parity/matter/generate-im-wire-fixtures.ts") \
-//	    > notes/parity/matter/im-wire-fixtures.json
-//	cp notes/parity/matter/im-wire-fixtures.json \
-//	    im/testdata/im-wire-fixtures.json
+//	    > /tmp/im.json && mv /tmp/im.json im/testdata/im-wire-fixtures.json
 //
 // Fixtures with byDesignDivergence=true are skipped in the byte-equality
 // assertion. These document cases where the Go encoder intentionally diverges

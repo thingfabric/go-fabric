@@ -22,7 +22,8 @@
 // countdown started in the same transaction" (two commands in one
 // transaction have no Go form) and "reports a new time after a countdown
 // step was refused" (no veto of a countdown step); the close and reset
-// cases are TestIdentify_Close* and TestIdentify_MatterClose*.
+// cases are in identify_lifecycle_parity_matterjs_test.go and
+// identify_close_test.go.
 package core_test
 
 import (

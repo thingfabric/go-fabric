@@ -70,8 +70,8 @@ func TestMandatoryFieldParity(t *testing.T) {
 // (packages/types/src/tlv/TlvObject.ts:255-262 at effbe2151), answered
 // InvalidAction. SuppressResponse and TimedRequest of both requests are
 // TlvOptionalField (TlvWriteRequest.ts:22, :29, TlvInvokeRequest.ts:23,
-// :30 at effbe2151) and may be left out: the request decodes with the flag
-// false (the controls).
+// :30 at effbe2151) and may be left out: the request decodes (the
+// controls).
 func TestMandatoryWriteInvokeFieldParity(t *testing.T) {
 	t.Parallel()
 	write := func(b []byte) func() error {

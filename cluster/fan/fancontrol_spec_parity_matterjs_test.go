@@ -38,8 +38,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 }
 
 // TestStepTakesTheGeneratedRequest pins the in-process shape: the
-// generated StepRequest is carried over with the element defaults (Wrap
-// false, LowestOff true) for its absent fields.
+// generated StepRequest is taken with its optional fields Wrap and LowestOff
+// absent and present.
 func TestStepTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	d := &device{}

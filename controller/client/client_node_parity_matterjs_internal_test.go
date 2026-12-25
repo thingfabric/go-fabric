@@ -66,8 +66,8 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 			descriptor.AttrClientList:     listNode(),
 			descriptor.AttrPartsList:      listNode(),
 		})
-		// Neither the AttributeList nor UTCTime (quality C) has a value here
-		// (ClientNodeTest.ts:3413-3430).
+		// The AttributeList is empty and UTCTime (quality C) is not reported
+		// (ClientNodeTest.ts:3413-3430, timeSync).
 		b.attr(0, timeSync, spec.AttrClusterRevision, uintNode(2), 7)
 		b.attr(0, timeSync, spec.AttrFeatureMap, uintNode(0), 7)
 		b.attr(0, timeSync, spec.AttrAttributeList, listNode(), 7)

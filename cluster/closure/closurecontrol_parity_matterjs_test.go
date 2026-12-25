@@ -256,8 +256,9 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 
 // TestParityMatterJS_ControlServerListsOnlyServableAttributes is the
 // reverse direction: an attribute the server advertises must actually
-// resolve. The pair matters — either half alone passes with a list that
-// has nothing to do with what MatterRead answers.
+// resolve. The pair matters: the other half alone passes with a further
+// listed attribute nobody answers, this one with a list that lacks a
+// mandatory attribute.
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(closure.NewControl(closure.ControlConfig{}))

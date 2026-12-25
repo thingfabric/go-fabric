@@ -187,9 +187,10 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 	return decodeTLVTree(t, payload).mustChild(t, 1).Children
 }
 
-// TestInteractionProtocolBridgeParityMatterJS ports the invoke cases of
+// TestInteractionProtocolBridgeParityMatterJS ports invoke cases of
 // matter.js packages/node/test/endpoint/server/InteractionProtocolTest.ts
-// at effbe2151 that need a scripted command server or a group message.
+// at effbe2151 that need a scripted command server or a group message;
+// each subtest names its case.
 // matter.js scripts EventedOnOffServer through its onCalled/onOff$Changing
 // events; scriptedOnOff answers the same way through its extra commands.
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {

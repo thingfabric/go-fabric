@@ -8,7 +8,9 @@
 // client.Cluster (BD-Matter-ClientNode-NoGeneratedTypes), so the port feeds
 // the shape's values to a cluster (shaped) and asserts its revision, its
 // supported and extra attributes and its names where matter.js asserts the
-// behavior type's cluster, State and attribute keys.
+// behavior type's cluster, State and attribute keys. Eight cases are not
+// ported: those over a custom model, and those of the class itself (its
+// default revision, when two peers share it, a peer behavior passed in).
 package client
 
 import (

@@ -4,8 +4,9 @@
 // A port of connectedhomeip src/app/tests/TestCommandInteraction.cpp at 043d5633 —
 // selected TEST_F cases from the command-invocation interaction model.
 //
-// chip tests use a full in-process CommandSender / CommandHandlerImpl
-// pair. The cases here hold parts of theirs on HandleInvokeRequest and the
+// chip's cases drive a CommandSender and a CommandHandlerImpl in process,
+// or the handler alone. The cases here hold parts of theirs on
+// HandleInvokeRequest and the
 // request decoder: status-code routing, CommandRef echo, the timed flag and
 // malformed-message rejection. Each says where it asserts less or
 // something else.
@@ -27,7 +28,8 @@ import (
 //
 // Invariant: an InvokeRequest for a command that returns a payload
 // (HasResponse=true) produces an InvokeResponseIB carrying the
-// CommandDataIB branch (not the CommandStatusIB branch).
+// CommandDataIB branch (not the CommandStatusIB branch). chip's case checks
+// only that the handler made a response message.
 func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 	t.Parallel()
 	type onOffFields struct{ OnOff bool }
@@ -63,6 +65,7 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 //
 // Invariant: a status-only command (dispatcher returns nil response +
 // Success) produces a CommandStatusIB(Success) — NOT a CommandDataIB.
+// chip's case checks only that the handler made a response message.
 func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{invokeStat: contract.StatusSuccess} // nil response

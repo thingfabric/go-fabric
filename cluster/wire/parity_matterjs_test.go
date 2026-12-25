@@ -62,8 +62,9 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 	}{
 		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision},
 		// ScenesManagement (0x0062) is mandatory on the lights, the plug-in
-		// units and the mounted load controls: matter.js
-		// packages/model/src/standard/elements/scenes-management.element.ts
+		// units and the mounted load controls: matter.js's requirement
+		// ScenesManagement "M", on-off-light.element.ts:42 and its like in
+		// the other device types
 		{uint32(scenesdef.ClusterID), "ScenesManagement", scenesdef.Revision},
 	}
 	for _, c := range cases {

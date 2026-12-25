@@ -159,12 +159,14 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 
 // TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess pins that an
 // IM write of the fabric-scoped GroupKeyMap list without an accessing
-// fabric (a PASE session before AddNOC) answers UnsupportedAccess and stores
-// nothing — whatever FabricIndex the entries carry. Parity: chip
+// fabric (a PASE session before AddNOC has none) answers UnsupportedAccess and
+// stores nothing — whatever FabricIndex the entries carry. Parity: chip
 // src/app/WriteHandler.cpp:804-810 at 043d5633 and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365 at effbe2151
 // (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess). A
-// local write — no request context — has no fabric and is refused too.
+// local write (contract.InternalSubject) has no fabric and is refused too;
+// that is the module's own, matter.js lets a local actor write
+// (AccessControl.ts:359-361, hasLocalActor).
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
@@ -451,11 +453,11 @@ func TestParityMatterJS_FabricGroupsFollowTheCommittedState(t *testing.T) {
 }
 
 // TestParityMatterJS_GroupTableNameOfAJoinedGroup: a GroupTable entry
-// Groupcast JoinGroup created has no GroupName; one the Groups cluster
-// named keeps its name, "" included, when JoinGroup adds an endpoint; an
-// unnamed group stays unnamed; ViewGroup answers "" for it. Mirrors matter.js
-// packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:610-615,
-// :639-644 (addEndpointForGroup stores the groupName it is given, undefined
+// Groupcast JoinGroup created has no GroupName; one whose name is "" keeps
+// it when JoinGroup adds an endpoint; an unnamed group stays unnamed;
+// ViewGroup answers "" for it. Mirrors matter.js
+// packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:615-650
+// (addEndpointForGroup stores the groupName it is given, undefined
 // included), packages/node/src/behaviors/groupcast/GroupcastServer.ts:317,
 // :326 (JoinGroup passes existing?.groupName) and
 // packages/node/src/behaviors/groups/GroupsServer.ts:148 (groupName ?? "")

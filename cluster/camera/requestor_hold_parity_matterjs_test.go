@@ -15,6 +15,7 @@
 // (WebRtcTransportRequestorServerTest.ts:1388). The hold
 // group's signals run through MatterInvoke under the context the bridge
 // stamps for a CASE invoke, on a driven clock; the cases that need the
+// interaction server run over the wire on a commissioned pair (fabrictest).
 package camera_test
 
 import (
@@ -378,8 +379,9 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 // until the returned release, so the change holds the requestor's table
 // (its publication lock) meanwhile — the Go form of a transaction that
 // holds matter.js's lock (holdRequestor WebRtcTransportRequestorServerTest.ts:1184-1199, endHoldingTheLock
-// WebRtcTransportRequestorServerTest.ts:1314-1335). A change listener does not stand for it: the change is
-// handlers after the transaction released its locks
+// WebRtcTransportRequestorServerTest.ts:1314-1335). A change listener does
+// not stand for it: matter.js
+// calls its change handlers after the transaction released its locks
 // (packages/general/src/transaction/Tx.ts at effbe2151: #executeCommit
 // finalizes (#finalize, Tx.ts:768), #reset releases the locks Tx.ts:592-597, then succeeded runs
 // the post-commit executor Tx.ts:738-743). entered is closed when the change

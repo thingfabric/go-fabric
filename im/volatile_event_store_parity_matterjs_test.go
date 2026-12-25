@@ -8,8 +8,11 @@ package im
 // restart through a stored reservation. The Go counterpart is EventLog
 // with its counter persistence: the reservation is the persisted ceiling,
 // a restart a new log seeded from it as node/node.go wires it, clear with
-// keepNumbering DropBuffered. The log has no delete, no plain clear and no
-// non-volatile predecessor to convert; those cases stay missing.
+// keepNumbering DropBuffered. The log has no delete, no asynchronous
+// close, no plain clear, no block size check, no OccurrenceManager above it
+// and no non-volatile predecessor to convert; those cases stay missing. Two
+// more, the sequential numbers and the reservation stored before its number
+// is handed out, are in the tests script/testparity/register.json names.
 
 import (
 	"sync"
@@ -59,8 +62,9 @@ func esGet(l *EventLog, number uint64) (EventRecord, bool) {
 	return EventRecord{}, false
 }
 
-// TestVolatileEventStore ports the top-level cases
-// (VolatileEventStoreTest.ts:81-114, :233-237).
+// TestVolatileEventStore ports three of the top-level cases
+// (VolatileEventStoreTest.ts:81-114, :233-237), all but the sequential
+// numbers and the deleted occurrence.
 func TestVolatileEventStore(t *testing.T) {
 	t.Parallel()
 
@@ -93,8 +97,8 @@ func TestVolatileEventStore(t *testing.T) {
 	})
 }
 
-// TestVolatileEventStoreNumbering ports the "numbering" group
-// (VolatileEventStoreTest.ts:116-231). A Go reservation write is
+// TestVolatileEventStoreNumbering ports three cases of the "numbering"
+// group (VolatileEventStoreTest.ts:116-231). A Go reservation write is
 // synchronous, made before the number is handed out.
 func TestVolatileEventStoreNumbering(t *testing.T) {
 	t.Parallel()
@@ -137,9 +141,9 @@ func TestVolatileEventStoreNumbering(t *testing.T) {
 	})
 }
 
-// TestVolatileEventStoreClear ports the "clear" group
-// (VolatileEventStoreTest.ts:239-308) for keepNumbering, which is
-// DropBuffered.
+// TestVolatileEventStoreClear ports the three cases of the "clear" group
+// (VolatileEventStoreTest.ts:239-308) that clear the store with
+// keepNumbering, which is DropBuffered.
 func TestVolatileEventStoreClear(t *testing.T) {
 	t.Parallel()
 

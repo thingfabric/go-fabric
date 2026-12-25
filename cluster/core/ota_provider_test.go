@@ -186,8 +186,7 @@ func TestOTAProvider_NotAvailable(t *testing.T) {
 // TestOTAProvider_UpdateAvailable: the image over BDX — a 32-byte random
 // token (OtaSoftwareUpdateProviderServer.ts:42, OtaSoftwareUpdateProviderServer.ts:197-198), the URI bdx://<own node id, 16 upper-case hex>/
 // ota/<file> (OtaSoftwareUpdateProviderServer.ts:307, SoftwareUpdateManager.ts:711), the version, no
-// consent asked; the peer is enabled for the "ota" scope; the update is
-// Querying.
+// consent asked; the update is Querying.
 func TestOTAProvider_UpdateAvailable(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -503,8 +502,9 @@ func TestOTAProvider_Consent(t *testing.T) {
 }
 
 // TestOTAProvider_DirectConsentApply: an offer made on a consent the
-// provider obtained allows its apply until that consent is removed
-// (SoftwareUpdateManager.ts:1743-1761 at effbe2151, offerUpdate).
+// provider obtained allows its apply (SoftwareUpdateManager.ts:1743-1761
+// at effbe2151, offerUpdate). The removal of a consent is in
+// TestParityMatterJS_OTAProviderApplyTable.
 func TestOTAProvider_DirectConsentApply(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -564,8 +564,10 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 	<-done
 }
 
-// TestOTAProvider_NeedsACASEPeer: the commands need a remote actor on a
-// node session (OtaSoftwareUpdateProviderServer.ts:150-152).
+// TestOTAProvider_NeedsACASEPeer: QueryImage needs a remote actor on a
+// node session (queryImage, OtaSoftwareUpdateProviderServer.ts:150-152).
+// It also holds that a provider without an image source is refused and
+// that a file designator with a slash fails the query.
 func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)

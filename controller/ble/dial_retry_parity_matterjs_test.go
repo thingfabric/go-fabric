@@ -58,8 +58,9 @@ func (c *countedConn) Disconnect() error {
 // how matter.js opens a BLE channel in three attempts, and what ends them
 // early. Not here are the cases of a closed or reopened interface, of a
 // peripheral left failed or still reserved, of a connect error raised within
-// the call, of a link that drops while connecting, and of an abort during the
-// connect, the interview or after the channel completed.
+// the call, of a link that drops while connecting, of the abort listener
+// removed once the attempts end, and of an abort during the connect, the
+// interview or after the channel completed.
 func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one subtest per case
 	t.Parallel()
 	refused := errors.New("the radio refuses")

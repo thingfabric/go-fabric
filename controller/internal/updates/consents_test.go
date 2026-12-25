@@ -331,9 +331,9 @@ func TestConsentsReachedVersionNotRestored(t *testing.T) {
 	}
 }
 
-// TestConsentsSavedOncePerChangeOffTheLock (#705): every change of the
-// consents is saved once, the completion of an update included, which
-// reports no UpdateConsentChanged, and never with the manager's lock held.
+// TestConsentsSavedOncePerChangeOffTheLock (#705): a consent given and the
+// completion of its update, which drops the consent, are each saved once,
+// neither with the manager's lock held.
 func TestConsentsSavedOncePerChangeOffTheLock(t *testing.T) {
 	t.Parallel()
 	r := newPersistRig()
@@ -769,8 +769,9 @@ func TestConsentsReadOnceAtATime(t *testing.T) {
 	}
 }
 
-// TestConsentsReadLate: consents the store could not read at Start are the
-// manager's once it can, beside those given meanwhile, and are saved together.
+// TestConsentsReadLate: a consent the store could not read at Start is the
+// manager's once it can, its update queued; a consent the node is given after
+// that replaces it in the store.
 func TestConsentsReadLate(t *testing.T) {
 	t.Parallel()
 	r := newPersistRig()
@@ -924,8 +925,8 @@ func TestConsentsStoreThatStaysBroken(t *testing.T) {
 }
 
 // TestConsentsUnreadableStoreOverwritten: a stored record that is no consents counts
-// as none, is reported, and does not stand in the way of the consents given from
-// then on.
+// as none, is reported and overwritten, and a RemoveConsent after that reports no
+// error.
 func TestConsentsUnreadableStoreOverwritten(t *testing.T) {
 	t.Parallel()
 	r := newPersistRig()

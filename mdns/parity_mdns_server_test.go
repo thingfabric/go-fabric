@@ -26,15 +26,11 @@ import (
 
 // ─── Server responds to standard queries ─────────────────────────────────────
 
-// TestParityMdnsServer_RespondsToANYQuery verifies that after publishing a
-// service the advertiser's Active() set reflects the record.
-//
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:109 at effbe2151
-// (case "server responds to an ANY query with different Query messageTypes (Query)").
-//
-// Note: wire-level DNS encode/decode is not exposed in the go-fabric
-// Advertiser interface; the test validates the structural invariant
-// (record is in Active set) rather than the wire bytes.
+// TestParityMdnsServer_RespondsToANYQuery: after Publish, Active lists one
+// service. The Advertiser interface has no wire form, so no query is
+// answered here; matter.js's case "server responds to an ANY query with
+// different Query messageTypes (Query)" (MdnsServerTest.ts:109 at effbe2151)
+// is ported in responder_server_parity_matterjs_test.go.
 func TestParityMdnsServer_RespondsToANYQuery(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -52,8 +48,8 @@ func TestParityMdnsServer_RespondsToANYQuery(t *testing.T) {
 
 // ─── Unknown names and host names ────────────────────────────────────────────
 
-// TestParityMdnsServer_NoResponseForUnknownName: Active lists the published
-// service and no name that was not published. The answer engine's side,
+// TestParityMdnsServer_NoResponseForUnknownName: after a Publish, Active
+// does not list UNKNOWN-INSTANCE, a name not published. The answer engine's side,
 // matter.js's case "does not respond to queries for names we do not serve"
 // (MdnsServerTest.ts:1343 at effbe2151), is ported in
 // responder_server_parity_matterjs_test.go.
@@ -67,7 +63,7 @@ func TestParityMdnsServer_NoResponseForUnknownName(t *testing.T) {
 		t.Fatalf("Publish: %v", err)
 	}
 
-	// The active set should contain only the published service, not unrelated names.
+	// The active set does not contain a name that was not published.
 	active := adv.Active()
 	for _, a := range active {
 		if a.InstanceName == "UNKNOWN-INSTANCE" {
@@ -180,7 +176,8 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 		}
 	}
 
-	// SAI default must be 300 ms (not 0) per matter.js SessionIntervals.defaults.activeInterval.
+	// SAI must be written and not be 0; the default is 300 ms (matter.js
+	// SessionIntervals.defaults.activeInterval).
 	if sai := txtMap["SAI"]; sai == "0" || sai == "" {
 		t.Errorf("commissionable SAI=%q, want 300 (matter.js SessionIntervals.defaults)", sai)
 	}

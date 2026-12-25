@@ -235,9 +235,9 @@ func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 
 // TestDescriptorServerAddTags ports the four tag-edit cases of "addTags"
 // (DescriptorServerTest.ts:186-238) on a Descriptor with the TagList
-// feature and a TagList of tag(1), createTagged (:193-195). "requires the
-// TagList feature" is cluster/core:TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap;
-// here AddTags without the feature also fails with ErrTagListNotEnabled.
+// feature and a TagList of tag(1), createTagged (:193-195), and "requires
+// the TagList feature" (DescriptorServerTest.ts:240-245): AddTags without
+// the feature fails with ErrTagListNotEnabled.
 func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {

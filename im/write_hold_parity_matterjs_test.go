@@ -15,8 +15,9 @@
 // the competing exchange; the port drives HandleWrite once per
 // message, one WriteTransaction per exchange over one WriteHolds (what the
 // bridge keeps per exchange, bridge/exchange_routing.go), and runs the
-// competing write from the dispatcher's write hook where matter.js runs it
-// from a $Changing event or between the chunks.
+// competing write between two HandleWrite calls, or from the dispatcher's
+// write hook where matter.js runs it from a $Changing event, beside the
+// first chunk or while a write that fits one message is answered.
 package im
 
 import (

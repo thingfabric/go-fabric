@@ -24,7 +24,10 @@
 // "drops the policy from key sets stored by earlier versions" —
 // js-runtime-only: matter.js's persisted behavior state of earlier
 // matter.js versions carried the policy; the Go key-set table
-// (store.GroupKeySet) has no policy column and never had one.
+// (store.GroupKeySet) has no policy column. Those GroupKeyMap and
+// FabricGroups sync cases that have a Go form are in
+// group_key_management_sync_parity_matterjs_test.go and
+// group_key_management_parity_matterjs_test.go.
 package core_test
 
 import (

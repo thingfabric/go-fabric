@@ -48,7 +48,7 @@ func loadSchema(t *testing.T) *matterSchema {
 	t.Helper()
 	var s matterSchema
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal parity/schema.json: %v", err)
 	}
 	return &s
 }
@@ -93,7 +93,7 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 
 // TestParityMatterJS_DoorLockMandatoryAttributes verifies that
 // DoorLockServer.MatterDescribe().Attributes covers all five mandatory attributes and
-// that MatterRead returns a valid value for each.
+// that MatterRead answers each.
 func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 
@@ -252,8 +252,10 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 // access "R[W] VM" (OperatingMode, door-lock-cluster.element.ts:84-87) and
 // matter.js keeps it as writable state. A
 // supported mode (Normal, NoRemoteLockUnlock: their SupportedOperatingModes
-// bits are clear) is stored and read back; an unsupported or out-of-enum
-// one is a ConstraintError (connectedhomeip's TC-DRLK-2.1 steps 24b-24d).
+// bits are clear) is stored and read back, as connectedhomeip's
+// TC-DRLK-2.1 steps 24b-24d do; an unsupported one is a ConstraintError
+// (#assertOperatingModeSupported, DoorLockServer.ts:1197-1201), and so is
+// one outside OperatingModeEnum.
 func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{observed: true}}))

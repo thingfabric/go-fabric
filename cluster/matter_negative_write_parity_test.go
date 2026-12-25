@@ -6,9 +6,11 @@
 // # Purpose
 //
 // The schema parity tests (TestParity_*) hold cluster IDs and revisions;
-// this file holds write and invoke constraints: every row states a write or
-// an invoke matter.js refuses, and the IM status this module refuses it
-// with.
+// this file holds write and invoke constraints: a row states a write or an
+// invoke matter.js refuses, and the IM status this module refuses it with.
+// Two FanControl rows (FanMode=Medium on OffLowHigh, RockSetting outside
+// RockSupport) state a rule matter.js carries in its model's text only and
+// does not enforce.
 //
 // # How to add a row
 //
@@ -282,13 +284,13 @@ type negativeWriteCase struct {
 	wantStatus contract.Status
 }
 
-// TestNegativeWriteParity asserts that each listed attribute write, which
-// matter.js refuses, is refused by this module with the row's IM status
-// code.
+// TestNegativeWriteParity asserts that each listed attribute write is
+// refused by this module with the row's IM status code.
 //
-// Each row cites the matter.js source path and line number where the
-// rejection is defined.  Positive-control rows live in
-// TestPositiveWriteControl.
+// Each row cites the matter.js source the rule comes from. matter.js
+// refuses the write too, except in the two FanControl rows that cite
+// fan-control.resource.ts, whose rule it carries as text only.
+// Positive-control rows live in TestPositiveWriteControl.
 func TestNegativeWriteParity(t *testing.T) {
 	t.Parallel()
 
@@ -743,7 +745,8 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusBusy,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
+			// Mirrors matter.js
+			// packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:448-453
 			// (effbe2151): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",

@@ -14,7 +14,8 @@ package exchange
 // matter.js's established view (SessionManager.sessions) has no list on the
 // Go Manager: the per-peer cap is its one consumer here, and the peer set's
 // adoption is the CASE server's OnSession after the establishment
-// (client/handshake). Supersession is not modelled on the Manager.
+// (client/handshake). Supersession is not modelled on the Manager. Six of
+// the seventeen consumers SessionViewsTest.ts lists are here.
 
 import (
 	"context"

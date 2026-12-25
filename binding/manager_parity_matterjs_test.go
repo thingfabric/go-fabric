@@ -2,15 +2,15 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingManagerTest.ts
-// at effbe2151: cases that run on the manager alone; manager_test.go holds
-// others of them. The cases that need
+// at effbe2151: cases that run on the manager alone. The cases that need
 // a commissioned node — the register queue before the node is online, two
 // Binding servers sharing one group session, the server check against a
 // client-only cluster, the fabric replacement — are in
 // node/binding_manager_parity_matterjs_test.go.
 //
-// matter.js runs every case on MockServerNode with an OnOffLightSwitch on
-// endpoint 1 and a fake BindingServer whose `established` has an observer
+// matter.js runs these cases on MockServerNode with an OnOffLightSwitch on
+// endpoint 1, unless the case names another device, and a fake BindingServer
+// whose `established` has an observer
 // unless the case says otherwise; the port runs the manager over the
 // package's fakes (helpers_test.go) with the switch's topology: our node id
 // 100 on fabric 1 (node.addFabric()), the root and the switch's endpoint 1,
@@ -190,7 +190,7 @@ func (g *hookedGroups) Sender(ctx context.Context, fabricIndex datatype.FabricIn
 }
 
 // TestBindingManagerParityMatterJS ports the describe "BindingManager"
-// (BindingManagerTest.ts:109-884), the cases that run on the manager alone.
+// (BindingManagerTest.ts:109-884), cases of it that run on the manager alone.
 func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	switchClients := func(t *testing.T) []datatype.ClusterID {
@@ -509,10 +509,11 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 // holds the self-binding, TestParkedAgainWithoutObserver the observer that
 // went away. matter.js's
 // `established.observed.isObserved` after a dispose, an unregister or a
-// close is the record's listener watch (BindingManager.ts:383-394); the Go
-// manager watches its observers as a whole (OnEstablished) and keeps no
+// close is the record's releaseListenerWatch (BindingManager.ts:391-406); the
+// Go manager watches its observers as a whole (OnEstablished) and keeps no
 // per-record watch, so those lines have no counterpart — what the host
-// sees afterwards (nothing established, nothing removed) is asserted.
+// sees afterwards is asserted: nothing established for an entry that went
+// and, after a dispose, nothing removed.
 func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Parallel()
 	switchClients := func(t *testing.T) []datatype.ClusterID {

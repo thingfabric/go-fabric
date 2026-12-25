@@ -4,7 +4,7 @@
 // A port of matter.js packages/node/test/node/client/PeersAutoStartTest.ts
 // at effbe2151: the commissioned peers started when the controller goes
 // online, and not started with the opt-out, the expiry of uncommissioned
-// nodes running either way (Peers #nodeOnline; client.Registry.Start).
+// nodes running then all the same (Peers #nodeOnline; client.Registry.Start).
 // matter.js auto-starts by default (autoStartCommissionedPeers); the Go
 // registry's AutoStart is opt-in, so the default case sets it. "Online" is
 // the node's connection state.

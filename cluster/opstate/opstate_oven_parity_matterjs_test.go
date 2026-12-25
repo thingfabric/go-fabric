@@ -126,7 +126,7 @@ func TestOvenCavityPhaseList(t *testing.T) {
 }
 
 // TestOvenCavityCommands: Pause and Resume are refused at construction;
-// Start and Stop run through the base checks and the error reactors hold.
+// Start runs through the base checks and the error reactors hold.
 func TestOvenCavityCommands(t *testing.T) {
 	t.Parallel()
 	if _, err := opstate.NewOvenCavityOperationalState(opstate.Config{Handler: &device{}, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, States: washerStates}); !errors.Is(err, opstate.ErrCommandNotAllowed) {

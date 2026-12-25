@@ -154,10 +154,11 @@ func TestBridgedUniqueIDRefused(t *testing.T) {
 
 // TestBridgedUniqueIDChanged: under one key another UniqueID is another
 // device. The endpoint keeps its number and what is kept under the key —
-// the written label — and is a new instance, whose clusters all start at
-// new DataVersions and which the bridge reports whole
-// ([endpoint.Endpoint.SameInstance]), also for a host that names no
-// Spec.Instance. The same value again changes nothing.
+// the written label — and is a new instance, whose clusters start at new
+// DataVersions (read on BridgedDeviceBasicInformation and Identify) and
+// which the bridge reports whole ([endpoint.Endpoint.SameInstance]), also
+// for a host that names no Spec.Instance. The same value again changes
+// nothing.
 func TestBridgedUniqueIDChanged(t *testing.T) {
 	t.Parallel()
 	own := uidOfDev

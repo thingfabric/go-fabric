@@ -10,9 +10,10 @@
 // fabrictest device with the light on a bridged endpoint. A local call
 // (`endpoint.act(agent => agent.get(LightingOnOff).onWithTimedOff(…))`) is
 // the server's MatterInvoke inside Device.Act; a local state write
-// (`agent.get(LightingOnOff).state.onTime = …`) is its MatterWrite, the one
-// path the Go server offers for a write of OnTime or OffWaitTime
-// (Server.Set changes OnOff only). MockTime.advance is the site's fake
+// (`agent.get(LightingOnOff).state.onTime = …`) is its MatterWrite, the
+// write of OnTime or OffWaitTime that reaches the timers (Server.Set
+// changes OnOff only, Server.SetAttributes moves no timer).
+// MockTime.advance is the site's fake
 // clock Advance, MockTime.resolve is Site.Eventually, and
 // MockTime.timerCountFor("Timed on" / "Delayed off") is onoff.TimersRunning.
 // The OffOnly case invokes over the wire from a commissioned pair

@@ -38,7 +38,8 @@ import (
 
 // TestTimeFormatLocalizationServerParityMatterJS ports the describe
 // "TimeFormatLocalizationServer" (TimeFormatLocalizationServerTest.ts:73-97
-// at effbe2151), the createEndpoint cases.
+// at effbe2151): the start without CalendarFormat and the two
+// createEndpoint cases.
 func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	create := func(t *testing.T) interface {
@@ -316,7 +317,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 
 	// Go's own: an empty, non-nil list is no configuration, as matter.js's
 	// `!supportedCalendarTypes?.length` (TimeFormatLocalizationServer.ts:24
-	// at effbe2151). Refused with ErrLocalizationConfig before.
+	// at effbe2151).
 	t.Run("seeds an empty SupportedCalendarTypes with the ActiveCalendarType", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting()

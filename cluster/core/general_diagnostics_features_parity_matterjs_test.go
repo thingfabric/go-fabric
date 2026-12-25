@@ -7,8 +7,9 @@
 // maxPathsPerInvoke (GeneralDiagnosticsServer.ts:52-53 the default
 // selection, #assertDataModelTest :186-204, run from #online :415). The
 // file's first case ("lets a subclass of a derived type override the
-// extension methods and call super", :34-66) is a TypeScript type-level
-// check and has no Go form.
+// extension methods and call super",
+// GeneralDiagnosticsFeaturesTest.ts:34-66) is a TypeScript type-level check
+// and has no Go form.
 //
 // matter.js builds a MockServerNode whose root carries
 // GeneralDiagnosticsServer.with() and a basicInformation.maxPathsPerInvoke,

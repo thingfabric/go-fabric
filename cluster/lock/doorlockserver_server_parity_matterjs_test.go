@@ -268,7 +268,8 @@ func TestDoorLockServerParity(t *testing.T) {
 	t.Run("reports DUPLICATE ahead of a malformed user field", func(t *testing.T) {
 		f := createLock(t, nil)
 		f.setCredential(addPin(1, "1234", user1))
-		// Both rules are broken here (DoorLockServerTest.ts:811).
+		// Both rules are broken here (the setCredential
+		// request DoorLockServerTest.ts:812-819).
 		both := addPin(2, "1234", user1)
 		both.UserStatus = spec.ValueOf(lockdef.UserStatusOccupiedEnabled)
 		if got := f.setCredential(both); got.Status != statusDuplicate {

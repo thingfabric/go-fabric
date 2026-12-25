@@ -29,7 +29,7 @@ func loadSchemaCC(t *testing.T) *matterSchemaCC {
 	t.Helper()
 	var s matterSchemaCC
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal parity/schema.json: %v", err)
 	}
 	return &s
 }
@@ -54,14 +54,15 @@ func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 		t.Fatalf("matter.js schema has no ColorControl cluster (0x%04X)", ccdef.ClusterID)
 	}
 	if ccdef.Revision != rev {
-		t.Errorf("ColorControlClusterRevision = %d, want %d (matter.js HEAD)",
+		t.Errorf("ColorControl Revision = %d, want %d (matter.js HEAD)",
 			ccdef.Revision, rev)
 	}
 }
 
 // TestParityMatterJS_ColorControlMandatoryAttributes verifies that the
-// CT-only ColorControlServer exposes all mandatory attribute IDs from
-// Matter §3.2 for a CT-capable device.
+// CT-only ColorControlServer exposes the attributes with conformance M or CT
+// (color-control.element.ts); NumberOfPrimaries (M) and the globals are not
+// in the list.
 func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
@@ -182,8 +183,8 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 }
 
 // TestColorControl_FeatureMap_CTOnlyBit4 verifies that the CT-only server
-// returns FeatureMap with only bit 4 (CT feature) set. HS/XY bits must be
-// absent: the server lacks the attributes they make mandatory.
+// returns FeatureMap with bit 4 (CT feature) set and the HS and XY bits
+// clear: the server lacks the attributes they make mandatory.
 func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
@@ -248,7 +249,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testi
 			}
 		})
 	}
-	_ = srv // used to check default remains unchanged
+	_ = srv // each case builds a server of its own
 }
 
 // TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload verifies

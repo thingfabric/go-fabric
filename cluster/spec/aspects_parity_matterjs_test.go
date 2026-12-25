@@ -15,7 +15,7 @@ import (
 // runtime half of the model aspects. matter.js parses an aspect's text
 // (Access, Conformance, Constraint, Quality) into its model; the module
 // receives the parsed form in parity/schema.json and evaluates it in
-// cluster/spec.
+// schema (Conformance) and cluster/spec (Access).
 
 // TestConformanceApplicabilityParityMatterJS mirrors
 // packages/model/test/aspects/ConformanceTest.ts:701-804 at effbe2151

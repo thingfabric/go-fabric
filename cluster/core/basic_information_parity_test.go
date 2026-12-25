@@ -10,9 +10,11 @@
 //
 // The ports of matter.js's own tests in
 // packages/node/test/behaviors/basic-information/ are in
-// basic_information_validators_parity_matterjs_test.go and
-// capability_minima_parity_matterjs_test.go; basic_information_test.go has
-// the remaining cases.
+// basic_information_validators_parity_matterjs_test.go,
+// capability_minima_parity_matterjs_test.go,
+// configuration_version_parity_matterjs_test.go and, for
+// StoredNodeLabelTest.ts, node/stored_node_label_parity_matterjs_test.go;
+// basic_information_test.go has the remaining cases.
 
 package core_test
 
@@ -91,7 +93,7 @@ func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 // Mirrors matter.js packages/model/src/common/Specification.ts
 // SPECIFICATION_VERSION constant (0x01060100 = Matter 1.6.1.0).
 // cluster.SpecificationVersion holds the go-fabric constant; the
-// test asserts it reaches the wire.
+// test asserts that MatterRead answers it.
 func TestParityMatterJS_BasicInfoServer_SpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -246,15 +248,16 @@ func TestBasicInformationRootReachableTrue(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX pins the
-// Location default. matter.js's model gives Location the default "XX",
+// TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX pins that
+// Location is served without a configured one. matter.js's model gives
+// Location the default "XX",
 // which stands for no particular region (§11.1.5.7).
 //
 // Mirrors matter.js packages/model/src/standard/elements/
 // basic-information.element.ts:40-41 at effbe2151 (constraint "2",
 // default "XX").
-// Full constraint check covered by TestBasicInfo_DefaultLocation in
-// basic_information_test.go (imports tlv package).
+// The value "XX" is pinned by TestBasicInfo_DefaultLocation in
+// basic_information_test.go.
 func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()

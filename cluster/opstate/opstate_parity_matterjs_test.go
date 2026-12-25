@@ -20,8 +20,8 @@ import (
 )
 
 // TestParityMatterJS_OperationalStateRevisionIDsAndAccess pins both
-// clusters' revisions, element ids, access and qualities against the
-// matter.js HEAD snapshot.
+// clusters' revisions, element ids and attribute access, and the quality
+// of CountdownTime, against the matter.js HEAD snapshot.
 func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -90,8 +90,9 @@ func commandNames(c opstate.Command) map[string]bool {
 }
 
 // TestParityMatterJS_OperationalStateCommandConformance builds every
-// command set and checks that NewOperationalState accepts exactly the sets matter.js's
-// conformance allows ("Resume, O", "Start, O", "Pause, O", "O"; the
+// command set and checks that each cluster's constructor
+// (NewOperationalState, NewRvcOperationalState) accepts exactly the sets
+// matter.js's conformance allows ("Resume, O", "Start, O", "Pause, O", "O"; the
 // derivation's "X" for Start / Stop) and that AcceptedCommandList /
 // GeneratedCommandList follow ("Pause | Stop | Start | Resume").
 func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {

@@ -7,15 +7,15 @@
 // state: #setupThermostatLogic initialises temperatureSetpointHoldDuration to
 // null when temperatureSetpointHold is present
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855), leaves
-// setpointHoldExpiryTimestamp unset (:858-865) and runs no hold timer (:867,
+// setpointHoldExpiryTimestamp unset (:858-866) and runs no hold timer (:867,
 // #handleTemperatureSetpointHoldChange commented out); with
 // ThermostatSuggestions a hold change re-evaluates the suggestions
 // (#reevaluateSuggestions, ThermostatServer.ts:2275). connectedhomeip hands a write of
 // the hold or its duration to a hold delegate
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
 // 043d5633) and takes ThermostatRunningState from its delegate
-// (ThermostatClusterBase.cpp:276-288). The hold write reaching the host
-// through the Sink follows that delegate.
+// (GetRunningState, ThermostatClusterBase.cpp:254-262). The hold write
+// reaching the host through the Sink follows that delegate.
 package thermo_test
 
 import (
@@ -275,8 +275,8 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 
 // TestInboundHoldAndRunningState: the device's own hold and relay state
 // are stored and reported as the host's change, without the Sink; a value
-// outside its type, or an attribute the server does not serve, is logged
-// and changes nothing.
+// outside its type, or an attribute the server does not serve, changes
+// nothing. The error the setters return for it is not checked here.
 func TestInboundHoldAndRunningState(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("must not be called")}

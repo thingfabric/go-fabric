@@ -20,10 +20,13 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsServerTest.ts at effbe2151 (matter.js #4881), ported by meaning on
-// the server: matter.js's createDevice configures deviceTestEnableKey and a
-// TriggerServer that supports one trigger, here the configuration's
-// TestEnableKey with a TestEventTriggers handler that supports one.
+// GeneralDiagnosticsServerTest.ts at effbe2151 (matter.js #4881) that have a Go
+// form, ported by meaning on the server: matter.js's createDevice configures
+// deviceTestEnableKey and a TriggerServer that supports one trigger, here the
+// configuration's TestEnableKey with a TestEventTriggers handler that supports
+// one. Left out are the three cases that set the attribute itself, or the key
+// after initialization: the Go server takes the key alone, at construction.
+// The describe "faults" is TestGeneralDiagnosticsFaultsParityMatterJS.
 
 var (
 	gdEnableKey = []byte{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f}
@@ -133,8 +136,9 @@ func TestGeneralDiagnosticsServerTestEventTrigger(t *testing.T) {
 
 	t.Run("rejects an all-zero key after the configured key was cleared", func(t *testing.T) {
 		t.Parallel()
-		// Clearing is configuring the all-zero key, matter.js's "not
-		// enabled" (GeneralDiagnosticsServer.ts:144-154 at effbe2151).
+		// Clearing is configuring the all-zero key: matter.js's initialize
+		// takes an all-zero deviceTestEnableKey for none as well
+		// (GeneralDiagnosticsServer.ts:144-154 at effbe2151).
 		g, triggered := gdDevice(t, gdZeroKey)
 		if s := gdTrigger(t, g, gdZeroKey, gdSupportedTrigger); s != contract.StatusConstraintError || len(*triggered) != 0 {
 			t.Errorf("status %v, triggered %v", s, *triggered)

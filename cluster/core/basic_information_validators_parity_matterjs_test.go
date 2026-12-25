@@ -33,8 +33,7 @@ import (
 // (BasicInformationValidatorsTest.ts:40-42): a state with uniqueId "abc"
 // and serialNumber "def" and no vendorId/productId passes. On a Go bridged
 // device an absent VendorID/ProductID is one not stated; the constructor
-// accepts it and the two attributes are not served. NodeLabel is set
-// because the Go constructor requires it.
+// accepts it and the two attributes are not served.
 func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{

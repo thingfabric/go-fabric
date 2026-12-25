@@ -601,7 +601,7 @@ func decodeReportDataTags(t *testing.T, wire []byte) map[uint8]bool {
 		}
 		// Record context tags at top-level BEFORE incrementing depth for containers.
 		if depth == 1 && el.Tag.Kind == tlv.TagKindContext {
-			found[uint8(el.Tag.Number)] = true //nolint:gosec // context tag number is 0..7 in spec-conforming TLV
+			found[uint8(el.Tag.Number)] = true //nolint:gosec // a context tag number is one byte
 		}
 		if el.IsContainer {
 			depth++

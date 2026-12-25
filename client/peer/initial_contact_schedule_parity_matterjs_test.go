@@ -263,7 +263,7 @@ func TestInitialContactScheduleParity(t *testing.T) {
 		}
 	})
 
-	// The ends of an attempt other than an unacknowledged Sigma1
+	// The describe "other ends of an attempt"
 	// (InitialContactScheduleTest.ts:198-265).
 	switched := func(t *testing.T) *initialContactSchedule {
 		t.Helper()

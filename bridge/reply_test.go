@@ -550,8 +550,8 @@ func TestChunkReportData_EventReports_FastPath(t *testing.T) {
 }
 
 // TestChunkReportData_EventReports_Splits verifies that event reports
-// are chunked when the budget is tight (exercises addEventReport
-// closure and its budget-split branch).
+// are chunked when the budget is tight (exercises the chunker's
+// addEventReport and its budget-split branch).
 func TestChunkReportData_EventReports_Splits(t *testing.T) {
 	t.Parallel()
 	events := make([]im.EventReport, 100)
@@ -575,9 +575,9 @@ func TestChunkReportData_EventReports_Splits(t *testing.T) {
 	}
 }
 
-// TestChunkReportData_MixedReports_Splits verifies that mixed attribute
-// and event reports both flow through the addAttributeReport and
-// addEventReport closures with a tight budget.
+// TestChunkReportData_MixedReports_Splits verifies that attribute and
+// event reports together are split into several chunks under a tight
+// budget; it does not count the reports in them.
 func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 	t.Parallel()
 	reports := make([]im.AttributeReport, 20)
@@ -848,8 +848,9 @@ func encodeFabricList(t *testing.T, fabrics []opcredsdef.FabricDescriptorStruct)
 }
 
 // TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil
-// verifies that the VidVerificationStatement field (tag 0x06) is not present
-// in the TLV output when the field is nil.
+// encodes a descriptor whose VidVerificationStatement (tag 0x06) is nil and
+// scans the TLV output for the byte 0x26. It does not show that the field is
+// left out: the scan does not see a statement (below).
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *testing.T) {
 	t.Parallel()
 	fabrics := []opcredsdef.FabricDescriptorStruct{
@@ -867,13 +868,13 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *te
 	// which no field of this list is written as. The statement is an octet
 	// string and would start with 0x30 0x06: this scan does not see it.
 	if slices.Contains(raw, 0x26) {
-		t.Error("VidVerificationStatement tag 0x06 present in TLV but field is nil")
+		t.Error("control byte 0x26 present in TLV of a descriptor without a VidVerificationStatement")
 	}
 }
 
 // TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet
-// verifies that the VidVerificationStatement field (tag 0x06) IS present
-// in the TLV output when the field is non-nil.
+// verifies that the payload of a non-nil VidVerificationStatement (tag 0x06)
+// is in the TLV output, by its first byte; the tag is not checked.
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *testing.T) {
 	t.Parallel()
 	stmt := make([]byte, 10)
@@ -1006,9 +1007,9 @@ func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 
 // TestSecureReplyCarriesNoDestNodeID holds the node ids of a unicast
 // reply's header: a reply on a secure session carries none, whatever the
-// request carried; on the unsecured session it carries exactly one — the
-// peer's source as the destination, or, when the peer named only a
-// destination, that as the source.
+// request carried; on the unsecured session it carries one — the peer's
+// source as the destination, or, when the peer named only a destination,
+// that as the source — and none when the request named neither.
 func TestSecureReplyCarriesNoDestNodeID(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

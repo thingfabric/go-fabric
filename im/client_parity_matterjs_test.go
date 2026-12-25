@@ -8,7 +8,8 @@ package im
 // and TimedRequest fixtures of testdata/im-wire-fixtures.json are encoded
 // with this package's MarshalTLV and compared byte for byte; the
 // WriteResponse, SubscribeResponse and ReportData fixtures are decoded
-// with the client decoders and compared field for field. Generator:
+// with the client decoders and compared in the fields
+// TestParityClientDecoderFixtures names. Generator:
 // notes/parity/matter/generate-im-wire-fixtures.ts.
 
 import (
@@ -286,9 +287,11 @@ func TestParityClientRequestFixtures(t *testing.T) {
 }
 
 // TestParityClientDecoderFixtures: the WriteResponse, SubscribeResponse
-// and ReportData fixtures decode with the client decoders into the values
-// the fixture states (TlvWriteResponse.ts, TlvSubscribeResponse.ts,
-// TlvDataReport.ts).
+// and ReportData fixtures decode with the client decoders into the
+// fixture's values (TlvWriteResponse.ts, TlvSubscribeResponse.ts,
+// TlvDataReport.ts): each write status's endpoint, attribute and status,
+// SubscriptionId and MaxInterval, and a report's MoreChunkedMessages,
+// SuppressResponse and SubscriptionId.
 func TestParityClientDecoderFixtures(t *testing.T) {
 	t.Parallel()
 	for _, rec := range loadFixtures(t) {
@@ -328,9 +331,9 @@ func TestParityClientDecoderFixtures(t *testing.T) {
 }
 
 // TestClientReportDataRoundTrip: a ReportData with attribute data and
-// status, chunked-list entries, tag compression and an event with each
-// optional field decodes back through UnmarshalReportDataTLV, values
-// through the readers.
+// status, chunked-list entries, tag compression and events with system
+// and delta system timestamps decodes back through UnmarshalReportDataTLV,
+// values through the readers.
 func TestClientReportDataRoundTrip(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
@@ -429,7 +432,7 @@ func TestClientReportDataRoundTrip(t *testing.T) {
 	if !es.IsStatus || es.Status.Status != contract.StatusUnsupportedEvent || es.Path.Event != 2 {
 		t.Errorf("event status %+v", es)
 	}
-	// Truncations and wrong shapes are ErrInvalidReportData.
+	// Truncations and wrong shapes are refused.
 	for i := 1; i < len(b); i++ {
 		if _, err := UnmarshalReportDataTLV(tlv.NewDecoder(b[:i]), reader, events); err == nil {
 			t.Fatalf("truncation at %d decoded", i)

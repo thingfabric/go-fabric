@@ -124,12 +124,12 @@ func stepCT(mode, size, tenths, minimum, maximum uint64) map[uint8]any {
 	return map[uint8]any{0: mode, 1: size, 2: tenths, 3: minimum, 4: maximum, 5: uint64(0), 6: uint64(0)}
 }
 
-// TestMoveColorTemperatureReadsPartWay is connectedhomeip's TC-CC-6.2
-// (Test_TC_CC_6_2.yaml) on a 153-370 light: MoveColorTemperature up at a rate that spans the
-// range in 20 s reads between the bounds after 10 and 20 s and the maximum
-// after 25 s; down likewise to the minimum. matter.js
-// ColorControlServer.moveColorTemperatureLogic: target the bound, rate
-// Rate per second.
+// TestMoveColorTemperatureReadsPartWay is taken from connectedhomeip's
+// TC-CC-6.2 (Test_TC_CC_6_2.yaml), on a 153-370 light: MoveColorTemperature
+// up at a rate that spans the range in 21.7 s reads between the bounds
+// after 10 s and the maximum after 25 s; down likewise to the minimum.
+// matter.js ColorControlServer.moveColorTemperatureLogic: target the bound,
+// rate Rate per second.
 func TestMoveColorTemperatureReadsPartWay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, _, _ := managedCT(true)

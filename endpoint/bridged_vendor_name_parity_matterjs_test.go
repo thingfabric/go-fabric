@@ -68,7 +68,7 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 		t.Errorf("VendorName with a host value = %v (served %v), want the host's", v, ok)
 	}
 	if v, ok := read(t, base, spec("")); ok {
-		t.Errorf("VendorName with neither = %v, want the attribute not served", v)
+		t.Errorf("VendorName without a host value = %v, want the attribute not served", v)
 	}
 	// A VendorName beyond the constraint refuses the assembly rather than
 	// being served cut.

@@ -42,8 +42,9 @@ func TestPaseAdapter_PBKDFParamsMissing(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_NilVerifierProcessPake1Errors — nil verifier → non-nil
-// error from ProcessPake1.
+// TestPaseAdapter_NilVerifierProcessPake1Errors — a Pake1 without a
+// PBKDFParamRequest before it is an error, on an adapter whose factory
+// returns no verifier; the step order refuses it before the factory is asked.
 func TestPaseAdapter_NilVerifierProcessPake1Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)
@@ -53,8 +54,9 @@ func TestPaseAdapter_NilVerifierProcessPake1Errors(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_NilVerifierProcessPake3Errors — nil verifier → non-nil
-// error from ProcessPake3.
+// TestPaseAdapter_NilVerifierProcessPake3Errors — a Pake3 without a Pake1
+// before it is an error, on an adapter whose factory returns no verifier;
+// the step order refuses it before a verifier is needed.
 func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(nil)
@@ -120,9 +122,8 @@ func paseRoundTrip(t *testing.T, a *PaseAdapter) (opcode mrp.SCOpcode, body []by
 
 // paseHandshakeToPake3 drives PBKDFParam → Pake1 → Pake2 against the
 // adapter and returns the encoded Pake3 the commissioner would send
-// next. Split out of [paseRoundTrip] so tests that must invoke
-// ProcessPake3 from their own goroutine (deadlock detection) keep all
-// t.Fatalf calls on the test goroutine.
+// next. Split out of [paseRoundTrip] for the tests that send the Pake3
+// themselves, change it first or leave it out.
 func paseHandshakeToPake3(t *testing.T, a *PaseAdapter) []byte {
 	t.Helper()
 	const (
@@ -268,7 +269,7 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 		// deadlock. Under the adapter mutex TryLock fails — a
 		// deterministic signal, where the call itself would deadlock.
 		if !a.mu.TryLock() {
-			t.Error("ProcessPake3 deadlocks: OnSessionEstablished ran under the adapter mutex")
+			t.Error("ProcessPake3 deadlocks: OnEstablished ran under the adapter mutex")
 			return nil
 		}
 		a.mu.Unlock()
@@ -313,9 +314,10 @@ func TestPaseAdapter_CallbackErrorWrapped(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_NoCallbackOnDecodeError — a malformed Pake3 payload
-// must RETURN the decode error (so handlePase counts the brute-force
-// attempt) and must NOT invoke the session callback.
+// TestPaseAdapter_NoCallbackOnDecodeError — a malformed Pake3 that comes
+// before any Pake1 must RETURN an error (so handlePase counts the
+// brute-force attempt) and must NOT invoke the session callback. The step
+// order refuses it; its payload is not decoded.
 func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterOn(newTestVerifier(t))
@@ -332,7 +334,7 @@ func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 		t.Fatalf("malformed Pake3 returned opcode=0x%02X body_len=%d; want (0, nil)", opcode, len(body))
 	}
 	if called.Load() {
-		t.Fatal("callback must not be invoked when Pake3 decode fails")
+		t.Fatal("callback must not be invoked when the Pake3 is refused")
 	}
 }
 

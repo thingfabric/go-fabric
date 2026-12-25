@@ -192,7 +192,9 @@ func TestParityStatusReport(t *testing.T) {
 // (SecureChannelProtocol.ts:121-129); the IM handlers require a secure session
 // (ClientSubscriptionHandler.ts:25, true). The matter.js cases run on an
 // unsecured session a peer opened; on one this node opened the Secure
-// Channel opens nothing — ahead of matter.js.
+// Channel opens nothing — ahead of matter.js. On a secure session a Sigma1
+// reaches no handler here, unlike matter.js
+// (BD-Matter-Controller-Sigma1OnSecureSessionIgnored).
 func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

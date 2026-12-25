@@ -338,8 +338,7 @@ func TestRetransmissionSchedule(t *testing.T) {
 // (#isTransmissionBudgetSpent, MessageExchange.ts:938-942),
 // MaxRetransmissionTime caps the backoff no lower than the idle interval
 // and InitialRetransmissionTime is added (#backOffFor,
-// MessageExchange.ts:1296-1319); an active peer is retried on its active
-// interval.
+// MessageExchange.ts:1296-1319).
 func TestRetransmissionOptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -871,8 +870,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 
 // TestExchangeQueueIsBounded: an exchange whose reader does not call Next
 // queues at most [maxQueuedMessages] of the peer's messages; the next one
-// is acknowledged and aborts the exchange with a flow error — dropping it
-// would desynchronise the acknowledgements — and the delivered-work count
+// aborts the exchange with a flow error, and the delivered-work count
 // returns to zero. The module's own bound, ahead of matter.js, whose
 // queue has none.
 func TestExchangeQueueIsBounded(t *testing.T) {

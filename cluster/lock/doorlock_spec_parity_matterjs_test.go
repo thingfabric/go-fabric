@@ -27,7 +27,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 }
 
 // TestRequestsTakeTheGeneratedStructs pins the shapes the bridge hands
-// over — the three requests decode through the definition — and the write
+// over — the three requests as the generated structs — and the write
 // statuses the definition answers: UNSUPPORTED_WRITE for a served read-only
 // attribute, UNSUPPORTED_ATTRIBUTE for one the server does not serve,
 // CONSTRAINT_ERROR for a value outside OperatingModeEnum.

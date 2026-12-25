@@ -42,7 +42,7 @@ type seenEvent struct {
 }
 
 // switchPair is ClientEventNotificationTest.ts:334-356 switchPair: a
-// commissioned pair whose device has a momentary switch (with release and
+// commissioned pair whose device has a momentary switch with release (and
 // multi-press when multi), the client node subscribed, the hook recording
 // the switch's events.
 type switchPair struct {

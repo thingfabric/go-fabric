@@ -31,9 +31,10 @@ func protoOn(to msg, opcode uint8) message.ProtocolHeader {
 }
 
 // TestClientInteractionSubscribeAbortedParity: an aborted subscribe
-// returns at once; its exchange stays open for the peer's report until
-// the interaction closes, and Close ends that wait
-// (ClientInteractionSubscribeTest.ts:222-236).
+// returns at once, and Close ends the wait for the peer's report
+// (ClientInteractionSubscribeTest.ts:222-236). That the exchange stays
+// open until then is
+// TestClientInteractionSubscribeAbandonedReportParity's.
 func TestClientInteractionSubscribeAbortedParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -153,7 +153,9 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		}
 	})
 
-	// DclOtaUpdateServiceTest.ts:1036-1118 at effbe2151
+	// DclOtaUpdateServiceTest.ts:1036-1118 at effbe2151, without its local
+	// image and the queries over all modes and by isProduction
+	// (DclOtaUpdateServiceTest.ts:1082-1117).
 	t.Run("filters by mode using new mode parameter", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

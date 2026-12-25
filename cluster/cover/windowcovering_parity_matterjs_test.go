@@ -98,7 +98,7 @@ func TestParityMatterJS_WindowCoveringAttrConstants(t *testing.T) {
 			t.Parallel()
 
 			if c.got != c.expected {
-				t.Errorf("wire.WindowCoveringAttr%s = 0x%04X, want 0x%04X", c.name, c.got, c.expected)
+				t.Errorf("wcdef.Attr%s = 0x%04X, want 0x%04X", c.name, c.got, c.expected)
 			}
 		})
 	}
@@ -125,7 +125,7 @@ func TestParityMatterJS_WindowCoveringCmdConstants(t *testing.T) {
 			t.Parallel()
 
 			if c.got != c.expected {
-				t.Errorf("wire.WindowCoveringCmd%s = 0x%02X, want 0x%02X", c.name, c.got, c.expected)
+				t.Errorf("wcdef.Cmd%s = 0x%02X, want 0x%02X", c.name, c.got, c.expected)
 			}
 		})
 	}
@@ -234,8 +234,8 @@ func TestWindowCoveringServer_DownOrClose(t *testing.T) {
 	}
 }
 
-// TestWindowCoveringServer_StopMotion verifies StopMotion clears the
-// operational status.
+// TestWindowCoveringServer_StopMotion verifies that StopMotion on a cover
+// at rest is accepted and leaves OperationalStatus at 0.
 func TestWindowCoveringServer_StopMotion(t *testing.T) {
 	t.Parallel()
 
@@ -535,7 +535,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 }
 
 // TestWindowCoveringMaintenanceMode: MaintenanceMode clears ConfigStatus
-// Operational and answers every movement command BUSY until it is cleared;
+// Operational and answers DownOrClose and StopMotion BUSY until it is cleared;
 // MotorDirectionReversed on a lift sets LiftMovementReversed; each
 // ConfigStatus move is reported. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:162-200

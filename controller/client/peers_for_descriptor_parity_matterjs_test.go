@@ -5,7 +5,8 @@
 // at effbe2151: finding or creating the controller's node for a discovered
 // device descriptor (Peers.forDescriptor; client.Registry.ForDevice).
 // matter.js runs it on a MockServerNode's peers; the port on a fabrictest
-// controller's registry, the device descriptor matter.js's DEVICE.
+// controller's registry, the device descriptor matter.js's DEVICE. The two
+// cases of a lookup while the node is deleted are not ported.
 package client_test
 
 import (

@@ -320,7 +320,8 @@ func TestManagerFailedUpdateLifeParity(t *testing.T) {
 func firstAnswered(n int) (bool, error) { return n > 1, nil }
 
 // TestManagerConsentDuringAnUpdateParity: the consent for another version
-// given while an update runs takes effect when that update ends
+// given while the node follows an attempt takes effect when that update
+// ends; an update only announced takes the version at once
 // (#retarget, #storeConsent; SoftwareUpdateManager.ts:482-507, :1590-1625 at
 // effbe2151).
 func TestManagerConsentDuringAnUpdateParity(t *testing.T) {

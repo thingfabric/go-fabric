@@ -17,12 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestServerMatchesTheGeneratedDefinition holds every selection the server
-// serves against matter.js thermostat-cluster.element.ts
+// TestServerMatchesTheGeneratedDefinition holds 44 of the selections the
+// server serves against matter.js thermostat-cluster.element.ts
 // (spectest.CheckServer): HEAT, COOL, HEAT+COOL and HEAT+COOL+AUTO, each
-// with and without LTNE, OCC, PRES and MSCH (with PRES as well), with
-// TEVT (with OCC, PRES and MSCH as well), and with PRES and TSUGGEST (with
-// TEVT as well).
+// alone and with LTNE; OCC; PRES; OCC and PRES; MSCH; PRES and MSCH; TEVT;
+// TEVT, OCC, PRES and MSCH; PRES and TSUGGEST; TEVT, PRES and TSUGGEST.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, base := range []tdef.Feature{

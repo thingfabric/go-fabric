@@ -21,7 +21,12 @@ import (
 // models the TS builds (lightingFeatureModel, ownConformanceModel,
 // singletonModel and the inline ones), each subtest named by its it case.
 // What the assembler decides — the Binding server Base mandates — is in
-// binding_mount_test.go (TestBindingMountParityMatterJS).
+// binding_mount_test.go (TestBindingMountParityMatterJS). The cases without
+// a subtest here (DeviceTypeConformanceTest.ts:263, :272, :320, :332, :379,
+// :506, :518, :661, :831) are the model-level tests', which
+// script/testparity/register.json lists; "keeps the refused endpoint out of
+// a violation error's own enumerable properties"
+// (DeviceTypeConformanceTest.ts:989) has no Go form.
 
 // Device types and clusters of the cases below.
 const (

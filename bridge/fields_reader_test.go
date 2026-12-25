@@ -270,9 +270,9 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 }
 
 // TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime
-// verifies that both LevelControl command IDs that dispatch to the
-// generated definition — MoveToLevel (0x00) and MoveToLevelWithOnOff
-// (0x04) — decode a payload whose TransitionTime context tag 1 is
+// verifies that the LevelControl commands MoveToLevel (0x00) and
+// MoveToLevelWithOnOff (0x04) decode, through the generated definition,
+// a payload whose TransitionTime context tag 1 is
 // entirely ABSENT (no TLV Null placeholder) into the generated request
 // with TransitionTime null, its fallback (bridge/fields_definition.go
 // requestFallbacks) — a deliberate divergence recorded as
@@ -637,7 +637,7 @@ func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
 // an error.
 //
 // Byte layout: 0x24 (context-tag kind, TypeUnsignedInt1) | 0x00 (tag number)
-// — no following value byte, so readValue returns io.EOF.
+// — no following value byte, so readValue returns ErrTruncated.
 func truncatedContextTagDec() *tlv.Decoder {
 	return tlv.NewDecoder([]byte{0x24, 0x00})
 }

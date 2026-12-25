@@ -347,8 +347,9 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // route into the Common-vendor PASE/IM handlers just because the low bits
 // match. Mirrors matter.js MessageCodec.ts:468-469 at effbe2151, which
 // keys dispatch on the full 32-bit (vendorId*0x10000 + protocolId)
-// identifier. Also confirms the PASE handler that a naive ProtocolID-only
-// switch would have invoked never sees the forged frame.
+// identifier. The PASE handler sees no Pake1 of the forged frame; no
+// PBKDFParamRequest began its handshake, so that alone would keep it away
+// too, and ErrUnknownProtocol is what shows the rejection.
 func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -526,8 +527,8 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datat
 // TestDispatch_IMSubscribeReplies verifies that a SubscribeRequest is
 // decoded AND replied to at the dispatch() → handleSubscribeRequest
 // routing boundary. buildIMSubscribeRequestPayload builds an empty
-// request (no AttributeRequests, no EventRequests), which the
-// matched-path gate in handleSubscribeRequest (subscribe.go) rejects
+// request (no AttributeRequests, no EventRequests), which the check for
+// an empty request in handleSubscribeRequest (subscribe.go) rejects
 // with a top-level StatusResponse(InvalidAction) rather than
 // establishing — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
 // attributes or events requested"). A Subscribe naming a real matching
@@ -589,8 +590,8 @@ func TestDispatch_IMInvalidOpcode(t *testing.T) {
 
 // TestDispatch_NoDispatcherDropsSilently verifies that when the bridge
 // has no assembled dispatcher (constructed bare without Start), dispatch
-// returns nil for a valid IM ReadRequest: the request is dropped with a
-// debug line and no answer.
+// returns nil for a valid IM ReadRequest. That the request is dropped with
+// a debug line and no answer is not checked here.
 func TestDispatch_NoDispatcherDropsSilently(t *testing.T) {
 	t.Parallel()
 	// White-box: construct only the fields dispatch touches when

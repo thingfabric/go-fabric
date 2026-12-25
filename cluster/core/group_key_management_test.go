@@ -146,8 +146,9 @@ func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 	}
 }
 
-// A command without an accessing fabric answers UnsupportedAccess: the
-// server has no setter that scopes one.
+// TestGKM_NoAccessingFabricScopesNoCommand: KeySetReadAllIndices without an
+// accessing fabric answers UnsupportedAccess; the server has no setter that
+// scopes one.
 func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -162,7 +163,7 @@ func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 func TestGKM_InvokeWithoutFabric_Fails(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	// fabric == 0 (initial) → error.
+	// No accessing fabric → error.
 	_, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x04, nil)
 	if specserver.StatusOf(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAccess)
@@ -741,7 +742,7 @@ func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {
 	}
 }
 
-// containsStr is a small helper to avoid importing strings in the test file.
+// containsStr reports whether sub is within s.
 func containsStr(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || sub == "" ||
 		func() bool {
@@ -835,8 +836,8 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 }
 
 // TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback verifies that
-// MatterRead (no request behind it) covers every fabric the store holds
-// and, with none, returns an empty list.
+// MatterRead (no request behind it) returns an empty list when the store
+// holds no mapping.
 func TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)

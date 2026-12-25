@@ -832,8 +832,10 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 		t.Errorf("unfiltered on the wire = %+v, want fabric 2's KeySetId withheld", wire)
 	}
 
-	// The surface matter.js derives from groupcast.element.ts with
-	// Listener, Sender and PerGroup.
+	// FeatureMap and ClusterRevision are what matter.js derives from
+	// groupcast.element.ts with Listener, Sender and PerGroup; the two
+	// limits of 44 are its server's own (maxMembershipCount,
+	// GroupcastServer.ts:958; maxMcastAddrCount, GroupcastServer.ts:960).
 	for attr, want := range map[datatype.AttributeID]any{
 		0x0001: uint16(44), 0x0002: uint16(44), 0x0003: uint16(1),
 		spec.AttrFeatureMap: uint32(0x7), spec.AttrClusterRevision: uint16(1),
@@ -980,11 +982,11 @@ func surfaceFromSchema(t *testing.T, clusterID datatype.ClusterID, features ...s
 	return schemaSurface{}
 }
 
-// TestGroupcastAndAuxiliarySurfaceMatchSchema pins AttributeList,
-// AcceptedCommandList, GeneratedCommandList, EventList and FeatureMap of
-// Groupcast (Listener + Sender + PerGroup, GroupcastServer.ts:125 at effbe2151) and
-// AccessControl (Extension + Auxiliary) to parity/schema.json, the
-// matter.js HEAD pin.
+// TestGroupcastAndAuxiliarySurfaceMatchSchema pins the attribute, command
+// and event lists and FeatureMap of Groupcast (Listener + Sender + PerGroup,
+// GroupcastBase, GroupcastServer.ts:125 at effbe2151), and the attribute and
+// event lists and FeatureMap of AccessControl (Extension + Auxiliary), to
+// parity/schema.json, the matter.js pin.
 func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 	t.Parallel()
 	f := newGCFixture(t, 1)
@@ -1316,8 +1318,10 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestGroupcastGKMMirrorParityMatterJS ports the describe "GKM mirror"
-// (GroupcastServerTest.ts:637-947).
+// TestGroupcastGKMMirrorParityMatterJS ports eight of the nine cases of the
+// describe "GKM mirror" (GroupcastServerTest.ts:637-947). Not ported:
+// "removes auxiliary ACLs of a membership change whose storage commit
+// fails" (GroupcastServerTest.ts:762-798).
 func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1459,8 +1463,11 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestGroupcastEndpointMirrorParityMatterJS ports the describe "endpoint
-// mirror" (GroupcastServerTest.ts:949-1020).
+// TestGroupcastEndpointMirrorParityMatterJS ports two of the three cases of
+// the describe "endpoint mirror" (GroupcastServerTest.ts:949-1020). The
+// third, "creates the GKM groupTable entry without a GroupName"
+// (GroupcastServerTest.ts:974-992), is held by
+// TestParityMatterJS_GroupTableNameOfAJoinedGroup.
 func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1493,10 +1500,15 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestGroupcastLegacyRemovalPruneParityMatterJS ports the server-side cases
-// of the describe "legacy removal prune" (GroupcastServerTest.ts:1022-1280);
+// TestGroupcastLegacyRemovalPruneParityMatterJS ports four of the seven
+// cases of the describe "legacy removal prune"
+// (GroupcastServerTest.ts:1022-1280);
 // gkm.removeEndpoint(fabric, 1) — Groups RemoveAllGroups on endpoint 1 —
-// is the group state's RemoveEndpoint of endpoint 1 from every group.
+// is the group state's RemoveEndpoint of endpoint 1 from every group. The
+// two cases of a departing fabric are node's
+// TestGroupcastFabricRemovalParityMatterJS; the group created through the
+// Groups cluster is a subtest of TestGroupcastLeaveGroupParityMatterJS
+// ("a Groups-cluster group kept sender-only keeps its policy").
 func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)

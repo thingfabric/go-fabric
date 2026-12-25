@@ -53,7 +53,7 @@ func TestEventPathsForNode(t *testing.T) {
 // TestDeniedEventPathStatusesUnsupportedNode: a concrete path naming
 // another node answers UNSUPPORTED_NODE ahead of the access check; one
 // naming this node and a wildcard naming another answer nothing here.
-// Without the local node id stamped the node is not looked at.
+// A local node id of 0 is compared as any other.
 func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 	t.Parallel()
 	startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}

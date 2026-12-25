@@ -33,8 +33,10 @@ import (
 // The measurement package implements the sensor-side clusters
 // (Temperature/Humidity/Illuminance/Pressure/Occupancy/BooleanState/
 // ElectricalPower/ElectricalEnergy and the concentration clusters) plus
-// PowerSource. Every cluster ID and cluster revision is pinned here against
-// the matter.js snapshot (parity/schema.json), so a stale revision fails.
+// PowerSource. This file holds a hand-written list of PowerSource's
+// mandatory attributes against the server, and the feature-gated attributes
+// and the concentration clusters' shared revision against the matter.js
+// snapshot (parity/schema.json).
 
 type matterCluster struct {
 	ID         uint32            `json:"id"`
@@ -62,10 +64,10 @@ func loadMatterSchemaT(t *testing.T) *matterSchema {
 	t.Helper()
 	var s matterSchema
 	if err := json.Unmarshal(matterparity.SchemaJSON(), &s); err != nil {
-		t.Fatalf("unmarshal embedded matter-schema-snapshot.json: %v", err)
+		t.Fatalf("unmarshal embedded parity/schema.json: %v", err)
 	}
 	if len(s.Clusters) == 0 {
-		t.Fatalf("matter-schema-snapshot.json appears empty: %d clusters", len(s.Clusters))
+		t.Fatalf("parity/schema.json appears empty: %d clusters", len(s.Clusters))
 	}
 	return &s
 }
@@ -211,8 +213,10 @@ func mandatoryUnderFeatureMap(conformance string, bits map[string]uint32, fm uin
 }
 
 // TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap asserts that
-// the attribute set each cluster server publishes is exactly the set its
-// advertised FeatureMap makes mandatory. Both halves bite: a feature bit
+// PowerSource, the two Electrical clusters and five concentration
+// selections publish, of the attributes whose conformance the test models
+// (mandatoryUnderFeatureMap), exactly those their advertised FeatureMap
+// makes mandatory. Both halves bite: a feature bit
 // set without its mandatory attributes leaves a controller reading
 // UnsupportedAttribute for something the cluster declared it has, and an
 // attribute served while its gating feature is clear is a schematically

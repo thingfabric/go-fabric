@@ -129,8 +129,8 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's What the failed retry owes
-			// again, read through a flush.
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's
+			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
 			spyFlush(r.m, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
@@ -320,8 +320,8 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // packages/node/test/node/ServerSubscriptionTest.ts "abandons the
 // subscription after repeated MRP exhaustion, leaving the session alone"
 // at effbe2151: a report whose message runs out of retransmissions is one
-// failed update — its data is owed again, and the subscription ends after
-// the third (ServerSubscription.ts:569-604). It is no peer loss: report
+// failed update, and the subscription ends after the third
+// (ServerSubscription.ts:569-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
 // :799-804), so every session of the subscriber stays and no CloseSession
 // is sent.

@@ -47,8 +47,8 @@ type docGolden struct {
 	Failed map[string]caseCounts `json:"failed"`
 }
 
-// docGoCert is a case of the Go-TH leg (gocert_test.go): its counts and the
-// matter.js case file it mirrors.
+// docGoCert is a case of the Go-TH leg (gocert_test.go): its counts and its
+// source, the matter.js case file it mirrors or goCertCase.origin.
 type docGoCert struct {
 	Steps        int      `json:"steps"`
 	StepsSkipped int      `json:"stepsSkipped"`
@@ -108,8 +108,8 @@ func TestCertifiabilityDocument(t *testing.T) {
 		// bound it: a case a family lists
 		// passed or is a classified gap (the loop below, which a Go-TH case
 		// passes only under the family's own id), and every golden entry is
-		// a registered port of a matter.js case at the pin
-		// (checkMatterJSCertCases).
+		// a registered port with its source (checkMatterJSCertCases, in a
+		// build with the chiptool tag).
 		if _, hs := g.HostSkipped[id]; hs {
 			t.Errorf("Go-TH case %s also has a host-skipped row: a case the leg runs is not one nobody automates", id)
 		}
@@ -671,8 +671,8 @@ func TestWorkflowRunsEveryFamily(t *testing.T) {
 const threadGroupFamilies = "TBRM,DGTHREAD,THNETDIR"
 
 // checkThreadGroup holds the dispatch-only rule: chiptool.yml's groups name
-// the thread group and its `groups` step skips it, and otbr-virtual.yml runs
-// exactly its families.
+// the thread group and its `groups` step skips it, and otbr-virtual.yml
+// names its families.
 func checkThreadGroup(t *testing.T, chiptool string) {
 	t.Helper()
 	if !strings.Contains(chiptool, `"thread=`+threadGroupFamilies+`"`) {
@@ -698,8 +698,9 @@ func checkThreadGroup(t *testing.T, chiptool string) {
 // TestFamilyDeviceTypesResolve holds every endpoint the family table names
 // — a row's deviceType and each per-case endpoints entry — to the device
 // types the harness resolves (endpointDeviceTypes, pseudoEndpoints): an
-// unresolved one fails every case it names with "no endpoint advertises
-// device type", and only in the Linux CI run. A per-case entry must also
+// unresolved one fails every case it names with "no endpoint of the
+// reference daemon advertises device type", and only in the harness run. A
+// per-case entry must also
 // name a case the family has in the last run's descriptor (the golden
 // file), when the family has run.
 func TestFamilyDeviceTypesResolve(t *testing.T) {

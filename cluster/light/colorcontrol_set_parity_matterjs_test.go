@@ -181,8 +181,7 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 // stored at once — a Read returns it — but the transition goes on, its
 // next step overwrites the value and RemainingTime does not move, as
 // matter.js's next `step` overwrites an external write (Transitions.ts:657-749,
-// :755-777). The value is reported by the "Q" quieter rules, which a
-// running transition throttles to once a second.
+// determineUpdates :755-777).
 func TestSetDuringATransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, true)

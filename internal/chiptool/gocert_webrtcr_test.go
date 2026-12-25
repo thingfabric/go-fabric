@@ -44,10 +44,10 @@ import (
 //
 // A refusal alone proves little: a requestor that refuses every command would
 // answer each of the four refusal cases right. They therefore also take that
-// the session the DUT holds is still held, that the refused id was not
-// accepted as well, and that the same signal is accepted for a second session
-// once the fault, armed for one call, is spent (expectControlAccepted,
-// tc-webrtcr-support.ts:829-860).
+// the session the DUT holds is still held and that the same signal is accepted
+// for a second session once the fault, armed for one call, is spent
+// (expectControlAccepted, tc-webrtcr-support.ts:829-860). The three that refuse
+// an id also take that this id was not accepted as well.
 
 func init() {
 	for _, c := range []func() goCertCase{
@@ -86,7 +86,8 @@ type rtcRun struct {
 	// output is what the script and the camera printed.
 	output  lineRecord
 	started int
-	// established is the session of TC-WEBRTCR-2.5.
+	// established is the session connects opened last; TC-WEBRTCR-2.5 reads and
+	// ends it.
 	established *camera.Session
 }
 
@@ -558,8 +559,8 @@ func (r *rtcRun) connects(offers bool) func(context.Context, string) (promptAnsw
 // connect trades descriptions and candidates until the connection stands.
 // settled reports that the camera's answer had to be given a DTLS role: an
 // answer may not leave it open (RFC 8842 §5.3), chip's camera does, and
-// libdatachannel refuses such an answer (webrtc-peer.ts:87-97, which names
-// connectedhomeip issue 74310).
+// libdatachannel refuses such an answer (`accept`, webrtc-peer.ts:78-97,
+// which names connectedhomeip issue 74310).
 func (r *rtcRun) connect(ctx context.Context, s *camera.Session, offers bool) (settled bool, err error) {
 	var early []wrdef.ICECandidateStruct
 	described := false

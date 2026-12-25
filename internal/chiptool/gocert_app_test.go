@@ -484,7 +484,8 @@ func caseDGSW32() goCertCase {
 }
 
 // caseLVL81 mirrors TC-LVL-8.1: the TH reads the level bounds and sends
-// LevelControl commands within them; the DUT moves where it is told.
+// LevelControl commands; the DUT reaches the level MoveToLevelWithOnOff
+// names, within the bounds, and answers Move, Stop and Step with Success.
 func caseLVL81() goCertCase {
 	var (
 		n        *client.Node
@@ -677,7 +678,8 @@ func (s *switchEvents) count() int {
 }
 
 // The Switch case's constants (`POSITIONS`, TC-SWTCH-3.2.test.ts:54, to
-// `OPERATIONS`, TC-SWTCH-3.2.test.ts:94).
+// `OPERATIONS`, TC-SWTCH-3.2.test.ts:94) and the feature bits before them,
+// of which `MOMENTARY_FEATURE_MAPS` is made (TC-SWTCH-3.2.test.ts:42-51).
 const (
 	swPressed       = 1
 	swPresses       = 2

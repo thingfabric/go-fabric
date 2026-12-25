@@ -81,8 +81,9 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 	if !res.HasFields || res.Command != groupsdef.CmdAddGroupResponse {
 		t.Fatalf("AddGroup result %+v, want an AddGroupResponse", res)
 	}
-	// The response's GroupId is relaxed too (GroupsServer.ts:41), so it is
-	// read without the generated decoder's "min 1".
+	// The response's GroupId is relaxed too (addGroupResponse,
+	// GroupsServer.ts:43), so it is read without the generated decoder's
+	// "min 1".
 	var st contract.Status
 	if err := spec.DecodeFields(res.Fields, "AddGroupResponse",
 		spec.Bind(0, "Status", true, &st, spec.DecodeUint[contract.Status](8)),
@@ -99,7 +100,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Parallel()
 
 	// GroupsServerSchemaTest.ts:65-74 — the base AddGroup keeps GroupId min 1 and
-	// GroupName max 16; the server's request path does not (the two cases below).
+	// GroupName max 16; the server's request path does not (the cases below).
 	// The definition is the server's: it keeps the base's constraints verbatim
 	// and carries the relaxation beside them (spec.Field.Relaxed, written
 	// from script/clustergen's relaxation table), so its decoder admits

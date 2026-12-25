@@ -40,7 +40,8 @@ var nullableCluster = func() *spec.Cluster {
 // extremes it states, and a nullable bitmap reserves its most-significant
 // bit (§ 7.19.1.2) — map8 bit 7, map16 bit 15. TlvOfModelTest.ts:256-268
 // ("keeps the bound of a nullable type that states one") is the bounded
-// int64 row.
+// int64 row. Not here: "reserves the sentinel of a type that states its own
+// range as bigints" (TlvNullableTest.ts:116-126).
 func TestTlvNullableParityMatterJS(t *testing.T) {
 	t.Parallel()
 	inst := mustInstance(t, nullableCluster, 0)

@@ -341,8 +341,9 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:368-370
 // (#handleClusterStateChanges, the #isClosed guard)
 //
-// An attribute change on a closed subscription is silently dropped:
-// markDirty records nothing and no dirty report fires.
+// An attribute change on a closed subscription is silently dropped: no
+// dirty report fires. Close takes the subscription out of the manager, so
+// the change does not reach its markDirty.
 func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:368-370
 	// (if (this.#isClosed ... ) return; guard at top of #handleClusterStateChanges)
@@ -729,8 +730,9 @@ func TestSubscribe_ReplaceSessionDuplicate_QuotaFreedForResubscribe(t *testing.T
 //
 // When a SubscribeRequest carries EventRequests, the Manager must store them
 // as EventPaths on the Subscription so the event fan-out in
-// Manager.OnEventFired reaches the subscriber. This locks the EventPaths-wiring invariant:
-// EventPaths wired from req.EventRequests in Manager.Subscribe.
+// Manager.OnEventFired reaches the subscriber. The test holds
+// Manager.Subscribe's half: SubscribeArgs.EventPaths reach the
+// Subscription.
 //
 // Without the paths OnEventFired finds no match and the event of a
 // subscribed cluster — the test takes Switch (0x003B) — is lost.

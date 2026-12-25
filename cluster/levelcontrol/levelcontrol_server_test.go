@@ -135,8 +135,8 @@ func observedHost() *fakeHost {
 	}
 }
 
-// buildPayload encodes a context-tagged command struct, which is the raw
-// shape a host holding the wire payload hands to the server.
+// buildPayload encodes a context-tagged command struct, the wire payload a
+// test decodes to the command's generated request.
 func buildPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
 	t.Helper()
 	e := tlv.NewEncoder()
@@ -189,8 +189,8 @@ func wantStatus(t *testing.T, err error, want contract.Status) {
 	}
 }
 
-// TestAttributesReadBackWhatThePortReports pins the three
-// conformance-M attributes plus the two universal globals.
+// TestAttributesReadBackWhatThePortReports pins CurrentLevel, Options and
+// OnLevel, and the globals FeatureMap and ClusterRevision.
 func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 	t.Parallel()
 

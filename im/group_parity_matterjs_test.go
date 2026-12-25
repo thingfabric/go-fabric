@@ -23,8 +23,8 @@ import (
 )
 
 // groupFakeDispatcher hosts cluster 6 (commands 0..2) on endpoints 2, 3
-// and 4, records what runs where, and grants access per (endpoint,
-// privilege) through a table.
+// and 4, records what runs where and the privileges asked for, and denies
+// access on the endpoints of a table.
 type groupFakeDispatcher struct {
 	testCapabilities
 
@@ -34,8 +34,8 @@ type groupFakeDispatcher struct {
 	deny     map[uint16]bool      // endpoint → ACL denies
 	acl      []datatype.Privilege // privileges requested
 	readOnly bool
-	// timedStamp records the timed-interaction stamp of the last
-	// WriteAuthorized context.
+	// timedStamp records Timed and IsPeer of the last WriteAuthorized
+	// subject.
 	timedStamp struct{ timed, known bool }
 }
 

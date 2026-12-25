@@ -24,8 +24,8 @@ func txtValue(svc mdns.Service, key string) string {
 // (forAdvertisement) on both records: SII and SAI above one hour
 // (maxAdvertisedInterval, :57) are advertised as 3600000, SAT above 65535
 // (maxActiveThreshold, :63) as 65535; a value at its bound is kept and
-// zero still means the default. But for that last one the cases are those of
-// packages/protocol/test/session/SessionIntervalsTest.ts:39-67
+// a zero SAI or SAT still means the default. But for that last one the
+// cases are those of packages/protocol/test/session/SessionIntervalsTest.ts:39-67
 // ("forAdvertisement").
 func TestParityMatterJS_AdvertisedIntervalsAreCapped(t *testing.T) {
 	t.Parallel()

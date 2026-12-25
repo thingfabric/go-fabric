@@ -316,8 +316,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 		// processing time" (ClientInvokeTest.ts:869-883) and "does not batch L
 		// commands" of InvokeLargeMessageTest.ts: a command that sets an option the
 		// batch request does not rebuild goes at once and on its own
-		// (isBatchable, ClientInteraction.ts:204-235); an option the
-		// InvokeRequest carries is read from it. The interactionModelRevision
+		// (isBatchable, ClientInteraction.ts:204-235). The rows of the
+		// interactionModelRevision, the delayReportData and the omitFalseFlags
+		// also read their option from the InvokeRequest; that the MRP delay and
+		// the processing time are kept is not read. The interactionModelRevision
 		// row is matter.js's fallback − 1 (ClientInvokeTest.ts:548-551): one
 		// below this module's default; the delayReportData row is
 		// ClientInvokeTest.ts:557. beforeDispatch (ClientInvokeTest.ts:554) has

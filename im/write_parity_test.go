@@ -99,8 +99,10 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 // src/app/tests/TestWriteInteraction.cpp:1644
 // (TestWriteRoundtripWithClusterObjectsVersionMatch).
 //
-// Invariant: a write that carries the cluster's own DataVersion succeeds
-// (Status::Success). Complement to the VersionMismatch test below.
+// chip's invariant: a write that carries the cluster's own DataVersion
+// succeeds (Status::Success). The dispatcher here knows no DataVersion, so
+// the test holds only that a write carrying one is dispatched; the
+// comparison is held by TestWriteParity_DataVersionZeroIsCompared.
 func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 	// Mirrors chip src/app/tests/TestWriteInteraction.cpp:1644
 	// (TestWriteRoundtripWithClusterObjectsVersionMatch)
@@ -117,7 +119,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 					Attribute: 0x0001, HasAttribute: true,
 				},
 				Value:          AttributeValue{Value: uint8(200)},
-				DataVersion:    0x1234, // version that matches the cluster
+				DataVersion:    0x1234, // not compared: d knows no version
 				HasDataVersion: true,
 			},
 		},
@@ -387,8 +389,8 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 // shape validation implicit in chip's
 // src/app/tests/TestWriteInteraction.cpp:1551 round-trip assertion.
 //
-// Invariant: a WriteResponse with one Success status entry marshals to
-// valid TLV and contains the IM-revision marker at 0xFF.
+// Invariant: a WriteResponse with one Success status entry marshals
+// without an error to bytes that contain 0xFF, the IM-revision tag.
 func TestWriteParity_WriteResponseMarshal(t *testing.T) {
 	t.Parallel()
 	wr := WriteResponse{

@@ -667,9 +667,7 @@ func TestFromMeasurementClassOccupancy(t *testing.T) {
 // TestFromMeasurementClassBattery_FloatSource verifies that a Battery
 // class source implementing [contract.FloatMeasurementSource] (a battery
 // percentage) materialises a PowerSourceServer that reports
-// BatPercentRemaining, where a bool source
-// (TestFromMeasurementClass_Battery) materialises one reporting
-// BatChargeLevel.
+// BatPercentRemaining.
 func TestFromMeasurementClassBattery_FloatSource(t *testing.T) {
 	t.Parallel()
 	src := fakeFloat{class: contract.MeasurementBattery, val: 80.0, obs: true}
@@ -2044,9 +2042,9 @@ func TestTemperatureServer_MatterAttributes_NonEmpty(t *testing.T) {
 
 // ─── FromMeasurementClass ─────────────────────────────────────────────────
 
-// TestFromMeasurementClass_Temperature and the TestFromMeasurementClass_*
-// tests after it verify that a handled class returns its server through
-// FromMeasurementClass, beside the servers' own constructors.
+// TestFromMeasurementClass_Temperature and the tests after it up to
+// TestFromMeasurementClass_Battery verify that FromMeasurementClass
+// answers a handled class with a server; which one they do not check.
 func TestFromMeasurementClass_Temperature(t *testing.T) {
 	t.Parallel()
 	src := fakeFloat{class: contract.MeasurementTemperature, val: 20, obs: true}
@@ -2255,7 +2253,7 @@ func stated(m switchserver.GenericSwitchMultiPressSource, a switchserver.Generic
 // TestMomentarySwitchFeaturesFollowTheSource: the FeatureMap is what the
 // source states — MSR or AS, MSL, MSM with MultiPressMax 2 or more and
 // always with AS — and NumberOfPositions, MultiPressMax and the start
-// position are the source's.
+// position are the source's, put into their range.
 func TestMomentarySwitchFeaturesFollowTheSource(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

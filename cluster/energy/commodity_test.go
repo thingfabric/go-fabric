@@ -383,9 +383,10 @@ func newTariff(t *testing.T) (*energy.CommodityTariffServer, *clocktest.Fake) {
 }
 
 // TestCommodityTariffDerived runs the SETRF-2.3 sequence on the second
-// preset: the current and next day and day entry after the update, after
-// a 4-hour and after a 24-hour time shift (TC_SETRF_2_3.py at the pin),
-// then GetTariffComponent, GetDayEntry and the clear.
+// preset (TC_SETRF_2_3.py at the pin): the current and next day and day
+// entry after the update, the entry dates and the current day after a 4-hour
+// time shift, the two days after a 24-hour one; then GetTariffComponent,
+// GetDayEntry and the clear.
 func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	t.Parallel()
 	srv, clock := newTariff(t)
@@ -416,8 +417,8 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 		t.Errorf("NextTariffComponents %+v", c)
 	}
 
-	// Change Time: the day entry moves on, the day does not
-	// (TC_SETRF_2_3.py steps 12-16).
+	// Change Time: the day entry moves on, the day does not (from
+	// TC_SETRF_2_3.py steps 12-16; the NextDay of step 16 is not read).
 	clock.Advance(4 * time.Hour)
 	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Fatal(err)
@@ -431,7 +432,8 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	if !reflect.DeepEqual(read(t, srv, ct.AttrCurrentDay), day) {
 		t.Error("CurrentDay moved on a 4-hour shift")
 	}
-	// Change Day (steps 17-21).
+	// Change Day (from steps 17-21; the entry dates of steps 18 and 20
+	// are not read).
 	nextDay := read(t, srv, ct.AttrNextDay)
 	clock.Advance(24 * time.Hour)
 	if err := srv.SyncTime(context.Background()); err != nil {
@@ -567,8 +569,8 @@ func TestCommodityTariffDelayedIsACopy(t *testing.T) {
 	}
 }
 
-// TestCommodityTariffRules runs each validation rule against one
-// mutation of the second preset.
+// TestCommodityTariffRules: each row is one mutation of the second preset
+// that a validation rule refuses, the tariff left as it was.
 func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 	t.Parallel()
 	cases := []struct {
