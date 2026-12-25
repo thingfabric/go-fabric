@@ -231,10 +231,11 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 // TestTlvObjectParityMatterJS mirrors
 // packages/types/test/tlv/TlvObjectTest.ts:117-121 at effbe2151 ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
-// it) and :145-185 ("encode/decodes with fabricIndex", "encode/decodes
-// with ignoring fabricIndex for write interaction": a fabric-scoped
-// struct round-trips its FabricIndex, and one written without it encodes
-// as the struct without the field).
+// it) and :145-202 ("encode/decodes with fabricIndex", "encode/decodes
+// with ignoring fabricIndex for write interaction", "strips fabricIndex for
+// write interaction even when caller provided a value": a fabric-scoped
+// struct round-trips its FabricIndex, and a write sends it without the
+// field, whether or not the caller gave one).
 func TestTlvObjectParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("ignores unknown fields", func(t *testing.T) {
@@ -260,6 +261,18 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 		}
 		return hex.EncodeToString(raw)
 	}
+	const withoutFabric = "152401012c02047465737418"
+	written := func(n spec.Node) string {
+		enc := tlv.NewEncoder()
+		if err := spec.EncodeWritten(enc, tlv.AnonymousTag(), n); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hex.EncodeToString(raw)
+	}
 	t.Run("encode/decodes with fabricIndex", func(t *testing.T) {
 		t.Parallel()
 		in := `{"mandatoryField":1,"optionalField":"test","fabricIndex":1}`
@@ -267,7 +280,7 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := wire(n); got == "152401012c02047465737418" {
+		if got := wire(n); got == withoutFabric {
 			t.Errorf("encoded %s: the FabricIndex field is missing", got)
 		}
 		out, err := spec.DecodeJSON(withFabric, n)
@@ -281,8 +294,22 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, want := wire(n), "152401012c02047465737418"; got != want {
-			t.Errorf("encoded %s, want %s (the struct without FabricIndex)", got, want)
+		if got := written(n); got != withoutFabric {
+			t.Errorf("encoded %s, want %s (the struct without FabricIndex)", got, withoutFabric)
+		}
+		out, err := spec.DecodeJSON(withFabric, wireNode(t, withoutFabric))
+		if err != nil || !sameJSON(t, out, []byte(`{"mandatoryField":1,"optionalField":"test"}`)) {
+			t.Errorf("DecodeJSON of the written form = %s, %v", out, err)
+		}
+	})
+	t.Run("strips fabricIndex for write interaction even when caller provided a value", func(t *testing.T) {
+		t.Parallel()
+		n, err := spec.EncodeJSON(withFabric, json.RawMessage(`{"mandatoryField":1,"optionalField":"test","fabricIndex":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := written(n); got != withoutFabric {
+			t.Errorf("encoded %s, want %s (the struct without FabricIndex)", got, withoutFabric)
 		}
 	})
 }

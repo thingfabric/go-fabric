@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -95,5 +97,41 @@ func TestSenderWriteRefusesAValueOfNoElement(t *testing.T) {
 	path := im.ConcreteAttributePath{Cluster: 0x0006, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
 	if err := s.Write(ctx, path, spec.ValueOf(map[string]int{"a": 1}), RequestOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
 		t.Errorf("a value of no element: %v, want ErrUnencodableValue", err)
+	}
+}
+
+// TestSenderWriteLeavesOutTheFabricIndex: a group write sends no entry's
+// field 254, whole list and append alike, as a unicast write.
+func TestSenderWriteLeavesOutTheFabricIndex(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m, st, tr := senderSetup(t)
+	rx, _ := NewManager(st, nil)
+	s, err := m.Sender(ctx, 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(_ im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
+		n, err := spec.ReadContainer(dec, el)
+		return im.AttributeValue{Value: n}, err
+	}
+	node := datatype.NodeID(5)
+	path := im.ConcreteAttributePath{Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding, HasCluster: true, HasAttribute: true}
+	for _, whole := range []bool{false, true} {
+		if err := s.Write(ctx, path, spec.List[bindingdef.TargetStruct]{{Node: &node, FabricIndex: 4}}, RequestOptions{DisableListChunking: whole}); err != nil {
+			t.Fatal(err)
+		}
+		payload, _ := decodeSent(t, rx, tr)
+		w, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(payload), read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := w.Writes[len(w.Writes)-1].Value.Value.(spec.Node)
+		if whole {
+			entry = entry.Children[0]
+		}
+		if len(entry.Children) != 1 || entry.Children[0].El.Tag != tlv.ContextTag(1) {
+			t.Errorf("whole=%v: entry sent as %+v, want its Node alone", whole, entry.Children)
+		}
 	}
 }

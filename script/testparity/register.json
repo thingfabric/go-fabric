@@ -11862,7 +11862,6 @@
         "cluster/spec:TestTlvObjectParityMatterJS"
       ],
       "missing": [
-        "strips fabricIndex for write interaction even when caller provided a value",
         "decodes a field whose name is also an Object.prototype property",
         "decodes a repeated field that occurs twice",
         "keeps the last value in a plain tagged list when a field occurs twice",
@@ -12050,7 +12049,7 @@
           "reason": "the encodeTlv/decodeTlv element-stream round trip of a TlvObject; the Go round trip is the encode and decode of the same bytes (TestObjectParity_Encode_* / Decode_*)"
         }
       ],
-      "reason": "The two object vectors encoded and decoded on the raw codec, the tagged-list vectors the raw codec can state, an unknown field skipped (spec.DecodeFields), a fabric-scoped struct round-tripping its FabricIndex and one written without it (spec.EncodeJSON). Missing: the controller's encoder keeps a FabricIndex the caller supplies on a write (findings register).",
+      "reason": "The two object vectors encoded and decoded on the raw codec, the tagged-list vectors the raw codec can state, an unknown field skipped (spec.DecodeFields), a fabric-scoped struct round-tripping its FabricIndex (spec.EncodeJSON) and written without it, the caller's value too (spec.EncodeWritten).",
       "snapshotSha": "35e9343db99a3571ed38804be8d61d3298fe3f11"
     },
     {

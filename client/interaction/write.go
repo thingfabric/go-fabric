@@ -34,7 +34,8 @@ type WriteRequest struct {
 	// and attribute must be set.
 	Path im.ConcreteAttributePath
 	// Value is the value to write: a generated type's value, or a node tree
-	// through [Raw].
+	// through [Raw]. It is sent without the FabricIndex of any entry, which
+	// the peer sets ([spec.EncodeWritten]).
 	Value spec.Encodable
 	// DataVersion, when set, makes the write conditional; it needs a
 	// concrete endpoint (Write.ts:73-78, :141-144).

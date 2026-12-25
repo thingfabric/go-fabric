@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -341,7 +342,7 @@ type Nullable[T any] struct {
 // field holds (a generated struct, a list of them or of scalars, an octet
 // string, a scalar). A value no rule covers (a map, a struct without
 // EncodeTLV) writes nothing, and a writer that takes one element
-// ([EncodeElement]) refuses it.
+// ([EncodeWritten]) refuses it.
 func (n Nullable[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	if n.Null {
 		enc.PutNull(tag)
@@ -398,32 +399,66 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 	}
 }
 
-// EncodeElement writes v under tag as exactly one TLV element — the Data
-// of an AttributeDataIB a write sends: a value whose EncodeTLV writes no
-// element, or more than one, is [im.ErrUnencodableValue] and nothing is
-// written, so a write never sends an AttributeDataIB without its value.
-func EncodeElement(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
-	scratch := tlv.NewEncoder()
-	v.EncodeTLV(scratch, tlv.AnonymousTag())
-	b, err := scratch.Bytes()
-	if err == nil && len(b) == 0 {
-		err = errors.New("spec: no element")
-	}
-	if err == nil {
-		dec := tlv.NewDecoder(b)
-		if _, err = ReadElement(dec); err == nil {
-			if _, next := dec.Next(); next == nil {
-				err = errors.New("spec: more than one element")
-			}
-		}
-	}
-	if err == nil {
-		err = enc.PutRawElement(tag, b)
-	}
+// EncodeWritten writes v under tag as the Data of an AttributeDataIB a
+// write sends: exactly one TLV element, without the FabricIndex (field 254)
+// of any structure in it, nested ones included and whatever the caller put
+// there. The field is no part of a write (Core §7.13.6): the device sets it
+// from the accessing fabric. The value's own EncodeTLV keeps it, for a
+// report, an event, a command and a write inside the node.
+//
+// Mirrors matter.js, whose struct encoder leaves the field out by its id for
+// every written attribute (packages/types/src/tlv/TlvObject.ts:123-127, asked
+// for by packages/protocol/src/action/request/Write.ts:174, :192 at
+// effbe2151).
+//
+// A value whose EncodeTLV writes no element, or more than one, is
+// [im.ErrUnencodableValue] and nothing is written, so a write never sends
+// an AttributeDataIB without its value.
+func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
+	n, err := onlyElement(v)
 	if err != nil {
 		return fmt.Errorf("%w: %T: %w", im.ErrUnencodableValue, v, err)
 	}
+	withoutFabricIndex(n).EncodeTLV(enc, tag)
 	return nil
+}
+
+// onlyElement is the one element v writes.
+func onlyElement(v Encodable) (Node, error) {
+	enc := tlv.NewEncoder()
+	v.EncodeTLV(enc, tlv.AnonymousTag())
+	b, err := enc.Bytes()
+	if err != nil {
+		return Node{}, err
+	}
+	if len(b) == 0 {
+		return Node{}, errors.New("spec: no element")
+	}
+	dec := tlv.NewDecoder(b)
+	n, err := ReadElement(dec)
+	if err != nil {
+		return Node{}, err
+	}
+	if _, next := dec.Next(); next == nil {
+		return Node{}, errors.New("spec: more than one element")
+	}
+	return n, nil
+}
+
+// withoutFabricIndex is n without the field 254 of any structure in it.
+func withoutFabricIndex(n Node) Node {
+	if !n.El.IsContainer {
+		return n
+	}
+	kids := make([]Node, 0, len(n.Children))
+	for _, c := range n.Children {
+		if n.El.Type == tlv.TypeStructure && c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) {
+			continue
+		}
+		kids = append(kids, withoutFabricIndex(c))
+	}
+	n.Children = kids
+	return n
 }
 
 // nullable is a [Nullable] of any T, for the struct and list checks.
