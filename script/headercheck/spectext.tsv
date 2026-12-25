@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	7ed51f53576f	0
+CHANGELOG.md	9f6002e25380	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -5356,7 +5356,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	cc9e099f53fc	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	e21bcf38a23c	0
+notes/parity/matter_behaviour_findings.md	2d0a4accef9f	0
 notes/parity/matter_behaviour_findings_closed.md	bfa1f333ed97	0
 notes/parity/matterjs_tests.md	f14bf5a18f2b	0
 notes/parity/matterjsserver_tests.md	99e91f06c513	0
