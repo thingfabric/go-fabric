@@ -405,7 +405,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 947,
+    "line": 1030,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -415,7 +415,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1414,
+    "line": 1497,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",

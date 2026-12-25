@@ -577,7 +577,8 @@ func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, 
 	// PAI that signs for itself. A signer of a PAA entry, or one with a
 	// delegator, may be a delegate, which is no CA: it needs its key usage
 	// and key identifiers alone, and without basic constraints it reads as no
-	// CA (DclCertificateService.ts:1750-1756 at effbe2151).
+	// CA (acceptProfileViolation, DclCertificateService.ts:1749-1756 at
+	// effbe2151).
 	var delegator *attestcert.Cert
 	if p.CRLSignerDelegator != "" {
 		der, err := pemToDER(p.CRLSignerDelegator)

@@ -29,7 +29,7 @@ import (
 
 // maxDERSize is matter.js MAX_DER_CERTIFICATE_SIZE
 // (kinds/common.ts:13), the limit of a traditional certificate
-// (Certificate.ts:672-677, :811-816).
+// (Certificate.ts:672-677, :811-816, MAX_DER_CERTIFICATE_SIZE).
 const maxDERSize = 600
 
 // maxPQCDERSize is matter.js MAX_PQC_DER_CERTIFICATE_SIZE
@@ -83,9 +83,9 @@ func Parse(raw []byte, kind Kind, acceptProfileViolation bool) (*Cert, error) {
 		// crypto/x509 refuses a certificate that carries an extension
 		// twice (RFC 5280 §4.2) or a version field above 2, which
 		// matter.js parses and refuses in the DAC and PAI profile
-		// (AttestationCertificates.ts:122-124, :130-139 at effbe2151) — after
-		// the required extensions of the parse (Certificate.ts:589-593),
-		// which come first here too.
+		// (assertCommonProfile, AttestationCertificates.ts:122-129 at
+		// effbe2151) — after the required extensions of the parse
+		// (Certificate.ts:589-593), which come first here too.
 		if (kind == KindDAC || kind == KindPAI) && !acceptProfileViolation {
 			if enc, encErr := ReadEncoding(raw); encErr == nil {
 				if reqErr := checkRequiredExtensions(kind, false, &enc); reqErr != nil {

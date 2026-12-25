@@ -129,7 +129,7 @@ type Subscription struct {
 // PASE session has the same peer, one without a fabric, so a subscription on
 // one closes the subscriptions of the others, as in matter.js
 // (packages/protocol/src/action/client/ClientInteraction.ts:1044-1057 at
-// effbe2151, subscribe).
+// effbe2151, subscribe without keepSubscriptions).
 func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16, paths ...im.ConcreteAttributePath) (*Subscription, error) {
 	if s.closed() {
 		return nil, ErrSessionClosed

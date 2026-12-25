@@ -20,11 +20,13 @@ import (
 // lets a local actor write (packages/protocol/src/action/server/
 // AccessControl.ts:359-361 at effbe2151, authorizeWrite) and takes the list
 // it writes for the list of all fabrics, each entry by its own fabricIndex.
-// It emits no event for it: AccessControlServer.ts:286-301 and :363-378
-// (#handleAccessControlListChange, #handleAccessControlExtensionChange)
-// return without a remote actor's fabric. connectedhomeip emits none for a
-// change without a subject either (src/app/clusters/access-control-server/
-// access-control-cluster.cpp:694-702 at 043d5633). What is checked here and
+// It emits no event for it: AccessControlServer.ts:286-301
+// (#handleAccessControlListChange) and :363-378
+// (#handleAccessControlExtensionChange) return when relevantFabricIndex, a
+// remote actor's fabric, is undefined. connectedhomeip emits none for a
+// change without a subjectDescriptor either (OnEntryChanged,
+// src/app/clusters/access-control-server/access-control-cluster.cpp:694-702
+// at 043d5633). What is checked here and
 // not there is BD-Matter-ACL-LocalWriteValidates.
 
 // writeLocalACL is the node's write of Acl.
