@@ -82,9 +82,9 @@ func newAccessControl(t *testing.T) *core.AccessControl {
 	return ac
 }
 
-// writeACL is a convenience wrapper for MatterWrite(ctx, 0x0000, entries).
+// writeACL is an administrator's write of the ACL of fabric 1.
 func writeACL(ac *core.AccessControl, entries []acldef.AccessControlEntryStruct) error {
-	_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, entries)
+	_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true}), 0x0000, entries)
 	return err
 }
 
@@ -942,37 +942,6 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	}
 }
 
-// TestAccessControl_MatterWrite_FabricFallbackFromEntry verifies that a
-// local write (no IM request context, matter.js setStateOf) takes the
-// fabric from entries[0].FabricIndex.
-func TestAccessControl_MatterWrite_FabricFallbackFromEntry(t *testing.T) {
-	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
-	if err != nil {
-		t.Fatalf("NewAccessControl: %v", err)
-	}
-	entries := []acldef.AccessControlEntryStruct{
-		{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2 /* non-zero → triggers the fallback branch */},
-	}
-	if err = writeACL(ac, entries); err != nil {
-		t.Fatalf("MatterWrite(ACL, fabric-from-entry fallback): %v", err)
-	}
-}
-
-// TestAccessControl_MatterWrite_FabricLastResort verifies that a write
-// without any fabric — no request and an empty entry list — is
-// refused with UnsupportedAccess instead of landing on fabric 1.
-func TestAccessControl_MatterWrite_FabricLastResort(t *testing.T) {
-	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
-	if err != nil {
-		t.Fatalf("NewAccessControl: %v", err)
-	}
-	if err = writeACL(ac, []acldef.AccessControlEntryStruct{}); statusOf(err) != contract.StatusUnsupportedAccess {
-		t.Fatalf("MatterWrite(ACL, empty, no fabric) = %v, want UnsupportedAccess", err)
-	}
-}
-
 // recordingACLStore counts ReplaceACL calls.
 type recordingACLStore struct {
 	noACLExtensions
@@ -995,7 +964,7 @@ func (*recordingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, e
 // accessing fabric (a PASE session before AddNOC) answers
 // UnsupportedAccess and stores nothing — whatever FabricIndex the entries
 // carry. Parity: chip src/app/WriteHandler.cpp:804-810 at 043d5633 and
-// matter.js packages/protocol/src/action/server/AccessControl.ts:358-365
+// matter.js packages/protocol/src/action/server/AccessControl.ts:363-365
 // (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess).
 func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()

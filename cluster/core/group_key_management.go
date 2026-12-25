@@ -331,8 +331,9 @@ func (g *GroupKeyManagement) setTableHeld(fabric datatype.FabricIndex, on bool) 
 // fabric's removal ([GroupKeyManagement.MatterDropFabric]) that takes the
 // fabric's GroupKeyMap rows or GroupTable entries out of the attributes
 // advances the DataVersion once and tells the listeners of the attributes
-// that shrank, after its locks are released. A controller's write is
-// reported by the bridge itself.
+// that shrank, after its locks are released; a write by the node itself
+// ([GroupKeyManagement.MatterWrite]) does the same for GroupKeyMap. A
+// controller's write is reported by the bridge itself.
 //
 // cb gets the context of the change, without its cancellation.
 func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
@@ -780,14 +781,16 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // writeFabric is the fabric a GroupKeyMap write lands on: the accessing
 // fabric of the request. An Interaction Model write without one — a PASE
 // session before AddNOC — is refused with UnsupportedAccess, as
-// [AccessControl] refuses its lists. A local write — MatterWrite without a
-// request context — has no accessing fabric and is refused the same way;
-// the entries' own FabricIndex is raw input and never a scope. Mirrors chip src/app/WriteHandler.cpp:804-810 at
+// [AccessControl] refuses its lists, and so is one on a ctx nobody stated a
+// subject on; the entries' own FabricIndex is raw input and never a scope
+// there. Mirrors chip src/app/WriteHandler.cpp:804-810 at
 // 043d5633 (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing
 // fabric, Core §8.7.3.2) and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:358-365 at effbe2151
+// packages/protocol/src/action/server/AccessControl.ts:363-365 at effbe2151
 // (authorizeWrite: "Permission denied: No accessing fabric",
-// Status.UnsupportedAccess).
+// Status.UnsupportedAccess). A write by the node itself, which :359-361 of
+// authorizeWrite lets through, does not come here
+// ([GroupKeyManagement.writeLocalMap]).
 func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	subject := contract.SubjectOf(ctx)
 	fabric, _ := subject.AccessingFabric()
@@ -800,6 +803,15 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // MatterWrite handles GroupKeyMap as a writable attribute (Matter
 // §11.2.6.1). The IM layer pre-filters the list to the requesting
 // fabric.
+//
+// A write by the node itself, on a ctx with [contract.InternalSubject],
+// takes the list as the node reads it, the entries of every fabric, and
+// replaces each fabric's part by the entries under its FabricIndex; a fabric
+// the list does not name loses its entries. The entries and their number
+// per fabric are held to what a controller's are. Every fabric's part is
+// checked before the first is stored, and a store that fails leaves every
+// fabric what it held. [GroupKeyManagement.OnAttributeChange] reports such a
+// write.
 //
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
@@ -816,6 +828,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	list, ok := value.([]gkmdef.GroupKeyMapStruct)
 	if !ok {
 		return nil, fmt.Errorf("%w: GroupKeyMap write expected []gkmdef.GroupKeyMapStruct, got %T", errGroupKeyMgmtInvalidValue, value)
+	}
+	if contract.SubjectOf(ctx).IsInternal() {
+		return g.writeLocalMap(ctx, list)
 	}
 	fabric, err := g.writeFabric(ctx)
 	if err != nil {
@@ -854,10 +869,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	}
 	// The whole map in one write (store.GroupKeys ReplaceGroupKeyMappings):
 	// a refused write keeps the map held before it, under its DataVersion.
-	mappings := make([]store.GroupKeyMapping, 0, len(list))
-	for _, m := range list {
-		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupId, GroupKeySetID: m.GroupKeySetId})
-	}
+	mappings := groupKeyMappings(fabric, list)
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
 		// FAILURE whatever the store's error carries: chip returns a failed SetGroupKeyAt's error
 		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, GroupKeyManagementCluster.cpp:223
@@ -872,6 +884,76 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	g.dataVersion.Bump()
 	g.syncGroups(ctx, fabric)
 	return []datatype.AttributeID{attrID}, nil
+}
+
+// groupKeyMappings is list as the store keeps it for fabric.
+func groupKeyMappings(fabric datatype.FabricIndex, list []gkmdef.GroupKeyMapStruct) []store.GroupKeyMapping {
+	mappings := make([]store.GroupKeyMapping, 0, len(list))
+	for _, m := range list {
+		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupId, GroupKeySetID: m.GroupKeySetId})
+	}
+	return mappings
+}
+
+// writeLocalMap is the node's own write of GroupKeyMap, the whole list of
+// every fabric. matter.js lets a local actor write
+// (packages/protocol/src/action/server/AccessControl.ts:359-361 at effbe2151,
+// authorizeWrite) and checks its list as a remote actor's, fabric by fabric
+// (GroupKeyManagementServer.ts:344-400, #validateGroupKeyMap).
+func (g *GroupKeyManagement) writeLocalMap(ctx context.Context, list []gkmdef.GroupKeyMapStruct) ([]datatype.AttributeID, error) {
+	const attr = "GroupKeyManagement.GroupKeyMap"
+	written, err := localEntries(attr, list, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex })
+	if err != nil {
+		return nil, err
+	}
+	byFabric := make(map[datatype.FabricIndex][]store.GroupKeyMapping, len(written))
+	for _, fabric := range slices.Sorted(maps.Keys(written)) {
+		if err := g.validateGroupKeyMap(written[fabric]); err != nil {
+			return nil, err
+		}
+		byFabric[fabric] = groupKeyMappings(fabric, written[fabric])
+	}
+	changed, err := g.commitLocalMap(ctx, attr, byFabric)
+	if changed {
+		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), groupKeyMgmtAttrGroupKeyMap)
+	}
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{groupKeyMgmtAttrGroupKeyMap}, nil
+}
+
+// commitLocalMap is writeLocalMap's comparison and store under writeMu;
+// changed reports that a list it stored stands. The version moves for every
+// list stored, also one put back, which a read may have seen meanwhile, and
+// the group state of every fabric whose list was stored is loaded again.
+func (g *GroupKeyManagement) commitLocalMap(ctx context.Context, attr string, byFabric map[datatype.FabricIndex][]store.GroupKeyMapping) (changed bool, err error) {
+	g.writeMu.Lock()
+	defer g.writeMu.Unlock()
+	parts, err := localParts(ctx, g.store, attr, byFabric)
+	if err != nil {
+		return false, err
+	}
+	held := func(f datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
+		return g.store.ListGroupKeyMappings(ctx, f)
+	}
+	changes, err := localChanges(attr, parts, held, func(a, b store.GroupKeyMapping) bool {
+		return a.GroupID == b.GroupID && a.GroupKeySetID == b.GroupKeySetID
+	})
+	if err != nil {
+		return false, err
+	}
+	standing, stored, err := storeLocalChanges(ctx, attr, changes, g.store.ReplaceGroupKeyMappings)
+	for _, c := range standing {
+		g.setMapHeld(c.fabric, len(c.next) > 0)
+	}
+	if stored {
+		g.dataVersion.Bump()
+		for _, c := range changes {
+			g.syncGroups(context.WithoutCancel(ctx), c.fabric)
+		}
+	}
+	return len(standing) > 0, err
 }
 
 // sameGroupKeyMap reports whether the written list is the held one entry
@@ -930,8 +1012,9 @@ func (g *GroupKeyManagement) checkMapSize(mapped int) error {
 // GroupKeyMap write is accepted: every GroupId must be an Application
 // Group ID (InvalidAction), a GroupId may appear once per fabric
 // (ConstraintError), and no fabric may map more than MaxGroupsPerFabric
-// groups (ResourceExhausted). Every entry belongs to the accessing fabric
-// (see MatterWrite), so the per-fabric count is the list length. The
+// groups (ResourceExhausted). list is one fabric's, the accessing one's or a
+// part of the node's list (see MatterWrite), so the per-fabric count is its
+// length. The
 // mapped key set is deliberately not required to exist — matter.js leaves
 // that check commented out because certification tests write it first.
 // Mirrors GroupKeyManagementServer.ts:344-399 at effbe2151
