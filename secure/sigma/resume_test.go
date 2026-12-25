@@ -6,7 +6,9 @@ package sigma
 import (
 	"bytes"
 	"crypto/ecdh"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"testing"
 
@@ -541,91 +543,42 @@ func (s oneIdentityResolver) ResolveFabricIndex(index datatype.FabricIndex) (*Id
 
 func (oneIdentityResolver) CommitResolution() {}
 
-// TestResumptionSaltUsesLocalResumptionID runs the session-key derivation
-// of a Sigma2_Resume on fixed inputs of its own, with the salt of
-// Matter §4.14.2.6 / matter.js's secureSessionSalt,
-// CaseServer.ts:185:
-//
-//	secureSessionSalt = initiatorRandom ‖ peerResumptionId
-//
-// The "local vs peer resumption ID" distinction only matters for KDFSR2
-// (the sigma2ResumeMIC key) which uses the FRESHLY-generated local ID.
-// The session-key derivation (HKDFInfoSessionResumptionKeys) uses the
-// PEER's ID (the one carried in Sigma1 tag 6), matching both matter.js
-// and chip (mResumeResumptionId, CASESession.cpp:654-667). The test
-// calls hkdfDerive itself, not tryResume, and compares no expected bytes:
-// it holds that the material is 48 bytes, not all zero, and that another
-// resumption id in the salt gives other material.
-func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
+// TestSigma_Resume_SessionKeysTakeThePeersResumptionID: the session keys of a
+// resumed session are derived with the resumption id the peer sent in its
+// Sigma1 (tag 6), not the fresh one the responder answers with — that one
+// salts the MIC of the Sigma2_Resume alone. Mirrors matter.js's
+// secureSessionSalt, initiatorRandom ‖ peerResumptionId (CaseServer.ts:185);
+// chip takes the id the same way (mResumeResumptionId,
+// CASESession.cpp:654-667). The keys expected are derived here with the
+// standard library.
+func TestSigma_Resume_SessionKeysTakeThePeersResumptionID(t *testing.T) {
 	t.Parallel()
-
-	// Fixed inputs of this test's own, run through the derivation of
-	// matter.js's #resume (secureSessionSalt, CaseServer.ts:185).
-	// All values are deterministic so the test is self-contained.
-	sharedSecret := make([]byte, 32)
-	for i := range sharedSecret {
-		sharedSecret[i] = byte(i + 1)
+	sigma1Bytes, sharedSecret, peerID := buildValidSigma1WithResume(t)
+	store := newStubStore()
+	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: peerID})
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
+	result, err := responder.ProcessSigma1(sigma1Bytes)
+	if err != nil || !result.IsResume() {
+		t.Fatalf("ProcessSigma1: resumed %v, %v", err == nil && result.IsResume(), err)
 	}
-	peerResumptionID := make([]byte, ResumptionIDSize)
-	for i := range peerResumptionID {
-		peerResumptionID[i] = byte(0xA0 + i)
-	}
-	var initiatorRandom [RandomSize]byte
-	for i := range initiatorRandom {
-		initiatorRandom[i] = byte(0x10 + i)
-	}
-
-	// Derive using the same algorithm as tryResume (protocol.go:663-666):
-	// salt = initiatorRandom ‖ peerResumptionID (the PEER's, not local).
-	keySalt := make([]byte, 0, RandomSize+ResumptionIDSize)
-	keySalt = append(keySalt, initiatorRandom[:]...)
-	keySalt = append(keySalt, peerResumptionID...)
-	finalMat, err := hkdfDerive(sharedSecret, keySalt, HKDFInfoSessionResumptionKeys, FinalKeyMaterialSize)
+	sigma1, err := UnmarshalSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("hkdfDerive: %v", err)
+		t.Fatal(err)
 	}
-
-	// Verify the result is non-zero and stable (48 bytes of key material).
-	var zeroMat [FinalKeyMaterialSize]byte
-	if bytes.Equal(finalMat, zeroMat[:]) {
-		t.Fatal("derived key material is all-zero — hkdfDerive produced no output")
+	keysWith := func(id []byte) SessionKeys {
+		salt := append(append([]byte(nil), sigma1.InitiatorRandom[:]...), id...)
+		mat, err := hkdf.Key(sha256.New, sharedSecret, salt, "SessionResumptionKeys", 48)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys SessionKeys
+		copy(keys.I2RKey[:], mat[:16])
+		copy(keys.R2IKey[:], mat[16:32])
+		copy(keys.AttestationChallenge[:], mat[32:])
+		return keys
 	}
-	if len(finalMat) != FinalKeyMaterialSize {
-		t.Fatalf("finalMat length=%d, want %d", len(finalMat), FinalKeyMaterialSize)
-	}
-
-	// Verify a different salt (using a FAKE local ID instead of peer ID)
-	// produces different key material — proving the salt contents matter.
-	localFakeID := make([]byte, ResumptionIDSize)
-	for i := range localFakeID {
-		localFakeID[i] = byte(0xB0 + i) // differs from peerResumptionID
-	}
-	altSalt := make([]byte, 0, RandomSize+ResumptionIDSize)
-	altSalt = append(altSalt, initiatorRandom[:]...)
-	altSalt = append(altSalt, localFakeID...)
-	altMat, err := hkdfDerive(sharedSecret, altSalt, HKDFInfoSessionResumptionKeys, FinalKeyMaterialSize)
-	if err != nil {
-		t.Fatalf("hkdfDerive alt: %v", err)
-	}
-	if bytes.Equal(finalMat, altMat) {
-		t.Fatal("salt using peer ID vs local ID produced the same key — KDF not sensitive to salt")
-	}
-
-	// Pin I2R/R2I/AttestationChallenge splits: first 16 bytes, next 16, last 16.
-	// Ensure the split boundaries are correct (matching protocol.go:672-674).
-	var keys SessionKeys
-	copy(keys.I2RKey[:], finalMat[0:SessionKeySize])
-	copy(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize])
-	copy(keys.AttestationChallenge[:], finalMat[2*SessionKeySize:3*SessionKeySize])
-
-	if !bytes.Equal(keys.I2RKey[:], finalMat[0:SessionKeySize]) {
-		t.Fatal("I2RKey slice mismatch")
-	}
-	if !bytes.Equal(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize]) {
-		t.Fatal("R2IKey slice mismatch")
-	}
-	if !bytes.Equal(keys.AttestationChallenge[:], finalMat[2*SessionKeySize:3*SessionKeySize]) {
-		t.Fatal("AttestationChallenge slice mismatch")
+	if got := result.Established.Keys; got != keysWith(peerID) {
+		t.Errorf("session keys %x, want those of the peer's resumption id; those of the fresh id: %v", got, got == keysWith(result.Sigma2Resume.ResumptionID))
 	}
 }
 

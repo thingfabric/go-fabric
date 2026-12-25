@@ -2256,7 +2256,7 @@ secure/mattercert/der.go	56d906f1a4fe	mirrors behaviour	matter.js	packages/proto
 secure/mattercert/der_codec_parity_matterjs_test.go	56f4fbcfcc08	ported test	matter.js	packages/general/test/codec/DerCodecTest.ts	passages	-
 secure/mattercert/der_edges_test.go	13050f334404	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/dn.go	ff7460a2295b	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
-secure/mattercert/dn_rules_pin_db021da0_test.go	1d7bbee7d1f3	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+secure/mattercert/dn_rules_test.go	1d7bbee7d1f3	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/dn_standard_test.go	6785ab06a87d	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 secure/mattercert/doc.go	d9656e438d97	own	-	-	whole	-
 secure/mattercert/encode.go	8d65fb9e816f	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	passages	-

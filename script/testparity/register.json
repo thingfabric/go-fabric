@@ -3564,7 +3564,7 @@
         "bridge:TestCommissioningWindow_OpenWindow_DurationTooLong_ReturnsInvalid",
         "bridge:TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand",
         "cluster/core:TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE",
-        "cluster/core:TestAdmComm_OpenWindow_PinDB021da0Cases",
+        "cluster/core:TestAdmComm_OpenWindow_CommandGates",
         "bridge:TestCommandFieldsReader_OpenCommissioningWindow",
         "cluster/core:TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand",
         "bridge:TestCommissioningWindow_OpenWindow_Twice_ReturnsBusy",
@@ -8708,7 +8708,7 @@
         "secure/mattercert:TestDecodeRefusesADNThatIsNotAList",
         "secure/mattercert:TestDecodeDN_NonContextTagInIssuer",
         "secure/mattercert:TestDecodeDN_UnknownContainerInIssuer",
-        "secure/mattercert:TestDecodeDNRulesPinDB021da0"
+        "secure/mattercert:TestDecodeDNRules"
       ],
       "missing": [
         "for CATs between other attributes",
@@ -8812,7 +8812,7 @@
         "secure/mattercert:TestVerify_NOCViaICAC",
         "secure/mattercert:TestVerify_NOCDirectFromRoot",
         "secure/mattercert:TestVerify_StructuralPredicates",
-        "secure/mattercert:TestDecodeDNRulesPinDB021da0",
+        "secure/mattercert:TestDecodeDNRules",
         "secure/mattercert:TestDERDistinguishedNameEdges",
         "secure/mattercert:TestVerifierConstructionAndExtractionRefusals",
         "cluster/core:TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID",

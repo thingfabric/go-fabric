@@ -1285,15 +1285,6 @@ func TestOpcreds_OnFabricUpdatedNoOp(t *testing.T) {
 	oc.OnFabricUpdated(nil)
 }
 
-// TestOpcreds_SetFailSafeNoOp verifies that the fail-safe control can be
-// replaced twice (ReplaceFailSafeForTest) without panicking.
-func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
-	t.Parallel()
-	oc := newOpcreds(t)
-	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
-	oc.ReplaceFailSafeForTest(core.FixedFailSafe(0, false))
-}
-
 // TestOpcreds_UpdateFabricLabelInvalidArgType verifies that UpdateFabricLabel
 // (0x09) with a wrong fields type answers INVALID_COMMAND, the status of
 // that class on every security-path server.

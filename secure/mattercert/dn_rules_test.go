@@ -22,7 +22,7 @@ import (
 // (definitions/operational.ts:64), so the NOC, ICAC and RCAC checks can
 // refuse it, and matter-firmware-signing-id (tag 18) is decoded as an
 // entry of the name (OperationalCertificateVerifyTest.ts:864-879 round-trips it).
-func TestDecodeDNRulesPinDB021da0(t *testing.T) {
+func TestDecodeDNRules(t *testing.T) {
 	t.Parallel()
 	build := func(subject func(e *tlv.Encoder)) []byte {
 		enc := tlv.NewEncoder()

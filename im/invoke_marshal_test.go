@@ -192,9 +192,8 @@ func TestInvokeResponse_MarshalTLV_DataEntry(t *testing.T) {
 	}
 }
 
-// TestInvokeResponse_MarshalTLV_CommandRef verifies that a response with
-// a CommandRef encodes into a container; the CommandRef itself is not read
-// back.
+// TestInvokeResponse_MarshalTLV_CommandRef verifies that a response
+// carries the CommandRef of the command it answers.
 func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 	t.Parallel()
 	ir := InvokeResponse{
@@ -218,10 +217,11 @@ func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
 	}
-	// Verify the wire is non-empty and parseable — structural check only.
-	dec := tlv.NewDecoder(wire)
-	el, err := dec.Next()
-	if err != nil || !el.IsContainer {
-		t.Fatalf("top-level container: err=%v el=%+v", err, el)
+	got, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(wire), nil)
+	if err != nil || len(got.Responses) != 1 {
+		t.Fatalf("decoded %+v, %v; want one response", got, err)
+	}
+	if r := got.Responses[0]; !r.HasCommandRef || r.CommandRef != 0xABCD {
+		t.Errorf("CommandRef %#x (present %v), want 0xABCD", r.CommandRef, r.HasCommandRef)
 	}
 }

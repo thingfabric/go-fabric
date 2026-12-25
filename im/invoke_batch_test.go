@@ -45,7 +45,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 		{
 			name: "single_wildcard_endpoint_ok",
 			req: InvokeRequest{Invokes: []CommandInvocation{
-				{Path: ConcreteCommandPath{Cluster: 0x0006, Command: 0x01}},
+				{Path: WildcardCommandPath{Cluster: 0x0006, Command: 0x01}},
 			}},
 			want: contract.StatusSuccess,
 		},
