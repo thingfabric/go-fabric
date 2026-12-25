@@ -91,7 +91,6 @@ cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-managem
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	order
 cluster/core/network_commissioning_thread_test.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	order
 cluster/core/operational_credentials.go	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	names
-cluster/core/operational_credentials_parity_test.go	matter.js	packages/protocol/test/fabric/FabricManagerTest.ts	order
 cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts	names, order
 cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names, order
 cluster/core/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	names
@@ -231,7 +230,6 @@ controller/client/client_node_parity_matterjs_internal_test.go	matter.js	package
 controller/client/icd.go	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts	names, bodies, order
 controller/client/icd_hold_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/icd/IcdMultiAdminErrorTest.ts	bodies
 controller/client/interact.go	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts	order
-controller/client/network.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	order
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	matter.js	packages/node/test/behavior/system/commissioning/RemoteDescriptorTest.ts	bodies
 controller/client/scope.go	matter.js	packages/protocol/src/action/client/ReadScope.ts	order
 controller/client/structure.go	matter.js	packages/node/src/node/client/ClientStructure.ts	names, bodies, order
@@ -327,7 +325,6 @@ internal/chiptool/gocert_tcp_test.go	matter.js	support/chip-testing/test/cert/tc
 mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
-mdns/parity_mdns_server_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
 mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 node/binding_integration_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingIntegrationTest.ts	order
 node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	order
