@@ -639,11 +639,12 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	// (basic-information.element.ts:79) and matter.js's
 	// BasicInformationServer sets no value for it
 	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
-	// none. Reachable (0x11) IS emitted as `true`: in this project's pairing
-	// runs 15 and 16 omitting Reachable on the root turned Apple's HMAccessory
-	// to Reachable=NO + Controllable=NO, although the bridged endpoints carry
-	// the attribute on BridgedDeviceBasicInformation (observed with Apple Home;
-	// no public source, the runs' logs are not in the repository).
+	// none. Reachable (0x11) is optional too (basic-information.element.ts:82)
+	// and matter.js's BasicInformationServer gives it no value of its own
+	// (BasicInformationServer.ts:54-75; it reacts to one the device set,
+	// :97-116). The root serves the constant true: the root is the node that
+	// answers the read (notes/parity/by_design.md L3-PFAD-2). What Apple Home
+	// showed without it stands in docs/matter-ecosystem-observations.md.
 	case basicInfoAttrLocalConfigDisabled:
 		return nil, false
 	case basicInfoAttrReachable:

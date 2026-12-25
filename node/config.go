@@ -731,7 +731,7 @@ type TimeFormatConfig struct {
 }
 
 // core converts the start to the server's configuration; nil is
-// 24-hour and Gregorian, the node's start before [Config].TimeFormat.
+// 24-hour and Gregorian.
 func (t *TimeFormatConfig) core() mattercore.TimeFormatLocalizationConfig {
 	if t == nil {
 		return mattercore.TimeFormatLocalizationConfig{

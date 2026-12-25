@@ -98,13 +98,11 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	} else {
 		status = sr.Status
 	}
-	// Do NOT call dischargeOwedAck here. The previous code did
-	// — the rationale "we just piggyback-acked on an outbound reply"
-	// is correct for *request* opcodes that immediately produce a
-	// reply, but a StatusResponse is itself the peer's IM-level
-	// reply; there is no outbound on which to piggyback. Cancelling
-	// the obligation that `owedInboundAck` registered a
-	// moment earlier leaves the inbound StatusResponse silently
+	// Do NOT call dischargeOwedAck here. A request opcode immediately
+	// produces a reply its acknowledgement rides on, but a StatusResponse
+	// is itself the peer's IM-level reply; there is no outbound on which to
+	// piggyback. Cancelling the obligation that `owedInboundAck` registered
+	// a moment earlier leaves the inbound StatusResponse silently
 	// un-ACKed at the MRP layer, and chip-tool's ReliableMessaging
 	// retransmits it 4 times before giving up (symptom:
 	// `Dropping message without piggyback ack when we are waiting
@@ -118,9 +116,7 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// on this signal between chunks to mirror matter.js's
 	// `sendDataReportMessage(_, waitForAck=true)` round-trip
 	// pattern. connectedhomeip's ReadClient emits one IM:StatusResponse per
-	// inbound ReportData chunk; without per-chunk sync our burst ran past it,
-	// and in run 19 of this project's Apple Home pairing runs the subscription
-	// was then never established (the run's log is not in the repository).
+	// inbound ReportData chunk; without per-chunk sync a burst runs past it.
 	// An undecodable one reaches the waiter as such: the waiter decides —
 	// a failed send of a subscription update, FAILURE on the request's
 	// own exchange ([errChunkAnswerUndecodable]).

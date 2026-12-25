@@ -1065,8 +1065,13 @@ built without it (matter.js `support/chip/support/install-chip-python` sets
 `_ChipDeviceCtrl.so` has no BlueZ code and no `pychip_ble_adapter_list_new`).
 The PICS are the light's own, generated over BLE first (`gen_pics.py`). A
 case that does not pass runs once more against chip's `all-clusters-app-ble`
-under the same mocks, the control. At the harness pin the Wi-Fi CNET cases
-are the only Python cases that commission over BLE:
+under the same mocks, the control. At the harness pin the Python cases that
+name a BLE commissioning method are the Wi-Fi CNET cases (TC-CNET-4.1, 4.4,
+4.9, 4.15, 4.23: `ble-wifi`), the Thread CNET cases (TC-CNET-4.2, 4.10, 4.22:
+`ble-thread`) and TC-COMPRO-2.6, which can commission in the test over
+`ble-wifi`. This leg runs the Wi-Fi ones; the files of the table's other cases
+name no BLE method. The Thread ones need a Thread radio, which the module does
+not drive, and TC-COMPRO-2.6 is not in this leg:
 
 | Case | Over BLE onto Wi-Fi | Evidence |
 | --- | --- | --- |

@@ -792,9 +792,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 // engine is sending at that moment drained the queues before the data
 // the flush owes arrived, so the flush waits for it to finish instead of
 // skipping the subscription; it gives up when sub closes or ctx ends.
-// It wakes when the report ends ([Subscription.endReport]) — it polled
-// the flag every millisecond, some ten thousand wake-ups for a report
-// that waits out its answer.
+// It wakes when the report ends ([Subscription.endReport]).
 //
 // waited reports whether a report was in flight when the claim began.
 func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, waited bool) {

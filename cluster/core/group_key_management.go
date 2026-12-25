@@ -742,10 +742,12 @@ func (g *GroupKeyManagement) read(ctx context.Context, attrID datatype.Attribute
 // fabric. Neither list has a fabric-sensitive
 // field (group-key-management.element.ts: GroupKeyMapStruct and
 // GroupInfoMapStruct carry access "F" only), so the other fabrics' entries
-// go out whole. Mirrors matter.js ListManager createProxy, which filters a
-// fabric-scoped list only for `session.fabricFiltered ||
-// config.fabricSensitive`, the way OperationalCredentials.Fabrics and NOCs
-// already read here.
+// go out whole, as OperationalCredentials.Fabrics and NOCs are read here.
+// Mirrors matter.js ListManager createProxy (ListManager.ts:608-618 at
+// effbe2151), which filters a fabric-scoped list for a remote actor only when
+// `session.fabricFiltered || (config.fabricSensitive && !session.command)`: a
+// fabric-sensitive list is filtered for reads and writes, not for a command
+// handler.
 //
 // A read with no request behind it — [GroupKeyManagement.readPlain], or
 // the node facade's read through MatterRead — is a local actor's

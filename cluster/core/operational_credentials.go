@@ -368,11 +368,10 @@ type StoreFacade interface {
 	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
 	AddFabric(ctx context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error)
 	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
-	// UpdateFabricNodeID follows an UpdateNOC whose new NOC carries a
-	// different operational NodeID; the fabric row must track it so
-	// destinationID resolution and the mDNS instance name stay in sync
-	// with the installed certificate (matter.js Fabric.ts:588-605 at
-	// effbe2151, updateOperationalCert).
+	// UpdateFabricNodeID sets the fabric row's node id alone:
+	// restoreUpdateNOC uses it to put back the node id an UpdateNOC
+	// replaced. UpdateNOC itself writes the node id with
+	// UpdateFabricCredentials.
 	UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error
 	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	UpsertIdentity(ctx context.Context, rec store.IdentityRecord) error

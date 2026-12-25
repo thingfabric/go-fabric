@@ -479,9 +479,10 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.statuses.Deliver(false)
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
-	// stopped: no default subscription is established on it. Mirrors
-	// matter.js NetworkClient.ts:114-132 (each sync re-reads the node's
-	// runtime).
+	// stopped: no default subscription is established on it. The check after
+	// the read is this module's own; matter.js's #syncAutoSubscribe looks at
+	// the node's runtime once, before the read (NetworkClient.ts:131-134 at
+	// effbe2151).
 	n.mu.Lock()
 	if !n.started || n.closing {
 		n.mu.Unlock()

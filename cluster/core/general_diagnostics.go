@@ -530,14 +530,12 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// GeneralDiagnosticsServer.ts totalOperationalHours getter).
 		total := g.baseOperationalTime + g.operationalSession()
 		return uint32(total / time.Hour), true //nolint:gosec // 2^32 hours is ~490,000 years
-	// BootReason / ActiveHardwareFaults / ActiveRadioFaults /
-	// ActiveNetworkFaults are OPTIONAL on GeneralDiagnostics. matter.js's
-	// `examples/device-bridge-onoff` sample does NOT emit these four, and in 21
-	// logged pairings Apple Home did not ask for the BootReason attribute
-	// (notes/parity/by_design.md, L1-D06). That empty fault lists keep it from
-	// storing the cluster is assumed. BootReason still surfaces via the
-	// §11.12.8.4 BootReason event (id 0x0000) on Subscribe-Initial. The
-	// attribute itself is not needed when the event flows.
+	// BootReason (0x0004) is optional (general-diagnostics.element.ts:33 at
+	// effbe2151) and not served; the boot reason goes out as the BootReason
+	// event (id 0x03, Core §11.12.8.4; :90), emitted when the node starts
+	// ([GeneralDiagnostics.EmitBootReason]), as matter.js emits it when the
+	// node goes online (GeneralDiagnosticsServer.ts:414-420).
+	// notes/parity/by_design.md, L1-D06.
 	case gendiagAttrBootReason:
 		return nil, false
 	case gendiagAttrActiveHardwareFaults, gendiagAttrActiveRadioFaults, gendiagAttrActiveNetworkFaults:
@@ -918,7 +916,7 @@ func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // EmitBootReason fires the Matter §11.12.8.4 BootReason event (id
-// 0x0000, priority Critical) via the wired [contract.EventEmitter].
+// 0x03, priority Critical) via the wired [contract.EventEmitter].
 // No-op when the emitter has not been wired yet — the daemon calls this
 // once at startup after topology assembly. Mirrors matter.js
 // packages/node/src/behaviors/general-diagnostics/

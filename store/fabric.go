@@ -301,13 +301,14 @@ WHERE fabric_index = ?`, label, fabricIndex)
 	return nil
 }
 
-// UpdateFabricNodeID rewrites the operational NodeID for fabricIndex.
-// UpdateNOC installs a NOC that may carry a new NodeID for the same
-// fabric; the stored row must follow so destinationID resolution and
-// the operational mDNS instance name (<compressedID>-<nodeID>) match
-// the new certificate. Mirrors matter.js Fabric.ts:588-605, :638-646
-// at effbe2151 lifting nodeId from the new NOC into the rebuilt
-// fabric. Returns [ErrFabricNotFound] when no row exists.
+// UpdateFabricNodeID rewrites the operational NodeID of fabricIndex alone:
+// the node id an UpdateNOC's rollback restores (cluster/core
+// restoreUpdateNOC), and the controller's own node id on a row it takes over
+// (controller/groups.go). An UpdateNOC writes the new NOC's node id together
+// with the credentials ([Store.UpdateFabricCredentials]), where matter.js's
+// updateOperationalCert takes nodeId from the verified NOC into the fabric
+// (Fabric.ts:588-605, :638-646 at effbe2151). Returns [ErrFabricNotFound] when
+// no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE matter_fabrics SET node_id = ?, updated_at = CURRENT_TIMESTAMP

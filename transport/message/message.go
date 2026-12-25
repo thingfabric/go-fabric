@@ -144,8 +144,7 @@ var (
 	// MessageCodec.ts:242-250 at effbe2151, whose comment names MCSP as
 	// what the CHIP SDK leaves out too; chip's SessionManager
 	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1289-1297
-	// at 043d5633). Until the db021da0 pin lift a destination node id was
-	// accepted here.
+	// at 043d5633).
 	ErrGroupSessionHeader = errors.New("message: a group header names a group and its sender")
 	// ErrUnsecuredNodeIDs is returned for an unsecured unicast message
 	// (session type unicast, session id 0) with both node ids or with none. A

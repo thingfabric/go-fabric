@@ -713,8 +713,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // :349-360), sets the event number back (:641-643) and schedules nothing
 // — #prepareDataUpdate is called by the change handler (:383-385), an
 // urgent event (:399-401) and the send-interval timer (:484-488), not
-// there. It reported the retry once MinIntervalFloor had elapsed since the
-// failed report.
+// there.
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
