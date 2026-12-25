@@ -100,8 +100,8 @@ type Provider interface {
 	VerifyReachability(ctx context.Context) bool
 	// Limits are the peer's limits as they are now.
 	Limits() PeerLimits
-	// PeerAddress is the peer's address, false for an uncommissioned peer
-	// (a PASE session).
+	// PeerAddress is the peer's address: of a PASE session one without a
+	// fabric, which every PASE session shares; false on an unsecured session.
 	PeerAddress() (exchange.PeerAddress, bool)
 	// Session is the session the next exchange would take; nil for none.
 	Session() *exchange.Session
@@ -181,8 +181,12 @@ func (p *sessionProvider) Limits() PeerLimits {
 	return limitsOf(p.mgr, p.s, p.s.Parameters(), p.s.IsPeerActive())
 }
 
+// PeerAddress mirrors matter.js packages/protocol/src/protocol/
+// ExchangeProvider.ts:160-164 at effbe2151 (DedicatedChannelExchangeProvider.
+// peerAddress): the address of every secure session, of a PASE session with no
+// fabric (packages/protocol/src/session/NodeSession.ts:509-514, peerAddress).
 func (p *sessionProvider) PeerAddress() (exchange.PeerAddress, bool) {
-	if p.s.FabricIndex() == 0 || p.s.PeerNodeID() == 0 {
+	if !p.s.IsSecure() {
 		return exchange.PeerAddress{}, false
 	}
 	return exchange.PeerAddress{FabricIndex: p.s.FabricIndex(), NodeID: p.s.PeerNodeID()}, true

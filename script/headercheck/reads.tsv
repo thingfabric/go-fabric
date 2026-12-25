@@ -377,7 +377,7 @@ client/interaction/invoke_batch.go	4d9f2406d5a0	mirrors behaviour	matter.js	pack
 client/interaction/invoke_batch_parity_matterjs_test.go	41fa83a2ac31	ported test	matter.js	packages/protocol/test/action/client/ClientInteractionInvokeTest.ts	passages	-
 client/interaction/invoke_batcher.go	08f3588f7a41	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/probe.go	8c32c1b4dc1f	parallel structure	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
-client/interaction/provider.go	9fc0fdcc528c	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits is the module's own
+client/interaction/provider.go	242621299a13	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	whole	PeerExchangeProvider.ts: two methods of the interface; Limits is the module's own
 client/interaction/read.go	cd8c17021054	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/interaction/register_race_internal_test.go	f021e9d57a4b	own	-	-	whole	-
 client/interaction/report.go	bb163c223996	parallel structure	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-

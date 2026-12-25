@@ -125,11 +125,11 @@ type Subscription struct {
 // paths. Later reports arrive through [Session.NextReport]; keepalives
 // (empty reports) are not queued.
 //
-// Only a CASE session subscribes: on a PASE session Subscribe fails with
-// an error wrapping [interaction.ErrUncommissioned], as matter.js's client
-// subscribes only to a peer with a peer address
-// (packages/protocol/src/action/client/ClientInteraction.ts:1039-1042 at
-// effbe2151).
+// A subscription replaces those the commissioner holds to the same peer. Every
+// PASE session has the same peer, one without a fabric, so a subscription on
+// one closes the subscriptions of the others, as in matter.js
+// (packages/protocol/src/action/client/ClientInteraction.ts:1044-1057 at
+// effbe2151, subscribe).
 func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16, paths ...im.ConcreteAttributePath) (*Subscription, error) {
 	if s.closed() {
 		return nil, ErrSessionClosed

@@ -16,7 +16,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -271,10 +270,8 @@ func TestCommissionerAcceptsReestablishment(t *testing.T) {
 	resumed.Close()
 }
 
-// TestPASESession: a PASE session reads over the commissioning window, a
-// subscription on it is refused — matter.js's client subscribes only to a
-// peer with a peer address (ClientInteraction.ts:1039-1042 at effbe2151) —
-// and a closed one answers ErrSessionClosed.
+// TestPASESession: a PASE session reads and subscribes over the commissioning
+// window, and a closed one answers ErrSessionClosed.
 func TestPASESession(t *testing.T) {
 	t.Parallel()
 	n := startNode(t, nil, filepath.Join(t.TempDir(), "node.db"))
@@ -289,8 +286,12 @@ func TestPASESession(t *testing.T) {
 	if v, _ := mustRead(t, s, path(0, 0x0028, 0x0005)).Value(0, 0x0028, 0x0005); v.String != "device" {
 		t.Errorf("NodeLabel over PASE = %q", v.String)
 	}
-	if _, err := s.Subscribe(ctx, 0, 30, path(0, 0x0028, 0x0005)); !errors.Is(err, interaction.ErrUncommissioned) {
-		t.Errorf("Subscribe over PASE = %v, want interaction.ErrUncommissioned", err)
+	sub, err := s.Subscribe(ctx, 0, 30, path(0, 0x0028, 0x0005))
+	if err != nil {
+		t.Fatalf("Subscribe over PASE: %v", err)
+	}
+	if v, _ := sub.Priming.Value(0, 0x0028, 0x0005); v.String != "device" {
+		t.Errorf("NodeLabel in the priming report over PASE = %q", v.String)
 	}
 	s.Close()
 	s.Close()

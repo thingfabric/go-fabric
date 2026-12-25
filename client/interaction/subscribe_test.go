@@ -211,7 +211,7 @@ func TestSubscribeReplaces(t *testing.T) {
 // (`subscriptionPathsCount`, ClientInteraction.ts:1024-1027), and so are a
 // maximum interval below the floor (`maxIntervalCeiling`,
 // ClientInteraction.ts:1063-1069), an interval out of range
-// (Subscribe.ts:46-60), a peer without a fabric (`peerAddress` undefined,
+// (Subscribe.ts:46-60), an unsecured session (`peerAddress` undefined,
 // ClientInteraction.ts:1039-1042) and an interaction without a registry.
 func TestSubscribeRefused(t *testing.T) {
 	t.Parallel()
@@ -233,8 +233,8 @@ func TestSubscribeRefused(t *testing.T) {
 		if _, err := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{}).Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: paths}); !errors.Is(err, interaction.ErrNoSubscriptions) {
 			t.Errorf("without a registry: %v", err)
 		}
-		pase := interaction.Bind(interaction.SessionProvider(s.mgr, paseLike(t, s)), interaction.Config{Subscriptions: reg})
-		if _, err := pase.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: paths}); !errors.Is(err, interaction.ErrUncommissioned) {
+		handshake := interaction.Bind(interaction.SessionProvider(s.mgr, unsecured(t, s)), interaction.Config{Subscriptions: reg})
+		if _, err := handshake.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: paths}); !errors.Is(err, interaction.ErrUncommissioned) {
 			t.Errorf("uncommissioned: %v", err)
 		}
 	})
