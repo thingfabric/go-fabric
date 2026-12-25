@@ -361,7 +361,8 @@ with a port of the named case.
   `TlvString.validate` refuses a character string containing Information
   Separator 1 (0x1F) (`packages/types/src/tlv/TlvString.ts:88-91` at
   `effbe2151`), and its command builder runs it before it encodes
-  (`packages/protocol/src/action/request/Invoke.ts:241-243`). A write of ours
+  (`requestSchema.validate`,
+  `packages/protocol/src/action/request/Invoke.ts:241-243`). A write of ours
   refuses such a string (`spec.EncodeWritten`,
   BD-Matter-ClientWriteRefusesIS1); `tlv.Encoder.PutUTF8` writes it into the
   fields of an invoke and into a report, and a peer reading it cuts it

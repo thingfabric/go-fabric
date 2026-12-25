@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15600 |
-| Go files citing | 2212 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3850 |
+| Citations | 15604 |
+| Go files citing | 2213 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3852 |
 | Resolved: unique suffix | 361 |
-| Resolved: unique basename | 11389 |
-| Checked at their own `at <sha>`, the pin | 7401 |
+| Resolved: unique basename | 11391 |
+| Checked at their own `at <sha>`, the pin | 7405 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 624 |
-| Drift-checked (the sentence names a name the file contains) | 7246 |
-| Hard-checked only | 8354 |
+| Drift-checked (the sentence names a name the file contains) | 7249 |
+| Hard-checked only | 8355 |
 | **Hard errors** | 0 |
 | **Drift** | 122 |
 
@@ -38,7 +38,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 612 |
 | … checked at another matter.js commit | 1 |
 | … with a hard error at the commit it was checked at | 1 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3168 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3169 |
 | A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4318 |
 | … naming a commit that is no matter.js commit | 1856 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 20 |
@@ -57,7 +57,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4770 |
+| Bare line parts in Go files that cite a source | 4771 |
 | … after a file of another language or tree (not checked) | 37 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |

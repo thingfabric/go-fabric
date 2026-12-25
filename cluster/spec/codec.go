@@ -416,8 +416,8 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 // [im.ErrUnencodableValue] and nothing is written, so a write never sends
 // an AttributeDataIB without its value. So is a [List] with such an entry, which
 // the error names, and a character string that holds U+001F (IS1), which the
-// device would end there, or that was read cut at one. matter.js's string
-// schema refuses that character in validate
+// device would end there, or that was read cut at one. matter.js refuses that
+// character, its INFORMATION_SEPARATOR_1, in the schema's validate
 // (packages/types/src/tlv/TlvString.ts:88-91 at effbe2151), which its command
 // builder and its legacy attribute client run; its Write() request builder
 // encodes without validating (BD-Matter-ClientWriteRefusesIS1).

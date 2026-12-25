@@ -440,9 +440,9 @@ func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
 		// The subscription is inactive before its hold on the wakefulness ends,
 		// so a Check-In found overdue then leaves the peer waiting for its
 		// discovery. matter.js ends in the same state without fixing the order
-		// (SustainedSubscription.ts:287-293 at effbe2151, #run; IcdClient.ts:800-814):
-		// by a count of its promise hops, not by a run, it reports the
-		// subscription not live first.
+		// (#setLive in #run, SustainedSubscription.ts:287-293 at effbe2151;
+		// #onCheckInMissed, IcdClient.ts:800-814): by a count of its promise
+		// hops, not by a run, it reports the subscription not live first.
 		r.sub.setActive(false)
 		r.endHold()
 		r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", r.nodeID())

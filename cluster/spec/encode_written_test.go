@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec_test
 
@@ -103,8 +103,8 @@ func TestEncodeWrittenOfAGeneratedList(t *testing.T) {
 // receiver would end it there. A node that was read cut is refused too, since
 // the rest of it is gone. An octet string goes out whole.
 //
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:196-201 and
-// :203-205 at effbe2151.
+// Mirrors matter.js TlvString.validate, packages/types/test/tlv/TlvStringTest.ts:196-201
+// at effbe2151, and TlvByteString.validate, :203-205.
 func TestEncodeWrittenRefusesAStringWithAnIS1ParityMatterJS(t *testing.T) {
 	t.Parallel()
 	cut, err := spec.ReadElement(tlv.NewDecoder([]byte("\x0C\x05ab\x1Fcd")))

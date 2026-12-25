@@ -28,7 +28,7 @@
   },
   {
     "file": "bridge/attribute_value_reader.go",
-    "line": 37,
+    "line": 34,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "effbe2151",
