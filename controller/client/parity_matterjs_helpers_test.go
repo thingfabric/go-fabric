@@ -178,7 +178,7 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 		return
 	}
 	for i := range r.Attributes {
-		into[uint32(r.Attributes[i].Path.Cluster)] = uint32(r.Attributes[i].DataVersion)
+		into[uint32(r.Attributes[i].Path.Cluster)] = uint32(*r.Attributes[i].DataVersion)
 	}
 }
 

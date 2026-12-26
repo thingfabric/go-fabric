@@ -195,7 +195,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		version, stale := cur.DataVersion, cur.DataVersion+15
+		version, stale := *cur.DataVersion, *cur.DataVersion+15
 		u8 := spec.Uint8(3)
 		writes := []interaction.WriteRequest{
 			{Path: biAttr(100), Value: u8},

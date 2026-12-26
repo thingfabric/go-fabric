@@ -26,9 +26,13 @@ type AttributeData struct {
 	// Path is the attribute's concrete path (node, endpoint, cluster,
 	// attribute; no list index).
 	Path im.ConcreteAttributePath
-	// DataVersion is the cluster's data version, 0 when the report carried
-	// none (InputChunk.ts:318-319).
-	DataVersion datatype.DataVersion
+	// DataVersion is the cluster's data version the report stated for the
+	// value, nil when it stated none; 0 is a version like any other. A
+	// conforming node always states one (Core §8.9.2.8). A value without one
+	// can back neither a conditional write nor a DataVersionFilter. Each
+	// AttributeData has its own. matter.js reads an absent version as 0
+	// (InputChunk.ts:318-319 at 2fc8945be).
+	DataVersion *datatype.DataVersion
 	// Value is the value as a node tree; a list reassembled from its chunks.
 	Value spec.Node
 }
@@ -330,7 +334,11 @@ func (a *assembler) flush(g *group) {
 			slog.Uint64("attribute", uint64(g.path.path.Attribute)), slog.Any("err", err))
 		return
 	}
-	a.report.Attributes = append(a.report.Attributes, AttributeData{Path: g.path.path, DataVersion: g.version, Value: value})
+	data := AttributeData{Path: g.path.path, Value: value}
+	if g.hasVersion {
+		data.DataVersion = new(g.version)
+	}
+	a.report.Attributes = append(a.report.Attributes, data)
 }
 
 func decodeGroup(entries []*im.AttributeReport) (spec.Node, error) {

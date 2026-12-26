@@ -184,8 +184,8 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		if got := c.srv.MatterDataVersion(); got != before+1 {
 			t.Fatalf("data version %d, want %d", got, before+1)
 		}
-		if a := awaitOnOff(t, site, ep, reports, true); a.DataVersion != read.DataVersion+1 {
-			t.Fatalf("the report carries data version %d, want %d", a.DataVersion, read.DataVersion+1)
+		if a := awaitOnOff(t, site, ep, reports, true); *a.DataVersion != *read.DataVersion+1 {
+			t.Fatalf("the report carries data version %d, want %d", *a.DataVersion, *read.DataVersion+1)
 		}
 	})
 

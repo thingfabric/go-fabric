@@ -49,14 +49,15 @@ func (l unowned) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 // listPeer is a node that reports lists as they are, its ACL on endpoint 0 and
-// its Binding on endpoint 1, and keeps the path of every write, which changes
-// nothing. A device of the module does not report an entry without its
+// its Binding on endpoint 1, at the data version it names, and keeps every
+// write, which changes nothing. A device of the module does not report an entry without its
 // FabricIndex.
 type listPeer struct {
-	lists map[datatype.ClusterID]spec.Encodable
+	lists   map[datatype.ClusterID]spec.Encodable
+	version datatype.DataVersion
 
 	mu     sync.Mutex
-	writes []im.ConcreteAttributePath
+	writes []im.AttributeWrite
 }
 
 func (p *listPeer) written() int {
@@ -81,7 +82,7 @@ func (p *listPeer) serve(ctx context.Context, x *exchange.Exchange, opcode uint8
 		var res im.WriteResponse
 		p.mu.Lock()
 		for _, w := range req.Writes {
-			p.writes = append(p.writes, w.Path)
+			p.writes = append(p.writes, w)
 			res.Responses = append(res.Responses, im.AttributeStatus{Path: w.Path})
 		}
 		p.mu.Unlock()
@@ -101,7 +102,7 @@ func (p *listPeer) serve(ctx context.Context, x *exchange.Exchange, opcode uint8
 			if a.Cluster == bindingdef.ClusterID {
 				a.Endpoint, a.HasEndpoint = 1, true
 			}
-			data.Reports = append(data.Reports, im.AttributeReport{Path: a, DataVersion: 7, Value: im.AttributeValue{Value: list}})
+			data.Reports = append(data.Reports, im.AttributeReport{Path: a, DataVersion: p.version, Value: im.AttributeValue{Value: list}})
 		}
 		data.MarshalTLV(enc, wire.AttributeValueWriter)
 	}
@@ -251,5 +252,27 @@ func TestNoWriteOnAListThatDoesNotSayItsFabric(t *testing.T) {
 				t.Errorf("%d writes on the target and %d on the source, want none", a, b)
 			}
 		})
+	}
+}
+
+// TestUpdateFabricScopedListAtDataVersionZero: data version 0 is a version
+// like any other, reached by the wrap of the counter: the write of a list
+// read at it is conditional on it.
+func TestUpdateFabricScopedListAtDataVersionZero(t *testing.T) {
+	t.Parallel()
+	for _, version := range []datatype.DataVersion{0, 7} {
+		p := &listPeer{version: version, lists: map[datatype.ClusterID]spec.Encodable{bindingdef.ClusterID: spec.List[bindingdef.TargetStruct]{}}}
+		n := p.connect(t, 0x11)
+		if err := client.UpdateFabricScopedList(t.Context(), n, client.AttributeAt(1, bindingdef.ClusterID, bindingdef.AttrBinding),
+			func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+				return append(es, bindingdef.TargetStruct{Node: new(datatype.NodeID(0x22)), Endpoint: new(datatype.EndpointNumber(1))}), nil
+			}); err != nil {
+			t.Fatal(err)
+		}
+		p.mu.Lock()
+		if len(p.writes) == 0 || !p.writes[0].HasDataVersion || p.writes[0].DataVersion != version {
+			t.Errorf("read at version %d, wrote %+v", version, p.writes)
+		}
+		p.mu.Unlock()
 	}
 }

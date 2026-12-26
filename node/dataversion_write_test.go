@@ -83,8 +83,8 @@ func TestWriteAdvancesDataVersionOnce(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		if after.DataVersion != before.DataVersion+1 {
-			t.Errorf("%s: DataVersion %d → %d, want one advance", tc.name, before.DataVersion, after.DataVersion)
+		if *after.DataVersion != *before.DataVersion+1 {
+			t.Errorf("%s: DataVersion %d → %d, want one advance", tc.name, *before.DataVersion, *after.DataVersion)
 		}
 	}
 }

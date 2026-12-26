@@ -15,6 +15,7 @@ pseudo-version of `main`.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.48.0` (was `v0.46.0`) and are tagged `ble/bluez/v0.48.0`, `ble/esphome/v0.48.0` and `wifi/wpasupplicant/v0.48.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.48.0`. Their own code is the one of `v0.46.0`; only tests changed.
 - `ble/esphome`: `golang.org/x/crypto` `v0.62.0` (was `v0.61.0`).
 - `parity`, `schema`: the matter.js pin moves effbe2151 → 2fc8945be (`parity/schema.json` `matter.sourceCommit`), and `schema.SchemaSnapshotSHA256` with it. The model is the same: the generated definitions change only in their source line. A host that pins the snapshot updates its copy.
+- **Break:** `client/interaction` (also as `client.AttributeData`), `bridge/bridgetest`: `AttributeData.DataVersion` is a `*datatype.DataVersion`, nil when the report stated no version; it was 0 then, which is a version a cluster can have. **Migration:** a reader tests for nil in place of 0 and compares the values, not the pointers; a conditional write takes the pointer as it is (`WriteRequest.DataVersion`). A cluster read whole without a version has no known version (`Cluster.Version`), and no DataVersionFilter is sent for it.
 - `controller/dcl`: a distribution point that fails or is refused is a warning the first time and a debug line until a list from it was accepted again, as in matter.js (`dcl.revocation.point_failed`); it was a warning at every lookup. New warnings, once for each list: a list past its next update, without one, or dated in the future (`dcl.revocation.outdated`), an older list served (`dcl.revocation.older`), and the use of the list accepted before (`dcl.revocation.fallback`).
 - `controller/dcl`: `CertificateStore.Update` called while an update runs waits for that one and returns its result, as in matter.js; it ran a second one after it.
 
@@ -29,6 +30,7 @@ pseudo-version of `main`.
 - `controller/dcl`: a revocation list issued before the one accepted from the same distribution point does not replace it, and the one accepted before is used while the download fails or is rejected, as in matter.js; a device it revoked passed attestation. The lists of an issuer are dropped when the ledger names no list for it, when its certificate is deleted, and after 180 days without a check that asked about it.
 - `controller/attestation`, `controller/dcl`: a DAC, PAI, PAA, CD signer or list signer whose notBefore or notAfter is not in a form RFC 5280 allows does not parse, as in matter.js. `crypto/x509` takes a UTCTime without seconds and a zone offset, and such a certificate passed.
 - `secure/mattercert`: `DecodeDER` holds notBefore and notAfter to the same forms.
+- `controller/client`: `UpdateFabricScopedList` writes a list read at data version 0 on the condition of that version; the write was unconditional then, so it could overwrite a change made in between.
 
 ## [0.48.0] — 2026-12-25
 

@@ -101,7 +101,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		wild.HasEndpoint, wild.Endpoint = false, 0
 		r, err := fabrictest.ReadWith(ctx, m.pair, interaction.ReadRequest{
 			Attributes:         []im.ConcreteAttributePath{wild},
-			DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: cur.DataVersion}},
+			DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: *cur.DataVersion}},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -234,7 +234,7 @@ func assertOneValue(t *testing.T, r *interaction.Report, path im.ConcreteAttribu
 		t.Fatalf("data %+v, statuses %+v, want one value", r.Attributes, r.Statuses)
 	}
 	a := r.Attributes[0]
-	if a.Path.Endpoint != path.Endpoint || a.Path.Cluster != path.Cluster || a.Path.Attribute != path.Attribute || a.Value.El.String != want || a.DataVersion == 0 {
+	if a.Path.Endpoint != path.Endpoint || a.Path.Cluster != path.Cluster || a.Path.Attribute != path.Attribute || a.Value.El.String != want || a.DataVersion == nil {
 		t.Fatalf("value %+v, want %q at %d/%d/%d with a data version", a, want, path.Endpoint, path.Cluster, path.Attribute)
 	}
 }

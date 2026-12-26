@@ -40,7 +40,7 @@ type report struct{ r interaction.Report }
 func (b *report) attr(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v spec.Node, version uint32) *report {
 	b.r.Attributes = append(b.r.Attributes, interaction.AttributeData{
 		Path:        im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		DataVersion: datatype.DataVersion(version), Value: v,
+		DataVersion: new(datatype.DataVersion(version)), Value: v,
 	})
 	return b
 }
@@ -476,6 +476,50 @@ func TestStructureVersionAndFabricFilter(t *testing.T) {
 	n.apply(wildcard, &(&report{}).attr(2, onoff.ClusterID, 0, boolNode(false), 11).r, true)
 	if v, _ := c.Version(); v != 11 {
 		t.Fatalf("version %d after a wildcard read", v)
+	}
+}
+
+// TestStructureVersionAbsent: a report on the whole cluster that states no data
+// version leaves the cluster's version unknown, in the image and the store, and
+// no filter is sent for it; matter.js caches 0 (ClientStructure.ts:614-616 at
+// 2fc8945be). Version 0 is known, and its filter is sent.
+func TestStructureVersionAbsent(t *testing.T) {
+	t.Parallel()
+	st := &MemoryStore{}
+	n, _, _ := testNode(t, st)
+	n.apply(wildcard, &bridge(1).r, true)
+	c := n.Endpoint(2).Cluster(onoff.ClusterID)
+	filter := func() *datatype.DataVersion {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		for _, f := range n.s.injectVersionFilters(wildcard, false) {
+			if f.Endpoint == 2 && f.Cluster == onoff.ClusterID {
+				return new(f.DataVersion)
+			}
+		}
+		return nil
+	}
+	r := (&report{}).attr(2, onoff.ClusterID, 0, boolNode(true), 0)
+	r.r.Attributes[0].DataVersion = nil
+	n.apply(wildcard, &r.r, true)
+	if v, ok := c.Version(); ok {
+		t.Errorf("version %d after a report that states none", v)
+	}
+	if f := filter(); f != nil {
+		t.Errorf("a filter for version %d after a report that states none", *f)
+	}
+	if _, v, ok := stored(t, st, 2, onoff.ClusterID); !ok || v != nil {
+		t.Errorf("stored version %v (cluster stored: %v), want none", v, ok)
+	}
+	if v, _ := c.Value(0); !v.El.Bool {
+		t.Error("the value was not applied")
+	}
+	n.apply(wildcard, &(&report{}).attr(2, onoff.ClusterID, 0, boolNode(false), 0).r, true)
+	if v, ok := c.Version(); !ok || v != 0 {
+		t.Errorf("version %d (known: %v) after a report at version 0", v, ok)
+	}
+	if f := filter(); f == nil || *f != 0 {
+		t.Errorf("filter %v, want one for version 0", f)
 	}
 }
 

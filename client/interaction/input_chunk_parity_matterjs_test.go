@@ -74,7 +74,7 @@ func TestInputChunkAttributes(t *testing.T) {
 		if len(r.Attributes) != 1 || len(r.Statuses) != 0 {
 			t.Fatalf("report %+v", r)
 		}
-		if got := r.Attributes[0]; got.Path != full(0, icBasic, icDataModelRev) || got.Path.HasNode || got.Value.El.Uint != 17 || got.DataVersion != 100 {
+		if got := r.Attributes[0]; got.Path != full(0, icBasic, icDataModelRev) || got.Path.HasNode || got.Value.El.Uint != 17 || *got.DataVersion != 100 {
 			t.Fatalf("attr-value %+v", got)
 		}
 	})
@@ -107,7 +107,7 @@ func TestInputChunkAttributes(t *testing.T) {
 		if len(r) != 2 {
 			t.Fatalf("attributes %+v", r)
 		}
-		if s := r[1]; s.Path != full(0, icBasic, icVendorID) || s.Value.El.Uint != 0xfff1 || s.DataVersion != 200 {
+		if s := r[1]; s.Path != full(0, icBasic, icVendorID) || s.Value.El.Uint != 0xfff1 || *s.DataVersion != 200 {
 			t.Fatalf("second %+v", s)
 		}
 	})

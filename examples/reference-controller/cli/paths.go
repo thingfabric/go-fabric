@@ -324,8 +324,7 @@ func reportLines(r *interaction.Report) []any {
 		if attr != nil {
 			field = spec.AttributeField(attr)
 		}
-		v := a.DataVersion
-		out = append(out, attributeLine{Endpoint: a.Path.Endpoint, Cluster: clusterName(a.Path.Cluster), Attribute: name, Version: &v, Value: valueJSON(field, a.Value)})
+		out = append(out, attributeLine{Endpoint: a.Path.Endpoint, Cluster: clusterName(a.Path.Cluster), Attribute: name, Version: a.DataVersion, Value: valueJSON(field, a.Value)})
 	}
 	for _, s := range r.Statuses {
 		name, _ := attributeName(spec.Lookup(s.Path.Cluster), s.Path.Attribute)

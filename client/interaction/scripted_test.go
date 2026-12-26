@@ -363,7 +363,7 @@ func TestReadTwoChunks(t *testing.T) {
 		if !ok || len(list.Children) != 2 || list.Children[1].El.Uint != 2 {
 			t.Fatalf("PartsList %+v", list)
 		}
-		if v, ok := r.r.Value(0, 0x0028, 0x0002); !ok || v.El.Uint != 0xFFF1 || r.r.Attributes[0].DataVersion != 7 {
+		if v, ok := r.r.Value(0, 0x0028, 0x0002); !ok || v.El.Uint != 0xFFF1 || *r.r.Attributes[0].DataVersion != 7 {
 			t.Fatalf("VendorID %+v", v)
 		}
 		if _, ok := r.r.Value(1, 0x0028, 0x0002); ok {

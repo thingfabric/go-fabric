@@ -517,7 +517,7 @@ func caseIDM31() goCertCase {
 				}
 				versions := map[datatype.ClusterID]datatype.DataVersion{}
 				for i := range r.Attributes {
-					versions[r.Attributes[i].Path.Cluster] = r.Attributes[i].DataVersion
+					versions[r.Attributes[i].Path.Cluster] = *r.Attributes[i].DataVersion
 				}
 				lv, ok1 := versions[basicinfo.ClusterID]
 				ov, ok2 := versions[levelcontrol.ClusterID]

@@ -68,11 +68,48 @@ func TestAssemblerTagCompression(t *testing.T) {
 	if len(r.Attributes) != 2 || len(r.Statuses) != 1 {
 		t.Fatalf("report %+v", r)
 	}
-	if c := r.Attributes[1]; c.Path != full(1, 6, 0x4000) || c.DataVersion != 5 || c.Value.El.Uint != 2 {
+	if c := r.Attributes[1]; c.Path != full(1, 6, 0x4000) || *c.DataVersion != 5 || c.Value.El.Uint != 2 {
 		t.Fatalf("compressed %+v", c)
 	}
 	if s := r.Statuses[0]; s.Path != full(1, 6, 0x4001) || *s.ClusterStatus != 1 {
 		t.Fatalf("status %+v", s)
+	}
+}
+
+// TestAssemblerDataVersion: a value says the version its entry stated, 0 like
+// any other, and none when it stated none; a compressed entry takes the one of
+// the last complete path (InputChunk.ts:198-204 at 2fc8945be).
+func TestAssemblerDataVersion(t *testing.T) {
+	t.Parallel()
+	entry := func(cluster uint32, version *datatype.DataVersion) im.AttributeReport {
+		e := dataEntry(full(1, cluster, 0), uintNode(1))
+		if version != nil {
+			e.DataVersion, e.HasDataVersion = *version, true
+		}
+		return e
+	}
+	compressed := func() im.AttributeReport {
+		e := dataEntry(im.ConcreteAttributePath{Attribute: 1, HasAttribute: true}, uintNode(2))
+		e.TagCompression = true
+		return e
+	}
+	a := newAssembler(slog.New(slog.DiscardHandler))
+	a.add(&im.ReportData{Reports: []im.AttributeReport{
+		entry(6, new(datatype.DataVersion(0))), compressed(),
+		entry(8, nil), compressed(),
+		entry(9, new(datatype.DataVersion(3))),
+	}})
+	want := []*datatype.DataVersion{new(datatype.DataVersion(0)), new(datatype.DataVersion(0)), nil, nil, new(datatype.DataVersion(3))}
+	if len(a.report.Attributes) != len(want) {
+		t.Fatalf("report %+v", a.report)
+	}
+	for i, w := range want {
+		if got := a.report.Attributes[i].DataVersion; (got == nil) != (w == nil) || got != nil && *got != *w {
+			t.Errorf("value %d at %+v: version %v, want %v", i, a.report.Attributes[i].Path, got, w)
+		}
+	}
+	if a.report.Attributes[0].DataVersion == a.report.Attributes[1].DataVersion {
+		t.Error("two values share one version")
 	}
 }
 

@@ -306,6 +306,9 @@ type batch struct {
 	cluster datatype.ClusterID
 	values  map[datatype.AttributeID]*spec.Node
 	version *datatype.DataVersion
+	// unversioned marks a read of the whole cluster whose report stated no
+	// version.
+	unversioned bool
 }
 
 // mutateContext is the per-interaction state of mutate (MutateContext,
@@ -364,8 +367,9 @@ func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *epoch) {
 // mutateAttribute adds one value to the batch of its endpoint and cluster,
 // after it applied the batch of another one. A value read with the other
 // fabric filter than the cache's is dropped. The report's version counts for
-// a batch only when the read asked for the whole cluster. #mutateAttribute,
-// ClientStructure.ts:582-624 at 2fc8945be.
+// a batch only when the read asked for the whole cluster; one that states none
+// for it leaves the cluster's version unknown, where matter.js caches 0.
+// #mutateAttribute, ClientStructure.ts:582-624 at 2fc8945be.
 func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *mutateContext) *batch {
 	if s.cacheFabricFiltered() != sc.fabricFiltered {
 		return cur
@@ -380,8 +384,7 @@ func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *m
 	if cur == nil {
 		cur = &batch{ep: ep, cluster: cl, values: map[datatype.AttributeID]*spec.Node{a.Path.Attribute: &v}}
 		if sc.isWildcard(ep, cl) {
-			version := a.DataVersion
-			cur.version = &version
+			cur.version, cur.unversioned = a.DataVersion, a.DataVersion == nil
 		}
 		return cur
 	}
@@ -426,10 +429,10 @@ func (s *structure) preserveAbsentCluster(ep *Endpoint, c *Cluster) {
 	c.pendingDelete = false
 }
 
-// updateCluster applies one batch. The version it carries is dropped when the
-// interaction does not belong to the current, trusted epoch; the values count
-// all the same. #applyUpdates and #updateCluster, ClientStructure.ts:690-723
-// at 2fc8945be.
+// updateCluster applies one batch. The cluster's version is unknown after it
+// when the interaction does not belong to the current, trusted epoch, or read
+// the whole cluster and was told none; the values count all the same.
+// #applyUpdates and #updateCluster, ClientStructure.ts:690-723 at 2fc8945be.
 func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	ep := s.endpointFor(b.ep)
 	c := s.clusterFor(ep, b.cluster)
@@ -437,7 +440,7 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	s.preserveAbsentCluster(ep, c)
 	s.pruneUnlistedAttributes(c, b.values)
 	s.invalidateOnDefinitionChange(c, b.values)
-	if q.epoch != s.epoch || !q.epoch.trusted {
+	if q.epoch != s.epoch || !q.epoch.trusted || b.unversioned {
 		s.saves = append(s.saves, c.cache.externalSetUnversioned(b.values)...)
 	} else {
 		s.saves = append(s.saves, c.cache.externalSet(b.values, b.version)...)

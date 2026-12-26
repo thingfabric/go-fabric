@@ -242,8 +242,8 @@ func TestEndpointNumberConflictParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if after.DataVersion != before.DataVersion {
-				t.Errorf("the PartsList moved from version %d to %d", before.DataVersion, after.DataVersion)
+			if *after.DataVersion != *before.DataVersion {
+				t.Errorf("the PartsList moved from version %d to %d", *before.DataVersion, *after.DataVersion)
 			}
 		})
 
@@ -270,8 +270,8 @@ func TestEndpointNumberConflictParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if after.DataVersion != before.DataVersion+1 {
-				t.Errorf("the PartsList moved from version %d to %d, want one change", before.DataVersion, after.DataVersion)
+			if *after.DataVersion != *before.DataVersion+1 {
+				t.Errorf("the PartsList moved from version %d to %d, want one change", *before.DataVersion, *after.DataVersion)
 			}
 			listed := make([]uint64, 0, len(after.Value.Children))
 			for _, c := range after.Value.Children {

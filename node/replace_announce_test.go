@@ -97,7 +97,7 @@ func newAnnounceRig(ctx context.Context, t *testing.T, served ...node.Endpoint) 
 	for _, rep := range r.got {
 		for i := range rep.Attributes {
 			if a := &rep.Attributes[i]; a.Path.Endpoint == r.ep {
-				r.versions[uint32(a.Path.Cluster)] = uint32(a.DataVersion)
+				r.versions[uint32(a.Path.Cluster)] = uint32(*a.DataVersion)
 			}
 		}
 	}
@@ -174,7 +174,7 @@ func (r *announceRig) wantAnnounced(ctx context.Context, t *testing.T) {
 		t.Errorf("SoftwareVersionString after the change: %+v (reported %v), want 2.0", a.Value, ok)
 	}
 	for k := range attrs {
-		if v := attrs[k].DataVersion; v == datatype.DataVersion(r.versions[k[0]]) {
+		if v := *attrs[k].DataVersion; v == datatype.DataVersion(r.versions[k[0]]) {
 			t.Errorf("cluster 0x%04x reported at its old DataVersion %d", k[0], v)
 		}
 	}
