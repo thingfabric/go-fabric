@@ -508,8 +508,9 @@ ecosystem adaptation is in play, and it is no security path.
 `Descriptor.EnableTagList` and `Descriptor.AddTags` return it and keep nothing of
 the call, `device.New` and the endpoint assembler fail with it before the device
 is served. A tag already listed with its label may be given again without one,
-as `addTags` allows. Refusing a null Label like a missing one is this module's
-reading: the case fails an absent label, and a null one names nothing. The zero value of the
+as `addTags` allows. A null Label is
+served, as matter.js serves it: the field is nullable, and the case fails only one
+that is not there. The zero value of the
 Go field is manufacturer code 0, not null, so a standard tag written without
 `MfgCode: spec.NullOf(…)` is refused too; on the wire it is the tag the case fails.
 The schema snapshot keeps matter.js's conformance (`internal/chipdm/acknowledged.go`,

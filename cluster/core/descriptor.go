@@ -166,14 +166,14 @@ var ErrTagListNotEnabled = errors.New(`core: a descriptor without the feature "T
 var ErrTagWithoutLabel = errors.New("core: a semantic tag with a manufacturer code needs a label")
 
 // CheckTagList is [ErrTagWithoutLabel] when tags hold a manufacturer's tag
-// whose Label is missing or null. A standard tag states its MfgCode null
-// (spec.NullOf): the zero value of the field is manufacturer code 0. Core
-// §7.19.2.46 requires the field; matter.js does not
+// whose Label is missing; a null one is there. A standard tag states its
+// MfgCode null (spec.NullOf): the zero value of the field is manufacturer code
+// 0. Core §7.19.2.46 requires the field; matter.js does not
 // (support/models/src/local/semtag.ts:10-22 at 2fc8945be, LocalMatter,
 // BD-Spec-Descriptor-ManufacturerTagLabel).
 func CheckTagList(tags []descdef.Semtag) error {
 	for _, t := range tags {
-		if !t.MfgCode.Null && (t.Label == nil || t.Label.Null) {
+		if !t.MfgCode.Null && t.Label == nil {
 			return fmt.Errorf("%w: MfgCode 0x%04X, namespace 0x%02X, tag 0x%02X (a standard tag has a null MfgCode)",
 				ErrTagWithoutLabel, uint16(t.MfgCode.Value), uint8(t.NamespaceId), t.Tag)
 		}

@@ -555,11 +555,11 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 }
 
 // TestDescriptorRefusesAManufacturerTagWithoutLabel: a tag with a manufacturer
-// code and no label, or a null one, is refused and nothing of the call kept,
-// where matter.js lists it; a listed one may be given again without its label.
-// The label is what TC-DESC-2.1 checks
-// (src/python_testing/TC_DeviceBasicComposition.py:1303-1305 at 043d5633,
-// fail_current_test).
+// code and no label is refused and nothing of the call kept, where matter.js
+// lists it; a listed one may be given again without its label. A null label is a
+// label that is there: it is listed, as in matter.js. The absent label is what
+// TC-DESC-2.1 checks (src/python_testing/TC_DeviceBasicComposition.py:1303-1305
+// at 043d5633, fail_current_test).
 func TestDescriptorRefusesAManufacturerTagWithoutLabel(t *testing.T) {
 	t.Parallel()
 	standard := descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}
@@ -573,22 +573,25 @@ func TestDescriptorRefusesAManufacturerTagWithoutLabel(t *testing.T) {
 		}
 		return len(v.([]descdef.Semtag))
 	}
-	for name, unlabelled := range map[string]descdef.Semtag{
-		"absent": mfg(nil),
-		"null":   mfg(&spec.Nullable[string]{Null: true}),
-	} {
-		d := defaultDescriptor(t)
-		if err := d.EnableTagList(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != -1 {
-			t.Errorf("%s: EnableTagList %v, %d tags; want ErrTagWithoutLabel and no TagList", name, err, tags(d))
-		}
-		if err := d.EnableTagList(); err != nil {
-			t.Fatal(err)
-		}
-		if err := d.AddTags(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != 0 {
-			t.Errorf("%s: AddTags %v, %d tags; want ErrTagWithoutLabel and none", name, err, tags(d))
-		}
-		if err := d.AddTags(mfg(&spec.Nullable[string]{Value: "Porch"}), unlabelled); err != nil || tags(d) != 1 {
-			t.Errorf("%s: a labelled tag and again without: %v, %d tags; want one", name, err, tags(d))
-		}
+	unlabelled, null := mfg(nil), mfg(&spec.Nullable[string]{Null: true})
+	d := defaultDescriptor(t)
+	if err := d.EnableTagList(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != -1 {
+		t.Errorf("EnableTagList %v, %d tags; want ErrTagWithoutLabel and no TagList", err, tags(d))
+	}
+	if err := d.EnableTagList(); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.AddTags(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != 0 {
+		t.Errorf("AddTags %v, %d tags; want ErrTagWithoutLabel and none", err, tags(d))
+	}
+	if err := d.AddTags(null, unlabelled); err != nil || tags(d) != 1 {
+		t.Errorf("AddTags with a null label, and again without one: %v, %d tags; want one", err, tags(d))
+	}
+	if err := d.AddTags(mfg(&spec.Nullable[string]{Value: "Porch"}), unlabelled); err != nil || tags(d) != 1 {
+		t.Errorf("the label, and the tag again without: %v, %d tags; want one", err, tags(d))
+	}
+	d = defaultDescriptor(t)
+	if err := d.EnableTagList(standard, null); err != nil || tags(d) != 2 {
+		t.Errorf("EnableTagList with a null label: %v, %d tags; want two", err, tags(d))
 	}
 }
