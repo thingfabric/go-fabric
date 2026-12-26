@@ -51,16 +51,19 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // [Bridge.AnnounceCommissioning] returns it, and the instance is not
 // recorded; the caller decides whether to log or retry. Without an
 // advertiser nothing is published and the result is nil, nor once
-// [Bridge.Stop] began.
+// [Bridge.Stop] takes the bridge down; a Stop that returned having torn
+// nothing down holds no announcement back.
 //
 // The announcement runs over the full broadcast schedule, and goes out once
 // when a client of the fabric holds a subscription: it is connected, and
-// the one broadcast is for its convenience. Mirrors matter.js
+// the one broadcast is for its convenience. One still being established does
+// not count, as matter.js's session lists a subscription from its activation
+// (packages/node/src/node/server/ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
 // DeviceAdvertiser #advertiseFabric (packages/protocol/src/protocol/
 // DeviceAdvertiser.ts:363-391 at 2fc8945be: the return while closing
 // :364-366, "startup" turned into "retransmit" :374-384).
 func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
-	if b.advertiser == nil || b.stopBegun.Load() {
+	if b.advertiser == nil || b.stop.tearsDown.Load() {
 		return nil
 	}
 	pubCtx, cancel := clock.WithTimeout(ctx, b.clk(), b.cfg.AdvertiseTimeout)
@@ -114,7 +117,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // fabricIndex's operational service ([Bridge.AnnounceFabric]).
 func (b *Bridge) operationalEvent(fabricIndex datatype.FabricIndex) mdns.BroadcastEvent {
 	m := b.subscriptionManagerLocked()
-	if m != nil && m.CountByFabric()[fabricIndex] > 0 {
+	if m != nil && m.HasEstablished(fabricIndex) {
 		return mdns.EventRetransmit
 	}
 	return mdns.EventStartup

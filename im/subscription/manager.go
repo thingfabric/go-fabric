@@ -942,6 +942,20 @@ func (m *Manager) CountByFabric() map[datatype.FabricIndex]int {
 	return out
 }
 
+// HasEstablished reports whether fabric holds a live subscription whose
+// establishment is complete ([Subscription.EndPriming]). [Manager.CountByFabric]
+// counts one still priming too.
+func (m *Manager) HasEstablished(fabric datatype.FabricIndex) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, sub := range m.byID {
+		if sub.FabricIndex == fabric && !sub.isPriming() {
+			return true
+		}
+	}
+	return false
+}
+
 // OnAttributeChanged notifies every subscription whose path-set
 // covers `path` that a new value is available. The engine emits the
 // report on the next tick once MinInterval has elapsed; the events the

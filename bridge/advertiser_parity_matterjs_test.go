@@ -15,11 +15,13 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -130,7 +132,9 @@ func TestDeviceAdvertiserIcdAdvertisementProvider(t *testing.T) {
 
 // TestDeviceAdvertiserStartupWithASubscription: an announcement of a fabric
 // whose client holds a subscription goes out once instead of over the full
-// schedule, and none goes out once the stop began. Mirrors matter.js
+// schedule, and none goes out once the stop takes the bridge down. A
+// subscription counts from its activation (packages/node/src/node/server/
+// ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:363-391 at 2fc8945be
 // (#advertiseFabric), which matter.js has no test for.
 func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {
@@ -155,12 +159,33 @@ func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {
 	announce("no subscription", mdns.EventStartup)
 	subscribeOn(t, m, 2, 0xC2, 0x20)
 	announce("another fabric's subscription", mdns.EventStartup)
+	priming, err := m.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xC1, SessionID: 0x11, MaxIntervalCeiling: 60, KeepSubscriptions: true, Priming: true, AttributePaths: []im.ConcreteAttributePath{{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	announce("a subscription still priming", mdns.EventStartup)
+	if err := m.Release(priming.ID); err != nil {
+		t.Fatal(err)
+	}
 	sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 	announce("the fabric's subscription", mdns.EventRetransmit)
 	if err := m.Close(sub.ID); err != nil {
 		t.Fatal(err)
 	}
 	announce("the subscription ended", mdns.EventStartup)
+	// A Stop that waits for a Start in vain has torn nothing down: the bridge
+	// serves on, and so do its announcements.
+	release, err := b.enterLifecycle(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := b.Stop(gone); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Stop beside a start: %v, want its context's error", err)
+	}
+	announce("a stop that tore nothing down", mdns.EventStartup)
+	release()
 	if err := b.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -747,9 +747,8 @@ type Bridge struct {
 	// b.mu across that, concurrent reads (Topology, Dispatcher)
 	// would block on the listener's bind latency.
 	startClaim atomic.Bool
-	// stopBegun: a Stop was called; Start is refused from then on with
-	// ErrStopped — the bridge is single-run.
-	stopBegun atomic.Bool
+	// stop is how far a Stop has come.
+	stop stopProgress
 	// lifecycle runs Start and Stop one at a time: a Stop that arrives
 	// while a Start is running waits for it and then stops the run,
 	// instead of finding nothing started and letting the bridge come up

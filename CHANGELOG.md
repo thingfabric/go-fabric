@@ -32,6 +32,7 @@ pseudo-version of `main`.
 
 ### Added
 
+- `im/subscription`: `Manager.HasEstablished` tells whether a fabric holds a subscription whose establishment is complete.
 - `cluster/lock`: SetUser and SetCredential warn (`matter.doorlock.expiring_user_denied`) when they provision an ExpiringUser on a lock that serves no ExpiringUserTimeout, whose PIN is then denied, as matter.js warns.
 - `groups`: a group write logs `matter.groups.write` at info with the group, its address and the path, without the value, as matter.js logs each write.
 - `node`: `Commissioning.RefuseCountryCodeChange` and `Commissioning.CountryCodeWhitelist`, matter.js's `allowCountryCodeChange = false` and `countryCodeWhitelist`: SetRegulatoryConfig answers ValueOutsideRange to a country code the node does not take. `cluster/core`: the same two in `GeneralCommissioningConfig`, and `BasicInformation.ResetLocation`.
@@ -43,7 +44,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` began.
+- `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` takes the bridge down.
 - `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.
 - `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle. Apple Home ended a pairing once in 2026-05 with the code decoded (`docs/matter-ecosystem-observations.md`); that pairing has not been repeated.
 - `bridge`, `im/subscription`, `node`: a subscription whose session closes while the node runs, by the peer, by the node or by a lost peer, is no longer stored for the re-establishment after a restart, as in matter.js; only the node's stop keeps it. The node opened sessions to controllers that had ended theirs.

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/clock"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -410,7 +411,7 @@ func (b *Bridge) logLifecycle(err error) {
 // a Stop holds it — and then the lifecycle slot; the claim is given back
 // when the slot cannot be had.
 func (b *Bridge) claimStart(ctx context.Context) (release func(), err error) {
-	if b.stopBegun.Load() {
+	if b.stop.begun.Load() {
 		return nil, ErrStopped
 	}
 	if !b.startClaim.CompareAndSwap(false, true) {
@@ -422,7 +423,7 @@ func (b *Bridge) claimStart(ctx context.Context) (release func(), err error) {
 		return nil, err
 	}
 	// A Stop that began while this Start waited for the lifecycle slot.
-	if b.stopBegun.Load() {
+	if b.stop.begun.Load() {
 		release()
 		b.startClaim.Store(false)
 		return nil, ErrStopped
@@ -445,6 +446,17 @@ func (b *Bridge) startAckPump() {
 	b.pumpCancel = pumpCancel
 	b.pumpDone = pumpDone
 	b.mu.Unlock()
+}
+
+// stopProgress is how far [Bridge.Stop] has come.
+type stopProgress struct {
+	// begun: a Stop was called; Start is refused from then on with
+	// ErrStopped — the bridge is single-run.
+	begun atomic.Bool
+	// tearsDown: a Stop has the lifecycle slot and takes the bridge down; no
+	// operational announcement goes out from then on. A Stop whose wait for a
+	// Start ends first has begun and tears nothing down.
+	tearsDown atomic.Bool
 }
 
 // enterLifecycle waits for the lifecycle slot ([Bridge.lifecycle]) until
@@ -540,12 +552,13 @@ func (b *Bridge) rewireListenersOfRun(run uint64) {
 func (b *Bridge) Stop(ctx context.Context) error {
 	// A Start still running finishes first; Stop then stops its run. No
 	// Start is let in from here on.
-	b.stopBegun.Store(true)
+	b.stop.begun.Store(true)
 	release, err := b.enterLifecycle(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
+	b.stop.tearsDown.Store(true)
 	// The bridge observes and owns the session registry until the
 	// sessions are torn down below: the shutdown's closes still reach
 	// [Bridge.SessionClosed], a close after Stop does not.
