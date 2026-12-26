@@ -38911,7 +38911,7 @@
       "identifier": "TestFabricScopedEventParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_fabric_scoped_parity_matterjs_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "im",

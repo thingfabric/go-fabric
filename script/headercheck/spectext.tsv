@@ -398,7 +398,7 @@ bridge/icd_test.go	77154b583850	0
 bridge/im_gate.go	2911e8359dc2	0
 bridge/im_gate_group_silent_test.go	f855716ddbe5	0
 bridge/im_gate_test.go	f32ce097ea25	0
-bridge/imwrite_parity_matterjs_test.go	74e424e27ce4	0
+bridge/imwrite_parity_matterjs_test.go	e18520c40194	0
 bridge/initiated_handshake_peer_test.go	f1ec40809621	0
 bridge/interaction_protocol_parity_matterjs_test.go	78abb41dcd84	0
 bridge/invoke_batch_dispatch_test.go	f7b8fb9064b3	0
@@ -901,16 +901,16 @@ client/interaction/input_chunk_parity_matterjs_test.go	119747b49ec8	0
 client/interaction/input_chunk_timestamps_parity_matterjs_test.go	09c2d0a86009	0
 client/interaction/interaction.go	b1f2525e65bb	0
 client/interaction/interaction_client_messenger_parity_matterjs_test.go	9d0dcf77a825	0
-client/interaction/invoke.go	0b8dcd5f659e	0
+client/interaction/invoke.go	d94f1e970756	0
 client/interaction/invoke_batch.go	93ff122e9867	0
 client/interaction/invoke_batch_outcome_test.go	cdd281099f3d	0
 client/interaction/invoke_batch_parity_matterjs_test.go	3a11882537d8	0
 client/interaction/invoke_batch_test.go	2f45bcd70f02	0
 client/interaction/invoke_batcher.go	2a5b67b5b386	0
 client/interaction/invoke_batcher_parity_matterjs_test.go	a274118449f9	0
-client/interaction/invoke_is1_test.go	7f972c2233e1	0
+client/interaction/invoke_is1_test.go	1e1d0652bed2	0
 client/interaction/invoke_request_parity_matterjs_test.go	89a9dd2253dc	0
-client/interaction/invoke_response_fields_parity_matterjs_test.go	6ae9434773d5	0
+client/interaction/invoke_response_fields_parity_matterjs_test.go	84f27a6fed97	0
 client/interaction/large_message_parity_matterjs_test.go	26ffd9b22809	0
 client/interaction/live_test.go	b022cdbf0398	0
 client/interaction/node_test.go	de63a4bb63c6	0
@@ -1295,9 +1295,9 @@ cluster/core/committed_ctx.go	161e2eda9907	0
 cluster/core/configuration_version_parity_matterjs_test.go	7a183ea705d0	0
 cluster/core/definitions.go	c4a7425e6e2f	0
 cluster/core/describe_once_internal_test.go	8454900d1595	0
-cluster/core/descriptor.go	af9b88b93b22	0
+cluster/core/descriptor.go	479a3d7d71b5	0
 cluster/core/descriptor_parity_test.go	8233f7d84cd0	0
-cluster/core/descriptor_test.go	ac5bbb2b04bc	0
+cluster/core/descriptor_test.go	232c51ae5174	0
 cluster/core/diagnostic_logs.go	7c01ccae2767	0
 cluster/core/diagnostic_logs_bdx_test.go	8959a315839b	0
 cluster/core/diagnostic_logs_c5b_test.go	afeae454399b	0
@@ -1392,8 +1392,8 @@ cluster/core/group_key_management_unfiltered_test.go	5f39420e8d03	0
 cluster/core/group_key_management_version_matrix_test.go	a6847f109749	0
 cluster/core/group_key_management_wire_test.go	2d2b9a6f605c	0
 cluster/core/group_key_management_write_lock_internal_test.go	443d1512f39e	0
-cluster/core/groupcast.go	e8fd0ea581fe	0
-cluster/core/groupcast_parity_matterjs_test.go	7dc49e71c7b9	0
+cluster/core/groupcast.go	371187258dce	0
+cluster/core/groupcast_parity_matterjs_test.go	e9b0c5607174	0
 cluster/core/groupcast_testing_timer_test.go	ba935c3a94d1	0
 cluster/core/groups.go	cd557a5c9284	0
 cluster/core/groups_parity_matterjs_test.go	eba599286ba9	0
@@ -1421,7 +1421,7 @@ cluster/core/identify_handler_parity_matterjs_test.go	f53c2c52683a	0
 cluster/core/identify_lifecycle_parity_matterjs_test.go	d5ef5ead1d5d	0
 cluster/core/identify_owner_test.go	e978819545b9	0
 cluster/core/identify_quiesce_test.go	7863014f2546	0
-cluster/core/identify_time_bounds_parity_matterjs_test.go	660201d55789	0
+cluster/core/identify_time_bounds_parity_matterjs_test.go	bf30c0c5fd69	0
 cluster/core/identify_type_parity_matterjs_test.go	2176d63d1ae7	0
 cluster/core/identify_version_test.go	7ebfcd19b3e8	0
 cluster/core/identifyserver_parity_matterjs_test.go	28feb7ef6c41	0
@@ -2135,7 +2135,7 @@ cluster/spec/closurecontrol/server_gen.go	34931ae46a6c	0
 cluster/spec/closuredimension/definition_gen.go	5b1b28fdb38b	0
 cluster/spec/closuredimension/definition_gen_test.go	753ac123e5b2	0
 cluster/spec/closuredimension/server_gen.go	f3fe8ed45652	0
-cluster/spec/codec.go	0c7d3162dbb0	0
+cluster/spec/codec.go	708a156ec9a7	0
 cluster/spec/codec_test.go	ad6d10388a86	0
 cluster/spec/colorcontrol/colorconversion.go	9243ba494af0	0
 cluster/spec/colorcontrol/colorconversion_branches_test.go	c1f0fcf940fd	0
@@ -4017,7 +4017,7 @@ endpoint/construction_validation_parity_matterjs_test.go	51d503fffae9	0
 endpoint/dataversion_every_cluster_test.go	6082732cbc12	0
 endpoint/descriptor_server_parity_matterjs_test.go	52034f90daae	0
 endpoint/devicetype_composition_test.go	584286fae60e	0
-endpoint/devicetype_conformance.go	e38bb839ce31	0
+endpoint/devicetype_conformance.go	f5ba4b766c22	0
 endpoint/devicetype_cycle_test.go	afe07b429471	0
 endpoint/devicetype_duplicate_list_test.go	6cbf4591dae4	0
 endpoint/devicetype_fakes_test.go	415b0db61685	0
@@ -4482,7 +4482,7 @@ im/dispatcher_capabilities_test.go	cc452dab06b0	0
 im/doc.go	c8bb2602daa1	0
 im/event_authorization_test.go	85e1c567f5b1	0
 im/event_fabric_scope_guard_test.go	3f28c76aae14	0
-im/event_fabric_scoped_parity_matterjs_test.go	abe579d0884d	0
+im/event_fabric_scoped_parity_matterjs_test.go	b768ba812876	0
 im/event_fabric_sensitive_parity_matterjs_test.go	125be7eb0502	0
 im/event_filter.go	7ccb57fd154b	0
 im/event_filter_node_parity_matterjs_test.go	eb9744b50f13	0
@@ -4616,7 +4616,7 @@ im/volatile_event_store_parity_matterjs_test.go	f009cd8befdd	0
 im/wildcard_path_flags.go	01e6453a1995	0
 im/wildcard_path_flags_test.go	c680b7e455ab	0
 im/wire_fixtures_parity_test.go	386606da634f	0
-im/write.go	e15c9eca9d94	0
+im/write.go	ad7788b8dd5e	0
 im/write_chunked_acl_test.go	343cce0aab46	0
 im/write_chunking.go	b21897d86f57	0
 im/write_dataversion_zero_parity_matterjs_test.go	b10a09e365e8	0
@@ -5370,7 +5370,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	f7194d96d17c	0
+notes/parity/by_design.md	625298ae6e85	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
