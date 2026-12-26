@@ -48288,7 +48288,7 @@
       "identifier": "TestActivationOfUnknownOutcomeKeepsTheRevertOwed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_r4_test.go",
-      "line": 70
+      "line": 86
     },
     {
       "package": "thread/otbr",
@@ -48337,7 +48337,7 @@
       "identifier": "TestClearKeepsAnActivationThatOverlapsIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_r4_test.go",
-      "line": 100
+      "line": 116
     },
     {
       "package": "thread/otbr",
@@ -48365,7 +48365,7 @@
       "identifier": "TestDefaultClientRefusesRedirects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 400
+      "line": 397
     },
     {
       "package": "thread/otbr",
@@ -48379,7 +48379,7 @@
       "identifier": "TestDiagnosticsFailureIsAnError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_r4_test.go",
-      "line": 194
+      "line": 210
     },
     {
       "package": "thread/otbr",
@@ -48568,7 +48568,7 @@
       "identifier": "TestRefusedActivationKeepsAnEarlierUncommittedOne",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_r4_test.go",
-      "line": 147
+      "line": 163
     },
     {
       "package": "thread/otbr",
@@ -48589,7 +48589,7 @@
       "identifier": "TestRevertTouchesOnlyAnUncommittedActivation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 459
+      "line": 456
     },
     {
       "package": "thread/otbr",
