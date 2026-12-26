@@ -12,7 +12,7 @@
 .github/workflows/chiptool-release-wait.yml	b7b19e3f1bcd	0
 .github/workflows/chiptool.yml	85d5df42fe0c	0
 .github/workflows/ci.yml	683ff5e7e0cd	0
-.github/workflows/codeql.yml	ec56a7825724	0
+.github/workflows/codeql.yml	855440319d66	0
 .github/workflows/dependabot-auto-merge.yml	cc79c6376cf1	0
 .github/workflows/lock.yml	2ba93a6f67c9	0
 .github/workflows/matterjs-pin.yml	54dd68f1a955	0
@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	b445ace94958	0
+CHANGELOG.md	e9e25f4699e5	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -133,7 +133,7 @@ ble/esphome/esphometest/esphometest_internal_test.go	0a101bbb32ed	0
 ble/esphome/esphometest/mdns.go	292fcd5dea93	0
 ble/esphome/export_test.go	151eea9de591	0
 ble/esphome/gatt.go	2e57adc372cf	0
-ble/esphome/go.mod	8896fb2631f1	0
+ble/esphome/go.mod	a645e913e09f	0
 ble/esphome/header_bytes_ext_test.go	4e8b40e3aa12	0
 ble/esphome/internal/wire/fieldnumber_a8_test.go	956110029998	0
 ble/esphome/internal/wire/frame.go	e2a84c82ef96	0
