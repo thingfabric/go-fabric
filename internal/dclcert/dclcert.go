@@ -32,7 +32,7 @@ import (
 
 // MaxDERSize is MAX_DER_CERTIFICATE_SIZE (kinds/common.ts:13),
 // the limit Certificate.parseAsn1Certificate applies to a certificate
-// without ML-DSA (Certificate.ts:650-655, :789-794).
+// without ML-DSA (Certificate.ts:650-655, :789-794 at 2fc8945be).
 const MaxDERSize = 600
 
 // Cert is a parsed trust-store certificate.
@@ -43,7 +43,8 @@ type Cert struct {
 }
 
 // Parse is Certificate.parseAsn1Certificate with requiredExtensions:
-// the size limit, the DER parse and basicConstraints, keyUsage,
+// the size limit, the DER parse, the form of the validity's times
+// ([attestcert.CheckValidityForm]) and basicConstraints, keyUsage,
 // subjectKeyIdentifier and — unless paa — authorityKeyIdentifier
 // (Certificate.ts:431-433, :589-593), then the subject's Matter vendor and
 // product id (attestcert.MatterIDsOfRaw; Certificate.ts:341-353, :377-381 at
@@ -54,6 +55,9 @@ func Parse(der []byte, paa bool) (*Cert, error) {
 	}
 	c, err := x509.ParseCertificate(der)
 	if err != nil {
+		return nil, err
+	}
+	if err := attestcert.CheckValidityForm(der); err != nil {
 		return nil, err
 	}
 	if !c.BasicConstraintsValid || c.KeyUsage == 0 || len(c.SubjectKeyId) == 0 || !paa && len(c.AuthorityKeyId) == 0 {

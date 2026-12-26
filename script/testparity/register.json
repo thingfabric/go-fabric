@@ -8561,11 +8561,11 @@
         "controller/attestation:TestProfileDeviceAttestationFindings",
         "controller/attestation:TestProfileVendorProductIDInTheDN",
         "secure/attestation:TestProductIDsAcceptMalformed",
-        "secure/attestation:TestValidateProductOverAMalformedVendorID"
+        "secure/attestation:TestValidateProductOverAMalformedVendorID",
+        "controller/attestation:TestProfileValidityTimeForm"
       ],
       "missing": [
-        "cuts a commonName with invalid UTF-8 at byte 64 of the received bytes",
-        "refuses a validity time that is not in an RFC 5280 form"
+        "cuts a commonName with invalid UTF-8 at byte 64 of the received bytes"
       ],
       "reason": "Pin lift (#431): the DAC and PAI profile on connectedhomeip's commissioner DUT vectors (testdata/chip-commissioner-dut, chip 6170af84) and on edited certificates, the encoding the reader keeps, the acceptProfileViolation flag of parseAttCert and the validator's DacFormatInvalid / PaiFormatInvalid, PAI first. crypto/x509 refuses a certificate that carries any extension twice; the profile reports a twice-carried single extension from its own DER reading (BD-Matter-Attestation-ProfileOnCryptoX509), so 'parses a certificate with an extension it carries twice' holds for the encoding reader. describe('VendorID and ProductID in the distinguished name') is TestProfileVendorProductIDInTheDN without acceptMalformedVidPid, and secure/attestation's TestProductIDsAcceptMalformed and TestValidateProductOverAMalformedVendorID with it (the device's read of its own chain, DeviceCertification.ts:116-120). Missing: 'cuts a commonName with invalid UTF-8 at byte 64' — crypto/x509 refuses a UTF8String DN value that is not UTF-8, so that DAC does not parse here; it awaits a by_design entry.",
       "snapshotSha": "e5cee07ea6dc0b77f806c32d23edae32916bd353"

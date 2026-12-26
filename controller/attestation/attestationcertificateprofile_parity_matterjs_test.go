@@ -14,6 +14,7 @@ package attestation
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"regexp"
@@ -256,7 +257,7 @@ func TestProfileAcceptViolation(t *testing.T) {
 	})
 }
 
-// TestProfileParser: describe "parser" (AttestationCertificateProfileTest.ts:325-425 at 2fc8945be), the
+// TestProfileParser: describe "parser" (AttestationCertificateProfileTest.ts:325-434 at 2fc8945be), the
 // encoding the reader keeps.
 func TestProfileParser(t *testing.T) {
 	t.Parallel()
@@ -373,6 +374,57 @@ func TestProfileParser(t *testing.T) {
 	})
 }
 
+// withValidityTime is der with one time of its Validity, notBefore (0) or
+// notAfter (1), replaced.
+func withValidityTime(t *testing.T, der []byte, at int, tag byte, text string) []byte {
+	t.Helper()
+	return editTBS(t, der, func(tbs *[]derNode) {
+		validity := (*tbs)[validityElement].Elements
+		if len(validity) != 2 {
+			t.Fatalf("validity with %d elements", len(validity))
+		}
+		validity[at] = derNode{Tag: tag, Bytes: []byte(text)}
+	})
+}
+
+// TestProfileValidityTimeForm: "refuses a validity time that is not in an RFC
+// 5280 form" (AttestationCertificateProfileTest.ts:347-354 at 2fc8945be),
+// whose vector crypto/x509 refuses too, and the three forms it takes. The
+// certificate is unparseable then, not in violation of its profile.
+func TestProfileValidityTimeForm(t *testing.T) {
+	t.Parallel()
+	validDAC, validPAI := validProfilePair(t)
+	const utcTime, generalizedTime = 0x17, 0x18
+	for _, tc := range []struct {
+		name string
+		tag  byte
+		text string
+		x509 bool // crypto/x509 takes the form
+	}{
+		{"the closing Z rewritten to a plus sign", utcTime, "251013120000+", false},
+		{"UTCTime without seconds", utcTime, "2510131200Z", true},
+		{"UTCTime with a zone offset", utcTime, "251013120000+0100", true},
+		{"GeneralizedTime with a zone offset", generalizedTime, "20251013120000+0100", true},
+	} {
+		for at, field := range []string{"notBefore", "notAfter"} {
+			t.Run(field+": "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				dac := withValidityTime(t, validDAC, at, tc.tag, tc.text)
+				if _, err := x509.ParseCertificate(dac); (err == nil) != tc.x509 {
+					t.Fatalf("crypto/x509: %v, want it to take the form: %v", err, tc.x509)
+				}
+				_, err := parseAttCert(dac, kindDAC, false)
+				if err == nil {
+					t.Fatal("the certificate parsed")
+				}
+				if ae := profileValidate(t, dac, validPAI); ae.Check != CertificateUnparseable {
+					t.Fatalf("%s %q, want CertificateUnparseable", ae.Check, ae.Message)
+				}
+			})
+		}
+	}
+}
+
 // profileValidate is validate (AttestationCertificateProfileTest.ts:186-204 at 2fc8945be): the validator with
 // the attestation fields empty, so it fails at the first check.
 func profileValidate(t *testing.T, dac, pai []byte) *Error {
@@ -419,11 +471,12 @@ func TestProfileDeviceAttestationFindings(t *testing.T) {
 // The DN attribute OIDs and TBSCertificate positions the DN cases edit
 // (AttestationCertificateProfileTest.ts:126-130 at 2fc8945be).
 const (
-	vendorIDOID    = "2b0601040182a27c0201"
-	productIDOID   = "2b0601040182a27c0202"
-	commonNameOID  = "550403"
-	issuerElement  = 3
-	subjectElement = 5
+	vendorIDOID     = "2b0601040182a27c0201"
+	productIDOID    = "2b0601040182a27c0202"
+	commonNameOID   = "550403"
+	issuerElement   = 3
+	validityElement = 4
+	subjectElement  = 5
 )
 
 // dnAttributeOf is attributeOf (AttestationCertificateProfileTest.ts:132-139 at 2fc8945be): the first attribute

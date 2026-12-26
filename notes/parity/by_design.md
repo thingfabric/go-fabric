@@ -5244,7 +5244,10 @@ of basic constraints, key usage, SKID or AKID, in the profile. A DAC or PAI
 that carries one of those four twice is still `DacFormatInvalid` or
 `PaiFormatInvalid` (the profile reads the DER when `crypto/x509` refuses
 it); one that repeats another extension, a PAA that repeats any, or a
-non-DER critical flag is `CertificateUnparseable` here. The commissioner's
+non-DER critical flag is `CertificateUnparseable` here. In the validity
+`crypto/x509` takes more than matter.js — a UTCTime without seconds, a zone
+offset in place of the `Z` — so both times are read again from the DER by the
+rule of matter.js (`attestcert.CheckValidityForm`). The commissioner's
 DAC key after a policy accepted a failed attestation is read by
 `crypto/x509` too (`controller/commissioner/flow.go` `dacKeyOf`), the
 `acceptProfileViolation` read of `ControllerCommissioningFlow.ts` (#431).
