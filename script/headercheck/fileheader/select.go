@@ -108,6 +108,7 @@ var writtenLine = regexp.MustCompile(`(?:^|\s)Code generated .*DO NOT EDIT`)
 // of matter.js's model (parity/schema.json, parity/levels).
 var generators = map[string]origins{
 	"clustergen":                {MatterJS: {""}},
+	"customsnapshot":            {},
 	"devicegen":                 {MatterJS: {""}},
 	"generate_matter_schema.go": {MatterJS: {""}},
 	"levelgen":                  {MatterJS: {""}},
