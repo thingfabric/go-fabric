@@ -47,17 +47,23 @@ func hostRoot(t *testing.T, id []byte) (der, keyID []byte, key *ecdsa.PrivateKey
 	if id == nil {
 		id = skid(&key.PublicKey)
 	}
+	return selfSignedPAA(t, csa.RawSubject, id, 7, key), id, key
+}
+
+// selfSignedPAA is a PAA certificate of key.
+func selfSignedPAA(t *testing.T, subject, id []byte, serial int64, key *ecdsa.PrivateKey) []byte {
+	t.Helper()
 	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(7), RawSubject: csa.RawSubject,
+		SerialNumber: big.NewInt(serial), RawSubject: subject,
 		NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: notAfterOr(time.Time{}),
 		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign, BasicConstraintsValid: true, IsCA: true, MaxPathLen: 1,
 		SubjectKeyId: id, SignatureAlgorithm: x509.ECDSAWithSHA256,
 	}
-	der, err = x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return der, id, key
+	return der
 }
 
 // hostFixture is an exchange whose PAI the host root of key signed, with a
@@ -143,7 +149,8 @@ func TestHostRootLeavesKnownRoots(t *testing.T) {
 					store := mustTrust(t, mode, layers[0], layers[1])
 					impostor, _, key := hostRoot(t, secattestation.TestPAAFFF1SKID)
 					for _, production := range []bool{false, true} {
-						add(t, store, impostor, production, attestation.PAAKnown)
+						add(t, store, secattestation.TestPAAFFF1Cert, production, attestation.PAAKnown)
+						wantKeyMismatch(t, store, impostor, production)
 					}
 					got, ok := store.PAA(context.Background(), secattestation.TestPAAFFF1SKID)
 					if !ok || got.Production != held || !bytes.Equal(got.DER, secattestation.TestPAAFFF1Cert) {
@@ -194,6 +201,57 @@ func TestHostRootUpgrade(t *testing.T) {
 	}
 }
 
+func wantKeyMismatch(t *testing.T, s *attestation.TrustStore, der []byte, production bool) {
+	t.Helper()
+	if got, err := s.AddPAA(context.Background(), der, production); !errors.Is(err, attestation.ErrPAAKeyMismatch) || got != 0 {
+		t.Fatalf("AddPAA(production %v) = %v, %v; want ErrPAAKeyMismatch", production, got, err)
+	}
+}
+
+// TestHostRootOfAnotherKey: a certificate with the key identifier of a root the
+// store holds and another key is refused, whatever either is marked as, and the
+// root stays as it is. One of the same key, issued anew, upgrades a test root.
+func TestHostRootOfAnotherKey(t *testing.T) {
+	for _, mode := range checkingModes {
+		for _, held := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%v, production %v", mode, held), func(t *testing.T) {
+				store := mustTrust(t, mode, nil, nil)
+				der, id, key := hostRoot(t, nil)
+				add(t, store, der, held, attestation.PAAAdded)
+				impostor, _, _ := hostRoot(t, id)
+				for _, production := range []bool{false, true} {
+					wantKeyMismatch(t, store, impostor, production)
+				}
+				if p, ok := store.PAA(context.Background(), id); !ok || p.Production != held || !bytes.Equal(p.DER, der) {
+					t.Fatalf("the root answers %v, production %v", ok, p.Production)
+				}
+				if held {
+					return
+				}
+				cert, err := x509.ParseCertificate(der)
+				if err != nil {
+					t.Fatal(err)
+				}
+				anew := selfSignedPAA(t, cert.RawSubject, id, 8, key)
+				add(t, store, anew, true, attestation.PAAUpgraded)
+				if p, _ := store.PAA(context.Background(), id); !p.Production || !bytes.Equal(p.DER, anew) {
+					t.Fatalf("after the upgrade: production %v", p.Production)
+				}
+			})
+		}
+	}
+	t.Run("a CSA test root", func(t *testing.T) {
+		store := mustTrust(t, attestation.Development, nil, nil)
+		impostor, _, _ := hostRoot(t, secattestation.TestPAAFFF1SKID)
+		for _, production := range []bool{false, true} {
+			wantKeyMismatch(t, store, impostor, production)
+		}
+		if p, ok := store.PAA(context.Background(), secattestation.TestPAAFFF1SKID); !ok || p.Production || !bytes.Equal(p.DER, secattestation.TestPAAFFF1Cert) {
+			t.Fatalf("the CSA root answers %v, production %v", ok, p.Production)
+		}
+	})
+}
+
 // TestHostRootLogged: every root that becomes one of production is a warning
 // with its key identifier and subject; a test root and a known one are none.
 func TestHostRootLogged(t *testing.T) {
@@ -212,8 +270,18 @@ func TestHostRootLogged(t *testing.T) {
 	add(t, store, der, true, attestation.PAAKnown)
 	line := out.String()
 	if strings.Count(line, "\n") != 1 || !strings.Contains(line, "level=WARN") ||
-		!strings.Contains(line, "skid="+attestation.KeyIDOf(id).String()) || !strings.Contains(line, "Matter Test PAA") {
+		!strings.Contains(line, "skid="+attestation.KeyIDOf(id).String()) || !strings.Contains(line, "Matter Test PAA") ||
+		!strings.Contains(line, "csa_test_root=false") {
 		t.Fatalf("logged %q", line)
+	}
+	for _, mode := range checkingModes {
+		out.Reset()
+		if _, err := mustTrust(t, mode, nil, nil).AddPAA(t.Context(), secattestation.TestPAANoVIDCert, true); err != nil {
+			t.Fatal(err)
+		}
+		if line := out.String(); !strings.Contains(line, "level=WARN") || !strings.Contains(line, "csa_test_root=true") || !strings.Contains(line, "its private key is public") {
+			t.Fatalf("%v: a CSA test root logged %q", mode, line)
+		}
 	}
 }
 

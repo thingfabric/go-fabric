@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -45,6 +46,11 @@ var _ PAAStore = (*TrustStore)(nil)
 // ErrUnchecked is the answer of a [TrustStore] in [None] to what a host adds:
 // nothing would be checked against it.
 var ErrUnchecked = errors.New("attestation: the trust store checks no chain")
+
+// ErrPAAKeyMismatch is wrapped by the refusal of a certificate
+// [TrustStore.AddPAA] is given with the key identifier of a root the store has
+// and another public key.
+var ErrPAAKeyMismatch = errors.New("the store has a root with this key identifier and another public key")
 
 // ErrInvalidRevocationSet wraps every refusal of a set
 // [TrustStore.InstallRevocationSet] cannot read.
@@ -124,12 +130,15 @@ func (o PAAOutcome) String() string {
 // true it is trusted in both. The caller vouches for it: every device the
 // authority attests is genuine to this store, as one of a CSA-listed vendor
 // is. Each root that becomes one of production is logged as a warning on
-// slog.Default.
+// slog.Default, which says so when it is a CSA test PAA: the private key of
+// those is public.
 //
-// A certificate with the key identifier of a root of the snapshot or the
-// online store is [PAAKnown] and left to them, whatever production says; the
-// online store may ask the ledger for it. A test root added again as one of
-// production is [PAAUpgraded]. Nothing makes a production root a test root.
+// A root of the snapshot or the online store is [PAAKnown] and left to them,
+// whatever production says; the online store may ask the ledger for it. A test
+// root added again as one of production is [PAAUpgraded], also by another
+// certificate of its key. Nothing makes a production root a test root. A
+// certificate with the key identifier of a root the store has and another key
+// is refused with an error that wraps [ErrPAAKeyMismatch].
 //
 // A certificate [Validate] could not use as a root is an error, and nothing
 // is added; so is a ctx that ends before the store is asked. In [None] the
@@ -156,26 +165,35 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 	if len(skid) == 0 {
 		return 0, errors.New("attestation: PAA certificate: its subject key identifier is empty")
 	}
-	root := PAA{DER: bytes.Clone(der), Production: production}
-	_, known := t.base.PAA(ctx, skid)
+	have, known := t.base.PAA(ctx, skid)
 	if err := ctx.Err(); err != nil {
 		return 0, fmt.Errorf("attestation: PAA lookup: %w", err)
 	}
-	if known {
-		return PAAKnown, nil
+	outcome := PAAKnown
+	if !known {
+		outcome, have = t.addHostRoot(skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
 	}
-	outcome := t.addHostRoot(KeyIDOf(skid), skid, root)
+	if outcome == PAAKnown && !hasKeyOf(have, cert.X509) {
+		return 0, fmt.Errorf("attestation: PAA certificate %s: %w", KeyIDOf(skid), ErrPAAKeyMismatch)
+	}
 	if production && outcome != PAAKnown {
+		message := "The host trusts this PAA as one of production; every device it attests is genuine to this controller"
+		csaTest := isCSATestRoot(cert.X509)
+		if csaTest {
+			message = "The host trusts a CSA test PAA as one of production; its private key is public, so anyone can make a device that is genuine to this controller"
+		}
 		slog.Default().WarnContext(ctx, "attestation.paa.production",
 			slog.String("skid", KeyIDOf(skid).String()), slog.String("subject", cert.X509.Subject.String()),
-			slog.String("message", "The host trusts this PAA as one of production; every device it attests is genuine to this controller"))
+			slog.Bool("csa_test_root", csaTest), slog.String("message", message))
 	}
 	return outcome, nil
 }
 
-// addHostRoot puts root among the host's unless the store has the key
-// identifier as good.
-func (t *TrustStore) addHostRoot(id KeyID, skid []byte, root PAA) PAAOutcome {
+// addHostRoot puts root, of certificate cert, among the host's. It is PAAKnown,
+// with the root that stays, when the store has the key identifier as good or
+// for another key.
+func (t *TrustStore) addHostRoot(skid []byte, root PAA, cert *x509.Certificate) (PAAOutcome, PAA) {
+	id := KeyIDOf(skid)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	have, ok := t.host[id]
@@ -183,17 +201,34 @@ func (t *TrustStore) addHostRoot(id KeyID, skid []byte, root PAA) PAAOutcome {
 		// The CSA test PAAs are a fixed set, no lookup that a context ends.
 		have, ok = t.tests.PAA(context.Background(), skid)
 	}
-	if ok && (have.Production || !root.Production) {
-		return PAAKnown
+	if ok && (have.Production || !root.Production || !hasKeyOf(have, cert)) {
+		return PAAKnown, have
 	}
 	if t.host == nil {
 		t.host = map[KeyID]PAA{}
 	}
 	t.host[id] = root
 	if ok {
-		return PAAUpgraded
+		return PAAUpgraded, root
 	}
-	return PAAAdded
+	return PAAAdded, root
+}
+
+// hasKeyOf reports whether root is a certificate of cert's public key.
+func hasKeyOf(root PAA, cert *x509.Certificate) bool {
+	have, err := x509.ParseCertificate(root.DER)
+	return err == nil && bytes.Equal(have.RawSubjectPublicKeyInfo, cert.RawSubjectPublicKeyInfo)
+}
+
+// isCSATestRoot reports whether cert has the key of a CSA test PAA
+// ([TestStore]).
+func isCSATestRoot(cert *x509.Certificate) bool {
+	for _, root := range TestStore().roots {
+		if hasKeyOf(root, cert) {
+			return true
+		}
+	}
+	return false
 }
 
 // PAA implements [PAAStore].

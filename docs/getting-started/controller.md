@@ -576,13 +576,16 @@ c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
   refuses. `true` is a root of production: every device it attests is genuine
   to this controller in both modes. Pass `true` only for an authority whose
   devices you would accept without the CSA's ledger. Each such root is logged
-  as the warning `attestation.paa.production` on `slog.Default()`.
+  as the warning `attestation.paa.production` on `slog.Default()`, which names
+  a CSA test PAA as one: its private key is public. A certificate with the key
+  identifier of a root the store has and another key is refused with
+  `attestation.ErrPAAKeyMismatch`.
 
 | Outcome of `AddPAA` | Meaning |
 | --- | --- |
 | `attestation.PAAAdded` | the store did not know the root |
 | `attestation.PAAUpgraded` | a test root, the host's or one of the CSA test PAAs, is one of production now |
-| `attestation.PAAKnown` | nothing changed: the store has the root, or the snapshot or the online ledger has one with this key identifier, which keeps its certificate and its mark |
+| `attestation.PAAKnown` | nothing changed: the store, its snapshot or the online ledger has the root, which keeps its certificate and its mark |
 
 Neither changes whether the store accepts test certificates; the mode decides
 that. Both live in memory, so the host adds them again at each start and
