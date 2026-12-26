@@ -16,7 +16,7 @@ import (
 )
 
 // The DER reading of a CRL as matter.js does it: its DerCodec
-// (packages/general/src/codec/DerCodec.ts at effbe2151) and
+// (packages/general/src/codec/DerCodec.ts at 2fc8945be) and
 // DclCertificateService.parseCrl (DclCertificateService.ts:2224-2418 at
 // 2fc8945be).
 // crypto/x509's ParseRevocationList reads differently — it neither reports

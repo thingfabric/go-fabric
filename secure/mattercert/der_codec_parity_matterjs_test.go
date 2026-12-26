@@ -43,10 +43,11 @@ func TestDerCodecDecodeRefusalsParityMatterJS(t *testing.T) {
 }
 
 // TestDerCodecTimeParityMatterJS mirrors
-// packages/general/test/codec/DerCodecTest.ts:84-90 at 2fc8945be: a date
-// before 2050 is a UTCTime, and the "no well-defined expiration" date
-// (X520.NON_WELL_DEFINED_DATE, 99991231235959Z) a GeneralizedTime — the
-// Validity encoding of a certificate's NotAfter of 0
+// packages/general/test/codec/DerCodecTest.ts:84-90 at 2fc8945be
+// ("encodes DateTime correctly", "encodes special non-well defined
+// GeneralizedDate correctly"): a date before 2050 is a UTCTime, and the "no
+// well-defined expiration" date (X520.NON_WELL_DEFINED_DATE, 99991231235959Z)
+// a GeneralizedTime — the Validity encoding of a certificate's NotAfter of 0
 // (matterEpochToTime).
 func TestDerCodecTimeParityMatterJS(t *testing.T) {
 	t.Parallel()

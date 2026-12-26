@@ -270,7 +270,7 @@ func TestDclCrlAuthenticationNewestCRL(t *testing.T) {
 		d.want(t, true)
 	})
 
-	t.Run("uses a downloaded CRL issued before one accepted earlier that is dated in the future", func(t *testing.T) {
+	t.Run("uses a download issued before an accepted CRL that is dated in the future", func(t *testing.T) {
 		t.Parallel()
 		d := newDclCrlDates(t)
 		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(-10), nextUpdate: d.daysAgo(-40)}))
@@ -351,8 +351,8 @@ func TestDclCrlAuthenticationNewestCRL(t *testing.T) {
 		single.path = "/a.crl"
 		d.serve(t, single)
 		d.want(t, false)
-		// Now one of two partitions, so the stored CRL lacks the Issuing
-		// Distribution Point step 7.2 asks for.
+		// With a second point the first is a partition, and its CRL has to name
+		// its URL (step 7.2); the stored one does not.
 		partition := func(path string, serials ...string) dclCrlPoint {
 			p := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30), distributionPoints: []string{d.f.url(path)}}, serials...)
 			p.path = path
@@ -531,10 +531,10 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 		}, "was due"},
 		{"without nextUpdate", func(d *dclCrlDates) dclCrlOptions {
 			return dclCrlOptions{thisUpdate: d.daysAgo(1), nextUpdate: dclCrlTime{none: true}}
-		}, "states no next update"},
+		}, "names no next update"},
 		{"issued in the future", func(d *dclCrlDates) dclCrlOptions {
 			return dclCrlOptions{thisUpdate: d.daysAgo(-1), nextUpdate: d.daysAgo(-30)}
-		}, "in the future"},
+		}, "still to come"},
 	} {
 		t.Run("reports a CRL "+tc.description+" as a notice once", func(t *testing.T) {
 			t.Parallel()

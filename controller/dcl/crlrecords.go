@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 )
 
-// crlRetention is how long the CRLs of an issuer stay stored after the last
-// check that asked about it, CRL_RETENTION (DclCertificateService.ts:179 at
+// crlRetention is the time without a check after which the stored CRLs of an
+// issuer go, CRL_RETENTION (DclCertificateService.ts:179 at
 // 2fc8945be).
 const crlRetention = 180 * 24 * time.Hour
 
@@ -75,7 +75,7 @@ func (r *crlRecords) load(ctx context.Context, akid string) storedCRLs {
 	}
 	if err != nil {
 		r.log.WarnContext(ctx, "dcl.revocation.stored_unreadable", slog.String("akid", akid), slog.Any("err", err),
-			slog.String("message", "The stored CRLs of AKID "+akid+" cannot be read and are not used"))
+			slog.String("message", "What is stored for AKID "+akid+" cannot be read; its CRLs are not used"))
 		return nil
 	}
 	return crls

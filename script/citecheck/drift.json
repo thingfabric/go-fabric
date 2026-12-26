@@ -31,7 +31,7 @@
     "line": 34,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "TlvSchema",
     "nearest": 477,
     "occurrences": 2
@@ -41,7 +41,7 @@
     "line": 100,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "writeValue",
     "nearest": 419,
     "occurrences": 3
@@ -49,21 +49,21 @@
   {
     "file": "bridge/bridge.go",
     "line": 957,
-    "citation": "NodeSession.ts:438-448",
+    "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "gracefulClose",
-    "nearest": 492,
+    "nearest": 499,
     "occurrences": 1
   },
   {
     "file": "bridge/bridge.go",
     "line": 1002,
-    "citation": "NodeSession.ts:438-448",
+    "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "gracefulClose",
-    "nearest": 492,
+    "nearest": 499,
     "occurrences": 1
   },
   {
@@ -71,7 +71,7 @@
     "line": 1217,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "addTransports",
     "nearest": 156,
     "occurrences": 2
@@ -81,7 +81,7 @@
     "line": 307,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "addCluster",
     "nearest": 266,
     "occurrences": 3
@@ -91,7 +91,7 @@
     "line": 309,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "SecureChannel",
     "nearest": 708,
     "occurrences": 1
@@ -101,7 +101,7 @@
     "line": 94,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "fabricIndex",
     "nearest": 349,
     "occurrences": 4
@@ -111,7 +111,7 @@
     "line": 357,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "handleWriteRequest",
     "nearest": 392,
     "occurrences": 1
@@ -121,7 +121,7 @@
     "line": 175,
     "citation": "Fabric.ts:441-448",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "UpdateNOC",
     "nearest": 583,
     "occurrences": 1
@@ -131,7 +131,7 @@
     "line": 218,
     "citation": "CaseServer.ts:186-187",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CloseSession",
     "nearest": 217,
     "occurrences": 1
@@ -139,11 +139,11 @@
   {
     "file": "bridge/fields_reader_range_test.go",
     "line": 25,
-    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487",
+    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:490-493",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "TlvSchema",
-    "nearest": 549,
+    "nearest": 555,
     "occurrences": 2
   },
   {
@@ -151,7 +151,7 @@
     "line": 199,
     "citation": "InteractionProtocolTest.ts:2242-2254",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CommandDataIB",
     "nearest": 2467,
     "occurrences": 2
@@ -161,7 +161,7 @@
     "line": 183,
     "citation": "MRP.ts:181",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "retransmissionIntervalOf",
     "nearest": 162,
     "occurrences": 2
@@ -171,7 +171,7 @@
     "line": 557,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "handleWriteRequest",
     "nearest": 392,
     "occurrences": 2
@@ -179,21 +179,21 @@
   {
     "file": "bridge/receive_dispatch.go",
     "line": 637,
-    "citation": "CommandInvokeResponse.ts:292-295",
+    "citation": "CommandInvokeResponse.ts:298-301",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "InvokeResponse",
-    "nearest": 403,
+    "nearest": 409,
     "occurrences": 0
   },
   {
     "file": "bridge/timed_conformance_test.go",
     "line": 81,
-    "citation": "CommandInvokeResponse.ts:292",
+    "citation": "CommandInvokeResponse.ts:298",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "StatusResponse",
-    "nearest": 560,
+    "nearest": 566,
     "occurrences": 2
   },
   {
@@ -201,7 +201,7 @@
     "line": 96,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "handleWriteRequest",
     "nearest": 392,
     "occurrences": 1
@@ -220,7 +220,7 @@
     "line": 343,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "addProtocolHandler",
     "nearest": 150,
     "occurrences": 1
@@ -239,7 +239,7 @@
     "line": 102,
     "citation": "PaseClient.ts:192-197",
     "resolved": "packages/protocol/src/session/pase/PaseClient.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "InvalidParam",
     "nearest": 111,
     "occurrences": 4
@@ -249,7 +249,7 @@
     "line": 188,
     "citation": "CaseServer.ts:213-220",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "InvalidParam",
     "nearest": 95,
     "occurrences": 1
@@ -259,7 +259,7 @@
     "line": 327,
     "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "InvalidParam",
     "nearest": 95,
     "occurrences": 1
@@ -267,11 +267,11 @@
   {
     "file": "client/handshake/server_test.go",
     "line": 497,
-    "citation": "SessionManager.ts:206",
+    "citation": "SessionManager.ts:214",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CloseSession",
-    "nearest": 806,
+    "nearest": 814,
     "occurrences": 1
   },
   {
@@ -333,7 +333,7 @@
     "line": 479,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "StatusResponse",
     "nearest": 280,
     "occurrences": 7
@@ -350,10 +350,10 @@
   {
     "file": "client/interaction/write.go",
     "line": 31,
-    "citation": "Write.ts:217-224",
+    "citation": "Write.ts:224-231",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "identifier": "WriteRequest",
-    "nearest": 31,
+    "nearest": 38,
     "occurrences": 3
   },
   {
@@ -368,10 +368,10 @@
   {
     "file": "client/interaction/write_test.go",
     "line": 121,
-    "citation": "Write.ts:83",
+    "citation": "Write.ts:90",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "identifier": "AccessControl",
-    "nearest": 18,
+    "nearest": 25,
     "occurrences": 4
   },
   {
@@ -379,7 +379,7 @@
     "line": 89,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "#save",
     "nearest": 105,
     "occurrences": 2
@@ -389,7 +389,7 @@
     "line": 148,
     "citation": "InteractionMessenger.ts:1056-1069",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "StatusResponse",
     "nearest": 1018,
     "occurrences": 7
@@ -408,7 +408,7 @@
     "line": 1035,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "groupKeyMap",
     "nearest": 344,
     "occurrences": 7
@@ -418,7 +418,7 @@
     "line": 1502,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "GroupcastServer",
     "nearest": 325,
     "occurrences": 3
@@ -437,7 +437,7 @@
     "line": 957,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "GroupKeyMap",
     "nearest": 29,
     "occurrences": 1
@@ -447,7 +447,7 @@
     "line": 550,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "GroupKeyMap",
     "nearest": 45,
     "occurrences": 4
@@ -457,7 +457,7 @@
     "line": 273,
     "citation": "GroupcastServer.ts:265-268",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "groupProperties",
     "nearest": 149,
     "occurrences": 16
@@ -467,7 +467,7 @@
     "line": 949,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "RegisteredClients",
     "nearest": 789,
     "occurrences": 1
@@ -477,7 +477,7 @@
     "line": 49,
     "citation": "packages/node/src/behaviors/identify/IdentifyServer.ts:65-66",
     "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "stopIdentifying",
     "nearest": 25,
     "occurrences": 5
@@ -487,7 +487,7 @@
     "line": 159,
     "citation": "IdentifyServer.ts:62",
     "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "IdentifyTime",
     "nearest": 41,
     "occurrences": 2
@@ -497,7 +497,7 @@
     "line": 160,
     "citation": "Fabric.ts:623-625",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "#verifyOperationalCert",
     "nearest": 607,
     "occurrences": 3
@@ -507,7 +507,7 @@
     "line": 360,
     "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "admitQuery",
     "nearest": 1826,
     "occurrences": 4
@@ -517,7 +517,7 @@
     "line": 742,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "OnOff",
     "nearest": 558,
     "occurrences": 2
@@ -527,7 +527,7 @@
     "line": 131,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "ConstraintError",
     "nearest": 453,
     "occurrences": 11
@@ -546,7 +546,7 @@
     "line": 27,
     "citation": "WindowCoveringServer.ts:123-132",
     "resolved": "packages/node/src/behaviors/window-covering/WindowCoveringServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "OperationalStatus",
     "nearest": 203,
     "occurrences": 1
@@ -565,7 +565,7 @@
     "line": 954,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "OperationalStatus",
     "nearest": 55,
     "occurrences": 1
@@ -593,7 +593,7 @@
     "line": 40,
     "citation": "LevelControlServer.ts:299-306",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "ExecuteIfOff",
     "nearest": 574,
     "occurrences": 1
@@ -603,7 +603,7 @@
     "line": 21,
     "citation": "Transitions.ts:150-173",
     "resolved": "packages/node/src/behavior/Transitions.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "transitionImmediately",
     "nearest": 69,
     "occurrences": 3
@@ -622,7 +622,7 @@
     "line": 354,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "occupiedHeatingSetpoint",
     "nearest": 1202,
     "occurrences": 5
@@ -632,7 +632,7 @@
     "line": 368,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "systemMode",
     "nearest": 1217,
     "occurrences": 36
@@ -651,7 +651,7 @@
     "line": 28,
     "citation": "packages/protocol/src/action/client/InputChunk.ts:300-330",
     "resolved": "packages/protocol/src/action/client/InputChunk.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "TlvOfModel",
     "nearest": 139,
     "occurrences": 4
@@ -661,7 +661,7 @@
     "line": 255,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "addEnumMemberValidation",
     "nearest": 762,
     "occurrences": 2
@@ -671,7 +671,7 @@
     "line": 201,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "#validatePresetWriteRequest",
     "nearest": 1834,
     "occurrences": 4
@@ -681,7 +681,7 @@
     "line": 260,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "systemMode",
     "nearest": 1217,
     "occurrences": 36
@@ -691,7 +691,7 @@
     "line": 312,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "SetpointRaiseLower",
     "nearest": 403,
     "occurrences": 1
@@ -701,7 +701,7 @@
     "line": 1243,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "systemMode",
     "nearest": 1217,
     "occurrences": 36
@@ -711,7 +711,7 @@
     "line": 1529,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "SetpointRaiseLower",
     "nearest": 403,
     "occurrences": 1
@@ -721,7 +721,7 @@
     "line": 337,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CurrentThermostatSuggestion",
     "nearest": 2388,
     "occurrences": 4
@@ -731,7 +731,7 @@
     "line": 26,
     "citation": "IdentifyServer.ts:62",
     "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "IdentifyTime",
     "nearest": 41,
     "occurrences": 2
@@ -750,7 +750,7 @@
     "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "startUp",
     "nearest": 922,
     "occurrences": 2
@@ -760,7 +760,7 @@
     "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "#onStartUp",
     "nearest": 921,
     "occurrences": 2
@@ -788,7 +788,7 @@
     "line": 815,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "PartsList",
     "nearest": 1378,
     "occurrences": 18
@@ -798,7 +798,7 @@
     "line": 71,
     "citation": "PairingCodeSchema.ts:330-345",
     "resolved": "packages/types/src/schema/PairingCodeSchema.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "ManualPairingCodeCodec",
     "nearest": 496,
     "occurrences": 1
@@ -808,29 +808,19 @@
     "line": 303,
     "citation": "ControllerCommissioningFlow.ts:2149-2155",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CommissioningComplete",
     "nearest": 2171,
     "occurrences": 8
   },
   {
-    "file": "controller/dcl/certstore.go",
-    "line": 944,
-    "citation": "DclCertificateService.ts:1144-1147",
-    "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "at": "effbe2151",
-    "identifier": "GitHub",
-    "nearest": 1110,
-    "occurrences": 27
-  },
-  {
     "file": "controller/dcl/crl.go",
-    "line": 72,
-    "citation": "DclCertificateService.ts:249-253",
+    "line": 71,
+    "citation": "DclCertificateService.ts:302-306",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",
-    "nearest": 1688,
-    "occurrences": 3
+    "nearest": 1997,
+    "occurrences": 4
   },
   {
     "file": "controller/dcl/github.go",
@@ -844,10 +834,11 @@
   {
     "file": "controller/dcl/snapshot/snapshot.go",
     "line": 98,
-    "citation": "DclCertificateService.ts:1521-1524",
+    "citation": "DclCertificateService.ts:1635-1638",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
+    "at": "2fc8945be",
     "identifier": "#consumeCertSeed",
-    "nearest": 1466,
+    "nearest": 1580,
     "occurrences": 3
   },
   {
@@ -873,7 +864,7 @@
     "line": 758,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "BridgedNode",
     "nearest": 135,
     "occurrences": 1
@@ -883,7 +874,7 @@
     "line": 72,
     "citation": "RequirementGenerator.ts:188",
     "resolved": "support/codegen/src/endpoints/RequirementGenerator.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "mandatory",
     "nearest": 208,
     "occurrences": 9
@@ -893,7 +884,7 @@
     "line": 1372,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "InteractionServerMessenger",
     "nearest": 320,
     "occurrences": 4
@@ -903,7 +894,7 @@
     "line": 625,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
@@ -913,7 +904,7 @@
     "line": 63,
     "citation": "OtaRequestorTestInstance.ts:166-168",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
@@ -921,71 +912,71 @@
   {
     "file": "groups/groupcast_test.go",
     "line": 429,
-    "citation": "GroupSession.ts:372-375",
+    "citation": "GroupSession.ts:379-382",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "decodeWithCandidateKeys",
-    "nearest": 345,
+    "nearest": 352,
     "occurrences": 2
   },
   {
     "file": "groups/groups_parity_matterjs_test.go",
     "line": 169,
-    "citation": "GroupSession.ts:432-434",
+    "citation": "GroupSession.ts:439-441",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "GroupKeyMap",
-    "nearest": 335,
+    "nearest": 342,
     "occurrences": 2
   },
   {
     "file": "groups/manager_test.go",
     "line": 43,
-    "citation": "GroupSession.ts:430-434",
+    "citation": "GroupSession.ts:437-441",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "DecodeError",
-    "nearest": 459,
+    "nearest": 466,
     "occurrences": 0
   },
   {
     "file": "groups/manager_test.go",
     "line": 312,
-    "citation": "GroupSession.ts:430-434",
+    "citation": "GroupSession.ts:437-441",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "decodeWithCandidateKeys",
-    "nearest": 345,
+    "nearest": 352,
     "occurrences": 2
   },
   {
     "file": "groups/reception_replay_test.go",
     "line": 236,
-    "citation": "GroupSession.ts:432-434",
+    "citation": "GroupSession.ts:439-441",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "GroupKeyMap",
-    "nearest": 335,
+    "nearest": 342,
     "occurrences": 2
   },
   {
     "file": "groups/request_chunk_test.go",
     "line": 32,
-    "citation": "Write.ts:162-184",
+    "citation": "Write.ts:169-191",
     "resolved": "packages/protocol/src/action/request/Write.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "AccessControl",
-    "nearest": 18,
+    "nearest": 25,
     "occurrences": 4
   },
   {
     "file": "im/authority_test.go",
     "line": 174,
-    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395",
+    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:384-401",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "#invokeCommand",
-    "nearest": 350,
+    "nearest": 356,
     "occurrences": 3
   },
   {
@@ -993,7 +984,7 @@
     "line": 200,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "AccessControl",
     "nearest": 11,
     "occurrences": 10
@@ -1003,7 +994,7 @@
     "line": 583,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "addConcrete",
     "nearest": 202,
     "occurrences": 2
@@ -1013,7 +1004,7 @@
     "line": 352,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "clusterTypeProtocolOf",
     "nearest": 416,
     "occurrences": 2
@@ -1023,7 +1014,7 @@
     "line": 39,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "StatusResponse",
     "nearest": 253,
     "occurrences": 1
@@ -1040,11 +1031,11 @@
   {
     "file": "node/config.go",
     "line": 57,
-    "citation": "NetworkServer.ts:202-223",
+    "citation": "NetworkServer.ts:208-229",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "network",
-    "nearest": 245,
+    "nearest": 251,
     "occurrences": 3
   },
   {
@@ -1052,7 +1043,7 @@
     "line": 121,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "VersionApplied",
     "nearest": 1402,
     "occurrences": 1
@@ -1060,11 +1051,11 @@
   {
     "file": "node/config.go",
     "line": 363,
-    "citation": "NetworkServer.ts:202-223",
+    "citation": "NetworkServer.ts:208-229",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "network",
-    "nearest": 245,
+    "nearest": 251,
     "occurrences": 3
   },
   {
@@ -1072,7 +1063,7 @@
     "line": 300,
     "citation": "UserLabelServerTest.ts:175-223",
     "resolved": "packages/node/test/behaviors/user-label/UserLabelServerTest.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "LabelList",
     "nearest": 91,
     "occurrences": 6
@@ -1082,7 +1073,7 @@
     "line": 157,
     "citation": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts:152-169",
     "resolved": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "LocalizationConfigurationServer",
     "nearest": 189,
     "occurrences": 4
@@ -1092,7 +1083,7 @@
     "line": 838,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "WiFi",
     "nearest": 487,
     "occurrences": 1
@@ -1102,7 +1093,7 @@
     "line": 778,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "NetworkInterfaces",
     "nearest": 506,
     "occurrences": 0
@@ -1112,7 +1103,7 @@
     "line": 1097,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
@@ -1122,7 +1113,7 @@
     "line": 107,
     "citation": "packages/model/src/aspects/Conformance.ts:995-997",
     "resolved": "packages/model/src/aspects/Conformance.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "computeApplicability",
     "nearest": 913,
     "occurrences": 2
@@ -1132,7 +1123,7 @@
     "line": 185,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2
@@ -1142,7 +1133,7 @@
     "line": 380,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2
@@ -1152,7 +1143,7 @@
     "line": 157,
     "citation": "packages/protocol/src/protocol/MessageCounter.ts:13",
     "resolved": "packages/protocol/src/protocol/MessageCounter.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "rolloverInfoDifference",
     "nearest": 58,
     "occurrences": 6
@@ -1162,7 +1153,7 @@
     "line": 528,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "generalVerify",
     "nearest": 61,
     "occurrences": 1
@@ -1181,7 +1172,7 @@
     "line": 136,
     "citation": "MessageCodec.ts:483-516",
     "resolved": "packages/protocol/src/codec/MessageCodec.ts",
-    "at": "effbe2151",
+    "at": "2fc8945be",
     "identifier": "encodePacket",
     "nearest": 451,
     "occurrences": 1

@@ -120,11 +120,11 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 }
 
 // TestRevocationLookupFailures: an issuer without points (NOT_FOUND) is cached
-// as not revoked (DclCertificateService.ts:1561-1565 at effbe2151); a ledger
-// failure is not revoked and not cached (DclCertificateService.ts:1566-1571);
+// as not revoked (DclCertificateService.ts:1677-1682 at 2fc8945be); a ledger
+// failure is not revoked and not cached (DclCertificateService.ts:1683-1689);
 // a CRL the server refuses (4xx; matter.js excepts 408 and 429) is a
 // rejected point, cached; one it fails (5xx) is transient, not cached
-// (DclCertificateService.ts:1642-1647).
+// (DclCertificateService.ts:1831-1836).
 func TestRevocationLookupFailures(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -323,7 +323,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 // TestRevocationPartitioned: several CRLs of one issuer and vendor each name
 // their own URL in a critical Issuing Distribution Point (§6.2.4.1 step 7.b)
 // and contribute; points of another revocation type or another issuer are not
-// read (DclCertificateService.ts:1574-1582 at effbe2151).
+// read (DclCertificateService.ts:1691-1700 at 2fc8945be).
 func TestRevocationPartitioned(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)

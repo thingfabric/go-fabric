@@ -32,7 +32,7 @@ import (
 // It is an exact ratchet, checked in both directions on purpose, as
 // reachabilityUnreachedRatchet is: growth has to be justified in the commit
 // that raises it, and a drop has to be locked in by lowering it.
-const citecheckDriftRatchet = 122
+const citecheckDriftRatchet = 121
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

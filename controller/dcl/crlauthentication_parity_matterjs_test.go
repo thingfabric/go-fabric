@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCrlAuthenticationTest.ts
-// at effbe2151: the CRL authentication of DclCertificateService.isRevoked
+// at 2fc8945be: the CRL authentication of DclCertificateService.isRevoked
 // (Matter Core §6.2.4.1) — signer forms, vendor and product, the CRL
 // checks, the authority name, partitions and retrying. Not ported:
 // describe("ML-DSA"), DclCrlAuthenticationTest.ts:1263-1327, whose cases turn

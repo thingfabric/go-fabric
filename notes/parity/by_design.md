@@ -4365,8 +4365,8 @@ ledger, fetches GitHub's development certificates whenever test
 certificates are enabled unless explicitly disabled (`:1103-1119` at
 `db021da0`),
 stores PAAs and CD signers as per-certificate entries and the CRLs it
-accepted beside them in its environment's storage (`:414-420` at
-`2fc8945be`), and sweeps its CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
+accepted beside them in its environment's storage (`#crlStorage`,
+`DclCertificateService.ts:414-420` at `2fc8945be`), and sweeps its CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
 (`DclClient.ts:39`), the daily refresh and the §6.2.4.1 checks, with five
 surface differences: a `CertificateStore` without a `Client` is offline
 and fetches nothing; the GitHub fallback is an option that defaults to
@@ -4710,7 +4710,7 @@ By design: the check decides, and a store nobody asks runs no timer. Pinned by `
 
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
-`DclCertificateService.ts:1874-1891` (at `2fc8945be`) reads a CRL's `nextUpdate` for a
+`#reportOutdatedCrl` (`DclCertificateService.ts:1874-1891` at `2fc8945be`) reads a CRL's `nextUpdate` for a
 log line only, so an expired CRL still revokes — mirrored, pinned by a test. Of the parts this
 entry listed as not ported, these are ported now: out-of-band revocation sets
 (`CertificateStore.InstallRevocations`, `controller/dcl/revocation.go:768-775`), seed data

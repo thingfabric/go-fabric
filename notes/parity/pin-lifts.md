@@ -79,6 +79,8 @@ matter.js's CHIP commit moves 043d5633 → 5f09245a. The harness image stays at 
 
 Citations: a line citation of a matter.js file was moved by script to the line that holds the same text at 2fc8945be, and its label with it, where the cited lines are the same at both commits; a citation whose lines changed was read and written anew. What names effbe2151 still says where a port was taken from or what a search at that commit found. The matter.js test register (`make testparity-snapshot`): 263 files changed, all but six in their import lines only, one new. Certification cases: no `TC-*.test.ts` added, removed or modified; `matterjs-cert-cases.json` moves its `commit`.
 
+Comment text against the sources (`make header-report` at 2fc8945be): no new run of shared words, `overlap.json`, `parallel.tsv` and the notices unchanged; two lists read and recorded in `lists.tsv` (`internal/der`).
+
 ## CHIP harness 6170af84 → 043d5633 (2026-12-21)
 
 The first lift of the harness commit on its own (the matter.js pin stays effbe2151). Base image

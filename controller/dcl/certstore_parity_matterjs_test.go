@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceTest.ts at
-// effbe2151: the DCL trust store's fetch, persistence, lookups, deletion,
+// 2fc8945be: the DCL trust store's fetch, persistence, lookups, deletion,
 // updates, test-certificate policy, CD signers and revocation checks. The
 // other "initialization" cases and the default update interval are in
 // certstore_test.go, but "skips test certificates when option is disabled":
@@ -1242,7 +1242,7 @@ func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 }
 
 // dclCertSvcTestCRL is buildTestCrl (TestHelpers.ts:144-152, crlTbs
-// :250-296): an unsigned CRL of the given raw serials by "Test Issuer".
+// :259-306): an unsigned CRL of the given raw serials by "Test Issuer".
 func dclCertSvcTestCRL(t *testing.T, serials ...string) []byte {
 	t.Helper()
 	ecdsaSHA256 := pkix.AlgorithmIdentifier{Algorithm: asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}}

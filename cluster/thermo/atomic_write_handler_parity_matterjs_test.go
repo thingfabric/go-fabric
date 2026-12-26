@@ -36,7 +36,8 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// The attributes of AtomicWriteHandlerTest.ts:39-45.
+// The attributes of AtomicWriteHandlerTest.ts:46-52 at
+// 2fc8945be.
 const (
 	nonAtomicAttribute       = tdef.AttrOccupiedHeatingSetpoint
 	unsupportedAttribute     = 0xFFF0
@@ -44,9 +45,9 @@ const (
 	nonAtomicManageAttribute = tdef.AttrSystemMode
 )
 
-// createNode is AtomicWriteHandlerTest.ts:176-181, :216-233: the presets
-// thermostat (:158-174, thermostatConfig, NumberOfPresets 5) with the
-// controller at privilege.
+// createNode is AtomicWriteHandlerTest.ts:183-188 and createNodeFor (:223-240)
+// at 2fc8945be: the presets thermostat (:165-181, thermostatConfig,
+// NumberOfPresets 5) with the controller at privilege.
 func createNode(t *testing.T, privilege datatype.Privilege) *thermostatPair {
 	t.Helper()
 	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return thermostatConfig(5, []tdef.PresetStruct{}) })
@@ -171,7 +172,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	// connectedhomeip (ThermostatSchedules::WriteAttribute,
 	// ThermostatClusterSchedules.cpp:573-575).
 	t.Run("rejects a Schedules write held by a different peer with INVALID_IN_STATE", func(t *testing.T) {
-		// createPresetsAndSchedulesNode (AtomicWriteHandlerTest.ts:184-214):
+		// createPresetsAndSchedulesNode (AtomicWriteHandlerTest.ts:191-221 at 2fc8945be):
 		// the presets thermostat with one Heat schedule type of two schedules
 		// with setpoints.
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig {

@@ -95,7 +95,7 @@ type Entry struct {
 
 // ErrMalformed is a snapshot entry that does not fit its manifest: the
 // load of that kind stops there, as #consumeCertSeed aborts the stream
-// (DclCertificateService.ts:1635-1638); the entries before it are kept.
+// (DclCertificateService.ts:1635-1638 at 2fc8945be); the entries before it are kept.
 var ErrMalformed = errors.New("snapshot: malformed entry")
 
 // Snapshot is a loaded trust set. It is an [attestation.PAAStore] and

@@ -57,8 +57,8 @@ const revocationTimeout = 3 * time.Second
 // each download costs a connection and up to maxCRLSize. matter.js starts
 // them all at once (Promise.allSettled over crlPoints,
 // DclCertificateService.ts:1708-1714 at 2fc8945be) under no total bound.
-// A lookup the bound cuts short is incomplete: not cached, its CRLs that
-// did arrive still count.
+// A point the bound cuts off answers from its stored CRL; without one the
+// lookup is incomplete: not cached, its CRLs that did arrive still count.
 const (
 	maxConcurrentCRLDownloads = 4
 	revocationLookupTimeout   = 10 * time.Second
@@ -70,7 +70,7 @@ const (
 // rest are not used and the lookup counts as incomplete — not cached (so
 // each lookup costs the bound's downloads again), logged once (an
 // Ahead-of-matter.js row: matter.js downloads every point,
-// DclCertificateService.ts:1575-1579, :1587-1596 at effbe2151). The value 64
+// DclCertificateService.ts:1691-1695, :1708-1718 at 2fc8945be). The value 64
 // is this module's judgement, not a measured figure: the revocations of one
 // issuer can be spread over more than one CRL (§6.2.4.1), and 64 is meant to
 // sit above any such split.
@@ -116,7 +116,7 @@ type revocationLookup struct {
 	complete bool
 }
 
-// crlRejectedError is CrlRejectedError (DclCertificateService.ts:179-180): a
+// crlRejectedError is CrlRejectedError (DclCertificateService.ts:233): a
 // distribution point passed over under §6.2.4.1; another download would end
 // the same way.
 type crlRejectedError struct {
@@ -427,7 +427,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	return lookup, nil
 }
 
-// acceptedCRL is a CRL that passed Matter Core §6.2.4.1 (AcceptedCrl,
+// acceptedCRL is a CRL the checks of Matter Core §6.2.4.1 let through (AcceptedCrl,
 // DclCertificateService.ts:218-223 at 2fc8945be): what it revokes, its DER, and
 // the times that decide which of two is newer and whether one is outdated.
 type acceptedCRL struct {
@@ -488,12 +488,11 @@ func (c *revocationCache) boundPoints(akid string, points []dcl.RevocationPoint)
 
 // processRevocationPoint is #processRevocationPoint
 // (DclCertificateService.ts:1764-1819 at 2fc8945be): the signer chain, then the
-// CRL to use, of the one downloaded and the one stored, which was accepted from
-// this point before. While the stored one still passes the checks, a CRL issued
-// before it must not undo the revocations it states: it stands in for a
-// download that fails, is rejected or is older. One dated in the future does
-// not win over a download, or a wrongly dated CRL would keep out every later
-// one.
+// CRL to use: the download, or the stored one that the point gave at an earlier
+// lookup. As long as the stored CRL passes the checks, what it revokes stays
+// revoked although the download fails, is refused or carries an earlier issue
+// date. A stored CRL whose issue date is still to come yields to any good
+// download: a single wrong date would shut out all that follow.
 func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.RevocationPoint, partitioned bool, stored []byte) (acceptedCRL, error) {
 	auth, err := c.anchorCRLSigner(p)
 	if err != nil {
@@ -521,12 +520,12 @@ func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.Revo
 		return downloaded, err
 	case err != nil:
 		c.reportOnce(ctx, crlReport{crlFallback, p.DataURL}, "", "dcl.revocation.fallback", slog.String("url", p.DataURL), slog.Any("err", err),
-			slog.String("message", "Using the CRL accepted before from "+p.DataURL+", issued "+previous.thisUpdate.Format(time.RFC3339)))
+			slog.String("message", "No usable CRL from "+p.DataURL+"; the stored one, issued "+previous.thisUpdate.Format(time.RFC3339)+", stays in use"))
 		return *previous, nil
 	case previous.thisUpdate.After(downloaded.thisUpdate) && !previous.thisUpdate.After(c.clock.Now()):
 		c.reportOnce(ctx, crlReport{crlOlder, p.DataURL}, downloaded.thisUpdate.Format(time.RFC3339), "dcl.revocation.older", slog.String("url", p.DataURL),
-			slog.String("message", "The CRL downloaded from "+p.DataURL+" was issued "+downloaded.thisUpdate.Format(time.RFC3339)+
-				", before the one accepted from there ("+previous.thisUpdate.Format(time.RFC3339)+"); using the newer one"))
+			slog.String("message", "The CRL at "+p.DataURL+", issued "+downloaded.thisUpdate.Format(time.RFC3339)+
+				", is older than the stored one, issued "+previous.thisUpdate.Format(time.RFC3339)+", which stays in use"))
 		return *previous, nil
 	}
 	return downloaded, nil
@@ -574,18 +573,18 @@ func (c *revocationCache) forgetFailures(url string) {
 }
 
 // reportOutdated is #reportOutdatedCrl (DclCertificateService.ts:1874-1891 at
-// 2fc8945be), the notice Matter Core §6.2.4.2 recommends: crl still revokes, but
+// 2fc8945be), what Matter Core §6.2.4.2 asks to be told: crl still revokes, but
 // a device revoked since it was issued passes.
 func (c *revocationCache) reportOutdated(ctx context.Context, url string, crl acceptedCRL) {
 	now := c.clock.Now()
 	var reasons []string
 	if crl.nextUpdate == nil {
-		reasons = append(reasons, "it states no next update")
+		reasons = append(reasons, "it names no next update")
 	} else if crl.nextUpdate.Before(now) {
-		reasons = append(reasons, "its next update was due "+crl.nextUpdate.Format(time.RFC3339))
+		reasons = append(reasons, "its successor was due "+crl.nextUpdate.Format(time.RFC3339))
 	}
 	if crl.thisUpdate.After(now) {
-		reasons = append(reasons, "it is dated "+crl.thisUpdate.Format(time.RFC3339)+", in the future; check the clock")
+		reasons = append(reasons, "its issue date "+crl.thisUpdate.Format(time.RFC3339)+" is still to come; check the clock")
 	}
 	if len(reasons) == 0 {
 		return
@@ -641,11 +640,11 @@ const maxCRLSize = 1 << 20
 // 2fc8945be); either way the destination is guarded
 // ([dcl.Client].AllowPrivateDestinations) and the CRL is authenticated by its
 // signature. The body is read up to the point's DataFileSize plus one byte — a
-// longer body then fails processRevocationPoint's size check — and, without a
+// longer body then fails acceptDownload's size check — and, without a
 // DataFileSize, up to maxCRLSize, past which it is a rejection. matter.js
-// reads the whole body (DclCertificateService.ts:1639-1648, fetch +
+// reads the whole body (DclCertificateService.ts:1828-1837, fetch and
 // arrayBuffer) and rejects a size mismatch afterwards
-// (DclCertificateService.ts:1651-1657); the bound keeps that verdict without
+// (DclCertificateService.ts:1840-1846); the bound keeps that verdict without
 // buffering what a hostile CRL host sends past it.
 func (c *revocationCache) downloadCRL(ctx context.Context, dataURL string, dataFileSize uint64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, revocationTimeout)
@@ -773,7 +772,7 @@ func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) 
 }
 
 // anchorCRLSigner is #anchorCrlSigner (DclCertificateService.ts:2066-2148):
-// who signs the CRL of a distribution point, and for which authority (Matter
+// whose key signs the list of p, and for which authority it speaks (Matter
 // Core §6.2.4.1 steps 2-5 and 9, §11.23.11.6).
 func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
 	entrySKID := normalizeKeyID(p.IssuerSubjectKeyID)
@@ -821,7 +820,7 @@ func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, 
 }
 
 // checkSignerForm is the part of #anchorCrlSigner at
-// DclCertificateService.ts:1760-1785: the signer forms of §11.23.11.6 and the
+// DclCertificateService.ts:2080-2105: the signer forms of §11.23.11.6 and the
 // vendor and product of §6.2.4.1 steps 3-4.
 func checkSignerForm(p dcl.RevocationPoint, signer, delegator *attestcert.Cert, selfSigned bool) error {
 	// RFC 5280 §6.3.3(f), then the CA flag by form (§11.23.11.6).
