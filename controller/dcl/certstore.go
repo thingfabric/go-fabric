@@ -875,16 +875,10 @@ func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 		s.mu.Lock()
 		run := s.updating
 		if run == nil {
-			run = &updateRun{done: make(chan struct{})}
+			run = &updateRun{done: make(chan struct{}), cut: true}
 			s.updating = run
 			s.mu.Unlock()
-			run.err = s.update(ctx, force)
-			run.cut = ctx.Err() != nil
-			s.mu.Lock()
-			s.updating = nil
-			s.mu.Unlock()
-			close(run.done)
-			return run.err
+			return s.runUpdate(ctx, force, run)
 		}
 		s.mu.Unlock()
 		select {
@@ -894,11 +888,28 @@ func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+		if s.isClosed() {
+			return ErrStoreClosed
+		}
 		// The end of the other caller's context is no result of this one.
-		if !run.cut || s.isClosed() {
+		if !run.cut {
 			return run.err
 		}
 	}
+}
+
+// runUpdate is the update run, whose result those who joined it get. One that
+// does not return leaves run cut short, and they run their own.
+func (s *CertificateStore) runUpdate(ctx context.Context, force bool, run *updateRun) error {
+	defer func() {
+		s.mu.Lock()
+		s.updating = nil
+		s.mu.Unlock()
+		close(run.done)
+	}()
+	run.err = s.update(ctx, force)
+	run.cut = ctx.Err() != nil
+	return run.err
 }
 
 // updateRun is one running [CertificateStore.Update]: its result, once done is

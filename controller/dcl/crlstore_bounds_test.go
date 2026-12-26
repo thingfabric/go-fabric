@@ -5,6 +5,7 @@ package dcl
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -168,5 +169,68 @@ func TestCRLsWaitingToBeStoredCount(t *testing.T) {
 		// After a restart the store answers.
 		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30)}))
 		d.want(t, true)
+	})
+}
+
+// TestJoinedUpdateOfAClosedStore: a call that joined an update cut short by its
+// caller, in a store that closed, says that the store is closed.
+func TestJoinedUpdateOfAClosedStore(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		d := newBubbleCRLs(t, &dcl.MemoryCRLStore{})
+		d.serve(t)
+		run := &updateRun{done: make(chan struct{}), err: context.Canceled, cut: true}
+		d.s.mu.Lock()
+		d.s.updating = run
+		d.s.mu.Unlock()
+		joined := make(chan error, 1)
+		go func() { joined <- d.s.Update(t.Context(), false) }()
+		synctest.Wait()
+		close(run.done)
+		d.s.end()
+		if err := <-joined; !errors.Is(err, ErrStoreClosed) {
+			t.Errorf("Update = %v, want ErrStoreClosed", err)
+		}
+	})
+}
+
+// TestPanicLeavesNothingRunning: after a ledger client that panicked under an
+// update or a check, the next one runs.
+func TestPanicLeavesNothingRunning(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		d := newBubbleCRLs(t, &dcl.MemoryCRLStore{})
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+		for path, do := range map[string]func(ctx context.Context) error{
+			"/dcl/pki/root-certificates": func(ctx context.Context) error { return d.s.Update(ctx, true) },
+			d.pointsPath(): func(ctx context.Context) error {
+				_, err := d.s.IsRevoked(ctx, d.paa.skid, []byte{1}, nil)
+				return err
+			},
+		} {
+			d.f.mu.Lock()
+			serve := d.f.routes[path]
+			d.f.mu.Unlock()
+			d.f.route(path, func(http.ResponseWriter, *http.Request) { panic("ledger client") })
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Errorf("%s: no panic", path)
+					}
+				}()
+				_ = do(t.Context())
+			}()
+			d.f.route(path, serve)
+			ended := make(chan error, 1)
+			go func() { ended <- do(t.Context()) }()
+			select {
+			case err := <-ended:
+				if err != nil {
+					t.Errorf("%s: %v", path, err)
+				}
+			case <-time.After(time.Hour):
+				t.Fatalf("%s: the next call did not return", path)
+			}
+		}
 	})
 }
