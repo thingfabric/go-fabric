@@ -39,7 +39,13 @@ pin, `make header-report`, the diff of `overlap.json`, `parallel.tsv`,
 `notices.tsv` and `plants.tsv` read, every declared file and every row of
 `compared.tsv` and `reads.tsv` whose source file moved read again, and the
 result recorded in the lift's section (`docs/reference/provenance.md` §At a pin
-lift). A map that is wanted again is a `read-*.md` under `notes/reference/`, verified line by line before
+lift). A fourth step holds the definitions of clusters outside the Matter model
+(`cluster/custom`), which the extractor does not see: `support/chip-testing/src/cert/unit-testing-cluster.ts`
+is read again at the new pin, and the list `SERVER_CUSTOM_CLUSTERS` of
+`support/chip-testing/src/matter-server/matter-server-wire.ts`, where a second
+entry is a definition to look at. Then the commit in `script/customsnapshot`
+moves and `go generate ./parity` writes `parity/custom.json`; until then
+`TestSnapshotAgainstTheModel` fails. A map that is wanted again is a `read-*.md` under `notes/reference/`, verified line by line before
 anything landed here.
 
 ## Every chip lift: read what the production code follows

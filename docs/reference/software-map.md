@@ -103,11 +103,11 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (67)"]
+  L8["support (68)"]
   L7["facade (3)"]
   L6["roles (26)"]
   L5["endpoints (6)"]
-  L4["servers (35)"]
+  L4["servers (36)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -115,11 +115,11 @@ flowchart TD
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
-  L8 -->|10| L4
-  L8 -->|186| L3
+  L8 -->|12| L4
+  L8 -->|187| L3
   L8 -->|15| L2
   L8 -->|17| L1
-  L8 -->|38| L0
+  L8 -->|39| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -137,9 +137,9 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|291| L3
+  L4 -->|292| L3
   L4 -->|14| L2
-  L4 -->|129| L0
+  L4 -->|132| L0
   L3 -->|25| L2
   L3 -->|13| L1
   L3 -->|478| L0
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-67 packages.
+68 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -190,6 +190,7 @@ flowchart TD
 | `script/closecheck` | Package closecheck guards the part of ADR 0026 principle 5 a syntax tree can see beyond script/quiescecheck: a type that starts goroutines and has a Close takes a context in it, so its owner bounds the wait for that work (ADR 0036 decision 4). |
 | `script/clustergen` | Command clustergen generates cluster definitions from the resolved layer of parity/schema.json (the matter.js model extract): one package per cluster under cluster/spec/, holding the cluster's ids, typed enums, bitmaps and structs with their TLV codecs, the command and event payloads, the spec.Cluster definition the cluster/spec runtime works from, and a generated test that holds the definition against the snapshot and round-trips every codec. |
 | `script/coverfloor` | Package main implements the per-package statement-coverage floor for go-fabric. |
+| `script/customsnapshot` | Command customsnapshot writes parity/custom.json, the snapshot of the cluster definitions the module ships for clusters outside the Matter model (cluster/custom), and schema/custom\_provenance\_gen.go with its digest. |
 | `script/dclsnapshot` | Command dclsnapshot refreshes controller/dcl/snapshot/data from the CSA Distributed Compliance Ledger: \`make update-dcl-snapshot\`. |
 | `script/devicegen` | Command devicegen generates the device layer's device types from the resolved layer of parity/schema.json (the matter.js model extract): one file per device type in scope under device/, holding the type's id and revision, its \[device.Type\] with the cluster requirements matter.js's generator derives, a constructor and the typed accessors of its default servers — plus device/types\_gen.go, the registry of every generated type, device/types\_gen\_test.go, which calls every constructor and accessor, device/doc\_gen.go, the package doc with the lists of typed cluster packages and device types, docs/reference/device-types.md, the requirement tables of every type (docs.go). |
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
@@ -280,7 +281,7 @@ flowchart TD
 
 ### servers
 
-35 packages.
+36 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -293,6 +294,7 @@ flowchart TD
 | `cluster/closure` | Package closure contains the Matter ClosureControl cluster server (0x0104) for the Positioning + Ventilation feature profile. |
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
+| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes of data types no standard cluster has. |
 | `cluster/energy` | Package energy holds the servers of the Matter energy-management clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for the WaterHeater device type, and EnergyPreference (0x009B), optional on the Thermostat device type. |
 | `cluster/fan` | Package fan contains the Matter FanControl cluster server (0x0202), the mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D) and ExtractorHood (0x007A) device types. |
 | `cluster/filter` | Package filter contains one server for the Matter ResourceMonitoring cluster family, instantiated for the two derivations the AirPurifier and ExtractorHood device types offer: HepaFilterMonitoring (0x0071) and ActivatedCarbonFilterMonitoring (0x0072). |

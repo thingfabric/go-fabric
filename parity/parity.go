@@ -30,12 +30,32 @@ package parity
 
 import _ "embed"
 
+//go:generate go run ../script/customsnapshot -root ..
+
 //go:embed schema.json
 var schemaJSON []byte
+
+//go:embed custom.json
+var customJSON []byte
 
 // SchemaJSON returns the matter.js HEAD schema snapshot as raw JSON
 // bytes. Callers (parity_matterjs_test.go in cluster + model packages)
 // unmarshal into their local cluster/devicetype struct shapes.
 func SchemaJSON() []byte {
 	return append([]byte(nil), schemaJSON...) // defensive copy
+}
+
+// CustomJSON returns the snapshot of the cluster definitions the module ships
+// for clusters outside the Matter model (cluster/custom), as raw JSON bytes:
+//
+//	{"sources":  [{"name", "repository", "commit", "licence"}],
+//	 "clusters": [{…, "source": {"name", "path", "lines"}}]}
+//
+// A cluster has the form of an entry of [SchemaJSON]'s "clusters" and names
+// the source it was read from. Its attributes are those the definition states:
+// no global attribute and no "attributeOrder". An id here is never one of
+// SchemaJSON's clusters. The file is generated from the definitions
+// (script/customsnapshot); schema.CustomSnapshotSHA256 is its digest.
+func CustomJSON() []byte {
+	return append([]byte(nil), customJSON...) // defensive copy
 }

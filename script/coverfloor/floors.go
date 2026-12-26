@@ -458,6 +458,7 @@ var floors = []packageFloor{
 	// definition specserver.New refuses) and a value the definition
 	// refuses at a refresh.
 	{pkg: "thingfabric.dev/go-fabric/cluster/threadbr", min: 97},
+	{pkg: "thingfabric.dev/go-fabric/cluster/custom/unittesting", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec", min: 97},
 	// The server runtime of the cluster definitions (ADR 0033).
 	{pkg: "thingfabric.dev/go-fabric/cluster/specserver", min: 96},

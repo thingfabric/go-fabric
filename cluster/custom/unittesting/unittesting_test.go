@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package unittesting_test
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/custom/unittesting"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// typedByImport is whether importing the package alone gave the cluster's
+// values their types. The registry is the process's, so it is read before any
+// test registers the definition.
+var typedByImport bool
+
+func TestMain(m *testing.M) {
+	typedByImport = client.AttributeField(unittesting.ClusterID, unittesting.AttrStructAttr).Typed()
+	spec.Register(unittesting.Definition)
+	os.Exit(m.Run())
+}
+
+// TestRegisteredByTheHost: the import registers nothing; the host's one call
+// does, and a second one changes nothing.
+func TestRegisteredByTheHost(t *testing.T) {
+	t.Parallel()
+	if typedByImport {
+		t.Error("the import registered the definition")
+	}
+	spec.Register(unittesting.Definition)
+	for i := range unittesting.Definition.Attributes {
+		if a := &unittesting.Definition.Attributes[i]; !client.AttributeField(unittesting.ClusterID, a.ID).Typed() {
+			t.Errorf("%s has no type after the registration", a.Name)
+		}
+	}
+}
+
+// TestUnitTestingClusterParityMatterjsServer: the cluster is registered under
+// its id with the four writable attributes a controller's certification cases
+// use.
+//
+// Mirrors matterjs-server packages/custom-clusters/test/UnitTestingClusterTest.ts:11-25
+// at 0bd06f22.
+func TestUnitTestingClusterParityMatterjsServer(t *testing.T) {
+	t.Parallel()
+	def := spec.Lookup(0xFFF1FC05)
+	if def == nil {
+		t.Fatal("cluster 0xFFF1FC05 is not registered")
+	}
+	want := []struct {
+		id   datatype.AttributeID
+		name string
+		kind spec.Kind
+	}{
+		{0x17, "floatSingle", spec.KindFloat32},
+		{0x19, "octetString", spec.KindBytes},
+		{0x25, "structAttr", spec.KindStruct},
+		{0x2A, "listLongOctetString", spec.KindList},
+	}
+	if len(def.Attributes) != len(want) {
+		t.Fatalf("%d attributes, want %d", len(def.Attributes), len(want))
+	}
+	for i, w := range want {
+		if a := &def.Attributes[i]; a.ID != w.id || a.Name != w.name || a.Type.Kind != w.kind || !a.Writable() {
+			t.Errorf("attribute %d is 0x%02X %s of kind %d, writable %v; want 0x%02X %s of kind %d", i, a.ID, a.Name, a.Type.Kind, a.Writable(), w.id, w.name, w.kind)
+		}
+	}
+}
+
+// TestJSON: with the definition registered a controller's JSON has the
+// cluster's types, in both forms of a struct: base64 is an octet string, a
+// number a single, a struct member goes by its name or its id, and a member
+// that is left out stays out.
+func TestJSON(t *testing.T) {
+	t.Parallel()
+	entry := strings.Repeat("QUJD", 170) // 510 octets
+	for _, tc := range []struct {
+		name    string
+		attr    datatype.AttributeID
+		in      string
+		byName  string
+		byField string
+	}{
+		{"a float", unittesting.AttrFloatSingle, `1.5`, `1.5`, `1.5`},
+		{"octets", unittesting.AttrOctetString, `"AQKl"`, `"AQKl"`, `"AQKl"`},
+		{
+			"a struct by name", unittesting.AttrStructAttr,
+			`{"a": 7, "b": true, "c": 2, "d": "3q0=", "e": "x", "f": 5, "g": 1.5, "h": -0.25}`,
+			`{"a":7,"b":true,"c":2,"d":"3q0=","e":"x","f":5,"g":1.5,"h":-0.25}`,
+			`{"0":7,"1":true,"2":2,"3":"3q0=","4":"x","5":5,"6":1.5,"7":-0.25}`,
+		},
+		{"a struct by field id", unittesting.AttrStructAttr, `{"3": "3q0=", "0": 7}`, `{"a":7,"d":"3q0="}`, `{"0":7,"3":"3q0="}`},
+		{"long octet strings", unittesting.AttrListLongOctetString, `["` + entry + `",""]`, `["` + entry + `",""]`, `["` + entry + `",""]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := client.AttributeField(unittesting.ClusterID, tc.attr)
+			e, err := client.EncodeJSON(f, json.RawMessage(tc.in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, err := client.ValueOf(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for form, want := range map[client.Form]string{client.NameBased: tc.byName, client.TagBased: tc.byField} {
+				got, err := client.DecodeJSON(f, v, form)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !sameJSON(t, got, want) {
+					t.Errorf("form %v: %s, want %s", form, got, want)
+				}
+			}
+			// The definition's own decoder takes what the JSON encoded.
+			if a := unittesting.Definition.Attribute(tc.attr); a.Decode != nil {
+				if _, err := a.Decode(v); err != nil {
+					t.Errorf("Decode: %v", err)
+				}
+			}
+		})
+	}
+	for name, raw := range map[string]string{"text for a float": `"x"`, "a number for octets": `1`} {
+		attr := unittesting.AttrFloatSingle
+		if strings.HasSuffix(name, "octets") {
+			attr = unittesting.AttrOctetString
+		}
+		if _, err := client.EncodeJSON(client.AttributeField(unittesting.ClusterID, attr), json.RawMessage(raw)); err == nil {
+			t.Errorf("%s was encoded", name)
+		}
+	}
+}
+
+// sameJSON compares two JSON texts without regard to the order of members.
+func sameJSON(t *testing.T, got json.RawMessage, want string) bool {
+	t.Helper()
+	var g, w any
+	if err := json.Unmarshal(got, &g); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := json.Marshal(g)
+	b, _ := json.Marshal(w)
+	return string(a) == string(b)
+}
+
+// TestSimpleStruct: a member that is absent stays absent through a write and
+// its read-back, and one that is there is read back as it was.
+func TestSimpleStruct(t *testing.T) {
+	t.Parallel()
+	in := unittesting.SimpleStruct{A: new(uint8(7)), E: new(""), H: new(-0.25)}
+	v, err := client.ValueOf(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out unittesting.SimpleStruct
+	if err := out.DecodeTLV(v); err != nil {
+		t.Fatal(err)
+	}
+	if out.A == nil || *out.A != 7 || out.E == nil || *out.E != "" || out.H == nil || *out.H != -0.25 {
+		t.Errorf("read back %+v", out)
+	}
+	if out.B != nil || out.C != nil || out.D != nil || out.F != nil || out.G != nil {
+		t.Errorf("absent members are there: %+v", out)
+	}
+}

@@ -1,6 +1,7 @@
 {
   "commit": "0bd06f222a3d51415980022c5f207705de57b8aa",
   "roots": [
+    "packages/custom-clusters/test/UnitTestingClusterTest.ts",
     "packages/ws-client/test/TopologyUtilsTest.ts",
     "packages/ws-controller/test/CameraCommandsTest.ts",
     "packages/ws-controller/test/CameraErrorsTest.ts",
@@ -25,6 +26,14 @@
     "packages/ws-controller/test/WebRtcSessionStreamsTest.ts"
   ],
   "files": [
+    {
+      "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
+      "lines": 26,
+      "sha": "aa3849200ff7cbf1157e0dabec57c054e293e540",
+      "describes": [
+        "CHIP UnitTesting cluster"
+      ]
+    },
     {
       "path": "packages/ws-client/test/TopologyUtilsTest.ts",
       "lines": 690,

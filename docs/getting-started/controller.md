@@ -828,7 +828,24 @@ that does not fit is `client.ErrJSONValue`. Every cluster of the Matter
 1.6.1 model has a definition, AccessControl, OperationalCredentials and
 GroupKeyManagement included (their servers are hand-written; their
 packages carry the definition and the typed state only), so an ACL entry
-or a fabric list reads and writes typed. The JSON is written as
+or a fabric list reads and writes typed. A cluster outside the model is
+untyped until the program registers a definition: its own, a
+`*spec.Cluster` under a vendor-prefixed id, or one the module ships under
+`cluster/custom`. That is one call before `controller.New`:
+
+```go
+import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
+
+spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
+```
+
+Importing the package registers nothing, since the registry is the
+process's: a server of that id in the same program is decoded by the
+definition too, and a second definition of one id panics. A program that
+generates types for its own clients reads the shipped definitions from
+`parity.CustomJSON()`, in the form of `parity.SchemaJSON()`'s clusters.
+
+The JSON is written as
 JavaScript's `JSON.stringify` writes it: `<`, `>` and `&` are not escaped,
 and there is no trailing newline.
 
