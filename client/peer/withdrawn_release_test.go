@@ -379,10 +379,11 @@ func TestNoAttemptBesideASession(t *testing.T) {
 		c.mu.Lock()
 		c.pendingAddLocked(target{addr: addressOf(udpAddr(addr1))})
 		c.mu.Unlock()
-		c.scheduleAttempts()
+		ended := false
+		c.goWork(func() { c.scheduleAttempts(); ended = true })
 		r.collect()
-		if len(r.sent) != 0 {
-			t.Errorf("started %s, want nothing", r.order())
+		if len(r.sent) != 0 || !ended {
+			t.Errorf("started %q, the scheduler ended: %t; want nothing and true", r.order(), ended)
 		}
 	})
 }
