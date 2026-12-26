@@ -6113,7 +6113,7 @@ thread/meshcop.go	803c973734fe	0
 thread/meshcop_parity_matterjs_test.go	61f09165ecf8	0
 thread/otbr/borderrouter.go	016398c39cd0	0
 thread/otbr/borderrouter_commit_a8_test.go	0be4141388b1	0
-thread/otbr/borderrouter_r4_test.go	1e6d3a458ef0	0
+thread/otbr/borderrouter_r4_test.go	88e2873bbf6b	0
 thread/otbr/borderrouter_r5_test.go	8811a28b30a3	0
 thread/otbr/borderrouter_test.go	db28fd0599e3	0
 thread/otbr/client.go	8534df184bfc	0
