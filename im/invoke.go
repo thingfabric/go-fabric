@@ -198,7 +198,9 @@ type CommandInvocation struct {
 // the implementation switches on `path.ClusterID()` / `path.CommandID()` and
 // pulls elements from `dec` until the matching EndContainer arrives.
 //
-// `el` is the FIELDS container's opening element (TLV TypeStructure);
+// `el` is the FIELDS container's opening element (TLV TypeStructure),
+// anonymous when the CommandDataIB carried no CommandFields and they are
+// read as an empty structure;
 // `dec` is positioned just inside that container — calling
 // `dec.Next()` returns the first field. Path is supplied so a single
 // reader can dispatch across all cluster commands without an

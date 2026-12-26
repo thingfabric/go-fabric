@@ -410,12 +410,32 @@ func resultOf(e im.InvokeResponseEntry) Result {
 	return res
 }
 
-// readFields keeps a response command's fields as a node tree.
-func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if el.IsContainer {
-		return spec.ReadContainer(dec, el)
+// readFields keeps a response command's fields as a node tree, for the caller to
+// decode. A response without CommandFields, which reach a reader as an empty
+// structure without a tag ([im.CommandFieldsReader]), is refused when the
+// cluster's registered definition has the response command: it is no answer
+// ([im.UnmarshalInvokeResponseTLV]). Without a definition it stands as the peer
+// sent it. CommandFields that lack a mandatory field stand too: the typed decoder
+// refuses them. Mirrors matter.js
+// packages/protocol/src/action/client/ClientInteraction.ts:573-580 at 2fc8945be;
+// its decodeTlv leaves a missing field undefined
+// (packages/types/src/tlv/TlvObject.ts:205-251).
+func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	if !el.IsContainer {
+		return spec.Node{El: el}, nil
 	}
-	return spec.Node{El: el}, nil
+	n, err := spec.ReadContainer(dec, el)
+	if err != nil {
+		return nil, err
+	}
+	if el.Tag.Kind == tlv.TagKindAnonymous {
+		if def := spec.Lookup(path.ClusterID()); def != nil {
+			if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
+				return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+			}
+		}
+	}
+	return n, nil
 }
 
 // timed sends a TimedRequest and waits for its Success — matter.js

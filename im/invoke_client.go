@@ -158,10 +158,9 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 // both is refused, not read as a success.
 //
 // keep is false for a command response that carries no CommandFields
-// while fieldsReader refuses them read as {} — a response command with a
-// mandatory field: the entry is discarded, as matter.js discards an invoke
-// response without its mandated payload when commandFields is undefined
-// and the response schema is not TlvVoid
+// while fieldsReader refuses them read as {}: the entry is discarded, as
+// matter.js discards an invoke response without its mandated payload when
+// commandFields is undefined and the response schema is not TlvVoid
 // (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
 // 2fc8945be); the command then has no response, which the client reports
 // as NoCommandResponse (:638-666).

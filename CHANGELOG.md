@@ -33,6 +33,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `client/interaction`: a response command that comes without its CommandFields is no longer a Success when the cluster's definition has the response: the command has no answer (`ErrNoResponse`, `StatusNoCommandResponse` in a batch), as in matter.js. `controller/client` passes both on.
 - `im`: a fabric-filtered Read or Subscribe leaves out an event that belongs to another fabric (`contract.FabricEvent`) also when the event is not fabric-sensitive, as in matter.js. Only an event of a host's own cluster can be one; it was reported to every fabric.
 - `im`: a write path without its cluster or its attribute ends the write with a StatusResponse of INVALID_ACTION when its turn comes, as in matter.js, the elements before it written; the path was answered alone and the write went on. On an endpoint the node does not have, such a path is dropped.
 - `controller/dcl`: the revocation lists of an issuer are downloaded again an hour after the last download, as in matter.js. A controller that asked about an issuer at least once an hour kept its first lookup for as long as it ran, and never saw a list published since. While the ledger or the distribution points cannot be reached, the answer is the one of the issuer's last lookup; it was "not revoked".
